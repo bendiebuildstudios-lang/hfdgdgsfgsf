@@ -1,2 +1,4 @@
-American 75-ball call audio belongs here.
-Use numbered files (1.mp3 through 75.mp3). Keep American recordings separate from British recordings.
+American 75-ball recordings are now loaded from:
+assets/partygames/sounds/bingo/american/1.ogg through 75.ogg
+
+See the repository README for the full path and setup.
