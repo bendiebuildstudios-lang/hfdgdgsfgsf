@@ -1,32 +1,32 @@
 # Minecraft Party Games
 
-A standalone client-side Fabric mod for Minecraft 26.2. This repository is separate from IF-Bridge.
+Standalone client-side Fabric mod for Minecraft 26.2. This project is separate from IF-Bridge.
 
-## Versioning
-- Mod version: **1.0.0**
-- Variant: **2**
-- Keep the release version at 1.0.0 while incrementing `mod_variant` for each subsequent change.
+## Version
+- Mod version: 1.0.0
+- Variant: 6
 
-## Current Bingo features
+## Bingo
 - `/bingo` opens the Party Games menu.
-- British 90-ball Bingo with three 3×9 tickets at once.
-- American 75-ball Bingo with a blank centre square.
-- Image Bingo 5×5 mode with numbered theme slots.
-- Automatic number calls every five seconds.
-- Spoken calls use Minecraft's built-in narrator. Enable a narrator in **Options → Accessibility Settings → Narrator** to hear calls.
-- Players manually mark called numbers by clicking their cells. Uncalled numbers cannot be marked.
-- Claim Bingo button checks the marked ticket(s).
-- Large centred **BINGO!** win announcement and progress boss bar.
+- British 90-ball Bingo with three 3×9 tickets.
+- American 75-ball Bingo with a free centre square.
+- Image Bingo 5×5 (Ducks theme audio event names are prepared).
+- Automatic number calls every 10 seconds.
+- Number calls use prerecorded OGG Vorbis files. Minecraft's narrator does not need to be enabled.
 
-## Asset layout
-Keep British and American call audio separate:
-- `assets/partygames/audio/british/`
-- `assets/partygames/audio/american/`
+## Add your number-call recordings
 
-Image Bingo themes live in:
-- `assets/partygames/images/5x5/themes/<Theme>/`
+Put the numbered OGG files in these exact folders:
 
-Use matching numbered files for each tile/call, e.g. `1.png` and `1.mp3`.
+- British 90-ball: `src/main/resources/assets/partygames/sounds/bingo/british/1.ogg` through `90.ogg`.
+- American 75-ball: `src/main/resources/assets/partygames/sounds/bingo/american/1.ogg` through `75.ogg`.
+- Image Bingo (Ducks): `src/main/resources/assets/partygames/sounds/bingo/image/ducks/1.ogg` through `25.ogg`.
+
+The game automatically chooses the British or American set based on the selected mode. Keep the two voice sets separate. Each file should clearly speak the matching number.
+
+All 190 sound events are registered in `src/main/resources/assets/partygames/sounds.json`. Do not rename the numbered files unless the registrations and code are changed too.
+
+Minecraft requires sound files under the resource `sounds` directory. Image textures must be stored separately under a texture resource directory; Minecraft cannot load both types from one shared physical resource folder.
 
 ## Development
 - Minecraft: 26.2
