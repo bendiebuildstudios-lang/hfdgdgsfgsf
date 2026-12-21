@@ -1,0 +1,952 @@
+{
+  "bingo.british.1": {
+    "sounds": [
+      "partygames:bingo/british/1"
+    ]
+  },
+  "bingo.british.2": {
+    "sounds": [
+      "partygames:bingo/british/2"
+    ]
+  },
+  "bingo.british.3": {
+    "sounds": [
+      "partygames:bingo/british/3"
+    ]
+  },
+  "bingo.british.4": {
+    "sounds": [
+      "partygames:bingo/british/4"
+    ]
+  },
+  "bingo.british.5": {
+    "sounds": [
+      "partygames:bingo/british/5"
+    ]
+  },
+  "bingo.british.6": {
+    "sounds": [
+      "partygames:bingo/british/6"
+    ]
+  },
+  "bingo.british.7": {
+    "sounds": [
+      "partygames:bingo/british/7"
+    ]
+  },
+  "bingo.british.8": {
+    "sounds": [
+      "partygames:bingo/british/8"
+    ]
+  },
+  "bingo.british.9": {
+    "sounds": [
+      "partygames:bingo/british/9"
+    ]
+  },
+  "bingo.british.10": {
+    "sounds": [
+      "partygames:bingo/british/10"
+    ]
+  },
+  "bingo.british.11": {
+    "sounds": [
+      "partygames:bingo/british/11"
+    ]
+  },
+  "bingo.british.12": {
+    "sounds": [
+      "partygames:bingo/british/12"
+    ]
+  },
+  "bingo.british.13": {
+    "sounds": [
+      "partygames:bingo/british/13"
+    ]
+  },
+  "bingo.british.14": {
+    "sounds": [
+      "partygames:bingo/british/14"
+    ]
+  },
+  "bingo.british.15": {
+    "sounds": [
+      "partygames:bingo/british/15"
+    ]
+  },
+  "bingo.british.16": {
+    "sounds": [
+      "partygames:bingo/british/16"
+    ]
+  },
+  "bingo.british.17": {
+    "sounds": [
+      "partygames:bingo/british/17"
+    ]
+  },
+  "bingo.british.18": {
+    "sounds": [
+      "partygames:bingo/british/18"
+    ]
+  },
+  "bingo.british.19": {
+    "sounds": [
+      "partygames:bingo/british/19"
+    ]
+  },
+  "bingo.british.20": {
+    "sounds": [
+      "partygames:bingo/british/20"
+    ]
+  },
+  "bingo.british.21": {
+    "sounds": [
+      "partygames:bingo/british/21"
+    ]
+  },
+  "bingo.british.22": {
+    "sounds": [
+      "partygames:bingo/british/22"
+    ]
+  },
+  "bingo.british.23": {
+    "sounds": [
+      "partygames:bingo/british/23"
+    ]
+  },
+  "bingo.british.24": {
+    "sounds": [
+      "partygames:bingo/british/24"
+    ]
+  },
+  "bingo.british.25": {
+    "sounds": [
+      "partygames:bingo/british/25"
+    ]
+  },
+  "bingo.british.26": {
+    "sounds": [
+      "partygames:bingo/british/26"
+    ]
+  },
+  "bingo.british.27": {
+    "sounds": [
+      "partygames:bingo/british/27"
+    ]
+  },
+  "bingo.british.28": {
+    "sounds": [
+      "partygames:bingo/british/28"
+    ]
+  },
+  "bingo.british.29": {
+    "sounds": [
+      "partygames:bingo/british/29"
+    ]
+  },
+  "bingo.british.30": {
+    "sounds": [
+      "partygames:bingo/british/30"
+    ]
+  },
+  "bingo.british.31": {
+    "sounds": [
+      "partygames:bingo/british/31"
+    ]
+  },
+  "bingo.british.32": {
+    "sounds": [
+      "partygames:bingo/british/32"
+    ]
+  },
+  "bingo.british.33": {
+    "sounds": [
+      "partygames:bingo/british/33"
+    ]
+  },
+  "bingo.british.34": {
+    "sounds": [
+      "partygames:bingo/british/34"
+    ]
+  },
+  "bingo.british.35": {
+    "sounds": [
+      "partygames:bingo/british/35"
+    ]
+  },
+  "bingo.british.36": {
+    "sounds": [
+      "partygames:bingo/british/36"
+    ]
+  },
+  "bingo.british.37": {
+    "sounds": [
+      "partygames:bingo/british/37"
+    ]
+  },
+  "bingo.british.38": {
+    "sounds": [
+      "partygames:bingo/british/38"
+    ]
+  },
+  "bingo.british.39": {
+    "sounds": [
+      "partygames:bingo/british/39"
+    ]
+  },
+  "bingo.british.40": {
+    "sounds": [
+      "partygames:bingo/british/40"
+    ]
+  },
+  "bingo.british.41": {
+    "sounds": [
+      "partygames:bingo/british/41"
+    ]
+  },
+  "bingo.british.42": {
+    "sounds": [
+      "partygames:bingo/british/42"
+    ]
+  },
+  "bingo.british.43": {
+    "sounds": [
+      "partygames:bingo/british/43"
+    ]
+  },
+  "bingo.british.44": {
+    "sounds": [
+      "partygames:bingo/british/44"
+    ]
+  },
+  "bingo.british.45": {
+    "sounds": [
+      "partygames:bingo/british/45"
+    ]
+  },
+  "bingo.british.46": {
+    "sounds": [
+      "partygames:bingo/british/46"
+    ]
+  },
+  "bingo.british.47": {
+    "sounds": [
+      "partygames:bingo/british/47"
+    ]
+  },
+  "bingo.british.48": {
+    "sounds": [
+      "partygames:bingo/british/48"
+    ]
+  },
+  "bingo.british.49": {
+    "sounds": [
+      "partygames:bingo/british/49"
+    ]
+  },
+  "bingo.british.50": {
+    "sounds": [
+      "partygames:bingo/british/50"
+    ]
+  },
+  "bingo.british.51": {
+    "sounds": [
+      "partygames:bingo/british/51"
+    ]
+  },
+  "bingo.british.52": {
+    "sounds": [
+      "partygames:bingo/british/52"
+    ]
+  },
+  "bingo.british.53": {
+    "sounds": [
+      "partygames:bingo/british/53"
+    ]
+  },
+  "bingo.british.54": {
+    "sounds": [
+      "partygames:bingo/british/54"
+    ]
+  },
+  "bingo.british.55": {
+    "sounds": [
+      "partygames:bingo/british/55"
+    ]
+  },
+  "bingo.british.56": {
+    "sounds": [
+      "partygames:bingo/british/56"
+    ]
+  },
+  "bingo.british.57": {
+    "sounds": [
+      "partygames:bingo/british/57"
+    ]
+  },
+  "bingo.british.58": {
+    "sounds": [
+      "partygames:bingo/british/58"
+    ]
+  },
+  "bingo.british.59": {
+    "sounds": [
+      "partygames:bingo/british/59"
+    ]
+  },
+  "bingo.british.60": {
+    "sounds": [
+      "partygames:bingo/british/60"
+    ]
+  },
+  "bingo.british.61": {
+    "sounds": [
+      "partygames:bingo/british/61"
+    ]
+  },
+  "bingo.british.62": {
+    "sounds": [
+      "partygames:bingo/british/62"
+    ]
+  },
+  "bingo.british.63": {
+    "sounds": [
+      "partygames:bingo/british/63"
+    ]
+  },
+  "bingo.british.64": {
+    "sounds": [
+      "partygames:bingo/british/64"
+    ]
+  },
+  "bingo.british.65": {
+    "sounds": [
+      "partygames:bingo/british/65"
+    ]
+  },
+  "bingo.british.66": {
+    "sounds": [
+      "partygames:bingo/british/66"
+    ]
+  },
+  "bingo.british.67": {
+    "sounds": [
+      "partygames:bingo/british/67"
+    ]
+  },
+  "bingo.british.68": {
+    "sounds": [
+      "partygames:bingo/british/68"
+    ]
+  },
+  "bingo.british.69": {
+    "sounds": [
+      "partygames:bingo/british/69"
+    ]
+  },
+  "bingo.british.70": {
+    "sounds": [
+      "partygames:bingo/british/70"
+    ]
+  },
+  "bingo.british.71": {
+    "sounds": [
+      "partygames:bingo/british/71"
+    ]
+  },
+  "bingo.british.72": {
+    "sounds": [
+      "partygames:bingo/british/72"
+    ]
+  },
+  "bingo.british.73": {
+    "sounds": [
+      "partygames:bingo/british/73"
+    ]
+  },
+  "bingo.british.74": {
+    "sounds": [
+      "partygames:bingo/british/74"
+    ]
+  },
+  "bingo.british.75": {
+    "sounds": [
+      "partygames:bingo/british/75"
+    ]
+  },
+  "bingo.british.76": {
+    "sounds": [
+      "partygames:bingo/british/76"
+    ]
+  },
+  "bingo.british.77": {
+    "sounds": [
+      "partygames:bingo/british/77"
+    ]
+  },
+  "bingo.british.78": {
+    "sounds": [
+      "partygames:bingo/british/78"
+    ]
+  },
+  "bingo.british.79": {
+    "sounds": [
+      "partygames:bingo/british/79"
+    ]
+  },
+  "bingo.british.80": {
+    "sounds": [
+      "partygames:bingo/british/80"
+    ]
+  },
+  "bingo.british.81": {
+    "sounds": [
+      "partygames:bingo/british/81"
+    ]
+  },
+  "bingo.british.82": {
+    "sounds": [
+      "partygames:bingo/british/82"
+    ]
+  },
+  "bingo.british.83": {
+    "sounds": [
+      "partygames:bingo/british/83"
+    ]
+  },
+  "bingo.british.84": {
+    "sounds": [
+      "partygames:bingo/british/84"
+    ]
+  },
+  "bingo.british.85": {
+    "sounds": [
+      "partygames:bingo/british/85"
+    ]
+  },
+  "bingo.british.86": {
+    "sounds": [
+      "partygames:bingo/british/86"
+    ]
+  },
+  "bingo.british.87": {
+    "sounds": [
+      "partygames:bingo/british/87"
+    ]
+  },
+  "bingo.british.88": {
+    "sounds": [
+      "partygames:bingo/british/88"
+    ]
+  },
+  "bingo.british.89": {
+    "sounds": [
+      "partygames:bingo/british/89"
+    ]
+  },
+  "bingo.british.90": {
+    "sounds": [
+      "partygames:bingo/british/90"
+    ]
+  },
+  "bingo.american.1": {
+    "sounds": [
+      "partygames:bingo/american/1"
+    ]
+  },
+  "bingo.american.2": {
+    "sounds": [
+      "partygames:bingo/american/2"
+    ]
+  },
+  "bingo.american.3": {
+    "sounds": [
+      "partygames:bingo/american/3"
+    ]
+  },
+  "bingo.american.4": {
+    "sounds": [
+      "partygames:bingo/american/4"
+    ]
+  },
+  "bingo.american.5": {
+    "sounds": [
+      "partygames:bingo/american/5"
+    ]
+  },
+  "bingo.american.6": {
+    "sounds": [
+      "partygames:bingo/american/6"
+    ]
+  },
+  "bingo.american.7": {
+    "sounds": [
+      "partygames:bingo/american/7"
+    ]
+  },
+  "bingo.american.8": {
+    "sounds": [
+      "partygames:bingo/american/8"
+    ]
+  },
+  "bingo.american.9": {
+    "sounds": [
+      "partygames:bingo/american/9"
+    ]
+  },
+  "bingo.american.10": {
+    "sounds": [
+      "partygames:bingo/american/10"
+    ]
+  },
+  "bingo.american.11": {
+    "sounds": [
+      "partygames:bingo/american/11"
+    ]
+  },
+  "bingo.american.12": {
+    "sounds": [
+      "partygames:bingo/american/12"
+    ]
+  },
+  "bingo.american.13": {
+    "sounds": [
+      "partygames:bingo/american/13"
+    ]
+  },
+  "bingo.american.14": {
+    "sounds": [
+      "partygames:bingo/american/14"
+    ]
+  },
+  "bingo.american.15": {
+    "sounds": [
+      "partygames:bingo/american/15"
+    ]
+  },
+  "bingo.american.16": {
+    "sounds": [
+      "partygames:bingo/american/16"
+    ]
+  },
+  "bingo.american.17": {
+    "sounds": [
+      "partygames:bingo/american/17"
+    ]
+  },
+  "bingo.american.18": {
+    "sounds": [
+      "partygames:bingo/american/18"
+    ]
+  },
+  "bingo.american.19": {
+    "sounds": [
+      "partygames:bingo/american/19"
+    ]
+  },
+  "bingo.american.20": {
+    "sounds": [
+      "partygames:bingo/american/20"
+    ]
+  },
+  "bingo.american.21": {
+    "sounds": [
+      "partygames:bingo/american/21"
+    ]
+  },
+  "bingo.american.22": {
+    "sounds": [
+      "partygames:bingo/american/22"
+    ]
+  },
+  "bingo.american.23": {
+    "sounds": [
+      "partygames:bingo/american/23"
+    ]
+  },
+  "bingo.american.24": {
+    "sounds": [
+      "partygames:bingo/american/24"
+    ]
+  },
+  "bingo.american.25": {
+    "sounds": [
+      "partygames:bingo/american/25"
+    ]
+  },
+  "bingo.american.26": {
+    "sounds": [
+      "partygames:bingo/american/26"
+    ]
+  },
+  "bingo.american.27": {
+    "sounds": [
+      "partygames:bingo/american/27"
+    ]
+  },
+  "bingo.american.28": {
+    "sounds": [
+      "partygames:bingo/american/28"
+    ]
+  },
+  "bingo.american.29": {
+    "sounds": [
+      "partygames:bingo/american/29"
+    ]
+  },
+  "bingo.american.30": {
+    "sounds": [
+      "partygames:bingo/american/30"
+    ]
+  },
+  "bingo.american.31": {
+    "sounds": [
+      "partygames:bingo/american/31"
+    ]
+  },
+  "bingo.american.32": {
+    "sounds": [
+      "partygames:bingo/american/32"
+    ]
+  },
+  "bingo.american.33": {
+    "sounds": [
+      "partygames:bingo/american/33"
+    ]
+  },
+  "bingo.american.34": {
+    "sounds": [
+      "partygames:bingo/american/34"
+    ]
+  },
+  "bingo.american.35": {
+    "sounds": [
+      "partygames:bingo/american/35"
+    ]
+  },
+  "bingo.american.36": {
+    "sounds": [
+      "partygames:bingo/american/36"
+    ]
+  },
+  "bingo.american.37": {
+    "sounds": [
+      "partygames:bingo/american/37"
+    ]
+  },
+  "bingo.american.38": {
+    "sounds": [
+      "partygames:bingo/american/38"
+    ]
+  },
+  "bingo.american.39": {
+    "sounds": [
+      "partygames:bingo/american/39"
+    ]
+  },
+  "bingo.american.40": {
+    "sounds": [
+      "partygames:bingo/american/40"
+    ]
+  },
+  "bingo.american.41": {
+    "sounds": [
+      "partygames:bingo/american/41"
+    ]
+  },
+  "bingo.american.42": {
+    "sounds": [
+      "partygames:bingo/american/42"
+    ]
+  },
+  "bingo.american.43": {
+    "sounds": [
+      "partygames:bingo/american/43"
+    ]
+  },
+  "bingo.american.44": {
+    "sounds": [
+      "partygames:bingo/american/44"
+    ]
+  },
+  "bingo.american.45": {
+    "sounds": [
+      "partygames:bingo/american/45"
+    ]
+  },
+  "bingo.american.46": {
+    "sounds": [
+      "partygames:bingo/american/46"
+    ]
+  },
+  "bingo.american.47": {
+    "sounds": [
+      "partygames:bingo/american/47"
+    ]
+  },
+  "bingo.american.48": {
+    "sounds": [
+      "partygames:bingo/american/48"
+    ]
+  },
+  "bingo.american.49": {
+    "sounds": [
+      "partygames:bingo/american/49"
+    ]
+  },
+  "bingo.american.50": {
+    "sounds": [
+      "partygames:bingo/american/50"
+    ]
+  },
+  "bingo.american.51": {
+    "sounds": [
+      "partygames:bingo/american/51"
+    ]
+  },
+  "bingo.american.52": {
+    "sounds": [
+      "partygames:bingo/american/52"
+    ]
+  },
+  "bingo.american.53": {
+    "sounds": [
+      "partygames:bingo/american/53"
+    ]
+  },
+  "bingo.american.54": {
+    "sounds": [
+      "partygames:bingo/american/54"
+    ]
+  },
+  "bingo.american.55": {
+    "sounds": [
+      "partygames:bingo/american/55"
+    ]
+  },
+  "bingo.american.56": {
+    "sounds": [
+      "partygames:bingo/american/56"
+    ]
+  },
+  "bingo.american.57": {
+    "sounds": [
+      "partygames:bingo/american/57"
+    ]
+  },
+  "bingo.american.58": {
+    "sounds": [
+      "partygames:bingo/american/58"
+    ]
+  },
+  "bingo.american.59": {
+    "sounds": [
+      "partygames:bingo/american/59"
+    ]
+  },
+  "bingo.american.60": {
+    "sounds": [
+      "partygames:bingo/american/60"
+    ]
+  },
+  "bingo.american.61": {
+    "sounds": [
+      "partygames:bingo/american/61"
+    ]
+  },
+  "bingo.american.62": {
+    "sounds": [
+      "partygames:bingo/american/62"
+    ]
+  },
+  "bingo.american.63": {
+    "sounds": [
+      "partygames:bingo/american/63"
+    ]
+  },
+  "bingo.american.64": {
+    "sounds": [
+      "partygames:bingo/american/64"
+    ]
+  },
+  "bingo.american.65": {
+    "sounds": [
+      "partygames:bingo/american/65"
+    ]
+  },
+  "bingo.american.66": {
+    "sounds": [
+      "partygames:bingo/american/66"
+    ]
+  },
+  "bingo.american.67": {
+    "sounds": [
+      "partygames:bingo/american/67"
+    ]
+  },
+  "bingo.american.68": {
+    "sounds": [
+      "partygames:bingo/american/68"
+    ]
+  },
+  "bingo.american.69": {
+    "sounds": [
+      "partygames:bingo/american/69"
+    ]
+  },
+  "bingo.american.70": {
+    "sounds": [
+      "partygames:bingo/american/70"
+    ]
+  },
+  "bingo.american.71": {
+    "sounds": [
+      "partygames:bingo/american/71"
+    ]
+  },
+  "bingo.american.72": {
+    "sounds": [
+      "partygames:bingo/american/72"
+    ]
+  },
+  "bingo.american.73": {
+    "sounds": [
+      "partygames:bingo/american/73"
+    ]
+  },
+  "bingo.american.74": {
+    "sounds": [
+      "partygames:bingo/american/74"
+    ]
+  },
+  "bingo.american.75": {
+    "sounds": [
+      "partygames:bingo/american/75"
+    ]
+  },
+  "bingo.image.ducks.1": {
+    "sounds": [
+      "partygames:bingo/image/ducks/1"
+    ]
+  },
+  "bingo.image.ducks.2": {
+    "sounds": [
+      "partygames:bingo/image/ducks/2"
+    ]
+  },
+  "bingo.image.ducks.3": {
+    "sounds": [
+      "partygames:bingo/image/ducks/3"
+    ]
+  },
+  "bingo.image.ducks.4": {
+    "sounds": [
+      "partygames:bingo/image/ducks/4"
+    ]
+  },
+  "bingo.image.ducks.5": {
+    "sounds": [
+      "partygames:bingo/image/ducks/5"
+    ]
+  },
+  "bingo.image.ducks.6": {
+    "sounds": [
+      "partygames:bingo/image/ducks/6"
+    ]
+  },
+  "bingo.image.ducks.7": {
+    "sounds": [
+      "partygames:bingo/image/ducks/7"
+    ]
+  },
+  "bingo.image.ducks.8": {
+    "sounds": [
+      "partygames:bingo/image/ducks/8"
+    ]
+  },
+  "bingo.image.ducks.9": {
+    "sounds": [
+      "partygames:bingo/image/ducks/9"
+    ]
+  },
+  "bingo.image.ducks.10": {
+    "sounds": [
+      "partygames:bingo/image/ducks/10"
+    ]
+  },
+  "bingo.image.ducks.11": {
+    "sounds": [
+      "partygames:bingo/image/ducks/11"
+    ]
+  },
+  "bingo.image.ducks.12": {
+    "sounds": [
+      "partygames:bingo/image/ducks/12"
+    ]
+  },
+  "bingo.image.ducks.13": {
+    "sounds": [
+      "partygames:bingo/image/ducks/13"
+    ]
+  },
+  "bingo.image.ducks.14": {
+    "sounds": [
+      "partygames:bingo/image/ducks/14"
+    ]
+  },
+  "bingo.image.ducks.15": {
+    "sounds": [
+      "partygames:bingo/image/ducks/15"
+    ]
+  },
+  "bingo.image.ducks.16": {
+    "sounds": [
+      "partygames:bingo/image/ducks/16"
+    ]
+  },
+  "bingo.image.ducks.17": {
+    "sounds": [
+      "partygames:bingo/image/ducks/17"
+    ]
+  },
+  "bingo.image.ducks.18": {
+    "sounds": [
+      "partygames:bingo/image/ducks/18"
+    ]
+  },
+  "bingo.image.ducks.19": {
+    "sounds": [
+      "partygames:bingo/image/ducks/19"
+    ]
+  },
+  "bingo.image.ducks.20": {
+    "sounds": [
+      "partygames:bingo/image/ducks/20"
+    ]
+  },
+  "bingo.image.ducks.21": {
+    "sounds": [
+      "partygames:bingo/image/ducks/21"
+    ]
+  },
+  "bingo.image.ducks.22": {
+    "sounds": [
+      "partygames:bingo/image/ducks/22"
+    ]
+  },
+  "bingo.image.ducks.23": {
+    "sounds": [
+      "partygames:bingo/image/ducks/23"
+    ]
+  },
+  "bingo.image.ducks.24": {
+    "sounds": [
+      "partygames:bingo/image/ducks/24"
+    ]
+  },
+  "bingo.image.ducks.25": {
+    "sounds": [
+      "partygames:bingo/image/ducks/25"
+    ]
+  }
+}

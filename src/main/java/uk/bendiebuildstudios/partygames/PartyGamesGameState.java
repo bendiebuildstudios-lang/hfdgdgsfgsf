@@ -7,8 +7,6 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 
 public final class PartyGamesGameState {
     public enum Mode { BRITISH_90, AMERICAN_75, IMAGE_5X5 }
@@ -179,8 +177,7 @@ public final class PartyGamesGameState {
             autoCallTicks = 0;
             int number = drawNext();
             if (number > 0) {
-                String spoken = mode == Mode.BRITISH_90 ? britishCall(number) : "Number " + number;
-                Minecraft.getInstance().getNarrator().saySystemNow(Component.literal(spoken));
+                PartyGamesAudio.playNumber(mode, number);
             }
         }
     }
