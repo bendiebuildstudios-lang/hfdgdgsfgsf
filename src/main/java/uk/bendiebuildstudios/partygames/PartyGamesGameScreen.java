@@ -114,7 +114,7 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.fill(centre - 31, this.height - 91, centre + 31, this.height - 43, 0xDD111318);
             graphics.pose().pushMatrix();
             graphics.pose().scale(2.2F, 2.2F);
-            graphics.centeredText(this.font, Component.literal(Integer.toString(latest)), centre / 2.2F, (this.height - 79) / 2.2F, 0xFFFFFF55);
+            graphics.centeredText(this.font, Component.literal(Integer.toString(latest)), Math.round(centre / 2.2F), Math.round((this.height - 79) / 2.2F), 0xFFFFFF55);
             graphics.pose().popMatrix();
         }
 
