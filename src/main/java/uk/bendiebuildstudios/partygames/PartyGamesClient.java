@@ -11,7 +11,7 @@ import net.minecraft.resources.Identifier;
 public final class PartyGamesClient implements ClientModInitializer {
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 4;
+    public static final int VARIANT = 5;
 
     @Override
     public void onInitializeClient() {
@@ -19,7 +19,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("bingo").executes(context -> {
                 var client = net.minecraft.client.Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));
-                context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 4"));
+                context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 5"));
                 return 1;
             }))
         );

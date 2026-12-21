@@ -1,5 +1,7 @@
 package uk.bendiebuildstudios.partygames;
 
+import java.util.List;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -13,7 +15,6 @@ public final class PartyGamesGameScreen extends Screen {
     private static final int BRITISH_TICKET_GAP = 8;
     private static final int STANDARD_CELL_WIDTH = 48;
     private static final int STANDARD_CELL_HEIGHT = 31;
-    private static final int AUTO_CALL_TICKS = 100;
 
     public PartyGamesGameScreen() { super(Component.literal("Bingo")); }
 
@@ -24,31 +25,58 @@ public final class PartyGamesGameScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("CLAIM BINGO!"), b ->
             PartyGamesGameState.claimBingo()
         ).bounds(centre - 155, bottom, 150, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("New Card"), b -> {
-            PartyGamesGameState.start(PartyGamesGameState.mode);
-        }).bounds(centre + 5, bottom, 95, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Menu"), b ->
             Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen())
-        ).bounds(centre + 105, bottom, 50, 20).build());
+        ).bounds(centre + 5, bottom, 95, 20).build());
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         int centre = this.width / 2;
-        graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 8, 0xFFFFD54F);
-        graphics.centeredText(this.font, Component.literal("Automatic calls • mark called numbers by clicking them"), centre, 22, 0xFFFFFFFF);
-        graphics.centeredText(this.font, Component.literal("Called: " + PartyGamesGameState.called.size() + " / " + PartyGamesGameState.maximumCalls()), centre, 36, 0xFFCCCCCC);
+        graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFD54F);
+
+        // Countdown and rolling five-call history now sit in the main Bingo screen.
+        int barWidth = 180;
+        int barLeft = centre - barWidth / 2;
+        graphics.fill(barLeft - 1, 19, barLeft + barWidth + 1, 29, 0xFF101010);
+        graphics.fill(barLeft, 20, barLeft + barWidth, 28, 0xFF353535);
+        int fill = Math.round(barWidth * PartyGamesGameState.callTimerProgress());
+        if (fill > 0) graphics.fill(barLeft, 20, barLeft + fill, 28, 0xFF36C96B);
+        int seconds = (PartyGamesGameState.ticksUntilNextCall() + 19) / 20;
+        graphics.centeredText(this.font, Component.literal("Next call in " + seconds + "s"), centre, 31, 0xFFFFFFFF);
+
+        List<Integer> recent = PartyGamesGameState.recentCalls();
+        int boxW = 34;
+        int gap = 5;
+        int stripW = boxW * 5 + gap * 4;
+        int stripX = centre - stripW / 2;
+        for (int i = 0; i < 5; i++) {
+            int x = stripX + i * (boxW + gap);
+            graphics.fill(x, 44, x + boxW, 67, 0xFF111318);
+            if (i < recent.size()) {
+                int number = recent.get(i);
+                graphics.fill(x + 1, 45, x + boxW - 1, 66, 0xFF3A414B);
+                graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + boxW / 2, 51, 0xFFFFFFFF);
+            }
+        }
+
+        if (!PartyGamesGameState.called.isEmpty()) {
+            int latest = PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
+            graphics.centeredText(this.font, Component.literal(Integer.toString(latest)), centre, 75, 0xFFFFFF55);
+        } else {
+            graphics.centeredText(this.font, Component.literal("Waiting for first call"), centre, 75, 0xFFFFFF55);
+        }
 
         if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
             int cellW = BRITISH_CELL_WIDTH;
             int cellH = BRITISH_CELL_HEIGHT;
             int ticketHeight = 3 * cellH + 15;
-            int startY = Math.max(52, (this.height - 120 - 3 * ticketHeight) / 2);
+            int startY = Math.max(105, (this.height - 120 - 3 * ticketHeight) / 2);
             int startX = centre - (9 * cellW) / 2;
             for (int ticket = 0; ticket < 3; ticket++) {
                 int headerY = startY + ticket * (ticketHeight + BRITISH_TICKET_GAP);
-                graphics.centeredText(this.font, Component.literal("CARD " + (ticket + 1)), centre, headerY, 0xFFFFD54F);
+                graphics.centeredText(this.font, Component.literal("TICKET " + (ticket + 1)), centre, headerY, 0xFFFFD54F);
                 int gridY = headerY + 12;
                 for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) {
                     int x = startX + c * cellW;
@@ -56,7 +84,7 @@ public final class PartyGamesGameScreen extends Screen {
                     int number = PartyGamesGameState.cards[ticket][r][c];
                     boolean marked = PartyGamesGameState.markedCards[ticket][r][c];
                     boolean called = number > 0 && PartyGamesGameState.called.contains(number);
-                    int bg = number == 0 ? 0xFF17191D : marked ? 0xFF247A45 : called ? 0xFF80651E : 0xFF30343B;
+                    int bg = number == 0 ? 0xFF17191D : marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF30343B;
                     graphics.fill(x, y, x + cellW - 1, y + cellH - 1, bg);
                     if (number > 0) graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + cellW / 2, y + 4, 0xFFFFFFFF);
                 }
@@ -65,25 +93,31 @@ public final class PartyGamesGameScreen extends Screen {
             int cellW = STANDARD_CELL_WIDTH;
             int cellH = STANDARD_CELL_HEIGHT;
             int startX = centre - (5 * cellW) / 2;
-            int startY = Math.max(58, (this.height - 120 - 5 * cellH) / 2);
+            int startY = Math.max(105, (this.height - 120 - 5 * cellH) / 2);
             for (int r = 0; r < 5; r++) for (int c = 0; c < 5; c++) {
                 int x = startX + c * cellW;
                 int y = startY + r * cellH;
                 int number = PartyGamesGameState.cards[0][r][c];
                 boolean marked = PartyGamesGameState.markedCards[0][r][c];
+                boolean free = PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75 && r == 2 && c == 2;
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number);
-                int bg = number == 0 ? 0xFF17191D : marked ? 0xFF247A45 : called ? 0xFF80651E : 0xFF30343B;
+                int bg = free && marked ? 0xFF247A45 : free ? 0xFF30343B : marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF30343B;
                 graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
-                if (number > 0) {
-                    String label = PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 ? "IMG " + number : Integer.toString(number);
-                    graphics.centeredText(this.font, Component.literal(label), x + (cellW - 2) / 2, y + 10, 0xFFFFFFFF);
-                }
+                String label = free ? "FREE" : PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 ? "IMG " + number : Integer.toString(number);
+                graphics.centeredText(this.font, Component.literal(label), x + (cellW - 2) / 2, y + 10, 0xFFFFFFFF);
             }
         }
 
-        String recent = PartyGamesGameState.called.isEmpty() ? "Waiting for first call" :
-            "Latest call: " + PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
-        graphics.centeredText(this.font, Component.literal(recent), centre, this.height - 64, 0xFFFFFF55);
+        // Large, high-contrast latest call.
+        if (!PartyGamesGameState.called.isEmpty()) {
+            int latest = PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
+            graphics.fill(centre - 31, this.height - 91, centre + 31, this.height - 43, 0xDD111318);
+            graphics.pose().pushMatrix();
+            graphics.pose().scale(2.2F, 2.2F);
+            graphics.centeredText(this.font, Component.literal(Integer.toString(latest)), centre / 2.2F, (this.height - 79) / 2.2F, 0xFFFFFF55);
+            graphics.pose().popMatrix();
+        }
+
         if (PartyGamesGameState.won) {
             graphics.fill(centre - 130, this.height / 2 - 42, centre + 130, this.height / 2 + 42, 0xDD101010);
             graphics.centeredText(this.font, Component.literal("BINGO!"), centre, this.height / 2 - 17, 0xFFFFFF00);
@@ -101,7 +135,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int cellW = BRITISH_CELL_WIDTH;
                 int cellH = BRITISH_CELL_HEIGHT;
                 int ticketHeight = 3 * cellH + 15;
-                int startY = Math.max(52, (this.height - 120 - 3 * ticketHeight) / 2);
+                int startY = Math.max(105, (this.height - 120 - 3 * ticketHeight) / 2);
                 int startX = centre - (9 * cellW) / 2;
                 int col = (int) ((mouseX - startX) / cellW);
                 if (col >= 0 && col < 9) {
@@ -118,7 +152,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int cellW = STANDARD_CELL_WIDTH;
                 int cellH = STANDARD_CELL_HEIGHT;
                 int startX = centre - (5 * cellW) / 2;
-                int startY = Math.max(58, (this.height - 120 - 5 * cellH) / 2);
+                int startY = Math.max(105, (this.height - 120 - 5 * cellH) / 2);
                 int col = (int) ((mouseX - startX) / cellW);
                 int row = (int) ((mouseY - startY) / cellH);
                 if (col >= 0 && col < 5 && row >= 0 && row < 5 &&

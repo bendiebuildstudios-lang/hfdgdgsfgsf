@@ -7,9 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class PartyGamesMenuScreen extends Screen {
-    public PartyGamesMenuScreen() {
-        super(Component.literal("Minecraft Party Games"));
-    }
+    public PartyGamesMenuScreen() { super(Component.literal("Minecraft Party Games")); }
 
     @Override
     protected void init() {
@@ -34,7 +32,7 @@ public final class PartyGamesMenuScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         graphics.centeredText(this.font, Component.literal("MINECRAFT PARTY GAMES"), this.width / 2, this.height / 2 - 105, 0xFFFFD54F);
-        graphics.centeredText(this.font, Component.literal("1.0.0 • Variant 1"), this.width / 2, this.height / 2 - 89, 0xFFBDBDBD);
+        graphics.centeredText(this.font, Component.literal("1.0.0 • Variant 5"), this.width / 2, this.height / 2 - 89, 0xFFBDBDBD);
         graphics.centeredText(this.font, Component.literal("Choose your Bingo game"), this.width / 2, this.height / 2 - 75, 0xFFFFFFFF);
     }
 
