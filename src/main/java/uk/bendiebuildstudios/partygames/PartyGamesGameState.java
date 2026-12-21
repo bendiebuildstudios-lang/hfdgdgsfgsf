@@ -5,13 +5,20 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+
 public final class PartyGamesGameState {
     public enum Mode { BRITISH_90, AMERICAN_75, IMAGE_5X5 }
 
     private static final Random RANDOM = new Random();
+    private static final int AUTO_CALL_INTERVAL_TICKS = 100;
+    private static int autoCallTicks = 0;
+
     public static Mode mode = Mode.BRITISH_90;
-    public static int[][] card = new int[5][9];
-    public static boolean[][] marked = new boolean[5][9];
+    // British mode uses three independent 3x9 tickets. Other modes use ticket zero.
+    public static int[][][] cards = new int[3][5][9];
+    public static boolean[][][] markedCards = new boolean[3][5][9];
     public static final List<Integer> called = new ArrayList<>();
     public static boolean active = false;
     public static boolean won = false;
@@ -24,17 +31,20 @@ public final class PartyGamesGameState {
         called.clear();
         won = false;
         winTicks = 0;
+        autoCallTicks = 0;
         active = true;
-        card = new int[5][9];
-        marked = new boolean[5][9];
-        if (mode == Mode.BRITISH_90) generateBritishCard();
-        else if (mode == Mode.AMERICAN_75) generateAmericanCard();
-        else generateImageCard();
+        cards = new int[3][5][9];
+        markedCards = new boolean[3][5][9];
+        if (mode == Mode.BRITISH_90) {
+            for (int i = 0; i < 3; i++) generateBritishCard(i);
+        } else if (mode == Mode.AMERICAN_75) {
+            generateAmericanCard();
+        } else {
+            generateImageCard();
+        }
     }
 
-    private static void generateBritishCard() {
-        // A standard 90-ball ticket: 3 rows, 9 columns, 15 numbers total.
-        // Retry until each row has five cells and every column has one or two cells.
+    private static void generateBritishCard(int ticket) {
         boolean[][] occupied;
         while (true) {
             occupied = new boolean[3][9];
@@ -63,32 +73,7 @@ public final class PartyGamesGameState {
             for (int row = 0; row < 3; row++) if (occupied[row][col]) rows.add(row);
             rows.sort(Integer::compareTo);
             Collections.sort(pool);
-            for (int i = 0; i < rows.size(); i++) card[rows.get(i)][col] = pool.get(i);
-        }
-    }
-
-    private static void balanceBritishRows() {
-        int[] rowCounts = new int[3];
-        for (int r = 0; r < 3; r++)
-            for (int c = 0; c < 9; c++) if (card[r][c] != 0) rowCounts[r]++;
-        for (int target = 0; target < 3; target++) {
-            while (rowCounts[target] < 5) {
-                boolean moved = false;
-                for (int source = 0; source < 3 && !moved; source++) {
-                    if (rowCounts[source] <= 5) continue;
-                    for (int col = 0; col < 9; col++) {
-                        if (card[source][col] != 0 && card[target][col] == 0) {
-                            card[target][col] = card[source][col];
-                            card[source][col] = 0;
-                            rowCounts[target]++;
-                            rowCounts[source]--;
-                            moved = true;
-                            break;
-                        }
-                    }
-                }
-                if (!moved) break;
-            }
+            for (int i = 0; i < rows.size(); i++) cards[ticket][rows.get(i)][col] = pool.get(i);
         }
     }
 
@@ -99,12 +84,8 @@ public final class PartyGamesGameState {
             for (int n = ranges[col][0]; n <= ranges[col][1]; n++) pool.add(n);
             Collections.shuffle(pool, RANDOM);
             for (int row = 0; row < 5; row++) {
-                if (row == 2 && col == 2) {
-                    card[row][col] = 0;
-                    marked[row][col] = true;
-                } else {
-                    card[row][col] = pool.get(row < 2 ? row : row - 1);
-                }
+                if (row == 2 && col == 2) continue; // Blank centre square; no "FREE" label.
+                cards[0][row][col] = pool.get(row < 2 ? row : row - 1);
             }
         }
     }
@@ -113,50 +94,53 @@ public final class PartyGamesGameState {
         List<Integer> tiles = new ArrayList<>();
         for (int i = 1; i <= 25; i++) tiles.add(i);
         Collections.shuffle(tiles, RANDOM);
-        for (int i = 0; i < 25; i++) card[i / 5][i % 5] = tiles.get(i);
+        for (int i = 0; i < 25; i++) cards[0][i / 5][i % 5] = tiles.get(i);
     }
 
     public static int drawNext() {
         if (!active || won) return -1;
-        int max = mode == Mode.BRITISH_90 ? 90 : mode == Mode.AMERICAN_75 ? 75 : 25;
+        int max = maximumCalls();
         if (called.size() >= max) return -1;
         int number;
         do { number = RANDOM.nextInt(max) + 1; } while (called.contains(number));
         called.add(number);
-        for (int r = 0; r < 5; r++)
-            for (int c = 0; c < 9; c++)
-                if (card[r][c] == number) marked[r][c] = true;
         return number;
     }
 
+    public static void markCell(int ticket, int row, int col) {
+        if (!active || won || ticket < 0 || ticket >= ticketCount()) return;
+        if (row < 0 || row >= rows() || col < 0 || col >= columns()) return;
+        if (cards[ticket][row][col] == 0) return;
+        int number = cards[ticket][row][col];
+        if (called.contains(number)) markedCards[ticket][row][col] = !markedCards[ticket][row][col];
+    }
+
     public static boolean hasWinningLine() {
-        int rows = mode == Mode.BRITISH_90 ? 3 : 5;
-        int cols = mode == Mode.BRITISH_90 ? 9 : 5;
-        if (mode == Mode.BRITISH_90) {
-            for (int r = 0; r < 3; r++) {
+        for (int ticket = 0; ticket < ticketCount(); ticket++) {
+            int rowCount = rows();
+            int colCount = columns();
+            for (int r = 0; r < rowCount; r++) {
                 boolean complete = true;
-                for (int c = 0; c < 9; c++)
-                    if (card[r][c] != 0 && !marked[r][c]) complete = false;
+                for (int c = 0; c < colCount; c++)
+                    if (cards[ticket][r][c] != 0 && !markedCards[ticket][r][c]) complete = false;
                 if (complete) return true;
             }
-            return false;
+            if (mode != Mode.BRITISH_90) {
+                for (int c = 0; c < colCount; c++) {
+                    boolean complete = true;
+                    for (int r = 0; r < rowCount; r++)
+                        if (cards[ticket][r][c] != 0 && !markedCards[ticket][r][c]) complete = false;
+                    if (complete) return true;
+                }
+                boolean diagonalA = true, diagonalB = true;
+                for (int i = 0; i < 5; i++) {
+                    if (!markedCards[ticket][i][i]) diagonalA = false;
+                    if (!markedCards[ticket][i][4 - i]) diagonalB = false;
+                }
+                if (diagonalA || diagonalB) return true;
+            }
         }
-        for (int r = 0; r < rows; r++) {
-            boolean complete = true;
-            for (int c = 0; c < cols; c++) if (!marked[r][c]) complete = false;
-            if (complete) return true;
-        }
-        for (int c = 0; c < cols; c++) {
-            boolean complete = true;
-            for (int r = 0; r < rows; r++) if (!marked[r][c]) complete = false;
-            if (complete) return true;
-        }
-        boolean diagonalA = true, diagonalB = true;
-        for (int i = 0; i < 5; i++) {
-            if (!marked[i][i]) diagonalA = false;
-            if (!marked[i][4 - i]) diagonalB = false;
-        }
-        return diagonalA || diagonalB;
+        return false;
     }
 
     public static boolean claimBingo() {
@@ -170,17 +154,43 @@ public final class PartyGamesGameState {
 
     public static void tick() {
         if (winTicks > 0) winTicks--;
+        if (!active || won || called.size() >= maximumCalls()) return;
+        autoCallTicks++;
+        if (autoCallTicks >= AUTO_CALL_INTERVAL_TICKS) {
+            autoCallTicks = 0;
+            int number = drawNext();
+            if (number > 0) {
+                String spoken = mode == Mode.BRITISH_90 ? britishCall(number) : Integer.toString(number);
+                Minecraft.getInstance().getNarrator().sayNow(Component.literal(spoken));
+            }
+        }
     }
 
-    public static int maximumCalls() {
-        return mode == Mode.BRITISH_90 ? 90 : mode == Mode.AMERICAN_75 ? 75 : 25;
+    private static String britishCall(int number) {
+        return switch (number) {
+            case 1 -> "Number one, Kelly's eye";
+            case 2 -> "Number two, one little duck";
+            case 7 -> "Number seven, lucky seven";
+            case 11 -> "Number eleven, legs eleven";
+            case 22 -> "Number twenty two, two little ducks";
+            case 33 -> "Number thirty three, all the threes";
+            case 44 -> "Number forty four, all the fours";
+            case 55 -> "Number fifty five, all the fives";
+            case 66 -> "Number sixty six, clickety click";
+            case 77 -> "Number seventy seven, sunset strip";
+            case 88 -> "Number eighty eight, two fat ladies";
+            case 90 -> "Number ninety, top of the shop";
+            default -> "Number " + number;
+        };
     }
 
+    public static int maximumCalls() { return mode == Mode.BRITISH_90 ? 90 : mode == Mode.AMERICAN_75 ? 75 : 25; }
+    public static int ticketCount() { return mode == Mode.BRITISH_90 ? 3 : 1; }
     public static int rows() { return mode == Mode.BRITISH_90 ? 3 : 5; }
     public static int columns() { return mode == Mode.BRITISH_90 ? 9 : 5; }
     public static String modeName() {
         return switch (mode) {
-            case BRITISH_90 -> "British 90-ball";
+            case BRITISH_90 -> "British 90-ball • 3 cards";
             case AMERICAN_75 -> "American 75-ball";
             case IMAGE_5X5 -> "Image Bingo • 5×5";
         };

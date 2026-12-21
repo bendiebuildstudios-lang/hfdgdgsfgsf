@@ -4,17 +4,19 @@ A standalone client-side Fabric mod for Minecraft 26.2. This repository is separ
 
 ## Versioning
 - Mod version: **1.0.0**
-- Variant: **1**
-- Keep the release version at 1.0.0 while incrementing `mod_variant` for each subsequent change. The variant is included in the displayed mod version and build artifact version metadata.
+- Variant: **2**
+- Keep the release version at 1.0.0 while incrementing `mod_variant` for each subsequent change.
 
-## Current playable features
+## Current Bingo features
 - `/bingo` opens the Party Games menu.
-- British 90-ball Bingo cards (3 × 9, 15 numbers).
-- American 75-ball Bingo cards (5 × 5, free centre).
-- Image Bingo 5 × 5 mode with numbered theme slots, ready for user-provided images.
-- Draw-number controls, called-number tracking, automatic card marking, and win checking.
-- Large centred **BINGO!** win announcement.
-- Minecraft-style boss bar showing progress through the number pool.
+- British 90-ball Bingo with three 3×9 tickets at once.
+- American 75-ball Bingo with a blank centre square.
+- Image Bingo 5×5 mode with numbered theme slots.
+- Automatic number calls every five seconds.
+- Spoken calls use Minecraft's built-in narrator. Enable a narrator in **Options → Accessibility Settings → Narrator** to hear calls.
+- Players manually mark called numbers by clicking their cells. Uncalled numbers cannot be marked.
+- Claim Bingo button checks the marked ticket(s).
+- Large centred **BINGO!** win announcement and progress boss bar.
 
 ## Asset layout
 Keep British and American call audio separate:
@@ -24,7 +26,7 @@ Keep British and American call audio separate:
 Image Bingo themes live in:
 - `assets/partygames/images/5x5/themes/<Theme>/`
 
-Use matching numbered files for each tile/call, e.g. `1.png` and `1.mp3`. Add the audio files to the corresponding British/American audio folder; image themes can keep their numbered image files together with their matching audio subfolder.
+Use matching numbered files for each tile/call, e.g. `1.png` and `1.mp3`.
 
 ## Development
 - Minecraft: 26.2
