@@ -1,4 +1,2 @@
-American Bingo audio assets go in this folder.
-
-Suggested format: OGG Vorbis.
-Keep audio files separate from Java code so new calls and sounds can be added as resources.
+American 75-ball call audio belongs here.
+Use numbered files (1.mp3 through 75.mp3). Keep American recordings separate from British recordings.

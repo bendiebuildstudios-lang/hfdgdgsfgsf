@@ -1,4 +1,2 @@
-British Bingo audio assets go in this folder.
-
-Suggested format: OGG Vorbis.
-Keep audio files separate from Java code so new calls and sounds can be added as resources.
+British 90-ball call audio belongs here.
+Use numbered files (1.mp3 through 90.mp3). Keep British recordings separate from American recordings.
