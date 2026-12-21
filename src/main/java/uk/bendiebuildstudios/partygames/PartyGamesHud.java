@@ -18,12 +18,17 @@ public final class PartyGamesHud implements HudElement {
         int left = centre - barWidth / 2;
         int top = 12;
 
-        // Vanilla-style boss bar: dark frame, purple fill, and a centred title.
+        // Countdown bar drains from full to empty between automatic calls.
         graphics.fill(left - 1, top - 1, left + barWidth + 1, top + 11, 0xFF202020);
-        graphics.fill(left, top, left + barWidth, top + 10, 0xFF555555);
-        int progress = (int) (barWidth * (calls / (float) max));
-        if (progress > 0) graphics.fill(left, top, left + progress, top + 10, 0xFF8A2BE2);
-        graphics.centeredText(client.font, Component.literal("BINGO • " + calls + " / " + max), centre, top + 13, 0xFFFFFFFF);
+        graphics.fill(left, top, left + barWidth, top + 10, 0xFF353535);
+        float remaining = PartyGamesGameState.callTimerProgress();
+        int fillWidth = Math.round(barWidth * remaining);
+        if (fillWidth > 0) graphics.fill(left, top, left + fillWidth, top + 10, 0xFF36C96B);
+
+        String title = calls == 0 ? "BINGO • First call in " :
+            "BINGO • Next number in ";
+        int seconds = (PartyGamesGameState.ticksUntilNextCall() + 19) / 20;
+        graphics.centeredText(client.font, Component.literal(title + seconds + "s"), centre, top + 13, 0xFFFFFFFF);
 
         if (PartyGamesGameState.winTicks > 0) {
             int height = graphics.guiHeight();

@@ -184,6 +184,10 @@ public final class PartyGamesGameState {
         };
     }
 
+    public static float callTimerProgress() { return Math.max(0.0F, 1.0F - autoCallTicks / (float) AUTO_CALL_INTERVAL_TICKS); }
+
+    public static int ticksUntilNextCall() { return Math.max(0, AUTO_CALL_INTERVAL_TICKS - autoCallTicks); }
+
     public static int maximumCalls() { return mode == Mode.BRITISH_90 ? 90 : mode == Mode.AMERICAN_75 ? 75 : 25; }
     public static int ticketCount() { return mode == Mode.BRITISH_90 ? 3 : 1; }
     public static int rows() { return mode == Mode.BRITISH_90 ? 3 : 5; }
