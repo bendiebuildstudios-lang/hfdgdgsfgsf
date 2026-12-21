@@ -14,19 +14,28 @@ Standalone client-side Fabric mod for Minecraft 26.2. This project is separate f
 - Automatic number calls every 10 seconds.
 - Number calls use prerecorded OGG Vorbis files. Minecraft's narrator does not need to be enabled.
 
-## Add your number-call recordings
+## Add your Bingo audio recordings
 
-Put the numbered OGG files in these exact folders:
+Audio is organised into per-event folders so multiple recordings can be used for variety.
 
-- British 90-ball: `src/main/resources/assets/partygames/sounds/bingo/british/1.ogg` through `90.ogg`.
-- American 75-ball: `src/main/resources/assets/partygames/sounds/bingo/american/1.ogg` through `75.ogg`.
-- Image Bingo (Ducks): `src/main/resources/assets/partygames/sounds/bingo/image/ducks/1.ogg` through `25.ogg`.
+- British number calls: `sounds/bingo/british/<number>/<variant>.ogg` (1-90).
+- American number calls: `sounds/bingo/american/<number>/<variant>.ogg` (1-75).
+- Voice announcements use folders such as `first-a-line`, `then-a-pattern`,
+  `eyes-down`, `here-we-go`, `full-house`, `we-have-a-bingo`,
+  `anyone-else-have-a-bingo`, `you-have-a-bingo` and `next-game-soon`.
+- Image Bingo audio is theme-specific under `sounds/bingo/image/<theme>/`,
+  with numbered folders 1-25 and announcement folders.
 
-The game automatically chooses the British or American set based on the selected mode. Keep the two voice sets separate. Each file should clearly speak the matching number.
+Each event currently registers up to 10 variants named `1.ogg` through `10.ogg`.
+Minecraft randomly selects among available variants for a registered sound event.
+Missing audio files are not included in the repository; add your own recordings.
 
-All 190 sound events are registered in `src/main/resources/assets/partygames/sounds.json`. Do not rename the numbered files unless the registrations and code are changed too.
+Image textures must be stored separately from sounds:
+`textures/partygames/bingo/<theme>/<number>.png` (1-25).
+Themes prepared: Ducks, Pokemon, BBQ, Fortnite and Disney.
 
-Minecraft requires sound files under the resource `sounds` directory. Image textures must be stored separately under a texture resource directory; Minecraft cannot load both types from one shared physical resource folder.
+See the README files in the British, American, image-audio and theme folders
+for the exact folder examples.
 
 ## Development
 - Minecraft: 26.2
