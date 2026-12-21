@@ -1,2 +1,4 @@
-British 90-ball call audio belongs here.
-Use numbered files (1.mp3 through 90.mp3). Keep British recordings separate from American recordings.
+British 90-ball recordings are now loaded from:
+assets/partygames/sounds/bingo/british/1.ogg through 90.ogg
+
+See the repository README for the full path and setup.
