@@ -161,7 +161,7 @@ public final class PartyGamesGameState {
             int number = drawNext();
             if (number > 0) {
                 String spoken = mode == Mode.BRITISH_90 ? britishCall(number) : Integer.toString(number);
-                Minecraft.getInstance().getNarrator().sayNow(Component.literal(spoken));
+                Minecraft.getInstance().getNarrator().saySystemNow(Component.literal(spoken));
             }
         }
     }

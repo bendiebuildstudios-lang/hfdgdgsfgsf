@@ -3,6 +3,7 @@ package uk.bendiebuildstudios.partygames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -91,8 +92,10 @@ public final class PartyGamesGameScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && !PartyGamesGameState.won) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        if (event.button() == 0 && !PartyGamesGameState.won) {
             int centre = this.width / 2;
             if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
                 int cellW = BRITISH_CELL_WIDTH;
@@ -126,7 +129,7 @@ public final class PartyGamesGameScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
