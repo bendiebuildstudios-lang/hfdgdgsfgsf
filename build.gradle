@@ -2,7 +2,7 @@ plugins {
     id "net.fabricmc.fabric-loom" version "${loom_version}"
 }
 
-version = project.mod_version
+version = "${project.mod_version}+${project.mod_variant}"
 group = project.maven_group
 
 base {
