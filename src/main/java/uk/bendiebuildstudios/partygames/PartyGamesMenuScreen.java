@@ -7,7 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class PartyGamesMenuScreen extends Screen {
-    private enum Page { HOME, MODES, SHOP, PARTY, CODE }
+    private enum Page { HOME, MODES, SHOP, PARTY, CODE, TUTORIAL }
     private Page page = Page.HOME;
 
     public PartyGamesMenuScreen() { super(Component.literal("Minecraft Party Games")); }
@@ -38,6 +38,8 @@ public final class PartyGamesMenuScreen extends Screen {
                     .bounds(left, top + 42, buttonW, 30).build());
                 this.addRenderableWidget(Button.builder(Component.literal("ENTER CODE"), b -> show(Page.CODE))
                     .bounds(right, top + 42, buttonW, 30).build());
+                this.addRenderableWidget(Button.builder(Component.literal("HOW TO PLAY"), b -> show(Page.TUTORIAL))
+                    .bounds(centre - 66, top + 84, 132, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("X"), b -> onClose())
                     .bounds(centre + panelW / 2 - 34, top - 56, 24, 22).build());
             }
@@ -51,6 +53,16 @@ public final class PartyGamesMenuScreen extends Screen {
                     .bounds(left, top + 40, buttonW, 28).build());
                 this.addRenderableWidget(Button.builder(Component.literal("ARCADE BINGO • 4×4"), b -> start(PartyGamesGameState.Mode.ARCADE_4X4))
                     .bounds(right, top + 40, buttonW, 28).build());
+                this.addRenderableWidget(Button.builder(Component.literal("BACK"), b -> show(Page.HOME))
+                    .bounds(centre - 54, top + 88, 108, 22).build());
+            }
+            case TUTORIAL -> {
+                this.addRenderableWidget(Button.builder(Component.literal("PLAY: ONE LINE"), b -> PartyGamesAudio.playTutorialStep(1))
+                    .bounds(left, top + 8, buttonW, 26).build());
+                this.addRenderableWidget(Button.builder(Component.literal("PLAY: A PATTERN"), b -> PartyGamesAudio.playTutorialStep(2))
+                    .bounds(right, top + 8, buttonW, 26).build());
+                this.addRenderableWidget(Button.builder(Component.literal("PLAY: FULL HOUSE"), b -> PartyGamesAudio.playTutorialStep(3))
+                    .bounds(centre - 95, top + 46, 190, 26).build());
                 this.addRenderableWidget(Button.builder(Component.literal("BACK"), b -> show(Page.HOME))
                     .bounds(centre - 54, top + 88, 108, 22).build());
             }
@@ -83,6 +95,7 @@ public final class PartyGamesMenuScreen extends Screen {
             case SHOP -> "THE SHOP";
             case PARTY -> "YOUR PARTY";
             case CODE -> "JOIN A PRIVATE LOBBY";
+            case TUTORIAL -> "HOW TO PLAY BINGO";
         };
         graphics.centeredText(this.font, Component.literal(heading), centre, top + 18, 0xFFFFD45A);
 
@@ -110,6 +123,12 @@ public final class PartyGamesMenuScreen extends Screen {
                 graphics.centeredText(this.font, Component.literal("Private six-character lobby codes will go here."), centre, top + 70, 0xFFFFFFFF);
                 graphics.centeredText(this.font, Component.literal("Code entry cannot join a lobby until relay support is connected."), centre, top + 91, 0xFFFFD45A);
                 graphics.centeredText(this.font, Component.literal("The keypad is not active yet."), centre, top + 164, 0xFF91A5BB);
+            }
+            case TUTORIAL -> {
+                graphics.centeredText(this.font, Component.literal("1. Get one complete line across your card."), centre, top + 76, 0xFFFFFFFF);
+                graphics.centeredText(this.font, Component.literal("2. Complete the pattern shown for that round."), centre, top + 94, 0xFFFFFFFF);
+                graphics.centeredText(this.font, Component.literal("3. Mark every required space for a FULL HOUSE."), centre, top + 112, 0xFFFFFFFF);
+                graphics.centeredText(this.font, Component.literal("Press each button to hear the supplied announcement."), centre, top + 164, 0xFF91A5BB);
             }
         }
     }
