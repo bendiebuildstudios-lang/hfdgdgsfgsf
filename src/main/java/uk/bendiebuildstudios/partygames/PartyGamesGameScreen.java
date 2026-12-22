@@ -89,6 +89,14 @@ public final class PartyGamesGameScreen extends Screen {
                 int headerY = startY + ticket * (ticketHeight + BRITISH_TICKET_GAP);
                 graphics.centeredText(this.font, Component.literal("TICKET " + (ticket + 1)), centre, headerY, 0xFFFFD54F);
                 int gridY = headerY + 12;
+                int[] ticketColours = {0xFFFF72B6, 0xFF55C7E8, 0xFFB68CFF};
+                int outline = ticketColours[ticket];
+                int right = startX + 9 * cellW;
+                int bottom = gridY + 3 * cellH;
+                graphics.fill(startX - 3, gridY - 3, right + 3, gridY, outline);
+                graphics.fill(startX - 3, bottom, right + 3, bottom + 3, outline);
+                graphics.fill(startX - 3, gridY, startX, bottom, outline);
+                graphics.fill(right, gridY, right + 3, bottom, outline);
                 for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) {
                     int x = startX + c * cellW;
                     int y = gridY + r * cellH;
