@@ -150,9 +150,9 @@ public final class PartyGamesGameState {
                     if (complete) return true;
                 }
                 boolean diagonalA = true, diagonalB = true;
-                for (int i = 0; i < 5; i++) {
+                for (int i = 0; i < rows(); i++) {
                     if (!(mode == Mode.AMERICAN_75 && i == 2) && !markedCards[ticket][i][i]) diagonalA = false;
-                    if (!(mode == Mode.AMERICAN_75 && i == 2) && !markedCards[ticket][i][4 - i]) diagonalB = false;
+                    if (!(mode == Mode.AMERICAN_75 && i == 2) && !markedCards[ticket][i][columns() - 1 - i]) diagonalB = false;
                 }
                 if (diagonalA || diagonalB) return true;
             }
@@ -210,7 +210,8 @@ public final class PartyGamesGameState {
         return switch (mode) {
             case BRITISH_90 -> "British 90-ball • 3 tickets";
             case AMERICAN_75 -> "American 75-ball";
-            case IMAGE_5X5 -> "Image Bingo • 5×5";\n            case ARCADE_4X4 -> "Arcade Bingo • 4×4";
+            case IMAGE_5X5 -> "Image Bingo • 5×5";
+            case ARCADE_4X4 -> "Arcade Bingo • 4×4";
         };
     }
 }
