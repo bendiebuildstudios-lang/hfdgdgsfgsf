@@ -70,11 +70,13 @@ tasks.register("prepareBingoImages") {
                     double scale = Math.min(canvasSize / (double) original.width, canvasSize / (double) original.height)
                     int drawWidth = Math.max(1, (int) Math.round(original.width * scale))
                     int drawHeight = Math.max(1, (int) Math.round(original.height * scale))
+                    int drawX = (canvasSize - drawWidth).intdiv(2)
+                    int drawY = (canvasSize - drawHeight).intdiv(2)
                     def resized = new java.awt.image.BufferedImage(canvasSize, canvasSize, java.awt.image.BufferedImage.TYPE_INT_ARGB)
                     def graphics = resized.createGraphics()
                     graphics.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
                     graphics.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY)
-                    graphics.drawImage(original, (canvasSize - drawWidth) / 2, (canvasSize - drawHeight) / 2, drawWidth, drawHeight, null)
+                    graphics.drawImage(original, drawX, drawY, drawWidth, drawHeight, null)
                     graphics.dispose()
 
                     if (!javax.imageio.ImageIO.write(resized, "png", target)) {
