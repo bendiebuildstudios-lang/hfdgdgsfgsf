@@ -127,7 +127,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int y = startY + r * cellH;
                 int number = PartyGamesGameState.cards[0][r][c];
                 boolean marked = PartyGamesGameState.markedCards[0][r][c];
-                boolean free = PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75 && r == 2 && c == 2;
+                boolean free = (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75 || PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) && r == 2 && c == 2;
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number);
                 int bg = free && marked ? 0xFF247A45 : free ? 0xFF30343B : marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF30343B;
                 graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
