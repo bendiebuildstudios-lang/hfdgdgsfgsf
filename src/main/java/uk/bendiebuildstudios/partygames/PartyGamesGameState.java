@@ -9,7 +9,7 @@ import java.util.Set;
 
 
 public final class PartyGamesGameState {
-    public enum Mode { BRITISH_90, AMERICAN_75, IMAGE_5X5 }
+    public enum Mode { BRITISH_90, AMERICAN_75, IMAGE_5X5, ARCADE_4X4 }
 
     private static final Random RANDOM = new Random();
     private static final int AUTO_CALL_INTERVAL_TICKS = 200; // 10 seconds
@@ -104,7 +104,7 @@ public final class PartyGamesGameState {
         for (int i = 0; i < 25; i++) cards[0][i / 5][i % 5] = tiles.get(i);
     }
 
-    public static int drawNext() {
+    private static void generateArcadeCard() {\n        List<Integer> pool = new ArrayList<>();\n        for (int n = 1; n <= 64; n++) pool.add(n);\n        Collections.shuffle(pool, RANDOM);\n        for (int i = 0; i < 16; i++) cards[0][i / 4][i % 4] = pool.get(i);\n    }\n\n    public static int drawNext() {
         if (!active || won) return -1;
         int max = maximumCalls();
         if (called.size() >= max) return -1;
@@ -202,15 +202,15 @@ public final class PartyGamesGameState {
 
     public static float callTimerProgress() { return Math.max(0.0F, 1.0F - autoCallTicks / (float) AUTO_CALL_INTERVAL_TICKS); }
     public static int ticksUntilNextCall() { return Math.max(0, AUTO_CALL_INTERVAL_TICKS - autoCallTicks); }
-    public static int maximumCalls() { return mode == Mode.BRITISH_90 ? 90 : mode == Mode.AMERICAN_75 ? 75 : 25; }
+    public static int maximumCalls() { return mode == Mode.BRITISH_90 ? 90 : mode == Mode.AMERICAN_75 ? 75 : mode == Mode.IMAGE_5X5 ? 25 : 64; }
     public static int ticketCount() { return mode == Mode.BRITISH_90 ? 3 : 1; }
-    public static int rows() { return mode == Mode.BRITISH_90 ? 3 : 5; }
-    public static int columns() { return mode == Mode.BRITISH_90 ? 9 : 5; }
+    public static int rows() { return mode == Mode.BRITISH_90 ? 3 : mode == Mode.ARCADE_4X4 ? 4 : 5; }
+    public static int columns() { return mode == Mode.BRITISH_90 ? 9 : mode == Mode.ARCADE_4X4 ? 4 : 5; }
     public static String modeName() {
         return switch (mode) {
             case BRITISH_90 -> "British 90-ball • 3 tickets";
             case AMERICAN_75 -> "American 75-ball";
-            case IMAGE_5X5 -> "Image Bingo • 5×5";
+            case IMAGE_5X5 -> "Image Bingo • 5×5";\n            case ARCADE_4X4 -> "Arcade Bingo • 4×4";
         };
     }
 }
