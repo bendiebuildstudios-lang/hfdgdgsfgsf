@@ -22,16 +22,38 @@ public final class PartyGamesClient implements ClientModInitializer {
         new KeyMapping("key.partygames.toggle_board", InputConstants.Type.KEYSYM, InputConstants.KEY_F8, BOARD_CATEGORY)
     );
 
+    private static int testImage(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source,
+                                 PartyGamesImageTheme.Theme theme) {
+        var client = net.minecraft.client.Minecraft.getInstance();
+        client.execute(() -> {
+            PartyGamesGameState.startImageBingo(theme);
+            int firstTile = PartyGamesGameState.cards[0][0][0];
+            PartyGamesGameState.called.add(firstTile);
+            PartyGamesAudio.playNumber(PartyGamesGameState.Mode.IMAGE_5X5, firstTile);
+            client.gui.setScreen(new PartyGamesGameScreen());
+        });
+        String audioStatus = (theme == PartyGamesImageTheme.Theme.FORTNITE || theme == PartyGamesImageTheme.Theme.DISNEY)
+            ? "The first card image and its numbered sound are being tested."
+            : "The image card will open, but this theme has no matching numbered sound recordings yet.";
+        source.sendFeedback(Component.literal("§eImage Bingo test: " + theme.displayName() + ". " + audioStatus));
+        return 1;
+    }
+
     @Override
     public void onInitializeClient() {
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
             dispatcher.register(ClientCommands.literal("bingo").executes(context -> {
                 var client = net.minecraft.client.Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));
                 context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 7"));
                 return 1;
-            }))
-        );
+            }));
+            dispatcher.register(ClientCommands.literal("bingotestimage")
+                .then(ClientCommands.literal("food").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.FOOD)))
+                .then(ClientCommands.literal("fortnite").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.FORTNITE)))
+                .then(ClientCommands.literal("marvel").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.MARVEL)))
+                .then(ClientCommands.literal("disney").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.DISNEY))));
+        });
 
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath(MOD_ID, "party_games_hud"),
