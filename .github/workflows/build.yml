@@ -32,8 +32,31 @@ jobs:
       - name: Build
         run: gradle build
 
-      - name: Upload mod JAR
+      - name: Verify playable mod JAR
+        shell: bash
+        run: |
+          shopt -s nullglob
+          jars=(build/libs/minecraft-party-games-*.jar)
+          playable=()
+          for jar in "${jars[@]}"; do
+            if [[ "$jar" != *-sources.jar ]]; then
+              playable+=("$jar")
+            fi
+          done
+          if [[ ${#playable[@]} -ne 1 ]]; then
+            echo "Expected exactly one playable mod JAR, found ${#playable[@]}"
+            printf '%s\n' "${playable[@]}"
+            exit 1
+          fi
+          echo "Packaging: ${playable[0]}"
+          ls -lh "${playable[0]}"
+
+      - name: Upload playable mod JAR only
         uses: actions/upload-artifact@v4
         with:
           name: minecraft-party-games
-          path: build/libs/*.jar
+          path: |
+            build/libs/minecraft-party-games-*.jar
+            !build/libs/*-sources.jar
+          if-no-files-found: error
+          compression-level: 0
