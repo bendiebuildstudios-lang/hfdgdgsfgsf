@@ -7,28 +7,58 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class PartyGamesMenuScreen extends Screen {
+    private enum Page { HOME, MODES, SHOP, PARTY, CODE }
+    private Page page = Page.HOME;
+
     public PartyGamesMenuScreen() { super(Component.literal("Minecraft Party Games")); }
+
+    private void show(Page next) {
+        page = next;
+        this.clearWidgets();
+        this.init();
+    }
 
     @Override
     protected void init() {
         int centre = this.width / 2;
-        int cardW = Math.min(190, (this.width - 48) / 2);
+        int panelW = Math.min(460, this.width - 28);
+        int buttonW = Math.min(190, (panelW - 36) / 2);
         int gap = 12;
-        int left = centre - cardW - gap / 2;
+        int left = centre - buttonW - gap / 2;
         int right = centre + gap / 2;
         int top = this.height / 2 - 48;
-        int h = 28;
-        this.addRenderableWidget(Button.builder(Component.literal("BRITISH • 90 BALL"), b -> start(PartyGamesGameState.Mode.BRITISH_90))
-            .bounds(left, top, cardW, h).build());
-        this.addRenderableWidget(Button.builder(Component.literal("AMERICAN • 75 BALL"), b -> start(PartyGamesGameState.Mode.AMERICAN_75))
-            .bounds(right, top, cardW, h).build());
-        this.addRenderableWidget(Button.builder(Component.literal("IMAGE BINGO • 5×5"), b ->
-            Minecraft.getInstance().gui.setScreen(new PartyGamesThemeScreen()))
-            .bounds(left, top + 58, cardW, h).build());
-        this.addRenderableWidget(Button.builder(Component.literal("ARCADE BINGO • 4×4"), b -> start(PartyGamesGameState.Mode.ARCADE_4X4))
-            .bounds(right, top + 58, cardW, h).build());
-        this.addRenderableWidget(Button.builder(Component.literal("CLOSE"), b -> onClose())
-            .bounds(centre - 70, top + 112, 140, 22).build());
+
+        switch (page) {
+            case HOME -> {
+                this.addRenderableWidget(Button.builder(Component.literal("PLAY BINGO"), b -> show(Page.MODES))
+                    .bounds(left, top, buttonW, 30).build());
+                this.addRenderableWidget(Button.builder(Component.literal("SHOP"), b -> show(Page.SHOP))
+                    .bounds(right, top, buttonW, 30).build());
+                this.addRenderableWidget(Button.builder(Component.literal("PARTY"), b -> show(Page.PARTY))
+                    .bounds(left, top + 42, buttonW, 30).build());
+                this.addRenderableWidget(Button.builder(Component.literal("ENTER CODE"), b -> show(Page.CODE))
+                    .bounds(right, top + 42, buttonW, 30).build());
+                this.addRenderableWidget(Button.builder(Component.literal("X"), b -> onClose())
+                    .bounds(centre + panelW / 2 - 34, top - 56, 24, 22).build());
+            }
+            case MODES -> {
+                this.addRenderableWidget(Button.builder(Component.literal("BRITISH • 90 BALL"), b -> start(PartyGamesGameState.Mode.BRITISH_90))
+                    .bounds(left, top, buttonW, 28).build());
+                this.addRenderableWidget(Button.builder(Component.literal("AMERICAN • 75 BALL"), b -> start(PartyGamesGameState.Mode.AMERICAN_75))
+                    .bounds(right, top, buttonW, 28).build());
+                this.addRenderableWidget(Button.builder(Component.literal("IMAGE BINGO • 5×5"), b ->
+                    Minecraft.getInstance().gui.setScreen(new PartyGamesThemeScreen()))
+                    .bounds(left, top + 40, buttonW, 28).build());
+                this.addRenderableWidget(Button.builder(Component.literal("ARCADE BINGO • 4×4"), b -> start(PartyGamesGameState.Mode.ARCADE_4X4))
+                    .bounds(right, top + 40, buttonW, 28).build());
+                this.addRenderableWidget(Button.builder(Component.literal("BACK"), b -> show(Page.HOME))
+                    .bounds(centre - 54, top + 88, 108, 22).build());
+            }
+            case SHOP, PARTY, CODE -> {
+                this.addRenderableWidget(Button.builder(Component.literal("BACK"), b -> show(Page.HOME))
+                    .bounds(centre - 54, top + 88, 108, 22).build());
+            }
+        }
     }
 
     private void start(PartyGamesGameState.Mode mode) {
@@ -39,17 +69,49 @@ public final class PartyGamesMenuScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         int centre = this.width / 2;
-        int panelW = Math.min(440, this.width - 24);
+        int panelW = Math.min(460, this.width - 28);
         int left = centre - panelW / 2;
-        int top = this.height / 2 - 112;
-        graphics.fill(0, 0, this.width, this.height, 0xC9080D16);
-        graphics.fill(left, top, left + panelW, top + 178, 0xF0192230);
-        graphics.fill(left + 2, top + 2, left + panelW - 2, top + 4, 0xFFFFC94A);
+        int top = this.height / 2 - 116;
+        graphics.fill(0, 0, this.width, this.height, 0xD9080D16);
+        graphics.fill(left, top, left + panelW, top + 190, 0xF0192230);
+        graphics.fill(left + 2, top + 2, left + panelW - 2, top + 5, 0xFFFFC94A);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
-        graphics.centeredText(this.font, Component.literal("MINECRAFT PARTY GAMES"), centre, top + 16, 0xFFFFD45A);
-        graphics.centeredText(this.font, Component.literal("BINGO NIGHT"), centre, top + 34, 0xFFFFFFFF);
-        graphics.centeredText(this.font, Component.literal("Choose a game mode to get started"), centre, top + 70, 0xFFB9C7D8);
-        graphics.centeredText(this.font, Component.literal("BRITISH  •  AMERICAN  •  IMAGE  •  ARCADE"), centre, top + 157, 0xFF91A5BB);
+
+        String heading = switch (page) {
+            case HOME -> "MINECRAFT PARTY GAMES";
+            case MODES -> "CHOOSE YOUR BINGO";
+            case SHOP -> "THE SHOP";
+            case PARTY -> "YOUR PARTY";
+            case CODE -> "JOIN A PRIVATE LOBBY";
+        };
+        graphics.centeredText(this.font, Component.literal(heading), centre, top + 18, 0xFFFFD45A);
+
+        switch (page) {
+            case HOME -> {
+                graphics.centeredText(this.font, Component.literal("BINGO NIGHT"), centre, top + 40, 0xFFFFFFFF);
+                graphics.centeredText(this.font, Component.literal("Play together. Mark your card. Call BINGO!"), centre, top + 66, 0xFFB9C7D8);
+                graphics.centeredText(this.font, Component.literal("PLAY  •  SHOP  •  PARTY  •  PRIVATE CODE"), centre, top + 164, 0xFF91A5BB);
+            }
+            case MODES -> {
+                graphics.centeredText(this.font, Component.literal("Choose a game to start a round."), centre, top + 58, 0xFFB9C7D8);
+                graphics.centeredText(this.font, Component.literal("British  •  American  •  Image  •  Arcade"), centre, top + 164, 0xFF91A5BB);
+            }
+            case SHOP -> {
+                graphics.centeredText(this.font, Component.literal("Card colours and sound packs will live here."), centre, top + 70, 0xFFFFFFFF);
+                graphics.centeredText(this.font, Component.literal("Purchases and unlocks are not connected yet."), centre, top + 91, 0xFFFFD45A);
+                graphics.centeredText(this.font, Component.literal("Cosmetics are intended to unlock through play."), centre, top + 164, 0xFF91A5BB);
+            }
+            case PARTY -> {
+                graphics.centeredText(this.font, Component.literal("Party members, player heads and the host crown."), centre, top + 70, 0xFFFFFFFF);
+                graphics.centeredText(this.font, Component.literal("The multiplayer relay still needs connecting to the mod."), centre, top + 91, 0xFFFFD45A);
+                graphics.centeredText(this.font, Component.literal("No connected players can be shown yet."), centre, top + 164, 0xFF91A5BB);
+            }
+            case CODE -> {
+                graphics.centeredText(this.font, Component.literal("Private six-character lobby codes will go here."), centre, top + 70, 0xFFFFFFFF);
+                graphics.centeredText(this.font, Component.literal("Code entry cannot join a lobby until relay support is connected."), centre, top + 91, 0xFFFFD45A);
+                graphics.centeredText(this.font, Component.literal("The keypad is not active yet."), centre, top + 164, 0xFF91A5BB);
+            }
+        }
     }
 
     @Override
