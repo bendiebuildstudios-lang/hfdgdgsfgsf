@@ -116,10 +116,15 @@ public final class PartyGamesGameState {
     }
 
     private static void generateArcadeCard() {
-        List<Integer> pool = new ArrayList<>();
-        for (int n = 1; n <= 80; n++) pool.add(n);
-        Collections.shuffle(pool, RANDOM);
-        for (int i = 0; i < 16; i++) cards[0][i / 4][i % 4] = pool.get(i);
+        // Arcade columns are fixed to their colour bands:
+        // Red 1-20, Yellow 21-40, Blue 41-60, White 61-80.
+        for (int col = 0; col < 4; col++) {
+            List<Integer> pool = new ArrayList<>();
+            int first = col * 20 + 1;
+            for (int n = first; n < first + 20; n++) pool.add(n);
+            Collections.shuffle(pool, RANDOM);
+            for (int row = 0; row < 4; row++) cards[0][row][col] = pool.get(row);
+        }
     }
 
     public static int drawNext() {
@@ -137,13 +142,13 @@ public final class PartyGamesGameState {
         if (row < 0 || row >= rows() || col < 0 || col >= columns()) return;
         if ((mode == Mode.AMERICAN_75 || mode == Mode.IMAGE_5X5) && row == 2 && col == 2) return;
         int number = cards[ticket][row][col];
-        // A number can only be marked after it leaves the five-call display.
-        // Marks are permanent for this card: clicking again never unmarks a number.
-        if (number > 0 && called.contains(number) && !recentCalls().contains(number)) markedCards[ticket][row][col] = true;
+        // Players may mark a number as soon as it is called, including while it
+        // remains in the recent-call strip. Marks are permanent for this card.
+        if (number > 0 && called.contains(number)) markedCards[ticket][row][col] = true;
     }
 
     public static List<Integer> recentCalls() {
-        return called.subList(Math.max(0, called.size() - 5), called.size());
+        return called.subList(Math.max(0, called.size() - 4), called.size());
     }
 
     public static boolean hasWinningLine() {
