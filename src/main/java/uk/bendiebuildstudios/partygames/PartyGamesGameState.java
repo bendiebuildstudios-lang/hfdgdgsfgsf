@@ -104,7 +104,14 @@ public final class PartyGamesGameState {
         for (int i = 0; i < 25; i++) cards[0][i / 5][i % 5] = tiles.get(i);
     }
 
-    private static void generateArcadeCard() {\n        List<Integer> pool = new ArrayList<>();\n        for (int n = 1; n <= 64; n++) pool.add(n);\n        Collections.shuffle(pool, RANDOM);\n        for (int i = 0; i < 16; i++) cards[0][i / 4][i % 4] = pool.get(i);\n    }\n\n    public static int drawNext() {
+    private static void generateArcadeCard() {
+        List<Integer> pool = new ArrayList<>();
+        for (int n = 1; n <= 64; n++) pool.add(n);
+        Collections.shuffle(pool, RANDOM);
+        for (int i = 0; i < 16; i++) cards[0][i / 4][i % 4] = pool.get(i);
+    }
+
+    public static int drawNext() {
         if (!active || won) return -1;
         int max = maximumCalls();
         if (called.size() >= max) return -1;
