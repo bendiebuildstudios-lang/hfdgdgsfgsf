@@ -4,7 +4,7 @@ Standalone client-side Fabric mod for Minecraft 26.2. This project is separate f
 
 ## Version
 - Mod version: 1.0.0
-- Variant: 6
+- Variant: 7
 
 ## Bingo
 - `/bingo` opens the Party Games menu.
@@ -13,6 +13,12 @@ Standalone client-side Fabric mod for Minecraft 26.2. This project is separate f
 - Image Bingo 5×5 (Ducks theme audio event names are prepared).
 - Automatic number calls every 10 seconds.
 - Number calls use prerecorded OGG Vorbis files. Minecraft's narrator does not need to be enabled.
+
+## Multiplayer relay
+
+The external relay service foundation is in `relay/`. It uses a Cloudflare Worker and Durable Objects so Minecraft servers do not need a plugin or server-side mod. All players still need the client mod.
+
+The relay deployment requires a Cloudflare account and the GitHub Actions secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. See [relay/README.md](relay/README.md). The relay backend is staged separately from the in-game multiplayer client integration; multiplayer is not ready to use until that client connection and lobby UI are completed and tested.
 
 ## Add your Bingo audio recordings
 
