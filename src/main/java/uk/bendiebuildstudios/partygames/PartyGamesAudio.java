@@ -17,6 +17,19 @@ public final class PartyGamesAudio {
         volume = Math.max(0.0F, Math.min(1.0F, value));
     }
 
+    public static void playTutorialStep(int step) {
+        String clip = switch (step) {
+            case 1 -> "first-a-line";
+            case 2 -> "then-a-pattern";
+            case 3 -> "full-house";
+            default -> null;
+        };
+        if (clip == null) return;
+        Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, "bingo/british/" + clip);
+        SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume));
+    }
+
     public static void playNumber(PartyGamesGameState.Mode mode, int number) {
         if (number < 1) return;
 
