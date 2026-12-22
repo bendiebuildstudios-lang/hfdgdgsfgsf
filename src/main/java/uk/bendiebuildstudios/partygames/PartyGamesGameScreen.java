@@ -53,7 +53,10 @@ public final class PartyGamesGameScreen extends Screen {
         int fill = Math.round(barWidth * PartyGamesGameState.callTimerProgress());
         if (fill > 0) graphics.fill(barLeft, 20, barLeft + fill, 28, 0xFF36C96B);
         int seconds = (PartyGamesGameState.ticksUntilNextCall() + 19) / 20;
-        graphics.centeredText(this.font, Component.literal((PartyGamesGameState.called.isEmpty() ? "First call in " : "Next call in ") + seconds + "s"), centre, 31, 0xFFFFFFFF);
+        graphics.centeredText(this.font, Component.literal(PartyGamesGameState.countdownActive()
+            ? PartyGamesGameState.countdownLabel()
+            : (PartyGamesGameState.called.isEmpty() ? "First call in " : "Next call in ") + seconds + "s"),
+            centre, 31, PartyGamesGameState.countdownActive() ? 0xFFFFD52F : 0xFFFFFFFF);
 
         // Four recent calls sit centrally. The newest call occupies the
         // right-most slot, so each new call enters from the right and older
@@ -209,6 +212,7 @@ public final class PartyGamesGameScreen extends Screen {
             }
         }
 
+        if (!CosmeticProfile.equipped().isEmpty()) drawCompanion(graphics, 18, this.height - 72);
         // Large, high-contrast yellow claim button at the bottom-right.
         graphics.fill(this.width - 176, this.height - 58, this.width - 16, this.height - 14, 0xFFFFD52F);
         graphics.fill(this.width - 173, this.height - 55, this.width - 19, this.height - 17, 0xFFFFE66B);
@@ -218,6 +222,41 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.fill(centre - 130, this.height / 2 - 42, centre + 130, this.height / 2 + 42, 0xDD101010);
             graphics.centeredText(this.font, Component.literal("BINGO!"), centre, this.height / 2 - 17, 0xFFFFFF00);
             graphics.centeredText(this.font, Component.literal("YOU WON!"), centre, this.height / 2 + 7, 0xFFFFFFFF);
+        }
+    }
+
+    private void drawCompanion(GuiGraphicsExtractor graphics, int x, int y) {
+        String pet = CosmeticProfile.equipped();
+        int body = switch (pet) {
+            case "wolf" -> 0xFFB8B8B8;
+            case "toy_duck" -> 0xFFFFD83D;
+            case "mini_bee" -> 0xFFFFC928;
+            case "slime" -> 0xFF59D98E;
+            case "crown" -> 0xFFFFD34E;
+            case "paw_trail" -> 0xFFB68AE8;
+            default -> 0xFFB8B8B8;
+        };
+        graphics.fill(x + 5, y + 9, x + 31, y + 25, body);
+        graphics.fill(x + 23, y + 3, x + 38, y + 18, body);
+        graphics.fill(x + 24, y - 2, x + 29, y + 7, body);
+        graphics.fill(x + 33, y - 2, x + 38, y + 7, body);
+        graphics.fill(x + 33, y + 9, x + 36, y + 12, 0xFF171717);
+        graphics.fill(x + 36, y + 15, x + 41, y + 18, 0xFF252525);
+        graphics.fill(x + 9, y + 23, x + 14, y + 30, 0xFF777777);
+        graphics.fill(x + 25, y + 23, x + 30, y + 30, 0xFF777777);
+        if (pet.equals("mini_bee")) {
+            graphics.fill(x + 7, y + 13, x + 30, y + 17, 0xFF242424);
+            graphics.fill(x + 5, y + 4, x + 14, y + 10, 0x99FFFFFF);
+        } else if (pet.equals("toy_duck")) {
+            graphics.fill(x + 36, y + 14, x + 44, y + 17, 0xFFFF8A28);
+        } else if (pet.equals("crown")) {
+            graphics.fill(x + 22, y - 8, x + 39, y - 3, 0xFFFFD34E);
+            graphics.fill(x + 24, y - 12, x + 28, y - 7, 0xFFFFD34E);
+            graphics.fill(x + 30, y - 14, x + 34, y - 7, 0xFFFFD34E);
+            graphics.fill(x + 35, y - 12, x + 39, y - 7, 0xFFFFD34E);
+        } else if (pet.equals("slime")) {
+            graphics.fill(x + 27, y + 8, x + 30, y + 11, 0xFF173B2A);
+            graphics.fill(x + 34, y + 8, x + 37, y + 11, 0xFF173B2A);
         }
     }
 
