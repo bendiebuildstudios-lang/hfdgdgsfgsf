@@ -18,6 +18,22 @@ public final class PartyGamesHud implements HudElement {
         int left = centre - barWidth / 2;
         int top = 12;
 
+        // Keep the four most recent calls visible when F8 hides the full board.
+        var recent = PartyGamesGameState.recentCalls();
+        int boxW = 34;
+        int gap = 5;
+        int stripW = boxW * 4 + gap * 3;
+        int stripLeft = centre - stripW / 2;
+        graphics.fill(stripLeft - 7, top + 24, stripLeft + stripW + 7, top + 55, 0xAA101318);
+        for (int i = 0; i < 4; i++) {
+            int x = stripLeft + i * (boxW + gap);
+            graphics.fill(x, top + 29, x + boxW, top + 50, 0xFF111318);
+            if (i < recent.size()) {
+                graphics.fill(x + 1, top + 30, x + boxW - 1, top + 49, 0xFF3A414B);
+                graphics.centeredText(client.font, Component.literal(Integer.toString(recent.get(i))), x + boxW / 2, top + 35, 0xFFFFFFFF);
+            }
+        }
+
         // Countdown bar drains from full to empty between automatic calls.
         graphics.fill(left - 1, top - 1, left + barWidth + 1, top + 11, 0xFF202020);
         graphics.fill(left, top, left + barWidth, top + 10, 0xFF353535);
