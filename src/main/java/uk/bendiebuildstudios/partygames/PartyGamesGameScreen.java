@@ -26,9 +26,9 @@ public final class PartyGamesGameScreen extends Screen {
     protected void init() {
         int centre = this.width / 2;
         int bottom = this.height - 34;
-        this.addRenderableWidget(Button.builder(Component.literal("BINGO!"), b ->
+        this.addRenderableWidget(Button.builder(Component.literal(""), b ->
             PartyGamesGameState.claimBingo()
-        ).bounds(centre - 70, bottom, 140, 24).build());
+        ).bounds(this.width - 176, this.height - 58, 160, 44).build());
         this.addRenderableWidget(Button.builder(Component.literal("X"), b ->
             Minecraft.getInstance().gui.setScreen(null)
         ).bounds(this.width - 34, 8, 24, 22).build());
@@ -208,6 +208,11 @@ public final class PartyGamesGameScreen extends Screen {
                 if (marked) drawScribble(graphics, x, y, cellW - 2, cellH - 2);
             }
         }
+
+        // Large, high-contrast yellow claim button at the bottom-right.
+        graphics.fill(this.width - 176, this.height - 58, this.width - 16, this.height - 14, 0xFFFFD52F);
+        graphics.fill(this.width - 173, this.height - 55, this.width - 19, this.height - 17, 0xFFFFE66B);
+        graphics.centeredText(this.font, Component.literal("BINGO"), this.width - 96, this.height - 42, 0xFF171717);
 
         if (PartyGamesGameState.won) {
             graphics.fill(centre - 130, this.height / 2 - 42, centre + 130, this.height / 2 + 42, 0xDD101010);
