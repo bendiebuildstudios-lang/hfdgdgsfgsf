@@ -111,7 +111,7 @@ public final class PartyGamesGameState {
 
     private static void generateArcadeCard() {
         List<Integer> pool = new ArrayList<>();
-        for (int n = 1; n <= 64; n++) pool.add(n);
+        for (int n = 1; n <= 80; n++) pool.add(n);
         Collections.shuffle(pool, RANDOM);
         for (int i = 0; i < 16; i++) cards[0][i / 4][i % 4] = pool.get(i);
     }
@@ -213,7 +213,7 @@ public final class PartyGamesGameState {
     public static int nextCallInterval() { return called.isEmpty() ? FIRST_CALL_INTERVAL_TICKS : AUTO_CALL_INTERVAL_TICKS; }
     public static float callTimerProgress() { return Math.max(0.0F, 1.0F - autoCallTicks / (float) nextCallInterval()); }
     public static int ticksUntilNextCall() { return Math.max(0, nextCallInterval() - autoCallTicks); }
-    public static int maximumCalls() { return mode == Mode.BRITISH_90 ? 90 : mode == Mode.AMERICAN_75 ? 75 : mode == Mode.IMAGE_5X5 ? 25 : 64; }
+    public static int maximumCalls() { return mode == Mode.BRITISH_90 ? 90 : mode == Mode.AMERICAN_75 ? 75 : mode == Mode.IMAGE_5X5 ? 25 : 80; }
     public static int ticketCount() { return mode == Mode.BRITISH_90 ? 3 : 1; }
     public static int rows() { return mode == Mode.BRITISH_90 ? 3 : mode == Mode.ARCADE_4X4 ? 4 : 5; }
     public static int columns() { return mode == Mode.BRITISH_90 ? 9 : mode == Mode.ARCADE_4X4 ? 4 : 5; }

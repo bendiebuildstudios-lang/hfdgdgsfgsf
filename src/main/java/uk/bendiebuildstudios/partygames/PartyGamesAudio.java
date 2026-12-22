@@ -16,7 +16,7 @@ public final class PartyGamesAudio {
             case BRITISH_90 -> number <= 90 ? "bingo/british/" + number : null;
             case AMERICAN_75 -> number <= 75 ? "bingo/american/" + number : null;
             case IMAGE_5X5 -> number <= 25 ? "bingo/image/ducks/" + number : null;
-            case ARCADE_4X4 -> null;
+            case ARCADE_4X4 -> number <= 80 ? "bingo/arcade/" + number : null;
         };
         if (path == null) return;
 

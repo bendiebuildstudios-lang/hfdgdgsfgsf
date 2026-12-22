@@ -13486,5 +13486,637 @@
         "type": "file"
       }
     ]
+  },
+  "bingo/arcade/1": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/1",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/2": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/2",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/3": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/3",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/4": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/4",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/5": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/5",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/6": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/6",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/7": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/7",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/8": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/8",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/9": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/9",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/10": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/10",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/11": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/11",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/12": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/12",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/13": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/13",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/14": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/14",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/15": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/15",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/16": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/16",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/17": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/17",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/18": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/18",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/19": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/19",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/20": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/20",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/21": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/21",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/22": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/22",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/23": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/23",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/24": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/24",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/25": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/25",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/26": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/26",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/27": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/27",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/28": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/28",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/29": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/29",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/30": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/30",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/31": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/31",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/32": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/32",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/33": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/33",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/34": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/34",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/35": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/35",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/36": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/36",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/37": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/37",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/38": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/38",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/39": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/39",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/40": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/40",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/41": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/41",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/42": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/42",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/43": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/43",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/44": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/44",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/45": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/45",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/46": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/46",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/47": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/47",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/48": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/48",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/49": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/49",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/50": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/50",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/51": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/51",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/52": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/52",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/53": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/53",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/54": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/54",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/56": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/56",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/57": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/57",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/58": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/58",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/59": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/59",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/60": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/60",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/61": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/61",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/62": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/62",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/63": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/63",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/64": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/64",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/65": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/65",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/66": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/66",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/67": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/67",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/68": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/68",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/69": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/69",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/70": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/70",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/71": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/71",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/72": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/72",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/73": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/73",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/74": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/74",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/75": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/75",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/76": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/76",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/77": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/77",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/78": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/78",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/79": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/79",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/80": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/80",
+        "type": "file"
+      }
+    ]
   }
 }

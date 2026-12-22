@@ -4,6 +4,9 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -12,6 +15,12 @@ public final class PartyGamesClient implements ClientModInitializer {
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
     public static final int VARIANT = 7;
+
+    private static final KeyMapping.Category BOARD_CATEGORY =
+        KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
+    private static final KeyMapping TOGGLE_BOARD = KeyMappingHelper.registerKeyMapping(
+        new KeyMapping("key.partygames.toggle_board", InputConstants.Type.KEYSYM, InputConstants.KEY_F8, BOARD_CATEGORY)
+    );
 
     @Override
     public void onInitializeClient() {
@@ -29,6 +38,15 @@ public final class PartyGamesClient implements ClientModInitializer {
             new PartyGamesHud()
         );
 
-        ClientTickEvents.END_CLIENT_TICK.register(client -> PartyGamesGameState.tick());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (TOGGLE_BOARD.consumeClick()) {
+                if (client.screen instanceof PartyGamesGameScreen) {
+                    client.setScreen(null);
+                } else if (client.screen == null && PartyGamesGameState.active) {
+                    client.setScreen(new PartyGamesGameScreen());
+                }
+            }
+            PartyGamesGameState.tick();
+        });
     }
 }
