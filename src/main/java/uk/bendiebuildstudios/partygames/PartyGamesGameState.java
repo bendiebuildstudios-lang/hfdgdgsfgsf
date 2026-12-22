@@ -17,6 +17,7 @@ public final class PartyGamesGameState {
     private static int autoCallTicks = 0;
 
     public static Mode mode = Mode.BRITISH_90;
+    public static PartyGamesImageTheme.Theme imageTheme = PartyGamesImageTheme.Theme.FOOD;
     public static int[][][] cards = new int[3][5][9];
     public static boolean[][][] markedCards = new boolean[3][5][9];
     public static final List<Integer> called = new ArrayList<>();
@@ -25,6 +26,11 @@ public final class PartyGamesGameState {
     public static int winTicks = 0;
 
     private PartyGamesGameState() {}
+
+    public static void startImageBingo(PartyGamesImageTheme.Theme theme) {
+        imageTheme = theme;
+        start(Mode.IMAGE_5X5);
+    }
 
     public static void start(Mode selectedMode) {
         mode = selectedMode;
@@ -101,7 +107,7 @@ public final class PartyGamesGameState {
 
     private static void generateImageCard() {
         List<Integer> tiles = new ArrayList<>();
-        for (int i = 1; i <= 25; i++) if (i != 13) tiles.add(i);
+        for (int i = 1; i <= imageTheme.imageCount(); i++) tiles.add(i);
         Collections.shuffle(tiles, RANDOM);
         for (int i = 0, tile = 0; i < 25; i++) {
             if (i == 12) cards[0][i / 5][i % 5] = 0;
@@ -213,7 +219,7 @@ public final class PartyGamesGameState {
     public static int nextCallInterval() { return called.isEmpty() ? FIRST_CALL_INTERVAL_TICKS : AUTO_CALL_INTERVAL_TICKS; }
     public static float callTimerProgress() { return Math.max(0.0F, 1.0F - autoCallTicks / (float) nextCallInterval()); }
     public static int ticksUntilNextCall() { return Math.max(0, nextCallInterval() - autoCallTicks); }
-    public static int maximumCalls() { return mode == Mode.BRITISH_90 ? 90 : mode == Mode.AMERICAN_75 ? 75 : mode == Mode.IMAGE_5X5 ? 25 : 80; }
+    public static int maximumCalls() { return mode == Mode.BRITISH_90 ? 90 : mode == Mode.AMERICAN_75 ? 75 : mode == Mode.IMAGE_5X5 ? imageTheme.imageCount() : 80; }
     public static int ticketCount() { return mode == Mode.BRITISH_90 ? 3 : 1; }
     public static int rows() { return mode == Mode.BRITISH_90 ? 3 : mode == Mode.ARCADE_4X4 ? 4 : 5; }
     public static int columns() { return mode == Mode.BRITISH_90 ? 9 : mode == Mode.ARCADE_4X4 ? 4 : 5; }
@@ -221,7 +227,7 @@ public final class PartyGamesGameState {
         return switch (mode) {
             case BRITISH_90 -> "British 90-ball • 3 tickets";
             case AMERICAN_75 -> "American 75-ball";
-            case IMAGE_5X5 -> "Image Bingo • 5×5";
+            case IMAGE_5X5 -> "Image Bingo • " + imageTheme.displayName();
             case ARCADE_4X4 -> "Arcade Bingo • 4×4";
         };
     }

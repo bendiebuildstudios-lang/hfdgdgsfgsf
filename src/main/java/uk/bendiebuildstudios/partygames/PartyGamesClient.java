@@ -40,10 +40,10 @@ public final class PartyGamesClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (TOGGLE_BOARD.consumeClick()) {
-                if (client.screen instanceof PartyGamesGameScreen) {
-                    client.setScreen(null);
-                } else if (client.screen == null && PartyGamesGameState.active) {
-                    client.setScreen(new PartyGamesGameScreen());
+                if (client.gui.screen() instanceof PartyGamesGameScreen) {
+                    client.gui.setScreen(null);
+                } else if (client.gui.screen() == null && PartyGamesGameState.active) {
+                    client.gui.setScreen(new PartyGamesGameScreen());
                 }
             }
             PartyGamesGameState.tick();

@@ -22,7 +22,8 @@ public final class PartyGamesMenuScreen extends Screen {
             .bounds(left, top, cardW, h).build());
         this.addRenderableWidget(Button.builder(Component.literal("AMERICAN • 75 BALL"), b -> start(PartyGamesGameState.Mode.AMERICAN_75))
             .bounds(right, top, cardW, h).build());
-        this.addRenderableWidget(Button.builder(Component.literal("IMAGE BINGO • 5×5"), b -> start(PartyGamesGameState.Mode.IMAGE_5X5))
+        this.addRenderableWidget(Button.builder(Component.literal("IMAGE BINGO • 5×5"), b ->
+            Minecraft.getInstance().gui.setScreen(new PartyGamesThemeScreen()))
             .bounds(left, top + 58, cardW, h).build());
         this.addRenderableWidget(Button.builder(Component.literal("ARCADE BINGO • 4×4"), b -> start(PartyGamesGameState.Mode.ARCADE_4X4))
             .bounds(right, top + 58, cardW, h).build());

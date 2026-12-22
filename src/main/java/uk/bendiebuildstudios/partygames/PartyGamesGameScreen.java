@@ -15,6 +15,8 @@ public final class PartyGamesGameScreen extends Screen {
     private static final int BRITISH_TICKET_GAP = 8;
     private static final int STANDARD_CELL_WIDTH = 48;
     private static final int STANDARD_CELL_HEIGHT = 31;
+    private static final int IMAGE_CELL_WIDTH = 84;
+    private static final int IMAGE_CELL_HEIGHT = 70;
     private static final int ARCADE_CELL_WIDTH = 62;
     private static final int ARCADE_CELL_HEIGHT = 42;
 
@@ -125,6 +127,25 @@ public final class PartyGamesGameScreen extends Screen {
                 graphics.fill(x, y, x + cellW - 3, y + cellH - 3, bg);
                 graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + (cellW - 3) / 2, y + 15, 0xFFFFFFFF);
             }
+        } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
+            int cellW = IMAGE_CELL_WIDTH;
+            int cellH = IMAGE_CELL_HEIGHT;
+            int startX = centre - (5 * cellW) / 2;
+            int startY = Math.max(105, (this.height - 120 - 5 * cellH) / 2);
+            for (int r = 0; r < 5; r++) for (int c = 0; c < 5; c++) {
+                int x = startX + c * cellW;
+                int y = startY + r * cellH;
+                int number = PartyGamesGameState.cards[0][r][c];
+                boolean marked = PartyGamesGameState.markedCards[0][r][c];
+                boolean called = number > 0 && PartyGamesGameState.called.contains(number);
+                int bg = number == 0 ? 0xFF17191D : marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF30343B;
+                graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
+                if (number > 0) {
+                    graphics.blit(PartyGamesGameState.imageTheme.textureFor(number), x + 3, y + 3,
+                        x + cellW - 5, y + cellH - 5, 0.0F, 1.0F, 0.0F, 1.0F);
+                    if (marked) graphics.fill(x + 2, y + 2, x + cellW - 4, y + 5, 0xFF32D36B);
+                }
+            }
         } else {
             int cellW = STANDARD_CELL_WIDTH;
             int cellH = STANDARD_CELL_HEIGHT;
@@ -146,11 +167,11 @@ public final class PartyGamesGameScreen extends Screen {
 
         // Large, high-contrast latest call.
         if (!PartyGamesGameState.called.isEmpty()) {
-            int latest = PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
+            int latestCall = PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
             graphics.fill(centre - 31, this.height - 91, centre + 31, this.height - 43, 0xDD111318);
             graphics.pose().pushMatrix();
             graphics.pose().scale(2.2F, 2.2F);
-            graphics.centeredText(this.font, Component.literal(Integer.toString(latest)), Math.round(centre / 2.2F), Math.round((this.height - 79) / 2.2F), 0xFFFFFF55);
+            graphics.centeredText(this.font, Component.literal(Integer.toString(latestCall)), Math.round(centre / 2.2F), Math.round((this.height - 79) / 2.2F), 0xFFFFFF55);
             graphics.pose().popMatrix();
         }
 
@@ -186,8 +207,8 @@ public final class PartyGamesGameScreen extends Screen {
                 }
             } else {
                 int grid = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
-                int cellW = grid == 4 ? ARCADE_CELL_WIDTH : STANDARD_CELL_WIDTH;
-                int cellH = grid == 4 ? ARCADE_CELL_HEIGHT : STANDARD_CELL_HEIGHT;
+                int cellW = grid == 4 ? ARCADE_CELL_WIDTH : PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 ? IMAGE_CELL_WIDTH : STANDARD_CELL_WIDTH;
+                int cellH = grid == 4 ? ARCADE_CELL_HEIGHT : PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 ? IMAGE_CELL_HEIGHT : STANDARD_CELL_HEIGHT;
                 int startX = centre - (grid * cellW) / 2;
                 int startY = Math.max(105, (this.height - 120 - grid * cellH) / 2);
                 int col = (int) ((mouseX - startX) / cellW);
