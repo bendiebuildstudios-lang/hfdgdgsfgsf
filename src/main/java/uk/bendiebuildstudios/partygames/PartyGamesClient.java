@@ -30,6 +30,14 @@ public final class PartyGamesClient implements ClientModInitializer {
             // Force the first tile to image 1 so the test is deterministic and
             // uses the known numbered sound clip for Disney/Fortnite.
             int firstTile = 1;
+            int displacedTile = PartyGamesGameState.cards[0][0][0];
+            for (int row = 0; row < 5; row++) {
+                for (int col = 0; col < 5; col++) {
+                    if (PartyGamesGameState.cards[0][row][col] == firstTile) {
+                        PartyGamesGameState.cards[0][row][col] = displacedTile;
+                    }
+                }
+            }
             PartyGamesGameState.cards[0][0][0] = firstTile;
             PartyGamesGameState.called.add(firstTile);
             PartyGamesAudio.playNumber(PartyGamesGameState.Mode.IMAGE_5X5, firstTile);
