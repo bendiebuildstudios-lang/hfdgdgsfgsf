@@ -27,7 +27,10 @@ public final class PartyGamesClient implements ClientModInitializer {
         var client = net.minecraft.client.Minecraft.getInstance();
         client.execute(() -> {
             PartyGamesGameState.startImageBingo(theme);
-            int firstTile = PartyGamesGameState.cards[0][0][0];
+            // Force the first tile to image 1 so the test is deterministic and
+            // uses the known numbered sound clip for Disney/Fortnite.
+            int firstTile = 1;
+            PartyGamesGameState.cards[0][0][0] = firstTile;
             PartyGamesGameState.called.add(firstTile);
             PartyGamesAudio.playNumber(PartyGamesGameState.Mode.IMAGE_5X5, firstTile);
             client.gui.setScreen(new PartyGamesGameScreen());
