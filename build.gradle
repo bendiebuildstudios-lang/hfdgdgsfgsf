@@ -91,3 +91,8 @@ tasks.register("prepareBingoImages") {
 tasks.named("processResources").configure {
     dependsOn("prepareBingoImages")
 }
+
+
+tasks.named("sourcesJar").configure {
+    dependsOn("prepareBingoImages")
+}
