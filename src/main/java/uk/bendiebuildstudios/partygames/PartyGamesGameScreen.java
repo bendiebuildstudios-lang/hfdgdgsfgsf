@@ -29,9 +29,9 @@ public final class PartyGamesGameScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("BINGO!"), b ->
             PartyGamesGameState.claimBingo()
         ).bounds(centre - 70, bottom, 140, 24).build());
-        this.addRenderableWidget(Button.builder(Component.literal("MENU"), b ->
-            Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen())
-        ).bounds(this.width - 88, 8, 78, 22).build());
+        this.addRenderableWidget(Button.builder(Component.literal("X"), b ->
+            Minecraft.getInstance().gui.setScreen(null)
+        ).bounds(this.width - 34, 8, 24, 22).build());
     }
 
     @Override
@@ -50,14 +50,15 @@ public final class PartyGamesGameScreen extends Screen {
         int seconds = (PartyGamesGameState.ticksUntilNextCall() + 19) / 20;
         graphics.centeredText(this.font, Component.literal((PartyGamesGameState.called.isEmpty() ? "First call in " : "Next call in ") + seconds + "s"), centre, 31, 0xFFFFFFFF);
 
-        // Five recent calls are right-aligned. Newest is at the far right;
-        // each new call shifts the previous calls one position to the left.
+        // Four recent calls sit centrally. The newest call occupies the
+        // right-most slot, so each new call enters from the right and older
+        // calls move left.
         List<Integer> recent = PartyGamesGameState.recentCalls();
-        int boxW = 34, gap = 5;
-        int stripW = boxW * 5 + gap * 4;
-        int stripX = this.width - stripW - 12;
-        graphics.fill(stripX - 5, 39, this.width - 7, 73, 0xAA101318);
-        for (int i = 0; i < 5; i++) {
+        int boxW = 38, gap = 6;
+        int stripW = boxW * 4 + gap * 3;
+        int stripX = centre - stripW / 2;
+        graphics.fill(stripX - 8, 39, stripX + stripW + 8, 73, 0xAA101318);
+        for (int i = 0; i < 4; i++) {
             int x = stripX + i * (boxW + gap);
             graphics.fill(x, 44, x + boxW, 67, 0xFF111318);
             if (i < recent.size()) {
@@ -70,16 +71,31 @@ public final class PartyGamesGameScreen extends Screen {
         int latest = PartyGamesGameState.called.isEmpty() ? -1 : PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
         int callPanelX = 12;
         int callPanelY = Math.max(84, this.height / 2 - 48);
-        graphics.fill(callPanelX, callPanelY, callPanelX + 112, callPanelY + 104, 0xDD111820);
+        graphics.fill(callPanelX, callPanelY, callPanelX + 112, callPanelY + 116, 0xDD111820);
         graphics.centeredText(this.font, Component.literal("NOW CALLING"), callPanelX + 56, callPanelY + 12, 0xFFFFD45A);
         if (latest > 0) {
-            graphics.pose().pushMatrix();
-            graphics.pose().scale(3.4F, 3.4F);
-            graphics.centeredText(this.font, Component.literal(Integer.toString(latest)), Math.round((callPanelX + 56) / 3.4F), Math.round((callPanelY + 47) / 3.4F), 0xFFFFFF55);
-            graphics.pose().popMatrix();
+            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
+                int colourIndex = Math.min(3, (latest - 1) / 20);
+                String[] callColours = {"RED", "YELLOW", "BLUE", "WHITE"};
+                int[] callArgb = {0xFFFF5555, 0xFFFFFF55, 0xFF5599FF, 0xFFFFFFFF};
+                graphics.centeredText(this.font, Component.literal(callColours[colourIndex] + " " + latest),
+                    callPanelX + 56, callPanelY + 39, callArgb[colourIndex]);
+            } else {
+                graphics.pose().pushMatrix();
+                graphics.pose().scale(3.4F, 3.4F);
+                graphics.centeredText(this.font, Component.literal(Integer.toString(latest)), Math.round((callPanelX + 56) / 3.4F), Math.round((callPanelY + 47) / 3.4F), 0xFFFFFF55);
+                graphics.pose().popMatrix();
+            }
         } else {
             graphics.centeredText(this.font, Component.literal("---"), callPanelX + 56, callPanelY + 53, 0xFFFFFFFF);
         }
+        // Clickable volume slider.
+        graphics.centeredText(this.font, Component.literal("VOLUME"), callPanelX + 56, callPanelY + 88, 0xFFB9C7D8);
+        graphics.fill(callPanelX + 12, callPanelY + 101, callPanelX + 100, callPanelY + 107, 0xFF343B46);
+        graphics.fill(callPanelX + 12, callPanelY + 101,
+            callPanelX + 12 + Math.round(88 * PartyGamesAudio.volume()), callPanelY + 107, 0xFFFFD45A);
+        graphics.fill(callPanelX + 9 + Math.round(88 * PartyGamesAudio.volume()), callPanelY + 98,
+            callPanelX + 15 + Math.round(88 * PartyGamesAudio.volume()), callPanelY + 110, 0xFFFFFFFF);
 
         if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
             int cellW = BRITISH_CELL_WIDTH;
@@ -91,8 +107,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int headerY = startY + ticket * (ticketHeight + BRITISH_TICKET_GAP);
                 graphics.centeredText(this.font, Component.literal("TICKET " + (ticket + 1)), centre, headerY, 0xFFFFD54F);
                 int gridY = headerY + 12;
-                int[] ticketColours = {0xFFFF72B6, 0xFF55C7E8, 0xFFB68CFF};
-                int outline = ticketColours[ticket];
+                int outline = 0xFFB8C7D9;
                 int right = startX + 9 * cellW;
                 int bottom = gridY + 3 * cellH;
                 graphics.fill(startX - 3, gridY - 3, right + 3, gridY, outline);
@@ -105,9 +120,10 @@ public final class PartyGamesGameScreen extends Screen {
                     int number = PartyGamesGameState.cards[ticket][r][c];
                     boolean marked = PartyGamesGameState.markedCards[ticket][r][c];
                     boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
-                    int bg = number == 0 ? 0xFF17191D : marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF30343B;
+                    int bg = number == 0 ? 0xFF202832 : marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF30343B;
                     graphics.fill(x, y, x + cellW - 1, y + cellH - 1, bg);
                     if (number > 0) graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + cellW / 2, y + 4, 0xFFFFFFFF);
+                    if (marked) drawScribble(graphics, x, y, cellW - 1, cellH - 1);
                 }
             }
         } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
@@ -123,9 +139,10 @@ public final class PartyGamesGameScreen extends Screen {
                 int number = PartyGamesGameState.cards[0][r][c];
                 boolean marked = PartyGamesGameState.markedCards[0][r][c];
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
-                int bg = marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF252D3A;
+                int bg = marked ? 0xFF247A45 : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFD52F : 0xFF252D3A;
                 graphics.fill(x, y, x + cellW - 3, y + cellH - 3, bg);
                 graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + (cellW - 3) / 2, y + 15, 0xFFFFFFFF);
+                if (marked) drawScribble(graphics, x, y, cellW - 3, cellH - 3);
             }
         } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
             int cellW = IMAGE_CELL_WIDTH;
@@ -138,12 +155,16 @@ public final class PartyGamesGameScreen extends Screen {
                 int number = PartyGamesGameState.cards[0][r][c];
                 boolean marked = PartyGamesGameState.markedCards[0][r][c];
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number);
-                int bg = number == 0 ? 0xFF17191D : marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF30343B;
+                int bg = number == 0 ? 0xFF202832 : marked ? 0xFF247A45 : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFD52F : 0xFF30343B;
                 graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
+                graphics.fill(x, y, x + cellW - 2, y + 2, 0xFFB8C7D9);
+                graphics.fill(x, y + cellH - 4, x + cellW - 2, y + cellH - 2, 0xFFB8C7D9);
+                graphics.fill(x, y, x + 2, y + cellH - 2, 0xFFB8C7D9);
+                graphics.fill(x + cellW - 4, y, x + cellW - 2, y + cellH - 2, 0xFFB8C7D9);
                 if (number > 0) {
                     graphics.blit(PartyGamesGameState.imageTheme.textureFor(number), x + 3, y + 3,
                         x + cellW - 5, y + cellH - 5, 0.0F, 1.0F, 0.0F, 1.0F);
-                    if (marked) graphics.fill(x + 2, y + 2, x + cellW - 4, y + 5, 0xFF32D36B);
+                    if (marked) drawScribble(graphics, x, y, cellW - 2, cellH - 2);
                 }
             }
         } else {
@@ -160,19 +181,10 @@ public final class PartyGamesGameScreen extends Screen {
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number);
                 int bg = free && marked ? 0xFF247A45 : free ? 0xFF30343B : marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF30343B;
                 graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
-                String label = free ? "FREE" : PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 ? "IMG " + number : Integer.toString(number);
+                String label = free ? "" : Integer.toString(number);
                 graphics.centeredText(this.font, Component.literal(label), x + (cellW - 2) / 2, y + 10, 0xFFFFFFFF);
+                if (marked) drawScribble(graphics, x, y, cellW - 2, cellH - 2);
             }
-        }
-
-        // Large, high-contrast latest call.
-        if (!PartyGamesGameState.called.isEmpty()) {
-            int latestCall = PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
-            graphics.fill(centre - 31, this.height - 91, centre + 31, this.height - 43, 0xDD111318);
-            graphics.pose().pushMatrix();
-            graphics.pose().scale(2.2F, 2.2F);
-            graphics.centeredText(this.font, Component.literal(Integer.toString(latestCall)), Math.round(centre / 2.2F), Math.round((this.height - 79) / 2.2F), 0xFFFFFF55);
-            graphics.pose().popMatrix();
         }
 
         if (PartyGamesGameState.won) {
@@ -182,10 +194,27 @@ public final class PartyGamesGameScreen extends Screen {
         }
     }
 
+    private void drawScribble(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+        // Small irregular strokes read as a hand-drawn pencil mark rather than
+        // replacing the number with a solid highlight.
+        int ink = 0xDFFFFFFF;
+        graphics.fill(x + 5, y + h / 2, x + 10, y + h / 2 + 2, ink);
+        graphics.fill(x + 9, y + h / 2 - 3, x + 12, y + h / 2 + 1, ink);
+        graphics.fill(x + 12, y + h / 2 - 5, x + 15, y + h / 2 - 2, ink);
+        graphics.fill(x + 15, y + h / 2 - 3, x + 19, y + h / 2, ink);
+        graphics.fill(x + 18, y + h / 2, x + 22, y + h / 2 + 2, ink);
+        graphics.fill(x + 21, y + h / 2 - 2, x + 24, y + h / 2 + 1, ink);
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
+        int panelY = Math.max(84, this.height / 2 - 48);
+        if (event.button() == 0 && mouseX >= 21 && mouseX <= 111 && mouseY >= panelY + 96 && mouseY <= panelY + 112) {
+            PartyGamesAudio.setVolume((float) Math.max(0.0, Math.min(1.0, (mouseX - 24.0) / 88.0)));
+            return true;
+        }
         if (event.button() == 0 && !PartyGamesGameState.won) {
             int centre = this.width / 2;
             if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
