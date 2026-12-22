@@ -37,7 +37,6 @@ public final class PartyGamesMenuScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
         int centre = this.width / 2;
         int panelW = Math.min(440, this.width - 24);
         int left = centre - panelW / 2;
@@ -45,6 +44,7 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.fill(0, 0, this.width, this.height, 0xC9080D16);
         graphics.fill(left, top, left + panelW, top + 178, 0xF0192230);
         graphics.fill(left + 2, top + 2, left + panelW - 2, top + 4, 0xFFFFC94A);
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
         graphics.centeredText(this.font, Component.literal("MINECRAFT PARTY GAMES"), centre, top + 16, 0xFFFFD45A);
         graphics.centeredText(this.font, Component.literal("BINGO NIGHT"), centre, top + 34, 0xFFFFFFFF);
         graphics.centeredText(this.font, Component.literal("Choose a game mode to get started"), centre, top + 70, 0xFFB9C7D8);
