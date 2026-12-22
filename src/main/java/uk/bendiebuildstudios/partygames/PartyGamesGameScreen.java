@@ -32,6 +32,11 @@ public final class PartyGamesGameScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("X"), b ->
             Minecraft.getInstance().gui.setScreen(null)
         ).bounds(this.width - 34, 8, 24, 22).build());
+        this.addRenderableWidget(Button.builder(Component.literal("HOST END GAME"), b -> {
+            PartyGamesGameState.active = false;
+            PartyGamesGameState.won = false;
+            Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());
+        }).bounds(12, this.height - 30, 118, 20).build());
     }
 
     @Override
@@ -134,6 +139,10 @@ public final class PartyGamesGameScreen extends Screen {
             int[] colors = {0xFFB52C36, 0xFFE0B52F, 0xFF347BC4, 0xFFE7E9EE};
             String[] names = {"RED", "YELLOW", "BLUE", "WHITE"};
             for (int c = 0; c < 4; c++) graphics.centeredText(this.font, Component.literal(names[c]), startX + c * cellW + cellW / 2, startY - 13, colors[c]);
+            graphics.fill(startX - 3, startY - 3, startX + 4 * cellW, startY, 0xFFB8C7D9);
+            graphics.fill(startX - 3, startY + 4 * cellH - 3, startX + 4 * cellW, startY + 4 * cellH, 0xFFB8C7D9);
+            graphics.fill(startX - 3, startY, startX, startY + 4 * cellH - 3, 0xFFB8C7D9);
+            graphics.fill(startX + 4 * cellW - 3, startY, startX + 4 * cellW, startY + 4 * cellH - 3, 0xFFB8C7D9);
             for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) {
                 int x = startX + c * cellW, y = startY + r * cellH;
                 int number = PartyGamesGameState.cards[0][r][c];
@@ -172,6 +181,10 @@ public final class PartyGamesGameScreen extends Screen {
             int cellH = STANDARD_CELL_HEIGHT;
             int startX = centre - (5 * cellW) / 2;
             int startY = Math.max(105, (this.height - 120 - 5 * cellH) / 2);
+            graphics.fill(startX - 3, startY - 3, startX + 5 * cellW, startY, 0xFFB8C7D9);
+            graphics.fill(startX - 3, startY + 5 * cellH - 3, startX + 5 * cellW, startY + 5 * cellH, 0xFFB8C7D9);
+            graphics.fill(startX - 3, startY, startX, startY + 5 * cellH - 3, 0xFFB8C7D9);
+            graphics.fill(startX + 5 * cellW - 3, startY, startX + 5 * cellW, startY + 5 * cellH - 3, 0xFFB8C7D9);
             for (int r = 0; r < 5; r++) for (int c = 0; c < 5; c++) {
                 int x = startX + c * cellW;
                 int y = startY + r * cellH;
