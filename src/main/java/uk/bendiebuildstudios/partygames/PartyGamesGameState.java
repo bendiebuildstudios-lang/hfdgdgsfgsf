@@ -46,8 +46,10 @@ public final class PartyGamesGameState {
             }
         } else if (mode == Mode.AMERICAN_75) {
             generateAmericanCard();
-        } else {
+        } else if (mode == Mode.IMAGE_5X5) {
             generateImageCard();
+        } else {
+            generateArcadeCard();
         }
     }
 
