@@ -66,11 +66,33 @@ public final class PartyGamesMenuScreen extends Screen {
                 this.addRenderableWidget(Button.builder(Component.literal("BACK"), b -> show(Page.HOME))
                     .bounds(centre - 54, top + 140, 108, 22).build());
             }
-            case SHOP, PARTY, CODE -> {
+            case SHOP -> {
+                addShopItem(left, top, buttonW, "wolf", "WOLF PET PACK", 250);
+                addShopItem(right, top, buttonW, "toy_duck", "TOY DUCK", 90);
+                addShopItem(left, top + 34, buttonW, "mini_bee", "MINI BEE", 120);
+                addShopItem(right, top + 34, buttonW, "crown", "GOLDEN CROWN", 160);
+                addShopItem(left, top + 68, buttonW, "slime", "BABY SLIME", 140);
+                addShopItem(right, top + 68, buttonW, "paw_trail", "PAW PRINTS", 80);
+                this.addRenderableWidget(Button.builder(Component.literal("BACK"), b -> show(Page.HOME))
+                    .bounds(centre - 54, top + 108, 108, 22).build());
+            }
+            case PARTY, CODE -> {
                 this.addRenderableWidget(Button.builder(Component.literal("BACK"), b -> show(Page.HOME))
                     .bounds(centre - 54, top + 88, 108, 22).build());
             }
         }
+    }
+
+    private String shopItemLabel(String id, String name, int price) {
+        if (CosmeticProfile.isOwned(id)) return CosmeticProfile.isEquipped(id) ? "EQUIPPED • " + name : "EQUIP • " + name;
+        return name + " • " + price + " BINGOLD";
+    }
+
+    private void addShopItem(int x, int y, int width, String id, String name, int price) {
+        this.addRenderableWidget(Button.builder(Component.literal(shopItemLabel(id, name, price)), b -> {
+            CosmeticProfile.buyOrEquip(id, price);
+            show(Page.SHOP);
+        }).bounds(x, y, width, 28).build());
     }
 
     private void start(PartyGamesGameState.Mode mode) {
@@ -83,9 +105,9 @@ public final class PartyGamesMenuScreen extends Screen {
         int centre = this.width / 2;
         int panelW = Math.min(460, this.width - 28);
         int left = centre - panelW / 2;
-        int top = this.height / 2 - 116;
+        int top = this.height / 2 - (page == Page.SHOP ? 150 : 116);
         graphics.fill(0, 0, this.width, this.height, 0xD9080D16);
-        int panelHeight = page == Page.TUTORIAL ? 240 : 190;
+        int panelHeight = page == Page.TUTORIAL ? 240 : page == Page.SHOP ? 300 : 190;
         graphics.fill(left, top, left + panelW, top + panelHeight, 0xF0192230);
         graphics.fill(left + 2, top + 2, left + panelW - 2, top + 5, 0xFFFFC94A);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
@@ -111,9 +133,9 @@ public final class PartyGamesMenuScreen extends Screen {
                 graphics.centeredText(this.font, Component.literal("British  •  American  •  Image  •  Arcade"), centre, top + 164, 0xFF91A5BB);
             }
             case SHOP -> {
-                graphics.centeredText(this.font, Component.literal("Card colours and sound packs will live here."), centre, top + 70, 0xFFFFFFFF);
-                graphics.centeredText(this.font, Component.literal("Purchases and unlocks are not connected yet."), centre, top + 91, 0xFFFFD45A);
-                graphics.centeredText(this.font, Component.literal("Cosmetics are intended to unlock through play."), centre, top + 164, 0xFF91A5BB);
+                graphics.centeredText(this.font, Component.literal("BINGOLD: " + CosmeticProfile.bingold()), centre, top + 192, 0xFFFFD45A);
+                graphics.centeredText(this.font, Component.literal("Win a round to earn 35 Bingold."), centre, top + 211, 0xFF91A5BB);
+                graphics.centeredText(this.font, Component.literal("Buy once • Equip or swap whenever you like."), centre, top + 228, 0xFF91A5BB);
             }
             case PARTY -> {
                 graphics.centeredText(this.font, Component.literal("Party members, player heads and the host crown."), centre, top + 70, 0xFFFFFFFF);
