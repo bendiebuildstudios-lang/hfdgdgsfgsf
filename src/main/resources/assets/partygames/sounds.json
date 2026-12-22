@@ -4666,43 +4666,7 @@
   "bingo/american/1": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/1/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/1/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/1/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/1/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/1/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/1/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/1/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/1/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/1/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/1/10",
+        "name": "partygames:bingo/american/American-1",
         "type": "file"
       }
     ]
@@ -4710,43 +4674,7 @@
   "bingo/american/2": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/2/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/2/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/2/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/2/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/2/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/2/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/2/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/2/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/2/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/2/10",
+        "name": "partygames:bingo/american/American-2",
         "type": "file"
       }
     ]
@@ -4754,43 +4682,7 @@
   "bingo/american/3": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/3/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/3/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/3/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/3/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/3/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/3/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/3/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/3/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/3/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/3/10",
+        "name": "partygames:bingo/american/American-3",
         "type": "file"
       }
     ]
@@ -4798,43 +4690,7 @@
   "bingo/american/4": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/4/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/4/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/4/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/4/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/4/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/4/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/4/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/4/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/4/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/4/10",
+        "name": "partygames:bingo/american/American-4",
         "type": "file"
       }
     ]
@@ -4842,43 +4698,7 @@
   "bingo/american/5": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/5/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/5/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/5/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/5/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/5/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/5/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/5/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/5/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/5/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/5/10",
+        "name": "partygames:bingo/american/American-5",
         "type": "file"
       }
     ]
@@ -4886,43 +4706,7 @@
   "bingo/american/6": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/6/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/6/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/6/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/6/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/6/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/6/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/6/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/6/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/6/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/6/10",
+        "name": "partygames:bingo/american/American-6",
         "type": "file"
       }
     ]
@@ -4930,43 +4714,7 @@
   "bingo/american/7": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/7/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/7/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/7/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/7/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/7/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/7/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/7/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/7/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/7/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/7/10",
+        "name": "partygames:bingo/american/American-7",
         "type": "file"
       }
     ]
@@ -4974,43 +4722,7 @@
   "bingo/american/8": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/8/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/8/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/8/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/8/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/8/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/8/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/8/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/8/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/8/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/8/10",
+        "name": "partygames:bingo/american/American-8",
         "type": "file"
       }
     ]
@@ -5018,43 +4730,7 @@
   "bingo/american/9": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/9/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/9/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/9/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/9/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/9/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/9/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/9/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/9/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/9/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/9/10",
+        "name": "partygames:bingo/american/American-9",
         "type": "file"
       }
     ]
@@ -5062,43 +4738,7 @@
   "bingo/american/10": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/10/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/10/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/10/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/10/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/10/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/10/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/10/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/10/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/10/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/10/10",
+        "name": "partygames:bingo/american/American-10",
         "type": "file"
       }
     ]
@@ -5106,43 +4746,7 @@
   "bingo/american/11": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/11/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/11/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/11/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/11/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/11/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/11/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/11/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/11/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/11/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/11/10",
+        "name": "partygames:bingo/american/American-11",
         "type": "file"
       }
     ]
@@ -5150,43 +4754,7 @@
   "bingo/american/12": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/12/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/12/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/12/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/12/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/12/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/12/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/12/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/12/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/12/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/12/10",
+        "name": "partygames:bingo/american/American-12",
         "type": "file"
       }
     ]
@@ -5194,43 +4762,7 @@
   "bingo/american/13": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/13/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/13/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/13/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/13/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/13/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/13/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/13/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/13/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/13/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/13/10",
+        "name": "partygames:bingo/american/American-13",
         "type": "file"
       }
     ]
@@ -5238,43 +4770,7 @@
   "bingo/american/14": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/14/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/14/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/14/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/14/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/14/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/14/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/14/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/14/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/14/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/14/10",
+        "name": "partygames:bingo/american/American-14",
         "type": "file"
       }
     ]
@@ -5282,43 +4778,7 @@
   "bingo/american/15": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/15/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/15/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/15/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/15/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/15/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/15/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/15/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/15/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/15/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/15/10",
+        "name": "partygames:bingo/american/American-15",
         "type": "file"
       }
     ]
@@ -5326,43 +4786,7 @@
   "bingo/american/16": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/16/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/16/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/16/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/16/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/16/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/16/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/16/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/16/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/16/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/16/10",
+        "name": "partygames:bingo/american/American-16",
         "type": "file"
       }
     ]
@@ -5370,43 +4794,7 @@
   "bingo/american/17": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/17/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/17/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/17/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/17/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/17/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/17/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/17/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/17/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/17/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/17/10",
+        "name": "partygames:bingo/american/American-17",
         "type": "file"
       }
     ]
@@ -5414,43 +4802,7 @@
   "bingo/american/18": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/18/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/18/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/18/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/18/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/18/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/18/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/18/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/18/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/18/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/18/10",
+        "name": "partygames:bingo/american/American-18",
         "type": "file"
       }
     ]
@@ -5458,43 +4810,7 @@
   "bingo/american/19": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/19/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/19/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/19/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/19/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/19/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/19/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/19/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/19/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/19/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/19/10",
+        "name": "partygames:bingo/american/American-19",
         "type": "file"
       }
     ]
@@ -5502,43 +4818,7 @@
   "bingo/american/20": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/20/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/20/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/20/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/20/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/20/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/20/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/20/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/20/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/20/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/20/10",
+        "name": "partygames:bingo/american/American-20",
         "type": "file"
       }
     ]
@@ -5546,43 +4826,7 @@
   "bingo/american/21": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/21/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/21/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/21/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/21/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/21/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/21/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/21/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/21/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/21/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/21/10",
+        "name": "partygames:bingo/american/American-21",
         "type": "file"
       }
     ]
@@ -5590,43 +4834,7 @@
   "bingo/american/22": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/22/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/22/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/22/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/22/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/22/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/22/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/22/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/22/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/22/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/22/10",
+        "name": "partygames:bingo/american/American-22",
         "type": "file"
       }
     ]
@@ -5634,43 +4842,7 @@
   "bingo/american/23": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/23/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/23/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/23/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/23/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/23/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/23/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/23/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/23/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/23/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/23/10",
+        "name": "partygames:bingo/american/American-23",
         "type": "file"
       }
     ]
@@ -5678,43 +4850,7 @@
   "bingo/american/24": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/24/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/24/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/24/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/24/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/24/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/24/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/24/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/24/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/24/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/24/10",
+        "name": "partygames:bingo/american/American-24",
         "type": "file"
       }
     ]
@@ -5722,43 +4858,7 @@
   "bingo/american/25": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/25/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/25/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/25/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/25/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/25/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/25/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/25/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/25/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/25/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/25/10",
+        "name": "partygames:bingo/american/American-25",
         "type": "file"
       }
     ]
@@ -5766,43 +4866,7 @@
   "bingo/american/26": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/26/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/26/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/26/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/26/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/26/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/26/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/26/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/26/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/26/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/26/10",
+        "name": "partygames:bingo/american/American-26",
         "type": "file"
       }
     ]
@@ -5810,43 +4874,7 @@
   "bingo/american/27": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/27/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/27/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/27/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/27/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/27/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/27/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/27/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/27/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/27/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/27/10",
+        "name": "partygames:bingo/american/American-27",
         "type": "file"
       }
     ]
@@ -5854,43 +4882,7 @@
   "bingo/american/28": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/28/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/28/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/28/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/28/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/28/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/28/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/28/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/28/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/28/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/28/10",
+        "name": "partygames:bingo/american/American-28",
         "type": "file"
       }
     ]
@@ -5898,43 +4890,7 @@
   "bingo/american/29": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/29/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/29/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/29/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/29/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/29/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/29/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/29/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/29/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/29/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/29/10",
+        "name": "partygames:bingo/american/American-29",
         "type": "file"
       }
     ]
@@ -5942,43 +4898,7 @@
   "bingo/american/30": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/30/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/30/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/30/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/30/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/30/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/30/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/30/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/30/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/30/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/30/10",
+        "name": "partygames:bingo/american/American-30",
         "type": "file"
       }
     ]
@@ -5986,43 +4906,7 @@
   "bingo/american/31": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/31/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/31/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/31/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/31/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/31/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/31/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/31/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/31/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/31/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/31/10",
+        "name": "partygames:bingo/american/American-31",
         "type": "file"
       }
     ]
@@ -6030,43 +4914,7 @@
   "bingo/american/32": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/32/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/32/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/32/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/32/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/32/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/32/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/32/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/32/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/32/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/32/10",
+        "name": "partygames:bingo/american/American-32",
         "type": "file"
       }
     ]
@@ -6074,43 +4922,7 @@
   "bingo/american/33": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/33/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/33/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/33/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/33/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/33/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/33/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/33/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/33/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/33/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/33/10",
+        "name": "partygames:bingo/american/American-33",
         "type": "file"
       }
     ]
@@ -6118,43 +4930,7 @@
   "bingo/american/34": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/34/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/34/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/34/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/34/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/34/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/34/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/34/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/34/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/34/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/34/10",
+        "name": "partygames:bingo/american/American-34",
         "type": "file"
       }
     ]
@@ -6162,43 +4938,7 @@
   "bingo/american/35": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/35/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/35/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/35/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/35/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/35/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/35/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/35/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/35/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/35/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/35/10",
+        "name": "partygames:bingo/american/American-35",
         "type": "file"
       }
     ]
@@ -6206,43 +4946,7 @@
   "bingo/american/36": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/36/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/36/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/36/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/36/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/36/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/36/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/36/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/36/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/36/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/36/10",
+        "name": "partygames:bingo/american/American-36",
         "type": "file"
       }
     ]
@@ -6250,43 +4954,7 @@
   "bingo/american/37": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/37/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/37/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/37/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/37/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/37/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/37/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/37/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/37/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/37/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/37/10",
+        "name": "partygames:bingo/american/American-37",
         "type": "file"
       }
     ]
@@ -6294,43 +4962,7 @@
   "bingo/american/38": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/38/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/38/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/38/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/38/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/38/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/38/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/38/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/38/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/38/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/38/10",
+        "name": "partygames:bingo/american/American-38",
         "type": "file"
       }
     ]
@@ -6338,43 +4970,7 @@
   "bingo/american/39": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/39/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/39/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/39/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/39/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/39/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/39/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/39/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/39/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/39/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/39/10",
+        "name": "partygames:bingo/american/American-39",
         "type": "file"
       }
     ]
@@ -6382,43 +4978,7 @@
   "bingo/american/40": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/40/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/40/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/40/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/40/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/40/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/40/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/40/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/40/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/40/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/40/10",
+        "name": "partygames:bingo/american/American-40",
         "type": "file"
       }
     ]
@@ -6426,43 +4986,7 @@
   "bingo/american/41": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/41/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/41/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/41/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/41/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/41/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/41/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/41/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/41/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/41/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/41/10",
+        "name": "partygames:bingo/american/American-41",
         "type": "file"
       }
     ]
@@ -6470,43 +4994,7 @@
   "bingo/american/42": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/42/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/42/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/42/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/42/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/42/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/42/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/42/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/42/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/42/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/42/10",
+        "name": "partygames:bingo/american/American-42",
         "type": "file"
       }
     ]
@@ -6514,43 +5002,7 @@
   "bingo/american/43": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/43/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/43/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/43/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/43/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/43/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/43/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/43/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/43/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/43/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/43/10",
+        "name": "partygames:bingo/american/American-43",
         "type": "file"
       }
     ]
@@ -6558,43 +5010,7 @@
   "bingo/american/44": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/44/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/44/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/44/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/44/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/44/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/44/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/44/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/44/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/44/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/44/10",
+        "name": "partygames:bingo/american/American-44",
         "type": "file"
       }
     ]
@@ -6602,43 +5018,7 @@
   "bingo/american/45": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/45/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/45/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/45/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/45/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/45/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/45/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/45/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/45/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/45/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/45/10",
+        "name": "partygames:bingo/american/American-45",
         "type": "file"
       }
     ]
@@ -6646,43 +5026,7 @@
   "bingo/american/46": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/46/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/46/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/46/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/46/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/46/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/46/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/46/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/46/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/46/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/46/10",
+        "name": "partygames:bingo/american/American-46",
         "type": "file"
       }
     ]
@@ -6690,43 +5034,7 @@
   "bingo/american/47": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/47/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/47/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/47/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/47/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/47/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/47/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/47/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/47/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/47/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/47/10",
+        "name": "partygames:bingo/american/American-47",
         "type": "file"
       }
     ]
@@ -6734,43 +5042,7 @@
   "bingo/american/48": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/48/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/48/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/48/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/48/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/48/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/48/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/48/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/48/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/48/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/48/10",
+        "name": "partygames:bingo/american/American-48",
         "type": "file"
       }
     ]
@@ -6778,43 +5050,7 @@
   "bingo/american/49": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/49/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/49/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/49/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/49/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/49/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/49/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/49/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/49/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/49/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/49/10",
+        "name": "partygames:bingo/american/American-49",
         "type": "file"
       }
     ]
@@ -6822,43 +5058,7 @@
   "bingo/american/50": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/50/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/50/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/50/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/50/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/50/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/50/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/50/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/50/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/50/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/50/10",
+        "name": "partygames:bingo/american/American-50",
         "type": "file"
       }
     ]
@@ -6866,43 +5066,7 @@
   "bingo/american/51": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/51/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/51/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/51/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/51/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/51/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/51/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/51/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/51/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/51/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/51/10",
+        "name": "partygames:bingo/american/American-51",
         "type": "file"
       }
     ]
@@ -6910,43 +5074,7 @@
   "bingo/american/52": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/52/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/52/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/52/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/52/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/52/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/52/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/52/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/52/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/52/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/52/10",
+        "name": "partygames:bingo/american/American-52",
         "type": "file"
       }
     ]
@@ -6954,43 +5082,7 @@
   "bingo/american/53": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/53/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/53/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/53/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/53/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/53/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/53/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/53/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/53/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/53/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/53/10",
+        "name": "partygames:bingo/american/American-53",
         "type": "file"
       }
     ]
@@ -6998,43 +5090,7 @@
   "bingo/american/54": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/54/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/54/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/54/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/54/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/54/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/54/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/54/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/54/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/54/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/54/10",
+        "name": "partygames:bingo/american/American-54",
         "type": "file"
       }
     ]
@@ -7042,43 +5098,7 @@
   "bingo/american/55": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/55/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/55/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/55/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/55/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/55/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/55/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/55/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/55/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/55/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/55/10",
+        "name": "partygames:bingo/american/American-55",
         "type": "file"
       }
     ]
@@ -7086,43 +5106,7 @@
   "bingo/american/56": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/56/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/56/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/56/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/56/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/56/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/56/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/56/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/56/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/56/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/56/10",
+        "name": "partygames:bingo/american/American-56",
         "type": "file"
       }
     ]
@@ -7130,43 +5114,7 @@
   "bingo/american/57": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/57/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/57/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/57/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/57/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/57/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/57/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/57/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/57/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/57/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/57/10",
+        "name": "partygames:bingo/american/American-57",
         "type": "file"
       }
     ]
@@ -7174,43 +5122,7 @@
   "bingo/american/58": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/58/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/58/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/58/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/58/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/58/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/58/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/58/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/58/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/58/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/58/10",
+        "name": "partygames:bingo/american/American-58",
         "type": "file"
       }
     ]
@@ -7218,43 +5130,7 @@
   "bingo/american/59": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/59/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/59/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/59/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/59/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/59/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/59/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/59/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/59/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/59/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/59/10",
+        "name": "partygames:bingo/american/American-59",
         "type": "file"
       }
     ]
@@ -7262,43 +5138,7 @@
   "bingo/american/60": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/60/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/60/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/60/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/60/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/60/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/60/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/60/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/60/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/60/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/60/10",
+        "name": "partygames:bingo/american/American-60",
         "type": "file"
       }
     ]
@@ -7306,43 +5146,7 @@
   "bingo/american/61": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/61/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/61/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/61/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/61/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/61/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/61/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/61/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/61/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/61/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/61/10",
+        "name": "partygames:bingo/american/American-61",
         "type": "file"
       }
     ]
@@ -7350,43 +5154,7 @@
   "bingo/american/62": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/62/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/62/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/62/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/62/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/62/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/62/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/62/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/62/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/62/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/62/10",
+        "name": "partygames:bingo/american/American-62",
         "type": "file"
       }
     ]
@@ -7394,43 +5162,7 @@
   "bingo/american/63": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/63/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/63/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/63/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/63/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/63/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/63/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/63/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/63/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/63/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/63/10",
+        "name": "partygames:bingo/american/American-63",
         "type": "file"
       }
     ]
@@ -7438,43 +5170,7 @@
   "bingo/american/64": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/64/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/64/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/64/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/64/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/64/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/64/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/64/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/64/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/64/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/64/10",
+        "name": "partygames:bingo/american/American-64",
         "type": "file"
       }
     ]
@@ -7482,43 +5178,7 @@
   "bingo/american/65": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/65/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/65/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/65/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/65/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/65/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/65/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/65/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/65/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/65/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/65/10",
+        "name": "partygames:bingo/american/American-65",
         "type": "file"
       }
     ]
@@ -7526,43 +5186,7 @@
   "bingo/american/66": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/66/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/66/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/66/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/66/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/66/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/66/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/66/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/66/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/66/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/66/10",
+        "name": "partygames:bingo/american/American-66",
         "type": "file"
       }
     ]
@@ -7570,43 +5194,7 @@
   "bingo/american/67": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/67/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/67/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/67/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/67/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/67/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/67/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/67/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/67/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/67/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/67/10",
+        "name": "partygames:bingo/american/American-67",
         "type": "file"
       }
     ]
@@ -7614,43 +5202,7 @@
   "bingo/american/68": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/68/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/68/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/68/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/68/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/68/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/68/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/68/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/68/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/68/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/68/10",
+        "name": "partygames:bingo/american/American-68",
         "type": "file"
       }
     ]
@@ -7658,43 +5210,7 @@
   "bingo/american/69": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/69/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/69/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/69/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/69/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/69/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/69/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/69/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/69/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/69/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/69/10",
+        "name": "partygames:bingo/american/American-69",
         "type": "file"
       }
     ]
@@ -7702,43 +5218,7 @@
   "bingo/american/70": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/70/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/70/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/70/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/70/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/70/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/70/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/70/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/70/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/70/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/70/10",
+        "name": "partygames:bingo/american/American-70",
         "type": "file"
       }
     ]
@@ -7746,43 +5226,7 @@
   "bingo/american/71": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/71/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/71/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/71/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/71/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/71/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/71/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/71/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/71/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/71/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/71/10",
+        "name": "partygames:bingo/american/American-71",
         "type": "file"
       }
     ]
@@ -7790,43 +5234,7 @@
   "bingo/american/72": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/72/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/72/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/72/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/72/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/72/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/72/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/72/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/72/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/72/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/72/10",
+        "name": "partygames:bingo/american/American-72",
         "type": "file"
       }
     ]
@@ -7834,43 +5242,7 @@
   "bingo/american/73": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/73/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/73/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/73/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/73/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/73/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/73/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/73/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/73/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/73/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/73/10",
+        "name": "partygames:bingo/american/American-73",
         "type": "file"
       }
     ]
@@ -7878,43 +5250,7 @@
   "bingo/american/74": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/74/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/74/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/74/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/74/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/74/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/74/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/74/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/74/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/74/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/74/10",
+        "name": "partygames:bingo/american/American-74",
         "type": "file"
       }
     ]
@@ -7922,43 +5258,7 @@
   "bingo/american/75": {
     "sounds": [
       {
-        "name": "partygames:bingo/american/75/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/75/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/75/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/75/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/75/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/75/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/75/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/75/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/75/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/75/10",
+        "name": "partygames:bingo/american/American-75",
         "type": "file"
       }
     ]
@@ -16143,6 +13443,46 @@
       },
       {
         "name": "partygames:bingo/image/disney/next-game-soon/10",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/american/letter-b": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/american/B",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/american/letter-i": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/american/I",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/american/letter-n": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/american/N",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/american/letter-g": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/american/G",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/american/letter-o": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/american/O",
         "type": "file"
       }
     ]
