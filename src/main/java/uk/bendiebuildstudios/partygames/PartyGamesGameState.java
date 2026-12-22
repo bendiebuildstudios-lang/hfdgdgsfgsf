@@ -182,7 +182,7 @@ public final class PartyGamesGameState {
         if (winTicks > 0) winTicks--;
         if (!active || won || called.size() >= maximumCalls()) return;
         autoCallTicks++;
-        if (autoCallTicks >= AUTO_CALL_INTERVAL_TICKS) {
+        if (autoCallTicks >= nextCallInterval()) {
             autoCallTicks = 0;
             int number = drawNext();
             if (number > 0) {
@@ -209,8 +209,9 @@ public final class PartyGamesGameState {
         };
     }
 
-    public static float callTimerProgress() { return Math.max(0.0F, 1.0F - autoCallTicks / (float) AUTO_CALL_INTERVAL_TICKS); }
-    public static int ticksUntilNextCall() { return Math.max(0, AUTO_CALL_INTERVAL_TICKS - autoCallTicks); }
+    public static int nextCallInterval() { return called.isEmpty() ? FIRST_CALL_INTERVAL_TICKS : AUTO_CALL_INTERVAL_TICKS; }
+    public static float callTimerProgress() { return Math.max(0.0F, 1.0F - autoCallTicks / (float) nextCallInterval()); }
+    public static int ticksUntilNextCall() { return Math.max(0, nextCallInterval() - autoCallTicks); }
     public static int maximumCalls() { return mode == Mode.BRITISH_90 ? 90 : mode == Mode.AMERICAN_75 ? 75 : mode == Mode.IMAGE_5X5 ? 25 : 64; }
     public static int ticketCount() { return mode == Mode.BRITISH_90 ? 3 : 1; }
     public static int rows() { return mode == Mode.BRITISH_90 ? 3 : mode == Mode.ARCADE_4X4 ? 4 : 5; }
