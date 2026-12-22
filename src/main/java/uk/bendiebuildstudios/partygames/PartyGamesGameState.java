@@ -101,9 +101,12 @@ public final class PartyGamesGameState {
 
     private static void generateImageCard() {
         List<Integer> tiles = new ArrayList<>();
-        for (int i = 1; i <= 25; i++) tiles.add(i);
+        for (int i = 1; i <= 25; i++) if (i != 13) tiles.add(i);
         Collections.shuffle(tiles, RANDOM);
-        for (int i = 0; i < 25; i++) cards[0][i / 5][i % 5] = tiles.get(i);
+        for (int i = 0, tile = 0; i < 25; i++) {
+            if (i == 12) cards[0][i / 5][i % 5] = 0;
+            else cards[0][i / 5][i % 5] = tiles.get(tile++);
+        }
     }
 
     private static void generateArcadeCard() {
@@ -126,13 +129,11 @@ public final class PartyGamesGameState {
     public static void markCell(int ticket, int row, int col) {
         if (!active || won || ticket < 0 || ticket >= ticketCount()) return;
         if (row < 0 || row >= rows() || col < 0 || col >= columns()) return;
-        if (mode == Mode.AMERICAN_75 && row == 2 && col == 2) {
-            markedCards[ticket][row][col] = true;
-            return;
-        }
+        if ((mode == Mode.AMERICAN_75 || mode == Mode.IMAGE_5X5) && row == 2 && col == 2) return;
         int number = cards[ticket][row][col];
+        // A number can only be marked after it leaves the five-call display.
         // Marks are permanent for this card: clicking again never unmarks a number.
-        if (number > 0 && called.contains(number)) markedCards[ticket][row][col] = true;
+        if (number > 0 && called.contains(number) && !recentCalls().contains(number)) markedCards[ticket][row][col] = true;
     }
 
     public static List<Integer> recentCalls() {
@@ -144,7 +145,7 @@ public final class PartyGamesGameState {
             for (int r = 0; r < rows(); r++) {
                 boolean complete = true;
                 for (int c = 0; c < columns(); c++) {
-                    if (mode == Mode.AMERICAN_75 && r == 2 && c == 2) continue;
+                    if ((mode == Mode.AMERICAN_75 || mode == Mode.IMAGE_5X5) && r == 2 && c == 2) continue;
                     if (!markedCards[ticket][r][c]) complete = false;
                 }
                 if (complete) return true;
@@ -153,7 +154,7 @@ public final class PartyGamesGameState {
                 for (int c = 0; c < columns(); c++) {
                     boolean complete = true;
                     for (int r = 0; r < rows(); r++) {
-                        if (mode == Mode.AMERICAN_75 && r == 2 && c == 2) continue;
+                        if ((mode == Mode.AMERICAN_75 || mode == Mode.IMAGE_5X5) && r == 2 && c == 2) continue;
                         if (!markedCards[ticket][r][c]) complete = false;
                     }
                     if (complete) return true;
