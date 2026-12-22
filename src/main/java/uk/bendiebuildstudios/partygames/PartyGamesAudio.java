@@ -30,6 +30,25 @@ public final class PartyGamesAudio {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume));
     }
 
+    public static void playWolfReaction(String reaction, float pitch) {
+        Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "entity.wolf." + reaction);
+        SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, pitch));
+    }
+
+    public static void playCountdown(int number) {
+        float pitch = switch (number) { case 3 -> 0.75F; case 2 -> 1.0F; default -> 1.25F; };
+        Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling");
+        SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, pitch));
+    }
+
+    public static void playGo() {
+        Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling");
+        SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 1.7F));
+    }
+
     public static void playNumber(PartyGamesGameState.Mode mode, int number) {
         if (number < 1) return;
 
