@@ -133,9 +133,9 @@ public final class PartyGamesMenuScreen extends Screen {
                 graphics.centeredText(this.font, Component.literal("British  •  American  •  Image  •  Arcade"), centre, top + 164, 0xFF91A5BB);
             }
             case SHOP -> {
-                graphics.centeredText(this.font, Component.literal("BINGOLD: " + CosmeticProfile.bingold()), centre, top + 192, 0xFFFFD45A);
-                graphics.centeredText(this.font, Component.literal("Win a round to earn 35 Bingold."), centre, top + 211, 0xFF91A5BB);
-                graphics.centeredText(this.font, Component.literal("Buy once • Equip or swap whenever you like."), centre, top + 228, 0xFF91A5BB);
+                graphics.centeredText(this.font, Component.literal("BINGOLD: " + CosmeticProfile.bingold()), centre, top + 255, 0xFFFFD45A);
+                graphics.centeredText(this.font, Component.literal("Win a round to earn 35 Bingold."), centre, top + 273, 0xFF91A5BB);
+                graphics.centeredText(this.font, Component.literal("Buy once • Equip or swap whenever you like."), centre, top + 288, 0xFF91A5BB);
             }
             case PARTY -> {
                 graphics.centeredText(this.font, Component.literal("Party members, player heads and the host crown."), centre, top + 70, 0xFFFFFFFF);
