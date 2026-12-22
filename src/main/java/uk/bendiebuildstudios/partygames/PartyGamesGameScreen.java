@@ -66,10 +66,12 @@ public final class PartyGamesGameScreen extends Screen {
         for (int i = 0; i < 4; i++) {
             int x = stripX + i * (boxW + gap);
             graphics.fill(x, 44, x + boxW, 67, 0xFF111318);
-            if (i < recent.size()) {
-                graphics.fill(x + 1, 45, x + boxW - 1, 66, 0xFF3A414B);
-                graphics.centeredText(this.font, Component.literal(Integer.toString(recent.get(i))), x + boxW / 2, 51, 0xFFFFFFFF);
-            }
+        }
+        int firstSlot = 4 - recent.size();
+        for (int i = 0; i < recent.size(); i++) {
+            int x = stripX + (firstSlot + i) * (boxW + gap);
+            graphics.fill(x + 1, 45, x + boxW - 1, 66, 0xFF3A414B);
+            graphics.centeredText(this.font, Component.literal(Integer.toString(recent.get(i))), x + boxW / 2, 51, 0xFFFFFFFF);
         }
 
         // The current call is displayed prominently on the left side.
@@ -158,6 +160,10 @@ public final class PartyGamesGameScreen extends Screen {
             int cellH = IMAGE_CELL_HEIGHT;
             int startX = centre - (5 * cellW) / 2;
             int startY = Math.max(105, (this.height - 120 - 5 * cellH) / 2);
+            graphics.fill(startX - 3, startY - 3, startX + 5 * cellW, startY, 0xFFB8C7D9);
+            graphics.fill(startX - 3, startY + 5 * cellH - 3, startX + 5 * cellW, startY + 5 * cellH, 0xFFB8C7D9);
+            graphics.fill(startX - 3, startY, startX, startY + 5 * cellH - 3, 0xFFB8C7D9);
+            graphics.fill(startX + 5 * cellW - 3, startY, startX + 5 * cellW, startY + 5 * cellH - 3, 0xFFB8C7D9);
             for (int r = 0; r < 5; r++) for (int c = 0; c < 5; c++) {
                 int x = startX + c * cellW;
                 int y = startY + r * cellH;
