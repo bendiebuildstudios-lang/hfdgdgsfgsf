@@ -23,7 +23,14 @@ public final class PartyGamesAudio {
         String path = switch (mode) {
             case BRITISH_90 -> number <= 90 ? "bingo/british/" + number : null;
             case AMERICAN_75 -> number <= 75 ? "bingo/american/" + number : null;
-            case IMAGE_5X5 -> null;
+            case IMAGE_5X5 -> {
+                String themeId = PartyGamesGameState.imageTheme.id();
+                // Numbered call recordings are currently present for Fortnite
+                // and Disney image themes. Do not play unrelated audio for the
+                // other image themes.
+                yield (themeId.equals("fortnite") || themeId.equals("disney"))
+                    ? "bingo/image/" + themeId + "/" + number : null;
+            }
             case ARCADE_4X4 -> number <= 80 ? "bingo/arcade/" + number : null;
         };
         if (path == null) return;
