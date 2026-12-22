@@ -155,11 +155,16 @@ public final class PartyGamesGameState {
         for (int ticket = 0; ticket < ticketCount(); ticket++) {
             for (int r = 0; r < rows(); r++) {
                 boolean complete = true;
+                int requiredMarks = 0;
                 for (int c = 0; c < columns(); c++) {
+                    if (mode == Mode.BRITISH_90 && cards[ticket][r][c] == 0) continue;
                     if ((mode == Mode.AMERICAN_75 || mode == Mode.IMAGE_5X5) && r == 2 && c == 2) continue;
+                    requiredMarks++;
                     if (!markedCards[ticket][r][c]) complete = false;
                 }
-                if (complete) return true;
+                // A British 90-ball line is the five numbered spaces in a row;
+                // empty ticket spaces must never prevent the win.
+                if (complete && requiredMarks > 0) return true;
             }
             if (mode != Mode.BRITISH_90) {
                 for (int c = 0; c < columns(); c++) {
