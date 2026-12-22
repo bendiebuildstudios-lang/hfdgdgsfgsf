@@ -58,13 +58,13 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case TUTORIAL -> {
                 this.addRenderableWidget(Button.builder(Component.literal("PLAY: ONE LINE"), b -> PartyGamesAudio.playTutorialStep(1))
-                    .bounds(left, top + 8, buttonW, 26).build());
+                    .bounds(left, top + 54, buttonW, 26).build());
                 this.addRenderableWidget(Button.builder(Component.literal("PLAY: A PATTERN"), b -> PartyGamesAudio.playTutorialStep(2))
-                    .bounds(right, top + 8, buttonW, 26).build());
+                    .bounds(right, top + 54, buttonW, 26).build());
                 this.addRenderableWidget(Button.builder(Component.literal("PLAY: FULL HOUSE"), b -> PartyGamesAudio.playTutorialStep(3))
-                    .bounds(centre - 95, top + 46, 190, 26).build());
+                    .bounds(centre - 95, top + 82, 190, 26).build());
                 this.addRenderableWidget(Button.builder(Component.literal("BACK"), b -> show(Page.HOME))
-                    .bounds(centre - 54, top + 88, 108, 22).build());
+                    .bounds(centre - 54, top + 140, 108, 22).build());
             }
             case SHOP, PARTY, CODE -> {
                 this.addRenderableWidget(Button.builder(Component.literal("BACK"), b -> show(Page.HOME))
@@ -85,7 +85,8 @@ public final class PartyGamesMenuScreen extends Screen {
         int left = centre - panelW / 2;
         int top = this.height / 2 - 116;
         graphics.fill(0, 0, this.width, this.height, 0xD9080D16);
-        graphics.fill(left, top, left + panelW, top + 190, 0xF0192230);
+        int panelHeight = page == Page.TUTORIAL ? 240 : 190;
+        graphics.fill(left, top, left + panelW, top + panelHeight, 0xF0192230);
         graphics.fill(left + 2, top + 2, left + panelW - 2, top + 5, 0xFFFFC94A);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
 
