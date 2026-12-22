@@ -28,10 +28,12 @@ public final class PartyGamesHud implements HudElement {
         for (int i = 0; i < 4; i++) {
             int x = stripLeft + i * (boxW + gap);
             graphics.fill(x, top + 29, x + boxW, top + 50, 0xFF111318);
-            if (i < recent.size()) {
-                graphics.fill(x + 1, top + 30, x + boxW - 1, top + 49, 0xFF3A414B);
-                graphics.centeredText(client.font, Component.literal(Integer.toString(recent.get(i))), x + boxW / 2, top + 35, 0xFFFFFFFF);
-            }
+        }
+        int firstSlot = 4 - recent.size();
+        for (int i = 0; i < recent.size(); i++) {
+            int x = stripLeft + (firstSlot + i) * (boxW + gap);
+            graphics.fill(x + 1, top + 30, x + boxW - 1, top + 49, 0xFF3A414B);
+            graphics.centeredText(client.font, Component.literal(Integer.toString(recent.get(i))), x + boxW / 2, top + 35, 0xFFFFFFFF);
         }
 
         // Countdown bar drains from full to empty between automatic calls.
