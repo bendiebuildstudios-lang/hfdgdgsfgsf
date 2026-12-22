@@ -56,8 +56,8 @@ tasks.register("prepareBingoImages") {
         if (sourceRoot.exists()) {
             sourceRoot.eachFileRecurse { source ->
                 if (source.isFile()) {
-                    def relative = sourceRoot.toPath().relativize(source.toPath()).toString().replace("\\\\", "/")
-                    def outputName = relative.replaceAll(/\\.[^.]+$/, "") + ".png"
+                    def relative = sourceRoot.toPath().relativize(source.toPath()).toString().replace(File.separator, "/")
+                    def outputName = relative.substring(0, relative.lastIndexOf(".")) + ".png"
                     def target = new File(outputRoot, "assets/partygames/textures/bingo/" + outputName)
                     target.parentFile.mkdirs()
 
