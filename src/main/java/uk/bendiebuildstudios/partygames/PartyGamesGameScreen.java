@@ -89,6 +89,23 @@ public final class PartyGamesGameScreen extends Screen {
                     if (number > 0) graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + cellW / 2, y + 4, 0xFFFFFFFF);
                 }
             }
+        } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
+            int cellW = ARCADE_CELL_WIDTH;
+            int cellH = ARCADE_CELL_HEIGHT;
+            int startX = centre - (4 * cellW) / 2;
+            int startY = Math.max(105, (this.height - 120 - 4 * cellH) / 2);
+            int[] colors = {0xFFB52C36, 0xFFE0B52F, 0xFF347BC4, 0xFFE7E9EE};
+            String[] names = {"RED", "YELLOW", "BLUE", "WHITE"};
+            for (int c = 0; c < 4; c++) graphics.centeredText(this.font, Component.literal(names[c]), startX + c * cellW + cellW / 2, startY - 13, colors[c]);
+            for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) {
+                int x = startX + c * cellW, y = startY + r * cellH;
+                int number = PartyGamesGameState.cards[0][r][c];
+                boolean marked = PartyGamesGameState.markedCards[0][r][c];
+                boolean called = number > 0 && PartyGamesGameState.called.contains(number);
+                int bg = marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF252D3A;
+                graphics.fill(x, y, x + cellW - 3, y + cellH - 3, bg);
+                graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + (cellW - 3) / 2, y + 15, 0xFFFFFFFF);
+            }
         } else {
             int cellW = STANDARD_CELL_WIDTH;
             int cellH = STANDARD_CELL_HEIGHT;
@@ -149,15 +166,16 @@ public final class PartyGamesGameScreen extends Screen {
                     }
                 }
             } else {
-                int cellW = STANDARD_CELL_WIDTH;
-                int cellH = STANDARD_CELL_HEIGHT;
-                int startX = centre - (5 * cellW) / 2;
-                int startY = Math.max(105, (this.height - 120 - 5 * cellH) / 2);
+                int grid = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
+                int cellW = grid == 4 ? ARCADE_CELL_WIDTH : STANDARD_CELL_WIDTH;
+                int cellH = grid == 4 ? ARCADE_CELL_HEIGHT : STANDARD_CELL_HEIGHT;
+                int startX = centre - (grid * cellW) / 2;
+                int startY = Math.max(105, (this.height - 120 - grid * cellH) / 2);
                 int col = (int) ((mouseX - startX) / cellW);
                 int row = (int) ((mouseY - startY) / cellH);
-                if (col >= 0 && col < 5 && row >= 0 && row < 5 &&
+                if (col >= 0 && col < grid && row >= 0 && row < grid &&
                     mouseX >= startX && mouseY >= startY &&
-                    mouseX < startX + 5 * cellW && mouseY < startY + 5 * cellH) {
+                    mouseX < startX + grid * cellW && mouseY < startY + grid * cellH) {
                     PartyGamesGameState.markCell(0, row, col);
                     return true;
                 }
