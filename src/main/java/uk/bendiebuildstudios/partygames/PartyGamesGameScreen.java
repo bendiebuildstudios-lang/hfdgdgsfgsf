@@ -23,13 +23,13 @@ public final class PartyGamesGameScreen extends Screen {
     @Override
     protected void init() {
         int centre = this.width / 2;
-        int bottom = this.height - 38;
-        this.addRenderableWidget(Button.builder(Component.literal("CLAIM BINGO!"), b ->
+        int bottom = this.height - 34;
+        this.addRenderableWidget(Button.builder(Component.literal("BINGO!"), b ->
             PartyGamesGameState.claimBingo()
-        ).bounds(centre - 155, bottom, 150, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Menu"), b ->
+        ).bounds(centre - 70, bottom, 140, 24).build());
+        this.addRenderableWidget(Button.builder(Component.literal("MENU"), b ->
             Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen())
-        ).bounds(centre + 5, bottom, 95, 20).build());
+        ).bounds(this.width - 88, 8, 78, 22).build());
     }
 
     @Override
@@ -38,7 +38,7 @@ public final class PartyGamesGameScreen extends Screen {
         int centre = this.width / 2;
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFD54F);
 
-        // Countdown and rolling five-call history now sit in the main Bingo screen.
+        // Countdown remains centred at the top; Menu is in the top-right corner.
         int barWidth = 180;
         int barLeft = centre - barWidth / 2;
         graphics.fill(barLeft - 1, 19, barLeft + barWidth + 1, 29, 0xFF101010);
@@ -46,28 +46,37 @@ public final class PartyGamesGameScreen extends Screen {
         int fill = Math.round(barWidth * PartyGamesGameState.callTimerProgress());
         if (fill > 0) graphics.fill(barLeft, 20, barLeft + fill, 28, 0xFF36C96B);
         int seconds = (PartyGamesGameState.ticksUntilNextCall() + 19) / 20;
-        graphics.centeredText(this.font, Component.literal("Next call in " + seconds + "s"), centre, 31, 0xFFFFFFFF);
+        graphics.centeredText(this.font, Component.literal((PartyGamesGameState.called.isEmpty() ? "First call in " : "Next call in ") + seconds + "s"), centre, 31, 0xFFFFFFFF);
 
+        // Five recent calls are right-aligned. Newest is at the far right;
+        // each new call shifts the previous calls one position to the left.
         List<Integer> recent = PartyGamesGameState.recentCalls();
-        int boxW = 34;
-        int gap = 5;
+        int boxW = 34, gap = 5;
         int stripW = boxW * 5 + gap * 4;
-        int stripX = centre - stripW / 2;
+        int stripX = this.width - stripW - 12;
+        graphics.fill(stripX - 5, 39, this.width - 7, 73, 0xAA101318);
         for (int i = 0; i < 5; i++) {
             int x = stripX + i * (boxW + gap);
             graphics.fill(x, 44, x + boxW, 67, 0xFF111318);
             if (i < recent.size()) {
-                int number = recent.get(i);
                 graphics.fill(x + 1, 45, x + boxW - 1, 66, 0xFF3A414B);
-                graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + boxW / 2, 51, 0xFFFFFFFF);
+                graphics.centeredText(this.font, Component.literal(Integer.toString(recent.get(i))), x + boxW / 2, 51, 0xFFFFFFFF);
             }
         }
 
-        if (!PartyGamesGameState.called.isEmpty()) {
-            int latest = PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
-            graphics.centeredText(this.font, Component.literal(Integer.toString(latest)), centre, 75, 0xFFFFFF55);
+        // The current call is displayed prominently on the left side.
+        int latest = PartyGamesGameState.called.isEmpty() ? -1 : PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
+        int callPanelX = 12;
+        int callPanelY = Math.max(84, this.height / 2 - 48);
+        graphics.fill(callPanelX, callPanelY, callPanelX + 112, callPanelY + 104, 0xDD111820);
+        graphics.centeredText(this.font, Component.literal("NOW CALLING"), callPanelX + 56, callPanelY + 12, 0xFFFFD45A);
+        if (latest > 0) {
+            graphics.pose().pushMatrix();
+            graphics.pose().scale(3.4F, 3.4F);
+            graphics.centeredText(this.font, Component.literal(Integer.toString(latest)), Math.round((callPanelX + 56) / 3.4F), Math.round((callPanelY + 47) / 3.4F), 0xFFFFFF55);
+            graphics.pose().popMatrix();
         } else {
-            graphics.centeredText(this.font, Component.literal("Waiting for first call"), centre, 75, 0xFFFFFF55);
+            graphics.centeredText(this.font, Component.literal("---"), callPanelX + 56, callPanelY + 53, 0xFFFFFFFF);
         }
 
         if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
@@ -85,7 +94,7 @@ public final class PartyGamesGameScreen extends Screen {
                     int y = gridY + r * cellH;
                     int number = PartyGamesGameState.cards[ticket][r][c];
                     boolean marked = PartyGamesGameState.markedCards[ticket][r][c];
-                    boolean called = number > 0 && PartyGamesGameState.called.contains(number);
+                    boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
                     int bg = number == 0 ? 0xFF17191D : marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF30343B;
                     graphics.fill(x, y, x + cellW - 1, y + cellH - 1, bg);
                     if (number > 0) graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + cellW / 2, y + 4, 0xFFFFFFFF);
@@ -103,7 +112,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int x = startX + c * cellW, y = startY + r * cellH;
                 int number = PartyGamesGameState.cards[0][r][c];
                 boolean marked = PartyGamesGameState.markedCards[0][r][c];
-                boolean called = number > 0 && PartyGamesGameState.called.contains(number);
+                boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
                 int bg = marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF252D3A;
                 graphics.fill(x, y, x + cellW - 3, y + cellH - 3, bg);
                 graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + (cellW - 3) / 2, y + 15, 0xFFFFFFFF);
