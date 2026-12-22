@@ -13,6 +13,7 @@ public final class PartyGamesGameState {
 
     private static final Random RANDOM = new Random();
     private static final int AUTO_CALL_INTERVAL_TICKS = 200; // 10 seconds
+    private static final int FIRST_CALL_INTERVAL_TICKS = 60; // 3 seconds
     private static int autoCallTicks = 0;
 
     public static Mode mode = Mode.BRITISH_90;
@@ -35,14 +36,10 @@ public final class PartyGamesGameState {
         cards = new int[3][5][9];
         markedCards = new boolean[3][5][9];
         if (mode == Mode.BRITISH_90) {
-            Set<String> generated = new HashSet<>();
+            Set<Integer> usedNumbers = new HashSet<>();
             for (int i = 0; i < 3; i++) {
-                String signature;
-                do {
-                    cards[i] = new int[5][9];
-                    generateBritishCard(i);
-                    signature = java.util.Arrays.deepToString(cards[i]);
-                } while (!generated.add(signature));
+                cards[i] = new int[3][9];
+                generateBritishCard(i, usedNumbers);
             }
         } else if (mode == Mode.AMERICAN_75) {
             generateAmericanCard();
@@ -53,7 +50,7 @@ public final class PartyGamesGameState {
         }
     }
 
-    private static void generateBritishCard(int ticket) {
+    private static void generateBritishCard(int ticket, Set<Integer> usedNumbers) {
         boolean[][] occupied;
         while (true) {
             occupied = new boolean[3][9];
@@ -76,13 +73,16 @@ public final class PartyGamesGameState {
             List<Integer> pool = new ArrayList<>();
             int min = col == 0 ? 1 : col * 10;
             int max = col == 8 ? 90 : col * 10 + 9;
-            for (int n = min; n <= max; n++) pool.add(n);
+            for (int n = min; n <= max; n++) if (!usedNumbers.contains(n)) pool.add(n);
             Collections.shuffle(pool, RANDOM);
             List<Integer> rows = new ArrayList<>();
             for (int row = 0; row < 3; row++) if (occupied[row][col]) rows.add(row);
             rows.sort(Integer::compareTo);
-            Collections.sort(pool);
-            for (int i = 0; i < rows.size(); i++) cards[ticket][rows.get(i)][col] = pool.get(i);
+            for (int i = 0; i < rows.size(); i++) {
+                int number = pool.get(i);
+                cards[ticket][rows.get(i)][col] = number;
+                usedNumbers.add(number);
+            }
         }
     }
 
