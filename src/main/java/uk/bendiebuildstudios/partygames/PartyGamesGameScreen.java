@@ -14,7 +14,7 @@ public final class PartyGamesGameScreen extends Screen {
     private static final int BRITISH_CELL_HEIGHT = 18;
     private static final int BRITISH_TICKET_GAP = 8;
     private static final int STANDARD_CELL_WIDTH = 48;
-    private static final int STANDARD_CELL_HEIGHT = 31;
+    private static final int STANDARD_CELL_HEIGHT = 31;\n    private static final int ARCADE_CELL_WIDTH = 62;\n    private static final int ARCADE_CELL_HEIGHT = 42;
 
     public PartyGamesGameScreen() { super(Component.literal("Bingo")); }
 
