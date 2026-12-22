@@ -15,6 +15,9 @@ public final class PartyGamesGameState {
     private static final int AUTO_CALL_INTERVAL_TICKS = 200; // 10 seconds
     private static final int FIRST_CALL_INTERVAL_TICKS = 60; // 3 seconds
     private static int autoCallTicks = 0;
+    private static int countdownTicks = 0;
+    private static int lastCountdownSecond = 4;
+    private static final Set<Integer> growledMisses = new HashSet<>();
 
     public static Mode mode = Mode.BRITISH_90;
     public static PartyGamesImageTheme.Theme imageTheme = PartyGamesImageTheme.Theme.FOOD;
@@ -38,6 +41,9 @@ public final class PartyGamesGameState {
         won = false;
         winTicks = 0;
         autoCallTicks = 0;
+        countdownTicks = 60;
+        lastCountdownSecond = 4;
+        growledMisses.clear();
         active = true;
         cards = new int[3][5][9];
         markedCards = new boolean[3][5][9];
@@ -144,7 +150,14 @@ public final class PartyGamesGameState {
         int number = cards[ticket][row][col];
         // Players may mark a number as soon as it is called, including while it
         // remains in the recent-call strip. Marks are permanent for this card.
-        if (number > 0 && called.contains(number)) markedCards[ticket][row][col] = true;
+        if (number > 0 && called.contains(number)) {
+            boolean wasMarked = markedCards[ticket][row][col];
+            markedCards[ticket][row][col] = true;
+            if (!wasMarked && CosmeticProfile.isEquipped("wolf")) {
+                PartyGamesAudio.playWolfReaction("ambient", 1.0F);
+                PartyGamesAudio.playWolfReaction("pant", 1.1F);
+            }
+        }
     }
 
     public static List<Integer> recentCalls() {
@@ -190,6 +203,7 @@ public final class PartyGamesGameState {
         if (active && !won && hasWinningLine()) {
             won = true;
             winTicks = 20 * 8;
+            CosmeticProfile.awardWinBingold();
             return true;
         }
         return false;
@@ -198,12 +212,33 @@ public final class PartyGamesGameState {
     public static void tick() {
         if (winTicks > 0) winTicks--;
         if (!active || won || called.size() >= maximumCalls()) return;
+        if (countdownTicks > 0) {
+            int second = (countdownTicks + 19) / 20;
+            if (second != lastCountdownSecond) {
+                lastCountdownSecond = second;
+                PartyGamesAudio.playCountdown(second);
+            }
+            countdownTicks--;
+            if (countdownTicks == 0) {
+                PartyGamesAudio.playGo();
+                autoCallTicks = FIRST_CALL_INTERVAL_TICKS;
+            }
+            return;
+        }
         autoCallTicks++;
         if (autoCallTicks >= nextCallInterval()) {
             autoCallTicks = 0;
             int number = drawNext();
             if (number > 0) {
                 PartyGamesAudio.playNumber(mode, number);
+                int missedIndex = called.size() - 5;
+                if (missedIndex >= 0) {
+                    int missed = called.get(missedIndex);
+                    if (hasUnmarkedCardNumber(missed) && growledMisses.add(missed)
+                        && CosmeticProfile.isEquipped("wolf")) {
+                        PartyGamesAudio.playWolfReaction("growl", 0.9F);
+                    }
+                }
             }
         }
     }
@@ -225,6 +260,20 @@ public final class PartyGamesGameState {
             default -> "Number " + number;
         };
     }
+
+    private static boolean hasUnmarkedCardNumber(int number) {
+        for (int ticket = 0; ticket < ticketCount(); ticket++) {
+            for (int row = 0; row < rows(); row++) {
+                for (int col = 0; col < columns(); col++) {
+                    if (cards[ticket][row][col] == number && !markedCards[ticket][row][col]) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean countdownActive() { return countdownTicks > 0; }
+    public static String countdownLabel() { return Integer.toString((countdownTicks + 19) / 20); }
 
     public static int nextCallInterval() { return called.isEmpty() ? FIRST_CALL_INTERVAL_TICKS : AUTO_CALL_INTERVAL_TICKS; }
     public static float callTimerProgress() { return Math.max(0.0F, 1.0F - autoCallTicks / (float) nextCallInterval()); }
