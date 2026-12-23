@@ -224,7 +224,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 String name=StringArgumentType.getString(context,"game").toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");
                 PartyMinigameState.Game selected=switch(name){case "amongus"->PartyMinigameState.Game.AMONG_US;case "hidenseek"->PartyMinigameState.Game.HIDE_AND_SEEK;case "hotpotato"->PartyMinigameState.Game.HOT_POTATO;case "hungergames"->PartyMinigameState.Game.HUNGER_GAMES;case "rockpaperscissors","rps"->PartyMinigameState.Game.ROCK_PAPER_SCISSORS;default->null;};
                 if(selected==null){context.getSource().sendFeedback(Component.literal("§cUnknown game. Use amongus, hidenseek, hotpotato, hungergames or rps."));return 0;}
-                Minecraft.getInstance().execute(()->{PartyMinigameState.startSolo(selected);Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());});
+                Minecraft.getInstance().execute(()->{PartyMinigameState.startSolo(selected);if(selected==PartyMinigameState.Game.AMONG_US)Minecraft.getInstance().gui.setScreen(null);else Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());});
                 context.getSource().sendFeedback(Component.literal("§aStarting solo test: "+selected.name()+"."));return 1;
             })));
             dispatcher.register(ClientCommands.literal("partyminigames").executes(context -> {
