@@ -31,8 +31,7 @@ public final class PartyGamesThemeScreen extends Screen {
     }
 
     private void start(PartyGamesImageTheme.Theme theme) {
-        PartyGamesGameState.startImageBingo(theme);
-        Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
+        PartyGamesMenuScreen.startImageBingo(theme);
     }
 
     @Override

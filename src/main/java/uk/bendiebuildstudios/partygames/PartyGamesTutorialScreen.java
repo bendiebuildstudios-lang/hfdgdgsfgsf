@@ -1,0 +1,180 @@
+package uk.bendiebuildstudios.partygames;
+
+import java.util.Random;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+/** Interactive, visual pre-game tutorial shown before every playable Bingo mode. */
+public final class PartyGamesTutorialScreen extends Screen {
+    private static final Random RANDOM = new Random();
+    private final PartyGamesGameState.Mode mode;
+    private final PartyGamesImageTheme.Theme theme;
+    private final boolean[][] pattern = new boolean[5][5];
+    private int step;
+
+    public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
+        super(Component.literal("Bingo tutorial"));
+        this.mode = mode;
+        this.theme = theme;
+        PartyGamesGameState.mode = mode;
+        if (theme != null) PartyGamesGameState.imageTheme = theme;
+        for (int row = 0; row < 5; row++) {
+            for (int col = 0; col < 5; col++) pattern[row][col] = RANDOM.nextFloat() < 0.42F;
+        }
+        pattern[2][2] = true;
+        PartyGamesAudio.playAnnouncement("good-luck");
+    }
+
+    private int finalStep() {
+        if (mode == PartyGamesGameState.Mode.BRITISH_90) return 3;
+        if (mode == PartyGamesGameState.Mode.ARCADE_4X4) return 3;
+        return 5;
+    }
+
+    @Override
+    protected void init() {
+        int buttonWidth = 150;
+        int x = this.width / 2 - buttonWidth / 2;
+        int y = this.height - 48;
+        if (step < finalStep()) {
+            addRenderableWidget(Button.builder(Component.literal("NEXT"), button -> advance())
+                .bounds(x, y, buttonWidth, 30).build());
+        } else {
+            addRenderableWidget(Button.builder(Component.literal("START GAME"), button -> startGame())
+                .bounds(x, y, buttonWidth, 30).build());
+        }
+    }
+
+    private void advance() {
+        if (step >= finalStep()) return;
+        step++;
+        if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
+        else if (mode == PartyGamesGameState.Mode.BRITISH_90 && step == 2)
+            PartyGamesAudio.playAnnouncement("two-lines");
+        else if (step == (mode == PartyGamesGameState.Mode.BRITISH_90 ? 3 : finalStep()))
+            PartyGamesAudio.playAnnouncement("full-house");
+        else if (step == (mode == PartyGamesGameState.Mode.BRITISH_90 ? 99 : 4))
+            PartyGamesAudio.playAnnouncement("then-a-pattern");
+        if (mode != PartyGamesGameState.Mode.BRITISH_90 && step == 4)
+            PartyGamesAudio.playAnnouncement("then-a-pattern");
+        clearWidgets();
+        init();
+    }
+
+    private void startGame() {
+        if (mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme != null)
+            PartyGamesGameState.startImageBingo(theme);
+        else
+            PartyGamesGameState.start(mode);
+        Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
+    }
+
+    private String titleForStep() {
+        if (step == 0) return "WELCOME TO " + modeName();
+        if (mode == PartyGamesGameState.Mode.BRITISH_90) {
+            return switch (step) {
+                case 1 -> "FIRST: ONE LINE";
+                case 2 -> "THEN: TWO LINES";
+                default -> "FINALLY: ONE FULL TICKET";
+            };
+        }
+        return switch (step) {
+            case 1 -> "FIRST: A LINE ACROSS";
+            case 2 -> "A LINE DOWN";
+            case 3 -> "A DIAGONAL LINE";
+            case 4 -> "THEN: A RANDOM PATTERN";
+            default -> "FINALLY: A FULL HOUSE";
+        };
+    }
+
+    private String modeName() {
+        return switch (mode) {
+            case BRITISH_90 -> "BRITISH BINGO";
+            case AMERICAN_75 -> "AMERICAN BINGO";
+            case IMAGE_5X5 -> "IMAGE BINGO";
+            case ARCADE_4X4 -> "PUPPET BINGO";
+        };
+    }
+
+    private String explanation() {
+        if (step == 0) return "Watch the example card, then press NEXT to learn each winning stage.";
+        if (mode == PartyGamesGameState.Mode.BRITISH_90) {
+            return switch (step) {
+                case 1 -> "Mark every number in one horizontal row on any of your three tickets.";
+                case 2 -> "After the first line is won, the next target is two completed lines.";
+                default -> "The final British Bingo win is every number on one single ticket.";
+            };
+        }
+        return switch (step) {
+            case 1 -> "Mark every called number across one complete horizontal row.";
+            case 2 -> "A vertical line counts too: complete every space in one column.";
+            case 3 -> "A diagonal from corner to corner also counts as a line.";
+            case 4 -> "The next target is a randomly selected pattern. Match every highlighted space.";
+            default -> "The final target is a full house: every space on your card is marked.";
+        };
+    }
+
+    private boolean highlighted(int row, int col, int grid) {
+        if (step == 0) return false;
+        if (step == finalStep()) return true;
+        if (mode == PartyGamesGameState.Mode.BRITISH_90) {
+            if (step == 1) return row == 0;
+            if (step == 2) return row <= 1;
+            return true;
+        }
+        if (step == 1) return row == 2;
+        if (step == 2) return col == 2;
+        if (step == 3) return row == col;
+        if (step == 4) return pattern[row][col];
+        return true;
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        graphics.fill(0, 0, width, height, 0xFF080D18);
+        int centre = width / 2;
+        int panelWidth = Math.min(650, width - 36);
+        int left = centre - panelWidth / 2;
+        int top = 30;
+        graphics.fill(left, top, left + panelWidth, height - 28, 0xFF17243A);
+        graphics.fill(left, top, left + panelWidth, top + 3, 0xFFFFC94A);
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        graphics.centeredText(font, Component.literal("HOW TO PLAY"), centre, top + 18, 0xFFFFD45A);
+        graphics.centeredText(font, Component.literal(titleForStep()), centre, top + 43, 0xFFFFFFFF);
+        graphics.centeredText(font, Component.literal(explanation()), centre, top + 63, 0xFFB9C7D8);
+
+        int grid = mode == PartyGamesGameState.Mode.BRITISH_90 ? 9 :
+            mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
+        int cell = grid == 9 ? 38 : grid == 4 ? 58 : 48;
+        int gridWidth = grid * cell;
+        int startX = centre - gridWidth / 2;
+        int startY = Math.max(112, (height - grid * cell) / 2 + 12);
+        graphics.fill(startX - 5, startY - 5, startX + gridWidth + 5, startY + grid * cell + 5, 0xFF080D18);
+        for (int row = 0; row < (grid == 9 ? 3 : grid); row++) {
+            for (int col = 0; col < grid; col++) {
+                int x = startX + col * cell;
+                int y = startY + row * cell;
+                boolean active = highlighted(row, col, grid);
+                int base = mode == PartyGamesGameState.Mode.ARCADE_4X4
+                    ? new int[]{0xFF70252B, 0xFF756020, 0xFF244D78, 0xFF555A63}[col]
+                    : 0xFF303B4B;
+                graphics.fill(x, y, x + cell - 2, y + cell - 2, active ? 0xFFFFC94A : base);
+                String number = grid == 9 ? (row * 9 + col + 1) % 90 == 0 ? "90" : Integer.toString(row * 9 + col + 1)
+                    : Integer.toString(row * grid + col + 1);
+                graphics.centeredText(font, Component.literal(number), x + cell / 2 - 1, y + cell / 2 - 4,
+                    active ? 0xFF111827 : 0xFFFFFFFF);
+            }
+        }
+        if (mode != PartyGamesGameState.Mode.BRITISH_90 && grid == 5) {
+            graphics.centeredText(font, Component.literal("FREE"), centre, startY + 2 * cell + cell / 2 - 4, 0xFFFFFFFF);
+        }
+        graphics.centeredText(font, Component.literal("STEP " + (step + 1) + " OF " + (finalStep() + 1)),
+            centre, height - 66, 0xFFFFD45A);
+    }
+
+    @Override
+    public boolean isPauseScreen() { return false; }
+}
