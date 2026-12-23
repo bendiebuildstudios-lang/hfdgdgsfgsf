@@ -66,6 +66,9 @@ public final class PartyGamesTutorialScreen extends Screen {
             Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
             return;
         }
+        boolean voiceStep = step == 0 || (mode == PartyGamesGameState.Mode.BRITISH_90
+            ? step == 1 || step == 2 || step == 3 : step == 1 || step == 5);
+        if (stepTicksRemaining <= 1 && voiceStep && PartyGamesAudio.isAnnouncementPlaying()) return;
         if (--stepTicksRemaining <= 0) {
             if (step < finalStep()) advance();
             else startGame(); // Always leave the final tutorial page automatically.
