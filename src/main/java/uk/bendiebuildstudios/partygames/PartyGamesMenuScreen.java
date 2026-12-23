@@ -16,7 +16,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private static final Identifier HERO_IMAGE =
         Identifier.fromNamespaceAndPath("partygames", "textures/bingo/fortnite/victory_royale.png");
     private static final Identifier FOOD_IMAGE =
-        Identifier.fromNamespaceAndPath("partygames", "textures/bingo/food/pizza.png");
+        Identifier.fromNamespaceAndPath("partygames", "textures/bingo/food/pizzaa.png");
     private static final Identifier MARVEL_IMAGE =
         Identifier.fromNamespaceAndPath("partygames", "textures/bingo/marvel/dp.png");
 
@@ -107,7 +107,7 @@ public final class PartyGamesMenuScreen extends Screen {
 
     private void addPrimaryButton(String label, java.util.function.Consumer<Button> action,
                                   int x, int y, int width, int height) {
-        addRenderableWidget(Button.builder(Component.literal(label), action)
+        addRenderableWidget(Button.builder(Component.literal(label), button -> action.accept(button))
             .bounds(x, y, width, height).build());
     }
 
