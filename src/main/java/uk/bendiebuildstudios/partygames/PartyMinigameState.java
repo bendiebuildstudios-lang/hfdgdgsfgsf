@@ -44,6 +44,8 @@ public final class PartyMinigameState {
     private static String rpsPlayerA = "", rpsPlayerB = "";
     private static int rpsRound = 1;
     private static boolean meetingActive;
+    private static boolean lightsSabotaged;
+    private static int sabotageTicks;
     private static final Map<String,String> votes = new LinkedHashMap<>();
     private static final List<String> log = new ArrayList<>();
 
@@ -55,6 +57,7 @@ public final class PartyMinigameState {
     public static synchronized int timer() { return timer; }
     public static synchronized String winner() { return winner; }
     public static synchronized boolean meetingActive() { return meetingActive; }
+    public static synchronized boolean lightsSabotaged() { return lightsSabotaged; }
     public static synchronized List<PlayerState> players() { return List.copyOf(PLAYERS.values()); }
     public static synchronized PlayerState player(String id) { return PLAYERS.get(id); }
     public static synchronized String potatoHolder() { return potatoHolder; }
@@ -65,7 +68,7 @@ public final class PartyMinigameState {
     public static synchronized void start(Game selected, List<PartyGamesRelayClient.Player> party) {
         if (party == null) party = List.of();
         game = selected; active = true; round++; timer = 20 * 180; winner = "";
-        meetingActive = false; votes.clear();
+        meetingActive = false; lightsSabotaged = false; sabotageTicks = 0; votes.clear();
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
         log.clear(); PLAYERS.clear();
@@ -134,6 +137,9 @@ public final class PartyMinigameState {
         if (game == Game.HIDE_AND_SEEK) { tagNearbyPlayers(); checkWin(); }
         if (game == Game.HUNGER_GAMES) syncHungerGamesHealth();
         if (timer > 0) timer--;
+        if (game == Game.AMONG_US && lightsSabotaged && sabotageTicks > 0 && --sabotageTicks == 0) {
+            lightsSabotaged = false; note("The lights sabotage expired.");
+        }
         if (game == Game.HOT_POTATO && potatoTicks > 0) {
             potatoTicks--;
             if (potatoTicks == 0) {
@@ -168,6 +174,14 @@ public final class PartyMinigameState {
             p.tasksDone++; note(p.name + " completed a task (" + p.tasksDone + "/" + tasksRequired + ").");
             if (PLAYERS.values().stream().filter(x -> "CREWMATE".equals(x.role)).allMatch(x -> x.tasksDone >= tasksRequired))
                 end("CREWMATES WIN — all tasks completed!");
+        } else if ("sabotage".equals(action) && "IMPOSTOR".equals(p.role) && !lightsSabotaged && !meetingActive) {
+            lightsSabotaged = true; sabotageTicks = 20 * 30;
+            note(p.name + " sabotaged the lights!");
+            status = "LIGHTS SABOTAGED — crewmates must repair them.";
+        } else if ("repair".equals(action) && "CREWMATE".equals(p.role) && lightsSabotaged) {
+            lightsSabotaged = false; sabotageTicks = 0;
+            note(p.name + " repaired the lights.");
+            status = "Lights restored.";
         } else if ("report".equals(action) && !meetingActive) {
             meetingActive = true; votes.clear();
             status = "Meeting called! Players may vote.";
@@ -365,6 +379,7 @@ public final class PartyMinigameState {
         out.addProperty("potatoHolder", potatoHolder); out.addProperty("potatoTicks", potatoTicks);
         out.addProperty("potatoPreviousHolder", potatoPreviousHolder);
         out.addProperty("meetingActive", meetingActive);
+        out.addProperty("lightsSabotaged", lightsSabotaged); out.addProperty("sabotageTicks", sabotageTicks);
         out.addProperty("rpsPlayerA", rpsPlayerA); out.addProperty("rpsPlayerB", rpsPlayerB); out.addProperty("rpsRound", rpsRound);
         JsonObject voteData = new JsonObject(); votes.forEach(voteData::addProperty); out.add("votes", voteData);
         JsonArray people = new JsonArray();
@@ -391,6 +406,8 @@ public final class PartyMinigameState {
             potatoHolder=in.get("potatoHolder").getAsString(); potatoTicks=in.get("potatoTicks").getAsInt();
             potatoPreviousHolder=in.has("potatoPreviousHolder") ? in.get("potatoPreviousHolder").getAsString() : "";
             meetingActive=in.has("meetingActive") && in.get("meetingActive").getAsBoolean();
+            lightsSabotaged=in.has("lightsSabotaged") && in.get("lightsSabotaged").getAsBoolean();
+            sabotageTicks=in.has("sabotageTicks")?in.get("sabotageTicks").getAsInt():0;
             rpsPlayerA=in.has("rpsPlayerA")?in.get("rpsPlayerA").getAsString():"";
             rpsPlayerB=in.has("rpsPlayerB")?in.get("rpsPlayerB").getAsString():"";
             rpsRound=in.has("rpsRound")?in.get("rpsRound").getAsInt():1;
