@@ -3,7 +3,6 @@ package uk.bendiebuildstudios.partygames;
 import java.util.Random;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -15,7 +14,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private final boolean remotePreview;
     private final boolean[][] pattern = new boolean[5][5];
     private int step;
-    private int stepTicksRemaining = 180;
+    private int stepTicksRemaining = 100;
 
     public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
         this(mode, theme, false);
@@ -42,25 +41,13 @@ public final class PartyGamesTutorialScreen extends Screen {
 
     @Override
     protected void init() {
-        int buttonWidth = 150;
-        int x = this.width / 2 - buttonWidth / 2;
-        int y = this.height - 48;
-        if (step < finalStep()) {
-            addRenderableWidget(Button.builder(Component.literal("NEXT"), button -> advance())
-                .bounds(x, y, buttonWidth, 30).build());
-        } else if (remotePreview) {
-            addRenderableWidget(Button.builder(Component.literal("WAITING FOR HOST"), button -> startGame())
-                .bounds(x, y, buttonWidth, 30).build());
-        } else {
-            addRenderableWidget(Button.builder(Component.literal("START GAME"), button -> startGame())
-                .bounds(x, y, buttonWidth, 30).build());
-        }
+        // Tutorial is hands-free: every stage advances on its own timer.
     }
 
     private void advance() {
         if (step >= finalStep()) return;
         step++;
-        stepTicksRemaining = 180;
+        stepTicksRemaining = 100;
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
             else if (step == 2) PartyGamesAudio.playAnnouncement("two-lines");
@@ -127,7 +114,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     }
 
     private String explanation() {
-        if (step == 0) return "Watch the example card, then press NEXT to learn each winning stage.";
+        if (step == 0) return "Watch the example card. Each winning stage is demonstrated automatically.";
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             return switch (step) {
                 case 1 -> "Mark every number in one horizontal row on any of your three tickets.";
@@ -163,11 +150,14 @@ public final class PartyGamesTutorialScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         graphics.fill(0, 0, width, height, 0xFF171B3B);
         int centre = width / 2;
-        int panelWidth = Math.min(650, width - 36);
+        int panelWidth = Math.min(560, width - 28);
         int left = centre - panelWidth / 2;
-        int top = 30;
-        graphics.fill(left, top, left + panelWidth, height - 28, 0xFF343B78);
-        graphics.fill(left, top, left + panelWidth, top + 3, 0xFFFFD84D);
+        int top = 22;
+        graphics.fill(left, top, left + panelWidth, height - 18, 0xFF343B78);
+        graphics.fill(left, top, left + panelWidth / 4, top + 5, 0xFFFF5C8A);
+        graphics.fill(left + panelWidth / 4, top, left + panelWidth / 2, top + 5, 0xFF42D9F5);
+        graphics.fill(left + panelWidth / 2, top, left + panelWidth * 3 / 4, top + 5, 0xFFFFD84D);
+        graphics.fill(left + panelWidth * 3 / 4, top, left + panelWidth, top + 5, 0xFF8BE36B);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         graphics.centeredText(font, Component.literal("HOW TO PLAY"), centre, top + 18, 0xFFFFE45C);
         graphics.centeredText(font, Component.literal(titleForStep()), centre, top + 43, 0xFFFFFFFF);
@@ -245,8 +235,8 @@ public final class PartyGamesTutorialScreen extends Screen {
                 graphics.centeredText(font, Component.literal("FREE"), centre, startY + 2 * cell + cell / 2 - 4, 0xFFFFFFFF);
             }
         }
-        graphics.centeredText(font, Component.literal("STEP " + (step + 1) + " OF " + (finalStep() + 1)),
-            centre, height - 66, 0xFFFFE45C);
+        graphics.centeredText(font, Component.literal("AUTOMATIC DEMO  •  STEP " + (step + 1) + " OF " + (finalStep() + 1)),
+            centre, height - 38, 0xFFFFE45C);
     }
 
     public boolean isRemotePreview() { return remotePreview; }
