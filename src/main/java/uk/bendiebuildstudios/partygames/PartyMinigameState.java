@@ -395,8 +395,11 @@ public final class PartyMinigameState {
                 p.tasksDone++;
             }
             note(p.name + " completed a task (" + p.tasksDone + "/" + tasksRequired + ").");
-            if (PLAYERS.values().stream().filter(x -> "CREWMATE".equals(x.role)).allMatch(x -> x.tasksDone >= tasksRequired))
-                end("CREWMATES WIN — all tasks completed!");
+            boolean allCrewTasksDone=soloTest
+                ? (PLAYERS.get(soloPlayerId)!=null && "CREWMATE".equals(PLAYERS.get(soloPlayerId).role)
+                    && PLAYERS.get(soloPlayerId).tasksDone>=tasksRequired)
+                : PLAYERS.values().stream().filter(x -> "CREWMATE".equals(x.role)).allMatch(x -> x.tasksDone >= tasksRequired);
+            if (allCrewTasksDone) end("CREWMATES WIN — all tasks completed!");
         } else if ("sabotage".equals(action) && "IMPOSTOR".equals(p.role) && !lightsSabotaged && !meetingActive) {
             lightsSabotaged = true; sabotageTicks = 20 * 30;
             note(p.name + " sabotaged the lights!");
