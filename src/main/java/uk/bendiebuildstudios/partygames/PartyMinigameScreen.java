@@ -162,8 +162,9 @@ public final class PartyMinigameScreen extends Screen {
                         PartyMinigameState.potatoHolder().startsWith("server:")
                             ? PartyMinigameState.potatoHolder().substring("server:".length()) : "");
                 try {
-                    java.util.UUID uuid = java.util.UUID.fromString(holderUuid);
-                    PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(uuid), cx - 12, 94, 24);
+                    PartyGamesMenuScreen.drawPlayerHead(graphics,
+                        new PartyGamesRelayClient.Player(PartyMinigameState.potatoHolder(), holder, false, holderUuid),
+                        cx - 12, 94);
                 } catch (RuntimeException ignored) {
                     graphics.fill(cx - 12, 94, cx + 12, 118, 0xFF8B2028);
                     graphics.centeredText(font, Component.literal(holder.isEmpty() ? "?" : holder.substring(0, 1)),
