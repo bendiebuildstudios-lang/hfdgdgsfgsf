@@ -163,7 +163,7 @@ public final class PartyMinigameScreen extends Screen {
             graphics.centeredText(font, Component.literal(PartyMinigameState.game().name().replace('_',' ')), cx, 54, 0xFFFFD84D);
             graphics.centeredText(font, Component.literal(PartyMinigameState.status()), cx, 72, 0xFFFFFFFF);
             if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && PartyMinigameState.meetingActive())
-                graphics.centeredText(font, Component.literal("MEETING • VOTES ARE PRIVATE UNTIL THE HOST ENDS THE MEETING"), cx, 132, 0xFFFF7777);
+                graphics.centeredText(font, Component.literal("MEETING • "+PartyMinigameState.meetingSeconds()+"s LEFT • VOTE OR SKIP"), cx, 132, 0xFFFF7777);
             else if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && PartyMinigameState.lightsSabotaged())
                 graphics.centeredText(font, Component.literal("LIGHTS SABOTAGED • CREWMATES: REPAIR LIGHTS"), cx, 132, 0xFFFF5555);
             graphics.centeredText(font, Component.literal("TIME LEFT: " + (PartyMinigameState.timer() / 20) + "s"), cx, 90, 0xFFB8C8FF);
@@ -171,7 +171,7 @@ public final class PartyMinigameScreen extends Screen {
             if (me != null) {
                 String privateInfo = "YOUR ROLE: " + me.role + " • TASKS: " + me.tasksDone + " • HEALTH: " + me.health + " • ITEM: " + me.item;
                 graphics.centeredText(font, Component.literal(privateInfo), cx, 112, 0xFFFFE45C);
-                if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && PartyMinigameState.taskCount() > 0)
+                if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && !PartyMinigameState.meetingActive() && PartyMinigameState.taskCount() > 0)
                     graphics.centeredText(font, Component.literal("MAP TASKS: punch each glowing white block • use the arrow at the top to navigate"),
                         cx, 132, 0xFFB8F3CE);
             }
