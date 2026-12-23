@@ -57,7 +57,7 @@ public final class PartyGamesMenuScreen extends Screen {
     @Override
     protected void init() {
         int navX = 22;
-        int navY = Math.max(74, this.height / 2 - 118);
+        int navY = Math.max(42, this.height / 2 - 158);
         int navW = NAV_WIDTH - 42;
 
         addNavButton("HOME", Page.HOME, navX, navY, navW);
@@ -92,8 +92,7 @@ public final class PartyGamesMenuScreen extends Screen {
                     addSecondaryButton("CLOSE SECRET SELECTOR", b -> { secretModesOpen = false; show(Page.HOME); },
                         x + 12, gameY + 104, w - 24, 28);
                 } else {
-                    addPrimaryButton("CREATE / JOIN PARTY", b -> show(Page.PARTY), x + 24, this.height - 82, 210, 36);
-                    addSecondaryButton("BINGOLD SHOP", b -> show(Page.SHOP), x + 24, this.height - 38, 170, 26);
+                    // HOME is an information landing page; navigation stays in the left rail.
                 }
             }
             case MODES -> {
@@ -420,7 +419,6 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.fill(NAV_WIDTH - 2, 0, NAV_WIDTH, this.height, 0xFFFFD84D);
         graphics.fill(8,8,42,42,0xFFFFD84D);
         drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
-        graphics.centeredText(this.font,Component.literal(secretHeadClicks+"/10"),25,45,0xFFFFE45C);
         label(graphics,"BINGO CLUB",54,19,0xFFFFFFFF);label(graphics,"PARTY GAMES",54,33,0xFFB9C9FF);
         label(graphics,"YOUR NIGHT. YOUR NUMBERS.",20,this.height-42,0xFFB6C8F5);
 
