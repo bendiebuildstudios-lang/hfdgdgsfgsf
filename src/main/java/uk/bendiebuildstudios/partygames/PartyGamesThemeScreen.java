@@ -36,17 +36,17 @@ public final class PartyGamesThemeScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, width, height, 0xD9080D16);
+        graphics.fill(0, 0, width, height, 0xD9171B3B);
         int centre = width / 2;
         int panelW = Math.min(480, width - 24);
         int left = centre - panelW / 2;
         int top = height / 2 - 112;
-        graphics.fill(left, top, left + panelW, top + 190, 0xF0192230);
-        graphics.fill(left + 2, top + 2, left + panelW - 2, top + 4, 0xFFFFC94A);
+        graphics.fill(left, top, left + panelW, top + 190, 0xF0343B78);
+        graphics.fill(left + 2, top + 2, left + panelW - 2, top + 4, 0xFFFFD84D);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
-        graphics.centeredText(font, Component.literal("IMAGE BINGO"), centre, top + 16, 0xFFFFD45A);
+        graphics.centeredText(font, Component.literal("IMAGE BINGO"), centre, top + 16, 0xFFFFE45C);
         graphics.centeredText(font, Component.literal("Choose a picture collection"), centre, top + 36, 0xFFFFFFFF);
-        graphics.centeredText(font, Component.literal("Food • Fortnite • Marvel • Disney"), centre, top + 172, 0xFFB9C7D8);
+        graphics.centeredText(font, Component.literal("Food • Fortnite • Marvel • Disney"), centre, top + 172, 0xFFDAE4FF);
     }
 
     @Override
