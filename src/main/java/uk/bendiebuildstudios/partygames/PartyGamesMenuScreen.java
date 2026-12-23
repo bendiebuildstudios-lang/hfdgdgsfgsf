@@ -421,7 +421,6 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.fill(8,8,42,42,0xFFFFD84D);
         drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
         graphics.centeredText(this.font,Component.literal(secretHeadClicks+"/10"),25,45,0xFFFFE45C);
-        PartyGamesGameScreen.drawPartyHeads(graphics, this.width, 48, PartyGamesRelayClient.players());
         label(graphics,"BINGO CLUB",54,19,0xFFFFFFFF);label(graphics,"PARTY GAMES",54,33,0xFFB9C9FF);
         label(graphics,"YOUR NIGHT. YOUR NUMBERS.",20,this.height-42,0xFFB6C8F5);
 
@@ -555,6 +554,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 label(graphics, "are marked out when found.", x + 50 + cardW * 2, cardY + 100, 0xFFE0E7FF);
             }
         }
+        PartyGamesGameScreen.drawPartyHeads(graphics, this.width, 48, PartyGamesRelayClient.players());
         // Render controls after page backgrounds so buttons remain visible and clickable.
         super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
