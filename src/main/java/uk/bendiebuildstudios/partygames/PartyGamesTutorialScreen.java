@@ -164,9 +164,9 @@ public final class PartyGamesTutorialScreen extends Screen {
             if (step == 2) return row <= 1;
             return true;
         }
-        if (step == 1) return row == 2;
-        if (step == 2) return col == 2;
-        if (step == 3) return row == col;
+        if (step == 1) return row == (int)((System.currentTimeMillis()/650L)%grid);
+        if (step == 2) return col == (int)((System.currentTimeMillis()/650L)%grid);
+        if (step == 3) return ((System.currentTimeMillis()/900L)%2L==0L)?row==col:row==grid-1-col;
         if (step == 4) return pattern[row][col];
         return true;
     }

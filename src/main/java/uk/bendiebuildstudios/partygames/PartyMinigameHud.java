@@ -27,7 +27,9 @@ public final class PartyMinigameHud implements HudElement {
             else stillHere=member.id.equals("practice-bot")||member.id.equals(localMemberId)||relay!=null;
             if(stillHere)visibleMembers.add(new PartyGamesRelayClient.Player(member.id,member.name,relay!=null&&relay.host(),uuid));
         }
-        PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
+        if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
+            PartyGamesGameScreen.drawPartyHeadsCentered(graphics,graphics.guiWidth(),8,visibleMembers);
+        else PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
         if(PartyMinigameState.game()!=PartyMinigameState.Game.AMONG_US)return;
         String localId=PartyMinigameState.localPlayerId();
         PartyMinigameState.PlayerState me = PartyMinigameState.player(localId);

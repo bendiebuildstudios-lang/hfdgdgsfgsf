@@ -363,11 +363,19 @@ public final class PartyGamesGameScreen extends Screen {
     }
 
     public static void drawPartyHeads(GuiGraphicsExtractor graphics, int width, int y, List<PartyGamesRelayClient.Player> players) {
+        drawPartyHeads(graphics,width,y,players,false);
+    }
+
+    public static void drawPartyHeadsCentered(GuiGraphicsExtractor graphics,int width,int y,List<PartyGamesRelayClient.Player> players) {
+        drawPartyHeads(graphics,width,y,players,true);
+    }
+
+    private static void drawPartyHeads(GuiGraphicsExtractor graphics,int width,int y,List<PartyGamesRelayClient.Player> players,boolean centered) {
         if (players.isEmpty()) return;
         int headSize = Math.min(24, Math.max(8, (width - 300) / players.size() - 4));
         int gap = headSize <= 10 ? 2 : 4;
         int totalWidth = players.size() * headSize + Math.max(0, players.size() - 1) * gap;
-        int x = Math.max(8, width - 48 - totalWidth);
+        int x = centered ? Math.max(8,(width-totalWidth)/2) : Math.max(8,width-48-totalWidth);
         for (PartyGamesRelayClient.Player player : players) {
             String id = player.uuid();
             try {
