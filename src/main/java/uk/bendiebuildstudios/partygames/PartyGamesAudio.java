@@ -12,6 +12,9 @@ public final class PartyGamesAudio {
     private static float sliderPosition = 0.5F;
     private static SimpleSoundInstance currentNumberCall;
     private static SimpleSoundInstance currentAnnouncement;
+    private static String currentCaption = "";
+
+    public static String currentCaption() { return currentCaption; }
 
     private PartyGamesAudio() {}
 
@@ -48,7 +51,9 @@ public final class PartyGamesAudio {
         };
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, group + clip);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        currentAnnouncement = SimpleSoundInstance.forUI(sound, volume, 1.0F);
+        currentCaption = PartyGamesCallouts.announcement(PartyGamesGameState.imageTheme, clip);
+        float playbackPitch = "first-a-line".equals(clip) ? 1.35F : 1.22F;
+        currentAnnouncement = SimpleSoundInstance.forUI(sound, volume, playbackPitch);
         Minecraft.getInstance().getSoundManager().play(currentAnnouncement);
     }
 
@@ -84,7 +89,9 @@ public final class PartyGamesAudio {
     }
 
     public static void playPetInteract() {
-        String pet = CosmeticProfile.equipped();
+        String soundPack = CosmeticProfile.equippedSoundPack();
+        if (soundPack.isBlank()) return;
+        String pet = soundPack.equals("sound_wolf") ? "wolf" : soundPack.replace("sound_", "");
         String sound = switch (pet) {
             case "wolf" -> "entity.wolf.ambient";
             case "toy_duck" -> "entity.chicken.ambient";
@@ -101,8 +108,9 @@ public final class PartyGamesAudio {
     }
 
     public static void playPetAngry() {
-        String pet = CosmeticProfile.equipped();
-        if (pet == null || pet.isBlank()) return;
+        String soundPack = CosmeticProfile.equippedSoundPack();
+        if (soundPack == null || soundPack.isBlank()) return;
+        String pet = soundPack.equals("sound_wolf") ? "wolf" : soundPack.replace("sound_", "");
         String sound = switch (pet) {
             case "wolf" -> "entity.wolf.growl";
             case "toy_duck" -> "entity.chicken.hurt";
@@ -182,7 +190,10 @@ public final class PartyGamesAudio {
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, path);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         stopNumberCall();
-        currentNumberCall = SimpleSoundInstance.forUI(sound, volume);
+        currentCaption = mode == PartyGamesGameState.Mode.IMAGE_5X5
+            ? PartyGamesCallouts.imageNumber(PartyGamesGameState.imageTheme, number)
+            : "Number " + number;
+        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.22F);
         Minecraft.getInstance().getSoundManager().play(currentNumberCall);
     }
 }

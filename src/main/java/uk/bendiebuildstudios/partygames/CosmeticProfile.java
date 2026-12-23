@@ -80,11 +80,18 @@ public final class CosmeticProfile {
         return DATA.getProperty("equippedAccessory", "");
     }
 
+    /** Sound packs are selected independently of the cosmetic pet companion. */
+    public static synchronized String equippedSoundPack() {
+        load();
+        return DATA.getProperty("equippedSoundPack", "");
+    }
+
     public static synchronized boolean isEquipped(String id) {
         load();
         if (id.startsWith("stamp_")) return id.equals(DATA.getProperty("stampColour", "stamp_green"));
         if (id.startsWith("card_")) return id.equals(DATA.getProperty("cardColour", "card_midnight"));
         if (id.startsWith("accessory_")) return id.equals(equippedAccessory());
+        if (id.startsWith("sound_")) return id.equals(equippedSoundPack());
         return id.equals(equipped());
     }
 
@@ -125,6 +132,7 @@ public final class CosmeticProfile {
         if (id.startsWith("stamp_")) DATA.setProperty("stampColour", id);
         else if (id.startsWith("card_")) DATA.setProperty("cardColour", id);
         else if (id.startsWith("accessory_")) DATA.setProperty("equippedAccessory", id);
+        else if (id.startsWith("sound_")) DATA.setProperty("equippedSoundPack", id);
         else if (id.equals("pet_pack_starter")) {
             DATA.setProperty("owned.toy_duck", "true");
             DATA.setProperty("owned.mini_bee", "true");

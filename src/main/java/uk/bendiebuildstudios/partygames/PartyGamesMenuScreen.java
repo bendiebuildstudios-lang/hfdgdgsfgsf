@@ -18,9 +18,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class PartyGamesMenuScreen extends Screen {
-    private enum Page { HOME, MODES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON }
-    private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, STAMP_COLOURS, CARD_COLOURS }
-    private enum InventoryCategory { PETS, PACKS, ACCESSORIES, STAMP_COLOURS, CARD_COLOURS }
+    private enum Page { MODES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON }
+    private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS }
+    private enum InventoryCategory { PETS, PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS }
     private ShopCategory shopCategory = ShopCategory.PETS;
     private InventoryCategory inventoryCategory = InventoryCategory.PETS;
     private int secretHeadClicks;
@@ -30,7 +30,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private boolean redeemPending;
     private static final Map<String, PlayerSkin> PARTY_SKINS = new ConcurrentHashMap<>();
     private static final Set<String> PENDING_SKINS = ConcurrentHashMap.newKeySet();
-    private Page page = Page.HOME;
+    private Page page = Page.MODES;
 
     private static final int NAV_WIDTH = 174;
     private static final Identifier HERO_IMAGE =
@@ -60,12 +60,12 @@ public final class PartyGamesMenuScreen extends Screen {
         int navW = NAV_WIDTH - 42;
 
         // HOME is the landing page, not a navigation destination. Party joining stays in PARTY LOBBY.
-        addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 42, navW);
-        addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 84, navW);
-        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 126, navW);
-        addNavButton("MINIGAMES", Page.COMING_SOON, navX, navY + 168, navW);
-        addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 210, navW);
-        addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 252, navW);
+        addNavButton("PARTY LOBBY", Page.PARTY, navX, navY, navW);
+        addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 42, navW);
+        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 84, navW);
+        addNavButton("MINIGAMES", Page.COMING_SOON, navX, navY + 126, navW);
+        addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 168, navW);
+        addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 210, navW);
 
         int x = contentLeft();
         int w = contentWidth();
@@ -75,13 +75,6 @@ public final class PartyGamesMenuScreen extends Screen {
         int half = (w - gap) / 2;
 
         switch (page) {
-            case HOME -> {
-                addSecondaryButton("CREATE / JOIN PARTY", b -> show(Page.PARTY), x + 206, this.height - 82,
-                    Math.max(150, Math.min(220, w - 230)), 36);
-                addSecondaryButton("BINGOLD SHOP", b -> show(Page.SHOP), x + 24, this.height - 38, 170, 26);
-                addSecondaryButton("HOW TO PLAY", b -> show(Page.TUTORIAL), x + 206, this.height - 38,
-                    Math.max(150, Math.min(220, w - 230)), 26);
-            }
             case MODES -> {
                 int cardY = top + 72;
                 addPrimaryButton("BRITISH BINGO  •  90 BALL", b -> start(PartyGamesGameState.Mode.BRITISH_90),
@@ -107,8 +100,9 @@ public final class PartyGamesMenuScreen extends Screen {
                 addSecondaryButton("PETS", b -> setShopCategory(ShopCategory.PETS), x + 12, top + 24, catW, 24);
                 addSecondaryButton("PET PACKS", b -> setShopCategory(ShopCategory.PET_PACKS), x + 18 + catW, top + 24, catW, 24);
                 addSecondaryButton("ACCESSORIES", b -> setShopCategory(ShopCategory.ACCESSORIES), x + 24 + catW * 2, top + 24, catW, 24);
-                addSecondaryButton("STAMP COLOURS", b -> setShopCategory(ShopCategory.STAMP_COLOURS), x + 12, top + 54, catW + 20, 24);
-                addSecondaryButton("CARD COLOURS", b -> setShopCategory(ShopCategory.CARD_COLOURS), x + 38 + catW, top + 54, catW + 20, 24);
+                addSecondaryButton("SOUND PACKS", b -> setShopCategory(ShopCategory.SOUND_PACKS), x + 12, top + 54, catW, 24);
+                addSecondaryButton("STAMP COLOURS", b -> setShopCategory(ShopCategory.STAMP_COLOURS), x + 18 + catW, top + 54, catW, 24);
+                addSecondaryButton("CARD COLOURS", b -> setShopCategory(ShopCategory.CARD_COLOURS), x + 24 + catW * 2, top + 54, catW, 24);
                 int itemY = top + 90;
                 int row = 0;
                 String[][] items = switch (shopCategory) {
@@ -124,6 +118,9 @@ public final class PartyGamesMenuScreen extends Screen {
                     case ACCESSORIES -> new String[][] {
                         {"accessory_hat", "MINI TOP HAT", "2500"}, {"accessory_scarf", "PET SCARF", "3500"},
                         {"accessory_wings", "PET WINGS", "9000"}, {"accessory_crown", "ROYAL CROWN", "11000"}
+                    };
+                    case SOUND_PACKS -> new String[][] {
+                        {"sound_wolf", "WOLF SOUND PACK", "3500"}
                     };
                     case STAMP_COLOURS -> new String[][] {
                         {"stamp_green", "CLASSIC GREEN", "1000"}, {"stamp_red", "RUBY RED", "1500"},
@@ -147,8 +144,9 @@ public final class PartyGamesMenuScreen extends Screen {
                 addSecondaryButton("PETS", b -> setInventoryCategory(InventoryCategory.PETS), x + 12, top + 24, tabW, 24);
                 addSecondaryButton("PACKS", b -> setInventoryCategory(InventoryCategory.PACKS), x + 18 + tabW, top + 24, tabW, 24);
                 addSecondaryButton("ACCESSORIES", b -> setInventoryCategory(InventoryCategory.ACCESSORIES), x + 24 + tabW * 2, top + 24, tabW, 24);
-                addSecondaryButton("STAMP COLOURS", b -> setInventoryCategory(InventoryCategory.STAMP_COLOURS), x + 12, top + 54, tabW + 20, 24);
-                addSecondaryButton("CARD COLOURS", b -> setInventoryCategory(InventoryCategory.CARD_COLOURS), x + 38 + tabW, top + 54, tabW + 20, 24);
+                addSecondaryButton("SOUND PACKS", b -> setInventoryCategory(InventoryCategory.SOUND_PACKS), x + 12, top + 54, tabW, 24);
+                addSecondaryButton("STAMP COLOURS", b -> setInventoryCategory(InventoryCategory.STAMP_COLOURS), x + 18 + tabW, top + 54, tabW, 24);
+                addSecondaryButton("CARD COLOURS", b -> setInventoryCategory(InventoryCategory.CARD_COLOURS), x + 24 + tabW * 2, top + 54, tabW, 24);
                 String[][] items = switch (inventoryCategory) {
                     case PETS -> new String[][] {
                         {"wolf", "WOLF"}, {"toy_duck", "TOY DUCK"}, {"mini_bee", "MINI BEE"},
@@ -161,6 +159,9 @@ public final class PartyGamesMenuScreen extends Screen {
                     case ACCESSORIES -> new String[][] {
                         {"accessory_hat", "MINI TOP HAT"}, {"accessory_scarf", "PET SCARF"},
                         {"accessory_wings", "PET WINGS"}, {"accessory_crown", "ROYAL CROWN"}
+                    };
+                    case SOUND_PACKS -> new String[][] {
+                        {"sound_wolf", "WOLF SOUND PACK"}
                     };
                     case STAMP_COLOURS -> new String[][] {
                         {"stamp_green", "CLASSIC GREEN"}, {"stamp_red", "RUBY RED"},
@@ -225,7 +226,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 }, startX + 2 * (keyW + keyGap), startY + 3 * (keyH + 7), keyW, keyH);
                 addPrimaryButton(redeemPending ? "CHECKING..." : "REDEEM",
                     b -> submitRedeemCode(), centre - 82, startY + 4 * (keyH + 7) + 2, 164, 30);
-                addSecondaryButton("BACK", b -> show(Page.HOME), centre - 55, startY + 4 * (keyH + 7) + 38, 110, 26);
+                addSecondaryButton("BACK", b -> show(Page.MODES), centre - 55, startY + 4 * (keyH + 7) + 38, 110, 26);
             }
             case CODE -> {
                 inviteCodeInput = new EditBox(this.font, x + 24, top + 78, 180, 28, Component.literal("Invite code"));
@@ -270,6 +271,10 @@ public final class PartyGamesMenuScreen extends Screen {
                             PENDING_SKINS.remove(id);
                         });
                 }
+                var localPlayer = Minecraft.getInstance().player;
+            if (localPlayer != null && localPlayer.getUUID().equals(uuid))
+                PlayerFaceExtractor.extractRenderState(graphics, localPlayer.getSkin(), x, y, 24);
+            else
                 PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(uuid), x, y, 24);
             } else {
                 PlayerFaceExtractor.extractRenderState(graphics, skin, x, y, 24);
@@ -397,13 +402,12 @@ public final class PartyGamesMenuScreen extends Screen {
 
         // Navigation rail highlight
         int activeY = switch (page) {
-            case HOME, MODES -> Math.max(74, this.height / 2 - 118);
-            case TUTORIAL -> Math.max(74, this.height / 2 - 118) + 210;
-            case REDEEM -> Math.max(74, this.height / 2 - 118) + 252;
-            case PARTY, CODE -> Math.max(74, this.height / 2 - 118) + 42;
-            case SHOP -> Math.max(74, this.height / 2 - 118) + 84;
-            case INVENTORY -> Math.max(74, this.height / 2 - 118) + 126;
-            case COMING_SOON -> Math.max(74, this.height / 2 - 118) + 168;
+            case MODES, PARTY, CODE -> Math.max(74, this.height / 2 - 118);
+            case SHOP -> Math.max(74, this.height / 2 - 118) + 42;
+            case INVENTORY -> Math.max(74, this.height / 2 - 118) + 84;
+            case COMING_SOON -> Math.max(74, this.height / 2 - 118) + 126;
+            case TUTORIAL -> Math.max(74, this.height / 2 - 118) + 168;
+            case REDEEM -> Math.max(74, this.height / 2 - 118) + 210;
         };
         graphics.fill(10, activeY - 3, 14, activeY + 32, 0xFFFFD84D);
 
@@ -412,28 +416,6 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 18, 0xFFFFE45C);
         switch (page) {
-            case HOME -> {
-                int heroY = 48;
-                int heroH = Math.max(170, this.height - 164);
-                panel(graphics, x + 8, heroY, w - 16, heroH, 0xFF343B78);
-                int imageW = Math.min(w - 32, Math.max(180, (w - 32) * 2 / 3));
-                int imageH = heroH - 4;
-                drawImage(graphics, HERO_IMAGE, x + w - imageW - 10, heroY + 2, imageW, imageH);
-                graphics.fill(x + 8, heroY + 2, x + w - imageW + 2, heroY + heroH - 2, 0xF0101B2D);
-                label(graphics, "THE BIG NIGHT", x + 28, heroY + 28, 0xFFFFE45C);
-                label(graphics, "BINGO", x + 24, heroY + 58, 0xFFFFFFFF);
-                label(graphics, "IS BACK.", x + 24, heroY + 82, 0xFFFFE45C);
-                label(graphics, "Pick your game. Bring your friends.", x + 28, heroY + 116, 0xFFF1F3FF);
-                label(graphics, "Win rounds. Earn Bingold. Make it yours.", x + 28, heroY + 132, 0xFFE0E7FF);
-                int tileY = heroY + heroH - 62;
-                panel(graphics, x + 22, tileY, 88, 46, 0xFF5055A0);
-                panel(graphics, x + 118, tileY, 88, 46, 0xFF5055A0);
-                panel(graphics, x + 214, tileY, 88, 46, 0xFF5055A0);
-                centered(graphics, "90 BALL", x + 66, tileY + 17, 0xFFFFFFFF);
-                centered(graphics, "IMAGE", x + 162, tileY + 17, 0xFFFFFFFF);
-                centered(graphics, "ARCADE", x + 258, tileY + 17, 0xFFFFFFFF);
-                label(graphics, "BINGOLD  " + CosmeticProfile.bingold(), x + 24, this.height - 112, 0xFFFFE45C);
-            }
             case MODES -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "CHOOSE YOUR GAME", x + 24, 76, 0xFFFFFFFF);

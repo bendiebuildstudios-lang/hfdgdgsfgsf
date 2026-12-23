@@ -65,6 +65,11 @@ public final class PartyGamesThemeScreen extends Screen {
         graphics.fill(x1, y1 + 62, x1 + cardWidth, y1 + 104, CARD);
         graphics.fill(x2, y1 + 62, x2 + cardWidth, y1 + 104, CARD);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        int frame=(int)((System.currentTimeMillis()/4500L)%40L)+1;
+        graphics.blit(PartyGamesImageTheme.Theme.FOOD.textureFor(frame),x1+8,y1+5,x1+42,y1+39,0.0F,1.0F,0.0F,1.0F);
+        graphics.blit(PartyGamesImageTheme.Theme.FORTNITE.textureFor((int)((System.currentTimeMillis()/4500L)%38L)+1),x2+8,y1+5,x2+42,y1+39,0.0F,1.0F,0.0F,1.0F);
+        graphics.blit(PartyGamesImageTheme.Theme.MARVEL.textureFor((int)((System.currentTimeMillis()/4500L)%40L)+1),x1+8,y1+67,x1+42,y1+101,0.0F,1.0F,0.0F,1.0F);
+        graphics.blit(PartyGamesImageTheme.Theme.DISNEY.textureFor((int)((System.currentTimeMillis()/4500L)%40L)+1),x2+8,y1+67,x2+42,y1+101,0.0F,1.0F,0.0F,1.0F);
         graphics.centeredText(font, Component.literal("IMAGE BINGO"), centre, top + 18, YELLOW);
         graphics.centeredText(font, Component.literal("Choose a picture collection"), centre, top + 39, 0xFFFFFFFF);
         graphics.centeredText(font, Component.literal("Your card will use pictures from the collection you choose."),

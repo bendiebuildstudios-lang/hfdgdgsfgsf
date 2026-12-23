@@ -229,6 +229,7 @@ public final class PartyGamesGameScreen extends Screen {
                 if (number > 0) {
                     // GuiGraphicsExtractor uses destination end coordinates and
                     // normalized UV bounds (0..1) for a full texture.
+                    graphics.fill(x + 2, y + 2, x + cellW - 3, y + cellH - 3, 0xFF283044);
                     graphics.blit(PartyGamesGameState.imageTheme.textureFor(number),
                         x + 3, y + 3, x + cellW - 5, y + cellH - 5,
                         0.0F, 1.0F, 0.0F, 1.0F);
@@ -267,6 +268,15 @@ public final class PartyGamesGameScreen extends Screen {
 
         if (!CosmeticProfile.equipped().isEmpty()) drawPetPreview(graphics, mouseX, mouseY);
         drawAnnouncer(graphics);
+        String spokenCaption=PartyGamesAudio.currentCaption();
+        if(!spokenCaption.isBlank()){
+            int captionWidth=Math.min(560,this.width-150);
+            while(this.font.width(spokenCaption)>captionWidth&&spokenCaption.length()>8)
+                spokenCaption=spokenCaption.substring(0,spokenCaption.length()-4)+"...";
+            int captionY=this.height-92;
+            graphics.fill(centre-captionWidth/2-8,captionY-4,centre+captionWidth/2+8,captionY+16,0xCC101827);
+            graphics.centeredText(this.font,Component.literal(spokenCaption),centre,captionY,0xFFFFFFFF);
+        }
         // Large, high-contrast yellow claim button at the bottom-right.
         graphics.fill(this.width - 176, this.height - 58, this.width - 16, this.height - 14, 0xFFFFE45C);
         graphics.fill(this.width - 173, this.height - 55, this.width - 19, this.height - 17, 0xFFFFF09A);
@@ -333,7 +343,11 @@ public final class PartyGamesGameScreen extends Screen {
                                 PENDING_SKINS.remove(id);
                             });
                     }
-                    PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(uuid), x, y, headSize);
+                    var localPlayer = Minecraft.getInstance().player;
+            if(localPlayer!=null&&localPlayer.getUUID().equals(uuid))
+                PlayerFaceExtractor.extractRenderState(graphics,localPlayer.getSkin(),x,y,headSize);
+            else
+                PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(uuid), x, y, headSize);
                 } else {
                     PlayerFaceExtractor.extractRenderState(graphics, skin, x, y, headSize);
                 }

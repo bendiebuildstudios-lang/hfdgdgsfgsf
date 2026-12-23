@@ -86,8 +86,14 @@ public final class PartyGamesClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        ClientReceiveMessageEvents.GAME.register((message, overlay) ->
-            handleDailyQuestMessage(message.getString()));
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            String text = message.getString();
+            handleDailyQuestMessage(text);
+            if (PartyMinigameState.shouldAutoAcceptTeleport(text)) {
+                var client = Minecraft.getInstance();
+                if (client.player != null) client.player.connection.sendCommand("tpaccept");
+            }
+        });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
             dispatcher.register(ClientCommands.literal("bingo").executes(context -> {
@@ -109,6 +115,9 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("outline").executes(context -> PartyMapEditor.outline(context.getSource())))
                 .then(ClientCommands.literal("settask").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.setTask(StringArgumentType.getString(context, "name"), context.getSource()))))
+                .then(ClientCommands.literal("button").executes(context -> PartyMapEditor.setButton("", context.getSource()))
+                    .then(ClientCommands.argument("name", StringArgumentType.word())
+                        .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("beacon").executes(context -> PartyMapEditor.toggleBeacons("", context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.toggleBeacons(StringArgumentType.getString(context, "name"), context.getSource()))))

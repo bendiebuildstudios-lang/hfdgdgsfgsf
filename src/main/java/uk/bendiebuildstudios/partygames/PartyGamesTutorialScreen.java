@@ -14,7 +14,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private final boolean remotePreview;
     private final boolean[][] pattern = new boolean[5][5];
     private int step;
-    private int stepTicksRemaining = 100;
+    private int stepTicksRemaining = 60;
 
     public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
         this(mode, theme, false);
@@ -47,7 +47,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private void advance() {
         if (step >= finalStep()) return;
         step++;
-        stepTicksRemaining = 100;
+        stepTicksRemaining = 60;
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
             else if (step == 2) PartyGamesAudio.playAnnouncement("two-lines");
@@ -135,6 +135,12 @@ public final class PartyGamesTutorialScreen extends Screen {
     private boolean highlighted(int row, int col, int grid) {
         if (step == 0) return false;
         if (step == finalStep()) return true;
+        if(mode==PartyGamesGameState.Mode.ARCADE_4X4 && step>=1 && step<=3){
+            int cycle=(int)((System.currentTimeMillis()/650L)%4L);
+            if(step==1)return row==cycle;
+            if(step==2)return col==cycle;
+            return (cycle%2==0)?row==col:row==grid-1-col;
+        }
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) return row == 0;
             if (step == 2) return row <= 1;
