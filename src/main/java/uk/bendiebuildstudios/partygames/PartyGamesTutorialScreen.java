@@ -14,6 +14,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private final PartyGamesImageTheme.Theme theme;
     private final boolean[][] pattern = new boolean[5][5];
     private int step;
+    private int stepTicksRemaining = 60;
 
     public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
         super(Component.literal("Bingo tutorial"));
@@ -50,6 +51,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private void advance() {
         if (step >= finalStep()) return;
         step++;
+        stepTicksRemaining = step == 4 || step == finalStep() ? 60 : 40;
         if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
         else if (mode == PartyGamesGameState.Mode.BRITISH_90 && step == 2)
             PartyGamesAudio.playAnnouncement("two-lines");
@@ -59,6 +61,12 @@ public final class PartyGamesTutorialScreen extends Screen {
             PartyGamesAudio.playAnnouncement("then-a-pattern");
         clearWidgets();
         init();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (step < finalStep() && --stepTicksRemaining <= 0) advance();
     }
 
     private void startGame() {
