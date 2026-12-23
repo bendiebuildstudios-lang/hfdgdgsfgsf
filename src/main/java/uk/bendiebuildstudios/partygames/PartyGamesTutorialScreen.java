@@ -170,37 +170,75 @@ public final class PartyGamesTutorialScreen extends Screen {
 
         int grid = mode == PartyGamesGameState.Mode.BRITISH_90 ? 9 :
             mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
-        int cell = grid == 9 ? 38 : grid == 4 ? 58 : 48;
-        int gridWidth = grid * cell;
-        int startX = centre - gridWidth / 2;
-        int startY = Math.max(112, (height - grid * cell) / 2 + 12);
-        graphics.fill(startX - 5, startY - 5, startX + gridWidth + 5, startY + grid * cell + 5, 0xFF080D18);
-        for (int row = 0; row < (grid == 9 ? 3 : grid); row++) {
-            for (int col = 0; col < grid; col++) {
-                int x = startX + col * cell;
-                int y = startY + row * cell;
-                boolean active = highlighted(row, col, grid);
-                int base = mode == PartyGamesGameState.Mode.ARCADE_4X4
-                    ? new int[]{0xFF70252B, 0xFF756020, 0xFF244D78, 0xFF555A63}[col]
-                    : 0xFF303B4B;
-                graphics.fill(x, y, x + cell - 2, y + cell - 2, active ? 0xFFFFC94A : base);
-                String number = grid == 9 ? (row * 9 + col + 1) % 90 == 0 ? "90" : Integer.toString(row * 9 + col + 1)
-                    : Integer.toString(row * grid + col + 1);
-                if (mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme != null) {
-                    if (row == 2 && col == 2) {
-                        graphics.centeredText(font, Component.literal("FREE"), x + cell / 2 - 1, y + cell / 2 - 4, 0xFFFFFFFF);
-                    } else {
-                        graphics.blit(theme.textureFor(row * 5 + col + 1), x + 4, y + 4,
-                            cell - 10, cell - 10, 0.0F, 1.0F, 0.0F, 1.0F);
+        if (grid == 9) {
+            int cell = 28;
+            int gridWidth = grid * cell;
+            int startX = centre - gridWidth / 2;
+            int startY = 108;
+            int[] columnStart = {1, 10, 20, 30, 40, 50, 60, 70, 80};
+            int[] columnSize = {9, 10, 10, 10, 10, 10, 10, 10, 11};
+            boolean[][] occupied = {
+                {true, false, true, false, true, false, true, false, true},
+                {false, true, true, false, true, true, false, true, false},
+                {true, false, false, true, false, true, true, false, true}
+            };
+            for (int ticket = 0; ticket < 3; ticket++) {
+                int ticketY = startY + ticket * (3 * cell + 10);
+                graphics.fill(startX - 5, ticketY - 5, startX + gridWidth + 5,
+                    ticketY + 3 * cell + 5, 0xFF080D18);
+                graphics.centeredText(font, Component.literal("TICKET " + (ticket + 1)),
+                    centre, ticketY - 13, ticket == 0 ? 0xFFFFD45A : 0xFFB9C7D8);
+                for (int row = 0; row < 3; row++) {
+                    for (int col = 0; col < 9; col++) {
+                        int x = startX + col * cell;
+                        int y = ticketY + row * cell;
+                        boolean hasNumber = occupied[row][col];
+                        boolean active = ticket == 0 && ((step == 1 && row == 0)
+                            || (step == 2 && row <= 1) || step == finalStep());
+                        graphics.fill(x, y, x + cell - 2, y + cell - 2,
+                            active ? 0xFFFFC94A : hasNumber ? 0xFF303B4B : 0xFF1C2634);
+                        if (hasNumber) {
+                            int value = columnStart[col] + ((ticket * 3 + row) % columnSize[col]);
+                            graphics.centeredText(font, Component.literal(Integer.toString(value)),
+                                x + cell / 2, y + cell / 2 - 4, active ? 0xFF111827 : 0xFFFFFFFF);
+                        }
                     }
-                } else {
-                    graphics.centeredText(font, Component.literal(number), x + cell / 2 - 1, y + cell / 2 - 4,
-                        active ? 0xFF111827 : 0xFFFFFFFF);
                 }
             }
-        }
-        if (mode != PartyGamesGameState.Mode.BRITISH_90 && grid == 5) {
-            graphics.centeredText(font, Component.literal("FREE"), centre, startY + 2 * cell + cell / 2 - 4, 0xFFFFFFFF);
+        } else {
+            int cell = grid == 4 ? 58 : 48;
+            int gridWidth = grid * cell;
+            int startX = centre - gridWidth / 2;
+            int startY = Math.max(112, (height - grid * cell) / 2 + 12);
+            graphics.fill(startX - 5, startY - 5, startX + gridWidth + 5,
+                startY + grid * cell + 5, 0xFF080D18);
+            for (int row = 0; row < grid; row++) {
+                for (int col = 0; col < grid; col++) {
+                    int x = startX + col * cell;
+                    int y = startY + row * cell;
+                    boolean active = highlighted(row, col, grid);
+                    int base = mode == PartyGamesGameState.Mode.ARCADE_4X4
+                        ? new int[]{0xFF70252B, 0xFF756020, 0xFF244D78, 0xFF555A63}[col]
+                        : 0xFF303B4B;
+                    graphics.fill(x, y, x + cell - 2, y + cell - 2, active ? 0xFFFFC94A : base);
+                    String number = Integer.toString(row * grid + col + 1);
+                    if (mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme != null) {
+                        if (row == 2 && col == 2) {
+                            graphics.centeredText(font, Component.literal("FREE"), x + cell / 2 - 1,
+                                y + cell / 2 - 4, 0xFFFFFFFF);
+                        } else {
+                            graphics.blit(theme.textureFor(row * 5 + col + 1), x + 4, y + 4,
+                                cell - 10, cell - 10, 0.0F, 1.0F, 0.0F, 1.0F);
+                        }
+                    } else {
+                        graphics.centeredText(font, Component.literal(number), x + cell / 2 - 1,
+                            y + cell / 2 - 4, active ? 0xFF111827 : 0xFFFFFFFF);
+                    }
+                }
+            }
+            if (mode != PartyGamesGameState.Mode.BRITISH_90 && grid == 5) {
+                graphics.centeredText(font, Component.literal("FREE"), centre, startY + 2 * cell + cell / 2 - 4, 0xFFFFFFFF);
+            }
         }
         graphics.centeredText(font, Component.literal("STEP " + (step + 1) + " OF " + (finalStep() + 1)),
             centre, height - 66, 0xFFFFD45A);
