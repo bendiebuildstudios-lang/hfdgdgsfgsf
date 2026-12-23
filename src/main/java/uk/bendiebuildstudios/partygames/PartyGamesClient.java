@@ -118,6 +118,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                         .executes(context -> PartyMapEditor.setTask(StringArgumentType.getString(context, "name"), StringArgumentType.getString(context, "room"), context.getSource())))
                     .executes(context -> PartyMapEditor.setTask(StringArgumentType.getString(context, "name"), "", context.getSource()))))
                 .then(ClientCommands.literal("setroom").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .executes(context -> PartyMapEditor.setRoom(StringArgumentType.getString(context, "name"), context.getSource()))
                     .then(ClientCommands.argument("room", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.setRoom(StringArgumentType.getString(context, "name"), StringArgumentType.getString(context, "room"), context.getSource())))))
                 .then(ClientCommands.literal("setlights").then(ClientCommands.argument("name", StringArgumentType.word())
