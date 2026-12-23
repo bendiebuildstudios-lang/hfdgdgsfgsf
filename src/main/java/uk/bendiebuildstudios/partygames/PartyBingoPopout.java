@@ -76,7 +76,7 @@ public final class PartyBingoPopout {
         g.centeredText(mc.font, Component.literal("MY BINGO CARD"), x + cols * cellW / 2, y + 2, 0xFF8CFFAA);
         if (british) {
             for (int t = 0; t < 3; t++) {
-                int sy = y + 17 + t * 28;
+                int sy = y + 17 + t * 30;
                 for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) {
                     int n = PartyGamesGameState.cards[t][r][c];
                     int cx = x + c * cellW, cy = sy + r * cellH;
@@ -93,7 +93,14 @@ public final class PartyBingoPopout {
                 boolean marked = PartyGamesGameState.markedCards[0][r][c];
                 int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) ? 0xFF8A7334 : 0xFF263342;
                 g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
-                if (n > 0) g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 4, 0xFFFFFFFF);
+                if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 && n > 0) {
+                    g.blit(PartyGamesGameState.imageTheme.textureFor(n), cx + 1, cy + 1, cx + cellW - 2, cy + cellH - 2,
+                        0.0F, 1.0F, 0.0F, 1.0F);
+                } else if (n > 0) {
+                    g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 4, 0xFFFFFFFF);
+                } else {
+                    g.centeredText(mc.font, Component.literal("FREE"), cx + cellW / 2, cy + 4, 0xFFFFFFFF);
+                }
             }
         }
     }
@@ -112,8 +119,8 @@ public final class PartyBingoPopout {
         if (mx < x || mx >= x + cols * cellW || my < y + 17) return false;
         int col = (int)((mx - x) / cellW);
         if (british) {
-            int ticket = (int)((my - y - 17) / 28);
-            int row = (int)(((my - y - 17) % 28) / cellH);
+            int ticket = (int)((my - y - 17) / 30);
+            int row = (int)(((my - y - 17) % 30) / cellH);
             if (ticket < 0 || ticket >= 3 || row < 0 || row >= 3) return false;
             PartyGamesGameState.markCell(ticket, row, col);
             return true;
