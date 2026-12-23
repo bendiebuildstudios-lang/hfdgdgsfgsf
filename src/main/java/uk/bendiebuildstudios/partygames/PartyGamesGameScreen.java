@@ -231,6 +231,10 @@ public final class PartyGamesGameScreen extends Screen {
         if (!CosmeticProfile.equipped().isEmpty()) {
             if (CosmeticProfile.isEquipped("wolf") && Minecraft.getInstance().level != null) {
                 Wolf wolf = new Wolf((EntityType<Wolf>) BuiltInRegistries.ENTITY_TYPE.get(Identifier.fromNamespaceAndPath("minecraft", "wolf")).orElseThrow().value(), Minecraft.getInstance().level);
+                // Inventory previews render living-entity item models, which
+                // query the entity ID. This wolf is created outside a level's
+                // entity manager, so assign a preview-only ID before rendering.
+                wolf.setId(-1);
                 wolf.setTame(true, true);
                 wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0);
                 InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
