@@ -54,32 +54,29 @@ public final class PartyGamesWorldRenderer {
 
     private static void drawBoundary(LevelRenderContext context, PoseStack poseStack,
                                      List<PartyMapEditor.Point> area, int maxY) {
-        Set<Long> columns = new HashSet<>();
-        for (PartyMapEditor.Point p : area) columns.add(column(p.x(), p.z()));
+        int minX = area.stream().mapToInt(PartyMapEditor.Point::x).min().orElse(0);
+        int maxX = area.stream().mapToInt(PartyMapEditor.Point::x).max().orElse(0);
+        int minZ = area.stream().mapToInt(PartyMapEditor.Point::z).min().orElse(0);
+        int maxZ = area.stream().mapToInt(PartyMapEditor.Point::z).max().orElse(0);
         int floorY = area.stream().mapToInt(PartyMapEditor.Point::y).min().orElse(0) + 1;
-        int topY = floorY + 0.12;
+        double hologramY = floorY + 0.012;
+        double edgeY = floorY + 0.12;
         Identifier hologramTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(hologramTexture), (pose, out) -> {
-            for (PartyMapEditor.Point p : area) {
-                float y = p.y() + 1.012f;
-                floorVertex(out, pose, p.x(), y, p.z());
-                floorVertex(out, pose, p.x(), y, p.z() + 1.0);
-                floorVertex(out, pose, p.x() + 1.0, y, p.z() + 1.0);
-                floorVertex(out, pose, p.x() + 1.0, y, p.z());
+            for (int x = minX; x <= maxX; x++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    floorVertex(out, pose, x, hologramY, z);
+                    floorVertex(out, pose, x, hologramY, z + 1.0);
+                    floorVertex(out, pose, x + 1.0, hologramY, z + 1.0);
+                    floorVertex(out, pose, x + 1.0, hologramY, z);
+                }
             }
         });
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
-            for (PartyMapEditor.Point p : area) {
-                int x = p.x(), z = p.z();
-                if (!columns.contains(column(x, z - 1)))
-                    edge(out, pose, x, z, x + 1, z, floorY, topY);
-                if (!columns.contains(column(x, z + 1)))
-                    edge(out, pose, x + 1, z + 1, x, z + 1, floorY, topY);
-                if (!columns.contains(column(x - 1, z)))
-                    edge(out, pose, x, z + 1, x, z, floorY, topY);
-                if (!columns.contains(column(x + 1, z)))
-                    edge(out, pose, x + 1, z, x + 1, z + 1, floorY, topY);
-            }
+            edge(out, pose, minX, minZ, maxX + 1.0, minZ, floorY, edgeY);
+            edge(out, pose, maxX + 1.0, minZ, maxX + 1.0, maxZ + 1.0, floorY, edgeY);
+            edge(out, pose, maxX + 1.0, maxZ + 1.0, minX, maxZ + 1.0, floorY, edgeY);
+            edge(out, pose, minX, maxZ + 1.0, minX, minZ, floorY, edgeY);
         });
     }
 
