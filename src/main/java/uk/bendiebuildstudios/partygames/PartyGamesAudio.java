@@ -7,7 +7,8 @@ import net.minecraft.sounds.SoundEvent;
 
 /** Plays prerecorded Bingo calls from the mod's OGG resource pack. */
 public final class PartyGamesAudio {
-    private static float volume = 1.0F;
+    // Start at the midpoint so players can raise or lower announcement volume.
+    private static float volume = 0.5F;
     private static float sliderPosition = 0.5F;
     private static SimpleSoundInstance currentNumberCall;
     private static SimpleSoundInstance currentAnnouncement;
@@ -18,7 +19,7 @@ public final class PartyGamesAudio {
     public static float sliderPosition() { return sliderPosition; }
 
     public static void setVolume(float value) {
-        volume = Math.max(0.0F, Math.min(1.0F, value));
+        volume = Math.max(0.0F, Math.min(2.0F, value));
         sliderPosition = volume;
     }
 
@@ -30,6 +31,12 @@ public final class PartyGamesAudio {
             default -> null;
         };
         if (clip != null) playAnnouncement(clip);
+    }
+
+    public static void playTutorialDing() {
+        Identifier id = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling");
+        SoundEvent event = SoundEvent.createVariableRangeEvent(id);
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, 1.35F));
     }
 
     public static void playAnnouncement(String clip) {
