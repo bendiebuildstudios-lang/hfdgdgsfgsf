@@ -153,7 +153,7 @@ public final class PartyGamesWorldRenderer {
     private static void potatoLine(VertexConsumer out, PoseStack.Pose pose,
                                    double x1,double y1,double z1,double x2,double y2,double z2) {
         out.addVertex(pose,(float)x1,(float)y1,(float)z1).setColor(255,45,45,255).setNormal(pose,0,1,0).setLineWidth(6.0f);
-        out.addVertex(pose,(float)x2,(float)y2,(float)z2).setColor(255,205,35,255).setNormal(pose,0,1,0).setLineWidth(4.0f);
+        out.addVertex(pose,(float)x2,(float)y2,(float)z2).setColor(255,45,45,255).setNormal(pose,0,1,0).setLineWidth(6.0f);
     }
 
     /** Client-only stage caller preview: blocky animated host and a bright seven-segment number hologram. */
