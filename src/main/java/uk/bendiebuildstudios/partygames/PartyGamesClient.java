@@ -9,6 +9,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.network.chat.Component;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.resources.Identifier;
 
 public final class PartyGamesClient implements ClientModInitializer {
@@ -59,6 +60,14 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 7"));
                 return 1;
             }));
+            dispatcher.register(ClientCommands.literal("bingodev")
+                .then(ClientCommands.argument("code", StringArgumentType.word()).executes(context -> {
+                    boolean redeemed = CosmeticProfile.redeemDeveloperCode(StringArgumentType.getString(context, "code"));
+                    context.getSource().sendFeedback(Component.literal(redeemed
+                        ? "§aDeveloper code accepted: +50,000 Bingold."
+                        : "§cInvalid code or this developer code has already been redeemed."));
+                    return redeemed ? 1 : 0;
+                })));
             dispatcher.register(ClientCommands.literal("bingotestimage")
                 .then(ClientCommands.literal("food").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.FOOD)))
                 .then(ClientCommands.literal("fortnite").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.FORTNITE)))
