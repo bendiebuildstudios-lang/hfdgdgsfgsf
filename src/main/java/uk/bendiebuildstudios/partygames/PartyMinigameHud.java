@@ -17,10 +17,15 @@ public final class PartyMinigameHud implements HudElement {
             return;
         }
         java.util.List<PartyGamesRelayClient.Player> visibleMembers=new java.util.ArrayList<>();
+        String localMemberId=PartyMinigameState.localPlayerId();
+        var connection=client.getConnection();
         for(PartyMinigameState.PlayerState member:PartyMinigameState.players()){
             PartyGamesRelayClient.Player relay=relayMembers.stream().filter(p->p.id().equals(member.id)).findFirst().orElse(null);
             String uuid=relay!=null?relay.uuid():(member.id.startsWith("server:")?member.id.substring(7):member.id.startsWith("solo:")?member.id.substring(5):"");
-            visibleMembers.add(new PartyGamesRelayClient.Player(member.id,member.name,relay!=null&&relay.host(),uuid));
+            boolean stillHere;
+            if(member.id.startsWith("server:"))stillHere=connection!=null&&connection.getOnlinePlayers().stream().anyMatch(info->info.getProfile().id().toString().equals(uuid));
+            else stillHere=member.id.equals("practice-bot")||member.id.equals(localMemberId)||relay!=null;
+            if(stillHere)visibleMembers.add(new PartyGamesRelayClient.Player(member.id,member.name,relay!=null&&relay.host(),uuid));
         }
         PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
         if(PartyMinigameState.game()!=PartyMinigameState.Game.AMONG_US)return;
