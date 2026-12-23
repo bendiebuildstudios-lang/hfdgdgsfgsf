@@ -279,7 +279,6 @@ public final class PartyGamesWorldRenderer {
             });
             poseStack.popPose();
         }
-        poseStack.popPose();
     }
 
     private static void drawAmongUsPlayers(LevelRenderContext context, PoseStack poseStack,
