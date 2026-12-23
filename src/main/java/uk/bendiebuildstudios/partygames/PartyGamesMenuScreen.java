@@ -24,6 +24,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private ShopCategory shopCategory = ShopCategory.PETS;
     private InventoryCategory inventoryCategory = InventoryCategory.PETS;
     private int secretHeadClicks;
+    private boolean secretModesOpen;
     private EditBox inviteCodeInput;
     private String redeemCodeValue = "";
     private String redeemStatus = "Enter a five-digit code to claim Bingold.";
@@ -60,7 +61,6 @@ public final class PartyGamesMenuScreen extends Screen {
         int navW = NAV_WIDTH - 42;
 
         addNavButton("HOME", Page.HOME, navX, navY, navW);
-        addNavButton("PLAY BINGO", Page.MODES, navX, navY + 42, navW);
         addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 84, navW);
         addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 126, navW);
         addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 168, navW);
@@ -78,10 +78,23 @@ public final class PartyGamesMenuScreen extends Screen {
 
         switch (page) {
             case HOME -> {
-                addPrimaryButton("PLAY NOW", b -> show(Page.MODES), x + 24, this.height - 82, 170, 36);
-                addSecondaryButton("CREATE / JOIN PARTY", b -> show(Page.PARTY), x + 206, this.height - 82,
-                    Math.max(150, Math.min(220, w - 230)), 36);
-                addSecondaryButton("BINGOLD SHOP", b -> show(Page.SHOP), x + 24, this.height - 38, 170, 26);
+                if (secretModesOpen) {
+                    int gameY = top + 54;
+                    addPrimaryButton("BRITISH BINGO  •  90 BALL", b -> start(PartyGamesGameState.Mode.BRITISH_90),
+                        x + 12, gameY, half, 36);
+                    addSecondaryButton("AMERICAN BINGO  •  75 BALL", b -> start(PartyGamesGameState.Mode.AMERICAN_75),
+                        x + half + gap, gameY, half, 36);
+                    addSecondaryButton("IMAGE BINGO  •  5 × 5", b ->
+                        Minecraft.getInstance().gui.setScreen(new PartyGamesThemeScreen()),
+                        x + 12, gameY + 48, half, 36);
+                    addSecondaryButton("ARCADE BINGO  •  4 × 4", b -> start(PartyGamesGameState.Mode.ARCADE_4X4),
+                        x + half + gap, gameY + 48, half, 36);
+                    addSecondaryButton("CLOSE SECRET SELECTOR", b -> { secretModesOpen = false; show(Page.HOME); },
+                        x + 12, gameY + 104, w - 24, 28);
+                } else {
+                    addPrimaryButton("CREATE / JOIN PARTY", b -> show(Page.PARTY), x + 24, this.height - 82, 210, 36);
+                    addSecondaryButton("BINGOLD SHOP", b -> show(Page.SHOP), x + 24, this.height - 38, 170, 26);
+                }
             }
             case MODES -> {
                 int cardY = top + 72;
@@ -128,7 +141,9 @@ public final class PartyGamesMenuScreen extends Screen {
                         {"accessory_wings", "PET WINGS", "9000"}, {"accessory_crown", "ROYAL CROWN", "11000"}
                     };
                     case SOUND_PACKS -> new String[][] {
-                        {"sound_wolf", "WOLF SOUND PACK", "3500"}
+                        {"sound_default", "DEFAULT PET SOUNDS", "0"},
+                        {"sound_wolf", "WOLF SOUND PACK", "3500"},
+                        {"sound_dragon", "DRAGON SOUND PACK", "12000"}
                     };
                     case STAMP_COLOURS -> new String[][] {
                         {"stamp_green", "CLASSIC GREEN", "1000"}, {"stamp_red", "RUBY RED", "1500"},
@@ -169,7 +184,9 @@ public final class PartyGamesMenuScreen extends Screen {
                         {"accessory_wings", "PET WINGS"}, {"accessory_crown", "ROYAL CROWN"}
                     };
                     case SOUND_PACKS -> new String[][] {
-                        {"sound_wolf", "WOLF SOUND PACK"}
+                        {"sound_default", "DEFAULT PET SOUNDS"},
+                        {"sound_wolf", "WOLF SOUND PACK"},
+                        {"sound_dragon", "DRAGON SOUND PACK"}
                     };
                     case STAMP_COLOURS -> new String[][] {
                         {"stamp_green", "CLASSIC GREEN"}, {"stamp_red", "RUBY RED"},
@@ -234,7 +251,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 }, startX + 2 * (keyW + keyGap), startY + 3 * (keyH + 7), keyW, keyH);
                 addPrimaryButton(redeemPending ? "CHECKING..." : "REDEEM",
                     b -> submitRedeemCode(), centre - 82, startY + 4 * (keyH + 7) + 2, 164, 30);
-                addSecondaryButton("BACK", b -> show(Page.MODES), centre - 55, startY + 4 * (keyH + 7) + 38, 110, 26);
+                addSecondaryButton("BACK", b -> show(Page.HOME), centre - 55, startY + 4 * (keyH + 7) + 38, 110, 26);
             }
             case CODE -> {
                 inviteCodeInput = new EditBox(this.font, x + 24, top + 78, 180, 28, Component.literal("Invite code"));
@@ -404,6 +421,7 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.fill(8,8,42,42,0xFFFFD84D);
         drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
         graphics.centeredText(this.font,Component.literal(secretHeadClicks+"/10"),25,45,0xFFFFE45C);
+        PartyGamesGameScreen.drawPartyHeads(graphics, this.width, 48, PartyGamesRelayClient.players());
         label(graphics,"BINGO CLUB",54,19,0xFFFFFFFF);label(graphics,"PARTY GAMES",54,33,0xFFB9C9FF);
         label(graphics,"YOUR NIGHT. YOUR NUMBERS.",20,this.height-42,0xFFB6C8F5);
 
@@ -432,6 +450,11 @@ public final class PartyGamesMenuScreen extends Screen {
                 label(graphics, "WELCOME TO BINGO CLUB", x + 24, 76, 0xFFFFFFFF);
                 label(graphics, "Play Bingo, invite friends and earn Bingold.", x + 24, 104, 0xFFB2C1D4);
                 label(graphics, "Create a party or join a friend's party to play together.", x + 24, 132, 0xFFFFD45A);
+                if (secretModesOpen) {
+                    panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
+                    label(graphics, "SECRET GAME SELECTOR", x + 24, 76, 0xFFFFE45C);
+                    label(graphics, "All four Bingo modes are now hidden behind the ten-click button.", x + 24, 100, 0xFFE0E7FF);
+                }
             }
             case MODES -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
@@ -501,7 +524,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 for (String id : new String[]{"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","crown","slime","paw_trail",
                     "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
                     "stamp_green","stamp_red","stamp_blue","stamp_pink","stamp_gold","card_midnight","card_ocean","card_rose","card_gold",
-                    "sound_wolf"}) {
+                    "sound_default","sound_wolf","sound_dragon"}) {
                     if (CosmeticProfile.isOwned(id)) count++;
                 }
                 if (count == 0) label(graphics, "Your inventory is empty. Visit the Bingold Shop to unlock items.", x + 24, 152, 0xFFF1F3FF);
@@ -543,7 +566,8 @@ public final class PartyGamesMenuScreen extends Screen {
             secretHeadClicks++;
             if (secretHeadClicks >= 10) {
                 secretHeadClicks = 0;
-                Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
+                secretModesOpen = true;
+                show(Page.HOME);
             }
             return true;
         }
