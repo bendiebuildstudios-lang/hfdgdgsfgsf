@@ -123,7 +123,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("setlights").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.setLights(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("test").then(ClientCommands.argument("name", StringArgumentType.word())
-                    .executes(context -> { PartyMapEditor.use(StringArgumentType.getString(context, "name"), context.getSource()); PartyMinigameState.startSolo(PartyMinigameState.Game.AMONG_US); return 1; })))
+                    .executes(context -> { if(PartyMapEditor.use(StringArgumentType.getString(context, "name"), context.getSource())==0)return 0; PartyMinigameState.startSolo(PartyMinigameState.Game.AMONG_US); return 1; })))
                 .then(ClientCommands.literal("button").executes(context -> PartyMapEditor.setButton("", context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
