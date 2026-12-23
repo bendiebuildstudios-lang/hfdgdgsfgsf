@@ -10583,6 +10583,14 @@
       }
     ]
   },
+  "bingo/image/disney/18": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/disney/18",
+        "type": "file"
+      }
+    ]
+  },
   "bingo/image/disney/19": {
     "sounds": [
       {
@@ -10595,6 +10603,14 @@
     "sounds": [
       {
         "name": "partygames:bingo/image/disney/20",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/image/disney/21": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/disney/21",
         "type": "file"
       }
     ]
@@ -10627,6 +10643,14 @@
     "sounds": [
       {
         "name": "partygames:bingo/image/disney/25",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/image/disney/26": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/disney/26",
         "type": "file"
       }
     ]
@@ -10739,14 +10763,6 @@
     "sounds": [
       {
         "name": "partygames:bingo/image/disney/40",
-        "type": "file"
-      }
-    ]
-  },
-  "bingo/image/disney/41": {
-    "sounds": [
-      {
-        "name": "partygames:bingo/image/disney/41",
         "type": "file"
       }
     ]
