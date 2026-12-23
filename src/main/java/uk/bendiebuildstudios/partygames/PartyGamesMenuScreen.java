@@ -295,8 +295,6 @@ public final class PartyGamesMenuScreen extends Screen {
         label(graphics, "BINGO CLUB  /  " + page.name().replace('_', ' '), x + 12, 18, 0xFFB8C8FF);
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 18, 0xFFFFE45C);
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
-
         switch (page) {
             case HOME -> {
                 int heroY = 48;
