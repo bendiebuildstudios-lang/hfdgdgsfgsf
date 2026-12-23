@@ -63,11 +63,10 @@ public final class PartyGamesMenuScreen extends Screen {
         addNavButton("HOME", Page.HOME, navX, navY, navW);
         addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 84, navW);
         addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 126, navW);
-        addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 168, navW);
-        addNavButton("JOIN WITH CODE", Page.CODE, navX, navY + 210, navW);
-        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 252, navW);
-        addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 294, navW);
-        addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 336, navW);
+        addNavButton("JOIN WITH CODE", Page.CODE, navX, navY + 168, navW);
+        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 210, navW);
+        addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 252, navW);
+        addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 294, navW);
 
         int x = contentLeft();
         int w = contentWidth();
@@ -430,10 +429,10 @@ public final class PartyGamesMenuScreen extends Screen {
             case PARTY -> navTop + 84;
             case SHOP -> navTop + 126;
             case TUTORIAL -> navTop + 168;
-            case CODE -> navTop + 210;
-            case INVENTORY -> navTop + 252;
-            case COMING_SOON -> navTop + 294;
-            case REDEEM -> navTop + 336;
+            case CODE -> navTop + 168;
+            case INVENTORY -> navTop + 210;
+            case COMING_SOON -> navTop + 252;
+            case REDEEM -> navTop + 294;
         };
         graphics.fill(10, activeY - 3, 14, activeY + 32, 0xFFFFD84D);
 
