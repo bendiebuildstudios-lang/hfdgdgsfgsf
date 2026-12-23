@@ -11,6 +11,8 @@ import net.minecraft.client.Minecraft;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.network.chat.Component;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.SharedSuggestionProvider;
+import java.util.List;
 import net.minecraft.resources.Identifier;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import java.util.regex.Matcher;
@@ -130,9 +132,37 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("setlights").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.setLights(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("test").then(ClientCommands.argument("name", StringArgumentType.word())
-                    .executes(context -> { if(PartyMapEditor.use(StringArgumentType.getString(context, "name"), context.getSource())==0)return 0; PartyMinigameState.startSolo(PartyMinigameState.Game.AMONG_US); return 1; })))
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
+                    .then(ClientCommands.argument("game",StringArgumentType.word())
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek"),builder))
+                        .executes(context -> {
+                            String map=StringArgumentType.getString(context,"name");
+                            String game=StringArgumentType.getString(context,"game").toLowerCase(java.util.Locale.ROOT);
+                            PartyMinigameState.Game selected=game.equals("hidenseek")?PartyMinigameState.Game.HIDE_AND_SEEK:
+                                game.equals("amongus")?PartyMinigameState.Game.AMONG_US:null;
+                            if(selected==null){context.getSource().sendFeedback(Component.literal("§cChoose amongus or hidenseek."));return 0;}
+                            if(PartyMapEditor.use(map,context.getSource())==0)return 0;
+                            PartyMinigameState.startSolo(selected);
+                            String warp=PartyMapEditor.activeWarpCommand();
+                            if(!warp.isBlank()&&Minecraft.getInstance().player!=null)
+                                Minecraft.getInstance().player.connection.sendCommand(warp.startsWith("/")?warp.substring(1):warp);
+                            return 1;
+                        }))
+                    .executes(context -> {
+                        String map=StringArgumentType.getString(context,"name");
+                        if(PartyMapEditor.use(map,context.getSource())==0)return 0;
+                        PartyMinigameState.startSolo(PartyMinigameState.Game.AMONG_US);
+                        String warp=PartyMapEditor.activeWarpCommand();
+                        if(!warp.isBlank()&&Minecraft.getInstance().player!=null)
+                            Minecraft.getInstance().player.connection.sendCommand(warp.startsWith("/")?warp.substring(1):warp);
+                        return 1;
+                    })))
+                .then(ClientCommands.literal("setmeetingbutton").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("setmeeting").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
+                .then(ClientCommands.literal("cleartask").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .executes(context -> PartyMapEditor.removeTask(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("removetask").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.removeTask(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("cleartasks").then(ClientCommands.argument("name", StringArgumentType.word())
@@ -149,8 +179,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("stop").executes(context -> PartyMapEditor.stop(context.getSource())))
                 .then(ClientCommands.literal("preview").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.preview(StringArgumentType.getString(context, "name"), context.getSource())))));
-            dispatcher.register(ClientCommands.literal("testgame").then(ClientCommands.argument("game",StringArgumentType.word()).executes(context -> {
-                if(!developerMode){context.getSource().sendFeedback(Component.literal("§cEnable /amap devmode bingomod123 first."));return 0;}
+            dispatcher.register(ClientCommands.literal("testgame").then(ClientCommands.argument("game",StringArgumentType.word()).suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hotpotato","hungergames","rps"),builder)).executes(context -> {
+                if(!developerMode){context.getSource().sendFeedback(Component.literal("§cDeveloper mode is disabled. Enable it with /amap devmode <password>."));return 0;}
                 String name=StringArgumentType.getString(context,"game").toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");
                 PartyMinigameState.Game selected=switch(name){case "amongus"->PartyMinigameState.Game.AMONG_US;case "hidenseek"->PartyMinigameState.Game.HIDE_AND_SEEK;case "hotpotato"->PartyMinigameState.Game.HOT_POTATO;case "hungergames"->PartyMinigameState.Game.HUNGER_GAMES;case "rockpaperscissors","rps"->PartyMinigameState.Game.ROCK_PAPER_SCISSORS;default->null;};
                 if(selected==null){context.getSource().sendFeedback(Component.literal("§cUnknown game. Use amongus, hidenseek, hotpotato, hungergames or rps."));return 0;}

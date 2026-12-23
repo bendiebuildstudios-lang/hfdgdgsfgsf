@@ -184,6 +184,20 @@ public final class PartyGamesImageTheme {
         public String id() { return id; }
         public String displayName() { return displayName; }
         public int imageCount() { return images.size(); }
+        public String imageName(int number) {
+            if(number<1||number>images.size())return "Unknown picture";
+            String id=images.get(number-1);
+            return switch(id){
+                case "dp" -> "Deadpool"; case "dpg" -> "Deadpool (Green)"; case "ds" -> "Doctor Strange";
+                case "gamo" -> "Gamora"; case "moo" -> "Moon Knight"; case "tho" -> "Thor"; case "wand" -> "Wanda";
+                case "wolv" -> "Wolverine"; case "x" -> "Weapon XI"; case "tinkerbelle" -> "Tinker Bell";
+                case "mickey_mosue" -> "Mickey Mouse"; case "migueel" -> "Miguel"; case "peter_pan" -> "Peter Pan";
+                case "chefrat" -> "Remy"; case "clownfish" -> "Nemo"; case "racecar" -> "Lightning McQueen";
+                case "balloongrandpa" -> "Carl Fredricksen"; case "pizzaa" -> "Pizza"; case "oramge" -> "Orange";
+                case "crossiant" -> "Croissant"; case "icecream" -> "Ice Cream"; case "fried_chicken" -> "Fried Chicken";
+                default -> java.util.Arrays.stream(id.split("_")).map(s->s.isEmpty()?s:Character.toUpperCase(s.charAt(0))+s.substring(1)).collect(java.util.stream.Collectors.joining(" "));
+            };
+        }
 
         public Identifier textureFor(int number) {
             if (number < 1 || number > images.size()) {

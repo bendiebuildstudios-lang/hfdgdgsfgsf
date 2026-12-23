@@ -64,7 +64,7 @@ public final class PartyGamesCallouts {
     public static String imageNumber(PartyGamesImageTheme.Theme theme,int number){
         String[] source=theme==PartyGamesImageTheme.Theme.DISNEY?DISNEY:
             theme==PartyGamesImageTheme.Theme.FOOD?FOOD:null;
-        return source==null||number<1||number>source.length?"Picture "+number:source[number-1];
+        return theme==null?"Unknown picture":theme.imageName(number);
     }
     public static String announcement(PartyGamesImageTheme.Theme theme,String clip){
         if(theme==PartyGamesImageTheme.Theme.DISNEY)return switch(clip){

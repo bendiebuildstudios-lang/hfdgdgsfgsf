@@ -91,7 +91,7 @@ public final class PartyGamesGameScreen extends Screen {
         // right-most slot, so each new call enters from the right and older
         // calls move left.
         List<Integer> recent = PartyGamesGameState.recentCalls();
-        int boxW = 32, gap = 4;
+        int boxW = PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 ? 32 : 32, gap = 4;
         int stripW = boxW * 5 + gap * 4;
         int stripX = centre - stripW / 2;
         graphics.fill(stripX - 8, 39, stripX + stripW + 8, 73, 0xAA101318);
@@ -121,7 +121,7 @@ public final class PartyGamesGameScreen extends Screen {
         int latest = PartyGamesGameState.called.isEmpty() ? -1 : PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
         int callPanelX = 12;
         int callPanelY = Math.max(24, this.height / 2 - 122);
-        graphics.fill(callPanelX, callPanelY, callPanelX + 112, callPanelY + 72, 0xDD111820);
+        graphics.fill(callPanelX, callPanelY, callPanelX + 112, callPanelY + 84, 0xDD111820);
         graphics.fill(callPanelX, callPanelY + 80, callPanelX + 112, callPanelY + 128, 0xDD111820);
         graphics.centeredText(this.font, Component.literal("NOW CALLING"), callPanelX + 56, callPanelY + 10, 0xFFFFE45C);
         if (latest > 0) {
@@ -133,7 +133,8 @@ public final class PartyGamesGameScreen extends Screen {
                 graphics.centeredText(this.font, Component.literal(callColours[colourIndex] + " " + displayNumber),
                     callPanelX + 56, callPanelY + 35, callArgb[colourIndex]);
             } else if(PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5){
-                graphics.blit(PartyGamesGameState.imageTheme.textureFor(latest),callPanelX+20,callPanelY+27,callPanelX+92,callPanelY+68,0.0F,1.0F,0.0F,1.0F);
+                graphics.blit(PartyGamesGameState.imageTheme.textureFor(latest),callPanelX+28,callPanelY+22,callPanelX+84,callPanelY+80,0.0F,1.0F,0.0F,1.0F);
+                graphics.centeredText(this.font,Component.literal(PartyGamesGameState.imageTheme.imageName(latest)),callPanelX+56,callPanelY+85,0xFFFFFFFF);
             } else {
                 String callText=Integer.toString(latest);
                 if(PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75){
@@ -219,10 +220,10 @@ public final class PartyGamesGameScreen extends Screen {
                 
             }
         } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
-            int cellW = IMAGE_CELL_WIDTH;
-            int cellH = IMAGE_CELL_HEIGHT;
+            int cellW = Math.max(24,Math.min(IMAGE_CELL_WIDTH,(this.width-150)/5));
+            int cellH = Math.max(22,Math.min(IMAGE_CELL_HEIGHT,(this.height-150)/5));
             int startX = centre - (5 * cellW) / 2;
-            int startY = Math.max(105, (this.height - 120 - 5 * cellH) / 2);
+            int startY = Math.max(88, (this.height - 105 - 5 * cellH) / 2);
             graphics.fill(startX, startY, startX + 5 * cellW, startY + 5 * cellH, CosmeticProfile.cardColour());
             graphics.fill(startX - 3, startY - 3, startX + 5 * cellW, startY, 0xFFE2E8FF);
             graphics.fill(startX - 3, startY + 5 * cellH - 3, startX + 5 * cellW, startY + 5 * cellH, 0xFFE2E8FF);
