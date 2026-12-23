@@ -40,6 +40,7 @@ public final class PartyGamesGameState {
     public static int hostEndedTicks = 0;
     private static int relaySyncTicks = 0;
     private static String gameId = UUID.randomUUID().toString();
+    private static final Set<String> acceptedRemoteClaims = new HashSet<>();
     public static boolean[][] winningPattern = new boolean[5][5];
 
     private PartyGamesGameState() {}
@@ -51,6 +52,7 @@ public final class PartyGamesGameState {
 
     public static void start(Mode selectedMode) {
         gameId = UUID.randomUUID().toString();
+        acceptedRemoteClaims.clear();
         mode = selectedMode;
         called.clear();
         won = false;
@@ -304,6 +306,7 @@ public final class PartyGamesGameState {
 
     private static void finishRoundStage() {
         roundStage++;
+        acceptedRemoteClaims.clear();
         roundClaimed = false;
         transitionTicks = 0;
         String nextAnnouncement = mode == Mode.BRITISH_90
@@ -339,8 +342,9 @@ public final class PartyGamesGameState {
         PartyGamesAudio.playHostEnded();
     }
 
-    public static void acceptRemoteBingoClaim(int claimedStage) {
-        if (!active || won || claimedStage != roundStage) return;
+    public static void acceptRemoteBingoClaim(int claimedStage, String claimantId, String claimedGameId) {
+        if (!active || won || claimedStage != roundStage || claimantId == null || claimantId.isBlank()
+            || !gameId.equals(claimedGameId) || !acceptedRemoteClaims.add(claimantId)) return;
         PartyGamesAudio.stopNumberCall();
         PartyGamesAudio.playBingo();
         if (roundStage >= 2) finishGame();
@@ -367,6 +371,8 @@ public final class PartyGamesGameState {
         else if (!roundClaimed) beginClaimWindow();
         return true;
     }
+
+    public static String currentGameId() { return gameId; }
 
     public static JsonObject relaySnapshot() {
         JsonObject snapshot = new JsonObject();
@@ -396,6 +402,7 @@ public final class PartyGamesGameState {
     public static void applyRelaySnapshot(JsonObject snapshot) {
         try {
             boolean wasActive = active;
+            boolean wasWon = won;
             int previousStage = roundStage;
             int previousCountdownTicks = countdownTicks;
             int previousCallCount = called.size();
@@ -416,6 +423,8 @@ public final class PartyGamesGameState {
             imageTheme = remoteTheme;
             active = snapshot.get("active").getAsBoolean();
             won = snapshot.get("won").getAsBoolean();
+            if (!wasWon && won && PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost())
+                CosmeticProfile.awardWinBingold();
             roundStage = snapshot.get("roundStage").getAsInt();
             roundClaimed = snapshot.has("roundClaimed") && snapshot.get("roundClaimed").getAsBoolean();
             transitionTicks = snapshot.get("transitionTicks").getAsInt();
