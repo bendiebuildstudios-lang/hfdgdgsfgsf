@@ -75,7 +75,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        if (remotePreview && step >= finalStep() && PartyGamesGameState.active) {
+        if (remotePreview && step >= finalStep() && PartyGamesGameState.active && !PartyGamesGameState.won) {
             Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
             return;
         }
@@ -84,7 +84,7 @@ public final class PartyGamesTutorialScreen extends Screen {
 
     private void startGame() {
         if (remotePreview) {
-            if (PartyGamesGameState.active) Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
+            if (PartyGamesGameState.active && !PartyGamesGameState.won) Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
             return;
         }
         if (mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme != null)
