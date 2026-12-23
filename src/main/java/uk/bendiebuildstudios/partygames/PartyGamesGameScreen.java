@@ -619,7 +619,7 @@ public final class PartyGamesGameScreen extends Screen {
         }
         boolean talking=PartyGamesAudio.isAnnouncementPlaying()&&(System.currentTimeMillis()/135L)%2L==0L;
         graphics.fill(x+28,y+39,x+45,y+(talking?53:44),0xFF35151C);
-        if(talking){graphics.fill(x+30,y+40,x+43,y+43,0xFFFFFFFF);graphics.fill(x+32,y+47,x+41,y+51,0xFFB83E59);}
+        if(talking){graphics.fill(x+30,y+40,x+43,y+43,0xFFFFFFFF);}
     }
 
     private void drawScribble(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
