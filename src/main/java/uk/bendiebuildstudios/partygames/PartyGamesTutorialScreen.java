@@ -44,8 +44,9 @@ public final class PartyGamesTutorialScreen extends Screen {
         addRenderableWidget(Button.builder(
             Component.literal("PREVIEW SPEED  " + String.format(java.util.Locale.ROOT, "%.2fx", previewSpeed)),
             button -> {
+                float oldSpeed = previewSpeed;
                 previewSpeed = previewSpeed >= 1.95F ? 0.75F : previewSpeed + 0.25F;
-                stepTicksRemaining = Math.max(20, Math.round(stepTicksRemaining / previewSpeed));
+                stepTicksRemaining = Math.max(20, Math.round(stepTicksRemaining * oldSpeed / previewSpeed));
                 clearWidgets();
                 init();
             }).bounds(Math.max(8, width - 154), Math.max(8, height - 34), 146, 24).build());
