@@ -98,6 +98,7 @@ public final class PartyMapEditor {
     Point p=floor.get(client.level.getRandom().nextInt(floor.size()));
     client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,p.y()+0.12,p.z()+0.5,0,0.015,0);
    }
+   for(Point p:rooms.values())client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,p.y()+1.05,p.z()+0.5,0,0.02,0);
    for(Point p:tasks){
     double y=p.y()+0.12;
     for(int i=0;i<4;i++){
