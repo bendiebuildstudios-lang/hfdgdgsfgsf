@@ -73,10 +73,10 @@ public final class PartyMinigameState {
         var connection = Minecraft.getInstance().getConnection();
         if (connection != null) {
             for (var info : connection.getOnlinePlayers()) {
-                String externalId = "server:" + info.getProfile().getId();
-                boolean alreadyInParty = party.stream().anyMatch(p -> p.uuid().equals(info.getProfile().getId().toString()));
+                String externalId = "server:" + info.getProfile().id();
+                boolean alreadyInParty = party.stream().anyMatch(p -> p.uuid().equals(info.getProfile().id().toString()));
                 if (!alreadyInParty) PLAYERS.putIfAbsent(externalId,
-                    new PlayerState(externalId, info.getProfile().getName()));
+                    new PlayerState(externalId, info.getProfile().name()));
             }
         }
         if (PLAYERS.size() < 2) {
