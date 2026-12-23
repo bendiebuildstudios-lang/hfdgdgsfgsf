@@ -26,6 +26,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     private static final Pattern DAILY_BINGOLD_REWARD = Pattern.compile(
         "(?i)(?:\\+\\s*|earned\\s+|received\\s+|reward(?:ed)?\\s+(?:you\\s+)?)([0-9][0-9,]*)\\s*bingold");
     private static String lastDailyRewardMessage = "";
+    private static boolean developerMode;
     private static long lastDailyRewardAt;
     private static final KeyMapping TOGGLE_BOARD = KeyMappingHelper.registerKeyMapping(
         new KeyMapping("key.partygames.toggle_board", InputConstants.Type.KEYSYM, InputConstants.KEY_F8, BOARD_CATEGORY)
@@ -125,6 +126,14 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .executes(context -> PartyMapEditor.setLights(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("test").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> { if(PartyMapEditor.use(StringArgumentType.getString(context, "name"), context.getSource())==0)return 0; PartyMinigameState.startSolo(PartyMinigameState.Game.AMONG_US); return 1; })))
+                .then(ClientCommands.literal("setmeeting").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
+                .then(ClientCommands.literal("removetask").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .executes(context -> PartyMapEditor.removeTask(StringArgumentType.getString(context, "name"), context.getSource()))))
+                .then(ClientCommands.literal("cleartasks").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .executes(context -> PartyMapEditor.clearTasks(StringArgumentType.getString(context, "name"), context.getSource()))))
+                .then(ClientCommands.literal("devmode").then(ClientCommands.argument("password", StringArgumentType.word())
+                    .executes(context -> { developerMode = "bingomod123".equals(StringArgumentType.getString(context, "password")); context.getSource().sendFeedback(Component.literal(developerMode ? "§aDeveloper mode enabled." : "§cIncorrect developer password.")); return developerMode ? 1 : 0; })))
                 .then(ClientCommands.literal("button").executes(context -> PartyMapEditor.setButton("", context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
