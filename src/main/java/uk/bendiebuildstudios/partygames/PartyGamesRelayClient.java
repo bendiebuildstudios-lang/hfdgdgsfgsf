@@ -237,10 +237,13 @@ public final class PartyGamesRelayClient {
         ws.sendText(message.toString(), true);
     }
 
-    public static void sendMinigameTaskAction(int taskIndex) {
+    public static void sendMinigameTaskAction(int taskIndex, double playerX, double playerY, double playerZ) {
         JsonObject data = new JsonObject();
         data.addProperty("action", "task");
         data.addProperty("taskIndex", taskIndex);
+        data.addProperty("playerX", playerX);
+        data.addProperty("playerY", playerY);
+        data.addProperty("playerZ", playerZ);
         if (isHost()) {
             PartyMinigameState.receiveAction(playerId, data);
             return;
