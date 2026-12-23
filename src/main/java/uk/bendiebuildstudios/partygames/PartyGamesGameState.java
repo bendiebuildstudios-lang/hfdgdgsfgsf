@@ -29,6 +29,9 @@ public final class PartyGamesGameState {
     public static int winTicks = 0;
     public static int petActionTicks = 0;
     public static int special23Ticks = 0;
+    public static int roundStage = 0;
+    public static int transitionTicks = 0;
+    public static boolean[][] winningPattern = new boolean[5][5];
 
     private PartyGamesGameState() {}
 
@@ -48,6 +51,12 @@ public final class PartyGamesGameState {
         growledMisses.clear();
         petActionTicks = 0;
         special23Ticks = 0;
+        roundStage = 0;
+        transitionTicks = 0;
+        winningPattern = new boolean[5][5];
+        for (int row = 0; row < 5; row++) for (int col = 0; col < 5; col++)
+            winningPattern[row][col] = RANDOM.nextFloat() < 0.42F;
+        winningPattern[2][2] = true;
         active = true;
         cards = new int[3][5][9];
         markedCards = new boolean[3][5][9];
@@ -190,8 +199,8 @@ public final class PartyGamesGameState {
                 }
                 boolean diagonalA = true, diagonalB = true;
                 for (int i = 0; i < rows(); i++) {
-                    if (!(mode == Mode.AMERICAN_75 && i == 2) && !markedCards[ticket][i][i]) diagonalA = false;
-                    if (!(mode == Mode.AMERICAN_75 && i == 2) && !markedCards[ticket][i][columns() - 1 - i]) diagonalB = false;
+                    if (!((mode == Mode.AMERICAN_75 || mode == Mode.IMAGE_5X5) && i == 2) && !markedCards[ticket][i][i]) diagonalA = false;
+                    if (!((mode == Mode.AMERICAN_75 || mode == Mode.IMAGE_5X5) && i == 2) && !markedCards[ticket][i][columns() - 1 - i]) diagonalB = false;
                 }
                 if (diagonalA || diagonalB) return true;
             }
@@ -199,14 +208,81 @@ public final class PartyGamesGameState {
         return false;
     }
 
+    private static boolean hasTwoLines() {
+        int completeLines = 0;
+        for (int ticket = 0; ticket < ticketCount(); ticket++) {
+            for (int row = 0; row < rows(); row++) {
+                boolean complete = true;
+                int required = 0;
+                for (int col = 0; col < columns(); col++) {
+                    if (cards[ticket][row][col] == 0) continue;
+                    required++;
+                    if (!markedCards[ticket][row][col]) complete = false;
+                }
+                if (complete && required > 0 && ++completeLines >= 2) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasWinningPattern() {
+        for (int row = 0; row < rows(); row++) {
+            for (int col = 0; col < columns(); col++) {
+                if (!winningPattern[row][col]) continue;
+                if ((mode == Mode.AMERICAN_75 || mode == Mode.IMAGE_5X5) && row == 2 && col == 2) continue;
+                if (!markedCards[0][row][col]) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean hasFullHouse() {
+        for (int ticket = 0; ticket < ticketCount(); ticket++) {
+            boolean complete = true;
+            for (int row = 0; row < rows(); row++) {
+                for (int col = 0; col < columns(); col++) {
+                    if (cards[ticket][row][col] == 0) continue;
+                    if (!markedCards[ticket][row][col]) complete = false;
+                }
+            }
+            if (complete) return true;
+        }
+        return false;
+    }
+
+    public static String stageName() {
+        if (mode == Mode.BRITISH_90) return switch (roundStage) {
+            case 0 -> "WIN: ONE LINE";
+            case 1 -> "WIN: TWO LINES";
+            default -> "WIN: ONE FULL TICKET";
+        };
+        return switch (roundStage) {
+            case 0 -> "WIN: A LINE";
+            case 1 -> "WIN: THE RANDOM PATTERN";
+            default -> "WIN: FULL HOUSE";
+        };
+    }
+
     public static boolean claimBingo() {
-        if (active && !won && hasWinningLine()) {
+        if (!active || won || transitionTicks > 0) return false;
+        boolean valid = mode == Mode.BRITISH_90
+            ? (roundStage == 0 ? hasWinningLine() : roundStage == 1 ? hasTwoLines() : hasFullHouse())
+            : (roundStage == 0 ? hasWinningLine() : roundStage == 1 ? hasWinningPattern() : hasFullHouse());
+        if (!valid) return false;
+
+        PartyGamesAudio.stopNumberCall();
+        PartyGamesAudio.playBingo();
+        if (roundStage >= 2) {
             won = true;
             winTicks = 20 * 8;
             CosmeticProfile.awardWinBingold();
             return true;
         }
-        return false;
+
+        roundStage++;
+        transitionTicks = 100;
+        PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+        return true;
     }
 
     public static void interactWithPet() {
@@ -218,6 +294,16 @@ public final class PartyGamesGameState {
         if (winTicks > 0) winTicks--;
         if (petActionTicks > 0) petActionTicks--;
         if (special23Ticks > 0) special23Ticks--;
+        if (transitionTicks > 0) {
+            transitionTicks--;
+            if (transitionTicks == 0 && active && !won) {
+                String nextAnnouncement = mode == Mode.BRITISH_90
+                    ? (roundStage == 1 ? "two-lines" : "full-house")
+                    : (roundStage == 1 ? "then-a-pattern" : "full-house");
+                PartyGamesAudio.playAnnouncement(nextAnnouncement);
+            }
+            return;
+        }
         if (!active || won || called.size() >= maximumCalls()) return;
         if (countdownTicks > 0) {
             int second = (countdownTicks + 19) / 20;

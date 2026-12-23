@@ -8,6 +8,7 @@ import net.minecraft.sounds.SoundEvent;
 /** Plays prerecorded Bingo calls from the mod's OGG resource pack. */
 public final class PartyGamesAudio {
     private static float volume = 1.0F;
+    private static SimpleSoundInstance currentNumberCall;
 
     private PartyGamesAudio() {}
 
@@ -99,6 +100,13 @@ public final class PartyGamesAudio {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 2.1F));
     }
 
+    public static void stopNumberCall() {
+        if (currentNumberCall != null) {
+            Minecraft.getInstance().getSoundManager().stop(currentNumberCall);
+            currentNumberCall = null;
+        }
+    }
+
     public static void playNumber(PartyGamesGameState.Mode mode, int number) {
         if (number < 1) return;
 
@@ -119,6 +127,8 @@ public final class PartyGamesAudio {
 
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, path);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume));
+        stopNumberCall();
+        currentNumberCall = SimpleSoundInstance.forUI(sound, volume);
+        Minecraft.getInstance().getSoundManager().play(currentNumberCall);
     }
 }

@@ -27,8 +27,7 @@ public final class PartyGamesGameScreen extends Screen {
         int centre = this.width / 2;
         int bottom = this.height - 34;
         this.addRenderableWidget(Button.builder(Component.literal(""), b -> {
-            if (PartyGamesGameState.claimBingo()) PartyGamesAudio.playBingo();
-            else PartyGamesAudio.playPetAngry();
+            if (!PartyGamesGameState.claimBingo()) PartyGamesAudio.playPetAngry();
         }).bounds(this.width - 176, this.height - 58, 160, 44).build());
         this.addRenderableWidget(Button.builder(Component.literal("X"), b ->
             Minecraft.getInstance().gui.setScreen(null)
@@ -45,6 +44,7 @@ public final class PartyGamesGameScreen extends Screen {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         int centre = this.width / 2;
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFD54F);
+        graphics.centeredText(this.font, Component.literal(PartyGamesGameState.stageName()), centre, 16, 0xFFFFFFFF);
 
         // Countdown remains centred at the top; Menu is in the top-right corner.
         int barWidth = 180;
@@ -135,7 +135,7 @@ public final class PartyGamesGameScreen extends Screen {
                     int number = PartyGamesGameState.cards[ticket][r][c];
                     boolean marked = PartyGamesGameState.markedCards[ticket][r][c];
                     boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
-                    int bg = number == 0 ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called ? 0xFFFFD52F : CosmeticProfile.cardColour();
+                    int bg = number == 0 ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called ? 0xFFFFD52F : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFFB58C35 : CosmeticProfile.cardColour();
                     graphics.fill(x, y, x + cellW - 1, y + cellH - 1, bg);
                     if (number > 0) graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + cellW / 2, y + 4, 0xFFFFFFFF);
                     
@@ -159,7 +159,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int number = PartyGamesGameState.cards[0][r][c];
                 boolean marked = PartyGamesGameState.markedCards[0][r][c];
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
-                int bg = marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFD52F : cardColours[c];
+                int bg = marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFD52F : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFFB58C35 : cardColours[c];
                 graphics.fill(x, y, x + cellW - 3, y + cellH - 3, bg);
                 graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + (cellW - 3) / 2, y + 15, 0xFFFFFFFF);
                 
@@ -179,7 +179,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int number = PartyGamesGameState.cards[0][r][c];
                 boolean marked = PartyGamesGameState.markedCards[0][r][c];
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number);
-                int bg = number == 0 ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFD52F : CosmeticProfile.cardColour();
+                int bg = number == 0 ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFD52F : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFFB58C35 : CosmeticProfile.cardColour();
                 graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
                 graphics.fill(x, y, x + cellW - 2, y + 2, 0xFFB8C7D9);
                 graphics.fill(x, y + cellH - 4, x + cellW - 2, y + cellH - 2, 0xFFB8C7D9);
