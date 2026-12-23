@@ -25,6 +25,7 @@ import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.network.chat.Component;
 
@@ -436,6 +437,7 @@ public final class PartyGamesGameScreen extends Screen {
             case "wolf" -> new Wolf(petEntityType("wolf"), level);
             case "toy_duck" -> new Chicken(petEntityType("chicken"), level);
             case "mini_bee" -> new Bee(petEntityType("bee"), level);
+            case "slime" -> new Slime(petEntityType("slime"), level);
             case "villager" -> new Villager(petEntityType("villager"), level);
             case "enderman" -> new EnderMan(petEntityType("enderman"), level);
             case "ender_dragon" -> new EnderDragon(petEntityType("ender_dragon"), level);
@@ -453,6 +455,7 @@ public final class PartyGamesGameScreen extends Screen {
                 wolf.setTame(true, true);
                 wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0);
             }
+            if (companion instanceof Slime slime) slime.setSize(1, true);
             animateCompanion(companion, 1.0F);
             int scale = pet.equals("ender_dragon") ? 12 : pet.equals("enderman") ? 39 : pet.equals("mini_bee") ? 48 : 55;
             InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, left + 4, top + 22,
