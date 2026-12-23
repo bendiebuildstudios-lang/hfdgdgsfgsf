@@ -13,6 +13,19 @@ public final class PartyMinigameHud implements HudElement {
         if (client.player == null) return;
         java.util.List<PartyGamesRelayClient.Player> relayMembers=PartyGamesRelayClient.players();
         if (!PartyMinigameState.active()) {
+            PartyMapEditor.Point waypoint=PartyMapEditor.activeWaypoint();
+            if(PartyMapEditor.waypointTracking()&&waypoint!=null){
+                double dx=waypoint.x()+0.5-client.player.getX(),dz=waypoint.z()+0.5-client.player.getZ();
+                double bearing=Math.toDegrees(Math.atan2(-dx,dz)),relative=bearing-client.player.getYRot();
+                while(relative<=-180)relative+=360;while(relative>180)relative-=360;
+                String[] arrows={"↑","↗","→","↘","↓","↙","←","↖"};
+                int sector=Math.floorMod((int)Math.round(relative/45.0),8);
+                int distance=(int)Math.round(Math.sqrt(dx*dx+Math.pow(waypoint.y()+0.5-client.player.getY(),2)+dz*dz));
+                int centre=graphics.guiWidth()/2;
+                graphics.fill(centre-112,78,centre+112,106,0xDD07130D);
+                graphics.centeredText(client.font,Component.literal(arrows[sector]+"  BINGO WAYPOINT  •  "+distance+"m"),centre,84,0xFFFFFFFF);
+                graphics.centeredText(client.font,Component.literal("Follow the arrow to this hall's saved destination"),centre,95,0xFFB8F3CE);
+            }
             if (!PartyBingoPopout.enabled())
                 PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,relayMembers);
             return;
