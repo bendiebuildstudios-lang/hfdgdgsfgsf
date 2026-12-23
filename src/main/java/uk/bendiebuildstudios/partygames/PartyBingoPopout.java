@@ -11,9 +11,7 @@ import net.minecraft.network.chat.Component;
 /** Compact Bingo card and corner widgets. Card marking is deliberately enabled only while chat is open. */
 public final class PartyBingoPopout {
     private static boolean enabled;
-    private static PartyBingoGameScreenMarker unused;
     private PartyBingoPopout() {}
-    private interface PartyBingoGameScreenMarker {}
 
     public static boolean enabled() { return enabled; }
     public static void toggle() { enabled = !enabled; }
@@ -25,7 +23,7 @@ public final class PartyBingoPopout {
         drawPet(g, mc);
         drawPlayers(g, mc, w);
         drawCard(g, mc, w, h);
-        if (mc.gui.getChat().isChatFocused()) {
+        if (mc.screen instanceof ChatScreen) {
             g.centeredText(mc.font, Component.literal("CLICK CARD TO MARK"), w - 76, h - 139, 0xFFB9FFC8);
         }
     }
