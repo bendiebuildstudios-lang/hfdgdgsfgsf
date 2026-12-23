@@ -30,21 +30,17 @@ public final class PartyMinigameScreen extends Screen {
                 }
                 case HIDE_AND_SEEK -> {
                     add("HIDE / UNHIDE", cx - 90, y, () -> action("hide", null));
-                    if (isRole("SEEKER")) add("TAG PLAYER", cx + 5, y, () -> targetAction("tag"));
                 }
                 case HOT_POTATO -> {
-                    if (PartyGamesRelayClient.playerId().equals(PartyMinigameState.potatoHolder()))
-                        add("PASS POTATO", cx - 90, y, () -> targetAction("pass"));
                 }
                 case HUNGER_GAMES -> {
                     add("SEARCH FOR LOOT", cx - 150, y, () -> action("loot", null));
                     add("USE GOLDEN APPLE", cx - 25, y, () -> action("heal", null));
-                    add("ATTACK PLAYER", cx + 100, y, () -> targetAction("attack"));
                 }
             }
             for (PartyMinigameState.PlayerState p : PartyMinigameState.players()) {
                 if (!p.alive || p.id.equals(PartyGamesRelayClient.playerId())) continue;
-                if (game == PartyMinigameState.Game.AMONG_US && isRole("IMPOSTOR") && "CREWMATE".equals(p.role))
+                if (game == PartyMinigameState.Game.AMONG_US)
                     add("ELIMINATE " + p.name, cx - 90, y + 38 + row * 24, () -> action("vote", p.id));
                 else if (game == PartyMinigameState.Game.HIDE_AND_SEEK && isRole("SEEKER") && "HIDER".equals(p.role))
                     add("TAG " + p.name, cx - 90, y + 38 + row * 24, () -> action("tag", p.id));
@@ -70,9 +66,6 @@ public final class PartyMinigameScreen extends Screen {
     private void action(String action, String target) {
         PartyGamesRelayClient.sendMinigameAction(action, target);
         Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
-    }
-    private void targetAction(String action) {
-        // Individual target buttons are laid out below the main action row.
     }
     private boolean isRole(String role) {
         PartyMinigameState.PlayerState p = PartyMinigameState.player(PartyGamesRelayClient.playerId());
