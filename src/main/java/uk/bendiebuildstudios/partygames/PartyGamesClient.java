@@ -122,6 +122,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("paint").executes(context -> PartyMapEditor.setMode(PartyMapEditor.Mode.PAINT, context.getSource())))
                 .then(ClientCommands.literal("erase").executes(context -> PartyMapEditor.setMode(PartyMapEditor.Mode.ERASE, context.getSource())))
                 .then(ClientCommands.literal("fill").executes(context -> PartyMapEditor.fill(context.getSource())))
+                .then(ClientCommands.literal("fillinside").executes(context -> PartyMapEditor.fillInside(context.getSource())))
                 .then(ClientCommands.literal("outline").executes(context -> PartyMapEditor.outline(context.getSource())))
                 .then(ClientCommands.literal("settask").then(ClientCommands.argument("name", StringArgumentType.word())
                     .then(ClientCommands.argument("room", StringArgumentType.word())
