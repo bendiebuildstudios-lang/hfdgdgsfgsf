@@ -163,7 +163,7 @@ public final class PartyMapEditor {
  }
  private static void drawVerticalBoundary(Minecraft client){
   if(client.level==null||area.isEmpty())return;
-  int minY=client.level.getMinBuildHeight(),maxY=client.level.getMaxBuildHeight();
+  int minY=client.level.getMinY(),maxY=client.level.getMaxY();
   List<Point> edge=new ArrayList<>();
   for(Point p:area){
    if(!area.contains(new Point(p.x()+1,p.y(),p.z()))||!area.contains(new Point(p.x()-1,p.y(),p.z()))
