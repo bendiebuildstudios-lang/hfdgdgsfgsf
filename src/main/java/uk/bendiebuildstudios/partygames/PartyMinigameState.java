@@ -16,6 +16,7 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.network.chat.Component;
 
 /**
  * Host-authoritative rules for the non-Bingo party games.
@@ -70,6 +71,8 @@ public final class PartyMinigameState {
     private static final List<PartyMapEditor.Point> mapTasks = new ArrayList<>();
     private static final List<PartyMapEditor.Point> mapArea = new ArrayList<>();
     private static int taskWorldCooldown;
+    private static final Map<String,Integer> outOfBoundsTicks = new LinkedHashMap<>();
+    private static int taskTrailCooldown;
 
     private PartyMinigameState() {}
 
@@ -100,6 +103,7 @@ public final class PartyMinigameState {
     public static synchronized int blindTicks(String playerId) { PlayerState p=PLAYERS.get(playerId);return p==null?0:p.blindTicks; }
     public static synchronized int meetingFlashTicks() { return meetingFlashTicks; }
     public static synchronized boolean soloTest() { return soloTest; }
+    public static synchronized void completeTaskFromScreen(int index) { sendTaskAction(index); }
     public static synchronized String activeMapName() { return activeMapName; }
     public static synchronized boolean shouldAutoAcceptTeleport(String message) {
         if(!active||game!=Game.AMONG_US||message==null)return false;
@@ -129,7 +133,7 @@ public final class PartyMinigameState {
         restoreHiddenPlayers();
         game = selected; active = true; round++; timer = 20 * 180; winner = "";
         meetingActive = false;meetingFlashTicks=0;lightsSabotaged = false; sabotageTicks = 0; votes.clear();
-        worldActionCooldown=0;
+        worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
         log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear(); mapArea.clear(); mapLightsSwitch=null;
@@ -223,16 +227,17 @@ public final class PartyMinigameState {
                     floor.x()+0.5,floor.y()+0.08,floor.z()+0.5,0,0.01,0);
             }
             if(game==Game.AMONG_US)for(int i=0;i<mapTasks.size();i++){
-                if(taskCompleted(localPlayerId(),i))continue;
-                PartyMapEditor.Point p=mapTasks.get(i);
-                double y=p.y()+0.1;
-                int edge=client.level.getRandom().nextInt(4);
-                double x=p.x()+(edge==0||edge==3?0.08:0.92);
-                double z=p.z()+(edge<2?0.08:0.92);
-                client.level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,x,y,z,0,0.015,0);
+                PartyMapEditor.Point p=mapTasks.get(i);double y=p.y()+0.12;
+                if(taskCompleted(localPlayerId(),i))client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,y+0.35,p.z()+0.5,0,0.01,0);
+                else for(int corner=0;corner<4;corner++){
+                    double x=p.x()+(corner==0||corner==3?0.08:0.92),z=p.z()+(corner<2?0.08:0.92);
+                    client.level.addParticle(ParticleTypes.END_ROD,x,y,z,0,0.015,0);
+                }
             }
         }
         if (!PartyGamesRelayClient.isHost()&&!soloTest) return;
+        enforceMapBoundary();
+        if(game==Game.AMONG_US)drawTaskTrail();
         for(PlayerState participant:PLAYERS.values())if(participant.blindTicks>0)participant.blindTicks--;
         if (game == Game.HIDE_AND_SEEK) { tagNearbyPlayers(); checkWin(); }
         if (game == Game.HUNGER_GAMES) syncHungerGamesHealth();
@@ -420,7 +425,7 @@ public final class PartyMinigameState {
 
 
     private static void handleWorldInteractions() {
-        Minecraft client=Minecraft.getInstance();if(client.player==null||client.level==null)return;
+        Minecraft client=Minecraft.getInstance();if(client.player==null||client.level==null||client.gui.screen()!=null)return;
         String local=localPlayerId();if(worldActionCooldown>0)worldActionCooldown--;
         if(game==Game.AMONG_US&&active&&client.options.keyAttack.isDown()&&worldActionCooldown==0){
             PlayerState me=PLAYERS.get(local);
@@ -433,7 +438,7 @@ public final class PartyMinigameState {
                 }else if(me!=null&&("CREWMATE".equals(me.role)||soloTest)){
                     for(int i=0;i<mapTasks.size();i++){PartyMapEditor.Point point=mapTasks.get(i);
                         if(point.x()==pos.getX()&&point.y()==pos.getY()&&point.z()==pos.getZ()&&!taskCompleted(local,i)){
-                            sendTaskAction(i);worldActionCooldown=12;break;
+                            client.gui.setScreen(new PartyTaskScreen(i));worldActionCooldown=20;break;
                         }
                     }
                 }
@@ -477,6 +482,35 @@ public final class PartyMinigameState {
         previousHealth = health;
     }
 
+    private static void drawTaskTrail() {
+        Minecraft client=Minecraft.getInstance();if(client.player==null||client.level==null||taskTrailCooldown-->0)return;taskTrailCooldown=4;
+        PlayerState me=PLAYERS.get(localPlayerId());if(me==null||(!"CREWMATE".equals(me.role)&&!soloTest))return;
+        PartyMapEditor.Point target=null;double best=Double.MAX_VALUE;
+        for(int i=0;i<mapTasks.size();i++){if(taskCompleted(localPlayerId(),i))continue;PartyMapEditor.Point q=mapTasks.get(i);
+            double dx=q.x()+0.5-client.player.getX(),dy=q.y()+0.5-client.player.getY(),dz=q.z()+0.5-client.player.getZ();
+            double d=dx*dx+dy*dy+dz*dz;if(d<best){best=d;target=q;}}
+        if(target==null)return;
+        double sx=client.player.getX(),sy=client.player.getY()+0.8,sz=client.player.getZ();
+        double dx=target.x()+0.5-sx,dy=target.y()+0.5-sy,dz=target.z()+0.5-sz;
+        int count=Math.min(18,Math.max(4,(int)(Math.sqrt(best)/1.5)));
+        for(int i=1;i<count;i++){double t=i/(double)count;client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,sx+dx*t,sy+dy*t,sz+dz*t,0,0,0);}
+    }
+    private static void enforceMapBoundary() {
+        if((game!=Game.AMONG_US&&game!=Game.HIDE_AND_SEEK)||mapArea.isEmpty())return;
+        Minecraft client=Minecraft.getInstance();if(client.level==null)return;
+        Set<Long> columns=new LinkedHashSet<>();for(PartyMapEditor.Point q:mapArea)columns.add((((long)q.x())<<32)^(q.z()&0xffffffffL));
+        for(PlayerState player:new ArrayList<>(PLAYERS.values())){
+            if(!player.alive||player.id.equals("practice-bot"))continue;
+            var entity=client.level.players().stream().filter(e->e.getName().getString().equals(player.name)).findFirst().orElse(null);
+            if(entity==null)continue;var pos=entity.blockPosition();long key=(((long)pos.getX())<<32)^(pos.getZ()&0xffffffffL);
+            if(columns.contains(key)){outOfBoundsTicks.remove(player.id);continue;}
+            int ticks=outOfBoundsTicks.getOrDefault(player.id,0)+1;outOfBoundsTicks.put(player.id,ticks);
+            if(player.id.equals(localPlayerId())&&ticks%20==0)client.player.displayClientMessage(Component.literal("§cRETURN TO THE PLAY AREA — "+Math.max(0,5-ticks/20)+"s"),true);
+            if(ticks==1)note(player.name+" left the playable area. Return within 5 seconds or be removed.");
+            if(ticks>=100){PLAYERS.remove(player.id);outOfBoundsTicks.remove(player.id);note(player.name+" left the playable area and was removed from the game.");}
+        }
+        checkWin();
+    }
     private static void sendTaskAction(int index) {
         Minecraft client=Minecraft.getInstance();
         JsonObject data=new JsonObject();data.addProperty("action","task");data.addProperty("taskIndex",index);
@@ -513,9 +547,12 @@ public final class PartyMinigameState {
             for(int i=0;i<5;i++)entity.level().addParticle(particle,x-0.36+i*0.18,y+0.18,z,0,0,0);
             entity.level().addParticle(particle,x+0.48,y+0.2,z,0,0,0);
         }else{
-            entity.level().addParticle(particle,x,y+1.55,z,0,0,0);entity.level().addParticle(particle,x,y+1.05,z,0,0,0);
-            entity.level().addParticle(particle,x-0.28,y+1.0,z,0,0,0);entity.level().addParticle(particle,x+0.28,y+1.0,z,0,0,0);
-            entity.level().addParticle(particle,x-0.13,y+0.38,z,0,0,0);entity.level().addParticle(particle,x+0.13,y+0.38,z,0,0,0);
+            BlockParticleOption white=new BlockParticleOption(ParticleTypes.BLOCK,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft","white_concrete")).defaultBlockState());
+            for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){
+                entity.level().addParticle(particle,x+dx*0.12,y+1.72,z+dz*0.12,0,0,0);
+                entity.level().addParticle(white,x+dx*0.13,y+1.12,z+dz*0.12,0,0,0);}
+            for(int dy=0;dy<2;dy++)for(int dx=-1;dx<=1;dx++)entity.level().addParticle(white,x+dx*0.12,y+0.48+dy*0.22,z,0,0,0);
+            entity.level().addParticle(particle,x,y+1.88,z+0.08,0,0,0);
         }
     }
 

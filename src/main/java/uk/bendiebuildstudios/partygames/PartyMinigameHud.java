@@ -35,6 +35,10 @@ public final class PartyMinigameHud implements HudElement {
             graphics.fill(0,0,graphics.guiWidth(),graphics.guiHeight(),0xDD000000);
             graphics.centeredText(client.font,Component.literal("BLINDED"),graphics.guiWidth()/2,graphics.guiHeight()/2,0xFFFFFFFF);
         }
+        if(PartyMinigameState.lightsSabotaged()){
+            graphics.fill(0,0,graphics.guiWidth(),graphics.guiHeight(),0x99000000);
+            graphics.centeredText(client.font,Component.literal("LIGHTS OUT"),graphics.guiWidth()/2,graphics.guiHeight()/2,0xFFFF5555);
+        }
         if(PartyMinigameState.meetingFlashTicks()>0){
             graphics.fill(graphics.guiWidth()/2-110,graphics.guiHeight()/2-24,graphics.guiWidth()/2+110,graphics.guiHeight()/2+18,0xEE9F1515);
             graphics.centeredText(client.font,Component.literal("MEETING CALLED"),graphics.guiWidth()/2,graphics.guiHeight()/2-10,0xFFFFFFFF);
@@ -73,7 +77,13 @@ public final class PartyMinigameHud implements HudElement {
         String room=PartyMinigameState.taskRoomLabel(nearest);
         graphics.centeredText(client.font, Component.literal(arrows[sector] + "  TASK " + (nearest + 1)
             + (room.isBlank()?"":" • "+room.toUpperCase(java.util.Locale.ROOT)) + "  •  " + distance + "m  •  " + remaining + " LEFT"), centre, 14, 0xFFFFFFFF);
-        graphics.centeredText(client.font, Component.literal("Punch the glowing white task block to complete it"),
-            centre, 29, 0xFFB8F3CE);
+        graphics.centeredText(client.font, Component.literal("Open the task and finish its activity"),centre,29,0xFFB8F3CE);
+        int total=PartyMinigameState.taskCount(),done=Math.min(total,me.tasksDone);
+        graphics.fill(centre-104,48,centre+104,55,0xFF17251D);
+        if(total>0)graphics.fill(centre-104,48,centre-104+(int)(208.0*done/total),55,0xFF55E58B);
+        graphics.fill(8,64,158,Math.min(graphics.guiHeight()-8,74+Math.min(8,total)*15),0xAA07130D);
+        graphics.centeredText(client.font,Component.literal("TASKS  "+done+"/"+total),83,68,0xFFFFFFFF);
+        for(int i=0;i<Math.min(8,total);i++){boolean complete=PartyMinigameState.taskCompleted(localId,i);String room=PartyMinigameState.taskRoomLabel(i);
+            graphics.centeredText(client.font,Component.literal((complete?"✓ ":"□ ")+"TASK "+(i+1)+(room.isBlank()?"":" "+room)),83,82+i*15,complete?0xFF75F0A0:0xFFFFFFFF);}
     }
 }

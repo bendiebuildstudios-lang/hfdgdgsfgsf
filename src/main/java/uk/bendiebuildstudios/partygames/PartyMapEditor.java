@@ -92,7 +92,7 @@ public final class PartyMapEditor {
    if(!point.equals(lastPoint)){lastPoint=point;if(mode==Mode.PAINT){if(area.size()<12000)area.add(point);}else area.remove(point);}
   }
   if(beacons){
-   if(++outlineTicks>=10){outlineTicks=0;drawVerticalBoundary(client);}
+   if(++outlineTicks>=4){outlineTicks=0;drawVerticalBoundary(client);}
    List<Point> floor=new ArrayList<>(area);
    for(int i=0;i<Math.min(4,floor.size());i++){
     Point p=floor.get(client.level.getRandom().nextInt(floor.size()));
@@ -195,7 +195,7 @@ public final class PartyMapEditor {
    if(!area.contains(new Point(p.x()+1,p.y(),p.z()))||!area.contains(new Point(p.x()-1,p.y(),p.z()))
       ||!area.contains(new Point(p.x(),p.y(),p.z()+1))||!area.contains(new Point(p.x(),p.y(),p.z()-1)))edge.add(p);
   }
-  int stride=Math.max(1,(edge.size()+47)/48);
+  int stride=Math.max(1,(edge.size()+63)/64);
   for(int i=0;i<edge.size();i+=stride){
    Point p=edge.get(i);
    for(int y=minY;y<maxY;y+=2)

@@ -63,7 +63,6 @@ public final class PartyGamesMenuScreen extends Screen {
         addNavButton("PARTY LOBBY", Page.PARTY, navX, navY, navW);
         addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 42, navW);
         addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 84, navW);
-        addNavButton("MINIGAMES", Page.COMING_SOON, navX, navY + 126, navW);
         addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 168, navW);
         addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 210, navW);
 
@@ -395,13 +394,11 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.fill(NAV_WIDTH - 2, 0, NAV_WIDTH, this.height, 0xFFFFD84D);
         label(graphics, "BINGO CLUB", 25, 29, 0xFFFFFFFF);
         label(graphics, "PARTY GAMES", 25, 43, 0xFFB9C9FF);
-        graphics.fill(this.width - 76, 8, this.width - 42, 42, 0xFFFFD84D);
-        drawPlayerHead(graphics, new PartyGamesRelayClient.Player("local",
-            Minecraft.getInstance().getUser().getName(), true,
-            Minecraft.getInstance().getUser().getProfileId().toString()), this.width - 71, 13);
-        graphics.centeredText(this.font, Component.literal(secretHeadClicks + "/10"),
-            this.width - 59, 45, 0xFFFFE45C);
-        label(graphics, "YOUR NIGHT. YOUR NUMBERS.", 20, this.height - 42, 0xFFB6C8F5);
+        graphics.fill(8,8,42,42,0xFFFFD84D);
+        drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
+        graphics.centeredText(this.font,Component.literal(secretHeadClicks+"/10"),25,45,0xFFFFE45C);
+        label(graphics,"BINGO CLUB",54,19,0xFFFFFFFF);label(graphics,"PARTY GAMES",54,33,0xFFB9C9FF);
+        label(graphics,"YOUR NIGHT. YOUR NUMBERS.",20,this.height-42,0xFFB6C8F5);
 
         // Navigation rail highlight
         int activeY = switch (page) {
@@ -524,12 +521,11 @@ public final class PartyGamesMenuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0 && event.x() >= this.width - 76 && event.x() <= this.width - 42
+        if (event.button() == 0 && event.x() >= 8 && event.x() <= 42
             && event.y() >= 8 && event.y() <= 42) {
             secretHeadClicks++;
             if (secretHeadClicks >= 10) {
                 secretHeadClicks = 0;
-                PartyMinigameState.startSolo(PartyMinigameState.Game.HOT_POTATO);
                 Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
             }
             return true;
