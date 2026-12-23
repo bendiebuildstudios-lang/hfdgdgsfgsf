@@ -197,7 +197,7 @@ public final class PartyGamesAudio {
         currentCaption = mode == PartyGamesGameState.Mode.IMAGE_5X5
             ? PartyGamesCallouts.imageNumber(PartyGamesGameState.imageTheme, number)
             : "Number " + number;
-        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.4F)
+        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.4F);
         Minecraft.getInstance().getSoundManager().play(currentNumberCall);
     }
 }
