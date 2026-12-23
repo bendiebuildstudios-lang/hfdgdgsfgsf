@@ -96,6 +96,12 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 11"));
                 return 1;
             }));
+            dispatcher.register(ClientCommands.literal("partyminigames").executes(context -> {
+                var client = Minecraft.getInstance();
+                client.execute(() -> client.gui.setScreen(new PartyMinigameScreen()));
+                context.getSource().sendFeedback(Component.literal("§eOpening Party Minigames."));
+                return 1;
+            }));
             dispatcher.register(ClientCommands.literal("bingocreate").executes(context -> {
                 PartyGamesRelayClient.createLobby(net.minecraft.client.Minecraft.getInstance().getUser().getName());
                 context.getSource().sendFeedback(Component.literal("§eCreating Bingo party..."));
@@ -141,6 +147,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 }
             }
             PartyGamesGameState.tick();
+            PartyMinigameState.tick();
         });
     }
 }
