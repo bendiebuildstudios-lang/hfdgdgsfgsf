@@ -12970,5 +12970,13 @@
         "type": "file"
       }
     ]
+  },
+  "bingo/scribble": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/scribble/1",
+        "type": "file"
+      }
+    ]
   }
 }

@@ -52,7 +52,9 @@ public final class PartyGamesAudio {
     }
 
     public static void playMarkSound() {
-        playMinecraftSound("item.brush.brushing", 1.0F);
+        Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, "bingo/scribble");
+        SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume));
     }
 
     public static void playInvalidBingo() {
