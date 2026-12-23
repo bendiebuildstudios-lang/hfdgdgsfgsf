@@ -113,11 +113,15 @@ public final class PartyMinigameScreen extends Screen {
             }
             int y = 150;
             for (PartyMinigameState.PlayerState p : PartyMinigameState.players()) {
-                String line = (p.alive ? "● " : "✕ ") + p.name + "  " + (p.alive ? "ALIVE" : "OUT")
-                    + "  HP " + p.health + "  TASKS " + p.tasksDone + "  " + p.item;
+                String line = PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS
+                    ? p.name + "  •  SCORE " + p.score + "  •  " + (p.choice.isEmpty() ? "CHOOSING" : "LOCKED IN")
+                    : (p.alive ? "● " : "✕ ") + p.name + "  " + (p.alive ? "ALIVE" : "OUT")
+                        + "  HP " + p.health + "  TASKS " + p.tasksDone + "  " + p.item;
                 graphics.centeredText(font, Component.literal(line), cx, y, p.alive ? 0xFFFFFFFF : 0xFF888888);
                 y += 16;
             }
+            if (PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS)
+                graphics.centeredText(font, Component.literal("BEST OF THREE • CHOOSE ROCK, PAPER OR SCISSORS"), cx, 132, 0xFFFFD84D);
             if (PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO) {
                 PartyMinigameState.PlayerState holderState = PartyMinigameState.player(PartyMinigameState.potatoHolder());
                 String holder = holderState == null ? PartyGamesRelayClient.playerName(PartyMinigameState.potatoHolder()) : holderState.name;
