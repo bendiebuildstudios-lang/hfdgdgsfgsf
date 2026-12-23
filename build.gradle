@@ -115,4 +115,5 @@ tasks.named("processResources").configure {
 
 tasks.named("sourcesJar").configure {
     dependsOn("prepareBingoImages")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }

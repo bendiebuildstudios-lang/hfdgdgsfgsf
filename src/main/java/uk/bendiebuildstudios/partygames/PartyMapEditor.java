@@ -101,6 +101,28 @@ public final class PartyMapEditor {
    BlockPos p=client.player.blockPosition();Point point=new Point(p.getX(),p.getY()-1,p.getZ());
    if(!point.equals(lastPoint)){lastPoint=point;if(mode==Mode.PAINT){if(area.size()<12000)area.add(point);}else area.remove(point);}
   }
+  // Keep task, room and meeting markers; the green perimeter itself is now
+  // rendered as continuous world geometry rather than particles.
+  if(beacons){
+   List<Point> floor=new ArrayList<>(area);
+   for(int i=0;i<Math.min(4,floor.size());i++){
+    Point p=floor.get(client.level.getRandom().nextInt(floor.size()));
+    client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,p.y()+0.12,p.z()+0.5,0,0.015,0);
+   }
+   for(Point p:rooms.values())client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,p.y()+1.05,p.z()+0.5,0,0.02,0);
+   for(Point p:tasks){
+    double y=p.y()+0.12;
+    for(int i=0;i<4;i++){
+     double x=p.x()+(i==0||i==3?0.08:0.92),z=p.z()+(i<2?0.08:0.92);
+     client.level.addParticle(ParticleTypes.END_ROD,x,y,z,0,0.015,0);
+    }
+   }
+   if(meetingButton!=null){
+    BlockParticleOption red=new BlockParticleOption(ParticleTypes.BLOCK,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft","red_concrete")).defaultBlockState());
+    for(int dx=0;dx<3;dx++)for(int dy=0;dy<3;dy++)for(int dz=0;dz<3;dz++)
+     client.level.addParticle(red,meetingButton.x()+0.18+dx*0.32,meetingButton.y()+0.18+dy*0.32,meetingButton.z()+0.18+dz*0.32,0,0,0);
+   }
+  }
  }
  public static int setTask(String requested,String room,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);

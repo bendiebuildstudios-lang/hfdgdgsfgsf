@@ -220,6 +220,22 @@ public final class PartyMinigameState {
         if(meetingFlashTicks>0)meetingFlashTicks--;
         if (!active) return;
         handleWorldInteractions();
+        if (game == Game.AMONG_US && Minecraft.getInstance().level != null) {
+            Minecraft client = Minecraft.getInstance();
+            for (int i = 0; i < mapTasks.size(); i++) {
+                PartyMapEditor.Point p = mapTasks.get(i);
+                double y = p.y() + 0.12;
+                if (taskCompleted(localPlayerId(), i)) {
+                    client.level.addParticle(ParticleTypes.HAPPY_VILLAGER, p.x()+0.5, y+0.35, p.z()+0.5, 0, 0.01, 0);
+                } else {
+                    for (int corner = 0; corner < 4; corner++) {
+                        double x = p.x() + (corner == 0 || corner == 3 ? 0.08 : 0.92);
+                        double z = p.z() + (corner < 2 ? 0.08 : 0.92);
+                        client.level.addParticle(ParticleTypes.END_ROD, x, y, z, 0, 0.015, 0);
+                    }
+                }
+            }
+        }
         if(game==Game.AMONG_US)drawTaskTrail();
         if (!PartyGamesRelayClient.isHost()&&!soloTest) return;
         enforceMapBoundary();

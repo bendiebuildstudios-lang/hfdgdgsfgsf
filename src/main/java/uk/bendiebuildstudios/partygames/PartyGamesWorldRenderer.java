@@ -85,14 +85,13 @@ public final class PartyGamesWorldRenderer {
                              double x1, double y1, double z1,
                              double x2, double y2, double z2) {
         out.addVertex(pose, (float) x1, (float) y1, (float) z1)
-            .setColor(20, 255, 55, 255).setLineWidth(3.0f);
+            .setColor(20, 255, 55, 255).setNormal(pose, 0.0f, 1.0f, 0.0f).setLineWidth(3.0f);
         out.addVertex(pose, (float) x2, (float) y2, (float) z2)
             .setColor(20, 255, 55, 255).setLineWidth(3.0f);
     }
 
     private static void drawAmongUsPlayers(LevelRenderContext context, PoseStack poseStack,
                                            Minecraft client) {
-        Vec3 camera = context.gameRenderer().mainCamera().position();
         for (PartyMinigameState.PlayerState player : PartyMinigameState.players()) {
             if ((!player.id.equals(PartyMinigameState.localPlayerId()) || PartyMinigameState.soloTest())
                 && (player.alive || player.deadBody)) {
