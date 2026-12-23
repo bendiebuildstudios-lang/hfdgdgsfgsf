@@ -119,6 +119,24 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .executes(context -> PartyMapEditor.edit(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("use").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.use(StringArgumentType.getString(context, "name"), context.getSource()))))
+                .then(ClientCommands.literal("hall")
+                    .then(ClientCommands.literal("create").then(ClientCommands.argument("name",StringArgumentType.word())
+                        .executes(context->PartyMapEditor.create(StringArgumentType.getString(context,"name"),context.getSource()))))
+                    .then(ClientCommands.literal("edit").then(ClientCommands.argument("name",StringArgumentType.word())
+                        .executes(context->PartyMapEditor.edit(StringArgumentType.getString(context,"name"),context.getSource()))))
+                    .then(ClientCommands.literal("use").then(ClientCommands.argument("name",StringArgumentType.word())
+                        .executes(context->PartyMapEditor.use(StringArgumentType.getString(context,"name"),context.getSource()))))
+                    .then(ClientCommands.literal("list").executes(context->{
+                        List<String> halls=PartyMapEditor.savedMapNames();
+                        context.getSource().sendFeedback(Component.literal("§eSaved Bingo halls: "+(halls.isEmpty()?"none":String.join(", ",halls))));
+                        return halls.isEmpty()?0:1;
+                    })))
+                .then(ClientCommands.literal("role").then(ClientCommands.argument("role",StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("crewmate","impostor"),builder))
+                    .executes(context->PartyMinigameState.setSoloRole(StringArgumentType.getString(context,"role"),context.getSource()))))
+                .then(ClientCommands.literal("colour").then(ClientCommands.argument("colour",StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("red","blue","green","yellow","purple","cyan","orange","pink","lime","magenta","light_blue","light_gray","gray","brown","black","white"),builder))
+                    .executes(context->PartyMinigameState.setSoloColour(StringArgumentType.getString(context,"colour"),context.getSource()))))
                 .then(ClientCommands.literal("paint").executes(context -> PartyMapEditor.setMode(PartyMapEditor.Mode.PAINT, context.getSource())))
                 .then(ClientCommands.literal("erase").executes(context -> PartyMapEditor.setMode(PartyMapEditor.Mode.ERASE, context.getSource())))
                 .then(ClientCommands.literal("fill").executes(context -> PartyMapEditor.fill(context.getSource())))
