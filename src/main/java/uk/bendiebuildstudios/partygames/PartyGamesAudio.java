@@ -140,7 +140,7 @@ public final class PartyGamesAudio {
     public static void playWolfReaction(String reaction, float pitch) {
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "entity.wolf." + reaction);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, pitch));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume * 0.35F, pitch));
     }
 
     public static void playCountdown(int number) {
