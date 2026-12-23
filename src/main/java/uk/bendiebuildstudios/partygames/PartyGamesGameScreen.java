@@ -230,7 +230,7 @@ public final class PartyGamesGameScreen extends Screen {
                     // blit expects destination width and height here, not
                     // the bottom-right screen coordinates.
                     graphics.blit(PartyGamesGameState.imageTheme.textureFor(number), x + 3, y + 3,
-                        cellW - 8, cellH - 8, 0.0F, 0.0F, 1.0F, 1.0F);
+                        cellW - 8, cellH - 8, 0.0F, 0.0F, 256.0F, 256.0F);
                     
                 }
             }
