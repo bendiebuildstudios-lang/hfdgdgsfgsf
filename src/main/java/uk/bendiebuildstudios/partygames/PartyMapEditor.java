@@ -162,6 +162,24 @@ public final class PartyMapEditor {
   try{saveToDisk();source.sendFeedback(Component.literal("§aMeeting button saved as a client-only red hologram."));return 1;}
   catch(IOException e){source.sendFeedback(Component.literal("§cCould not save meeting button: "+e.getMessage()));return 0;}
  }
+ public static int removeTask(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
+  if(name.isBlank()||(!name.equals(mapName)&&!load(name))){source.sendFeedback(Component.literal("§cMap not found. Use /amap edit <map> first."));return 0;}
+  Minecraft client=Minecraft.getInstance();
+  if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook directly at the task block to remove it."));return 0;}
+  BlockPos b=hit.getBlockPos();Point p=new Point(b.getX(),b.getY(),b.getZ());int index=tasks.indexOf(p);
+  if(index<0){source.sendFeedback(Component.literal("§eThat block is not a registered task."));return 0;}
+  tasks.remove(index);if(index<taskRooms.size())taskRooms.remove(index);
+  try{mapName=name;activeMap=name;saveToDisk();source.sendFeedback(Component.literal("§aRemoved task at "+p.x()+", "+p.y()+", "+p.z()+"."));return 1;}
+  catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save task removal: "+ex.getMessage()));return 0;}
+ }
+ public static int clearTasks(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
+  if(name.isBlank()||(!name.equals(mapName)&&!load(name))){source.sendFeedback(Component.literal("§cMap not found."));return 0;}
+  int removed=tasks.size();tasks.clear();taskRooms.clear();mapName=name;activeMap=name;
+  try{saveToDisk();source.sendFeedback(Component.literal("§aCleared "+removed+" tasks from "+name+"."));return 1;}
+  catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save task removal: "+ex.getMessage()));return 0;}
+ }
  public static int toggleBeacons(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
   if(!name.isBlank()&&!name.equals(mapName)){if(!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}mapName=name;activeMap=name;}
@@ -180,7 +198,7 @@ public final class PartyMapEditor {
   int stride=Math.max(1,(edge.size()+47)/48);
   for(int i=0;i<edge.size();i+=stride){
    Point p=edge.get(i);
-   for(int y=minY;y<maxY;y+=8)
+   for(int y=minY;y<maxY;y+=2)
     client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,y+0.5,p.z()+0.5,0,0,0);
   }
  }
