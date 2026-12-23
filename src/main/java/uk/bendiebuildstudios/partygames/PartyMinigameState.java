@@ -47,6 +47,7 @@ public final class PartyMinigameState {
     private static boolean lightsSabotaged;
     private static int sabotageTicks;
     private static final Map<String,String> votes = new LinkedHashMap<>();
+    private static final Map<String,Boolean> originalInvisibility = new LinkedHashMap<>();
     private static final List<String> log = new ArrayList<>();
 
     private PartyMinigameState() {}
@@ -67,6 +68,7 @@ public final class PartyMinigameState {
 
     public static synchronized void start(Game selected, List<PartyGamesRelayClient.Player> party) {
         if (party == null) party = List.of();
+        restoreHiddenPlayers();
         game = selected; active = true; round++; timer = 20 * 180; winner = "";
         meetingActive = false; lightsSabotaged = false; sabotageTicks = 0; votes.clear();
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
@@ -76,7 +78,7 @@ public final class PartyMinigameState {
         // Include everyone on the Minecraft server tab list, even players who
         // are outside entity tracking range or have not joined the relay party.
         var connection = Minecraft.getInstance().getConnection();
-        if (connection != null) {
+        if (connection != null && (selected == Game.HOT_POTATO || selected == Game.HUNGER_GAMES)) {
             for (var info : connection.getOnlinePlayers()) {
                 String externalId = "server:" + info.getProfile().id();
                 boolean alreadyInParty = party.stream().anyMatch(p -> p.uuid().equals(info.getProfile().id().toString()));
@@ -131,6 +133,7 @@ public final class PartyMinigameState {
     }
 
     public static synchronized void tick() {
+        applyHideVisibility();
         if (!active) return;
         handleWorldInteractions();
         if (!PartyGamesRelayClient.isHost()) return;
@@ -309,6 +312,37 @@ public final class PartyMinigameState {
         previousHealth = health;
     }
 
+    private static void applyHideVisibility() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) return;
+        if (!active || game != Game.HIDE_AND_SEEK) { restoreHiddenPlayers(); return; }
+        for (PlayerState player : PLAYERS.values()) {
+            if (!"HIDER".equals(player.role)) continue;
+            var entity = client.level.players().stream()
+                .filter(p -> p.getName().getString().equals(player.name)).findFirst().orElse(null);
+            if (entity == null) continue;
+            if (!player.ready) {
+                originalInvisibility.putIfAbsent(player.name, entity.isInvisible());
+                entity.setInvisible(true);
+            } else {
+                Boolean original = originalInvisibility.remove(player.name);
+                if (original != null) entity.setInvisible(original);
+            }
+        }
+    }
+
+    private static void restoreHiddenPlayers() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level != null) {
+            for (var entry : originalInvisibility.entrySet()) {
+                var entity = client.level.players().stream()
+                    .filter(p -> p.getName().getString().equals(entry.getKey())).findFirst().orElse(null);
+                if (entity != null) entity.setInvisible(entry.getValue());
+            }
+        }
+        originalInvisibility.clear();
+    }
+
     private static void syncHungerGamesHealth() {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
@@ -386,7 +420,7 @@ public final class PartyMinigameState {
         for (PlayerState p : PLAYERS.values()) {
             JsonObject item = new JsonObject();
             item.addProperty("id",p.id); item.addProperty("name",p.name); item.addProperty("role",p.role);
-            item.addProperty("alive",p.alive); item.addProperty("tasksDone",p.tasksDone);
+            item.addProperty("alive",p.alive); item.addProperty("ready",p.ready); item.addProperty("tasksDone",p.tasksDone);
             item.addProperty("health",p.health); item.addProperty("item",p.item); item.addProperty("eliminations",p.eliminations);
             item.addProperty("choice",p.choice); item.addProperty("score",p.score);
             people.add(item);
@@ -418,6 +452,7 @@ public final class PartyMinigameState {
                 JsonObject item=value.getAsJsonObject();
                 PlayerState p=new PlayerState(item.get("id").getAsString(),item.get("name").getAsString());
                 p.role=item.get("role").getAsString(); p.alive=item.get("alive").getAsBoolean();
+                p.ready=!item.has("ready") || item.get("ready").getAsBoolean();
                 p.tasksDone=item.get("tasksDone").getAsInt(); p.health=item.get("health").getAsInt();
                 p.item=item.get("item").getAsString(); p.eliminations=item.get("eliminations").getAsInt();
                 p.choice=item.has("choice")?item.get("choice").getAsString():"";
