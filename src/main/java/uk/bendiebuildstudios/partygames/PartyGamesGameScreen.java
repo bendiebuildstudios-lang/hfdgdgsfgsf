@@ -25,7 +25,7 @@ import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.monster.EnderMan;
-import net.minecraft.world.entity.monster.Slime;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.network.chat.Component;
 
 public final class PartyGamesGameScreen extends Screen {
@@ -419,6 +419,12 @@ public final class PartyGamesGameScreen extends Screen {
         entity.setYHeadRot(headYaw);
     }
 
+    @SuppressWarnings("unchecked")
+    private static <T extends LivingEntity> EntityType<T> petEntityType(String id) {
+        return (EntityType<T>) BuiltInRegistries.ENTITY_TYPE
+            .get(Identifier.fromNamespaceAndPath("minecraft", id)).orElseThrow().value();
+    }
+
     private void drawPetPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         var level = Minecraft.getInstance().level;
         String pet = CosmeticProfile.equipped();
@@ -427,13 +433,12 @@ public final class PartyGamesGameScreen extends Screen {
         // Use the real vanilla entity and renderer for every animal/creature pet.
         // This preserves each mob's actual model, texture, proportions and animation.
         LivingEntity companion = switch (pet) {
-            case "wolf" -> new Wolf(EntityType.WOLF, level);
-            case "toy_duck" -> new Chicken(EntityType.CHICKEN, level);
-            case "mini_bee" -> new Bee(EntityType.BEE, level);
-            case "slime" -> new Slime(EntityType.SLIME, level);
-            case "villager" -> new Villager(EntityType.VILLAGER, level);
-            case "enderman" -> new EnderMan(EntityType.ENDERMAN, level);
-            case "ender_dragon" -> new EnderDragon(EntityType.ENDER_DRAGON, level);
+            case "wolf" -> new Wolf(petEntityType("wolf"), level);
+            case "toy_duck" -> new Chicken(petEntityType("chicken"), level);
+            case "mini_bee" -> new Bee(petEntityType("bee"), level);
+            case "villager" -> new Villager(petEntityType("villager"), level);
+            case "enderman" -> new EnderMan(petEntityType("enderman"), level);
+            case "ender_dragon" -> new EnderDragon(petEntityType("ender_dragon"), level);
             default -> null;
         };
 
@@ -448,7 +453,6 @@ public final class PartyGamesGameScreen extends Screen {
                 wolf.setTame(true, true);
                 wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0);
             }
-            if (companion instanceof Slime slime) slime.setSize(1, true);
             animateCompanion(companion, 1.0F);
             int scale = pet.equals("ender_dragon") ? 12 : pet.equals("enderman") ? 39 : pet.equals("mini_bee") ? 48 : 55;
             InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, left + 4, top + 22,
