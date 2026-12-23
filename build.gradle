@@ -182,11 +182,11 @@ tasks.register("prepareBingoAudio") {
 
         def announcements = [
             bbq: [
-                "good-luck":"BBQ - Theme Food.ogg", "here-we-go":"BBQ - Here we go.ogg",
+                "good-luck":"BBQ - Theme Food.ogg", "here-we-go":"BBQ -Here we go.ogg",
                 "first-a-line":"BBQ - a line.ogg", "then-a-pattern":"BBQ - Then a pattern.ogg",
-                "full-house":"BBQ - FULL HOUSE.ogg", "we-have-a-bingo":"BBQ - we have a bingo.ogg",
+                "full-house":"BBQ -FULL HOUSE.ogg", "we-have-a-bingo":"BBQ -we have a bingo.ogg",
                 "anyone-else-have-a-bingo":"BBQ - Anyone else have a bingo.ogg",
-                "eyes-down":"BBQ - Eyes down.ogg", "you-have-a-bingo":"BBQ - What are you waiting for you have a bingo.ogg",
+                "eyes-down":"BBQ -Eyes down.ogg", "you-have-a-bingo":"BBQ - What are you waiting for you have a bingo.ogg",
                 "bingo-called":"BBQ - Bingo called.ogg", "next-game-soon":"BBQ - Starting soon hang tight.ogg",
                 "what-are-you-waiting-for":"BBQ - What are you waiting for you have a bingo.ogg", "hang-tight":"BBQ - Starting soon hang tight.ogg"
             ],
@@ -209,7 +209,7 @@ tasks.register("prepareBingoAudio") {
                 "what-are-you-waiting-for":"Marvel- What are you waiting for.ogg", "hang-tight":"Marvel- Hang tight.ogg"
             ],
             fortnite: [
-                "good-luck":"Jonesy Theme.ogg", "here-we-go":"Jonesy Here we go.ogg",
+                "good-luck":"Jonesy Theme.ogg", "here-we-go":"Jonesy intro.ogg",
                 "first-a-line":"Jonesy First a line.ogg", "then-a-pattern":"Jonesy Pattern.ogg",
                 "full-house":"Jonesy Fullhouse.ogg", "we-have-a-bingo":"Jonesy Bingo Called.ogg",
                 "anyone-else-have-a-bingo":"Jonesy Anyone else have a bingo.ogg",
