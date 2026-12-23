@@ -422,19 +422,19 @@ public final class PartyGamesMenuScreen extends Screen {
         label(graphics,"YOUR NIGHT. YOUR NUMBERS.",20,this.height-42,0xFFB6C8F5);
 
         // Navigation rail highlight
-        int navTop = Math.max(74, this.height / 2 - 118);
+        // Keep the selection marker locked to the actual navigation button bounds.
+        // These offsets mirror addNavButton(...) in init().
+        int navY = Math.max(42, this.height / 2 - 158);
         int activeY = switch (page) {
-            case HOME -> navTop;
-            case MODES -> navTop + 42;
-            case PARTY -> navTop + 84;
-            case SHOP -> navTop + 126;
-            case TUTORIAL -> navTop + 168;
-            case CODE -> navTop + 168;
-            case INVENTORY -> navTop + 210;
-            case COMING_SOON -> navTop + 252;
-            case REDEEM -> navTop + 294;
+            case HOME, MODES, TUTORIAL -> navY;
+            case PARTY -> navY + 84;
+            case SHOP -> navY + 126;
+            case CODE -> navY + 168;
+            case INVENTORY -> navY + 210;
+            case COMING_SOON -> navY + 252;
+            case REDEEM -> navY + 294;
         };
-        graphics.fill(10, activeY - 3, 14, activeY + 32, 0xFFFFD84D);
+        graphics.fill(16, activeY, 20, activeY + 30, 0xFFFFD84D);
 
         String pageLabel = page == Page.COMING_SOON ? "MINIGAMES" : page.name().replace('_', ' ');
         label(graphics, "BINGO CLUB  /  " + pageLabel, x + 12, 18, 0xFFB8C8FF);
