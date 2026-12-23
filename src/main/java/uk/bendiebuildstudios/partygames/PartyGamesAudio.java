@@ -46,6 +46,7 @@ public final class PartyGamesAudio {
             case 3 -> "full-house";
             default -> null;
         };
+        if (step == 2 && PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) clip = "two-lines";
         if (clip != null) playAnnouncement(clip);
     }
 
@@ -65,7 +66,8 @@ public final class PartyGamesAudio {
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, group + clip);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         currentCaption = PartyGamesCallouts.announcement(PartyGamesGameState.imageTheme, clip);
-        currentAnnouncement = SimpleSoundInstance.forUI(sound, volume);
+        float announcementPitch = PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90 ? 1.06F : 1.0F;
+        currentAnnouncement = SimpleSoundInstance.forUI(sound, volume, announcementPitch);
         Minecraft.getInstance().getSoundManager().play(currentAnnouncement);
     }
 
@@ -222,7 +224,8 @@ public final class PartyGamesAudio {
         currentCaption = mode == PartyGamesGameState.Mode.IMAGE_5X5
             ? PartyGamesCallouts.imageNumber(PartyGamesGameState.imageTheme, number)
             : "Number " + number;
-        currentNumberCall = SimpleSoundInstance.forUI(sound, volume);
+        float numberPitch = mode == PartyGamesGameState.Mode.BRITISH_90 ? 1.08F : 1.0F;
+        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, numberPitch);
         Minecraft.getInstance().getSoundManager().play(currentNumberCall);
     }
 }
