@@ -23,6 +23,13 @@ public final class CosmeticProfile {
                 DATA.setProperty("bingold", "300");
                 save();
             }
+            // Every player starts with one free companion so the pet feature
+            // is visible immediately without needing to buy a cosmetic.
+            if (!DATA.containsKey("equipped")) {
+                DATA.setProperty("owned.wolf", "true");
+                DATA.setProperty("equipped", "wolf");
+                save();
+            }
         } catch (IOException ignored) {
             DATA.setProperty("bingold", "300");
         }
