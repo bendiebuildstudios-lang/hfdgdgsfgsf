@@ -377,7 +377,7 @@ public final class PartyMinigameState {
             var target = client.level.players().stream()
                 .filter(p -> p.getName().getString().equals(hider.name)).findFirst().orElse(null);
             if (target != null && seekerEntity.distanceToSqr(target) <= 9.0) {
-                hider.alive = false;
+                hider.alive = false; hider.ready = true;
                 note(seeker.name + " tagged " + hider.name + "!");
             }
         }
