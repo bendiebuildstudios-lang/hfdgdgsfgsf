@@ -221,9 +221,9 @@ public final class PartyGamesGameState {
             if (!CosmeticProfile.equipped().isBlank()) PartyGamesAudio.playPetInteract();
         } else if (ticket >= 0 && ticket < ticketCount()
             && cards[ticket][row][col] > 0
-            && !called.contains(cards[ticket][row][col])
-            && !CosmeticProfile.equipped().isBlank()) {
-            PartyGamesAudio.playPetAngry();
+            && !called.contains(cards[ticket][row][col])) {
+            PartyGamesAudio.playInvalidBingo();
+            if (!CosmeticProfile.equipped().isBlank()) PartyGamesAudio.playPetAngry();
         }
     }
 
