@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 public final class PartyGamesHud implements HudElement {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
+        PartyPlunderHud.render(graphics);
         if (!PartyGamesGameState.active) return;
         Minecraft client = Minecraft.getInstance();
         int width = graphics.guiWidth();
