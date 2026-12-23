@@ -209,6 +209,16 @@ public final class PartyGamesWorldRenderer {
         poseStack.mulPose(Axis.XP.rotationDegrees(PartyBingoNpc.headPitch()));
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(cloth),
             (pose, out) -> box(out, pose, -0.22f, 0.0f, -0.18f, 0.22f, 0.44f, 0.18f));
+        Identifier eyeWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/black_wool.png");
+        Identifier mouthWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/red_wool.png");
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(eyeWool),
+            (pose, out) -> {
+                box(out, pose, -0.145f, 0.245f, 0.181f, -0.065f, 0.325f, 0.205f);
+                box(out, pose, 0.065f, 0.245f, 0.181f, 0.145f, 0.325f, 0.205f);
+            });
+        float mouthOpen = PartyBingoNpc.isSpeaking() && (System.currentTimeMillis() / 120L % 2L == 0L) ? 0.105f : 0.045f;
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(mouthWool),
+            (pose, out) -> box(out, pose, -0.085f, 0.07f, 0.182f, 0.085f, 0.07f + mouthOpen, 0.207f));
         poseStack.popPose();
         poseStack.pushPose();
         poseStack.translate(-0.28, 1.34, 0.0);
@@ -274,8 +284,7 @@ public final class PartyGamesWorldRenderer {
     private static void drawAmongUsPlayers(LevelRenderContext context, PoseStack poseStack,
                                            Minecraft client) {
         for (PartyMinigameState.PlayerState player : PartyMinigameState.players()) {
-            if ((!player.id.equals(PartyMinigameState.localPlayerId()) || PartyMinigameState.soloTest())
-                && (player.alive || player.deadBody)) {
+            if (player.alive || player.deadBody) {
                 var entity = client.level.players().stream()
                     .filter(p -> p.getName().getString().equals(player.name)).findFirst().orElse(null);
                 if (entity == null && !player.deadBody) continue;
@@ -300,6 +309,21 @@ public final class PartyGamesWorldRenderer {
                 Identifier visorTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/light_blue_stained_glass.png");
                 context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(visorTexture),
                     (pose, out) -> box(out, pose, -0.23f, 0.78f, 0.235f, 0.23f, 1.08f, 0.285f));
+                Identifier whiteWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
+                Identifier blackWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/black_wool.png");
+                Identifier redWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/red_wool.png");
+                context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(whiteWool),
+                    (pose, out) -> {
+                        box(out, pose, -0.19f, 1.16f, 0.245f, -0.07f, 1.27f, 0.30f);
+                        box(out, pose, 0.07f, 1.16f, 0.245f, 0.19f, 1.27f, 0.30f);
+                    });
+                context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(blackWool),
+                    (pose, out) -> {
+                        box(out, pose, -0.145f, 1.18f, 0.301f, -0.09f, 1.245f, 0.315f);
+                        box(out, pose, 0.09f, 1.18f, 0.301f, 0.145f, 1.245f, 0.315f);
+                    });
+                context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(redWool),
+                    (pose, out) -> box(out, pose, -0.105f, 0.99f, 0.247f, 0.105f, 1.045f, 0.305f));
                 poseStack.popPose();
             }
         }
