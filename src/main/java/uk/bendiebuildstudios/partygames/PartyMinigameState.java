@@ -283,6 +283,13 @@ public final class PartyMinigameState {
             if (!mapTasks.isEmpty()) {
                 if (index < 0 || index >= mapTasks.size() || !p.completedTasks.add(index)) return;
                 if (!data.has("playerX") || !data.has("playerY") || !data.has("playerZ")) { p.completedTasks.remove(index); return; }
+                if(!mapArea.isEmpty()){
+                    int playerBlockX=(int)Math.floor(data.get("playerX").getAsDouble());
+                    int playerBlockZ=(int)Math.floor(data.get("playerZ").getAsDouble());
+                    boolean inside=false;
+                    for(PartyMapEditor.Point floor:mapArea)if(floor.x()==playerBlockX&&floor.z()==playerBlockZ){inside=true;break;}
+                    if(!inside){p.completedTasks.remove(index);return;}
+                }
                 PartyMapEditor.Point task=mapTasks.get(index);
                 double dx=data.get("playerX").getAsDouble()-(task.x()+0.5);
                 double dy=data.get("playerY").getAsDouble()-(task.y()+0.5);
