@@ -1,0 +1,156 @@
+package uk.bendiebuildstudios.partygames;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
+
+/** Draws continuous map geometry and solid Among Us wool avatars in the world render pass. */
+public final class PartyGamesWorldRenderer {
+    private static final String[] WOOL = {"red", "blue", "green", "yellow", "purple", "cyan", "orange", "pink"};
+    private static final int FULL_BRIGHT = 15728880;
+
+    private PartyGamesWorldRenderer() {}
+
+    public static void register() {
+        LevelRenderEvents.AFTER_SOLID_FEATURES.register(PartyGamesWorldRenderer::render);
+    }
+
+    private static void render(LevelRenderContext context) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) return;
+
+        boolean playingMap = PartyMinigameState.active()
+            && (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US
+                || PartyMinigameState.game() == PartyMinigameState.Game.HIDE_AND_SEEK);
+        boolean amongUs = PartyMinigameState.active()
+            && PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US;
+        List<PartyMapEditor.Point> area = playingMap
+            ? PartyMinigameState.mapArea() : PartyMapEditor.activeArea();
+        if ((!playingMap && !PartyMapEditor.beacons()) || (area.isEmpty() && !amongUs)) return;
+
+        Vec3 camera = context.gameRenderer().mainCamera().position();
+        PoseStack poseStack = context.poseStack();
+        poseStack.pushPose();
+        poseStack.translate(-camera.x, -camera.y, -camera.z);
+        if (!area.isEmpty()) drawBoundary(context, poseStack, area, client.level.getMaxY());
+        if (amongUs) drawAmongUsPlayers(context, poseStack, client);
+        poseStack.popPose();
+    }
+
+    private static void drawBoundary(LevelRenderContext context, PoseStack poseStack,
+                                     List<PartyMapEditor.Point> area, int maxY) {
+        Set<Long> columns = new HashSet<>();
+        for (PartyMapEditor.Point p : area) columns.add(column(p.x(), p.z()));
+        int floorY = area.stream().mapToInt(PartyMapEditor.Point::y).min().orElse(0) + 1;
+        int topY = Math.max(floorY + 1, maxY);
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
+            for (PartyMapEditor.Point p : area) {
+                int x = p.x(), z = p.z();
+                if (!columns.contains(column(x, z - 1)))
+                    edge(out, pose, x, z, x + 1, z, floorY, topY);
+                if (!columns.contains(column(x, z + 1)))
+                    edge(out, pose, x + 1, z + 1, x, z + 1, floorY, topY);
+                if (!columns.contains(column(x - 1, z)))
+                    edge(out, pose, x, z + 1, x, z, floorY, topY);
+                if (!columns.contains(column(x + 1, z)))
+                    edge(out, pose, x + 1, z, x + 1, z + 1, floorY, topY);
+            }
+        });
+    }
+
+    private static long column(int x, int z) {
+        return ((long) x << 32) ^ (z & 0xffffffffL);
+    }
+
+    private static void edge(VertexConsumer out, PoseStack.Pose pose,
+                             double x1, double z1, double x2, double z2,
+                             double bottom, double top) {
+        line(out, pose, x1, bottom, z1, x1, top, z1);
+        line(out, pose, x2, bottom, z2, x2, top, z2);
+        line(out, pose, x1, bottom, z1, x2, bottom, z2);
+        line(out, pose, x1, top, z1, x2, top, z2);
+    }
+
+    private static void line(VertexConsumer out, PoseStack.Pose pose,
+                             double x1, double y1, double z1,
+                             double x2, double y2, double z2) {
+        out.addVertex(pose, (float) x1, (float) y1, (float) z1)
+            .setColor(20, 255, 55, 255).setLineWidth(3.0f);
+        out.addVertex(pose, (float) x2, (float) y2, (float) z2)
+            .setColor(20, 255, 55, 255).setLineWidth(3.0f);
+    }
+
+    private static void drawAmongUsPlayers(LevelRenderContext context, PoseStack poseStack,
+                                           Minecraft client) {
+        Vec3 camera = context.gameRenderer().mainCamera().position();
+        for (PartyMinigameState.PlayerState player : PartyMinigameState.players()) {
+            if ((!player.id.equals(PartyMinigameState.localPlayerId()) || PartyMinigameState.soloTest())
+                && (player.alive || player.deadBody)) {
+                var entity = client.level.players().stream()
+                    .filter(p -> p.getName().getString().equals(player.name)).findFirst().orElse(null);
+                if (entity == null && !player.deadBody) continue;
+                double x = player.deadBody ? player.deadX : entity.getX();
+                double y = player.deadBody ? player.deadY : entity.getY();
+                double z = player.deadBody ? player.deadZ : entity.getZ();
+                float yaw = entity == null ? 0.0f : entity.getYRot();
+                String wool = WOOL[Math.floorMod(player.id.hashCode(), WOOL.length)];
+
+                poseStack.pushPose();
+                poseStack.translate(x, y, z);
+                poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
+                Identifier bodyTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/" + wool + "_wool.png");
+                context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(bodyTexture),
+                    (pose, out) -> {
+                        box(out, pose, -0.34f, 0.18f, -0.24f, 0.34f, 1.12f, 0.24f);
+                        box(out, pose, -0.28f, 1.02f, -0.22f, 0.28f, 1.38f, 0.22f);
+                        box(out, pose, -0.49f, 0.48f, -0.15f, -0.30f, 0.98f, 0.15f);
+                        box(out, pose, -0.29f, 0.00f, -0.20f, -0.04f, 0.28f, 0.20f);
+                        box(out, pose, 0.04f, 0.00f, -0.20f, 0.29f, 0.28f, 0.20f);
+                    });
+                Identifier visorTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/light_blue_stained_glass.png");
+                context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(visorTexture),
+                    (pose, out) -> box(out, pose, -0.23f, 0.78f, 0.235f, 0.23f, 1.08f, 0.285f));
+                poseStack.popPose();
+            }
+        }
+    }
+
+    private static void box(VertexConsumer out, PoseStack.Pose pose,
+                            float minX, float minY, float minZ,
+                            float maxX, float maxY, float maxZ) {
+        face(out, pose, minX,minY,maxZ, maxX,minY,maxZ, maxX,maxY,maxZ, minX,maxY,maxZ, 0,0,1);
+        face(out, pose, maxX,minY,minZ, minX,minY,minZ, minX,maxY,minZ, maxX,maxY,minZ, 0,0,-1);
+        face(out, pose, minX,minY,minZ, minX,minY,maxZ, minX,maxY,maxZ, minX,maxY,minZ, -1,0,0);
+        face(out, pose, maxX,minY,maxZ, maxX,minY,minZ, maxX,maxY,minZ, maxX,maxY,maxZ, 1,0,0);
+        face(out, pose, minX,maxY,maxZ, maxX,maxY,maxZ, maxX,maxY,minZ, minX,maxY,minZ, 0,1,0);
+        face(out, pose, minX,minY,minZ, maxX,minY,minZ, maxX,minY,maxZ, minX,minY,maxZ, 0,-1,0);
+    }
+
+    private static void face(VertexConsumer out, PoseStack.Pose pose,
+                             float x1,float y1,float z1, float x2,float y2,float z2,
+                             float x3,float y3,float z3, float x4,float y4,float z4,
+                             float nx,float ny,float nz) {
+        vertex(out, pose, x1,y1,z1, 0,1,nx,ny,nz);
+        vertex(out, pose, x2,y2,z2, 1,1,nx,ny,nz);
+        vertex(out, pose, x3,y3,z3, 1,0,nx,ny,nz);
+        vertex(out, pose, x4,y4,z4, 0,0,nx,ny,nz);
+    }
+
+    private static void vertex(VertexConsumer out, PoseStack.Pose pose,
+                               float x,float y,float z, float u,float v,
+                               float nx,float ny,float nz) {
+        out.addVertex(pose, x, y, z).setColor(-1).setUv(u, v)
+            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT)
+            .setNormal(pose, nx, ny, nz);
+    }
+}

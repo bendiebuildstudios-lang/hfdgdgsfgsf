@@ -37,7 +37,6 @@ public final class PartyMapEditor {
  private static final java.util.Map<String,Point> rooms=new java.util.LinkedHashMap<>();
  private static final List<String> taskRooms=new ArrayList<>();
  private static boolean recording,beacons;
- private static int outlineTicks;
  private PartyMapEditor(){}
  private static Path directory(){return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/maps");}
  private static String safeName(String name){return name==null?"map":name.trim().replaceAll("[^A-Za-z0-9_-]","_");}
@@ -76,7 +75,7 @@ public final class PartyMapEditor {
  }
  public static int use(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(!load(name)){source.sendFeedback(Component.literal("§cMap not found. Create it first with /amap create "+name+"."));return 0;}
-  activeMap=safeName(name);mapName=activeMap;recording=false;beacons=true;outlineTicks=0;
+  activeMap=safeName(name);mapName=activeMap;recording=false;beacons=true;
   source.sendFeedback(Component.literal("§aActive minigame map: "+activeMap+" • shared layout for Among Us and Hide and Seek."));
   return 1;
  }
@@ -101,28 +100,6 @@ public final class PartyMapEditor {
   if(recording){
    BlockPos p=client.player.blockPosition();Point point=new Point(p.getX(),p.getY()-1,p.getZ());
    if(!point.equals(lastPoint)){lastPoint=point;if(mode==Mode.PAINT){if(area.size()<12000)area.add(point);}else area.remove(point);}
-  }
-  if(beacons){
-   if(++outlineTicks>=4){outlineTicks=0;drawVerticalBoundary(client);}
-   List<Point> floor=new ArrayList<>(area);
-   for(int i=0;i<Math.min(4,floor.size());i++){
-    Point p=floor.get(client.level.getRandom().nextInt(floor.size()));
-    client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,p.y()+0.12,p.z()+0.5,0,0.015,0);
-   }
-   for(Point p:rooms.values())client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,p.y()+1.05,p.z()+0.5,0,0.02,0);
-   for(Point p:tasks){
-    double y=p.y()+0.12;
-    for(int i=0;i<4;i++){
-     double x=p.x()+(i==0||i==3?0.08:0.92),z=p.z()+(i<2?0.08:0.92);
-     client.level.addParticle(ParticleTypes.END_ROD,x,y,z,0,0.015,0);
-    }
-   }
-   if(meetingButton!=null){
-    BlockParticleOption red=new BlockParticleOption(ParticleTypes.BLOCK,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft","red_concrete")).defaultBlockState());
-    for(int dx=0;dx<3;dx++)for(int dy=0;dy<3;dy++)for(int dz=0;dz<3;dz++)
-        client.level.addParticle(red,meetingButton.x()+0.18+dx*0.32,
-            meetingButton.y()+0.18+dy*0.32,meetingButton.z()+0.18+dz*0.32,0,0,0);
-   }
   }
  }
  public static int setTask(String requested,String room,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -207,28 +184,13 @@ public final class PartyMapEditor {
   source.sendFeedback(Component.literal(beacons?"§aLayout holograms enabled. Green = playable floor; white = task blocks.":"§eLayout holograms hidden."));
   return 1;
  }
- private static void drawVerticalBoundary(Minecraft client){
-  if(client.level==null||area.isEmpty())return;
-  int minY=client.level.getMinY(),maxY=client.level.getMaxY();
-  List<Point> edge=new ArrayList<>();
-  for(Point p:area){
-   if(!area.contains(new Point(p.x()+1,p.y(),p.z()))||!area.contains(new Point(p.x()-1,p.y(),p.z()))
-      ||!area.contains(new Point(p.x(),p.y(),p.z()+1))||!area.contains(new Point(p.x(),p.y(),p.z()-1)))edge.add(p);
-  }
-  int stride=Math.max(1,(edge.size()+63)/64);
-  for(int i=0;i<edge.size();i+=stride){
-   Point p=edge.get(i);
-   for(int y=minY;y<maxY;y+=2)
-    client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,y+0.5,p.z()+0.5,0,0,0);
-  }
- }
  public static int fill(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   source.sendFeedback(Component.literal("§cBlock filling is disabled: this editor is visual-only and does not modify the server world."));
   return 0;
  }
  public static int outline(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(area.isEmpty()){source.sendFeedback(Component.literal("§cLoad or record a map first."));return 0;}
-  beacons=!beacons;outlineTicks=0;
+  beacons=!beacons;
   source.sendFeedback(Component.literal(beacons?"§aGreen map boundaries enabled from bedrock to build height.":"§eMap boundaries hidden."));
   return 1;
  }

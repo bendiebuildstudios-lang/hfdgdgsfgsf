@@ -73,7 +73,6 @@ public final class PartyMinigameState {
     private static int taskWorldCooldown;
     private static final Map<String,Integer> outOfBoundsTicks = new LinkedHashMap<>();
     private static int taskTrailCooldown;
-    private static int sharedBoundaryTicks;
 
     private PartyMinigameState() {}
 
@@ -134,7 +133,7 @@ public final class PartyMinigameState {
         restoreHiddenPlayers();
         game = selected; active = true; round++; timer = 20 * 180; winner = "";
         meetingActive = false;meetingFlashTicks=0;lightsSabotaged = false; sabotageTicks = 0; votes.clear();
-        worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;sharedBoundaryTicks=0;
+        worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
         log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear(); mapArea.clear(); mapLightsSwitch=null;
@@ -221,23 +220,6 @@ public final class PartyMinigameState {
         if(meetingFlashTicks>0)meetingFlashTicks--;
         if (!active) return;
         handleWorldInteractions();
-        if ((game == Game.AMONG_US || game == Game.HIDE_AND_SEEK) && Minecraft.getInstance().level != null) {
-            Minecraft client=Minecraft.getInstance();
-            for(int i=0;i<Math.min(3,mapArea.size());i++){
-                PartyMapEditor.Point floor=mapArea.get(client.level.getRandom().nextInt(mapArea.size()));
-                client.level.addParticle(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
-                    floor.x()+0.5,floor.y()+0.08,floor.z()+0.5,0,0.01,0);
-            }
-            if(game==Game.AMONG_US)for(int i=0;i<mapTasks.size();i++){
-                PartyMapEditor.Point p=mapTasks.get(i);double y=p.y()+0.12;
-                if(taskCompleted(localPlayerId(),i))client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,y+0.35,p.z()+0.5,0,0.01,0);
-                else for(int corner=0;corner<4;corner++){
-                    double x=p.x()+(corner==0||corner==3?0.08:0.92),z=p.z()+(corner<2?0.08:0.92);
-                    client.level.addParticle(ParticleTypes.END_ROD,x,y,z,0,0.015,0);
-                }
-            }
-        }
-        if((game==Game.AMONG_US||game==Game.HIDE_AND_SEEK)&&!mapArea.isEmpty()&&++sharedBoundaryTicks>=8){sharedBoundaryTicks=0;drawSharedBoundary(Minecraft.getInstance());}
         if(game==Game.AMONG_US)drawTaskTrail();
         if (!PartyGamesRelayClient.isHost()&&!soloTest) return;
         enforceMapBoundary();
@@ -493,21 +475,6 @@ public final class PartyMinigameState {
         previousHealth = health;
     }
 
-    private static void drawSharedBoundary(Minecraft client) {
-        if(client.level==null||mapArea.isEmpty())return;
-        Set<Long> columns=new LinkedHashSet<>();
-        for(PartyMapEditor.Point q:mapArea)columns.add((((long)q.x())<<32)^(q.z()&0xffffffffL));
-        int minY=client.level.getMinY(),maxY=client.level.getMaxY();
-        for(PartyMapEditor.Point q:mapArea){
-            long east=(((long)(q.x()+1))<<32)^(q.z()&0xffffffffL);
-            long west=(((long)(q.x()-1))<<32)^(q.z()&0xffffffffL);
-            long south=(((long)q.x())<<32)^((q.z()+1)&0xffffffffL);
-            long north=(((long)q.x())<<32)^((q.z()-1)&0xffffffffL);
-            if(columns.contains(east)&&columns.contains(west)&&columns.contains(south)&&columns.contains(north))continue;
-            for(int y=minY;y<maxY;y+=2)client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,q.x()+0.5,y+0.5,q.z()+0.5,0,0,0);
-        }
-    }
-
     private static void removeDisconnectedPlayers() {
         var connection=Minecraft.getInstance().getConnection();if(connection==null)return;
         Set<String> online=new LinkedHashSet<>();
@@ -568,30 +535,10 @@ public final class PartyMinigameState {
             if (game == Game.HIDE_AND_SEEK && "HIDER".equals(player.role) && !player.ready) {
                 originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
             } else if (game == Game.AMONG_US && (!player.id.equals(localPlayerId()) || soloTest) && (player.alive || player.deadBody)) {
-                originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true); emitHologram(entity, player);
+                originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
             } else {
                 Boolean original = originalInvisibility.remove(player.name); if (original != null) entity.setInvisible(original);
             }
-        }
-    }
-
-    private static void emitHologram(net.minecraft.world.entity.player.Player entity, PlayerState player) {
-        String[] palette={"red_wool","blue_wool","green_wool","yellow_wool","purple_wool","cyan_wool"};
-        var chosen=BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft",palette[Math.floorMod(player.id.hashCode(),palette.length)]));
-        BlockParticleOption particle=new BlockParticleOption(ParticleTypes.BLOCK,chosen.defaultBlockState());
-        double x=player.deadBody?player.deadX:entity.getX();
-        double y=player.deadBody?player.deadY:entity.getY();
-        double z=player.deadBody?player.deadZ:entity.getZ();
-        if(player.deadBody){
-            for(int i=0;i<5;i++)entity.level().addParticle(particle,x-0.36+i*0.18,y+0.18,z,0,0,0);
-            entity.level().addParticle(particle,x+0.48,y+0.2,z,0,0,0);
-        }else{
-            BlockParticleOption white=new BlockParticleOption(ParticleTypes.BLOCK,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft","white_concrete")).defaultBlockState());
-            for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){
-                entity.level().addParticle(particle,x+dx*0.12,y+1.72,z+dz*0.12,0,0,0);
-                entity.level().addParticle(white,x+dx*0.13,y+1.12,z+dz*0.12,0,0,0);}
-            for(int dy=0;dy<2;dy++)for(int dx=-1;dx<=1;dx++)entity.level().addParticle(white,x+dx*0.12,y+0.48+dy*0.22,z,0,0,0);
-            entity.level().addParticle(particle,x,y+1.88,z+0.08,0,0,0);
         }
     }
 

@@ -43,7 +43,11 @@ java {
 // textures in the mod JAR so the client download stays reasonably small.
 def bingoImageSourceDir = file("image-source")
 def bingoGeneratedResources = layout.buildDirectory.dir("generated/bingo-resources")
-sourceSets.main.resources.srcDir(bingoGeneratedResources)
+sourceSets.main.resources.setSrcDirs([bingoGeneratedResources, "src/main/resources"])
+
+tasks.named("processResources").configure {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
 
 tasks.register("prepareBingoImages") {
     inputs.dir(bingoImageSourceDir)

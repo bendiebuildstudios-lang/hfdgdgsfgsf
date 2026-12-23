@@ -89,6 +89,7 @@ public final class PartyGamesClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        PartyGamesWorldRenderer.register();
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             String text = message.getString();
             handleDailyQuestMessage(text);
