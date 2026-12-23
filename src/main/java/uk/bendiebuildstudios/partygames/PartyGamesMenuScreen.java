@@ -392,8 +392,6 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.fill(0, 0, this.width, this.height, 0xFF171B3B);
         graphics.fill(0, 0, NAV_WIDTH, this.height, 0xFF292B5B);
         graphics.fill(NAV_WIDTH - 2, 0, NAV_WIDTH, this.height, 0xFFFFD84D);
-        label(graphics, "BINGO CLUB", 25, 29, 0xFFFFFFFF);
-        label(graphics, "PARTY GAMES", 25, 43, 0xFFB9C9FF);
         graphics.fill(8,8,42,42,0xFFFFD84D);
         drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
         graphics.centeredText(this.font,Component.literal(secretHeadClicks+"/10"),25,45,0xFFFFE45C);
