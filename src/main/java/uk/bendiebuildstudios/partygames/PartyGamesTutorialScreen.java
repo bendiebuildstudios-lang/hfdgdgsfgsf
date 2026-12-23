@@ -14,7 +14,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private final boolean remotePreview;
     private final boolean[][] pattern = new boolean[5][5];
     private int step;
-    private int stepTicksRemaining = step == finalStep() ? 120 : 60;
+    private int stepTicksRemaining = 100;
 
     public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
         this(mode, theme, false);
@@ -44,7 +44,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private void advance() {
         if (step >= finalStep()) return;
         step++;
-        stepTicksRemaining = 60;
+        stepTicksRemaining = theme == PartyGamesImageTheme.Theme.MARVEL && step == 4 ? 140 : 100;
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
             else if (step == 2) PartyGamesAudio.playAnnouncement("two-lines");
@@ -52,10 +52,7 @@ public final class PartyGamesTutorialScreen extends Screen {
             else if (step == finalStep()) PartyGamesAudio.playAnnouncement("eyes-down");
         } else {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
-            else if (step == 2 || step == 3) PartyGamesAudio.playTutorialDing();
-            else if (step == 4) PartyGamesAudio.playAnnouncement("then-a-pattern");
             else if (step == 5) PartyGamesAudio.playAnnouncement("full-house");
-            else if (step == finalStep()) PartyGamesAudio.playAnnouncement("eyes-down");
         }
         clearWidgets();
         init();
@@ -83,6 +80,7 @@ public final class PartyGamesTutorialScreen extends Screen {
             PartyGamesGameState.startImageBingo(theme);
         else
             PartyGamesGameState.start(mode);
+        PartyGamesAudio.playAnnouncement("eyes-down");
         Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
     }
 
@@ -156,19 +154,19 @@ public final class PartyGamesTutorialScreen extends Screen {
         if (step == 0) return false;
         if (step == finalStep()) return true;
         if(mode==PartyGamesGameState.Mode.ARCADE_4X4 && step>=1 && step<=3){
-            int cycle=(int)((System.currentTimeMillis()/650L)%4L);
+            int cycle=Math.min(3,Math.max(0,(100-stepTicksRemaining)/20));
             if(step==1)return row==cycle;
             if(step==2)return col==cycle;
-            return (cycle%2==0)?row==col:row==grid-1-col;
+            return stepTicksRemaining > 50 ? row==col : row==grid-1-col;
         }
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) return row == 0;
             if (step == 2) return row <= 1;
             return true;
         }
-        if (step == 1) return row == (int)((System.currentTimeMillis()/650L)%grid);
-        if (step == 2) return col == (int)((System.currentTimeMillis()/650L)%grid);
-        if (step == 3) return ((System.currentTimeMillis()/900L)%2L==0L)?row==col:row==grid-1-col;
+        if (step == 1) return row == Math.min(grid-1,Math.max(0,(100-stepTicksRemaining)/20));
+        if (step == 2) return col == Math.min(grid-1,Math.max(0,(100-stepTicksRemaining)/20));
+        if (step == 3) return stepTicksRemaining > 50 ? row==col : row==grid-1-col;
         if (step == 4) return pattern[row][col];
         return true;
     }
