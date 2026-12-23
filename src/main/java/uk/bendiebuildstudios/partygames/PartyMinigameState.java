@@ -187,7 +187,7 @@ public final class PartyMinigameState {
             mapLightsSwitch=PartyMapEditor.activeLightsSwitch();
         }
         for (PartyGamesRelayClient.Player p : party) {
-            if (selected != Game.HOT_POTATO || p.id().equals(localPlayerId()) || (solo && p.id().equals("practice-bot")))
+            if (selected != Game.HOT_POTATO || !solo || p.id().equals(localPlayerId()) || p.id().equals("practice-bot"))
                 PLAYERS.put(p.id(), new PlayerState(p.id(), p.name()));
         }
         // Include everyone on the Minecraft server tab list, even players who
