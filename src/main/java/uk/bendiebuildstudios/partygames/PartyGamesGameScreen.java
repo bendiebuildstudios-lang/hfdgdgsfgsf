@@ -269,12 +269,33 @@ public final class PartyGamesGameScreen extends Screen {
         drawAnnouncer(graphics);
         String spokenCaption=PartyGamesAudio.currentCaption();
         if(!spokenCaption.isBlank()){
-            int captionWidth=Math.min(560,this.width-150);
-            while(this.font.width(spokenCaption)>captionWidth&&spokenCaption.length()>8)
-                spokenCaption=spokenCaption.substring(0,spokenCaption.length()-4)+"...";
-            int captionY=this.height-92;
-            graphics.fill(centre-captionWidth/2-8,captionY-4,centre+captionWidth/2+8,captionY+16,0xCC101827);
-            graphics.centeredText(this.font,Component.literal(spokenCaption),centre,captionY,0xFFFFFFFF);
+            int captionWidth=Math.min(680,this.width-180);
+            java.util.List<String> lines=new java.util.ArrayList<>();
+            StringBuilder line=new StringBuilder();
+            for(String word:spokenCaption.split("\\s+")){
+                String candidate=line.isEmpty()?word:line+" "+word;
+                if(this.font.width(candidate)>captionWidth&&!line.isEmpty()){
+                    lines.add(line.toString());
+                    line.setLength(0);
+                    line.append(word);
+                }else{
+                    if(!line.isEmpty())line.append(' ');
+                    line.append(word);
+                }
+            }
+            if(!line.isEmpty())lines.add(line.toString());
+            if(lines.size()>6){
+                lines=new java.util.ArrayList<>(lines.subList(0,6));
+                String last=lines.get(5);
+                while(this.font.width(last+"...")>captionWidth&&last.length()>8)last=last.substring(0,last.length()-1);
+                lines.set(5,last+"...");
+            }
+            int lineHeight=11;
+            int captionY=this.height-94-(lines.size()-1)*lineHeight;
+            graphics.fill(centre-captionWidth/2-8,captionY-5,centre+captionWidth/2+8,
+                captionY+lines.size()*lineHeight+3,0xCC101827);
+            for(int i=0;i<lines.size();i++)
+                graphics.centeredText(this.font,Component.literal(lines.get(i)),centre,captionY+i*lineHeight,0xFFFFFFFF);
         }
         // Large, high-contrast yellow claim button at the bottom-right.
         graphics.fill(this.width - 176, this.height - 58, this.width - 16, this.height - 14, 0xFFFFE45C);

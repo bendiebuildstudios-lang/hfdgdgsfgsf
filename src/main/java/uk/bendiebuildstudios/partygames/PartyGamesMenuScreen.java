@@ -399,12 +399,12 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.fill(NAV_WIDTH - 2, 0, NAV_WIDTH, this.height, 0xFFFFD84D);
         label(graphics, "BINGO CLUB", 25, 29, 0xFFFFFFFF);
         label(graphics, "PARTY GAMES", 25, 43, 0xFFB9C9FF);
-        graphics.fill(this.width - 42, 8, this.width - 8, 42, 0xFFFFD84D);
+        graphics.fill(this.width - 76, 8, this.width - 42, 42, 0xFFFFD84D);
         drawPlayerHead(graphics, new PartyGamesRelayClient.Player("local",
             Minecraft.getInstance().getUser().getName(), true,
-            Minecraft.getInstance().getUser().getProfileId().toString()), this.width - 37, 13);
+            Minecraft.getInstance().getUser().getProfileId().toString()), this.width - 71, 13);
         graphics.centeredText(this.font, Component.literal(secretHeadClicks + "/10"),
-            this.width - 25, 45, 0xFFFFE45C);
+            this.width - 59, 45, 0xFFFFE45C);
         label(graphics, "YOUR NIGHT. YOUR NUMBERS.", 20, this.height - 42, 0xFFB6C8F5);
 
         // Navigation rail highlight
@@ -421,7 +421,7 @@ public final class PartyGamesMenuScreen extends Screen {
         String pageLabel = page == Page.COMING_SOON ? "MINIGAMES" : page.name().replace('_', ' ');
         label(graphics, "BINGO CLUB  /  " + pageLabel, x + 12, 18, 0xFFB8C8FF);
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
-            this.width - 100, 18, 0xFFFFE45C);
+            this.width - 125, 18, 0xFFFFE45C);
         switch (page) {
             case MODES -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
@@ -490,7 +490,8 @@ public final class PartyGamesMenuScreen extends Screen {
                 int count = 0;
                 for (String id : new String[]{"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","crown","slime","paw_trail",
                     "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
-                    "stamp_green","stamp_red","stamp_blue","stamp_pink","stamp_gold","card_midnight","card_ocean","card_rose","card_gold"}) {
+                    "stamp_green","stamp_red","stamp_blue","stamp_pink","stamp_gold","card_midnight","card_ocean","card_rose","card_gold",
+                    "sound_wolf"}) {
                     if (CosmeticProfile.isOwned(id)) count++;
                 }
                 if (count == 0) label(graphics, "Your inventory is empty. Visit the Bingold Shop to unlock items.", x + 24, 152, 0xFFF1F3FF);
@@ -527,7 +528,7 @@ public final class PartyGamesMenuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0 && event.x() >= this.width - 42 && event.x() <= this.width - 8
+        if (event.button() == 0 && event.x() >= this.width - 76 && event.x() <= this.width - 42
             && event.y() >= 8 && event.y() <= 42) {
             secretHeadClicks++;
             if (secretHeadClicks >= 10) {

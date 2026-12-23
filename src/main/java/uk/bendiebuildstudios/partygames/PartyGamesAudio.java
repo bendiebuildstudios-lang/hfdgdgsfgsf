@@ -185,7 +185,11 @@ public final class PartyGamesAudio {
             }
             case ARCADE_4X4 -> number <= 80 ? "bingo/arcade/" + number : null;
         };
-        if (path == null) return;
+        if (path == null) {
+            if (mode == PartyGamesGameState.Mode.IMAGE_5X5)
+                currentCaption = PartyGamesCallouts.imageNumber(PartyGamesGameState.imageTheme, number);
+            return;
+        }
 
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, path);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);

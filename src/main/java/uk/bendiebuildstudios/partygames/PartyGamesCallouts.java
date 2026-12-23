@@ -73,7 +73,12 @@ public final class PartyGamesCallouts {
             case "first-a-line" -> "First line! Every great story has to start somewhere.";
             case "then-a-pattern" -> "Pattern time! It's like finding the hidden Mickey...";
             case "full-house" -> "Full House! That's every square. A happily ever after!";
+            case "we-have-a-bingo" -> "Bingo! Someone just earned their happily ever after!";
+            case "bingo-called" -> "A magical Bingo has been called!";
+            case "eyes-down" -> "Eyes down! Keep your eyes on the enchanted cards.";
+            case "here-we-go" -> "Here we go! Let the magic begin!";
             case "anyone-else-have-a-bingo" -> "Any other heroes, princesses, or talking animals with a Bingo?";
+            case "what-are-you-waiting-for" -> "What are you waiting for? Your fairy godmother isn't going to press the button for you!";
             default -> "";
         };
         if(theme==PartyGamesImageTheme.Theme.FOOD)return switch(clip){
@@ -82,7 +87,12 @@ public final class PartyGamesCallouts {
             case "first-a-line" -> "First a line!";
             case "then-a-pattern" -> "Then a pattern!";
             case "full-house" -> "Then a full house!";
+            case "we-have-a-bingo" -> "We have a Bingo folks!";
+            case "bingo-called" -> "YEEEHAWW Bingo called!";
+            case "eyes-down" -> "Eyes down, FORKS UP!";
+            case "here-we-go" -> "Here we go!";
             case "anyone-else-have-a-bingo" -> "Anyone else have a bingo?";
+            case "what-are-you-waiting-for" -> "What are you waiting for? You have a bingo!";
             default -> "";
         };
         return "";

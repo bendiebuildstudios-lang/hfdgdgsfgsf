@@ -96,8 +96,9 @@ public final class PartyMapEditor {
    }
    if(meetingButton!=null){
     BlockParticleOption red=new BlockParticleOption(ParticleTypes.BLOCK,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft","red_concrete")).defaultBlockState());
-    for(int i=0;i<8;i++)client.level.addParticle(red,meetingButton.x()+0.12+(i%2)*0.76,
-        meetingButton.y()+0.12+((i/2)%2)*0.76,meetingButton.z()+0.12+(i/4)*0.76,0,0,0);
+    for(int dx=0;dx<3;dx++)for(int dy=0;dy<3;dy++)for(int dz=0;dz<3;dz++)
+        client.level.addParticle(red,meetingButton.x()+0.18+dx*0.32,
+            meetingButton.y()+0.18+dy*0.32,meetingButton.z()+0.18+dz*0.32,0,0,0);
    }
   }
  }
