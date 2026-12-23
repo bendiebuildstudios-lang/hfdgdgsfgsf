@@ -188,10 +188,18 @@ public final class PartyMinigameState {
     public static synchronized void startSolo(Game selected) {
         Minecraft client=Minecraft.getInstance();if(client.player==null)return;
         String uuid=client.player.getUUID().toString();soloPlayerId="solo:"+uuid;
-        List<PartyGamesRelayClient.Player> practice = selected == Game.HOT_POTATO && !POTATO_SELECTION.isEmpty()
-            ? List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid))
-            : List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid),
-                new PartyGamesRelayClient.Player("practice-bot","Practice Bot",false,""));
+        List<PartyGamesRelayClient.Player> practice;
+        if(selected==Game.HOT_POTATO&&!POTATO_SELECTION.isEmpty()) {
+            practice=List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid));
+        } else if(selected==Game.AMONG_US) {
+            practice=List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid),
+                new PartyGamesRelayClient.Player("practice-bot-1","Bot 1",false,""),
+                new PartyGamesRelayClient.Player("practice-bot-2","Bot 2",false,""),
+                new PartyGamesRelayClient.Player("practice-bot-3","Bot 3",false,""));
+        } else {
+            practice=List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid),
+                new PartyGamesRelayClient.Player("practice-bot-1","Bot 1",false,""));
+        }
         startRound(selected,practice,true);
     }
     private static synchronized void startRound(Game selected,List<PartyGamesRelayClient.Player> party,boolean solo) {
@@ -252,16 +260,22 @@ public final class PartyMinigameState {
                 if(soloTest){
                     // Solo map testing must let the human complete real tasks.
                     PlayerState local=PLAYERS.get(soloPlayerId);if(local!=null)local.role=soloPreferredRole;
-                    for(PlayerState other:PLAYERS.values())if(!other.id.equals(soloPlayerId))other.role=soloPreferredRole.equals("IMPOSTOR")?"CREWMATE":"IMPOSTOR";
+                    boolean assignedPracticeImpostor=false;
+                    for(PlayerState other:PLAYERS.values())if(!other.id.equals(soloPlayerId)){
+                        if(soloPreferredRole.equals("IMPOSTOR"))other.role="CREWMATE";
+                        else if(!assignedPracticeImpostor){other.role="IMPOSTOR";assignedPracticeImpostor=true;}
+                        else other.role="CREWMATE";
+                    }
                 }else{
                     shuffled.get(0).role = "IMPOSTOR";
                     for (int i=1;i<shuffled.size();i++) shuffled.get(i).role = "CREWMATE";
                 }
-                int colourCursor=0;
                 List<Integer> colourOrder=new ArrayList<>();for(int i=0;i<16;i++)colourOrder.add(i);
                 Collections.shuffle(colourOrder,RANDOM);
-                for(PlayerState member:PLAYERS.values())member.woolColour=colourOrder.get(colourCursor++%colourOrder.size());
-                if(soloTest){PlayerState local=PLAYERS.get(soloPlayerId);if(local!=null)local.woolColour=soloPreferredColour;}
+                if(soloTest){PlayerState local=PLAYERS.get(soloPlayerId);if(local!=null){local.woolColour=soloPreferredColour;colourOrder.remove(Integer.valueOf(soloPreferredColour));}}
+                int colourCursor=0;
+                for(PlayerState member:PLAYERS.values())if(!soloTest||!member.id.equals(soloPlayerId))
+                    member.woolColour=colourOrder.get(colourCursor++%colourOrder.size());
                 tasksRequired = mapTasks.isEmpty() ? 3 : mapTasks.size();
                 note(mapTasks.isEmpty() ? "Among Us started. Use the task button to complete practice tasks." :
                     "Among Us started with " + mapTasks.size() + " real-world tasks on " + PartyMapEditor.activeMap() + ".");
@@ -767,7 +781,7 @@ public final class PartyMinigameState {
 
     private static void requestTeleportPlayers() {
         for(PlayerState participant:PLAYERS.values()){
-            if(participant.id.equals(localPlayerId())||participant.id.equals("practice-bot"))continue;
+            if(participant.id.equals(localPlayerId())||participant.id.startsWith("practice-bot"))continue;
             sendServerCommand("tpahere "+participant.name);
         }
     }
