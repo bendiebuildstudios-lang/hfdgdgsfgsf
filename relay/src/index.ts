@@ -12,11 +12,69 @@ function validCode(code: string): boolean {
   return /^[A-HJ-NP-Z2-9]{6}$/.test(code);
 }
 
+const REDEEM_REWARDS: Record<string, number> = {
+  "30106": 50,
+  "32353": 50,
+  "31756": 50,
+  "99435": 50,
+  "25294": 50,
+  "21653": 50,
+  "92288": 50,
+  "79535": 50,
+  "59810": 50,
+  "62665": 50,
+  "14068": 75,
+  "39731": 75,
+  "28406": 75,
+  "25789": 75,
+  "64856": 75,
+  "81655": 75,
+  "93610": 75,
+  "15105": 75,
+  "96028": 100,
+  "96203": 100,
+  "82158": 100,
+  "56165": 100,
+  "93376": 100,
+  "50271": 100,
+  "96578": 100,
+  "70393": 100,
+  "75892": 100,
+  "30835": 100,
+  "42166": 150,
+  "82765": 150,
+  "69656": 150,
+  "93319": 150,
+  "50906": 150,
+  "28609": 150,
+  "91436": 150,
+  "16795": 150,
+  "44638": 200,
+  "73925": 200,
+  "61184": 200,
+  "86607": 200,
+  "53746": 200,
+  "38969": 200,
+  "75716": 250,
+  "69795": 250,
+  "55686": 250,
+  "66669": 250,
+  "69112": 350,
+  "68375": 350,
+  "29498": 500,
+  "92225": 500,
+};
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, service: "minecraft-party-games-relay", protocol: 1 });
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/redeem") {
+      const id = env.BINGO_LOBBIES.idFromName("GLOBAL_REDEEM_CODES");
+      return env.BINGO_LOBBIES.get(id).fetch("https://lobby.internal/redeem", request);
     }
 
     if (request.method === "POST" && url.pathname === "/api/lobbies") {
@@ -57,6 +115,22 @@ export class BingoLobby {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === "/redeem" && request.method === "POST") {
+      let payload: { code?: unknown; uuid?: unknown };
+      try { payload = await request.json() as { code?: unknown; uuid?: unknown }; }
+      catch { return json({ error: "Invalid request" }, 400); }
+      const code = typeof payload.code === "string" ? payload.code.trim() : "";
+      const uuid = typeof payload.uuid === "string" ? payload.uuid.toLowerCase() : "";
+      const amount = REDEEM_REWARDS[code];
+      if (!amount || !/^[0-9a-f-]{36}$/.test(uuid)) return json({ error: "Invalid code" }, 400);
+      const storageKey = "redeemed:" + code;
+      const redeemed = await this.state.storage.get<string[]>(storageKey) ?? [];
+      if (redeemed.includes(uuid)) return json({ error: "Already redeemed" }, 409);
+      redeemed.push(uuid);
+      await this.state.storage.put(storageKey, redeemed);
+      return json({ ok: true, amount });
+    }
+
     if (url.pathname === "/create" && request.method === "POST") {
       const exists = await this.state.storage.get<boolean>("created");
       if (exists) return new Response("exists", { status: 409 });
