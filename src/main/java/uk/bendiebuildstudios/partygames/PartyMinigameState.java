@@ -130,6 +130,7 @@ public final class PartyMinigameState {
         handleWorldInteractions();
         if (!PartyGamesRelayClient.isHost()) return;
         if (game == Game.HIDE_AND_SEEK) tagNearbyPlayers();
+        if (game == Game.HUNGER_GAMES) syncHungerGamesHealth();
         if (timer > 0) timer--;
         if (game == Game.HOT_POTATO && potatoTicks > 0) {
             potatoTicks--;
@@ -290,6 +291,22 @@ public final class PartyMinigameState {
             }
         }
         previousHealth = health;
+    }
+
+    private static void syncHungerGamesHealth() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) return;
+        for (PlayerState player : PLAYERS.values()) {
+            var entity = client.level.players().stream()
+                .filter(p -> p.getName().getString().equals(player.name)).findFirst().orElse(null);
+            if (entity == null) continue;
+            player.health = Math.max(0, (int)Math.ceil(entity.getHealth()));
+            if (player.alive && player.health <= 0) {
+                player.alive = false;
+                note(player.name + " was eliminated in the arena!");
+            }
+        }
+        checkWin();
     }
 
     private static void tagNearbyPlayers() {
