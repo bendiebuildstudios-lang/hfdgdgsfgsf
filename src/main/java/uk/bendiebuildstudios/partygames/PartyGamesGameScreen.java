@@ -335,9 +335,12 @@ public final class PartyGamesGameScreen extends Screen {
         // Use the real vanilla mob artwork rather than the old hand-drawn
         // placeholder creatures. These textures are supplied by Minecraft.
         Identifier mobImage = switch (pet) {
-            case "mini_bee" -> Identifier.fromNamespaceAndPath("minecraft", "textures/entity/bee/bee.png");
+            case "mini_bee" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/bee_spawn_egg.png");
             case "ender_dragon" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/dragon_head.png");
-            case "toy_duck" -> Identifier.fromNamespaceAndPath("minecraft", "textures/entity/chicken.png");
+            case "toy_duck" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/chicken_spawn_egg.png");
+            case "villager" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/villager_spawn_egg.png");
+            case "enderman" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/enderman_spawn_egg.png");
+            case "slime" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/slime_spawn_egg.png");
             default -> null;
         };
         if (mobImage != null) {
