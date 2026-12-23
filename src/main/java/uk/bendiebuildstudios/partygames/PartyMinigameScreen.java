@@ -52,8 +52,9 @@ public final class PartyMinigameScreen extends Screen {
                             add("REPAIR LIGHTS", cx + 110, y, () -> action("repair", null));
                     }
                     if (PartyMinigameState.meetingActive()) {
+                        addWide("SKIP VOTE", cx + 5, y + 28, 100, () -> action("vote", "SKIP"));
                         if (PartyGamesRelayClient.isHost()||PartyMinigameState.soloTest())
-                            add("END VOTING", cx + 5, y + 28, () -> action("endmeeting", null));
+                            addWide("END VOTING", cx + 5, y + 50, 100, () -> action("endmeeting", null));
                     } else {
                         add("CALL MEETING", cx + 5, y, () -> action("report", null));
                     }
