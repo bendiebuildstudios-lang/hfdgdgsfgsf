@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 public final class PartyGamesClient implements ClientModInitializer {
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 10;
+    public static final int VARIANT = 11;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -78,7 +78,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         int balance = CosmeticProfile.addBingold(amount);
         var client = Minecraft.getInstance();
         if (client.player != null) {
-            client.player.displayClientMessage(Component.literal(
+            client.player.sendSystemMessage(Component.literal(
                 "§6🪙 Daily quest complete! You earned " + amount + " Bingold. New balance: " + balance + "."), false);
         }
         PartyGamesAudio.playDailyReward();
@@ -93,7 +93,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("bingo").executes(context -> {
                 var client = net.minecraft.client.Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));
-                context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 9"));
+                context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 11"));
                 return 1;
             }));
             dispatcher.register(ClientCommands.literal("bingocreate").executes(context -> {
