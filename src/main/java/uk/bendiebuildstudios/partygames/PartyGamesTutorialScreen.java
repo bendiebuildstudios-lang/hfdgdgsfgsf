@@ -249,8 +249,9 @@ public final class PartyGamesTutorialScreen extends Screen {
                             graphics.centeredText(font, Component.literal("FREE"), x + cell / 2 - 1,
                                 y + cell / 2 - 4, 0xFFFFFFFF);
                         } else {
+                            // GuiGraphicsExtractor expects destination end coordinates and normalized UV bounds.
                             graphics.blit(theme.textureFor(row * 5 + col + 1), x + 4, y + 4,
-                                cell - 10, cell - 10, 0.0F, 0.0F, 1.0F, 1.0F);
+                                x + cell - 6, y + cell - 6, 0.0F, 1.0F, 0.0F, 1.0F);
                         }
                     } else {
                         graphics.centeredText(font, Component.literal(number), x + cell / 2 - 1,
