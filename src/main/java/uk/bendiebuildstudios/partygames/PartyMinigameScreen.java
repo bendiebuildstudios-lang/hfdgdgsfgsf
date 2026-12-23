@@ -3,6 +3,7 @@ package uk.bendiebuildstudios.partygames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.gui.screens.Screen;
@@ -50,6 +51,15 @@ public final class PartyMinigameScreen extends Screen {
                     add("HIDE / UNHIDE", cx - 90, y, () -> action("hide", null));
                 }
                 case HOT_POTATO -> {
+                    if (PartyGamesRelayClient.playerId().equals(PartyMinigameState.potatoHolder())) {
+                        EditBox targetName = new EditBox(font, cx - 160, y - 30, 200, 22, Component.literal("Server player name"));
+                        targetName.setMaxLength(16);
+                        addRenderableWidget(targetName);
+                        add("GIVE POTATO", cx + 45, y - 30, () -> {
+                            String targetId = PartyMinigameState.playerIdForName(targetName.getValue());
+                            if (!targetId.isBlank()) action("pass", targetId);
+                        });
+                    }
                 }
                 case ROCK_PAPER_SCISSORS -> {
                     add("ROCK", cx - 150, y, () -> choose("ROCK"));
