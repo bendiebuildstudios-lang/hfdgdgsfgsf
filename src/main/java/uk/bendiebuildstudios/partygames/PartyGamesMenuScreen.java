@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class PartyGamesMenuScreen extends Screen {
-    private enum Page { MODES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON }
+    private enum Page { MODES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON, SECRET_GAMES }
     private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS }
     private enum InventoryCategory { PETS, PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS }
     private ShopCategory shopCategory = ShopCategory.PETS;
@@ -64,7 +64,6 @@ public final class PartyGamesMenuScreen extends Screen {
         addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 42, navW);
         addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 84, navW);
         addNavButton("MINIGAMES", Page.COMING_SOON, navX, navY + 126, navW);
-        addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 168, navW);
         addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 210, navW);
 
         int x = contentLeft();
@@ -75,18 +74,7 @@ public final class PartyGamesMenuScreen extends Screen {
         int half = (w - gap) / 2;
 
         switch (page) {
-            case MODES -> {
-                int cardY = top + 72;
-                addPrimaryButton("BRITISH BINGO  •  90 BALL", b -> start(PartyGamesGameState.Mode.BRITISH_90),
-                    x + 12, cardY, half, 34);
-                addSecondaryButton("AMERICAN BINGO  •  75 BALL", b -> start(PartyGamesGameState.Mode.AMERICAN_75),
-                    x + half + gap, cardY, half, 34);
-                addSecondaryButton("IMAGE BINGO  •  5 × 5", b ->
-                    Minecraft.getInstance().gui.setScreen(new PartyGamesThemeScreen()),
-                    x + 12, cardY + 52, half, 34);
-                addSecondaryButton("ARCADE BINGO  •  4 × 4", b -> start(PartyGamesGameState.Mode.ARCADE_4X4),
-                    x + half + gap, cardY + 52, half, 34);
-            }
+            case MODES -> { /* Landing page: no mode buttons. */ }
             case TUTORIAL -> {
                 addPrimaryButton("START BINGO TUTORIAL", b ->
                     Minecraft.getInstance().gui.setScreen(new PartyGamesTutorialScreen(
@@ -184,13 +172,10 @@ public final class PartyGamesMenuScreen extends Screen {
                     count++;
                 }
             }
-            case COMING_SOON -> {
-                addPrimaryButton("OPEN PLAYABLE MINIGAMES", b ->
-                    Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen()),
-                    x + 12, top + 62, w - 24, 38);
-                addSecondaryButton("MINIGAME LOBBY / RULES", b ->
-                    Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen()),
-                    x + 12, top + 108, w - 24, 32);
+            case COMING_SOON -> { /* Coming-soon page has no buttons. */ }
+            case SECRET_GAMES -> {
+                addPrimaryButton("OPEN PLAYABLE MINIGAMES", b -> Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen()), x + 12, top + 82, w - 24, 40);
+                addSecondaryButton("BACK TO BINGO CLUB", b -> show(Page.MODES), x + 12, top + 132, w - 24, 32);
             }
             case PARTY -> {
                 addPrimaryButton("CREATE PARTY", b -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()), x + 12, this.height - 76, 170, 34);
@@ -402,34 +387,29 @@ public final class PartyGamesMenuScreen extends Screen {
 
         // Navigation rail highlight
         int activeY = switch (page) {
-            case MODES, PARTY, CODE -> Math.max(74, this.height / 2 - 118);
+            case PARTY, CODE -> Math.max(74, this.height / 2 - 118);
+            case MODES, SECRET_GAMES -> -1;
             case SHOP -> Math.max(74, this.height / 2 - 118) + 42;
             case INVENTORY -> Math.max(74, this.height / 2 - 118) + 84;
             case COMING_SOON -> Math.max(74, this.height / 2 - 118) + 126;
+            case SECRET_GAMES -> -1;
             case TUTORIAL -> Math.max(74, this.height / 2 - 118) + 168;
             case REDEEM -> Math.max(74, this.height / 2 - 118) + 210;
         };
-        graphics.fill(10, activeY - 3, 14, activeY + 32, 0xFFFFD84D);
+        if (activeY >= 0) graphics.fill(10, activeY - 3, 14, activeY + 32, 0xFFFFD84D);
 
-        String pageLabel = page == Page.COMING_SOON ? "MINIGAMES" : page.name().replace('_', ' ');
+        String pageLabel = page == Page.COMING_SOON ? "MINIGAMES" : page == Page.SECRET_GAMES ? "BACKSTAGE" : page.name().replace('_', ' ');
         label(graphics, "BINGO CLUB  /  " + pageLabel, x + 12, 18, 0xFFB8C8FF);
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 18, 0xFFFFE45C);
         switch (page) {
             case MODES -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
-                label(graphics, "CHOOSE YOUR GAME", x + 24, 76, 0xFFFFFFFF);
-                label(graphics, "Four ways to play. One big BINGO.", x + 24, 96, 0xFFE0E7FF);
-                int rowY = 144;
-                int half = (w - 36) / 2;
-                panel(graphics, x + 12, rowY, half, 78, 0xFF4859A5);
-                panel(graphics, x + 24 + half, rowY, half, 78, 0xFF4859A5);
-                drawImage(graphics, FOOD_IMAGE, x + half - 8, rowY + 6, 64, 64);
-                drawImage(graphics, MARVEL_IMAGE, x + w - 88, rowY + 6, 64, 64);
-                centered(graphics, "BRITISH", x + 12 + half / 2, rowY + 27, 0xFFFFFFFF);
-                centered(graphics, "AMERICAN", x + 24 + half + half / 2, rowY + 27, 0xFFFFFFFF);
-                label(graphics, "IMAGE BINGO  •  FORTNITE / MARVEL / DISNEY / FOOD", x + 24, rowY + 100, 0xFFFFE45C);
-                label(graphics, "ARCADE BINGO  •  FAST 4 × 4 CARDS", x + 24, rowY + 118, 0xFFFFE45C);
+                drawImage(graphics, HERO_IMAGE, x + w / 2 - 112, 76, 224, 164);
+                centered(graphics, "WELCOME TO THE BINGO CLUB!", centre, 258, 0xFFFFE45C);
+                centered(graphics, "Pick a seat, bring your friends and get ready for a night of numbers.", centre, 282, 0xFFFFFFFF);
+                centered(graphics, "BRITISH 90  •  AMERICAN 75  •  IMAGE BINGO  •  ARCADE", centre, 314, 0xFFE0E7FF);
+                centered(graphics, "PARTIES, PRIZES AND BIG BINGO MOMENTS.", centre, 350, 0xFFFFE45C);
             }
             case SHOP -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
@@ -491,27 +471,16 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case COMING_SOON -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
-                label(graphics, "PARTY MINIGAMES", x + 24, 76, 0xFFFFE45C);
-                label(graphics, "Open the party lobby to launch Among Us, Hide and Seek, Hot Potato, Hunger Games or RPS.", x + 24, 96, 0xFFF1F3FF);
-                label(graphics, "ROCK PAPER SCISSORS  •  ONLINE CHALLENGES  •  BEST OF THREE", x + 24, 322, 0xFFFFE45C);
-                label(graphics, "Create or join a six-character party; the host starts each multiplayer round.", x + 24, 456, 0xFFFFE45C);
-                int cardW = (w - 56) / 3;
-                int cardY = 112;
-                panel(graphics, x + 16, cardY, cardW, 190, 0xFF5263A8);
-                label(graphics, "HUNGER GAMES", x + 26, cardY + 18, 0xFFFFE45C);
-                label(graphics, "Join an arena, fight other players", x + 26, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "with lightsaber duels and", x + 26, cardY + 78, 0xFFE0E7FF);
-                label(graphics, "survive until the end.", x + 26, cardY + 100, 0xFFE0E7FF);
-                panel(graphics, x + 28 + cardW, cardY, cardW, 190, 0xFF5263A8);
-                label(graphics, "AMONG US", x + 38 + cardW, cardY + 18, 0xFFFFE45C);
-                label(graphics, "Complete tasks at generated", x + 38 + cardW, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "locations, then teleport everyone", x + 38 + cardW, cardY + 78, 0xFFE0E7FF);
-                label(graphics, "together for meetings.", x + 38 + cardW, cardY + 100, 0xFFE0E7FF);
-                panel(graphics, x + 40 + cardW * 2, cardY, cardW, 190, 0xFF5263A8);
-                label(graphics, "HIDE N SEEK", x + 50 + cardW * 2, cardY + 18, 0xFFFFE45C);
-                label(graphics, "Seeker hunts players; punches", x + 50 + cardW * 2, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "eliminate them. Player heads", x + 50 + cardW * 2, cardY + 78, 0xFFE0E7FF);
-                label(graphics, "are marked out when found.", x + 50 + cardW * 2, cardY + 100, 0xFFE0E7FF);
+                centered(graphics, "MORE GAMES ARE ON THE WAY!", centre, 86, 0xFFFFE45C);
+                centered(graphics, "COMING SOON", centre, 122, 0xFFFFFFFF);
+                centered(graphics, "HUNGER GAMES   •   HIDE N SEEK   •   AMONG US", centre, 176, 0xFFE0E7FF);
+                centered(graphics, "CHESS   •   GO FISH   •   HOT POTATO", centre, 210, 0xFFE0E7FF);
+                centered(graphics, "AND MORE PARTY GAMES...", centre, 244, 0xFFFFE45C);
+            }
+            case SECRET_GAMES -> {
+                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
+                centered(graphics, "BINGO CLUB BACKSTAGE", centre, 86, 0xFFFFE45C);
+                centered(graphics, "Playable minigame testing area", centre, 112, 0xFFFFFFFF);
             }
         }
         // Render controls after page backgrounds so buttons remain visible and clickable.
@@ -525,7 +494,7 @@ public final class PartyGamesMenuScreen extends Screen {
             secretHeadClicks++;
             if (secretHeadClicks >= 10) {
                 secretHeadClicks = 0;
-                show(Page.MODES);
+                show(Page.SECRET_GAMES);
             }
             return true;
         }
