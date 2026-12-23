@@ -99,8 +99,9 @@ public final class PartyMinigameState {
     }
 
     public static synchronized void tick() {
-        if (!active || !PartyGamesRelayClient.isHost()) return;
+        if (!active) return;
         handleWorldInteractions();
+        if (!PartyGamesRelayClient.isHost()) return;
         if (game == Game.HIDE_AND_SEEK) tagNearbyPlayers();
         if (timer > 0) timer--;
         if (game == Game.HOT_POTATO && potatoTicks > 0) {
@@ -288,6 +289,7 @@ public final class PartyMinigameState {
         out.addProperty("active", active); out.addProperty("status", status);
         out.addProperty("timer", timer); out.addProperty("winner", winner);
         out.addProperty("potatoHolder", potatoHolder); out.addProperty("potatoTicks", potatoTicks);
+        out.addProperty("potatoPreviousHolder", potatoPreviousHolder);
         out.addProperty("meetingActive", meetingActive);
         JsonObject voteData = new JsonObject(); votes.forEach(voteData::addProperty); out.add("votes", voteData);
         JsonArray people = new JsonArray();
@@ -311,6 +313,7 @@ public final class PartyMinigameState {
             active = in.get("active").getAsBoolean(); status=in.get("status").getAsString();
             timer=in.get("timer").getAsInt(); winner=in.get("winner").getAsString();
             potatoHolder=in.get("potatoHolder").getAsString(); potatoTicks=in.get("potatoTicks").getAsInt();
+            potatoPreviousHolder=in.has("potatoPreviousHolder") ? in.get("potatoPreviousHolder").getAsString() : "";
             meetingActive=in.has("meetingActive") && in.get("meetingActive").getAsBoolean();
             votes.clear(); if(in.has("votes") && in.get("votes").isJsonObject())
                 in.getAsJsonObject("votes").entrySet().forEach(e -> votes.put(e.getKey(),e.getValue().getAsString()));
