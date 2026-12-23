@@ -34,7 +34,7 @@ public final class PartyMinigameHud implements HudElement {
             graphics.fill(graphics.guiWidth()/2-110,graphics.guiHeight()/2-24,graphics.guiWidth()/2+110,graphics.guiHeight()/2+18,0xEE9F1515);
             graphics.centeredText(client.font,Component.literal("MEETING CALLED"),graphics.guiWidth()/2,graphics.guiHeight()/2-10,0xFFFFFFFF);
         }
-        if (me == null || !"CREWMATE".equals(me.role)) return;
+        if (me == null || (!"CREWMATE".equals(me.role)&&!PartyMinigameState.soloTest())) return;
         int nearest = -1;
         double nearestDistance = Double.MAX_VALUE;
         PartyMapEditor.Point target = null;
