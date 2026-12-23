@@ -404,6 +404,8 @@ public final class PartyGamesMenuScreen extends Screen {
                 label(graphics, "are marked out when found.", x + 50 + cardW * 2, cardY + 100, 0xFFE0E7FF);
             }
         }
+        // Render controls after page backgrounds so buttons remain visible and clickable.
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
 
     @Override
