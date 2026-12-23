@@ -354,7 +354,7 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private void drawImage(GuiGraphicsExtractor graphics, Identifier image, int x, int y, int width, int height) {
-        graphics.blit(image, x, y, width, height, 0.0F, 0.0F, 1.0F, 1.0F);
+        graphics.blit(image, x, y, width, height, 0.0F, 0.0F, 256.0F, 256.0F);
     }
 
     private void panel(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
