@@ -31,8 +31,10 @@ public final class PartyGamesAudio {
     public static void tick() {
         if (pendingAmericanNumber == null) return;
         if (--pendingAmericanDelay <= 0) {
+            var soundManager = Minecraft.getInstance().getSoundManager();
+            if (currentNumberCall != null && soundManager.isActive(currentNumberCall)) return;
             currentNumberCall = SimpleSoundInstance.forUI(pendingAmericanNumber, volume);
-            Minecraft.getInstance().getSoundManager().play(currentNumberCall);
+            soundManager.play(currentNumberCall);
             pendingAmericanNumber = null;
         }
     }
@@ -195,7 +197,7 @@ public final class PartyGamesAudio {
                 // Food recordings are stored under the legacy "bbq" resource ID.
                 String audioTheme = themeId.equals("food") ? "bbq" : themeId;
                 yield (audioTheme.equals("bbq") || audioTheme.equals("disney")
-                    || audioTheme.equals("marvel") || audioTheme.equals("fortnite"))
+                    || audioTheme.equals("marvel") || (audioTheme.equals("fortnite") && number != 5))
                     ? "bingo/image/" + audioTheme + "/" + number : null;
             }
             case ARCADE_4X4 -> number <= 80 ? "bingo/arcade/" + number : null;
