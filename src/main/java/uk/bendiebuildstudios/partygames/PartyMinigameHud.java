@@ -9,8 +9,7 @@ import net.minecraft.network.chat.Component;
 public final class PartyMinigameHud implements HudElement {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
-        if (!PartyMinigameState.active() || PartyMinigameState.game() != PartyMinigameState.Game.AMONG_US)
-            return;
+        if (!PartyMinigameState.active()) return;
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
         java.util.List<PartyGamesRelayClient.Player> visibleMembers=new java.util.ArrayList<>();
@@ -20,6 +19,7 @@ public final class PartyMinigameHud implements HudElement {
             visibleMembers.add(new PartyGamesRelayClient.Player(member.id,member.name,relay!=null&&relay.host(),uuid));
         }
         PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
+        if(PartyMinigameState.game()!=PartyMinigameState.Game.AMONG_US)return;
         String localId=PartyMinigameState.localPlayerId();
         PartyMinigameState.PlayerState me = PartyMinigameState.player(localId);
         if(me!=null&&me.blindTicks>0){
