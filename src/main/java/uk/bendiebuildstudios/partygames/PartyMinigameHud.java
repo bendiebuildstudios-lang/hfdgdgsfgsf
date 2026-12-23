@@ -1,0 +1,53 @@
+package uk.bendiebuildstudios.partygames;
+
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+
+/** Direction guidance for the nearest unfinished Among Us task. */
+public final class PartyMinigameHud implements HudElement {
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
+        if (!PartyMinigameState.active() || PartyMinigameState.game() != PartyMinigameState.Game.AMONG_US)
+            return;
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) return;
+        PartyMinigameState.PlayerState me = PartyMinigameState.player(PartyGamesRelayClient.playerId());
+        if (me == null || !"CREWMATE".equals(me.role)) return;
+        int nearest = -1;
+        double nearestDistance = Double.MAX_VALUE;
+        PartyMapEditor.Point target = null;
+        for (int i = 0; i < PartyMinigameState.mapTasks().size(); i++) {
+            if (PartyMinigameState.taskCompleted(PartyGamesRelayClient.playerId(), i)) continue;
+            PartyMapEditor.Point point = PartyMinigameState.mapTasks().get(i);
+            double dx = point.x() + 0.5 - client.player.getX();
+            double dy = point.y() - client.player.getY();
+            double dz = point.z() + 0.5 - client.player.getZ();
+            double distance = dx * dx + dy * dy + dz * dz;
+            if (distance < nearestDistance) { nearestDistance = distance; nearest = i; target = point; }
+        }
+        if (target == null) {
+            if (PartyMinigameState.taskCount() > 0)
+                graphics.centeredText(client.font, Component.literal("✓ ALL MAP TASKS COMPLETE"), graphics.guiWidth() / 2,
+                    34, 0xFF75F0A0);
+            return;
+        }
+        double dx = target.x() + 0.5 - client.player.getX();
+        double dz = target.z() + 0.5 - client.player.getZ();
+        double bearing = Math.toDegrees(Math.atan2(-dx, dz));
+        double relative = bearing - client.player.getYRot();
+        while (relative <= -180) relative += 360;
+        while (relative > 180) relative -= 360;
+        String[] arrows = {"↑","↗","→","↘","↓","↙","←","↖"};
+        int sector = Math.floorMod((int)Math.round(relative / 45.0), 8);
+        int remaining = PartyMinigameState.taskCount() - me.tasksDone;
+        int distance = (int)Math.round(Math.sqrt(nearestDistance));
+        int centre = graphics.guiWidth() / 2;
+        graphics.fill(centre - 104, 8, centre + 104, 45, 0xAA07130D);
+        graphics.centeredText(client.font, Component.literal(arrows[sector] + "  TASK " + (nearest + 1)
+            + "  •  " + distance + "m  •  " + remaining + " LEFT"), centre, 14, 0xFFFFFFFF);
+        graphics.centeredText(client.font, Component.literal("Punch the glowing white task block to complete it"),
+            centre, 29, 0xFFB8F3CE);
+    }
+}
