@@ -36,6 +36,7 @@ public final class PartyGamesGameState {
     public static int special23Ticks = 0;
     public static int roundStage = 0;
     public static int transitionTicks = 0;
+    public static boolean roundClaimed = false;
     private static int relaySyncTicks = 0;
     private static String gameId = UUID.randomUUID().toString();
     public static boolean[][] winningPattern = new boolean[5][5];
@@ -61,6 +62,7 @@ public final class PartyGamesGameState {
         special23Ticks = 0;
         roundStage = 0;
         transitionTicks = 0;
+        roundClaimed = false;
         winningPattern = new boolean[5][5];
         for (int row = 0; row < 5; row++) for (int col = 0; col < 5; col++)
             winningPattern[row][col] = RANDOM.nextFloat() < 0.42F;
@@ -273,41 +275,59 @@ public final class PartyGamesGameState {
         };
     }
 
-    private static void advanceRoundAfterClaim() {
-        if (roundStage >= 2) {
-            won = true;
-            winTicks = 20 * 8;
-            CosmeticProfile.awardWinBingold();
-        } else {
-            roundStage++;
-            transitionTicks = 100;
-            PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
-        }
+    private static void beginClaimWindow() {
+        roundClaimed = true;
+        transitionTicks = 100;
+        PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+        PartyGamesRelayClient.publishState();
+    }
+
+    private static void finishRoundStage() {
+        roundStage++;
+        roundClaimed = false;
+        transitionTicks = 0;
+        String nextAnnouncement = mode == Mode.BRITISH_90
+            ? (roundStage == 1 ? "two-lines" : "full-house")
+            : (roundStage == 1 ? "then-a-pattern" : "full-house");
+        PartyGamesAudio.playAnnouncement(nextAnnouncement);
+        PartyGamesRelayClient.publishState();
+    }
+
+    private static void finishGame() {
+        won = true;
+        winTicks = 20 * 8;
+        roundClaimed = false;
+        transitionTicks = 0;
+        CosmeticProfile.awardWinBingold();
         PartyGamesRelayClient.publishState();
     }
 
     public static void acceptRemoteBingoClaim() {
-        if (!active || won || transitionTicks > 0) return;
+        if (!active || won) return;
         PartyGamesAudio.stopNumberCall();
         PartyGamesAudio.playBingo();
-        advanceRoundAfterClaim();
+        if (roundStage >= 2) finishGame();
+        else if (!roundClaimed) beginClaimWindow();
     }
 
     public static boolean claimBingo() {
-        if (!active || won || transitionTicks > 0) return false;
+        if (!active || won) return false;
         boolean valid = mode == Mode.BRITISH_90
             ? (roundStage == 0 ? hasWinningLine() : roundStage == 1 ? hasTwoLines() : hasFullHouse())
             : (roundStage == 0 ? hasWinningLine() : roundStage == 1 ? hasWinningPattern() : hasFullHouse());
         if (!valid) return false;
+
         PartyGamesAudio.stopNumberCall();
         PartyGamesAudio.playBingo();
         if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) {
-            if (roundStage < 2) PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+            if (roundStage < 2 && !roundClaimed) PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
             PartyGamesRelayClient.sendBingoClaim();
             return true;
         }
+
         PartyGamesRelayClient.sendBingoClaim();
-        advanceRoundAfterClaim();
+        if (roundStage >= 2) finishGame();
+        else if (!roundClaimed) beginClaimWindow();
         return true;
     }
 
@@ -319,6 +339,7 @@ public final class PartyGamesGameState {
         snapshot.addProperty("active", active);
         snapshot.addProperty("won", won);
         snapshot.addProperty("roundStage", roundStage);
+        snapshot.addProperty("roundClaimed", roundClaimed);
         snapshot.addProperty("transitionTicks", transitionTicks);
         snapshot.addProperty("special23Ticks", special23Ticks);
         snapshot.addProperty("countdownTicks", countdownTicks);
@@ -356,6 +377,7 @@ public final class PartyGamesGameState {
             active = snapshot.get("active").getAsBoolean();
             won = snapshot.get("won").getAsBoolean();
             roundStage = snapshot.get("roundStage").getAsInt();
+            roundClaimed = snapshot.has("roundClaimed") && snapshot.get("roundClaimed").getAsBoolean();
             transitionTicks = snapshot.get("transitionTicks").getAsInt();
             countdownTicks = snapshot.has("countdownTicks") ? snapshot.get("countdownTicks").getAsInt() : countdownTicks;
             if (!wasActive && active) {
@@ -368,7 +390,7 @@ public final class PartyGamesGameState {
             } else if (previousCountdownTicks > 0 && countdownTicks == 0) {
                 PartyGamesAudio.playGo();
             }
-            if (previousTransitionTicks > 0 && transitionTicks == 0 && previousStage == roundStage) {
+            if (previousStage != roundStage && transitionTicks == 0) {
                 String nextAnnouncement = mode == Mode.BRITISH_90
                     ? (roundStage == 1 ? "two-lines" : "full-house")
                     : (roundStage == 1 ? "then-a-pattern" : "full-house");
@@ -399,12 +421,9 @@ public final class PartyGamesGameState {
         if (special23Ticks > 0) special23Ticks--;
         if (transitionTicks > 0) {
             transitionTicks--;
-            if (transitionTicks == 0 && active && !won) {
-                String nextAnnouncement = mode == Mode.BRITISH_90
-                    ? (roundStage == 1 ? "two-lines" : "full-house")
-                    : (roundStage == 1 ? "then-a-pattern" : "full-house");
-                PartyGamesAudio.playAnnouncement(nextAnnouncement);
-                PartyGamesRelayClient.publishState();
+            if (transitionTicks == 0 && active && !won && roundClaimed
+                && (!PartyGamesRelayClient.isConnected() || PartyGamesRelayClient.isHost())) {
+                finishRoundStage();
             }
             return;
         }
