@@ -60,6 +60,22 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 7"));
                 return 1;
             }));
+            dispatcher.register(ClientCommands.literal("bingocreate").executes(context -> {
+                PartyGamesRelayClient.createLobby(net.minecraft.client.Minecraft.getInstance().getUser().getName());
+                context.getSource().sendFeedback(Component.literal("§eCreating Bingo party..."));
+                return 1;
+            }));
+            dispatcher.register(ClientCommands.literal("bingojoin")
+                .then(ClientCommands.argument("code", StringArgumentType.word()).executes(context -> {
+                    PartyGamesRelayClient.joinLobby(StringArgumentType.getString(context, "code"), net.minecraft.client.Minecraft.getInstance().getUser().getName());
+                    context.getSource().sendFeedback(Component.literal("§eJoining Bingo party..."));
+                    return 1;
+                })));
+            dispatcher.register(ClientCommands.literal("bingoleave").executes(context -> {
+                PartyGamesRelayClient.leave();
+                context.getSource().sendFeedback(Component.literal("§eLeft Bingo party."));
+                return 1;
+            }));
             dispatcher.register(ClientCommands.literal("bingodev")
                 .then(ClientCommands.argument("code", StringArgumentType.word()).executes(context -> {
                     boolean redeemed = CosmeticProfile.redeemDeveloperCode(StringArgumentType.getString(context, "code"));

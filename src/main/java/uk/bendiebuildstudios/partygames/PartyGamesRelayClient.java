@@ -1,0 +1,153 @@
+package uk.bendiebuildstudios.partygames;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.client.Minecraft;
+
+public final class PartyGamesRelayClient {
+    private static final String BASE_URL = "https://minecraft-party-games-relay.justthisproductions.workers.dev";
+    private static final HttpClient HTTP = HttpClient.newHttpClient();
+    private static volatile WebSocket socket;
+    private static volatile String lobbyCode = "";
+    private static volatile String status = "Not connected";
+    private static volatile String playerId = "";
+    private static volatile boolean host;
+    private static volatile List<Player> players = List.of();
+
+    public record Player(String id, String name, boolean host) {}
+    private PartyGamesRelayClient() {}
+
+    public static void createLobby(String name) {
+        status = "Creating party...";
+        HttpRequest request = HttpRequest.newBuilder(URI.create(BASE_URL + "/api/lobbies"))
+            .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.noBody()).build();
+        HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
+            if (error != null) { status = "Could not create party"; return; }
+            try {
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    status = "Party creation failed (" + response.statusCode() + ")";
+                    return;
+                }
+                joinLobby(JsonParser.parseString(response.body()).getAsJsonObject().get("code").getAsString(), name);
+            } catch (RuntimeException ex) { status = "Invalid relay response"; }
+        });
+    }
+
+    public static void joinLobby(String code, String name) {
+        String clean = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
+        if (!clean.matches("[A-HJ-NP-Z2-9]{6}")) { status = "Enter a valid six-character invite code"; return; }
+        leaveSocketOnly();
+        lobbyCode = clean;
+        status = "Connecting...";
+        URI uri = URI.create(BASE_URL.replace("https://", "wss://") + "/api/lobbies/" + clean + "/ws");
+        HTTP.newWebSocketBuilder().buildAsync(uri, new WebSocket.Listener() {
+            @Override public void onOpen(WebSocket ws) {
+                socket = ws;
+                JsonObject hello = new JsonObject();
+                hello.addProperty("type", "hello");
+                hello.addProperty("name", name == null || name.isBlank() ? "Player" : name);
+                ws.sendText(hello.toString(), true);
+                status = "Connected";
+                ws.request(1);
+            }
+            @Override public CompletableFuture<?> onText(WebSocket ws, CharSequence data, boolean last) {
+                if (last) handleMessage(data.toString());
+                ws.request(1);
+                return CompletableFuture.completedFuture(null);
+            }
+            @Override public CompletableFuture<?> onClose(WebSocket ws, int code, String reason) {
+                if (socket == ws) socket = null;
+                host = false; status = "Disconnected"; players = List.of();
+                return CompletableFuture.completedFuture(null);
+            }
+            @Override public void onError(WebSocket ws, Throwable error) {
+                if (socket == ws) socket = null;
+                host = false; status = "Connection error";
+            }
+        }).whenComplete((ws, error) -> {
+            if (error != null) { socket = null; host = false; status = "Could not connect to party"; }
+        });
+    }
+
+    private static void handleMessage(String raw) {
+        try {
+            JsonObject message = JsonParser.parseString(raw).getAsJsonObject();
+            String type = message.has("type") ? message.get("type").getAsString() : "";
+            if (type.equals("connected")) {
+                playerId = message.get("playerId").getAsString();
+                host = message.get("host").getAsBoolean();
+                readPlayers(message.getAsJsonArray("players"));
+            } else if (type.equals("players")) {
+                readPlayers(message.getAsJsonArray("players"));
+            } else if (type.equals("state") && message.has("state")) {
+                JsonObject state = message.getAsJsonObject("state");
+                Minecraft.getInstance().execute(() -> PartyGamesGameState.applyRelaySnapshot(state));
+            } else if (type.equals("event") && message.has("event")
+                && message.get("event").getAsString().equals("bingo_claim")) {
+                Minecraft.getInstance().execute(() -> {
+                    if (isHost()) PartyGamesGameState.acceptRemoteBingoClaim();
+                    else {
+                        PartyGamesAudio.stopNumberCall();
+                        PartyGamesAudio.playBingo();
+                        PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+                    }
+                });
+            }
+        } catch (RuntimeException ignored) { status = "Received an invalid party message"; }
+    }
+
+    private static void readPlayers(JsonArray array) {
+        List<Player> parsed = new ArrayList<>();
+        if (array != null) array.forEach(element -> {
+            if (!element.isJsonObject()) return;
+            JsonObject item = element.getAsJsonObject();
+            parsed.add(new Player(item.has("id") ? item.get("id").getAsString() : "",
+                item.has("name") ? item.get("name").getAsString() : "Player",
+                item.has("host") && item.get("host").getAsBoolean()));
+        });
+        players = List.copyOf(parsed);
+        host = players.stream().anyMatch(player -> player.id().equals(playerId) && player.host());
+        if (socket != null) status = host ? "Connected • Party host" : "Connected • Party member";
+    }
+
+    public static void publishState() {
+        WebSocket ws = socket;
+        if (ws == null || !host || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "state");
+        message.add("state", PartyGamesGameState.relaySnapshot());
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void sendBingoClaim() {
+        WebSocket ws = socket;
+        if (ws == null || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "bingo_claim");
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void leave() {
+        leaveSocketOnly(); lobbyCode = ""; playerId = ""; host = false; players = List.of(); status = "Not connected";
+    }
+    private static void leaveSocketOnly() {
+        WebSocket ws = socket; socket = null;
+        if (ws != null && !ws.isOutputClosed()) ws.sendClose(WebSocket.NORMAL_CLOSURE, "Leaving party");
+    }
+    public static boolean isConnected() { WebSocket ws = socket; return ws != null && !ws.isOutputClosed(); }
+    public static boolean isHost() { return isConnected() && host; }
+    public static String lobbyCode() { return lobbyCode; }
+    public static String status() { return status; }
+    public static List<Player> players() { return players; }
+}

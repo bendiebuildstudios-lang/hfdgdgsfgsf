@@ -3,6 +3,7 @@ package uk.bendiebuildstudios.partygames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -11,6 +12,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private enum Page { HOME, MODES, SHOP, PARTY, CODE, TUTORIAL, INVENTORY, COMING_SOON }
     private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, STAMP_COLOURS, CARD_COLOURS }
     private ShopCategory shopCategory = ShopCategory.PETS;
+    private EditBox inviteCodeInput;
     private Page page = Page.HOME;
 
     private static final int NAV_WIDTH = 174;
@@ -140,14 +142,19 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case COMING_SOON -> { }
             case PARTY -> {
-                addPrimaryButton("CREATE PARTY", b -> {}, x + 12, this.height - 76, 170, 34);
+                addPrimaryButton("CREATE PARTY", b -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()), x + 12, this.height - 76, 170, 34);
                 addSecondaryButton("JOIN PARTY", b -> show(Page.CODE), x + 194, this.height - 76,
                     Math.max(140, Math.min(180, w - 206)), 34);
+                addSecondaryButton("LEAVE PARTY", b -> PartyGamesRelayClient.leave(), x + 12, this.height - 36, 170, 26);
             }
             case CODE -> {
+                inviteCodeInput = new EditBox(this.font, x + 24, top + 78, 180, 28, Component.literal("Invite code"));
+                inviteCodeInput.setMaxLength(6);
+                addRenderableWidget(inviteCodeInput);
+                addPrimaryButton("JOIN", b -> PartyGamesRelayClient.joinLobby(inviteCodeInput.getValue(), Minecraft.getInstance().getUser().getName()),
+                    x + 220, top + 78, 100, 28);
                 addSecondaryButton("BACK TO PARTY", b -> show(Page.PARTY), x + 12, this.height - 76, 160, 32);
-            }
-        }
+            }        }
 
         addRenderableWidget(Button.builder(Component.literal("✕"), b -> onClose())
             .bounds(this.width - 38, 12, 26, 24).build());
@@ -292,27 +299,24 @@ public final class PartyGamesMenuScreen extends Screen {
             case PARTY -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
                 label(graphics, "YOUR PARTY", x + 24, 76, 0xFFFFFFFF);
-                label(graphics, "Bring your friends into the next Bingo night.", x + 24, 96, 0xFFB2C1D4);
-                int slotY = 142;
-                int slots = Math.min(4, Math.max(2, (w - 48) / 132));
-                for (int i = 0; i < slots; i++) {
-                    int slotX = x + 18 + i * ((w - 48) / slots);
-                    panel(graphics, slotX, slotY, Math.max(90, (w - 60) / slots), 112,
-                        i == 0 ? 0xFF263A56 : 0xFF1C2A40);
-                    centered(graphics, i == 0 ? "YOU" : "OPEN SLOT", slotX + Math.max(90, (w - 60) / slots) / 2,
-                        slotY + 22, i == 0 ? 0xFFFFD45A : 0xFF9EADC2);
-                    centered(graphics, i == 0 ? "LOCAL PLAYER" : "WAITING FOR PLAYER",
-                        slotX + Math.max(90, (w - 60) / slots) / 2, slotY + 74, 0xFFD6E0EF);
+                label(graphics, PartyGamesRelayClient.status(), x + 24, 100, 0xFFB2C1D4);
+                label(graphics, PartyGamesRelayClient.lobbyCode().isEmpty()
+                    ? "Create a party to generate an invite code."
+                    : "INVITE CODE: " + PartyGamesRelayClient.lobbyCode(), x + 24, 126, 0xFFFFD45A);
+                label(graphics, "PLAYERS", x + 24, 158, 0xFFFFFFFF);
+                int playerY = 184;
+                for (PartyGamesRelayClient.Player player : PartyGamesRelayClient.players()) {
+                    graphics.fill(x + 24, playerY, x + 48, playerY + 24, player.host() ? 0xFFFFC94A : 0xFF405A7A);
+                    graphics.centeredText(this.font, Component.literal(player.name().substring(0, 1).toUpperCase()), x + 36, playerY + 6, 0xFF111827);
+                    label(graphics, player.name() + (player.host() ? "  •  HOST" : ""), x + 60, playerY + 6, 0xFFFFFFFF);
+                    playerY += 30;
                 }
-                label(graphics, "PLAYER HEADS  •  READY STATUS  •  EQUIPPED COMPANIONS", x + 24, slotY + 132, 0xFFFFD45A);
-                label(graphics, "The live player list appears here when lobby connections are enabled.", x + 24, slotY + 150, 0xFFB2C1D4);
             }
             case CODE -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
                 label(graphics, "JOIN A PRIVATE PARTY", x + 24, 76, 0xFFFFFFFF);
                 label(graphics, "Enter your friend's six-character lobby code.", x + 24, 98, 0xFFB2C1D4);
-                centered(graphics, "—  —  —  —  —  —", centre, 164, 0xFFFFD45A);
-                label(graphics, "Lobby code entry will activate with multiplayer relay support.", x + 24, 208, 0xFFB2C1D4);
+                label(graphics, PartyGamesRelayClient.status(), x + 24, 152, 0xFFFFD45A);
             }
             case TUTORIAL -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);

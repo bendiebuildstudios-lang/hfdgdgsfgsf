@@ -79,6 +79,8 @@ export class BingoLobby {
     server.accept();
     this.sessions.set(server, { id, name, host });
     server.send(JSON.stringify({ type: "connected", playerId: id, host, players: this.playerList() }));
+    const savedGameState = await this.state.storage.get<Record<string, unknown>>("gameState");
+    if (savedGameState) server.send(JSON.stringify({ type: "state", state: savedGameState }));
     this.broadcast({ type: "players", players: this.playerList() }, server);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -110,12 +112,20 @@ export class BingoLobby {
 
   webSocketClose(socket: WebSocket): void {
     this.sessions.delete(socket);
+    this.promoteHostIfNeeded();
     this.broadcast({ type: "players", players: this.playerList() });
   }
 
   webSocketError(socket: WebSocket): void {
     this.sessions.delete(socket);
+    this.promoteHostIfNeeded();
     this.broadcast({ type: "players", players: this.playerList() });
+  }
+
+  private promoteHostIfNeeded(): void {
+    if ([...this.sessions.values()].some((player) => player.host)) return;
+    const first = this.sessions.entries().next();
+    if (!first.done) first.value[1].host = true;
   }
 
   private playerList() {

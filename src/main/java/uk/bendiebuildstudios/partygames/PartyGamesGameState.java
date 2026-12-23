@@ -1,5 +1,9 @@
 package uk.bendiebuildstudios.partygames;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import net.minecraft.client.Minecraft;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -31,6 +35,7 @@ public final class PartyGamesGameState {
     public static int special23Ticks = 0;
     public static int roundStage = 0;
     public static int transitionTicks = 0;
+    private static int relaySyncTicks = 0;
     public static boolean[][] winningPattern = new boolean[5][5];
 
     private PartyGamesGameState() {}
@@ -154,6 +159,7 @@ public final class PartyGamesGameState {
         do { number = RANDOM.nextInt(max) + 1; } while (called.contains(number));
         called.add(number);
         if (mode == Mode.ARCADE_4X4 && number == 23) special23Ticks = 60;
+        PartyGamesRelayClient.publishState();
         return number;
     }
 
@@ -263,26 +269,91 @@ public final class PartyGamesGameState {
         };
     }
 
+    private static void advanceRoundAfterClaim() {
+        if (roundStage >= 2) {
+            won = true;
+            winTicks = 20 * 8;
+            CosmeticProfile.awardWinBingold();
+        } else {
+            roundStage++;
+            transitionTicks = 100;
+            PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+        }
+        PartyGamesRelayClient.publishState();
+    }
+
+    public static void acceptRemoteBingoClaim() {
+        if (!active || won || transitionTicks > 0) return;
+        PartyGamesAudio.stopNumberCall();
+        PartyGamesAudio.playBingo();
+        advanceRoundAfterClaim();
+    }
+
     public static boolean claimBingo() {
         if (!active || won || transitionTicks > 0) return false;
         boolean valid = mode == Mode.BRITISH_90
             ? (roundStage == 0 ? hasWinningLine() : roundStage == 1 ? hasTwoLines() : hasFullHouse())
             : (roundStage == 0 ? hasWinningLine() : roundStage == 1 ? hasWinningPattern() : hasFullHouse());
         if (!valid) return false;
-
         PartyGamesAudio.stopNumberCall();
         PartyGamesAudio.playBingo();
-        if (roundStage >= 2) {
-            won = true;
-            winTicks = 20 * 8;
-            CosmeticProfile.awardWinBingold();
+        if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) {
+            PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+            PartyGamesRelayClient.sendBingoClaim();
             return true;
         }
-
-        roundStage++;
-        transitionTicks = 100;
-        PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+        PartyGamesRelayClient.sendBingoClaim();
+        advanceRoundAfterClaim();
         return true;
+    }
+
+    public static JsonObject relaySnapshot() {
+        JsonObject snapshot = new JsonObject();
+        snapshot.addProperty("mode", mode.name());
+        snapshot.addProperty("imageTheme", imageTheme.name());
+        snapshot.addProperty("active", active);
+        snapshot.addProperty("won", won);
+        snapshot.addProperty("roundStage", roundStage);
+        snapshot.addProperty("transitionTicks", transitionTicks);
+        snapshot.addProperty("special23Ticks", special23Ticks);
+        JsonArray calls = new JsonArray();
+        for (int number : called) calls.add(number);
+        snapshot.add("called", calls);
+        JsonArray rows = new JsonArray();
+        for (int row = 0; row < 5; row++) {
+            JsonArray columns = new JsonArray();
+            for (int col = 0; col < 5; col++) columns.add(winningPattern[row][col]);
+            rows.add(columns);
+        }
+        snapshot.add("pattern", rows);
+        return snapshot;
+    }
+
+    public static void applyRelaySnapshot(JsonObject snapshot) {
+        try {
+            Mode remoteMode = Mode.valueOf(snapshot.get("mode").getAsString());
+            PartyGamesImageTheme.Theme remoteTheme = PartyGamesImageTheme.Theme.valueOf(snapshot.get("imageTheme").getAsString());
+            if (!active || mode != remoteMode || imageTheme != remoteTheme) {
+                if (remoteMode == Mode.IMAGE_5X5) startImageBingo(remoteTheme);
+                else start(remoteMode);
+                Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
+            }
+            mode = remoteMode;
+            imageTheme = remoteTheme;
+            active = snapshot.get("active").getAsBoolean();
+            won = snapshot.get("won").getAsBoolean();
+            roundStage = snapshot.get("roundStage").getAsInt();
+            transitionTicks = snapshot.get("transitionTicks").getAsInt();
+            special23Ticks = snapshot.has("special23Ticks") ? snapshot.get("special23Ticks").getAsInt() : 0;
+            called.clear();
+            snapshot.getAsJsonArray("called").forEach(value -> called.add(value.getAsInt()));
+            JsonArray rows = snapshot.getAsJsonArray("pattern");
+            for (int row = 0; row < 5 && row < rows.size(); row++) {
+                JsonArray columns = rows.get(row).getAsJsonArray();
+                for (int col = 0; col < 5 && col < columns.size(); col++)
+                    winningPattern[row][col] = columns.get(col).getAsBoolean();
+            }
+        } catch (RuntimeException ignored) { }
     }
 
     public static void interactWithPet() {
@@ -303,6 +374,11 @@ public final class PartyGamesGameState {
                 PartyGamesAudio.playAnnouncement(nextAnnouncement);
             }
             return;
+        }
+        if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) return;
+        if (PartyGamesRelayClient.isConnected() && PartyGamesRelayClient.isHost() && ++relaySyncTicks >= 20) {
+            relaySyncTicks = 0;
+            PartyGamesRelayClient.publishState();
         }
         if (!active || won || called.size() >= maximumCalls()) return;
         if (countdownTicks > 0) {
