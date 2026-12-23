@@ -11,6 +11,7 @@ import java.net.http.WebSocket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 
@@ -140,6 +141,35 @@ public final class PartyGamesRelayClient {
         players = List.copyOf(parsed);
         host = players.stream().anyMatch(player -> player.id().equals(playerId) && player.host());
         if (socket != null) status = host ? "Connected • Party host" : "Connected • Party member";
+    }
+
+
+    public static void redeemCode(String code, Consumer<Integer> callback) {
+        String clean = code == null ? "" : code.trim();
+        if (!clean.matches("[0-9]{5}")) {
+            Minecraft.getInstance().execute(() -> callback.accept(-1));
+            return;
+        }
+        JsonObject payload = new JsonObject();
+        payload.addProperty("code", clean);
+        payload.addProperty("uuid", Minecraft.getInstance().getUser().getProfileId().toString());
+        HttpRequest request = HttpRequest.newBuilder(URI.create(BASE_URL + "/api/redeem"))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(payload.toString())).build();
+        HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
+            int result = -3;
+            if (error == null && response != null) {
+                if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                    try {
+                        JsonObject body = JsonParser.parseString(response.body()).getAsJsonObject();
+                        result = body.has("amount") ? body.get("amount").getAsInt() : -3;
+                    } catch (RuntimeException ignored) { result = -3; }
+                } else if (response.statusCode() == 409) result = -2;
+                else if (response.statusCode() == 400) result = -1;
+            }
+            int finalResult = result;
+            Minecraft.getInstance().execute(() -> callback.accept(finalResult));
+        });
     }
 
     public static void publishState() {
