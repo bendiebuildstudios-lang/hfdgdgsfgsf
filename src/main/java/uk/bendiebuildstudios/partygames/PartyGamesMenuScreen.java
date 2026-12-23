@@ -203,7 +203,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 PlayerFaceExtractor.extractRenderState(graphics, skin, x, y, 24);
             }
         } catch (RuntimeException error) {
-            graphics.fill(x, y, x + 24, y + 24, player.host() ? 0xFFFFC94A : 0xFF405A7A);
+            graphics.fill(x, y, x + 24, y + 24, player.host() ? 0xFFFFD84D : 0xFF405A7A);
             String initial = player.name().isEmpty() ? "?" : player.name().substring(0, 1).toUpperCase();
             graphics.centeredText(this.font, Component.literal(initial), x + 12, y + 6, 0xFF111827);
         }
@@ -246,7 +246,12 @@ public final class PartyGamesMenuScreen extends Screen {
 
     private void panel(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
         graphics.fill(x, y, x + w, y + h, color);
-        graphics.fill(x, y, x + w, y + 2, 0xFFFFC94A);
+        // A bright four-colour party stripe gives every card a playful identity.
+        int stripe = Math.max(1, w / 4);
+        graphics.fill(x, y, x + stripe, y + 4, 0xFFFF5C8A);
+        graphics.fill(x + stripe, y, x + stripe * 2, y + 4, 0xFF42D9F5);
+        graphics.fill(x + stripe * 2, y, x + stripe * 3, y + 4, 0xFFFFD84D);
+        graphics.fill(x + stripe * 3, y, x + w, y + 4, 0xFF8BE36B);
     }
 
     private void label(GuiGraphicsExtractor graphics, String value, int x, int y, int color) {
@@ -263,16 +268,16 @@ public final class PartyGamesMenuScreen extends Screen {
         int w = contentWidth();
         int centre = x + w / 2;
 
-        graphics.fill(0, 0, this.width, this.height, 0xFF080D18);
-        graphics.fill(0, 0, NAV_WIDTH, this.height, 0xFF101A2B);
-        graphics.fill(NAV_WIDTH - 2, 0, NAV_WIDTH, this.height, 0xFFFFC94A);
-        graphics.fill(18, 22, 56, 60, 0xFFFFC94A);
+        graphics.fill(0, 0, this.width, this.height, 0xFF171B3B);
+        graphics.fill(0, 0, NAV_WIDTH, this.height, 0xFF292B5B);
+        graphics.fill(NAV_WIDTH - 2, 0, NAV_WIDTH, this.height, 0xFFFFD84D);
+        graphics.fill(18, 22, 56, 60, 0xFFFFD84D);
         drawPlayerHead(graphics, new PartyGamesRelayClient.Player("local",
             Minecraft.getInstance().getUser().getName(), true,
             Minecraft.getInstance().getUser().getProfileId().toString()), 25, 25);
         label(graphics, "BINGO CLUB", 66, 29, 0xFFFFFFFF);
-        label(graphics, "PARTY GAMES", 66, 43, 0xFF9EADC2);
-        label(graphics, "YOUR NIGHT. YOUR NUMBERS.", 20, this.height - 42, 0xFF8393AA);
+        label(graphics, "PARTY GAMES", 66, 43, 0xFFB9C9FF);
+        label(graphics, "YOUR NIGHT. YOUR NUMBERS.", 20, this.height - 42, 0xFFB6C8F5);
 
         // Navigation rail highlight
         int activeY = switch (page) {
@@ -282,64 +287,64 @@ public final class PartyGamesMenuScreen extends Screen {
             case INVENTORY -> Math.max(74, this.height / 2 - 118) + 126;
             case COMING_SOON -> Math.max(74, this.height / 2 - 118) + 168;
         };
-        graphics.fill(10, activeY - 3, 14, activeY + 32, 0xFFFFC94A);
+        graphics.fill(10, activeY - 3, 14, activeY + 32, 0xFFFFD84D);
 
-        label(graphics, "BINGO CLUB  /  " + page.name().replace('_', ' '), x + 12, 18, 0xFF8FA2BB);
+        label(graphics, "BINGO CLUB  /  " + page.name().replace('_', ' '), x + 12, 18, 0xFFB8C8FF);
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
-            this.width - 68, 18, 0xFFFFD45A);
+            this.width - 68, 18, 0xFFFFE45C);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
 
         switch (page) {
             case HOME -> {
                 int heroY = 48;
                 int heroH = Math.max(170, this.height - 164);
-                panel(graphics, x + 8, heroY, w - 16, heroH, 0xFF17243A);
+                panel(graphics, x + 8, heroY, w - 16, heroH, 0xFF343B78);
                 int imageW = Math.min(w - 32, Math.max(180, (w - 32) * 2 / 3));
                 int imageH = heroH - 4;
                 drawImage(graphics, HERO_IMAGE, x + w - imageW - 10, heroY + 2, imageW, imageH);
                 graphics.fill(x + 8, heroY + 2, x + w - imageW + 2, heroY + heroH - 2, 0xF0101B2D);
-                label(graphics, "THE BIG NIGHT", x + 28, heroY + 28, 0xFFFFD45A);
+                label(graphics, "THE BIG NIGHT", x + 28, heroY + 28, 0xFFFFE45C);
                 label(graphics, "BINGO", x + 24, heroY + 58, 0xFFFFFFFF);
-                label(graphics, "IS BACK.", x + 24, heroY + 82, 0xFFFFD45A);
-                label(graphics, "Pick your game. Bring your friends.", x + 28, heroY + 116, 0xFFD6E0EF);
-                label(graphics, "Win rounds. Earn Bingold. Make it yours.", x + 28, heroY + 132, 0xFFB2C1D4);
+                label(graphics, "IS BACK.", x + 24, heroY + 82, 0xFFFFE45C);
+                label(graphics, "Pick your game. Bring your friends.", x + 28, heroY + 116, 0xFFF1F3FF);
+                label(graphics, "Win rounds. Earn Bingold. Make it yours.", x + 28, heroY + 132, 0xFFE0E7FF);
                 int tileY = heroY + heroH - 62;
-                panel(graphics, x + 22, tileY, 88, 46, 0xFF202F48);
-                panel(graphics, x + 118, tileY, 88, 46, 0xFF202F48);
-                panel(graphics, x + 214, tileY, 88, 46, 0xFF202F48);
+                panel(graphics, x + 22, tileY, 88, 46, 0xFF5055A0);
+                panel(graphics, x + 118, tileY, 88, 46, 0xFF5055A0);
+                panel(graphics, x + 214, tileY, 88, 46, 0xFF5055A0);
                 centered(graphics, "90 BALL", x + 66, tileY + 17, 0xFFFFFFFF);
                 centered(graphics, "IMAGE", x + 162, tileY + 17, 0xFFFFFFFF);
                 centered(graphics, "ARCADE", x + 258, tileY + 17, 0xFFFFFFFF);
-                label(graphics, "BINGOLD  " + CosmeticProfile.bingold(), x + 24, this.height - 112, 0xFFFFD45A);
+                label(graphics, "BINGOLD  " + CosmeticProfile.bingold(), x + 24, this.height - 112, 0xFFFFE45C);
             }
             case MODES -> {
-                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
+                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "CHOOSE YOUR GAME", x + 24, 76, 0xFFFFFFFF);
-                label(graphics, "Four ways to play. One big BINGO.", x + 24, 96, 0xFFB2C1D4);
+                label(graphics, "Four ways to play. One big BINGO.", x + 24, 96, 0xFFE0E7FF);
                 int rowY = 144;
                 int half = (w - 36) / 2;
-                panel(graphics, x + 12, rowY, half, 78, 0xFF20334E);
-                panel(graphics, x + 24 + half, rowY, half, 78, 0xFF20334E);
+                panel(graphics, x + 12, rowY, half, 78, 0xFF4859A5);
+                panel(graphics, x + 24 + half, rowY, half, 78, 0xFF4859A5);
                 drawImage(graphics, FOOD_IMAGE, x + half - 8, rowY + 6, 64, 64);
                 drawImage(graphics, MARVEL_IMAGE, x + w - 88, rowY + 6, 64, 64);
                 centered(graphics, "BRITISH", x + 12 + half / 2, rowY + 27, 0xFFFFFFFF);
                 centered(graphics, "AMERICAN", x + 24 + half + half / 2, rowY + 27, 0xFFFFFFFF);
-                label(graphics, "IMAGE BINGO  •  FORTNITE / MARVEL / DISNEY / FOOD", x + 24, rowY + 100, 0xFFFFD45A);
-                label(graphics, "ARCADE BINGO  •  FAST 4 × 4 CARDS", x + 24, rowY + 118, 0xFFFFD45A);
+                label(graphics, "IMAGE BINGO  •  FORTNITE / MARVEL / DISNEY / FOOD", x + 24, rowY + 100, 0xFFFFE45C);
+                label(graphics, "ARCADE BINGO  •  FAST 4 × 4 CARDS", x + 24, rowY + 118, 0xFFFFE45C);
             }
             case SHOP -> {
-                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
+                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "THE BINGOLD SHOP", x + 24, 76, 0xFFFFFFFF);
-                label(graphics, "Your balance: " + CosmeticProfile.bingold() + " BINGOLD", x + 24, 96, 0xFFFFD45A);
-                label(graphics, "Unlock companions and cosmetics. Earn Bingold by playing.", x + 24, 116, 0xFFB2C1D4);
+                label(graphics, "Your balance: " + CosmeticProfile.bingold() + " BINGOLD", x + 24, 96, 0xFFFFE45C);
+                label(graphics, "Unlock companions and cosmetics. Earn Bingold by playing.", x + 24, 116, 0xFFE0E7FF);
             }
             case PARTY -> {
-                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
+                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "YOUR PARTY", x + 24, 76, 0xFFFFFFFF);
-                label(graphics, PartyGamesRelayClient.status(), x + 24, 100, 0xFFB2C1D4);
+                label(graphics, PartyGamesRelayClient.status(), x + 24, 100, 0xFFE0E7FF);
                 label(graphics, PartyGamesRelayClient.lobbyCode().isEmpty()
                     ? "Create a party to generate an invite code."
-                    : "INVITE CODE: " + PartyGamesRelayClient.lobbyCode(), x + 24, 126, 0xFFFFD45A);
+                    : "INVITE CODE: " + PartyGamesRelayClient.lobbyCode(), x + 24, 126, 0xFFFFE45C);
                 label(graphics, "PLAYERS", x + 24, 158, 0xFFFFFFFF);
                 int playerY = 184;
                 for (PartyGamesRelayClient.Player player : PartyGamesRelayClient.players()) {
@@ -349,53 +354,53 @@ public final class PartyGamesMenuScreen extends Screen {
                 }
             }
             case CODE -> {
-                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
+                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "JOIN A PRIVATE PARTY", x + 24, 76, 0xFFFFFFFF);
-                label(graphics, "Enter your friend's six-character lobby code.", x + 24, 98, 0xFFB2C1D4);
-                label(graphics, PartyGamesRelayClient.status(), x + 24, 152, 0xFFFFD45A);
+                label(graphics, "Enter your friend's six-character lobby code.", x + 24, 98, 0xFFE0E7FF);
+                label(graphics, PartyGamesRelayClient.status(), x + 24, 152, 0xFFFFE45C);
             }
             case TUTORIAL -> {
-                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
+                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "HOW TO PLAY", x + 24, 76, 0xFFFFFFFF);
-                label(graphics, "Every game now opens with a visual, voice-led tutorial.", x + 24, 120, 0xFFD6E0EF);
-                label(graphics, "The demo card shows lines, patterns and a full house.", x + 24, 148, 0xFFD6E0EF);
-                label(graphics, "Choose a game to see its own tutorial before playing.", x + 24, 176, 0xFFFFD45A);
+                label(graphics, "Every game now opens with a visual, voice-led tutorial.", x + 24, 120, 0xFFF1F3FF);
+                label(graphics, "The demo card shows lines, patterns and a full house.", x + 24, 148, 0xFFF1F3FF);
+                label(graphics, "Choose a game to see its own tutorial before playing.", x + 24, 176, 0xFFFFE45C);
             }
             case INVENTORY -> {
-                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
+                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "YOUR INVENTORY", x + 24, 76, 0xFFFFFFFF);
-                label(graphics, "Owned pets, packs, accessories, stamps and card styles.", x + 24, 96, 0xFFB2C1D4);
-                label(graphics, "Select an owned item below to equip it.", x + 24, 116, 0xFFFFD45A);
+                label(graphics, "Owned pets, packs, accessories, stamps and card styles.", x + 24, 96, 0xFFE0E7FF);
+                label(graphics, "Select an owned item below to equip it.", x + 24, 116, 0xFFFFE45C);
                 int count = 0;
                 for (String id : new String[]{"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","crown","slime","paw_trail",
                     "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
                     "stamp_green","stamp_red","stamp_blue","stamp_pink","stamp_gold","card_midnight","card_ocean","card_rose","card_gold"}) {
                     if (CosmeticProfile.isOwned(id)) count++;
                 }
-                if (count == 0) label(graphics, "Your inventory is empty. Visit the Bingold Shop to unlock items.", x + 24, 152, 0xFFD6E0EF);
-                else label(graphics, count + " owned unlocks", x + 24, 142, 0xFFD6E0EF);
+                if (count == 0) label(graphics, "Your inventory is empty. Visit the Bingold Shop to unlock items.", x + 24, 152, 0xFFF1F3FF);
+                else label(graphics, count + " owned unlocks", x + 24, 142, 0xFFF1F3FF);
             }
             case COMING_SOON -> {
-                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
-                label(graphics, "NEW PARTY GAMES ARE ON THE WAY", x + 24, 76, 0xFFFFD45A);
-                label(graphics, "Fresh modes are in development and will arrive in future updates.", x + 24, 96, 0xFFD6E0EF);
+                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
+                label(graphics, "NEW PARTY GAMES ARE ON THE WAY", x + 24, 76, 0xFFFFE45C);
+                label(graphics, "Fresh modes are in development and will arrive in future updates.", x + 24, 96, 0xFFF1F3FF);
                 int cardW = (w - 56) / 3;
                 int cardY = 112;
-                panel(graphics, x + 16, cardY, cardW, 190, 0xFF263A56);
-                label(graphics, "HUNGER GAMES", x + 26, cardY + 18, 0xFFFFD45A);
+                panel(graphics, x + 16, cardY, cardW, 190, 0xFF5263A8);
+                label(graphics, "HUNGER GAMES", x + 26, cardY + 18, 0xFFFFE45C);
                 label(graphics, "Survive the arena", x + 26, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "Scavenge, fight and", x + 26, cardY + 78, 0xFFB2C1D4);
-                label(graphics, "be the last player left.", x + 26, cardY + 100, 0xFFB2C1D4);
-                panel(graphics, x + 28 + cardW, cardY, cardW, 190, 0xFF263A56);
-                label(graphics, "AMONG US", x + 38 + cardW, cardY + 18, 0xFFFFD45A);
+                label(graphics, "Scavenge, fight and", x + 26, cardY + 78, 0xFFE0E7FF);
+                label(graphics, "be the last player left.", x + 26, cardY + 100, 0xFFE0E7FF);
+                panel(graphics, x + 28 + cardW, cardY, cardW, 190, 0xFF5263A8);
+                label(graphics, "AMONG US", x + 38 + cardW, cardY + 18, 0xFFFFE45C);
                 label(graphics, "Find the impostor", x + 38 + cardW, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "Complete tasks, call", x + 38 + cardW, cardY + 78, 0xFFB2C1D4);
-                label(graphics, "meetings and vote.", x + 38 + cardW, cardY + 100, 0xFFB2C1D4);
-                panel(graphics, x + 40 + cardW * 2, cardY, cardW, 190, 0xFF263A56);
-                label(graphics, "HIDE N SEEK", x + 50 + cardW * 2, cardY + 18, 0xFFFFD45A);
+                label(graphics, "Complete tasks, call", x + 38 + cardW, cardY + 78, 0xFFE0E7FF);
+                label(graphics, "meetings and vote.", x + 38 + cardW, cardY + 100, 0xFFE0E7FF);
+                panel(graphics, x + 40 + cardW * 2, cardY, cardW, 190, 0xFF5263A8);
+                label(graphics, "HIDE N SEEK", x + 50 + cardW * 2, cardY + 18, 0xFFFFE45C);
                 label(graphics, "Hide or hunt", x + 50 + cardW * 2, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "Track players, disguise", x + 50 + cardW * 2, cardY + 78, 0xFFB2C1D4);
-                label(graphics, "yourself and survive.", x + 50 + cardW * 2, cardY + 100, 0xFFB2C1D4);
+                label(graphics, "Track players, disguise", x + 50 + cardW * 2, cardY + 78, 0xFFE0E7FF);
+                label(graphics, "yourself and survive.", x + 50 + cardW * 2, cardY + 100, 0xFFE0E7FF);
             }
         }
     }
