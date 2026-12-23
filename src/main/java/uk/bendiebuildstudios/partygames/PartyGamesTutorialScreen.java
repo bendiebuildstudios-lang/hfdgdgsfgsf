@@ -15,7 +15,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private final boolean remotePreview;
     private final boolean[][] pattern = new boolean[5][5];
     private int step;
-    private int stepTicksRemaining = 60;
+    private int stepTicksRemaining = 120;
 
     public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
         this(mode, theme, false);
@@ -60,7 +60,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private void advance() {
         if (step >= finalStep()) return;
         step++;
-        stepTicksRemaining = step == 4 || step == finalStep() ? 60 : 40;
+        stepTicksRemaining = 120;
         if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
         else if (mode == PartyGamesGameState.Mode.BRITISH_90 && step == 2)
             PartyGamesAudio.playAnnouncement("two-lines");
@@ -79,7 +79,10 @@ public final class PartyGamesTutorialScreen extends Screen {
             Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
             return;
         }
-        if (step < finalStep() && --stepTicksRemaining <= 0) advance();
+        if (--stepTicksRemaining <= 0) {
+            if (step < finalStep()) advance();
+            else startGame();
+        }
     }
 
     private void startGame() {
