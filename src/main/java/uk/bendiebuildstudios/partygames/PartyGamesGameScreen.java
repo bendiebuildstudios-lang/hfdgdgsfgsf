@@ -144,7 +144,7 @@ public final class PartyGamesGameScreen extends Screen {
             int cellW = BRITISH_CELL_WIDTH;
             int cellH = BRITISH_CELL_HEIGHT;
             int ticketHeight = 3 * cellH + 15;
-            int startY = Math.max(99, (this.height - 120 - 3 * ticketHeight) / 2);
+            int startY = Math.max(99, (this.height - 136 - 3 * ticketHeight) / 2);
             int startX = centre - (9 * cellW) / 2;
             for (int ticket = 0; ticket < 3; ticket++) {
                 int headerY = startY + ticket * (ticketHeight + BRITISH_TICKET_GAP);
@@ -500,7 +500,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int cellW = BRITISH_CELL_WIDTH;
                 int cellH = BRITISH_CELL_HEIGHT;
                 int ticketHeight = 3 * cellH + 15;
-                int startY = Math.max(105, (this.height - 120 - 3 * ticketHeight) / 2);
+                int startY = Math.max(99, (this.height - 136 - 3 * ticketHeight) / 2);
                 int startX = centre - (9 * cellW) / 2;
                 int col = (int) ((mouseX - startX) / cellW);
                 if (col >= 0 && col < 9) {
