@@ -20,6 +20,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.animal.Bee;
+import net.minecraft.world.entity.animal.Chicken;
 import net.minecraft.network.chat.Component;
 
 public final class PartyGamesGameScreen extends Screen {
@@ -68,9 +70,7 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 5, 0xFFFFE45C);
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFE45C);
-        drawPartyHeads(graphics, this.width);
-        graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
-            this.width - 68, 33, 0xFFFFE45C);
+        drawPartyHeads(graphics, this.width, 32);
 
         // Countdown remains centred at the top; Menu is in the top-right corner.
         int barWidth = 180;
@@ -144,7 +144,7 @@ public final class PartyGamesGameScreen extends Screen {
             int cellW = BRITISH_CELL_WIDTH;
             int cellH = BRITISH_CELL_HEIGHT;
             int ticketHeight = 3 * cellH + 15;
-            int startY = Math.max(99, (this.height - 136 - 3 * ticketHeight) / 2);
+            int startY = Math.max(99, (this.height - 156 - 3 * ticketHeight) / 2);
             int startX = centre - (9 * cellW) / 2;
             for (int ticket = 0; ticket < 3; ticket++) {
                 int headerY = startY + ticket * (ticketHeight + BRITISH_TICKET_GAP);
@@ -286,13 +286,16 @@ public final class PartyGamesGameScreen extends Screen {
     }
 
     public static void drawPartyHeads(GuiGraphicsExtractor graphics, int width) {
+        drawPartyHeads(graphics, width, 5);
+    }
+
+    public static void drawPartyHeads(GuiGraphicsExtractor graphics, int width, int y) {
         List<PartyGamesRelayClient.Player> players = PartyGamesRelayClient.players();
         if (players.isEmpty()) return;
         int headSize = Math.min(24, Math.max(8, (width - 300) / players.size() - 4));
         int gap = headSize <= 10 ? 2 : 4;
         int totalWidth = players.size() * headSize + Math.max(0, players.size() - 1) * gap;
         int x = Math.max(8, width - 48 - totalWidth);
-        int y = 5;
         for (PartyGamesRelayClient.Player player : players) {
             String id = player.uuid();
             try {
@@ -330,6 +333,22 @@ public final class PartyGamesGameScreen extends Screen {
             wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0);
             InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
                 112, this.height - 18, 58, 0.0F, mouseX, mouseY, wolf);
+            return;
+        }
+        if (level != null && pet.equals("mini_bee")) {
+            Bee bee = new Bee((EntityType<Bee>) BuiltInRegistries.ENTITY_TYPE
+                .get(Identifier.fromNamespaceAndPath("minecraft", "bee")).orElseThrow().value(), level);
+            bee.setId(-2);
+            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
+                112, this.height - 18, 48, 0.0F, mouseX, mouseY, bee);
+            return;
+        }
+        if (level != null && pet.equals("toy_duck")) {
+            Chicken chicken = new Chicken((EntityType<Chicken>) BuiltInRegistries.ENTITY_TYPE
+                .get(Identifier.fromNamespaceAndPath("minecraft", "chicken")).orElseThrow().value(), level);
+            chicken.setId(-3);
+            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
+                112, this.height - 18, 48, 0.0F, mouseX, mouseY, chicken);
             return;
         }
         // Use the real vanilla mob artwork rather than the old hand-drawn
@@ -478,7 +497,7 @@ public final class PartyGamesGameScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
-        int panelY = Math.max(42, this.height / 2 - 92);
+        int panelY = Math.max(24, this.height / 2 - 122);
         if (event.button() == 0 && !CosmeticProfile.equipped().isEmpty() && mouseX >= 12 && mouseX <= 112
             && mouseY >= this.height - 142 && mouseY <= this.height - 18) {
             PartyGamesGameState.interactWithPet();
@@ -494,7 +513,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int cellW = BRITISH_CELL_WIDTH;
                 int cellH = BRITISH_CELL_HEIGHT;
                 int ticketHeight = 3 * cellH + 15;
-                int startY = Math.max(99, (this.height - 136 - 3 * ticketHeight) / 2);
+                int startY = Math.max(99, (this.height - 156 - 3 * ticketHeight) / 2);
                 int startX = centre - (9 * cellW) / 2;
                 int col = (int) ((mouseX - startX) / cellW);
                 if (col >= 0 && col < 9) {
