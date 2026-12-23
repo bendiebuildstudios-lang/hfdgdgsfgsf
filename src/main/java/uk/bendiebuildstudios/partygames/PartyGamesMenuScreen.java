@@ -277,7 +277,7 @@ public final class PartyGamesMenuScreen extends Screen {
         } catch (RuntimeException error) {
             graphics.fill(x, y, x + 24, y + 24, player.host() ? 0xFFFFD84D : 0xFF405A7A);
             String initial = player.name().isEmpty() ? "?" : player.name().substring(0, 1).toUpperCase();
-            graphics.centeredText(this.font, Component.literal(initial), x + 12, y + 6, 0xFF111827);
+            graphics.centeredText(Minecraft.getInstance().font, Component.literal(initial), x + 12, y + 6, 0xFF111827);
         }
     }
 
