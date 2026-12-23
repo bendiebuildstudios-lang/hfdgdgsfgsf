@@ -237,6 +237,23 @@ public final class PartyGamesRelayClient {
         ws.sendText(message.toString(), true);
     }
 
+    public static void sendMinigameTaskAction(int taskIndex) {
+        JsonObject data = new JsonObject();
+        data.addProperty("action", "task");
+        data.addProperty("taskIndex", taskIndex);
+        if (isHost()) {
+            PartyMinigameState.receiveAction(playerId, data);
+            return;
+        }
+        WebSocket ws = socket;
+        if (ws == null || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "minigame_action");
+        message.add("data", data);
+        ws.sendText(message.toString(), true);
+    }
+
     public static void sendHostEndedGame() {
         WebSocket ws = socket;
         if (ws == null || !host || ws.isOutputClosed()) return;
