@@ -67,6 +67,34 @@ public final class PartyGamesCallouts {
         return theme==null?"Unknown picture":theme.imageName(number);
     }
     public static String announcement(PartyGamesImageTheme.Theme theme,String clip){
+        if(theme==PartyGamesImageTheme.Theme.MARVEL)return switch(clip){
+            case "good-luck" -> "Welcome to Image Bingo! Today's theme is MARVEL. Heroes, villains and legends — eyes down and match the pictures!";
+            case "next-game-soon" -> "Another Marvel challenge is coming soon!";
+            case "first-a-line" -> "First a line! Assemble your winning row!";
+            case "then-a-pattern" -> "Then a pattern! Follow the shape, heroes!";
+            case "full-house" -> "Full House! Every hero has found their place!";
+            case "we-have-a-bingo" -> "We have a Bingo! A true superhero moment!";
+            case "bingo-called" -> "Bingo called! Assemble!";
+            case "eyes-down" -> "Eyes down, heroes! The Marvel game is starting!";
+            case "here-we-go" -> "Here we go! Avengers assemble!";
+            case "anyone-else-have-a-bingo" -> "Any other heroes got a Bingo?";
+            case "what-are-you-waiting-for" -> "What are you waiting for? Claim your Bingo!";
+            default -> "";
+        };
+        if(theme==PartyGamesImageTheme.Theme.FORTNITE)return switch(clip){
+            case "good-luck" -> "Welcome to Image Bingo! Today's theme is FORTNITE. Drop in, spot the pictures and get ready to win!";
+            case "next-game-soon" -> "The next drop is coming soon!";
+            case "first-a-line" -> "First a line! Lock in that row!";
+            case "then-a-pattern" -> "Then a pattern! Follow the storm!";
+            case "full-house" -> "Full House! Victory Royale!";
+            case "we-have-a-bingo" -> "We have a Bingo! Victory Royale!";
+            case "bingo-called" -> "Bingo called! GG!";
+            case "eyes-down" -> "Eyes down! The Fortnite game is starting!";
+            case "here-we-go" -> "Here we go! Drop in!";
+            case "anyone-else-have-a-bingo" -> "Anyone else got a Bingo?";
+            case "what-are-you-waiting-for" -> "What are you waiting for? Claim it!";
+            default -> "";
+        };
         if(theme==PartyGamesImageTheme.Theme.DISNEY)return switch(clip){
             case "good-luck" -> "Time for Image Bingo! Theme: Magic, adventure, talking animals, a magical lamp and a bouncing ball. Everything you see today is totally original. Any resemblance to magical kingdoms, animated toys, or singing princesses is purely... enchanted coincidence. Now then... I can't say anybody's actual names, so I'll describe them instead. Match the pictures. If you know, you know.";
             case "next-game-soon" -> "Our next magical adventure will begin shortly. Hold onto your fairy dust!";
