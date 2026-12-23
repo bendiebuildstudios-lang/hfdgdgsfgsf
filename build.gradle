@@ -167,7 +167,7 @@ tasks.register("prepareBingoAudio") {
 
         // The original voice recordings live beside the image themes. Package
         // them into Minecraft's sounds namespace so the sound events can load them.
-        copyNumbered("bbq", "food/audio", /^BBQ(?: - | )(\d+).*\.ogg$/)
+        copyNumbered("bbq", "food/audio", /^BBQ(?: - ?| )(\d+).*\.ogg$/)
         copyNumbered("disney", "disney/audio", /^Disney- (\d+).*\.ogg$/)
         copyNumbered("marvel", "marvel/audio", /^Marvel- (\d+).*\.ogg$/)
         copyAudio("disney", "disney/audio", "Slinky.ogg", "41.ogg")
