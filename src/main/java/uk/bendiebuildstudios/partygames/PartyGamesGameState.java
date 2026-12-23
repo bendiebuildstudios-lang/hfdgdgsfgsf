@@ -622,6 +622,8 @@ public final class PartyGamesGameState {
             }
             return;
         }
+        // Let stage announcements finish before another number call or countdown sound can mask them.
+        if (PartyGamesAudio.isAnnouncementPlaying()) return;
         if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) return;
         if (PartyGamesRelayClient.isConnected() && PartyGamesRelayClient.isHost() && ++relaySyncTicks >= 20) {
             relaySyncTicks = 0;
