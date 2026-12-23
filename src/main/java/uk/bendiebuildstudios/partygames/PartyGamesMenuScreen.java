@@ -22,6 +22,9 @@ public final class PartyGamesMenuScreen extends Screen {
     private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS }
     private enum InventoryCategory { PETS, PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS }
     private ShopCategory shopCategory = ShopCategory.PETS;
+    private String selectedShopId = "";
+    private String selectedShopName = "";
+    private int selectedShopPrice;
     private InventoryCategory inventoryCategory = InventoryCategory.PETS;
     private int secretHeadClicks;
     private boolean secretModesOpen;
@@ -158,6 +161,12 @@ public final class PartyGamesMenuScreen extends Screen {
                     int line = row / 2;
                     addShopItem(x + 12 + col * (half + gap), itemY + line * 40, half, item[0], item[1], Integer.parseInt(item[2]));
                     row++;
+                }
+                if (!selectedShopId.isEmpty()) {
+                    addPrimaryButton(CosmeticProfile.isOwned(selectedShopId) ? "EQUIP SELECTED ITEM" : "UNLOCK SELECTED ITEM", b -> {
+                        CosmeticProfile.buyOrEquip(selectedShopId, selectedShopPrice);
+                        show(Page.SHOP);
+                    }, x + 12, top + 340, w - 24, 32);
                 }
             }
             case INVENTORY -> {
@@ -363,10 +372,48 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private void addShopItem(int x, int y, int width, String id, String name, int price) {
-        addSecondaryButton(shopItemLabel(id, name, price), b -> {
-            CosmeticProfile.buyOrEquip(id, price);
+        addSecondaryButton((id.equals(selectedShopId) ? "▶  " : "") + shopItemLabel(id, name, price), b -> {
+            selectedShopId = id;
+            selectedShopName = name;
+            selectedShopPrice = price;
             show(Page.SHOP);
         }, x, y, width, 34);
+    }
+
+    private String shopPreviewIcon(String id) {
+        if (id.startsWith("wolf")) return "🐺";
+        if (id.contains("duck")) return "🦆";
+        if (id.contains("bee")) return "🐝";
+        if (id.contains("villager")) return "🧑";
+        if (id.contains("enderman")) return "👾";
+        if (id.contains("dragon")) return "🐉";
+        if (id.startsWith("pet_pack")) return "🎁";
+        if (id.contains("hat")) return "🎩";
+        if (id.contains("scarf")) return "🧣";
+        if (id.contains("wings")) return "🪽";
+        if (id.contains("crown")) return "👑";
+        if (id.startsWith("sound_")) return "🔊";
+        if (id.startsWith("stamp_") || id.startsWith("card_")) return "🎨";
+        return "✨";
+    }
+
+    private String shopItemDescription(String id) {
+        if (id.equals("wolf")) return "A loyal wolf companion that follows you around the lobby.";
+        if (id.equals("toy_duck")) return "A little toy duck companion for your party adventures.";
+        if (id.equals("mini_bee")) return "A tiny buzzing bee companion.";
+        if (id.equals("villager")) return "A friendly villager companion to follow you.";
+        if (id.equals("enderman")) return "A mysterious Enderman companion.";
+        if (id.equals("ender_dragon")) return "A rare miniature Ender Dragon companion.";
+        if (id.equals("pet_pack_starter")) return "Unlocks the starter collection of pet companions.";
+        if (id.equals("pet_pack_mythic")) return "Unlocks the mythic collection of special pets.";
+        if (id.startsWith("accessory_hat")) return "A miniature top hat cosmetic for your pet.";
+        if (id.startsWith("accessory_scarf")) return "A cosy scarf cosmetic for your pet.";
+        if (id.startsWith("accessory_wings")) return "Decorative wings for your pet companion.";
+        if (id.startsWith("accessory_crown")) return "A royal crown cosmetic for your pet.";
+        if (id.startsWith("sound_")) return id.equals("sound_default") ? "The standard companion sound set." : "Changes the sounds used by your pet companion.";
+        if (id.startsWith("stamp_")) return "Changes the colour of your Bingo number stamps.";
+        if (id.startsWith("card_")) return "A custom Bingo card colour. Earn it by winning the required games.";
+        return "A cosmetic unlock for your Bingo Club profile.";
     }
 
     private void start(PartyGamesGameState.Mode mode) {
@@ -469,7 +516,21 @@ public final class PartyGamesMenuScreen extends Screen {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "THE BINGOLD SHOP", x + 24, 76, 0xFFFFFFFF);
                 label(graphics, "Your balance: " + CosmeticProfile.bingold() + " BINGOLD", x + 24, 96, 0xFFFFE45C);
-                label(graphics, "Unlock companions and cosmetics. Earn Bingold by playing.", x + 24, 116, 0xFFE0E7FF);
+                label(graphics, "Select an item to see exactly what it unlocks before spending Bingold.", x + 24, 116, 0xFFE0E7FF);
+                if (!selectedShopId.isEmpty()) {
+                    panel(graphics, x + 12, 344, w - 24, 92, 0xFF252D60);
+                    label(graphics, shopPreviewIcon(selectedShopId), x + 30, 358, 0xFFFFFFFF);
+                    label(graphics, selectedShopName, x + 78, 352, 0xFFFFE45C);
+                    label(graphics, shopItemDescription(selectedShopId), x + 78, 374, 0xFFFFFFFF);
+                    String state = CosmeticProfile.isOwned(selectedShopId)
+                        ? (CosmeticProfile.isEquipped(selectedShopId) ? "Already equipped" : "Owned — equip it below")
+                        : (selectedShopId.startsWith("card_") ? "Unlock requirement: win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games" : "Price: " + selectedShopPrice + " Bingold");
+                    label(graphics, state, x + 78, 398, 0xFFB9C9FF);
+                } else {
+                    panel(graphics, x + 12, 344, w - 24, 92, 0xFF252D60);
+                    label(graphics, "SELECT AN ITEM", x + 30, 362, 0xFFFFE45C);
+                    label(graphics, "A preview and full unlock details will appear here.", x + 30, 388, 0xFFFFFFFF);
+                }
             }
             case PARTY -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
