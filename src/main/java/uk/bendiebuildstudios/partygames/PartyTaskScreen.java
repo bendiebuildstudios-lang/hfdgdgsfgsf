@@ -18,7 +18,7 @@ public final class PartyTaskScreen extends Screen {
   addRenderableWidget(Button.builder(Component.literal(actionLabel()),b->advance()).bounds(cx-92,cy+36,184,30).build());
   addRenderableWidget(Button.builder(Component.literal("CANCEL"),b->Minecraft.getInstance().gui.setScreen(null)).bounds(cx-48,cy+76,96,22).build());}
  private void advance(){if(step+1>=required()){PartyMinigameState.completeTaskFromScreen(taskIndex);
-  if(Minecraft.getInstance().player!=null)Minecraft.getInstance().player.displayClientMessage(Component.literal("§aTask activity completed."),true);
+  if(Minecraft.getInstance().player!=null)Minecraft.getInstance().player.sendSystemMessage(Component.literal("§aTask activity completed."));
   Minecraft.getInstance().gui.setScreen(null);}else Minecraft.getInstance().gui.setScreen(new PartyTaskScreen(taskIndex,step+1));}
  @Override public void extractRenderState(GuiGraphicsExtractor graphics,int mouseX,int mouseY,float delta){
   graphics.fill(0,0,width,height,0xE90A111B);int cx=width/2,cy=height/2;

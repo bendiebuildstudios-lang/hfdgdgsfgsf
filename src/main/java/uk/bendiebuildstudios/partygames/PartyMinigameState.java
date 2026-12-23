@@ -505,7 +505,7 @@ public final class PartyMinigameState {
             if(entity==null)continue;var pos=entity.blockPosition();long key=(((long)pos.getX())<<32)^(pos.getZ()&0xffffffffL);
             if(columns.contains(key)){outOfBoundsTicks.remove(player.id);continue;}
             int ticks=outOfBoundsTicks.getOrDefault(player.id,0)+1;outOfBoundsTicks.put(player.id,ticks);
-            if(player.id.equals(localPlayerId())&&ticks%20==0)client.player.displayClientMessage(Component.literal("§cRETURN TO THE PLAY AREA — "+Math.max(0,5-ticks/20)+"s"),true);
+            if(player.id.equals(localPlayerId())&&ticks%20==0)client.player.sendSystemMessage(Component.literal("§cRETURN TO THE PLAY AREA — "+Math.max(0,5-ticks/20)+"s"));
             if(ticks==1)note(player.name+" left the playable area. Return within 5 seconds or be removed.");
             if(ticks>=100){PLAYERS.remove(player.id);outOfBoundsTicks.remove(player.id);note(player.name+" left the playable area and was removed from the game.");}
         }

@@ -83,7 +83,7 @@ public final class PartyMinigameHud implements HudElement {
         if(total>0)graphics.fill(centre-104,48,centre-104+(int)(208.0*done/total),55,0xFF55E58B);
         graphics.fill(8,64,158,Math.min(graphics.guiHeight()-8,74+Math.min(8,total)*15),0xAA07130D);
         graphics.centeredText(client.font,Component.literal("TASKS  "+done+"/"+total),83,68,0xFFFFFFFF);
-        for(int i=0;i<Math.min(8,total);i++){boolean complete=PartyMinigameState.taskCompleted(localId,i);String room=PartyMinigameState.taskRoomLabel(i);
-            graphics.centeredText(client.font,Component.literal((complete?"✓ ":"□ ")+"TASK "+(i+1)+(room.isBlank()?"":" "+room)),83,82+i*15,complete?0xFF75F0A0:0xFFFFFFFF);}
+        for(int i=0;i<Math.min(8,total);i++){boolean complete=PartyMinigameState.taskCompleted(localId,i);String taskRoom=PartyMinigameState.taskRoomLabel(i);
+            graphics.centeredText(client.font,Component.literal((complete?"✓ ":"□ ")+"TASK "+(i+1)+(taskRoom.isBlank()?"":" "+taskRoom)),83,82+i*15,complete?0xFF75F0A0:0xFFFFFFFF);}
     }
 }
