@@ -158,7 +158,14 @@ public final class PartyGamesMenuScreen extends Screen {
                     count++;
                 }
             }
-            case COMING_SOON -> { }
+            case COMING_SOON -> {
+                addPrimaryButton("OPEN PLAYABLE MINIGAMES", b ->
+                    Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen()),
+                    x + 12, top + 62, w - 24, 38);
+                addSecondaryButton("MINIGAME LOBBY / RULES", b ->
+                    Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen()),
+                    x + 12, top + 108, w - 24, 32);
+            }
             case PARTY -> {
                 addPrimaryButton("CREATE PARTY", b -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()), x + 12, this.height - 76, 170, 34);
                 addSecondaryButton("JOIN PARTY", b -> show(Page.CODE), x + 194, this.height - 76,
@@ -470,8 +477,9 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case COMING_SOON -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
-                label(graphics, "NEW PARTY GAMES ARE ON THE WAY", x + 24, 76, 0xFFFFE45C);
-                label(graphics, "Fresh modes are in development and will arrive in future updates.", x + 24, 96, 0xFFF1F3FF);
+                label(graphics, "PARTY MINIGAMES", x + 24, 76, 0xFFFFE45C);
+                label(graphics, "Open the party lobby to launch Among Us, Hide and Seek, Hot Potato or Hunger Games.", x + 24, 96, 0xFFF1F3FF);
+                label(graphics, "All players must join the same six-character party. The host starts each round.", x + 24, 456, 0xFFFFE45C);
                 int cardW = (w - 56) / 3;
                 int cardY = 112;
                 panel(graphics, x + 16, cardY, cardW, 190, 0xFF5263A8);
