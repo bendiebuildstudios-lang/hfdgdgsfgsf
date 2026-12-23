@@ -477,6 +477,17 @@ public final class PartyGamesGameScreen extends Screen {
             drawCompanion(graphics, 0, 0);
             graphics.pose().popMatrix();
         }
+        // A few of the friendlier pets give off little floating hearts when petted.
+        if (PartyGamesGameState.petActionTicks > 0
+            && Set.of("wolf", "toy_duck", "mini_bee", "slime").contains(pet)) {
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < 3; i++) {
+                float bob = (float)Math.sin(now / 115.0D + i * 2.1D) * 3.0F;
+                int heartX = left + 16 + i * 31;
+                int heartY = top + 23 - (int)((36 - PartyGamesGameState.petActionTicks) * 0.55F) - (int)bob - (i % 2) * 7;
+                drawPetHeart(graphics, heartX, heartY);
+            }
+        }
         String accessory = CosmeticProfile.equippedAccessory();
         if (accessory.equals("accessory_crown") || pet.equals("crown")) {
             // Replace the flat crown graphic with a tiny, randomly selected vanilla mob model.
@@ -509,6 +520,16 @@ public final class PartyGamesGameScreen extends Screen {
         }
         graphics.centeredText(this.font, Component.literal(pet.replace('_', ' ').toUpperCase(java.util.Locale.ROOT)),
             left + 54, top + 119, 0xFFFFFFFF);
+    }
+
+    private void drawPetHeart(GuiGraphicsExtractor graphics, int x, int y) {
+        int pink = 0xFFFF5C9A;
+        graphics.fill(x + 1, y, x + 4, y + 3, pink);
+        graphics.fill(x + 5, y, x + 8, y + 3, pink);
+        graphics.fill(x, y + 2, x + 9, y + 5, pink);
+        graphics.fill(x + 1, y + 5, x + 8, y + 7, pink);
+        graphics.fill(x + 3, y + 7, x + 6, y + 9, pink);
+        graphics.fill(x + 2, y + 1, x + 3, y + 2, 0xFFFFC1D8);
     }
 
     private void drawCompanion(GuiGraphicsExtractor graphics, int x, int y) {
