@@ -64,6 +64,17 @@ public final class PartyMinigameState {
         meetingActive = false; votes.clear();
         potatoHolder = ""; potatoTicks = 0; log.clear(); PLAYERS.clear();
         for (PartyGamesRelayClient.Player p : party) PLAYERS.put(p.id(), new PlayerState(p.id(), p.name()));
+        // Include everyone on the Minecraft server tab list, even players who
+        // are outside entity tracking range or have not joined the relay party.
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection != null) {
+            for (var info : connection.getOnlinePlayers()) {
+                String externalId = "server:" + info.getProfile().getId();
+                boolean alreadyInParty = party.stream().anyMatch(p -> p.uuid().equals(info.getProfile().getId().toString()));
+                if (!alreadyInParty) PLAYERS.putIfAbsent(externalId,
+                    new PlayerState(externalId, info.getProfile().getName()));
+            }
+        }
         switch (selected) {
             case AMONG_US -> {
                 status = "Crewmates: finish your tasks. Find and vote out the impostor.";
@@ -218,8 +229,8 @@ public final class PartyMinigameState {
             && hit.getEntity() instanceof net.minecraft.world.entity.player.Player target
             && potatoInputCooldown == 0) {
             String targetName = target.getName().getString();
-            String targetId = PartyGamesRelayClient.players().stream().filter(p -> p.name().equals(targetName))
-                .map(PartyGamesRelayClient.Player::id).findFirst().orElse("");
+            String targetId = PLAYERS.values().stream().filter(p -> p.name.equals(targetName))
+                .map(p -> p.id).findFirst().orElse("");
             if (!targetId.isBlank()) {
                 PartyGamesRelayClient.sendMinigameAction("pass", targetId);
                 potatoInputCooldown = 12;
@@ -230,7 +241,8 @@ public final class PartyMinigameState {
             var damage = client.player.getLastDamageSource();
             if (damage != null && damage.getEntity() instanceof net.minecraft.world.entity.player.Player attacker
                 && PartyGamesRelayClient.playerId().equals(potatoPreviousHolder)
-                && attacker.getName().getString().equals(PartyGamesRelayClient.playerName(potatoHolder))) {
+                && PLAYERS.containsKey(potatoHolder)
+                && attacker.getName().getString().equals(PLAYERS.get(potatoHolder).name)) {
                 PartyGamesRelayClient.sendMinigameAction("return", potatoHolder);
             }
         }
