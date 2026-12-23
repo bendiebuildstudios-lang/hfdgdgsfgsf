@@ -96,6 +96,18 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 11"));
                 return 1;
             }));
+            dispatcher.register(ClientCommands.literal("amap")
+                .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .executes(context -> PartyMapEditor.create(StringArgumentType.getString(context, "name"), context.getSource()))))
+                .then(ClientCommands.literal("paint").executes(context -> PartyMapEditor.setMode(PartyMapEditor.Mode.PAINT, context.getSource())))
+                .then(ClientCommands.literal("erase").executes(context -> PartyMapEditor.setMode(PartyMapEditor.Mode.ERASE, context.getSource())))
+                .then(ClientCommands.literal("fill").executes(context -> PartyMapEditor.fill(context.getSource())))
+                .then(ClientCommands.literal("outline").executes(context -> PartyMapEditor.outline(context.getSource())))
+                .then(ClientCommands.literal("settask").executes(context -> PartyMapEditor.setTask(context.getSource())))
+                .then(ClientCommands.literal("save").executes(context -> PartyMapEditor.save(context.getSource())))
+                .then(ClientCommands.literal("stop").executes(context -> PartyMapEditor.stop(context.getSource())))
+                .then(ClientCommands.literal("preview").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .executes(context -> PartyMapEditor.preview(StringArgumentType.getString(context, "name"), context.getSource())))));
             dispatcher.register(ClientCommands.literal("partyminigames").executes(context -> {
                 var client = Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new PartyMinigameScreen()));
@@ -148,6 +160,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             }
             PartyGamesGameState.tick();
             PartyMinigameState.tick();
+            PartyMapEditor.tick();
         });
     }
 }
