@@ -366,7 +366,8 @@ public final class PartyGamesGameScreen extends Screen {
         // Render the pet as a stable pixel sprite rather than a temporary entity
         // with an unassigned ID (which caused invisible/black previews).
         graphics.pose().pushMatrix();
-        graphics.pose().translate(28.0F,top+54.0F);
+        float idleBob=(float)Math.sin(System.currentTimeMillis()/420.0D)*1.5F;
+        graphics.pose().translate(28.0F,top+54.0F+idleBob);
         graphics.pose().scale(1.25F,1.25F);
         drawCompanion(graphics,0,0);
         graphics.pose().popMatrix();
