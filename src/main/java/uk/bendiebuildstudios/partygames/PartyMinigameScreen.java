@@ -3,6 +3,8 @@ package uk.bendiebuildstudios.partygames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -102,7 +104,18 @@ public final class PartyMinigameScreen extends Screen {
             if (PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO) {
                 String holder = PartyGamesRelayClient.playerName(PartyMinigameState.potatoHolder());
                 String caption = holder + " • " + PartyMinigameState.potatoSeconds() + "s";
-                graphics.centeredText(font, Component.literal(caption), cx, 126, 0xFFFF7777);
+                String holderUuid = PartyGamesRelayClient.players().stream()
+                    .filter(player -> player.id().equals(PartyMinigameState.potatoHolder()))
+                    .map(PartyGamesRelayClient.Player::uuid).findFirst().orElse("");
+                try {
+                    java.util.UUID uuid = java.util.UUID.fromString(holderUuid);
+                    PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(uuid), cx - 12, 94, 24);
+                } catch (RuntimeException ignored) {
+                    graphics.fill(cx - 12, 94, cx + 12, 118, 0xFF8B2028);
+                    graphics.centeredText(font, Component.literal(holder.isEmpty() ? "?" : holder.substring(0, 1)),
+                        cx, 99, 0xFFFFFFFF);
+                }
+                graphics.centeredText(font, Component.literal(caption), cx, 122, 0xFFFF7777);
                 int barWidth = Math.min(280, width - 48);
                 int left = cx - barWidth / 2;
                 graphics.fill(left - 1, 142, left + barWidth + 1, 154, 0xFF171717);
