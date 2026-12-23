@@ -39,6 +39,8 @@ public final class PartyMinigameState {
     private static float previousHealth = -1.0F;
     private static int potatoTicks;
     private static String winner = "";
+    private static boolean meetingActive;
+    private static final Map<String,String> votes = new LinkedHashMap<>();
     private static final List<String> log = new ArrayList<>();
 
     private PartyMinigameState() {}
@@ -48,6 +50,7 @@ public final class PartyMinigameState {
     public static synchronized String status() { return status; }
     public static synchronized int timer() { return timer; }
     public static synchronized String winner() { return winner; }
+    public static synchronized boolean meetingActive() { return meetingActive; }
     public static synchronized List<PlayerState> players() { return List.copyOf(PLAYERS.values()); }
     public static synchronized PlayerState player(String id) { return PLAYERS.get(id); }
     public static synchronized String potatoHolder() { return potatoHolder; }
@@ -58,6 +61,7 @@ public final class PartyMinigameState {
     public static synchronized void start(Game selected, List<PartyGamesRelayClient.Player> party) {
         if (party == null || party.size() < 2) { status = "At least two party members are required."; return; }
         game = selected; active = true; round++; timer = 20 * 180; winner = "";
+        meetingActive = false; votes.clear();
         potatoHolder = ""; potatoTicks = 0; log.clear(); PLAYERS.clear();
         for (PartyGamesRelayClient.Player p : party) PLAYERS.put(p.id(), new PlayerState(p.id(), p.name()));
         switch (selected) {
@@ -132,16 +136,28 @@ public final class PartyMinigameState {
             p.tasksDone++; note(p.name + " completed a task (" + p.tasksDone + "/" + tasksRequired + ").");
             if (PLAYERS.values().stream().filter(x -> "CREWMATE".equals(x.role)).allMatch(x -> x.tasksDone >= tasksRequired))
                 end("CREWMATES WIN — all tasks completed!");
-        } else if ("report".equals(action)) {
+        } else if ("report".equals(action) && !meetingActive) {
+            meetingActive = true; votes.clear();
             status = "Meeting called! Players may vote.";
             note(p.name + " called a meeting.");
-        } else if ("vote".equals(action) && data.has("target")) {
+        } else if ("vote".equals(action) && meetingActive && data.has("target")) {
             String target = data.get("target").getAsString();
-            if (PLAYERS.containsKey(target) && PLAYERS.get(target).alive) {
-                PlayerState victim = PLAYERS.get(target); victim.alive=false;
-                note(p.name + " voted to eject " + victim.name + ".");
-                status = "Vote recorded. Ejected: " + victim.name + ".";
+            if (PLAYERS.containsKey(target) && PLAYERS.get(target).alive && !target.equals(p.id)) {
+                votes.put(p.id, target);
+                note(p.name + " voted.");
+                status = votes.size() + " votes recorded.";
             }
+        } else if ("endmeeting".equals(action) && meetingActive && PartyGamesRelayClient.isHost()) {
+            Map<String,Integer> totals = new LinkedHashMap<>();
+            for (String target : votes.values()) totals.merge(target, 1, Integer::sum);
+            int highest = totals.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+            List<String> leaders = totals.entrySet().stream().filter(e -> e.getValue() == highest && highest > 0)
+                .map(Map.Entry::getKey).toList();
+            if (leaders.size() == 1) {
+                PlayerState ejected = PLAYERS.get(leaders.get(0));
+                if (ejected != null) { ejected.alive = false; note(ejected.name + " was ejected."); }
+            } else note("No one was ejected (tie or no votes).");
+            meetingActive = false; votes.clear(); status = "Meeting ended.";
         }
     }
 
@@ -272,6 +288,8 @@ public final class PartyMinigameState {
         out.addProperty("active", active); out.addProperty("status", status);
         out.addProperty("timer", timer); out.addProperty("winner", winner);
         out.addProperty("potatoHolder", potatoHolder); out.addProperty("potatoTicks", potatoTicks);
+        out.addProperty("meetingActive", meetingActive);
+        JsonObject voteData = new JsonObject(); votes.forEach(voteData::addProperty); out.add("votes", voteData);
         JsonArray people = new JsonArray();
         for (PlayerState p : PLAYERS.values()) {
             JsonObject item = new JsonObject();
@@ -293,6 +311,9 @@ public final class PartyMinigameState {
             active = in.get("active").getAsBoolean(); status=in.get("status").getAsString();
             timer=in.get("timer").getAsInt(); winner=in.get("winner").getAsString();
             potatoHolder=in.get("potatoHolder").getAsString(); potatoTicks=in.get("potatoTicks").getAsInt();
+            meetingActive=in.has("meetingActive") && in.get("meetingActive").getAsBoolean();
+            votes.clear(); if(in.has("votes") && in.get("votes").isJsonObject())
+                in.getAsJsonObject("votes").entrySet().forEach(e -> votes.put(e.getKey(),e.getValue().getAsString()));
             PLAYERS.clear();
             for (var value : in.getAsJsonArray("players")) {
                 JsonObject item=value.getAsJsonObject();
