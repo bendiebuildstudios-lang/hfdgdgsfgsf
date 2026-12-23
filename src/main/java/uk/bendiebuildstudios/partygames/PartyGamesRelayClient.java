@@ -103,7 +103,11 @@ public final class PartyGamesRelayClient {
                             && message.getAsJsonObject("data").has("stage")
                             ? message.getAsJsonObject("data").get("stage").getAsInt() : -1;
                         if (claimedStage != PartyGamesGameState.roundStage) return;
-                        if (isHost()) PartyGamesGameState.acceptRemoteBingoClaim(claimedStage);
+                        String claimedGameId = message.has("data") && message.get("data").isJsonObject()
+                            && message.getAsJsonObject("data").has("gameId")
+                            ? message.getAsJsonObject("data").get("gameId").getAsString() : "";
+                        String claimantId = message.has("from") ? message.get("from").getAsString() : "";
+                        if (isHost()) PartyGamesGameState.acceptRemoteBingoClaim(claimedStage, claimantId, claimedGameId);
                         else {
                             PartyGamesAudio.stopNumberCall();
                             PartyGamesAudio.playBingo();
@@ -176,6 +180,7 @@ public final class PartyGamesRelayClient {
         message.addProperty("event", "bingo_claim");
         JsonObject data = new JsonObject();
         data.addProperty("stage", PartyGamesGameState.roundStage);
+        data.addProperty("gameId", PartyGamesGameState.currentGameId());
         message.add("data", data);
         ws.sendText(message.toString(), true);
     }
