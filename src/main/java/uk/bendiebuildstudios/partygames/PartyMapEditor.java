@@ -36,6 +36,8 @@ public final class PartyMapEditor {
  private static Point lastPoint;
  private static Point meetingButton;
  private static Point lightsSwitch;
+ private static Point waypoint;
+ private static boolean waypointTracking;
  private static final java.util.Map<String,Point> rooms=new java.util.LinkedHashMap<>();
  private static final List<String> taskRooms=new ArrayList<>();
  private static boolean recording,beacons;
@@ -48,6 +50,8 @@ public final class PartyMapEditor {
  public static List<Point> activeArea(){return List.copyOf(area);}
  public static Point activeMeetingButton(){return meetingButton;}
  public static Point activeLightsSwitch(){return lightsSwitch;}
+ public static Point activeWaypoint(){return waypoint;}
+ public static boolean waypointTracking(){return waypointTracking;}
  public static Point roomEntrance(String room){return rooms.get(room==null?"":room.toLowerCase(Locale.ROOT));}
  public static String taskRoom(int index){return index>=0&&index<taskRooms.size()?taskRooms.get(index):"";}
  public static String activeMapName(){return activeMap;}
@@ -64,7 +68,7 @@ public final class PartyMapEditor {
  public static boolean beacons(){return beacons;}
 
  public static int create(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  mapName=safeName(name);activeMap=mapName;warpCommand="";area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;lastPoint=null;mode=Mode.PAINT;recording=true;
+  mapName=safeName(name);activeMap=mapName;warpCommand="";area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;lastPoint=null;mode=Mode.PAINT;recording=true;
   source.sendFeedback(Component.literal("§aNew layout "+mapName+". Walk around to record the playable floor. Nothing is built or changed on the server."));
   return 1;
  }
@@ -84,11 +88,12 @@ public final class PartyMapEditor {
  private static boolean load(String name){
   try{
    JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();
-   area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;warpCommand=root.has("warpCommand")?root.get("warpCommand").getAsString():"";area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
+   area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;waypoint=null;warpCommand=root.has("warpCommand")?root.get("warpCommand").getAsString():"";area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
    if(root.has("taskRooms")&&root.get("taskRooms").isJsonArray())for(var v:root.getAsJsonArray("taskRooms"))taskRooms.add(v.getAsString());
    if(root.has("rooms")&&root.get("rooms").isJsonObject())for(var entry:root.getAsJsonObject("rooms").entrySet())rooms.put(entry.getKey().toLowerCase(Locale.ROOT),readPoint(entry.getValue().getAsJsonArray()));
    meetingButton=root.has("meetingButton")&&root.get("meetingButton").isJsonArray()?readPoint(root.getAsJsonArray("meetingButton")):null;
    lightsSwitch=root.has("lightsSwitch")&&root.get("lightsSwitch").isJsonArray()?readPoint(root.getAsJsonArray("lightsSwitch")):null;
+   waypoint=root.has("waypoint")&&root.get("waypoint").isJsonArray()?readPoint(root.getAsJsonArray("waypoint")):null;
    return true;
   }catch(Exception ignored){return false;}
  }
@@ -105,6 +110,9 @@ public final class PartyMapEditor {
   }
   // Keep task, room and meeting markers; the green perimeter itself is now
   // rendered as continuous world geometry rather than particles.
+  if(waypointTracking&&waypoint!=null){
+   for(int i=0;i<5;i++)client.level.addParticle(ParticleTypes.END_ROD,waypoint.x()+0.5,waypoint.y()+1.0+i*0.35,waypoint.z()+0.5,0,0.015,0);
+  }
   if(beacons){
    List<Point> floor=new ArrayList<>(area);
    for(int i=0;i<Math.min(4,floor.size());i++){
@@ -258,7 +266,20 @@ public final class PartyMapEditor {
   JsonObject roomData=new JsonObject();rooms.forEach((key,value)->{JsonArray coords=new JsonArray();coords.add(value.x());coords.add(value.y());coords.add(value.z());roomData.add(key,coords);});root.add("rooms",roomData);
   if(lightsSwitch!=null){JsonArray lights=new JsonArray();lights.add(lightsSwitch.x());lights.add(lightsSwitch.y());lights.add(lightsSwitch.z());root.add("lightsSwitch",lights);}
   if(meetingButton!=null){JsonArray button=new JsonArray();button.add(meetingButton.x());button.add(meetingButton.y());button.add(meetingButton.z());root.add("meetingButton",button);}
+  if(waypoint!=null){JsonArray mark=new JsonArray();mark.add(waypoint.x());mark.add(waypoint.y());mark.add(waypoint.z());root.add("waypoint",mark);}
   Files.writeString(file(mapName),root.toString(),StandardCharsets.UTF_8);
+ }
+ public static int setWaypoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  if(mapName.isBlank()||Minecraft.getInstance().player==null){source.sendFeedback(Component.literal("§cLoad or edit a hall first, then use /amap waypoint."));return 0;}
+  BlockPos pos=Minecraft.getInstance().player.blockPosition();waypoint=new Point(pos.getX(),pos.getY()-1,pos.getZ());
+  try{saveToDisk();source.sendFeedback(Component.literal("§aBingo waypoint saved for "+mapName+" at "+waypoint.x()+", "+waypoint.y()+", "+waypoint.z()+"."));return 1;}
+  catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save waypoint: "+ex.getMessage()));return 0;}
+ }
+ public static int toggleWaypoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  if(waypoint==null){source.sendFeedback(Component.literal("§cNo waypoint saved for this hall. Stand at the destination and use /amap waypoint first."));return 0;}
+  waypointTracking=!waypointTracking;
+  source.sendFeedback(Component.literal(waypointTracking?"§aWaypoint route guidance enabled. Follow the arrow and beacon.":"§eWaypoint route guidance hidden."));
+  return 1;
  }
  public static int save(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()||area.isEmpty()){source.sendFeedback(Component.literal("§cNo map area to save."));return 0;}
