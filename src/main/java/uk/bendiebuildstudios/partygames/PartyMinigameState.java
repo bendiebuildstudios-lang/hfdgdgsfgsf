@@ -617,15 +617,14 @@ public final class PartyMinigameState {
     private static void enforceMapBoundary() {
         if((game!=Game.AMONG_US&&game!=Game.HIDE_AND_SEEK)||mapArea.isEmpty())return;
         Minecraft client=Minecraft.getInstance();if(client.level==null)return;
-        int minX=mapArea.stream().mapToInt(PartyMapEditor.Point::x).min().orElse(0);
-        int maxX=mapArea.stream().mapToInt(PartyMapEditor.Point::x).max().orElse(0);
-        int minZ=mapArea.stream().mapToInt(PartyMapEditor.Point::z).min().orElse(0);
-        int maxZ=mapArea.stream().mapToInt(PartyMapEditor.Point::z).max().orElse(0);
+        Set<Long> playableColumns=new LinkedHashSet<>();
+        for(PartyMapEditor.Point point:mapArea)playableColumns.add(((long)point.x()<<32)^(point.z()&0xffffffffL));
         for(PlayerState player:new ArrayList<>(PLAYERS.values())){
             if(!player.alive||player.id.equals("practice-bot"))continue;
             var entity=client.level.players().stream().filter(e->e.getName().getString().equals(player.name)).findFirst().orElse(null);
             if(entity==null)continue;var pos=entity.blockPosition();
-            if(pos.getX()>=minX&&pos.getX()<=maxX&&pos.getZ()>=minZ&&pos.getZ()<=maxZ){outOfBoundsTicks.remove(player.id);continue;}
+            long column=((long)pos.getX()<<32)^(pos.getZ()&0xffffffffL);
+            if(playableColumns.contains(column)){outOfBoundsTicks.remove(player.id);continue;}
             int ticks=outOfBoundsTicks.getOrDefault(player.id,0)+1;outOfBoundsTicks.put(player.id,ticks);
             if(player.id.equals(localPlayerId())&&ticks%20==0)client.player.sendSystemMessage(Component.literal("§cRETURN TO THE PLAY AREA — "+Math.max(0,5-ticks/20)+"s"));
             if(ticks==1)note(player.name+" left the playable area. Return within 5 seconds or be removed.");
