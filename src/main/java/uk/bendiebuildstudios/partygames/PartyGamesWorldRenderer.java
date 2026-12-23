@@ -287,12 +287,13 @@ public final class PartyGamesWorldRenderer {
             if (player.alive || player.deadBody) {
                 var entity = client.level.players().stream()
                     .filter(p -> p.getName().getString().equals(player.name)).findFirst().orElse(null);
-                if (entity == null && !player.deadBody) continue;
-                double x = player.deadBody ? player.deadX : entity.getX();
-                double y = player.deadBody ? player.deadY : entity.getY();
-                double z = player.deadBody ? player.deadZ : entity.getZ();
-                float yaw = entity == null ? 0.0f : entity.getYRot();
-                String wool = WOOL[Math.floorMod(colourIndex++, WOOL.length)];
+                boolean practiceBot = entity == null && "practice-bot".equals(player.id) && client.player != null;
+                if (entity == null && !player.deadBody && !practiceBot) continue;
+                double x = player.deadBody ? player.deadX : practiceBot ? client.player.getX()+3.0 : entity.getX();
+                double y = player.deadBody ? player.deadY : practiceBot ? client.player.getY() : entity.getY();
+                double z = player.deadBody ? player.deadZ : practiceBot ? client.player.getZ()+1.5 : entity.getZ();
+                float yaw = entity == null ? (practiceBot ? client.player.getYRot() : 0.0f) : entity.getYRot();
+                String wool = WOOL[Math.floorMod(player.woolColour >= 0 ? player.woolColour : colourIndex++, WOOL.length)];
 
                 poseStack.pushPose();
                 poseStack.translate(x, y, z);
