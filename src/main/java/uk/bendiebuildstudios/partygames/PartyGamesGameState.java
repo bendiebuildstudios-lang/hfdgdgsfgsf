@@ -191,20 +191,29 @@ public final class PartyGamesGameState {
     public static void markCell(int ticket, int row, int col) {
         if (!active || won || ticket < 0 || ticket >= ticketCount()) return;
         if (row < 0 || row >= rows() || col < 0 || col >= columns()) return;
+        boolean changed = false;
         if ((mode == Mode.AMERICAN_75 || mode == Mode.IMAGE_5X5) && row == 2 && col == 2) {
-            markedCards[ticket][row][col] = true;
-            return;
+            if (!markedCards[ticket][row][col]) {
+                markedCards[ticket][row][col] = true;
+                changed = true;
+            }
+        } else {
+            int number = cards[ticket][row][col];
+            // Players may mark a number as soon as it is called, including while it
+            // remains in the recent-call strip. Marks are permanent for this card.
+            if (number > 0 && called.contains(number) && !markedCards[ticket][row][col]) {
+                markedCards[ticket][row][col] = true;
+                changed = true;
+            }
         }
-        int number = cards[ticket][row][col];
-        // Players may mark a number as soon as it is called, including while it
-        // remains in the recent-call strip. Marks are permanent for this card.
-        if (number > 0 && called.contains(number)) {
-            markedCards[ticket][row][col] = true;
+        if (changed) {
+            PartyGamesAudio.playMarkSound();
+            if (!CosmeticProfile.equipped().isBlank()) PartyGamesAudio.playPetInteract();
         }
     }
 
     public static List<Integer> recentCalls() {
-        return called.subList(Math.max(0, called.size() - 4), called.size());
+        return called.subList(Math.max(0, called.size() - 5), called.size());
     }
 
     public static boolean hasWinningLine() {
@@ -511,8 +520,8 @@ public final class PartyGamesGameState {
                 if (missedIndex >= 0) {
                     int missed = called.get(missedIndex);
                     if (hasUnmarkedCardNumber(missed) && growledMisses.add(missed)
-                        && CosmeticProfile.isEquipped("wolf")) {
-                        PartyGamesAudio.playWolfReaction("growl", 0.9F);
+                        && !CosmeticProfile.equipped().isBlank()) {
+                        PartyGamesAudio.playPetAngry();
                     }
                 }
             }

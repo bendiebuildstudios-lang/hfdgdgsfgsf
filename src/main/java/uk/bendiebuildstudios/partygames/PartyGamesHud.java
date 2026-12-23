@@ -20,16 +20,16 @@ public final class PartyGamesHud implements HudElement {
 
         // Keep the four most recent calls visible when F8 hides the full board.
         var recent = PartyGamesGameState.recentCalls();
-        int boxW = 34;
+        int boxW = 28;
         int gap = 5;
-        int stripW = boxW * 4 + gap * 3;
+        int stripW = boxW * 5 + gap * 4;
         int stripLeft = centre - stripW / 2;
         graphics.fill(stripLeft - 7, top + 24, stripLeft + stripW + 7, top + 55, 0xAA101318);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             int x = stripLeft + i * (boxW + gap);
             graphics.fill(x, top + 29, x + boxW, top + 50, 0xFF111318);
         }
-        int firstSlot = 4 - recent.size();
+        int firstSlot = 5 - recent.size();
         for (int i = 0; i < recent.size(); i++) {
             int x = stripLeft + (firstSlot + i) * (boxW + gap);
             graphics.fill(x + 1, top + 30, x + boxW - 1, top + 49, 0xFF3A414B);

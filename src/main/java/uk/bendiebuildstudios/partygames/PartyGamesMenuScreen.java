@@ -58,6 +58,7 @@ public final class PartyGamesMenuScreen extends Screen {
         addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 84, navW);
         addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 126, navW);
         addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 168, navW);
+        addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 210, navW);
 
         int x = contentLeft();
         int w = contentWidth();
@@ -86,9 +87,12 @@ public final class PartyGamesMenuScreen extends Screen {
                     x + half + gap, cardY + 52, half, 34);
             }
             case TUTORIAL -> {
-                addSecondaryButton("ONE LINE", b -> PartyGamesAudio.playTutorialStep(1), x + 12, top + 90, half, 32);
-                addSecondaryButton("A PATTERN", b -> PartyGamesAudio.playTutorialStep(2), x + half + gap, top + 90, half, 32);
-                addPrimaryButton("FULL HOUSE", b -> PartyGamesAudio.playTutorialStep(3), centre - 95, top + 142, 190, 32);
+                addPrimaryButton("START BINGO TUTORIAL", b ->
+                    Minecraft.getInstance().gui.setScreen(new PartyGamesTutorialScreen(
+                        PartyGamesGameState.Mode.BRITISH_90, null)), x + 12, top + 82, w - 24, 36);
+                addSecondaryButton("ONE LINE", b -> PartyGamesAudio.playTutorialStep(1), x + 12, top + 132, half, 32);
+                addSecondaryButton("A PATTERN", b -> PartyGamesAudio.playTutorialStep(2), x + half + gap, top + 132, half, 32);
+                addPrimaryButton("FULL HOUSE", b -> PartyGamesAudio.playTutorialStep(3), centre - 95, top + 180, 190, 32);
             }
             case SHOP -> {
                 int catW = (w - 36) / 3;
@@ -284,7 +288,8 @@ public final class PartyGamesMenuScreen extends Screen {
 
         // Navigation rail highlight
         int activeY = switch (page) {
-            case HOME, MODES, TUTORIAL -> Math.max(74, this.height / 2 - 118);
+            case HOME, MODES -> Math.max(74, this.height / 2 - 118);
+            case TUTORIAL -> Math.max(74, this.height / 2 - 118) + 210;
             case PARTY, CODE -> Math.max(74, this.height / 2 - 118) + 42;
             case SHOP -> Math.max(74, this.height / 2 - 118) + 84;
             case INVENTORY -> Math.max(74, this.height / 2 - 118) + 126;

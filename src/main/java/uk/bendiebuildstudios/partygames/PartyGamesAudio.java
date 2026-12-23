@@ -10,6 +10,7 @@ public final class PartyGamesAudio {
     private static float volume = 1.0F;
     private static float sliderPosition = 0.5F;
     private static SimpleSoundInstance currentNumberCall;
+    private static SimpleSoundInstance currentAnnouncement;
 
     private PartyGamesAudio() {}
 
@@ -40,7 +41,27 @@ public final class PartyGamesAudio {
         };
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, group + clip);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume));
+        currentAnnouncement = SimpleSoundInstance.forUI(sound, volume);
+        Minecraft.getInstance().getSoundManager().play(currentAnnouncement);
+    }
+
+    public static boolean isAnnouncementPlaying() {
+        return currentAnnouncement != null
+            && Minecraft.getInstance().getSoundManager().isActive(currentAnnouncement);
+    }
+
+    public static void playMarkSound() {
+        playMinecraftSound("item.brush.brushing", 1.0F);
+    }
+
+    public static void playInvalidBingo() {
+        playMinecraftSound("block.note_block.bass", 0.72F);
+    }
+
+    private static void playMinecraftSound(String path, float pitch) {
+        Identifier id = Identifier.fromNamespaceAndPath("minecraft", path);
+        SoundEvent event = SoundEvent.createVariableRangeEvent(id);
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, pitch));
     }
 
     private static String imageAudioTheme() {
@@ -89,6 +110,7 @@ public final class PartyGamesAudio {
 
     public static void playBingo() {
         playAnnouncement("we-have-a-bingo");
+        playMinecraftSound("ui.toast.challenge_complete", 1.0F);
     }
 
     public static void playHostEnded() {
