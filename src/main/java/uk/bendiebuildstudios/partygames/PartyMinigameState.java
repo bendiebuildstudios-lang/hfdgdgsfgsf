@@ -650,7 +650,7 @@ public final class PartyMinigameState {
             if (entity == null) continue;
             if (game == Game.HIDE_AND_SEEK && "HIDER".equals(player.role) && !player.ready) {
                 originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
-            } else if (game == Game.AMONG_US && (!player.id.equals(localPlayerId()) || soloTest) && (player.alive || player.deadBody)) {
+            } else if (game == Game.AMONG_US && (player.alive || player.deadBody)) {
                 originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
             } else {
                 Boolean original = originalInvisibility.remove(player.name); if (original != null) entity.setInvisible(original);
