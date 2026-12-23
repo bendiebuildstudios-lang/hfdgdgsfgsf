@@ -73,6 +73,8 @@ public final class PartyGamesMenuScreen extends Screen {
                 addSecondaryButton("CREATE / JOIN PARTY", b -> show(Page.PARTY), x + 206, this.height - 82,
                     Math.max(150, Math.min(220, w - 230)), 36);
                 addSecondaryButton("BINGOLD SHOP", b -> show(Page.SHOP), x + 24, this.height - 38, 170, 26);
+                addSecondaryButton("HOW TO PLAY", b -> show(Page.TUTORIAL), x + 206, this.height - 38,
+                    Math.max(150, Math.min(220, w - 230)), 26);
             }
             case MODES -> {
                 int cardY = top + 72;

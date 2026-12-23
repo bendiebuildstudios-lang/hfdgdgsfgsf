@@ -113,7 +113,7 @@ public final class PartyGamesAudio {
 
     public static void playBingo() {
         playAnnouncement("we-have-a-bingo");
-        playMinecraftSound("ui.toast.challenge_complete", 1.0F);
+        playMinecraftSound("entity.player.levelup", 1.0F);
     }
 
     public static void playHostEnded() {

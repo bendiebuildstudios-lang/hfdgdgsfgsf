@@ -106,12 +106,12 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.centeredText(this.font, Component.literal(recentNumber), x + boxW / 2, 50, 0xFFFFFFFF);
         }
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.stageName().replace("WIN: ", "")),
-            centre, 79, 0xFFFFFFFF);
+            centre, 82, 0xFFFFFFFF);
 
         // The current call is displayed prominently on the left side.
         int latest = PartyGamesGameState.called.isEmpty() ? -1 : PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
         int callPanelX = 12;
-        int callPanelY = Math.max(42, this.height / 2 - 92);
+        int callPanelY = Math.max(24, this.height / 2 - 122);
         graphics.fill(callPanelX, callPanelY, callPanelX + 112, callPanelY + 72, 0xDD111820);
         graphics.fill(callPanelX, callPanelY + 80, callPanelX + 112, callPanelY + 128, 0xDD111820);
         graphics.centeredText(this.font, Component.literal("NOW CALLING"), callPanelX + 56, callPanelY + 10, 0xFFFFE45C);
@@ -122,11 +122,11 @@ public final class PartyGamesGameScreen extends Screen {
                 int[] callArgb = {0xFFFF5555, 0xFFFFFF55, 0xFF5599FF, 0xFFFFFFFF};
                 String displayNumber = latest == 23 && PartyGamesGameState.special23Ticks > 0 ? "5000" : Integer.toString(latest);
                 graphics.centeredText(this.font, Component.literal(callColours[colourIndex] + " " + displayNumber),
-                    callPanelX + 56, callPanelY + 39, callArgb[colourIndex]);
+                    callPanelX + 56, callPanelY + 35, callArgb[colourIndex]);
             } else {
                 graphics.pose().pushMatrix();
                 graphics.pose().scale(3.4F, 3.4F);
-                graphics.centeredText(this.font, Component.literal(Integer.toString(latest)), Math.round((callPanelX + 56) / 3.4F), Math.round((callPanelY + 38) / 3.4F), 0xFFFFFF55);
+                graphics.centeredText(this.font, Component.literal(Integer.toString(latest)), Math.round((callPanelX + 56) / 3.4F), Math.round((callPanelY + 33) / 3.4F), 0xFFFFFF55);
                 graphics.pose().popMatrix();
             }
         } else {
@@ -170,7 +170,7 @@ public final class PartyGamesGameScreen extends Screen {
                     graphics.fill(x, y + cellH - 2, x + cellW - 1, y + cellH - 1, 0xFFE2E8FF);
                     graphics.fill(x, y, x + 1, y + cellH - 1, 0xFFE2E8FF);
                     graphics.fill(x + cellW - 2, y, x + cellW - 1, y + cellH - 1, 0xFFE2E8FF);
-                    if (number > 0) graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + cellW / 2, y + 4, 0xFFFFFFFF);
+                    if (number > 0) graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + cellW / 2, y + 2, 0xFFFFFFFF);
                     
                 }
             }
@@ -199,7 +199,7 @@ public final class PartyGamesGameScreen extends Screen {
                 graphics.fill(x, y + cellH - 5, x + cellW - 3, y + cellH - 3, 0xFFE2E8FF);
                 graphics.fill(x, y, x + 2, y + cellH - 3, 0xFFE2E8FF);
                 graphics.fill(x + cellW - 5, y, x + cellW - 3, y + cellH - 3, 0xFFE2E8FF);
-                graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + (cellW - 3) / 2, y + 15, 0xFFFFFFFF);
+                graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + (cellW - 3) / 2, y + 13, 0xFFFFFFFF);
                 
             }
         } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
@@ -257,7 +257,7 @@ public final class PartyGamesGameScreen extends Screen {
                 graphics.fill(x, y, x + 2, y + cellH - 2, 0xFFE2E8FF);
                 graphics.fill(x + cellW - 4, y, x + cellW - 2, y + cellH - 2, 0xFFE2E8FF);
                 String label = free ? "FREE" : Integer.toString(number);
-                graphics.centeredText(this.font, Component.literal(label), x + (cellW - 2) / 2, y + 10, 0xFFFFFFFF);
+                graphics.centeredText(this.font, Component.literal(label), x + (cellW - 2) / 2, y + 8, 0xFFFFFFFF);
                 
             }
         }
@@ -423,37 +423,31 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.fill(x - 7, y - 16, x + 78, y + 2, 0xDD111820);
         String heading = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? "PUPPET BINGO" : "ANNOUNCER";
         graphics.centeredText(this.font, Component.literal(heading), x + 35, y - 12, 0xFFFFE45C);
+        // A larger Minecraft-inspired host: block hair, a shaped face,
+        // bright eyes, a nose, collar and jacket instead of the old flat square.
         if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
-            // Felt puppet host with oversized eyes and a bright mouth.
-            graphics.fill(x + 12, y + 5, x + 59, y + 54, 0xFF287B70);
-            graphics.fill(x + 17, y + 9, x + 31, y + 25, 0xFFFFFFFF);
-            graphics.fill(x + 40, y + 9, x + 54, y + 25, 0xFFFFFFFF);
-            graphics.fill(x + 22, y + 15, x + 27, y + 22, 0xFF111827);
-            graphics.fill(x + 45, y + 15, x + 50, y + 22, 0xFF111827);
-            graphics.fill(x + 22, y + 34, x + 50, y + 44, 0xFFB72E52);
-            graphics.fill(x + 27, y + 36, x + 45, y + 39, 0xFFFFFFFF);
-            graphics.fill(x + 5, y + 55, x + 66, y + 72, 0xFF5D3E91);
-        } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
-            // British host: light skin, long brown hair and a blue top.
-            graphics.fill(x + 13, y + 4, x + 59, y + 54, 0xFF6B422C);
-            graphics.fill(x + 19, y + 10, x + 53, y + 48, 0xFFF1C9A8);
-            graphics.fill(x + 14, y + 11, x + 21, y + 49, 0xFF6B422C);
-            graphics.fill(x + 51, y + 11, x + 58, y + 49, 0xFF6B422C);
-            graphics.fill(x + 27, y + 25, x + 31, y + 29, 0xFF302018);
-            graphics.fill(x + 42, y + 25, x + 46, y + 29, 0xFF302018);
-            graphics.fill(x + 32, y + 37, x + 41, y + 39, 0xFFB85B62);
-            graphics.fill(x + 8, y + 55, x + 64, y + 73, 0xFF3D79B5);
+            graphics.fill(x + 8, y + 2, x + 66, y + 59, 0xFF287B70);
+            graphics.fill(x + 14, y + 8, x + 34, y + 28, 0xFFFFFFFF);
+            graphics.fill(x + 42, y + 8, x + 60, y + 28, 0xFFFFFFFF);
+            graphics.fill(x + 22, y + 14, x + 29, y + 24, 0xFF111827);
+            graphics.fill(x + 48, y + 14, x + 55, y + 24, 0xFF111827);
+            graphics.fill(x + 25, y + 35, x + 52, y + 48, 0xFF6E203D);
+            graphics.fill(x + 29, y + 35, x + 48, y + 39, 0xFFFFFFFF);
+            graphics.fill(x + 5, y + 59, x + 69, y + 78, 0xFF5D3E91);
         } else {
-            graphics.fill(x + 9, y + 3, x + 63, y + 55, 0xFF39251F);
-            graphics.fill(x + 15, y + 8, x + 57, y + 52, 0xFFE9B98E);
-            graphics.fill(x + 15, y + 8, x + 22, y + 52, 0xFF39251F);
-            graphics.fill(x + 50, y + 8, x + 57, y + 52, 0xFF39251F);
-            graphics.fill(x + 24, y + 23, x + 31, y + 29, 0xFF20264D);
-            graphics.fill(x + 42, y + 23, x + 49, y + 29, 0xFF20264D);
-            graphics.fill(x + 22, y + 18, x + 33, y + 21, 0xFF39251F);
-            graphics.fill(x + 40, y + 18, x + 51, y + 21, 0xFF39251F);
-            graphics.fill(x + 5, y + 55, x + 67, y + 74, 0xFF345D83);
-            graphics.fill(x + 28, y + 50, x + 44, y + 57, 0xFFB98A5A);
+            // Pixel-art announcer with hair, ears, eyes, nose, shirt and tie.
+            graphics.fill(x + 7, y + 1, x + 68, y + 61, 0xFF30221F);
+            graphics.fill(x + 14, y + 8, x + 61, y + 56, 0xFFF0C69E);
+            graphics.fill(x + 14, y + 8, x + 61, y + 18, 0xFF4A2D25);
+            graphics.fill(x + 7, y + 17, x + 17, y + 48, 0xFF4A2D25);
+            graphics.fill(x + 58, y + 17, x + 68, y + 48, 0xFF4A2D25);
+            graphics.fill(x + 22, y + 25, x + 29, y + 32, 0xFF211B19);
+            graphics.fill(x + 46, y + 25, x + 53, y + 32, 0xFF211B19);
+            graphics.fill(x + 35, y + 31, x + 41, y + 39, 0xFFD69F78);
+            graphics.fill(x + 27, y + 47, x + 48, y + 51, 0xFF8B4547);
+            graphics.fill(x + 4, y + 60, x + 71, y + 82, 0xFF315F91);
+            graphics.fill(x + 29, y + 60, x + 46, y + 70, 0xFFE2E8F0);
+            graphics.fill(x + 35, y + 68, x + 40, y + 79, 0xFFB63D4D);
         }
         boolean talking = PartyGamesAudio.isAnnouncementPlaying()
             && (System.currentTimeMillis() / 135L) % 2L == 0L;
