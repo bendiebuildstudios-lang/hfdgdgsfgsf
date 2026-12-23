@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 public final class PartyGamesClient implements ClientModInitializer {
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 7;
+    public static final int VARIANT = 8;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -89,7 +89,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("bingo").executes(context -> {
                 var client = net.minecraft.client.Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));
-                context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 7"));
+                context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 8"));
                 return 1;
             }));
             dispatcher.register(ClientCommands.literal("bingocreate").executes(context -> {
