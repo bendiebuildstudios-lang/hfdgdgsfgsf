@@ -170,7 +170,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("cleartasks").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.clearTasks(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("devmode").then(ClientCommands.argument("password", StringArgumentType.word())
-                    .executes(context -> { developerMode = "bingomod123".equals(StringArgumentType.getString(context, "password")); CosmeticProfile.setDeveloperUnlocks(developerMode); context.getSource().sendFeedback(Component.literal(developerMode ? "§aDeveloper mode enabled." : "§cIncorrect developer password.")); return developerMode ? 1 : 0; })))
+                    .executes(context -> { String setting=StringArgumentType.getString(context,"password"); developerMode="on".equalsIgnoreCase(setting)||"bingomod123".equals(setting); if("off".equalsIgnoreCase(setting))developerMode=false; CosmeticProfile.setDeveloperUnlocks(developerMode); context.getSource().sendFeedback(Component.literal(developerMode ? "§aDeveloper mode enabled — all shop items temporarily unlocked." : "§eDeveloper mode disabled — temporary unlocks removed.")); return 1; })))
                 .then(ClientCommands.literal("button").executes(context -> PartyMapEditor.setButton("", context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
@@ -220,7 +220,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return ended ? 1 : 0;
                 })));
             dispatcher.register(ClientCommands.literal("testgame").then(ClientCommands.argument("game",StringArgumentType.word()).suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hotpotato","hungergames","rps"),builder)).executes(context -> {
-                if(!developerMode){context.getSource().sendFeedback(Component.literal("§cDeveloper mode is disabled. Enable it with /amap devmode <password>."));return 0;}
+                if(!developerMode){context.getSource().sendFeedback(Component.literal("§cDeveloper mode is disabled. Enable it with /amap devmode on."));return 0;}
                 String name=StringArgumentType.getString(context,"game").toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");
                 PartyMinigameState.Game selected=switch(name){case "amongus"->PartyMinigameState.Game.AMONG_US;case "hidenseek"->PartyMinigameState.Game.HIDE_AND_SEEK;case "hotpotato"->PartyMinigameState.Game.HOT_POTATO;case "hungergames"->PartyMinigameState.Game.HUNGER_GAMES;case "rockpaperscissors","rps"->PartyMinigameState.Game.ROCK_PAPER_SCISSORS;default->null;};
                 if(selected==null){context.getSource().sendFeedback(Component.literal("§cUnknown game. Use amongus, hidenseek, hotpotato, hungergames or rps."));return 0;}
