@@ -58,6 +58,16 @@ public final class PartyGamesWorldRenderer {
         for (PartyMapEditor.Point p : area) columns.add(column(p.x(), p.z()));
         int floorY = area.stream().mapToInt(PartyMapEditor.Point::y).min().orElse(0) + 1;
         int topY = Math.max(floorY + 1, maxY);
+        Identifier hologramTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(hologramTexture), (pose, out) -> {
+            for (PartyMapEditor.Point p : area) {
+                float y = p.y() + 1.012f;
+                floorVertex(out, pose, p.x(), y, p.z());
+                floorVertex(out, pose, p.x(), y, p.z() + 1.0);
+                floorVertex(out, pose, p.x() + 1.0, y, p.z() + 1.0);
+                floorVertex(out, pose, p.x() + 1.0, y, p.z());
+            }
+        });
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
             for (PartyMapEditor.Point p : area) {
                 int x = p.x(), z = p.z();
@@ -71,6 +81,13 @@ public final class PartyGamesWorldRenderer {
                     edge(out, pose, x + 1, z, x + 1, z + 1, floorY, topY);
             }
         });
+    }
+
+    private static void floorVertex(VertexConsumer out, PoseStack.Pose pose, double x, double y, double z) {
+        out.addVertex(pose, (float)x, (float)y, (float)z)
+            .setColor(20, 255, 55, 105).setUv((float)(x % 2), (float)(z % 2))
+            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT)
+            .setNormal(pose, 0.0f, 1.0f, 0.0f);
     }
 
     private static long column(int x, int z) {
@@ -105,13 +122,13 @@ public final class PartyGamesWorldRenderer {
         drawPotatoHolderOutline(context, poseStack, entity);
         float bob = (float)Math.sin(client.level.getGameTime() * 0.12) * 0.06f;
         poseStack.pushPose();
-        poseStack.translate(entity.getX(), entity.getY() + 2.12 + bob, entity.getZ());
+        poseStack.translate(entity.getX(), entity.getY() + 2.22 + bob, entity.getZ());
         poseStack.mulPose(Axis.YP.rotationDegrees((client.level.getGameTime() * 2.5f) % 360.0f));
         Identifier potatoTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/item/potato.png");
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(potatoTexture),
             (pose, out) -> {
-                box(out, pose, -0.16f, -0.06f, -0.11f, 0.16f, 0.13f, 0.11f);
-                box(out, pose, -0.035f, 0.12f, -0.035f, 0.035f, 0.22f, 0.035f);
+                box(out, pose, -0.30f, -0.10f, -0.20f, 0.30f, 0.24f, 0.20f);
+                box(out, pose, -0.055f, 0.22f, -0.055f, 0.055f, 0.34f, 0.055f);
             });
         poseStack.popPose();
     }
@@ -135,7 +152,7 @@ public final class PartyGamesWorldRenderer {
 
     private static void potatoLine(VertexConsumer out, PoseStack.Pose pose,
                                    double x1,double y1,double z1,double x2,double y2,double z2) {
-        out.addVertex(pose,(float)x1,(float)y1,(float)z1).setColor(255,205,35,255).setNormal(pose,0,1,0).setLineWidth(4.0f);
+        out.addVertex(pose,(float)x1,(float)y1,(float)z1).setColor(255,45,45,255).setNormal(pose,0,1,0).setLineWidth(6.0f);
         out.addVertex(pose,(float)x2,(float)y2,(float)z2).setColor(255,205,35,255).setNormal(pose,0,1,0).setLineWidth(4.0f);
     }
 
