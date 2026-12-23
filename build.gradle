@@ -168,27 +168,10 @@ tasks.register("prepareBingoAudio") {
         // The original voice recordings live beside the image themes. Package
         // them into Minecraft's sounds namespace so the sound events can load them.
         copyNumbered("bbq", "food/audio", /^BBQ(?: - ?| )(\d+).*\.ogg$/)
-        def disneyNumbers = [
-            1:"Disney- 1Alien.ogg", 2:"Disney- 2Aurora.ogg", 3:"Disney- 3Baloo.ogg",
-            4:"Disney- 4Baymax.ogg", 5:"Disney- 5Beast.ogg", 6:"Disney- 6Dory.ogg",
-            7:"Disney- 7Genie.ogg", 8:"Disney- 8Hook.ogg", 9:"Disney- 9JackJack.ogg",
-            10:"Disney- 10Lilo.ogg", 11:"Disney- 11Male.ogg", 12:"Disney- 12Mickey.ogg",
-            13:"Disney- 13Migueel.ogg", 14:"Disney- 14Moana.ogg", 15:"Disney- 15Peter Pan.ogg",
-            16:"Disney- 16Pumba.ogg", 17:"Disney- 17Racehorse.ogg", 19:"Disney- 19Simba.ogg",
-            20:"Slinky.ogg", 22:"Disney- 20Stitch.ogg", 23:"Disney- 18Tigger.ogg",
-            24:"Disney- 22Tinkerbell.ogg", 25:"Disney- 23Winnie.ogg",
-            27:"Disney- 26BalloonGrandpa.ogg", 28:"Disney- 27Beauty.ogg",
-            29:"Disney- 28ChefRat.ogg", 30:"Disney- 29Clownfish.ogg",
-            31:"Disney- 30Demigod.ogg", 32:"Disney- 31Judy.ogg",
-            33:"Disney- 32LonghairPrincess.ogg", 34:"Disney- 33Racecar.ogg",
-            35:"Disney- 34RunningBoi.ogg", 36:"Disney- 35Scrooge.ogg",
-            37:"Disney- 36SnowQueen.ogg", 38:"Disney- 37Spaceman.ogg",
-            39:"Disney- 38StorybookGirl.ogg", 40:"Disney- 39Strongman.ogg",
-            41:"Disney- 40TapdancingRabbit.ogg"
-        ]
-        disneyNumbers.each { number, sourceName ->
-            copyAudio("disney", "disney/audio", sourceName, number + ".ogg")
-        }
+        // The numbered Disney calls already exist as flat OGGs in sounds/.
+        // These two extra recordings in the image folder fill the Slinky and Tigger slots.
+        copyAudio("disney", "disney/audio", "Slinky.ogg", "20.ogg")
+        copyAudio("disney", "disney/audio", "Disney- 18Tigger.ogg", "23.ogg")
         copyNumbered("marvel", "marvel/audio", /^Marvel- (\d+).*\.ogg$/)
 
         def fortniteNumbers = [
