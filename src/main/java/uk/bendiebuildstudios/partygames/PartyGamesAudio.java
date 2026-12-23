@@ -52,7 +52,7 @@ public final class PartyGamesAudio {
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, group + clip);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         currentCaption = PartyGamesCallouts.announcement(PartyGamesGameState.imageTheme, clip);
-        float playbackPitch = 1.35F;
+        float playbackPitch = 1.55F;
         currentAnnouncement = SimpleSoundInstance.forUI(sound, volume, playbackPitch);
         Minecraft.getInstance().getSoundManager().play(currentAnnouncement);
     }
@@ -144,7 +144,7 @@ public final class PartyGamesAudio {
     }
 
     public static void playCountdown(int number) {
-        float pitch = switch (number) { case 3 -> 0.90F; case 2 -> 1.00F; default -> 1.10F; };
+        float pitch = switch (number) { case 3 -> 0.95F; case 2 -> 1.15F; default -> 1.45F; };
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, pitch));
@@ -197,7 +197,7 @@ public final class PartyGamesAudio {
         currentCaption = mode == PartyGamesGameState.Mode.IMAGE_5X5
             ? PartyGamesCallouts.imageNumber(PartyGamesGameState.imageTheme, number)
             : "Number " + number;
-        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.0F);
+        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.4F)
         Minecraft.getInstance().getSoundManager().play(currentNumberCall);
     }
 }

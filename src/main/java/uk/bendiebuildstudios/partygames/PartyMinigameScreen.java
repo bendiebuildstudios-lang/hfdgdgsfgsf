@@ -19,7 +19,7 @@ public final class PartyMinigameScreen extends Screen {
         lobbyCodeAtInit = PartyGamesRelayClient.lobbyCode();
         activeAtInit = PartyMinigameState.active();
         int cx = width / 2;
-        int y = Math.max(100, height / 2 - 50);
+        int y = Math.max(72, Math.min(height - 92, height / 2 - 50));
         if (!PartyMinigameState.active()) {
             int devX=cx-171;
             addWide("BRITISH BINGO",devX,y-48,82,()->startBingo(PartyGamesGameState.Mode.BRITISH_90));
@@ -110,12 +110,19 @@ public final class PartyMinigameScreen extends Screen {
     }
 
     private void add(String label, int x, int y, Runnable action) {
+        if (this.width < 86 || this.height < 24) return;
+        int safeX=Math.max(2,Math.min(this.width-84,x));
+        int safeY=Math.max(2,Math.min(this.height-20,y));
         addRenderableWidget(Button.builder(Component.literal(label), b -> action.run())
-            .bounds(x, y, 82, 18).build());
+            .bounds(safeX, safeY, 82, 18).build());
     }
     private void addWide(String label, int x, int y, int width, Runnable action) {
+        if (this.width < 6 || this.height < 24) return;
+        int safeWidth=Math.max(1,Math.min(width,this.width-4));
+        int safeX=Math.max(2,Math.min(this.width-safeWidth-2,x));
+        int safeY=Math.max(2,Math.min(this.height-20,y));
         addRenderableWidget(Button.builder(Component.literal(label), b -> action.run())
-            .bounds(x, y, width, 18).build());
+            .bounds(safeX, safeY, safeWidth, 18).build());
     }
 
     @Override public void tick() {

@@ -168,8 +168,9 @@ public final class PartyMinigameState {
                 List<PlayerState> shuffled = new ArrayList<>(PLAYERS.values());
                 Collections.shuffle(shuffled, RANDOM);
                 if(soloTest){
-                    PlayerState local=PLAYERS.get(soloPlayerId);if(local!=null)local.role="IMPOSTOR";
-                    for(PlayerState other:PLAYERS.values())if(!other.id.equals(soloPlayerId))other.role="CREWMATE";
+                    // Solo map testing must let the human complete real tasks.
+                    PlayerState local=PLAYERS.get(soloPlayerId);if(local!=null)local.role="CREWMATE";
+                    for(PlayerState other:PLAYERS.values())if(!other.id.equals(soloPlayerId))other.role="IMPOSTOR";
                 }else{
                     shuffled.get(0).role = "IMPOSTOR";
                     for (int i=1;i<shuffled.size();i++) shuffled.get(i).role = "CREWMATE";

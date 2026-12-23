@@ -677,9 +677,12 @@ public final class PartyGamesGameState {
     }
 
     private static boolean hasUnmarkedCardNumber(int number) {
-        for (int ticket = 0; ticket < ticketCount(); ticket++) {
-            for (int row = 0; row < rows(); row++) {
-                for (int col = 0; col < columns(); col++) {
+        for (int ticket = 0; ticket < Math.min(ticketCount(), cards.length); ticket++) {
+            if (cards[ticket] == null || markedCards[ticket] == null) continue;
+            for (int row = 0; row < Math.min(rows(), Math.min(cards[ticket].length, markedCards[ticket].length)); row++) {
+                if (cards[ticket][row] == null || markedCards[ticket][row] == null) continue;
+                int columns = Math.min(columns(), Math.min(cards[ticket][row].length, markedCards[ticket][row].length));
+                for (int col = 0; col < columns; col++) {
                     if (cards[ticket][row][col] == number && !markedCards[ticket][row][col]) return true;
                 }
             }

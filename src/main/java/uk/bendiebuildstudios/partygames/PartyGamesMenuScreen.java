@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class PartyGamesMenuScreen extends Screen {
-    private enum Page { MODES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON }
+    private enum Page { HOME, MODES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON }
     private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS }
     private enum InventoryCategory { PETS, PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS }
     private ShopCategory shopCategory = ShopCategory.PETS;
@@ -30,7 +30,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private boolean redeemPending;
     private static final Map<String, PlayerSkin> PARTY_SKINS = new ConcurrentHashMap<>();
     private static final Set<String> PENDING_SKINS = ConcurrentHashMap.newKeySet();
-    private Page page = Page.MODES;
+    private Page page = Page.HOME;
 
     private static final int NAV_WIDTH = 174;
     private static final Identifier HERO_IMAGE =
@@ -59,12 +59,15 @@ public final class PartyGamesMenuScreen extends Screen {
         int navY = Math.max(74, this.height / 2 - 118);
         int navW = NAV_WIDTH - 42;
 
-        // HOME is the landing page, not a navigation destination. Party joining stays in PARTY LOBBY.
-        addNavButton("PARTY LOBBY", Page.PARTY, navX, navY, navW);
-        addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 42, navW);
-        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 84, navW);
+        addNavButton("HOME", Page.HOME, navX, navY, navW);
+        addNavButton("PLAY BINGO", Page.MODES, navX, navY + 42, navW);
+        addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 84, navW);
+        addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 126, navW);
         addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 168, navW);
-        addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 210, navW);
+        addNavButton("JOIN WITH CODE", Page.CODE, navX, navY + 210, navW);
+        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 252, navW);
+        addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 294, navW);
+        addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 336, navW);
 
         int x = contentLeft();
         int w = contentWidth();
@@ -74,6 +77,12 @@ public final class PartyGamesMenuScreen extends Screen {
         int half = (w - gap) / 2;
 
         switch (page) {
+            case HOME -> {
+                addPrimaryButton("PLAY NOW", b -> show(Page.MODES), x + 24, this.height - 82, 170, 36);
+                addSecondaryButton("CREATE / JOIN PARTY", b -> show(Page.PARTY), x + 206, this.height - 82,
+                    Math.max(150, Math.min(220, w - 230)), 36);
+                addSecondaryButton("BINGOLD SHOP", b -> show(Page.SHOP), x + 24, this.height - 38, 170, 26);
+            }
             case MODES -> {
                 int cardY = top + 72;
                 addPrimaryButton("BRITISH BINGO  •  90 BALL", b -> start(PartyGamesGameState.Mode.BRITISH_90),
@@ -192,10 +201,10 @@ public final class PartyGamesMenuScreen extends Screen {
                     x + 12, top + 108, w - 24, 32);
             }
             case PARTY -> {
-                addPrimaryButton("CREATE LOBBY", b -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()), x + 12, this.height - 76, 170, 34);
-                addSecondaryButton("JOIN LOBBY", b -> show(Page.CODE), x + 194, this.height - 76,
+                addPrimaryButton("CREATE PARTY", b -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()), x + 12, this.height - 76, 170, 34);
+                addSecondaryButton("JOIN PARTY", b -> show(Page.CODE), x + 194, this.height - 76,
                     Math.max(140, Math.min(180, w - 206)), 34);
-                addSecondaryButton("LEAVE LOBBY", b -> PartyGamesRelayClient.leave(), x + 12, this.height - 36, 170, 26);
+                addSecondaryButton("LEAVE PARTY", b -> PartyGamesRelayClient.leave(), x + 12, this.height - 36, 170, 26);
             }
             case REDEEM -> {
                 int keyW = 48;
@@ -414,6 +423,12 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 125, 18, 0xFFFFE45C);
         switch (page) {
+            case HOME -> {
+                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
+                label(graphics, "WELCOME TO BINGO CLUB", x + 24, 76, 0xFFFFFFFF);
+                label(graphics, "Play Bingo, invite friends and earn Bingold.", x + 24, 104, 0xFFB2C1D4);
+                label(graphics, "Create a party or join a friend's party to play together.", x + 24, 132, 0xFFFFD45A);
+            }
             case MODES -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "CHOOSE YOUR GAME", x + 24, 76, 0xFFFFFFFF);
