@@ -83,7 +83,7 @@ public final class PartyMapEditor {
   }
   if(beacons){
    List<Point> floor=new ArrayList<>(area);
-   for(int i=0;i<Math.min(24,floor.size());i++){
+   for(int i=0;i<Math.min(4,floor.size());i++){
     Point p=floor.get(client.level.random.nextInt(floor.size()));
     client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,p.y()+0.12,p.z()+0.5,0,0.015,0);
    }
