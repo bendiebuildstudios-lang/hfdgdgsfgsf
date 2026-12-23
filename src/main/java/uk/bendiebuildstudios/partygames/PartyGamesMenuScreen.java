@@ -257,7 +257,7 @@ public final class PartyGamesMenuScreen extends Screen {
             .bounds(x, y, width, height).build());
     }
 
-    private void drawPlayerHead(GuiGraphicsExtractor graphics, PartyGamesRelayClient.Player player, int x, int y) {
+    static void drawPlayerHead(GuiGraphicsExtractor graphics, PartyGamesRelayClient.Player player, int x, int y) {
         String id = player.uuid();
         try {
             UUID uuid = UUID.fromString(id);
