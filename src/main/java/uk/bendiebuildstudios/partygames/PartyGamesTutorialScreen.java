@@ -53,7 +53,8 @@ public final class PartyGamesTutorialScreen extends Screen {
             else if (step == 2) PartyGamesAudio.playAnnouncement("two-lines");
             else if (step == finalStep()) PartyGamesAudio.playAnnouncement("full-house");
         } else {
-            if (step >= 1 && step <= 3) PartyGamesAudio.playAnnouncement("first-a-line");
+            if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
+            else if (step == 2 || step == 3) PartyGamesAudio.playTutorialDing();
             else if (step == 4) PartyGamesAudio.playAnnouncement("then-a-pattern");
             else if (step == finalStep()) PartyGamesAudio.playAnnouncement("full-house");
         }
