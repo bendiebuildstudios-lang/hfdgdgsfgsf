@@ -35,7 +35,8 @@ public final class PartyGamesTutorialScreen extends Screen {
             for (int col = 0; col < 5; col++) pattern[row][col] = RANDOM.nextFloat() < 0.42F;
         }
         pattern[2][2] = true;
-        PartyGamesAudio.playAnnouncement("good-luck");
+        // British 90-ball opens with the traditional "Eyes Down" call, not the generic next-game intro.
+        PartyGamesAudio.playAnnouncement(mode == PartyGamesGameState.Mode.BRITISH_90 ? "eyes-down" : "good-luck");
     }
 
     private int finalStep() { return mode == PartyGamesGameState.Mode.BRITISH_90 ? 4 : 6; }
@@ -104,8 +105,8 @@ public final class PartyGamesTutorialScreen extends Screen {
         else
             PartyGamesGameState.start(mode);
         Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
-        // Eyes Down is deliberately the first call after the tutorial has closed.
-        PartyGamesAudio.playAnnouncement("eyes-down");
+        // British Bingo already played Eyes Down as its opening announcement; other modes play it when the tutorial closes.
+        if (mode != PartyGamesGameState.Mode.BRITISH_90) PartyGamesAudio.playAnnouncement("eyes-down");
     }
 
     private String titleForStep() {
