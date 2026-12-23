@@ -426,7 +426,7 @@ public final class PartyGamesGameState {
                         valid = lines >= 2;
                     } else {
                         valid = true;
-                        for (int row = 0; row < 5; row++) for (int col = 0; col < 5; col++)
+                        for (int row = 0; row < rows(); row++) for (int col = 0; col < columns(); col++)
                             if (winningPattern[row][col] && !(row == 2 && col == 2) && !marks[row][col]) valid = false;
                     }
                 } else if (claimedStage == 2) {

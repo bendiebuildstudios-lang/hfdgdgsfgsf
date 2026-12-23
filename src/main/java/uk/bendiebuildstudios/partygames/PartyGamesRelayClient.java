@@ -107,7 +107,8 @@ public final class PartyGamesRelayClient {
                             && message.getAsJsonObject("data").has("gameId")
                             ? message.getAsJsonObject("data").get("gameId").getAsString() : "";
                         String claimantId = message.has("from") ? message.get("from").getAsString() : "";
-                        if (isHost()) PartyGamesGameState.acceptRemoteBingoClaim(claimedStage, claimantId, claimedGameId);
+                        if (isHost() && message.has("data") && message.get("data").isJsonObject())
+                            PartyGamesGameState.acceptRemoteBingoClaim(message.getAsJsonObject("data"), claimantId);
                         else {
                             PartyGamesAudio.stopNumberCall();
                             PartyGamesAudio.playBingo();
@@ -181,6 +182,26 @@ public final class PartyGamesRelayClient {
         JsonObject data = new JsonObject();
         data.addProperty("stage", PartyGamesGameState.roundStage);
         data.addProperty("gameId", PartyGamesGameState.currentGameId());
+        JsonArray cardTickets = new JsonArray();
+        JsonArray markTickets = new JsonArray();
+        for (int ticket = 0; ticket < PartyGamesGameState.ticketCount(); ticket++) {
+            JsonArray cardRows = new JsonArray();
+            JsonArray markRows = new JsonArray();
+            for (int row = 0; row < PartyGamesGameState.rows(); row++) {
+                JsonArray cardRow = new JsonArray();
+                JsonArray markRow = new JsonArray();
+                for (int col = 0; col < PartyGamesGameState.columns(); col++) {
+                    cardRow.add(PartyGamesGameState.cards[ticket][row][col]);
+                    markRow.add(PartyGamesGameState.markedCards[ticket][row][col]);
+                }
+                cardRows.add(cardRow);
+                markRows.add(markRow);
+            }
+            cardTickets.add(cardRows);
+            markTickets.add(markRows);
+        }
+        data.add("cards", cardTickets);
+        data.add("marks", markTickets);
         message.add("data", data);
         ws.sendText(message.toString(), true);
     }
