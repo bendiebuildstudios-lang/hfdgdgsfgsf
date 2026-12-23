@@ -23,6 +23,7 @@ public final class PartyMinigameScreen extends Screen {
                 add("HIDE AND SEEK", cx - 105, y, () -> start(PartyMinigameState.Game.HIDE_AND_SEEK));
                 add("HOT POTATO", cx, y, () -> start(PartyMinigameState.Game.HOT_POTATO));
                 add("HUNGER GAMES", cx + 105, y, () -> start(PartyMinigameState.Game.HUNGER_GAMES));
+                add("ROCK PAPER SCISSORS", cx - 50, y + 30, () -> start(PartyMinigameState.Game.ROCK_PAPER_SCISSORS));
             }
         } else {
             PartyMinigameState.Game game = PartyMinigameState.game();
@@ -41,6 +42,11 @@ public final class PartyMinigameScreen extends Screen {
                     add("HIDE / UNHIDE", cx - 90, y, () -> action("hide", null));
                 }
                 case HOT_POTATO -> {
+                }
+                case ROCK_PAPER_SCISSORS -> {
+                    add("ROCK", cx - 150, y, () -> choose("ROCK"));
+                    add("PAPER", cx - 50, y, () -> choose("PAPER"));
+                    add("SCISSORS", cx + 50, y, () -> choose("SCISSORS"));
                 }
                 case HUNGER_GAMES -> {
                     add("SEARCH FOR LOOT", cx - 150, y, () -> action("loot", null));
@@ -74,6 +80,10 @@ public final class PartyMinigameScreen extends Screen {
     }
     private void action(String action, String target) {
         PartyGamesRelayClient.sendMinigameAction(action, target);
+        Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
+    }
+    private void choose(String choice) {
+        PartyGamesRelayClient.sendMinigameAction("choose", null, choice);
         Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
     }
     private boolean isRole(String role) {
