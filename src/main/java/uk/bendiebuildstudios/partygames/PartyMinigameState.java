@@ -270,7 +270,7 @@ public final class PartyMinigameState {
     }
 
     private static void amongUsAction(PlayerState p, String action, JsonObject data) {
-        if ("task".equals(action) && "CREWMATE".equals(p.role) && p.tasksDone < tasksRequired) {
+        if ("task".equals(action) && ("CREWMATE".equals(p.role)||soloTest) && p.tasksDone < tasksRequired) {
             int index = data.has("taskIndex") ? data.get("taskIndex").getAsInt() : -1;
             if (!mapTasks.isEmpty()) {
                 if (index < 0 || index >= mapTasks.size() || !p.completedTasks.add(index)) return;
@@ -291,7 +291,7 @@ public final class PartyMinigameState {
             lightsSabotaged = true; sabotageTicks = 20 * 30;
             note(p.name + " sabotaged the lights!");
             status = "LIGHTS SABOTAGED — crewmates must repair them.";
-        } else if ("repair".equals(action) && "CREWMATE".equals(p.role) && lightsSabotaged) {
+        } else if ("repair".equals(action) && ("CREWMATE".equals(p.role)||soloTest) && lightsSabotaged) {
             lightsSabotaged = false; sabotageTicks = 0;
             note(p.name + " repaired the lights.");
             status = "Lights restored.";
@@ -428,9 +428,9 @@ public final class PartyMinigameState {
                 var pos=block.getBlockPos();
                 if(mapMeetingButton!=null&&pos.getX()==mapMeetingButton.x()&&pos.getY()==mapMeetingButton.y()&&pos.getZ()==mapMeetingButton.z()){
                     requestAction("report",null);worldActionCooldown=15;
-                }else if(me!=null&&"CREWMATE".equals(me.role)&&mapLightsSwitch!=null&&pos.getX()==mapLightsSwitch.x()&&pos.getY()==mapLightsSwitch.y()&&pos.getZ()==mapLightsSwitch.z()&&lightsSabotaged){
+                }else if(me!=null&&("CREWMATE".equals(me.role)||soloTest)&&mapLightsSwitch!=null&&pos.getX()==mapLightsSwitch.x()&&pos.getY()==mapLightsSwitch.y()&&pos.getZ()==mapLightsSwitch.z()&&lightsSabotaged){
                     requestAction("repair",null);worldActionCooldown=15;
-                }else if(me!=null&&"CREWMATE".equals(me.role)){
+                }else if(me!=null&&("CREWMATE".equals(me.role)||soloTest)){
                     for(int i=0;i<mapTasks.size();i++){PartyMapEditor.Point point=mapTasks.get(i);
                         if(point.x()==pos.getX()&&point.y()==pos.getY()&&point.z()==pos.getZ()&&!taskCompleted(local,i)){
                             sendTaskAction(i);worldActionCooldown=12;break;
