@@ -13,7 +13,8 @@ public final class PartyMinigameHud implements HudElement {
         if (client.player == null) return;
         java.util.List<PartyGamesRelayClient.Player> relayMembers=PartyGamesRelayClient.players();
         if (!PartyMinigameState.active()) {
-            PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,relayMembers);
+            if (!PartyBingoPopout.enabled())
+                PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,relayMembers);
             return;
         }
         java.util.List<PartyGamesRelayClient.Player> visibleMembers=new java.util.ArrayList<>();
