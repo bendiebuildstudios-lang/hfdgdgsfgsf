@@ -243,7 +243,8 @@ public final class PartyGamesTutorialScreen extends Screen {
                     graphics.fill(x, y, x + cell - 2, y + cell - 2, active ? 0xFFFFD84D : base);
                     String number = Integer.toString(row * grid + col + 1);
                     if (grid==5&&row==2&&col==2) {
-                        graphics.centeredText(font,Component.literal("FREE"),x+cell/2-1,y+cell/2-4,active?0xFF111827:0xFFFFFFFF);
+                        // Draw FREE once after the grid so no stale card glyph can show through.
+                        continue;
                     } else if (mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme != null) {
                         if (row == 2 && col == 2) {
                             graphics.centeredText(font, Component.literal("FREE"), x + cell / 2 - 1,
@@ -258,6 +259,12 @@ public final class PartyGamesTutorialScreen extends Screen {
                             y + cell / 2 - 4, active ? 0xFF111827 : 0xFFFFFFFF);
                     }
                 }
+            }
+            if(grid==5){
+                int fx=startX+2*cell,fy=startY+2*cell;
+                boolean freeActive=highlighted(2,2,grid);
+                graphics.fill(fx,fy,fx+cell-2,fy+cell-2,freeActive?0xFFFFD84D:0xFF4656A0);
+                graphics.centeredText(font,Component.literal("FREE"),fx+cell/2,fy+cell/2-4,freeActive?0xFF111827:0xFFFFFFFF);
             }
         }
         graphics.centeredText(font, Component.literal("AUTOMATIC DEMO  •  STEP " + (step + 1) + " OF " + (finalStep() + 1)),

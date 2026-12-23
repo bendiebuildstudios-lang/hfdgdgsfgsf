@@ -424,8 +424,6 @@ public final class PartyGamesMenuScreen extends Screen {
                 int half = (w - 36) / 2;
                 panel(graphics, x + 12, rowY, half, 78, 0xFF4859A5);
                 panel(graphics, x + 24 + half, rowY, half, 78, 0xFF4859A5);
-                drawImage(graphics, FOOD_IMAGE, x + half - 8, rowY + 6, 64, 64);
-                drawImage(graphics, MARVEL_IMAGE, x + w - 88, rowY + 6, 64, 64);
                 centered(graphics, "BRITISH", x + 12 + half / 2, rowY + 27, 0xFFFFFFFF);
                 centered(graphics, "AMERICAN", x + 24 + half + half / 2, rowY + 27, 0xFFFFFFFF);
                 label(graphics, "IMAGE BINGO  •  FORTNITE / MARVEL / DISNEY / FOOD", x + 24, rowY + 100, 0xFFFFE45C);

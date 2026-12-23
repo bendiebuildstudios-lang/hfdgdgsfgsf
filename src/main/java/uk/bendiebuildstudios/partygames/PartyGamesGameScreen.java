@@ -103,9 +103,16 @@ public final class PartyGamesGameScreen extends Screen {
         for (int i = 0; i < recent.size(); i++) {
             int x = stripX + (firstSlot + i) * (boxW + gap);
             graphics.fill(x + 1, 44, x + boxW - 1, 67, 0xFF3A414B);
-            String recentNumber = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 && recent.get(i) == 23 && PartyGamesGameState.special23Ticks > 0
-                ? "5000" : Integer.toString(recent.get(i));
-            graphics.centeredText(this.font, Component.literal(recentNumber), x + boxW / 2, 50, 0xFFFFFFFF);
+            int recentValue=recent.get(i);
+            String recentNumber = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 && recentValue == 23 && PartyGamesGameState.special23Ticks > 0
+                ? "5000" : Integer.toString(recentValue);
+            if(PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75){
+                String letter=recentValue<=15?"B":recentValue<=30?"I":recentValue<=45?"N":recentValue<=60?"G":"O";
+                recentNumber=letter+recentNumber;
+            }
+            if(PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5){
+                graphics.blit(PartyGamesGameState.imageTheme.textureFor(recentValue),x+2,44,x+boxW-2,67,0.0F,1.0F,0.0F,1.0F);
+            }else graphics.centeredText(this.font, Component.literal(recentNumber), x + boxW / 2, 50, 0xFFFFFFFF);
         }
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.stageName().replace("WIN: ", "")),
             centre, 82, 0xFFFFFFFF);
@@ -125,10 +132,17 @@ public final class PartyGamesGameScreen extends Screen {
                 String displayNumber = latest == 23 && PartyGamesGameState.special23Ticks > 0 ? "5000" : Integer.toString(latest);
                 graphics.centeredText(this.font, Component.literal(callColours[colourIndex] + " " + displayNumber),
                     callPanelX + 56, callPanelY + 35, callArgb[colourIndex]);
+            } else if(PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5){
+                graphics.blit(PartyGamesGameState.imageTheme.textureFor(latest),callPanelX+20,callPanelY+27,callPanelX+92,callPanelY+68,0.0F,1.0F,0.0F,1.0F);
             } else {
+                String callText=Integer.toString(latest);
+                if(PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75){
+                    String letter=latest<=15?"B":latest<=30?"I":latest<=45?"N":latest<=60?"G":"O";
+                    callText=letter+" "+latest;
+                }
                 graphics.pose().pushMatrix();
                 graphics.pose().scale(3.4F, 3.4F);
-                graphics.centeredText(this.font, Component.literal(Integer.toString(latest)), Math.round((callPanelX + 56) / 3.4F), Math.round((callPanelY + 33) / 3.4F), 0xFFFFFF55);
+                graphics.centeredText(this.font, Component.literal(callText), Math.round((callPanelX + 56) / 3.4F), Math.round((callPanelY + 33) / 3.4F), 0xFFFFFF55);
                 graphics.pose().popMatrix();
             }
         } else {
