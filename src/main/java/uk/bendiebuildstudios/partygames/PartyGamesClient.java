@@ -192,9 +192,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("recordtalk").executes(context -> PartyBingoNpc.recordTalk(context.getSource())))
                 .then(ClientCommands.literal("stoptalk").executes(context -> PartyBingoNpc.stopTalk(context.getSource())))
                 .then(ClientCommands.literal("playtalk").executes(context -> PartyBingoNpc.playTalkCommand(context.getSource())))
-                .then(ClientCommands.literal("preview").executes(context -> PartyBingoNpc.preview(context.getSource()))
-                    .then(ClientCommands.argument("name", StringArgumentType.word())
-                    .executes(context -> PartyMapEditor.preview(StringArgumentType.getString(context, "name"), context.getSource()))));
+                .then(ClientCommands.literal("preview").executes(context -> PartyBingoNpc.preview(context.getSource()))));
             dispatcher.register(ClientCommands.literal("potato")
                 .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
                     .executes(context -> PartyMinigameState.addPotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
