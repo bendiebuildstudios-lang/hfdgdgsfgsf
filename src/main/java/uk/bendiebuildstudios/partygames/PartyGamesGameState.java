@@ -19,8 +19,8 @@ public final class PartyGamesGameState {
     public enum Mode { BRITISH_90, AMERICAN_75, IMAGE_5X5, ARCADE_4X4 }
 
     private static final Random RANDOM = new Random();
-    private static final int AUTO_CALL_INTERVAL_TICKS = 200; // 10 seconds
-    private static final int FIRST_CALL_INTERVAL_TICKS = 60; // 3 seconds
+    private static final int AUTO_CALL_INTERVAL_TICKS = 300; // 15 seconds
+    private static final int FIRST_CALL_INTERVAL_TICKS = 80; // 4 seconds
     private static int autoCallTicks = 0;
     private static int countdownTicks = 0;
     private static int lastCountdownSecond = 4;
