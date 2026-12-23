@@ -54,8 +54,9 @@ public final class PartyMinigameHud implements HudElement {
         int distance = (int)Math.round(Math.sqrt(nearestDistance));
         int centre = graphics.guiWidth() / 2;
         graphics.fill(centre - 104, 8, centre + 104, 45, 0xAA07130D);
+        String room=PartyMinigameState.taskRoomLabel(nearest);
         graphics.centeredText(client.font, Component.literal(arrows[sector] + "  TASK " + (nearest + 1)
-            + "  •  " + distance + "m  •  " + remaining + " LEFT"), centre, 14, 0xFFFFFFFF);
+            + (room.isBlank()?"":" • "+room.toUpperCase(java.util.Locale.ROOT)) + "  •  " + distance + "m  •  " + remaining + " LEFT"), centre, 14, 0xFFFFFFFF);
         graphics.centeredText(client.font, Component.literal("Punch the glowing white task block to complete it"),
             centre, 29, 0xFFB8F3CE);
     }
