@@ -65,7 +65,7 @@ public final class PartyMapEditor {
  }
  public static int use(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(!load(name)){source.sendFeedback(Component.literal("§cMap not found. Create it first with /amap create "+name+"."));return 0;}
-  activeMap=safeName(name);mapName=activeMap;recording=false;
+  activeMap=safeName(name);mapName=activeMap;recording=false;beacons=true;outlineTicks=0;
   source.sendFeedback(Component.literal("§aActive minigame map: "+activeMap+" • shared layout for Among Us and Hide and Seek."));
   return 1;
  }
