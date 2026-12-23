@@ -289,11 +289,15 @@ public final class PartyGamesWorldRenderer {
             if (player.alive || player.deadBody) {
                 var entity = client.level.players().stream()
                     .filter(p -> p.getName().getString().equals(player.name)).findFirst().orElse(null);
-                boolean practiceBot = entity == null && "practice-bot".equals(player.id) && client.player != null;
+                boolean practiceBot = entity == null && player.id.startsWith("practice-bot") && client.player != null;
                 if (entity == null && !player.deadBody && !practiceBot) continue;
-                double x = player.deadBody ? player.deadX : practiceBot ? client.player.getX()+3.0 : entity.getX();
+                int botNumber=1;
+                if(practiceBot){try{botNumber=Integer.parseInt(player.id.substring("practice-bot-".length()));}catch(RuntimeException ignored){}}
+                double botX=botNumber==2?-3.0:botNumber==3?0.0:3.0;
+                double botZ=botNumber==2?1.5:botNumber==3?-3.0:1.5;
+                double x = player.deadBody ? player.deadX : practiceBot ? client.player.getX()+botX : entity.getX();
                 double y = player.deadBody ? player.deadY : practiceBot ? client.player.getY() : entity.getY();
-                double z = player.deadBody ? player.deadZ : practiceBot ? client.player.getZ()+1.5 : entity.getZ();
+                double z = player.deadBody ? player.deadZ : practiceBot ? client.player.getZ()+botZ : entity.getZ();
                 float yaw = entity == null ? (practiceBot ? client.player.getYRot() : 0.0f) : entity.getYRot();
                 String wool = WOOL[Math.floorMod(player.woolColour >= 0 ? player.woolColour : colourIndex++, WOOL.length)];
 
