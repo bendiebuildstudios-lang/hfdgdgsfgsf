@@ -113,6 +113,35 @@ export class BingoLobby {
   private state: DurableObjectState;
   private sessions = new Map<WebSocket, { id: string; name: string; host: boolean; uuid: string }>();
 
+  /**
+   * Durable Object hibernation clears ordinary in-memory fields. Rehydrate
+   * connected players from WebSocket attachments before handling any request.
+   */
+  private restoreSessions(): void {
+    for (const socket of this.state.getWebSockets()) {
+      if (this.sessions.has(socket)) continue;
+      try {
+        const saved = socket.deserializeAttachment() as
+          | { id?: unknown; name?: unknown; host?: unknown; uuid?: unknown }
+          | null;
+        if (!saved || typeof saved.id !== "string") continue;
+        this.sessions.set(socket, {
+          id: saved.id,
+          name: typeof saved.name === "string" ? saved.name : "Player",
+          host: saved.host === true,
+          uuid: typeof saved.uuid === "string" ? saved.uuid : "",
+        });
+      } catch {
+        // Ignore malformed attachments; a fresh hello can establish identity.
+      }
+    }
+  }
+
+  private saveSession(socket: WebSocket): void {
+    const session = this.sessions.get(socket);
+    if (session) socket.serializeAttachment(session);
+  }
+
   constructor(state: DurableObjectState) {
     this.state = state;
   }
@@ -148,14 +177,19 @@ export class BingoLobby {
     }
     if (!(await this.state.storage.get<boolean>("created"))) return new Response("Lobby not found", { status: 404 });
 
+    this.restoreSessions();
+
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
     const id = crypto.randomUUID();
     const name = "Player";
-    const host = this.sessions.size === 0;
+    const persistedHostId = await this.state.storage.get<string>("hostPlayerId");
+    const host = !persistedHostId || ![...this.sessions.values()].some((player) => player.id === persistedHostId);
     server.accept();
     this.sessions.set(server, { id, name, host, uuid: "" });
+    if (host) await this.state.storage.put("hostPlayerId", id);
+    this.saveSession(server);
     server.send(JSON.stringify({ type: "connected", playerId: id, host, players: this.playerList() }));
     const savedGameState = await this.state.storage.get<Record<string, unknown>>("gameState");
     if (savedGameState) server.send(JSON.stringify({ type: "state", state: savedGameState }));
@@ -164,6 +198,7 @@ export class BingoLobby {
   }
 
   async webSocketMessage(socket: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+    this.restoreSessions();
     const session = this.sessions.get(socket);
     if (!session || typeof raw !== "string" || raw.length > 65536) return;
     let message: ClientMessage;
@@ -172,6 +207,7 @@ export class BingoLobby {
     if (message.type === "hello" && typeof message.name === "string") {
       session.name = message.name.replace(/[\u0000-\u001f]/g, "").slice(0, 24) || "Player";
       session.uuid = typeof message.uuid === "string" && /^[0-9a-f-]{36}$/i.test(message.uuid) ? message.uuid : "";
+      this.saveSession(socket);
       this.broadcast({ type: "players", players: this.playerList() });
       return;
     }
@@ -180,6 +216,10 @@ export class BingoLobby {
       return;
     }
     if (message.type === "state" && session.host && message.state && typeof message.state === "object") {
+      // Bound persisted state size so a malformed client cannot exhaust DO storage.
+      let encoded: string;
+      try { encoded = JSON.stringify(message.state); } catch { return; }
+      if (encoded.length > 512_000) return;
       await this.state.storage.put("gameState", message.state);
       this.broadcast({ type: "state", state: message.state }, socket);
       return;
@@ -189,29 +229,45 @@ export class BingoLobby {
     }
   }
 
-  webSocketClose(socket: WebSocket): void {
+  async webSocketClose(socket: WebSocket): Promise<void> {
+    this.restoreSessions();
+    const wasHost = this.sessions.get(socket)?.host === true;
     this.sessions.delete(socket);
-    this.promoteHostIfNeeded();
+    if (wasHost) await this.promoteHostIfNeeded();
     this.broadcast({ type: "players", players: this.playerList() });
   }
 
-  webSocketError(socket: WebSocket): void {
+  async webSocketError(socket: WebSocket): Promise<void> {
+    this.restoreSessions();
+    const wasHost = this.sessions.get(socket)?.host === true;
     this.sessions.delete(socket);
-    this.promoteHostIfNeeded();
+    if (wasHost) await this.promoteHostIfNeeded();
     this.broadcast({ type: "players", players: this.playerList() });
   }
 
-  private promoteHostIfNeeded(): void {
-    if ([...this.sessions.values()].some((player) => player.host)) return;
+  private async promoteHostIfNeeded(): Promise<void> {
+    this.restoreSessions();
+    const currentHostId = await this.state.storage.get<string>("hostPlayerId");
+    if (currentHostId && [...this.sessions.values()].some((player) => player.id === currentHostId)) return;
     const first = this.sessions.entries().next();
-    if (!first.done) first.value[1].host = true;
+    if (first.done) {
+      await this.state.storage.delete("hostPlayerId");
+      return;
+    }
+    for (const player of this.sessions.values()) player.host = false;
+    first.value[1].host = true;
+    this.saveSession(first.value[0]);
+    await this.state.storage.put("hostPlayerId", first.value[1].id);
+    this.broadcast({ type: "players", players: this.playerList() });
   }
 
   private playerList() {
+    this.restoreSessions();
     return [...this.sessions.values()].map((p) => ({ id: p.id, name: p.name, host: p.host, uuid: p.uuid }));
   }
 
   private broadcast(message: unknown, except?: WebSocket) {
+    this.restoreSessions();
     const payload = JSON.stringify(message);
     for (const socket of this.sessions.keys()) {
       if (socket !== except) {
