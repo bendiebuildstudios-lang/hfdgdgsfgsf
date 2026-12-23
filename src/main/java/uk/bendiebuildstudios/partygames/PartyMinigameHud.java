@@ -45,6 +45,14 @@ public final class PartyMinigameHud implements HudElement {
             graphics.fill(left, 40, left + barWidth, 48, 0xFF3B1717);
             int remaining = Math.round(barWidth * PartyMinigameState.potatoProgress());
             if (remaining > 0) graphics.fill(left, 40, left + remaining, 48, 0xFFFF3030);
+            String localId = PartyMinigameState.localPlayerId();
+            if (localId.equals(PartyMinigameState.potatoHolder())) {
+                graphics.centeredText(client.font, Component.literal("YOU HAVE THE POTATO — PASS IT!"),
+                    centre, 58, 0xFFFFD65A);
+            } else {
+                graphics.centeredText(client.font, Component.literal("Stay close to pass range • /hotepotato end"),
+                    centre, 58, 0xFFE8E8E8);
+            }
             return;
         }
         if(PartyMinigameState.game()!=PartyMinigameState.Game.AMONG_US)return;
