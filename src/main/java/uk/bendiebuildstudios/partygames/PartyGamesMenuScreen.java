@@ -8,7 +8,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class PartyGamesMenuScreen extends Screen {
-    private enum Page { HOME, MODES, SHOP, PARTY, CODE, TUTORIAL }
+    private enum Page { HOME, MODES, SHOP, PARTY, CODE, TUTORIAL, INVENTORY, COMING_SOON }
+    private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, STAMP_COLOURS, CARD_COLOURS }
+    private ShopCategory shopCategory = ShopCategory.PETS;
     private Page page = Page.HOME;
 
     private static final int NAV_WIDTH = 174;
@@ -44,6 +46,8 @@ public final class PartyGamesMenuScreen extends Screen {
         addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 126, navW);
         addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 168, navW);
         addNavButton("JOIN WITH CODE", Page.CODE, navX, navY + 210, navW);
+        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 252, navW);
+        addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 294, navW);
 
         int x = contentLeft();
         int w = contentWidth();
@@ -77,14 +81,64 @@ public final class PartyGamesMenuScreen extends Screen {
                 addPrimaryButton("FULL HOUSE", b -> PartyGamesAudio.playTutorialStep(3), centre - 95, top + 142, 190, 32);
             }
             case SHOP -> {
-                int itemW = half;
-                addShopItem(x + 12, top + 64, itemW, "wolf", "WOLF PET PACK", 250);
-                addShopItem(x + half + gap, top + 64, itemW, "toy_duck", "TOY DUCK", 90);
-                addShopItem(x + 12, top + 108, itemW, "mini_bee", "MINI BEE", 120);
-                addShopItem(x + half + gap, top + 108, itemW, "crown", "GOLDEN CROWN", 160);
-                addShopItem(x + 12, top + 152, itemW, "slime", "BABY SLIME", 140);
-                addShopItem(x + half + gap, top + 152, itemW, "paw_trail", "PAW PRINTS", 80);
+                int catW = (w - 36) / 3;
+                addSecondaryButton("PETS", b -> setShopCategory(ShopCategory.PETS), x + 12, top + 24, catW, 24);
+                addSecondaryButton("PET PACKS", b -> setShopCategory(ShopCategory.PET_PACKS), x + 18 + catW, top + 24, catW, 24);
+                addSecondaryButton("ACCESSORIES", b -> setShopCategory(ShopCategory.ACCESSORIES), x + 24 + catW * 2, top + 24, catW, 24);
+                addSecondaryButton("STAMP COLOURS", b -> setShopCategory(ShopCategory.STAMP_COLOURS), x + 12, top + 54, catW + 20, 24);
+                addSecondaryButton("CARD COLOURS", b -> setShopCategory(ShopCategory.CARD_COLOURS), x + 38 + catW, top + 54, catW + 20, 24);
+                int itemY = top + 90;
+                int row = 0;
+                String[][] items = switch (shopCategory) {
+                    case PETS -> new String[][] {
+                        {"wolf", "WOLF", "3500"}, {"toy_duck", "TOY DUCK", "4000"},
+                        {"mini_bee", "MINI BEE", "4500"}, {"villager", "VILLAGER", "8500"},
+                        {"enderman", "ENDERMAN", "12000"}, {"ender_dragon", "ENDER DRAGON", "35000"}
+                    };
+                    case PET_PACKS -> new String[][] {
+                        {"pet_pack_starter", "STARTER PET PACK", "12000"},
+                        {"pet_pack_mythic", "MYTHIC PET PACK", "50000"}
+                    };
+                    case ACCESSORIES -> new String[][] {
+                        {"accessory_hat", "MINI TOP HAT", "2500"}, {"accessory_scarf", "PET SCARF", "3500"},
+                        {"accessory_wings", "PET WINGS", "9000"}, {"accessory_crown", "ROYAL CROWN", "11000"}
+                    };
+                    case STAMP_COLOURS -> new String[][] {
+                        {"stamp_green", "CLASSIC GREEN", "1000"}, {"stamp_red", "RUBY RED", "1500"},
+                        {"stamp_blue", "OCEAN BLUE", "1500"}, {"stamp_pink", "CANDY PINK", "2000"},
+                        {"stamp_gold", "GOLD", "3500"}
+                    };
+                    case CARD_COLOURS -> new String[][] {
+                        {"card_midnight", "MIDNIGHT", "2000"}, {"card_ocean", "OCEAN", "2500"},
+                        {"card_rose", "ROSE", "2500"}, {"card_gold", "GOLD", "5000"}
+                    };
+                };
+                for (String[] item : items) {
+                    int col = row % 2;
+                    int line = row / 2;
+                    addShopItem(x + 12 + col * (half + gap), itemY + line * 40, half, item[0], item[1], Integer.parseInt(item[2]));
+                    row++;
+                }
             }
+            case INVENTORY -> {
+                String[] owned = {"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon",
+                    "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
+                    "stamp_green","stamp_red","stamp_blue","stamp_pink","stamp_gold",
+                    "card_midnight","card_ocean","card_rose","card_gold"};
+                int count = 0;
+                for (String id : owned) {
+                    if (!CosmeticProfile.isOwned(id)) continue;
+                    int col = count % 2;
+                    int line = count / 2;
+                    String label = id.replace('_', ' ').toUpperCase();
+                    addSecondaryButton(shopItemLabel(id, label, 0), b -> {
+                        CosmeticProfile.buyOrEquip(id, 0);
+                        show(Page.INVENTORY);
+                    }, x + 12 + col * (half + gap), top + 62 + line * 38, half, 32);
+                    count++;
+                }
+            }
+            case COMING_SOON -> { }
             case PARTY -> {
                 addPrimaryButton("CREATE PARTY", b -> {}, x + 12, this.height - 76, 170, 34);
                 addSecondaryButton("JOIN PARTY", b -> show(Page.CODE), x + 194, this.height - 76,
@@ -114,6 +168,11 @@ public final class PartyGamesMenuScreen extends Screen {
                                     int x, int y, int width, int height) {
         addRenderableWidget(Button.builder(Component.literal(label), button -> action.accept(button))
             .bounds(x, y, width, height).build());
+    }
+
+    private void setShopCategory(ShopCategory category) {
+        shopCategory = category;
+        show(Page.SHOP);
     }
 
     private String shopItemLabel(String id, String name, int price) {
@@ -178,6 +237,8 @@ public final class PartyGamesMenuScreen extends Screen {
             case PARTY, CODE -> Math.max(74, this.height / 2 - 118) + 84;
             case SHOP -> Math.max(74, this.height / 2 - 118) + 126;
             case TUTORIAL -> Math.max(74, this.height / 2 - 118) + 168;
+            case INVENTORY -> Math.max(74, this.height / 2 - 118) + 252;
+            case COMING_SOON -> Math.max(74, this.height / 2 - 118) + 294;
         };
         graphics.fill(10, activeY - 3, 14, activeY + 32, 0xFFFFC94A);
 
@@ -256,10 +317,30 @@ public final class PartyGamesMenuScreen extends Screen {
             case TUTORIAL -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
                 label(graphics, "HOW TO PLAY", x + 24, 76, 0xFFFFFFFF);
-                label(graphics, "01   Match the numbers or pictures on your card.", x + 24, 120, 0xFFD6E0EF);
-                label(graphics, "02   Complete the pattern announced for the round.", x + 24, 148, 0xFFD6E0EF);
-                label(graphics, "03   Call BINGO when you've completed it!", x + 24, 176, 0xFFFFD45A);
-                label(graphics, "Use the voice buttons below to hear the game calls.", x + 24, 214, 0xFFB2C1D4);
+                label(graphics, "Every game now opens with a visual, voice-led tutorial.", x + 24, 120, 0xFFD6E0EF);
+                label(graphics, "The demo card shows lines, patterns and a full house.", x + 24, 148, 0xFFD6E0EF);
+                label(graphics, "Choose a game to see its own tutorial before playing.", x + 24, 176, 0xFFFFD45A);
+            }
+            case INVENTORY -> {
+                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
+                label(graphics, "YOUR INVENTORY", x + 24, 76, 0xFFFFFFFF);
+                label(graphics, "Owned pets, packs, accessories, stamps and card styles.", x + 24, 96, 0xFFB2C1D4);
+                label(graphics, "Select an owned item below to equip it.", x + 24, 116, 0xFFFFD45A);
+                int count = 0;
+                for (String id : new String[]{"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon",
+                    "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
+                    "stamp_green","stamp_red","stamp_blue","stamp_pink","stamp_gold","card_midnight","card_ocean","card_rose","card_gold"}) {
+                    if (CosmeticProfile.isOwned(id)) count++;
+                }
+                if (count == 0) label(graphics, "Your inventory is empty. Visit the Bingold Shop to unlock items.", x + 24, 152, 0xFFD6E0EF);
+                else label(graphics, count + " owned unlocks", x + 24, 142, 0xFFD6E0EF);
+            }
+            case COMING_SOON -> {
+                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
+                label(graphics, "COMING SOON", x + 24, 76, 0xFFFFD45A);
+                label(graphics, "HIDE & SEEK", x + 24, 126, 0xFFFFFFFF);
+                label(graphics, "Explore the arena, hide from the seekers and survive.", x + 24, 148, 0xFFB2C1D4);
+                label(graphics, "More party games will appear here as they are added.", x + 24, 190, 0xFF8FA2BB);
             }
         }
     }

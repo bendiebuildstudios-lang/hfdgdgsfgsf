@@ -50,7 +50,39 @@ public final class CosmeticProfile {
         return DATA.getProperty("equipped", "");
     }
 
-    public static synchronized boolean isEquipped(String id) { return id.equals(equipped()); }
+    public static synchronized String equippedAccessory() {
+        load();
+        return DATA.getProperty("equippedAccessory", "");
+    }
+
+    public static synchronized boolean isEquipped(String id) {
+        load();
+        if (id.startsWith("stamp_")) return id.equals(DATA.getProperty("stampColour", "stamp_green"));
+        if (id.startsWith("card_")) return id.equals(DATA.getProperty("cardColour", "card_midnight"));
+        if (id.startsWith("accessory_")) return id.equals(equippedAccessory());
+        return id.equals(equipped());
+    }
+
+    public static synchronized int markColour() {
+        load();
+        return switch (DATA.getProperty("stampColour", "stamp_green")) {
+            case "stamp_red" -> 0xFFE34B59;
+            case "stamp_blue" -> 0xFF398BE8;
+            case "stamp_pink" -> 0xFFE879B8;
+            case "stamp_gold" -> 0xFFFFC94A;
+            default -> 0xFF247A45;
+        };
+    }
+
+    public static synchronized int cardColour() {
+        load();
+        return switch (DATA.getProperty("cardColour", "card_midnight")) {
+            case "card_ocean" -> 0xFF163D5A;
+            case "card_rose" -> 0xFF63344F;
+            case "card_gold" -> 0xFF66501E;
+            default -> 0xFF202A3B;
+        };
+    }
 
     public static synchronized boolean buyOrEquip(String id, int price) {
         load();
@@ -59,7 +91,17 @@ public final class CosmeticProfile {
             DATA.setProperty("bingold", Integer.toString(bingold() - price));
             DATA.setProperty("owned." + id, "true");
         }
-        DATA.setProperty("equipped", id);
+        if (id.startsWith("stamp_")) DATA.setProperty("stampColour", id);
+        else if (id.startsWith("card_")) DATA.setProperty("cardColour", id);
+        else if (id.startsWith("accessory_")) DATA.setProperty("equippedAccessory", id);
+        else if (id.equals("pet_pack_starter")) {
+            DATA.setProperty("owned.toy_duck", "true");
+            DATA.setProperty("owned.mini_bee", "true");
+        } else if (id.equals("pet_pack_mythic")) {
+            DATA.setProperty("owned.villager", "true");
+            DATA.setProperty("owned.enderman", "true");
+            DATA.setProperty("owned.ender_dragon", "true");
+        } else DATA.setProperty("equipped", id);
         save();
         return true;
     }

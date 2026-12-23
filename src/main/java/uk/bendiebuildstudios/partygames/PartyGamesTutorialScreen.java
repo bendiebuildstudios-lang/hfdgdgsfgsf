@@ -30,7 +30,6 @@ public final class PartyGamesTutorialScreen extends Screen {
 
     private int finalStep() {
         if (mode == PartyGamesGameState.Mode.BRITISH_90) return 3;
-        if (mode == PartyGamesGameState.Mode.ARCADE_4X4) return 3;
         return 5;
     }
 
@@ -56,8 +55,6 @@ public final class PartyGamesTutorialScreen extends Screen {
             PartyGamesAudio.playAnnouncement("two-lines");
         else if (step == (mode == PartyGamesGameState.Mode.BRITISH_90 ? 3 : finalStep()))
             PartyGamesAudio.playAnnouncement("full-house");
-        else if (step == (mode == PartyGamesGameState.Mode.BRITISH_90 ? 99 : 4))
-            PartyGamesAudio.playAnnouncement("then-a-pattern");
         if (mode != PartyGamesGameState.Mode.BRITISH_90 && step == 4)
             PartyGamesAudio.playAnnouncement("then-a-pattern");
         clearWidgets();
