@@ -224,18 +224,17 @@ public final class PartyGamesWorldRenderer {
         poseStack.popPose();
         poseStack.popPose();
 
-        // A large, bright cyan seven-segment readout floats beside the caller.
-        poseStack.pushPose();
-        poseStack.translate(x + 0.78, y + 1.38, z + 0.22);
-        int value = PartyBingoNpc.number();
-        String digits = Integer.toString(value);
-        float digitWidth = 0.34f, digitHeight = 0.62f, spacing = 0.12f;
-        float total = digits.length() * digitWidth + (digits.length() - 1) * spacing;
-        poseStack.translate(-total / 2.0, 0, 0);
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
-            for (int i = 0; i < digits.length(); i++) {
-                int digit = digits.charAt(i) - '0';
-                float ox = i * (digitWidth + spacing);
+        // One shared hologram panel shows every number called in this round.
+        List<Integer> called = PartyGamesGameState.called;
+        if (!called.isEmpty()) {
+            poseStack.pushPose();
+            poseStack.translate(x + 1.05, y + 3.25, z + 0.22);
+            float digitWidth = 0.060f, digitHeight = 0.14f, digitGap = 0.014f;
+            float numberWidth = digitWidth * 2 + digitGap;
+            float columnGap = 0.055f;
+            float totalWidth = 10 * numberWidth + 9 * columnGap;
+            poseStack.translate(-totalWidth / 2.0, 0, 0);
+            context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
                 boolean[][] map = {
                     {true,true,true,true,true,true,false}, {false,true,true,false,false,false,false},
                     {true,true,false,true,true,false,true}, {true,true,true,true,false,false,true},
@@ -249,13 +248,26 @@ public final class PartyGamesWorldRenderer {
                     {0,digitHeight*0.52f, 0,0}, {0,digitHeight, 0,digitHeight*0.52f},
                     {0,digitHeight*0.52f, digitWidth,digitHeight*0.52f}
                 };
-                for (int s = 0; s < 7; s++) if (map[digit][s]) {
-                    float x1 = ox + seg[s][0], y1 = seg[s][1], x2 = ox + seg[s][2], y2 = seg[s][3];
-                    out.addVertex(pose, x1, y1, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(5.0f);
-                    out.addVertex(pose, x2, y2, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(5.0f);
+                for (int i = 0; i < called.size(); i++) {
+                    String digits = Integer.toString(called.get(i));
+                    int col = i % 10, row = i / 10;
+                    float nx = col * (numberWidth + columnGap);
+                    float ny = -row * 0.25f;
+                    float dx = nx + (digits.length() == 1 ? digitWidth + digitGap : 0);
+                    for (int d = 0; d < digits.length(); d++) {
+                        int digit = digits.charAt(d) - '0';
+                        float ox = dx + d * (digitWidth + digitGap);
+                        for (int s = 0; s < 7; s++) if (map[digit][s]) {
+                            float x1 = ox + seg[s][0], y1 = ny + seg[s][1];
+                            float x2 = ox + seg[s][2], y2 = ny + seg[s][3];
+                            out.addVertex(pose, x1, y1, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(2.4f);
+                            out.addVertex(pose, x2, y2, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(2.4f);
+                        }
+                    }
                 }
-            }
-        });
+            });
+            poseStack.popPose();
+        }
         poseStack.popPose();
     }
 
