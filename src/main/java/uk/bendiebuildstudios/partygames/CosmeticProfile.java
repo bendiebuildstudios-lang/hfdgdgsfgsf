@@ -11,6 +11,7 @@ public final class CosmeticProfile {
     private static final Properties DATA = new Properties();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("party-games-cosmetics.properties");
     private static boolean loaded;
+    private static boolean developerUnlocks;
     private CosmeticProfile() {}
 
     private static synchronized void load() {
@@ -63,8 +64,21 @@ public final class CosmeticProfile {
         };
     }
 
+    public static synchronized void setDeveloperUnlocks(boolean enabled) {
+        load();
+        developerUnlocks = enabled;
+        if (!enabled) {
+            if (!isOwned(equipped())) DATA.setProperty("equipped", "wolf");
+            if (!isOwned(equippedAccessory())) DATA.setProperty("equippedAccessory", "");
+            if (!isOwned(equippedSoundPack())) DATA.setProperty("equippedSoundPack", "sound_default");
+            save();
+        }
+    }
+
     public static synchronized boolean isOwned(String id) {
         load();
+        if (developerUnlocks) return true;
+        if (id.equals("sound_default")) return true;
         if (id.equals("stamp_green") || id.equals("card_midnight")) return true;
         if (id.startsWith("card_")) return wins() >= cardColourWinsRequired(id);
         return Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
