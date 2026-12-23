@@ -198,8 +198,10 @@ public final class PartyMinigameState {
             for (var info : connection.getOnlinePlayers()) {
                 String uuid = info.getProfile().id().toString();
                 if (!POTATO_SELECTION.containsKey(uuid)) continue;
-                boolean alreadyInParty = party.stream().anyMatch(p -> p.uuid().equals(uuid));
-                if (!alreadyInParty) {
+                PartyGamesRelayClient.Player partyMember = party.stream().filter(p -> p.uuid().equals(uuid)).findFirst().orElse(null);
+                if (partyMember != null) {
+                    PLAYERS.putIfAbsent(partyMember.id(), new PlayerState(partyMember.id(), partyMember.name()));
+                } else {
                     String externalId = "server:" + uuid;
                     PLAYERS.putIfAbsent(externalId, new PlayerState(externalId, info.getProfile().name()));
                 }
