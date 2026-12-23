@@ -7,7 +7,7 @@ import net.minecraft.sounds.SoundEvent;
 
 /** Plays prerecorded Bingo calls from the mod's OGG resource pack. */
 public final class PartyGamesAudio {
-    private static float volume = 0.85F;
+    private static float volume = 1.0F;
 
     private PartyGamesAudio() {}
 
@@ -24,10 +24,46 @@ public final class PartyGamesAudio {
             case 3 -> "full-house";
             default -> null;
         };
-        if (clip == null) return;
-        Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, "bingo/british/" + clip);
+        if (clip != null) playAnnouncement(clip);
+    }
+
+    public static void playAnnouncement(String clip) {
+        String group = switch (PartyGamesGameState.mode) {
+            case BRITISH_90 -> "bingo/british/";
+            case AMERICAN_75 -> "bingo/american/";
+            case IMAGE_5X5 -> "bingo/image/" + imageAudioTheme() + "/";
+            case ARCADE_4X4 -> "bingo/american/";
+        };
+        Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, group + clip);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume));
+    }
+
+    private static String imageAudioTheme() {
+        return switch (PartyGamesGameState.imageTheme) {
+            case FOOD -> "bbq";
+            case FORTNITE -> "fortnite";
+            case DISNEY -> "disney";
+            case MARVEL -> "pokemon";
+        };
+    }
+
+    public static void playPetAngry() {
+        String pet = CosmeticProfile.equipped();
+        String sound = switch (pet) {
+            case "wolf" -> "entity.wolf.growl";
+            case "villager" -> "entity.villager.no";
+            case "ender_dragon" -> "entity.ender_dragon.growl";
+            case "enderman" -> "entity.enderman.scream";
+            default -> "entity.wolf.whine";
+        };
+        Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", sound);
+        SoundEvent event = SoundEvent.createVariableRangeEvent(soundId);
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, 0.85F));
+    }
+
+    public static void playBingo() {
+        playAnnouncement("we-have-a-bingo");
     }
 
     public static void playWolfReaction(String reaction, float pitch) {
@@ -46,7 +82,7 @@ public final class PartyGamesAudio {
     public static void playGo() {
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 1.7F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 2.1F));
     }
 
     public static void playNumber(PartyGamesGameState.Mode mode, int number) {
