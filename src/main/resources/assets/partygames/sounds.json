@@ -3972,42 +3972,6 @@
       {
         "name": "partygames:bingo/british/eyes-down/1",
         "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/eyes-down/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/eyes-down/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/eyes-down/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/eyes-down/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/eyes-down/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/eyes-down/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/eyes-down/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/eyes-down/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/eyes-down/10",
-        "type": "file"
       }
     ]
   },
@@ -5023,42 +4987,6 @@
     "sounds": [
       {
         "name": "partygames:bingo/american/eyes-down/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/eyes-down/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/eyes-down/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/eyes-down/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/eyes-down/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/eyes-down/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/eyes-down/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/eyes-down/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/eyes-down/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/eyes-down/10",
         "type": "file"
       }
     ]
@@ -10879,6 +10807,14 @@
     "sounds": [
       {
         "name": "partygames:bingo/image/fortnite/hang-tight/1",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/eyes-down": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/eyes-down/1",
         "type": "file"
       }
     ]
