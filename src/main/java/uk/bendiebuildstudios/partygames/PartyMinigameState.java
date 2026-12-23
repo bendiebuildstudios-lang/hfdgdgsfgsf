@@ -61,6 +61,11 @@ public final class PartyMinigameState {
     public static synchronized boolean lightsSabotaged() { return lightsSabotaged; }
     public static synchronized List<PlayerState> players() { return List.copyOf(PLAYERS.values()); }
     public static synchronized PlayerState player(String id) { return PLAYERS.get(id); }
+    public static synchronized String playerIdForName(String name) {
+        if (name == null) return "";
+        return PLAYERS.values().stream().filter(p -> p.name.equalsIgnoreCase(name.trim()))
+            .map(p -> p.id).findFirst().orElse("");
+    }
     public static synchronized String potatoHolder() { return potatoHolder; }
     public static synchronized int potatoSeconds() { return Math.max(0, potatoTicks / 20); }
     public static synchronized float potatoProgress() { return Math.max(0.0F, Math.min(1.0F, potatoTicks / 400.0F)); }
