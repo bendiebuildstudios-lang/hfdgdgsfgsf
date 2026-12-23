@@ -55,7 +55,7 @@ tasks.register("prepareBingoImages") {
         delete(outputRoot)
         if (sourceRoot.exists()) {
             sourceRoot.eachFileRecurse { source ->
-                if (source.isFile() && source.name.toLowerCase(Locale.ROOT).matches(/.*\.(png|jpg|jpeg|gif|bmp)$/)) {
+                if (source.isFile() && source.parentFile != sourceRoot && source.name.toLowerCase(Locale.ROOT).matches(/.*\.(png|jpg|jpeg|gif|bmp)$/)) {
                     def relative = sourceRoot.toPath().relativize(source.toPath()).toString().replace(File.separator, "/")
                     def outputName = relative.substring(0, relative.lastIndexOf(".")) + ".png"
                     def target = new File(outputRoot, "assets/partygames/textures/bingo/" + outputName)
