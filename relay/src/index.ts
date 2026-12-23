@@ -74,7 +74,11 @@ export default {
 
     if (request.method === "POST" && url.pathname === "/api/redeem") {
       const id = env.BINGO_LOBBIES.idFromName("GLOBAL_REDEEM_CODES");
-      return env.BINGO_LOBBIES.get(id).fetch("https://lobby.internal/redeem", request);
+      return env.BINGO_LOBBIES.get(id).fetch("https://lobby.internal/redeem", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: await request.text(),
+      });
     }
 
     if (request.method === "POST" && url.pathname === "/api/lobbies") {
