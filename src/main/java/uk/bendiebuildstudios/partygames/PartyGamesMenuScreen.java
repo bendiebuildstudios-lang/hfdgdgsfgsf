@@ -255,7 +255,10 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private void label(GuiGraphicsExtractor graphics, String value, int x, int y, int color) {
-        graphics.centeredText(this.font, Component.literal(value), x, y, color);
+        // Call sites provide the left edge; centeredText expects the centre.
+        // Offset by half the rendered width so labels no longer drift left.
+        Component text = Component.literal(value);
+        graphics.centeredText(this.font, text, x + this.font.width(text) / 2, y, color);
     }
 
     private void centered(GuiGraphicsExtractor graphics, String value, int x, int y, int color) {
