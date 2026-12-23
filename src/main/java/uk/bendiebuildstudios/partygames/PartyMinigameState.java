@@ -159,7 +159,7 @@ public final class PartyMinigameState {
         if ((game == Game.AMONG_US || game == Game.HIDE_AND_SEEK) && Minecraft.getInstance().level != null) {
             Minecraft client=Minecraft.getInstance();
             for(int i=0;i<Math.min(3,mapArea.size());i++){
-                PartyMapEditor.Point floor=mapArea.get(client.level.random.nextInt(mapArea.size()));
+                PartyMapEditor.Point floor=mapArea.get(client.level.getRandom().nextInt(mapArea.size()));
                 client.level.addParticle(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
                     floor.x()+0.5,floor.y()+0.08,floor.z()+0.5,0,0.01,0);
             }
@@ -167,7 +167,7 @@ public final class PartyMinigameState {
                 if(taskCompleted(PartyGamesRelayClient.playerId(),i))continue;
                 PartyMapEditor.Point p=mapTasks.get(i);
                 double y=p.y()+0.1;
-                int edge=client.level.random.nextInt(4);
+                int edge=client.level.getRandom().nextInt(4);
                 double x=p.x()+(edge==0||edge==3?0.08:0.92);
                 double z=p.z()+(edge<2?0.08:0.92);
                 client.level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,x,y,z,0,0.015,0);
