@@ -15,6 +15,8 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -28,6 +30,7 @@ public final class PartyMapEditor {
  private static String activeMap="";
  private static Mode mode=Mode.PAINT;
  private static Point lastPoint;
+ private static Point meetingButton;
  private static boolean recording,beacons;
  private PartyMapEditor(){}
  private static Path directory(){return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/maps");}
@@ -36,10 +39,12 @@ public final class PartyMapEditor {
  public static String activeMap(){return activeMap;}
  public static List<Point> activeTasks(){return List.copyOf(tasks);}
  public static List<Point> activeArea(){return List.copyOf(area);}
+ public static Point activeMeetingButton(){return meetingButton;}
+ public static String activeMapName(){return activeMap;}
  public static boolean beacons(){return beacons;}
 
  public static int create(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  mapName=safeName(name);activeMap=mapName;area.clear();tasks.clear();lastPoint=null;mode=Mode.PAINT;recording=true;
+  mapName=safeName(name);activeMap=mapName;area.clear();tasks.clear();meetingButton=null;lastPoint=null;mode=Mode.PAINT;recording=true;
   source.sendFeedback(Component.literal("§aNew layout "+mapName+". Walk around to record the playable floor. Nothing is built or changed on the server."));
   return 1;
  }
@@ -60,6 +65,7 @@ public final class PartyMapEditor {
   try{
    JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();
    area.clear();tasks.clear();area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
+   meetingButton=root.has("meetingButton")&&root.get("meetingButton").isJsonArray()?readPoint(root.getAsJsonArray("meetingButton")):null;
    return true;
   }catch(Exception ignored){return false;}
  }
@@ -87,6 +93,11 @@ public final class PartyMapEditor {
      client.level.addParticle(ParticleTypes.END_ROD,x,y,z,0,0.015,0);
     }
    }
+   if(meetingButton!=null){
+    BlockParticleOption red=new BlockParticleOption(ParticleTypes.BLOCK,Blocks.RED_CONCRETE.defaultBlockState());
+    for(int i=0;i<8;i++)client.level.addParticle(red,meetingButton.x()+0.12+(i%2)*0.76,
+        meetingButton.y()+0.12+((i/2)%2)*0.76,meetingButton.z()+0.12+(i/4)*0.76,0,0,0);
+   }
   }
  }
  public static int setTask(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -100,6 +111,17 @@ public final class PartyMapEditor {
   if(!tasks.contains(p))tasks.add(p);
   try{saveToDisk();source.sendFeedback(Component.literal("§aTask "+tasks.size()+" added at "+p.x()+", "+p.y()+", "+p.z()+". Use /amap save when finished."));return 1;}
   catch(IOException e){source.sendFeedback(Component.literal("§cCould not save task: "+e.getMessage()));return 0;}
+ }
+ public static int setButton(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
+  if(name.isBlank()||Minecraft.getInstance().player==null){source.sendFeedback(Component.literal("§cUsage: /amap button <map> while looking at the meeting block."));return 0;}
+  if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
+  mapName=name;activeMap=name;
+  Minecraft client=Minecraft.getInstance();
+  if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook directly at a block first."));return 0;}
+  BlockPos b=hit.getBlockPos();meetingButton=new Point(b.getX(),b.getY(),b.getZ());
+  try{saveToDisk();source.sendFeedback(Component.literal("§aMeeting button saved as a client-only red hologram."));return 1;}
+  catch(IOException e){source.sendFeedback(Component.literal("§cCould not save meeting button: "+e.getMessage()));return 0;}
  }
  public static int toggleBeacons(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
@@ -120,7 +142,9 @@ public final class PartyMapEditor {
   Files.createDirectories(directory());JsonObject root=new JsonObject();root.addProperty("name",mapName);
   JsonArray cells=new JsonArray();for(Point p:area){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());cells.add(a);}
   JsonArray markers=new JsonArray();for(Point p:tasks){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());markers.add(a);}
-  root.add("area",cells);root.add("tasks",markers);Files.writeString(file(mapName),root.toString(),StandardCharsets.UTF_8);
+  root.add("area",cells);root.add("tasks",markers);
+  if(meetingButton!=null){JsonArray button=new JsonArray();button.add(meetingButton.x());button.add(meetingButton.y());button.add(meetingButton.z());root.add("meetingButton",button);}
+  Files.writeString(file(mapName),root.toString(),StandardCharsets.UTF_8);
  }
  public static int save(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()||area.isEmpty()){source.sendFeedback(Component.literal("§cNo map area to save."));return 0;}
@@ -132,6 +156,7 @@ public final class PartyMapEditor {
   if(!load(name)){source.sendFeedback(Component.literal("§cMap not found. Save it first with /amap save."));return 0;}
   Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new PartyMapPreviewScreen(name,area.stream().toList(),tasks)));return 1;
  }
+ private static Point readPoint(JsonArray p){return p!=null&&p.size()==3?new Point(p.get(0).getAsInt(),p.get(1).getAsInt(),p.get(2).getAsInt()):null;}
  private static List<Point> readPoints(JsonArray array){
   List<Point> out=new ArrayList<>();if(array!=null)for(var v:array){JsonArray p=v.getAsJsonArray();if(p.size()==3)out.add(new Point(p.get(0).getAsInt(),p.get(1).getAsInt(),p.get(2).getAsInt()));}return out;
  }
