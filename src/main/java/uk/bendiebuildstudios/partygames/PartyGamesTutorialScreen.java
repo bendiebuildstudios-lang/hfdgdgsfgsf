@@ -242,7 +242,9 @@ public final class PartyGamesTutorialScreen extends Screen {
                         : 0xFF4656A0;
                     graphics.fill(x, y, x + cell - 2, y + cell - 2, active ? 0xFFFFD84D : base);
                     String number = Integer.toString(row * grid + col + 1);
-                    if (mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme != null) {
+                    if (grid==5&&row==2&&col==2) {
+                        graphics.centeredText(font,Component.literal("FREE"),x+cell/2-1,y+cell/2-4,active?0xFF111827:0xFFFFFFFF);
+                    } else if (mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme != null) {
                         if (row == 2 && col == 2) {
                             graphics.centeredText(font, Component.literal("FREE"), x + cell / 2 - 1,
                                 y + cell / 2 - 4, 0xFFFFFFFF);
@@ -255,9 +257,6 @@ public final class PartyGamesTutorialScreen extends Screen {
                             y + cell / 2 - 4, active ? 0xFF111827 : 0xFFFFFFFF);
                     }
                 }
-            }
-            if (mode != PartyGamesGameState.Mode.BRITISH_90 && grid == 5) {
-                graphics.centeredText(font, Component.literal("FREE"), centre, startY + 2 * cell + cell / 2 - 4, 0xFFFFFFFF);
             }
         }
         graphics.centeredText(font, Component.literal("AUTOMATIC DEMO  •  STEP " + (step + 1) + " OF " + (finalStep() + 1)),
