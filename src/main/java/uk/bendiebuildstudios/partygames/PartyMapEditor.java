@@ -78,13 +78,13 @@ public final class PartyMapEditor {
   if(interactionCooldown>0)interactionCooldown--;
   if(recording&&client.options.keyAttack.isDown()&&interactionCooldown==0&&client.hitResult instanceof BlockHitResult hit){
    BlockPos p=hit.getBlockPos();Point point=new Point(p.getX(),p.getY(),p.getZ());
-   if(tasks.contains(point)){tasks.remove(point);client.player.displayClientMessage(Component.literal("§eRemoved task marker. Use /amap settask "+mapName+" while looking at a block to add it again."),true);}
+   if(tasks.contains(point))tasks.remove(point);
    interactionCooldown=10;
   }
   if(beacons){
    List<Point> floor=new ArrayList<>(area);
    for(int i=0;i<Math.min(4,floor.size());i++){
-    Point p=floor.get(client.level.random.nextInt(floor.size()));
+    Point p=floor.get(client.level.getRandom().nextInt(floor.size()));
     client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,p.y()+0.12,p.z()+0.5,0,0.015,0);
    }
    for(Point p:tasks){
