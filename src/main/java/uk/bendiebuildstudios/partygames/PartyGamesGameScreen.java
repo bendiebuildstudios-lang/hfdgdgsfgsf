@@ -20,8 +20,10 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.animal.wolf.Wolf;
-import net.minecraft.world.entity.animal.Bee;
-import net.minecraft.world.entity.animal.Chicken;
+import net.minecraft.world.entity.animal.bee.Bee;
+import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.network.chat.Component;
 
 public final class PartyGamesGameScreen extends Screen {
@@ -322,6 +324,17 @@ public final class PartyGamesGameScreen extends Screen {
         }
     }
 
+    private static void animateCompanion(LivingEntity entity, float headMotionScale) {
+        // Small, continuous idle look-around. The vanilla renderer keeps the
+        // original mob model and texture; only its head/body orientation varies.
+        float phase = (System.currentTimeMillis() % 7200L) / 7200.0F * (float)(Math.PI * 2.0);
+        float headYaw = (float)Math.sin(phase) * 13.0F * headMotionScale;
+        float bodyYaw = (float)Math.sin(phase * 0.55F) * 3.0F;
+        entity.setYRot(bodyYaw);
+        entity.setYBodyRot(bodyYaw);
+        entity.setYHeadRot(headYaw);
+    }
+
     private void drawPetPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         var level = Minecraft.getInstance().level;
         String pet = CosmeticProfile.equipped();
@@ -331,6 +344,7 @@ public final class PartyGamesGameScreen extends Screen {
             wolf.setId(-1);
             wolf.setTame(true, true);
             wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0);
+            animateCompanion(wolf, 1.0F);
             InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
                 112, this.height - 18, 58, 0.0F, mouseX, mouseY, wolf);
             return;
@@ -339,6 +353,7 @@ public final class PartyGamesGameScreen extends Screen {
             Bee bee = new Bee((EntityType<Bee>) BuiltInRegistries.ENTITY_TYPE
                 .get(Identifier.fromNamespaceAndPath("minecraft", "bee")).orElseThrow().value(), level);
             bee.setId(-2);
+            animateCompanion(bee, 1.0F);
             InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
                 112, this.height - 18, 48, 0.0F, mouseX, mouseY, bee);
             return;
@@ -347,8 +362,18 @@ public final class PartyGamesGameScreen extends Screen {
             Chicken chicken = new Chicken((EntityType<Chicken>) BuiltInRegistries.ENTITY_TYPE
                 .get(Identifier.fromNamespaceAndPath("minecraft", "chicken")).orElseThrow().value(), level);
             chicken.setId(-3);
+            animateCompanion(chicken, 1.0F);
             InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
                 112, this.height - 18, 48, 0.0F, mouseX, mouseY, chicken);
+            return;
+        }
+        if (level != null && pet.equals("villager")) {
+            Villager villager = new Villager((EntityType<Villager>) BuiltInRegistries.ENTITY_TYPE
+                .get(Identifier.fromNamespaceAndPath("minecraft", "villager")).orElseThrow().value(), level);
+            villager.setId(-4);
+            animateCompanion(villager, 0.7F);
+            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
+                112, this.height - 18, 58, 0.0F, mouseX, mouseY, villager);
             return;
         }
         // Use the real vanilla mob artwork rather than the old hand-drawn
