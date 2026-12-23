@@ -44,13 +44,13 @@ public final class PartyGamesTutorialScreen extends Screen {
     private void advance() {
         if (step >= finalStep()) return;
         step++;
-        int stageDuration = mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 160 : 200;
+        int stageDuration = mode == PartyGamesGameState.Mode.AMERICAN_75 && step <= 2 ? 200
+            : mode == PartyGamesGameState.Mode.ARCADE_4X4 && step <= 3 ? 160 : step == 5 ? 160 : 100;
         stepTicksRemaining = theme == PartyGamesImageTheme.Theme.MARVEL && step == 4 ? 180 : stageDuration;
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
             else if (step == 2) PartyGamesAudio.playAnnouncement("two-lines");
             else if (step == 3) PartyGamesAudio.playAnnouncement("full-house");
-            else if (step == finalStep()) PartyGamesAudio.playAnnouncement("eyes-down");
         } else {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
             else if (step == 5) PartyGamesAudio.playAnnouncement("full-house");
@@ -167,7 +167,7 @@ public final class PartyGamesTutorialScreen extends Screen {
         }
         if (step == 1) return row == Math.min(grid-1,Math.max(0,(200-stepTicksRemaining)/40));
         if (step == 2) return col == Math.min(grid-1,Math.max(0,(200-stepTicksRemaining)/40));
-        if (step == 3) return stepTicksRemaining > 100 ? row==col : row==grid-1-col;
+        if (step == 3) return stepTicksRemaining > 50 ? row==col : row==grid-1-col;
         if (step == 4) return pattern[row][col];
         return true;
     }
