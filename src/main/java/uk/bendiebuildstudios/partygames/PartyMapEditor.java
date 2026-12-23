@@ -131,8 +131,8 @@ public final class PartyMapEditor {
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
   if(name.isBlank()){source.sendFeedback(Component.literal("§cUsage: /amap setroom <map> while looking at a room entrance."));return 0;}
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
-  int index=1;while(rooms.containsKey(("Room "+index).toLowerCase(Locale.ROOT)))index++;
-  return setRoom(name,"Room "+index,source);
+  int index=1;while(rooms.containsKey(("Room_"+index).toLowerCase(Locale.ROOT)))index++;
+  return setRoom(name,"Room_"+index,source);
  }
  public static int setRoom(String requested,String room,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
