@@ -479,6 +479,18 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.fill(crownX + 12, crownY - 2, crownX + 18, crownY + 9, 0xFFFFE45C);
             graphics.fill(crownX + 23, crownY + 2, crownX + 28, crownY + 9, 0xFFFFE45C);
             graphics.fill(crownX + 5, crownY + 9, crownX + 25, crownY + 11, 0xFFFFFFFF);
+        } else if (accessory.equals("accessory_hat")) {
+            graphics.fill(left + 38, top + 30, left + 72, top + 35, 0xFFB92F35);
+            graphics.fill(left + 45, top + 20, left + 66, top + 32, 0xFFE34B4B);
+            graphics.fill(left + 45, top + 18, left + 66, top + 21, 0xFFFFD84D);
+        } else if (accessory.equals("accessory_scarf")) {
+            graphics.fill(left + 39, top + 66, left + 73, top + 74, 0xFF2D8DDB);
+            graphics.fill(left + 62, top + 70, left + 70, top + 87, 0xFF2D8DDB);
+        } else if (accessory.equals("accessory_wings")) {
+            graphics.fill(left + 19, top + 57, left + 39, top + 82, 0xFFEAF4FF);
+            graphics.fill(left + 72, top + 57, left + 92, top + 82, 0xFFEAF4FF);
+            graphics.fill(left + 24, top + 63, left + 36, top + 76, 0xFFB8D9F5);
+            graphics.fill(left + 75, top + 63, left + 87, top + 76, 0xFFB8D9F5);
         }
         graphics.centeredText(this.font, Component.literal(pet.replace('_', ' ').toUpperCase(java.util.Locale.ROOT)),
             left + 54, top + 119, 0xFFFFFFFF);
