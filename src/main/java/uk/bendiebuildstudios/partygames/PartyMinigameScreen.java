@@ -21,11 +21,6 @@ public final class PartyMinigameScreen extends Screen {
         int cx = width / 2;
         int y = Math.max(72, Math.min(height - 92, height / 2 - 50));
         if (!PartyMinigameState.active()) {
-            int devX=cx-171;
-            addWide("BRITISH BINGO",devX,y-48,82,()->startBingo(PartyGamesGameState.Mode.BRITISH_90));
-            addWide("AMERICAN",devX+87,y-48,82,()->startBingo(PartyGamesGameState.Mode.AMERICAN_75));
-            addWide("IMAGE BINGO",devX+174,y-48,82,()->Minecraft.getInstance().gui.setScreen(new PartyGamesThemeScreen()));
-            addWide("ARCADE",devX+261,y-48,82,()->startBingo(PartyGamesGameState.Mode.ARCADE_4X4));
             if (!PartyGamesRelayClient.isConnected() || PartyGamesRelayClient.lobbyCode().isEmpty())
                 add("CREATE PARTY", cx - 50, y + 42, () -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()));
             if (!PartyGamesRelayClient.isConnected() || PartyGamesRelayClient.isHost()) {
