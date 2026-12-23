@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
@@ -41,6 +43,7 @@ public final class PartyGamesGameState {
     private static int relaySyncTicks = 0;
     private static String gameId = UUID.randomUUID().toString();
     private static final Set<String> acceptedRemoteClaims = new HashSet<>();
+    private static final Map<Integer, List<String>> stageWinners = new LinkedHashMap<>();
     public static boolean[][] winningPattern = new boolean[5][5];
 
     private PartyGamesGameState() {}
@@ -53,6 +56,7 @@ public final class PartyGamesGameState {
     public static void start(Mode selectedMode) {
         gameId = UUID.randomUUID().toString();
         acceptedRemoteClaims.clear();
+        stageWinners.clear();
         mode = selectedMode;
         called.clear();
         won = false;
@@ -319,6 +323,7 @@ public final class PartyGamesGameState {
     }
 
     private static void finishRoundStage() {
+        if (roundStage >= 2) { finishGame(); return; }
         roundStage++;
         acceptedRemoteClaims.clear();
         roundClaimed = false;
@@ -356,14 +361,112 @@ public final class PartyGamesGameState {
         PartyGamesAudio.playHostEnded();
     }
 
-    public static void acceptRemoteBingoClaim(int claimedStage, String claimantId, String claimedGameId) {
-        if (!active || won || claimedStage != roundStage || claimantId == null || claimantId.isBlank()
-            || !gameId.equals(claimedGameId) || !acceptedRemoteClaims.add(claimantId)) return;
+    private static boolean validateRemoteCard(JsonObject data, int claimedStage) {
+        try {
+            JsonArray cardTickets = data.getAsJsonArray("cards");
+            JsonArray markTickets = data.getAsJsonArray("marks");
+            if (cardTickets == null || markTickets == null || cardTickets.size() != ticketCount()
+                || markTickets.size() != ticketCount()) return false;
+            boolean anyValid = false;
+            for (int ticket = 0; ticket < ticketCount(); ticket++) {
+                JsonArray cardRows = cardTickets.get(ticket).getAsJsonArray();
+                JsonArray markRows = markTickets.get(ticket).getAsJsonArray();
+                if (cardRows.size() != rows() || markRows.size() != rows()) return false;
+                boolean[][] marks = new boolean[rows()][columns()];
+                int[][] numbers = new int[rows()][columns()];
+                for (int row = 0; row < rows(); row++) {
+                    JsonArray cr = cardRows.get(row).getAsJsonArray();
+                    JsonArray mr = markRows.get(row).getAsJsonArray();
+                    if (cr.size() != columns() || mr.size() != columns()) return false;
+                    for (int col = 0; col < columns(); col++) {
+                        numbers[row][col] = cr.get(col).getAsInt();
+                        marks[row][col] = mr.get(col).getAsBoolean();
+                        int number = numbers[row][col];
+                        boolean free = number == 0 && ((mode == Mode.AMERICAN_75 || mode == Mode.IMAGE_5X5) && row == 2 && col == 2);
+                        if (number < 0 || (number > 0 && number > maximumCalls())) return false;
+                        if (marks[row][col] && !free && (number == 0 || !called.contains(number))) return false;
+                    }
+                }
+                boolean valid = false;
+                if (claimedStage == 0) {
+                    for (int row = 0; row < rows(); row++) {
+                        boolean complete = true; int count = 0;
+                        for (int col = 0; col < columns(); col++) {
+                            if (numbers[row][col] == 0) continue;
+                            count++; if (!marks[row][col]) complete = false;
+                        }
+                        if (complete && count > 0) valid = true;
+                    }
+                    if (mode != Mode.BRITISH_90) {
+                        for (int col = 0; col < columns(); col++) {
+                            boolean complete = true;
+                            for (int row = 0; row < rows(); row++)
+                                if (!(numbers[row][col] == 0 && row == 2 && col == 2) && !marks[row][col]) complete = false;
+                            if (complete) valid = true;
+                        }
+                        boolean da = true, db = true;
+                        for (int i = 0; i < rows(); i++) {
+                            if (!(numbers[i][i] == 0 && i == 2) && !marks[i][i]) da = false;
+                            int j = columns() - 1 - i;
+                            if (!(numbers[i][j] == 0 && i == 2 && j == 2) && !marks[i][j]) db = false;
+                        }
+                        if (da || db) valid = true;
+                    }
+                } else if (claimedStage == 1) {
+                    if (mode == Mode.BRITISH_90) {
+                        int lines = 0;
+                        for (int row = 0; row < rows(); row++) {
+                            boolean complete = true; int count = 0;
+                            for (int col = 0; col < columns(); col++) {
+                                if (numbers[row][col] == 0) continue;
+                                count++; if (!marks[row][col]) complete = false;
+                            }
+                            if (complete && count > 0) lines++;
+                        }
+                        valid = lines >= 2;
+                    } else {
+                        valid = true;
+                        for (int row = 0; row < 5; row++) for (int col = 0; col < 5; col++)
+                            if (winningPattern[row][col] && !(row == 2 && col == 2) && !marks[row][col]) valid = false;
+                    }
+                } else if (claimedStage == 2) {
+                    valid = true;
+                    for (int row = 0; row < rows(); row++) for (int col = 0; col < columns(); col++)
+                        if (numbers[row][col] > 0 && !marks[row][col]) valid = false;
+                }
+                if (valid) anyValid = true;
+            }
+            return anyValid;
+        } catch (RuntimeException ignored) { return false; }
+    }
+
+    public static void acceptRemoteBingoClaim(JsonObject data, String claimantId) {
+        if (!active || won || claimantId == null || claimantId.isBlank() || data == null) return;
+        int claimedStage = data.has("stage") ? data.get("stage").getAsInt() : -1;
+        String claimedGameId = data.has("gameId") ? data.get("gameId").getAsString() : "";
+        if (claimedStage != roundStage || !gameId.equals(claimedGameId)
+            || acceptedRemoteClaims.contains(claimantId) || !validateRemoteCard(data, claimedStage)) return;
+        acceptedRemoteClaims.add(claimantId);
+        stageWinners.computeIfAbsent(roundStage, ignored -> new ArrayList<>()).add(claimantId);
         PartyGamesAudio.stopNumberCall();
         PartyGamesAudio.playBingo();
-        if (roundStage >= 2) finishGame();
-        else if (!roundClaimed) beginClaimWindow();
+        if (!roundClaimed) beginClaimWindow();
+        PartyGamesRelayClient.publishState();
     }
+
+    private static void recordLocalWinner() {
+        String id = PartyGamesRelayClient.playerId();
+        if (id != null && !id.isBlank()) {
+            acceptedRemoteClaims.add(id);
+            stageWinners.computeIfAbsent(roundStage, ignored -> new ArrayList<>()).add(id);
+        }
+    }
+
+    public static List<String> winnersForStage(int stage) {
+        return List.copyOf(stageWinners.getOrDefault(stage, List.of()));
+    }
+
+    public static String currentGameId() { return gameId; }
 
     public static boolean claimBingo() {
         if (!active || won) return false;
@@ -371,22 +474,18 @@ public final class PartyGamesGameState {
             ? (roundStage == 0 ? hasWinningLine() : roundStage == 1 ? hasTwoLines() : hasFullHouse())
             : (roundStage == 0 ? hasWinningLine() : roundStage == 1 ? hasWinningPattern() : hasFullHouse());
         if (!valid) return false;
-
         PartyGamesAudio.stopNumberCall();
         PartyGamesAudio.playBingo();
         if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) {
-            if (roundStage < 2 && !roundClaimed) PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
             PartyGamesRelayClient.sendBingoClaim();
             return true;
         }
-
+        recordLocalWinner();
         PartyGamesRelayClient.sendBingoClaim();
-        if (roundStage >= 2) finishGame();
-        else if (!roundClaimed) beginClaimWindow();
+        if (!roundClaimed) beginClaimWindow();
+        PartyGamesRelayClient.publishState();
         return true;
     }
-
-    public static String currentGameId() { return gameId; }
 
     public static JsonObject relaySnapshot() {
         JsonObject snapshot = new JsonObject();
@@ -397,6 +496,16 @@ public final class PartyGamesGameState {
         snapshot.addProperty("won", won);
         snapshot.addProperty("roundStage", roundStage);
         snapshot.addProperty("roundClaimed", roundClaimed);
+        JsonArray winners = new JsonArray();
+        for (Map.Entry<Integer, List<String>> entry : stageWinners.entrySet()) {
+            JsonObject item = new JsonObject();
+            item.addProperty("stage", entry.getKey());
+            JsonArray ids = new JsonArray();
+            entry.getValue().forEach(ids::add);
+            item.add("ids", ids);
+            winners.add(item);
+        }
+        snapshot.add("stageWinners", winners);
         snapshot.addProperty("transitionTicks", transitionTicks);
         snapshot.addProperty("special23Ticks", special23Ticks);
         snapshot.addProperty("countdownTicks", countdownTicks);
@@ -441,6 +550,16 @@ public final class PartyGamesGameState {
                 CosmeticProfile.awardWinBingold();
             roundStage = snapshot.get("roundStage").getAsInt();
             roundClaimed = snapshot.has("roundClaimed") && snapshot.get("roundClaimed").getAsBoolean();
+            if (snapshot.has("stageWinners")) {
+                stageWinners.clear();
+                snapshot.getAsJsonArray("stageWinners").forEach(entry -> {
+                    JsonObject item = entry.getAsJsonObject();
+                    int stage = item.get("stage").getAsInt();
+                    List<String> ids = new ArrayList<>();
+                    item.getAsJsonArray("ids").forEach(id -> ids.add(id.getAsString()));
+                    stageWinners.put(stage, ids);
+                });
+            }
             transitionTicks = snapshot.get("transitionTicks").getAsInt();
             countdownTicks = snapshot.has("countdownTicks") ? snapshot.get("countdownTicks").getAsInt() : countdownTicks;
             if (newGame && active) {

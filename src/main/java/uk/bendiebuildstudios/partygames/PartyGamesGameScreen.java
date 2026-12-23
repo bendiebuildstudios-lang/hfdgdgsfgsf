@@ -280,10 +280,31 @@ public final class PartyGamesGameScreen extends Screen {
                 this.height / 2 - 5, 0xFFFFE45C);
         }
 
+        if (PartyGamesGameState.roundClaimed && !PartyGamesGameState.won) {
+            graphics.fill(centre - 190, this.height / 2 - 54, centre + 190, this.height / 2 + 54, 0xEE101820);
+            graphics.centeredText(this.font, Component.literal("ANYONE ELSE HAVE A BINGO?"),
+                centre, this.height / 2 - 39, 0xFFFFE45C);
+            List<String> winners = PartyGamesGameState.winnersForStage(PartyGamesGameState.roundStage);
+            String names = winners.stream().map(PartyGamesRelayClient::playerName).reduce((a, b) -> a + ", " + b).orElse("Waiting for claims...");
+            graphics.centeredText(this.font, Component.literal(names), centre, this.height / 2 - 8, 0xFFFFFFFF);
+            graphics.centeredText(this.font, Component.literal("Claim window closing soon"), centre, this.height / 2 + 23, 0xFFB8C8D8);
+        }
+
         if (PartyGamesGameState.won) {
-            graphics.fill(centre - 130, this.height / 2 - 42, centre + 130, this.height / 2 + 42, 0xDD101010);
-            graphics.centeredText(this.font, Component.literal("BINGO!"), centre, this.height / 2 - 17, 0xFFFFFF00);
-            graphics.centeredText(this.font, Component.literal("YOU WON!"), centre, this.height / 2 + 7, 0xFFFFFFFF);
+            graphics.fill(centre - 220, this.height / 2 - 112, centre + 220, this.height / 2 + 112, 0xF0101820);
+            graphics.centeredText(this.font, Component.literal("BINGO CHAMPIONS"), centre, this.height / 2 - 96, 0xFFFFE45C);
+            String[] labels = PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90
+                ? new String[]{"1 • ONE LINE", "2 • TWO LINES", "3 • FULL HOUSE"}
+                : new String[]{"1 • LINE", "2 • PATTERN", "3 • FULL HOUSE"};
+            for (int stage = 0; stage < 3; stage++) {
+                int y = this.height / 2 - 62 + stage * 54;
+                graphics.fill(centre - 204, y - 5, centre + 204, y + 42, 0xAA263447);
+                graphics.centeredText(this.font, Component.literal(labels[stage]), centre, y, 0xFFFFD66B);
+                String names = PartyGamesGameState.winnersForStage(stage).stream()
+                    .map(PartyGamesRelayClient::playerName).reduce((a, b) -> a + "  •  " + b).orElse("No winner recorded");
+                graphics.centeredText(this.font, Component.literal(names), centre, y + 20, 0xFFFFFFFF);
+            }
+            drawPartyHeads(graphics, this.width, this.height / 2 + 88);
         }
     }
 

@@ -194,6 +194,10 @@ public final class PartyGamesRelayClient {
     }
     public static boolean isConnected() { WebSocket ws = socket; return ws != null && !ws.isOutputClosed(); }
     public static boolean isHost() { return isConnected() && host; }
+    public static String playerId() { return playerId; }
+    public static String playerName(String id) {
+        return players.stream().filter(player -> player.id().equals(id)).map(Player::name).findFirst().orElse(id);
+    }
     public static String lobbyCode() { return lobbyCode; }
     public static String status() { return status; }
     public static List<Player> players() { return players; }
