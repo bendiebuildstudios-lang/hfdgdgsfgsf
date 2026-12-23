@@ -170,7 +170,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("cleartasks").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.clearTasks(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("devmode").then(ClientCommands.argument("password", StringArgumentType.word())
-                    .executes(context -> { developerMode = "bingomod123".equals(StringArgumentType.getString(context, "password")); context.getSource().sendFeedback(Component.literal(developerMode ? "§aDeveloper mode enabled." : "§cIncorrect developer password.")); return developerMode ? 1 : 0; })))
+                    .executes(context -> { developerMode = "bingomod123".equals(StringArgumentType.getString(context, "password")); CosmeticProfile.setDeveloperUnlocks(developerMode); context.getSource().sendFeedback(Component.literal(developerMode ? "§aDeveloper mode enabled." : "§cIncorrect developer password.")); return developerMode ? 1 : 0; })))
                 .then(ClientCommands.literal("button").executes(context -> PartyMapEditor.setButton("", context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
@@ -283,6 +283,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     client.gui.setScreen(new PartyGamesGameScreen());
                 }
             }
+            PartyGamesAudio.tick();
             PartyGamesGameState.tick();
             PartyMinigameState.tick();
             PartyMapEditor.tick();
