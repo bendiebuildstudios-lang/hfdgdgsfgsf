@@ -410,12 +410,17 @@ public final class PartyGamesGameScreen extends Screen {
         }
     }
 
-    private static void animateCompanion(LivingEntity entity, float headMotionScale) {
+    private static void animateCompanion(LivingEntity entity, float headMotionScale, boolean reacting, String pet) {
         // Small, continuous idle look-around. The vanilla renderer keeps the
         // original mob model and texture; only its head/body orientation varies.
         float phase = (System.currentTimeMillis() % 7200L) / 7200.0F * (float)(Math.PI * 2.0);
         float headYaw = (float)Math.sin(phase) * 13.0F * headMotionScale;
         float bodyYaw = (float)Math.sin(phase * 0.55F) * 3.0F;
+        if (reacting) {
+            float reaction = (float)Math.sin(System.currentTimeMillis() / 65.0D);
+            headYaw += reaction * 38.0F;
+            bodyYaw += (pet.equals("mini_bee") || pet.equals("enderman") || pet.equals("ender_dragon") ? 70.0F : 24.0F) * reaction;
+        }
         entity.setYRot(bodyYaw);
         entity.setYBodyRot(bodyYaw);
         entity.setYHeadRot(headYaw);
@@ -456,8 +461,9 @@ public final class PartyGamesGameScreen extends Screen {
                 wolf.setTame(true, true);
                 wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0);
             }
-            if (companion instanceof Slime slime) slime.setSize(1, true);
-            animateCompanion(companion, 1.0F);
+            if (companion instanceof Slime slime) slime.setSize(PartyGamesGameState.petActionTicks > 0 ? 2 : 1, true);
+            boolean reacting = PartyGamesGameState.petActionTicks > 0;
+            animateCompanion(companion, 1.0F, reacting, pet);
             int scale = pet.equals("ender_dragon") ? 12 : pet.equals("enderman") ? 39 : pet.equals("mini_bee") ? 48 : 55;
             InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, left + 4, top + 22,
                 left + 104, top + 116, scale, 0.0F, mouseX, mouseY, companion);
@@ -465,7 +471,7 @@ public final class PartyGamesGameScreen extends Screen {
             // Non-animal cosmetics (for example the crown and paw-trail effects)
             // remain graphic cosmetics; all actual pets above are rendered as 3D mobs.
             graphics.pose().pushMatrix();
-            float idleBob = (float)Math.sin(System.currentTimeMillis() / 420.0D) * 1.5F;
+            float idleBob = (float)Math.sin(System.currentTimeMillis() / (PartyGamesGameState.petActionTicks > 0 ? 75.0D : 420.0D)) * (PartyGamesGameState.petActionTicks > 0 ? 5.0F : 1.5F);
             graphics.pose().translate(left + 28.0F, top + 58.0F + idleBob);
             graphics.pose().scale(1.25F, 1.25F);
             drawCompanion(graphics, 0, 0);
@@ -473,12 +479,21 @@ public final class PartyGamesGameScreen extends Screen {
         }
         String accessory = CosmeticProfile.equippedAccessory();
         if (accessory.equals("accessory_crown") || pet.equals("crown")) {
-            int crownX = left + 39, crownY = top + 27;
-            graphics.fill(crownX, crownY + 8, crownX + 30, crownY + 13, 0xFFFFC928);
-            graphics.fill(crownX + 2, crownY + 2, crownX + 7, crownY + 9, 0xFFFFE45C);
-            graphics.fill(crownX + 12, crownY - 2, crownX + 18, crownY + 9, 0xFFFFE45C);
-            graphics.fill(crownX + 23, crownY + 2, crownX + 28, crownY + 9, 0xFFFFE45C);
-            graphics.fill(crownX + 5, crownY + 9, crownX + 25, crownY + 11, 0xFFFFFFFF);
+            // Replace the flat crown graphic with a tiny, randomly selected vanilla mob model.
+            String[] headModels = {"wolf", "chicken", "bee", "slime", "villager", "enderman"};
+            String modelId = headModels[Math.floorMod((int)(System.currentTimeMillis() / 12000L) + pet.hashCode(), headModels.length)];
+            LivingEntity headModel = switch (modelId) {
+                case "wolf" -> new Wolf(petEntityType("wolf"), level);
+                case "chicken" -> new Chicken(petEntityType("chicken"), level);
+                case "bee" -> new Bee(petEntityType("bee"), level);
+                case "slime" -> new Slime(petEntityType("slime"), level);
+                case "villager" -> new Villager(petEntityType("villager"), level);
+                default -> new EnderMan(petEntityType("enderman"), level);
+            };
+            headModel.setId(-3000 - Math.floorMod(modelId.hashCode(), 1000));
+            if (headModel instanceof Slime slime) slime.setSize(1, true);
+            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, left + 35, top + 17,
+                left + 73, top + 55, 18, 0.0F, mouseX, mouseY, headModel);
         } else if (accessory.equals("accessory_hat")) {
             graphics.fill(left + 38, top + 30, left + 72, top + 35, 0xFFB92F35);
             graphics.fill(left + 45, top + 20, left + 66, top + 32, 0xFFE34B4B);
