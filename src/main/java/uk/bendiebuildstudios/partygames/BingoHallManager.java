@@ -1,0 +1,119 @@
+package uk.bendiebuildstudios.partygames;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+
+/** Bingo-only venue storage. Deliberately independent from Among Us/Hide and Seek map layouts. */
+public final class BingoHallManager {
+    public record Point(int x, int y, int z) {}
+    private static String activeHall = "";
+    private static Point waypoint;
+    private static boolean waypointTracking;
+    private BingoHallManager() {}
+
+    private static Path directory() {
+        return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/bingo-halls");
+    }
+    private static String safeName(String name) {
+        return name == null ? "" : name.trim().replaceAll("[^A-Za-z0-9_-]", "_");
+    }
+    private static Path file(String name) { return directory().resolve(safeName(name) + ".json"); }
+    public static String activeHallName() { return activeHall; }
+    public static Point activeWaypoint() { return waypoint; }
+    public static boolean waypointTracking() { return waypointTracking; }
+
+    public static int create(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String name = safeName(requested);
+        if (name.isBlank()) { source.sendFeedback(Component.literal("§cChoose a Bingo hall name.")); return 0; }
+        try {
+            Files.createDirectories(directory());
+            Path target = file(name);
+            if (Files.exists(target)) { source.sendFeedback(Component.literal("§cBingo hall already exists: " + name + ". Use /amap hall edit " + name + " or /amap hall use " + name + ".")); return 0; }
+            JsonObject data = new JsonObject();
+            data.addProperty("name", name);
+            Files.writeString(target, data.toString(), StandardCharsets.UTF_8);
+            activeHall = name; waypoint = null; waypointTracking = false;
+            source.sendFeedback(Component.literal("§aCreated Bingo hall " + name + ". Bingo NPC setup and animations will be saved separately for this hall."));
+            return 1;
+        } catch (IOException ex) {
+            source.sendFeedback(Component.literal("§cCould not create Bingo hall: " + ex.getMessage())); return 0;
+        }
+    }
+
+    public static int edit(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        return activate(requested, source, true);
+    }
+    public static int use(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        return activate(requested, source, false);
+    }
+    private static int activate(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, boolean editing) {
+        String name = safeName(requested);
+        if (name.isBlank() || !Files.isRegularFile(file(name))) {
+            source.sendFeedback(Component.literal("§cBingo hall not found. Create it with /amap hall create " + name + ".")); return 0;
+        }
+        try {
+            JsonObject data = JsonParser.parseString(Files.readString(file(name), StandardCharsets.UTF_8)).getAsJsonObject();
+            activeHall = name;
+            waypoint = readPoint(data.get("waypoint"));
+            waypointTracking = false;
+            source.sendFeedback(Component.literal("§a" + (editing ? "Editing" : "Active Bingo hall") + ": " + name + ". Minigame maps are unchanged."));
+            return 1;
+        } catch (Exception ex) {
+            source.sendFeedback(Component.literal("§cCould not load Bingo hall " + name + ": " + ex.getMessage())); return 0;
+        }
+    }
+    public static int list(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        List<String> names = new ArrayList<>();
+        try {
+            if (Files.isDirectory(directory())) try (var files = Files.list(directory())) {
+                files.filter(p -> p.getFileName().toString().endsWith(".json"))
+                    .forEach(p -> names.add(p.getFileName().toString().replaceFirst("\\.json$", "")));
+            }
+        } catch (IOException ex) {
+            source.sendFeedback(Component.literal("§cCould not list Bingo halls: " + ex.getMessage())); return 0;
+        }
+        names.sort(String.CASE_INSENSITIVE_ORDER);
+        source.sendFeedback(Component.literal("§eSaved Bingo halls: " + (names.isEmpty() ? "none" : String.join(", ", names))
+            + (activeHall.isBlank() ? "" : " • Active: " + activeHall)));
+        return names.isEmpty() ? 0 : 1;
+    }
+    public static int setWaypoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        if (activeHall.isBlank() || Minecraft.getInstance().player == null) {
+            source.sendFeedback(Component.literal("§cSelect a Bingo hall first with /amap hall use <name>.")); return 0;
+        }
+        BlockPos pos = Minecraft.getInstance().player.blockPosition();
+        waypoint = new Point(pos.getX(), pos.getY() - 1, pos.getZ());
+        try {
+            JsonObject data = JsonParser.parseString(Files.readString(file(activeHall), StandardCharsets.UTF_8)).getAsJsonObject();
+            JsonArray p = new JsonArray(); p.add(waypoint.x()); p.add(waypoint.y()); p.add(waypoint.z());
+            data.add("waypoint", p);
+            Files.writeString(file(activeHall), data.toString(), StandardCharsets.UTF_8);
+            source.sendFeedback(Component.literal("§aBingo waypoint saved for " + activeHall + "."));
+            return 1;
+        } catch (Exception ex) {
+            source.sendFeedback(Component.literal("§cCould not save Bingo waypoint: " + ex.getMessage())); return 0;
+        }
+    }
+    public static int toggleWaypoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        if (waypoint == null) { source.sendFeedback(Component.literal("§cThis Bingo hall has no waypoint. Use /amap hall waypoint first.")); return 0; }
+        waypointTracking = !waypointTracking;
+        source.sendFeedback(Component.literal(waypointTracking ? "§aBingo hall waypoint guidance enabled." : "§eBingo hall waypoint guidance hidden."));
+        return 1;
+    }
+    private static Point readPoint(com.google.gson.JsonElement value) {
+        if (value == null || !value.isJsonArray()) return null;
+        JsonArray a = value.getAsJsonArray();
+        return a.size() == 3 ? new Point(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt()) : null;
+    }
+}
