@@ -357,67 +357,20 @@ public final class PartyGamesGameScreen extends Screen {
     }
 
     private void drawPetPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        var level = Minecraft.getInstance().level;
-        String pet = CosmeticProfile.equipped();
-        if (level != null && pet.equals("wolf")) {
-            Wolf wolf = new Wolf((EntityType<Wolf>) BuiltInRegistries.ENTITY_TYPE
-                .get(Identifier.fromNamespaceAndPath("minecraft", "wolf")).orElseThrow().value(), level);
-            wolf.setId(-1);
-            wolf.setTame(true, true);
-            wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0);
-            animateCompanion(wolf, 1.0F);
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
-                112, this.height - 18, 58, 0.0F, mouseX, mouseY, wolf);
-            return;
-        }
-        if (level != null && pet.equals("mini_bee")) {
-            Bee bee = new Bee((EntityType<Bee>) BuiltInRegistries.ENTITY_TYPE
-                .get(Identifier.fromNamespaceAndPath("minecraft", "bee")).orElseThrow().value(), level);
-            bee.setId(-2);
-            animateCompanion(bee, 1.0F);
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
-                112, this.height - 18, 48, 0.0F, mouseX, mouseY, bee);
-            return;
-        }
-        if (level != null && pet.equals("toy_duck")) {
-            Chicken chicken = new Chicken((EntityType<Chicken>) BuiltInRegistries.ENTITY_TYPE
-                .get(Identifier.fromNamespaceAndPath("minecraft", "chicken")).orElseThrow().value(), level);
-            chicken.setId(-3);
-            animateCompanion(chicken, 1.0F);
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
-                112, this.height - 18, 48, 0.0F, mouseX, mouseY, chicken);
-            return;
-        }
-        if (level != null && pet.equals("villager")) {
-            Villager villager = new Villager((EntityType<Villager>) BuiltInRegistries.ENTITY_TYPE
-                .get(Identifier.fromNamespaceAndPath("minecraft", "villager")).orElseThrow().value(), level);
-            villager.setId(-4);
-            animateCompanion(villager, 0.7F);
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
-                112, this.height - 18, 58, 0.0F, mouseX, mouseY, villager);
-            return;
-        }
-        // Use the real vanilla mob artwork rather than the old hand-drawn
-        // placeholder creatures. These textures are supplied by Minecraft.
-        Identifier mobImage = switch (pet) {
-            case "mini_bee" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/bee_spawn_egg.png");
-            case "ender_dragon" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/dragon_head.png");
-            case "toy_duck" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/chicken_spawn_egg.png");
-            case "villager" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/villager_spawn_egg.png");
-            case "enderman" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/enderman_spawn_egg.png");
-            case "slime" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/slime_spawn_egg.png");
-            default -> null;
-        };
-        if (mobImage != null) {
-            graphics.fill(8, this.height - 146, 116, this.height - 12, 0xAA111820);
-            graphics.blit(mobImage, 20, this.height - 136, 84, 84, 0.0F, 0.0F, 1.0F, 1.0F);
-            return;
-        }
+        if (CosmeticProfile.equipped().isBlank()) return;
+        int left=8,top=this.height-146;
+        graphics.fill(left,top,left+108,top+134,0xDD111820);
+        graphics.fill(left,top,left+108,top+3,0xFFFFD84D);
+        graphics.centeredText(this.font,Component.literal("YOUR PET"),left+54,top+8,0xFFFFE45C);
+        // Render the pet as a stable pixel sprite rather than a temporary entity
+        // with an unassigned ID (which caused invisible/black previews).
         graphics.pose().pushMatrix();
-        graphics.pose().translate(18.0F, this.height - 112.0F);
-        graphics.pose().scale(1.5F, 1.5F);
-        drawCompanion(graphics, 0, 0);
+        graphics.pose().translate(28.0F,top+54.0F);
+        graphics.pose().scale(1.25F,1.25F);
+        drawCompanion(graphics,0,0);
         graphics.pose().popMatrix();
+        graphics.centeredText(this.font,Component.literal(CosmeticProfile.equipped().replace('_',' ').toUpperCase(java.util.Locale.ROOT)),
+            left+54,top+112,0xFFFFFFFF);
     }
 
     private void drawCompanion(GuiGraphicsExtractor graphics, int x, int y) {
@@ -483,48 +436,52 @@ public final class PartyGamesGameScreen extends Screen {
     }
 
     private void drawAnnouncer(GuiGraphicsExtractor graphics) {
-        int x = this.width - 104;
-        int y = this.height - 174;
-        graphics.fill(x - 7, y - 16, x + 78, y + 2, 0xDD111820);
-        String heading = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? "PUPPET BINGO" : "ANNOUNCER";
-        graphics.centeredText(this.font, Component.literal(heading), x + 35, y - 12, 0xFFFFE45C);
-        // A larger Minecraft-inspired host: block hair, a shaped face,
-        // bright eyes, a nose, collar and jacket instead of the old flat square.
-        if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
-            graphics.fill(x + 8, y + 2, x + 66, y + 59, 0xFF287B70);
-            graphics.fill(x + 14, y + 8, x + 34, y + 28, 0xFFFFFFFF);
-            graphics.fill(x + 42, y + 8, x + 60, y + 28, 0xFFFFFFFF);
-            graphics.fill(x + 22, y + 14, x + 29, y + 24, 0xFF111827);
-            graphics.fill(x + 48, y + 14, x + 55, y + 24, 0xFF111827);
-            graphics.fill(x + 25, y + 35, x + 52, y + 48, 0xFF6E203D);
-            graphics.fill(x + 29, y + 35, x + 48, y + 39, 0xFFFFFFFF);
-            graphics.fill(x + 5, y + 59, x + 69, y + 78, 0xFF5D3E91);
-        } else {
-            // Pixel-art announcer with hair, ears, eyes, nose, shirt and tie.
-            graphics.fill(x + 7, y + 1, x + 68, y + 61, 0xFF30221F);
-            graphics.fill(x + 14, y + 8, x + 61, y + 56, 0xFFF0C69E);
-            graphics.fill(x + 14, y + 8, x + 61, y + 18, 0xFF4A2D25);
-            graphics.fill(x + 7, y + 17, x + 17, y + 48, 0xFF4A2D25);
-            graphics.fill(x + 58, y + 17, x + 68, y + 48, 0xFF4A2D25);
-            graphics.fill(x + 22, y + 25, x + 29, y + 32, 0xFF211B19);
-            graphics.fill(x + 46, y + 25, x + 53, y + 32, 0xFF211B19);
-            graphics.fill(x + 35, y + 31, x + 41, y + 39, 0xFFD69F78);
-            graphics.fill(x + 27, y + 47, x + 48, y + 51, 0xFF8B4547);
-            graphics.fill(x + 4, y + 60, x + 71, y + 82, 0xFF315F91);
-            graphics.fill(x + 29, y + 60, x + 46, y + 70, 0xFFE2E8F0);
-            graphics.fill(x + 35, y + 68, x + 40, y + 79, 0xFFB63D4D);
+        int x=this.width-104,y=this.height-174;
+        PartyGamesGameState.Mode mode=PartyGamesGameState.mode;
+        String heading=switch(mode){
+            case BRITISH_90 -> "BINGO CALLER"; case AMERICAN_75 -> "GAME HOST";
+            case IMAGE_5X5 -> switch(PartyGamesGameState.imageTheme){
+                case FOOD -> "CHEF HOST"; case FORTNITE -> "JONESY HOST";
+                case MARVEL -> "HERO HOST"; case DISNEY -> "MAGIC HOST";
+            };
+            case ARCADE_4X4 -> "PUPPET BINGO";
+        };
+        int skin=mode==PartyGamesGameState.Mode.IMAGE_5X5&&PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.MARVEL?0xFF9A684F:0xFFF0C69E;
+        int hair=switch(mode){
+            case BRITISH_90 -> 0xFF4A2D25; case AMERICAN_75 -> 0xFF252B38;
+            case IMAGE_5X5 -> switch(PartyGamesGameState.imageTheme){
+                case FOOD -> 0xFF5A3420; case FORTNITE -> 0xFFB87B36; case MARVEL -> 0xFF171B25; case DISNEY -> 0xFF6B3A73;
+            };
+            case ARCADE_4X4 -> 0xFF287B70;
+        };
+        int jacket=switch(mode){
+            case BRITISH_90 -> 0xFF315F91; case AMERICAN_75 -> 0xFF8B303C;
+            case IMAGE_5X5 -> switch(PartyGamesGameState.imageTheme){
+                case FOOD -> 0xFF9B4F2C; case FORTNITE -> 0xFF2C79B9; case MARVEL -> 0xFF7B253B; case DISNEY -> 0xFF7B54A5;
+            };
+            case ARCADE_4X4 -> 0xFF5D3E91;
+        };
+        graphics.fill(x-7,y-16,x+78,y+2,0xDD111820);
+        graphics.centeredText(this.font,Component.literal(heading),x+35,y-12,0xFFFFE45C);
+        if(mode==PartyGamesGameState.Mode.ARCADE_4X4){
+            graphics.fill(x+8,y+2,x+66,y+59,jacket);graphics.fill(x+14,y+8,x+34,y+28,0xFFFFFFFF);graphics.fill(x+42,y+8,x+60,y+28,0xFFFFFFFF);
+            graphics.fill(x+22,y+14,x+29,y+24,0xFF111827);graphics.fill(x+48,y+14,x+55,y+24,0xFF111827);
+            graphics.fill(x+25,y+35,x+52,y+48,0xFF6E203D);graphics.fill(x+5,y+59,x+69,y+78,0xFF5D3E91);
+        }else{
+            graphics.fill(x+7,y+1,x+68,y+61,hair);graphics.fill(x+14,y+8,x+61,y+56,skin);graphics.fill(x+14,y+8,x+61,y+18,hair);
+            graphics.fill(x+7,y+17,x+17,y+48,hair);graphics.fill(x+58,y+17,x+68,y+48,hair);
+            graphics.fill(x+22,y+25,x+29,y+32,0xFF211B19);graphics.fill(x+46,y+25,x+53,y+32,0xFF211B19);
+            graphics.fill(x+35,y+31,x+41,y+39,0xFFD69F78);graphics.fill(x+27,y+47,x+48,y+51,0xFF8B4547);
+            graphics.fill(x+4,y+60,x+71,y+82,jacket);graphics.fill(x+29,y+60,x+46,y+70,0xFFE2E8F0);
+            graphics.fill(x+35,y+68,x+40,y+79,mode==PartyGamesGameState.Mode.BRITISH_90?0xFFB63D4D:0xFFFFD84D);
+            if(mode==PartyGamesGameState.Mode.BRITISH_90){graphics.fill(x+10,y-2,x+65,y+5,0xFF1F2937);graphics.fill(x+27,y-8,x+48,y-2,0xFF1F2937);}
+            else if(mode==PartyGamesGameState.Mode.AMERICAN_75){graphics.fill(x+8,y+2,x+66,y+8,0xFF252B38);graphics.fill(x+29,y-4,x+45,y+3,0xFF252B38);}
+            else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.FORTNITE){graphics.fill(x+12,y+2,x+64,y+8,0xFF2C79B9);graphics.fill(x+17,y-5,x+60,y+3,0xFF2C79B9);}
+            else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.DISNEY){graphics.fill(x+12,y+1,x+24,y+10,0xFF6B3A73);graphics.fill(x+50,y+1,x+62,y+10,0xFF6B3A73);}
         }
-        boolean talking = PartyGamesAudio.isAnnouncementPlaying()
-            && (System.currentTimeMillis() / 135L) % 2L == 0L;
-        graphics.fill(x + 28, y + 34, x + 45, y + (talking ? 48 : 39), 0xFF35151C);
-        if (talking) {
-            graphics.fill(x + 30, y + 35, x + 43, y + 38, 0xFFFFFFFF);
-            graphics.fill(x + 32, y + 42, x + 41, y + 46, 0xFFB83E59);
-        }
-        graphics.fill(x + 19, y + 33, x + 24, y + 37, 0x55E96B73);
-        graphics.fill(x + 49, y + 33, x + 54, y + 37, 0x55E96B73);
-        graphics.fill(x + 58, y + 38, x + 68, y + 40, 0xFFB8C8D8);
-        graphics.fill(x + 65, y + 35, x + 68, y + 43, 0xFFB8C8D8);
+        boolean talking=PartyGamesAudio.isAnnouncementPlaying()&&(System.currentTimeMillis()/135L)%2L==0L;
+        graphics.fill(x+28,y+34,x+45,y+(talking?48:39),0xFF35151C);
+        if(talking){graphics.fill(x+30,y+35,x+43,y+38,0xFFFFFFFF);graphics.fill(x+32,y+42,x+41,y+46,0xFFB83E59);}
     }
 
     private void drawScribble(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
