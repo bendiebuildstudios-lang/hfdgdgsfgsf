@@ -23,7 +23,7 @@ public final class PartyBingoPopout {
         drawPet(g, mc);
         drawPlayers(g, mc, w);
         drawCard(g, mc, w, h);
-        if (mc.screen instanceof ChatScreen) {
+        if (mc.gui.screen() instanceof ChatScreen) {
             g.centeredText(mc.font, Component.literal("CLICK CARD TO MARK"), w - 76, h - 139, 0xFFB9FFC8);
         }
     }
@@ -56,7 +56,7 @@ public final class PartyBingoPopout {
             left + 62, top + 7, 0xFFFF7777);
         for (int i = 0; i < count; i++) {
             String name = !gamePlayers.isEmpty() ? gamePlayers.get(i).name : party.get(i).name();
-            g.drawString(mc.font, Component.literal(name), left + 6, top + 21 + i * 13, 0xFFFFFFFF);
+            g.text(mc.font, Component.literal(name), left + 6, top + 21 + i * 13, 0xFFFFFFFF);
         }
     }
 
