@@ -8,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.EntityHitResult;
 
 /**
  * Host-authoritative rules for the non-Bingo party games.
@@ -32,6 +34,9 @@ public final class PartyMinigameState {
     private static String status = "Choose a minigame";
     private static int round = 0, timer = 0, tasksRequired = 3;
     private static String potatoHolder = "";
+    private static String potatoPreviousHolder = "";
+    private static int potatoInputCooldown;
+    private static float previousHealth = -1.0F;
     private static int potatoTicks;
     private static String winner = "";
     private static final List<String> log = new ArrayList<>();
@@ -91,12 +96,15 @@ public final class PartyMinigameState {
 
     public static synchronized void tick() {
         if (!active || !PartyGamesRelayClient.isHost()) return;
+        handleWorldInteractions();
+        if (game == Game.HIDE_AND_SEEK) tagNearbyPlayers();
         if (timer > 0) timer--;
         if (game == Game.HOT_POTATO && potatoTicks > 0) {
             potatoTicks--;
             if (potatoTicks == 0) {
                 PlayerState exploded = PLAYERS.get(potatoHolder);
                 if (exploded != null && exploded.alive) { exploded.alive=false; note(exploded.name + " was eliminated by the potato!"); }
+                potatoPreviousHolder = "";
                 choosePotatoHolder();
             }
         }
@@ -149,10 +157,17 @@ public final class PartyMinigameState {
     }
 
     private static void potatoAction(PlayerState p, String action, JsonObject data) {
+        if ("return".equals(action) && p.id.equals(potatoPreviousHolder) && data.has("target")
+            && data.get("target").getAsString().equals(potatoHolder)) {
+            potatoHolder = p.id; potatoPreviousHolder = ""; potatoTicks = 20 * 20;
+            note(p.name + " got the potato back after being hit!");
+            return;
+        }
         if (!"pass".equals(action) || !p.id.equals(potatoHolder) || !data.has("target")) return;
         String target = data.get("target").getAsString();
         PlayerState next = PLAYERS.get(target);
         if (next == null || !next.alive || next.id.equals(p.id)) return;
+        potatoPreviousHolder = p.id;
         potatoHolder = next.id; potatoTicks = 20 * 20;
         note(p.name + " passed the potato to " + next.name + "!");
     }
@@ -171,6 +186,56 @@ public final class PartyMinigameState {
             if (target.health == 0) { target.alive=false; p.eliminations++; note(target.name + " was eliminated."); }
         } else if ("heal".equals(action) && "GOLDEN_APPLE".equals(p.item)) {
             p.health = Math.min(20, p.health + 10); p.item = "EMPTY"; note(p.name + " used a golden apple.");
+        }
+    }
+
+
+    private static void handleWorldInteractions() {
+        if (game != Game.HOT_POTATO) return;
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.level == null) return;
+        if (potatoInputCooldown > 0) potatoInputCooldown--;
+        String localName = client.player.getName().getString();
+        if (localName.equals(PartyGamesRelayClient.playerName(potatoHolder))
+            && client.options.keyAttack.isDown() && client.hitResult instanceof EntityHitResult hit
+            && hit.getEntity() instanceof net.minecraft.world.entity.player.Player target
+            && potatoInputCooldown == 0) {
+            String targetName = target.getName().getString();
+            String targetId = PartyGamesRelayClient.players().stream().filter(p -> p.name().equals(targetName))
+                .map(PartyGamesRelayClient.Player::id).findFirst().orElse("");
+            if (!targetId.isBlank()) {
+                PartyGamesRelayClient.sendMinigameAction("pass", targetId);
+                potatoInputCooldown = 12;
+            }
+        }
+        float health = client.player.getHealth();
+        if (previousHealth >= 0.0F && health < previousHealth) {
+            var damage = client.player.getLastDamageSource();
+            if (damage != null && damage.getEntity() instanceof net.minecraft.world.entity.player.Player attacker
+                && PartyGamesRelayClient.playerId().equals(potatoPreviousHolder)
+                && attacker.getName().getString().equals(PartyGamesRelayClient.playerName(potatoHolder))) {
+                PartyGamesRelayClient.sendMinigameAction("return", potatoHolder);
+            }
+        }
+        previousHealth = health;
+    }
+
+    private static void tagNearbyPlayers() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) return;
+        PlayerState seeker = PLAYERS.values().stream().filter(p -> p.alive && "SEEKER".equals(p.role)).findFirst().orElse(null);
+        if (seeker == null) return;
+        var seekerEntity = client.level.players().stream()
+            .filter(p -> p.getName().getString().equals(seeker.name)).findFirst().orElse(null);
+        if (seekerEntity == null) return;
+        for (PlayerState hider : PLAYERS.values()) {
+            if (!hider.alive || !"HIDER".equals(hider.role)) continue;
+            var target = client.level.players().stream()
+                .filter(p -> p.getName().getString().equals(hider.name)).findFirst().orElse(null);
+            if (target != null && seekerEntity.distanceToSqr(target) <= 9.0) {
+                hider.alive = false;
+                note(seeker.name + " tagged " + hider.name + "!");
+            }
         }
     }
 
