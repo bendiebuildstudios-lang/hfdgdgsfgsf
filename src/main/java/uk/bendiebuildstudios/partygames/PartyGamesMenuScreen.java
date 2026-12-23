@@ -408,13 +408,17 @@ public final class PartyGamesMenuScreen extends Screen {
         label(graphics,"YOUR NIGHT. YOUR NUMBERS.",20,this.height-42,0xFFB6C8F5);
 
         // Navigation rail highlight
+        int navTop = Math.max(74, this.height / 2 - 118);
         int activeY = switch (page) {
-            case MODES, PARTY, CODE -> Math.max(74, this.height / 2 - 118);
-            case SHOP -> Math.max(74, this.height / 2 - 118) + 42;
-            case INVENTORY -> Math.max(74, this.height / 2 - 118) + 84;
-            case COMING_SOON -> Math.max(74, this.height / 2 - 118) + 126;
-            case TUTORIAL -> Math.max(74, this.height / 2 - 118) + 168;
-            case REDEEM -> Math.max(74, this.height / 2 - 118) + 210;
+            case HOME -> navTop;
+            case MODES -> navTop + 42;
+            case PARTY -> navTop + 84;
+            case SHOP -> navTop + 126;
+            case TUTORIAL -> navTop + 168;
+            case CODE -> navTop + 210;
+            case INVENTORY -> navTop + 252;
+            case COMING_SOON -> navTop + 294;
+            case REDEEM -> navTop + 336;
         };
         graphics.fill(10, activeY - 3, 14, activeY + 32, 0xFFFFD84D);
 
