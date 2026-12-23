@@ -14,7 +14,9 @@ public final class PartyMinigameScreen extends Screen {
         int cx = width / 2;
         int y = Math.max(100, height / 2 - 50);
         if (!PartyMinigameState.active()) {
-            if (PartyGamesRelayClient.isHost()) {
+            if (!PartyGamesRelayClient.isConnected()) {
+                add("CREATE PARTY", cx - 50, y + 34, () -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()));
+            } else if (PartyGamesRelayClient.isHost()) {
                 add("AMONG US", cx - 210, y, () -> start(PartyMinigameState.Game.AMONG_US));
                 add("HIDE AND SEEK", cx - 105, y, () -> start(PartyMinigameState.Game.HIDE_AND_SEEK));
                 add("HOT POTATO", cx, y, () -> start(PartyMinigameState.Game.HOT_POTATO));
@@ -77,7 +79,9 @@ public final class PartyMinigameScreen extends Screen {
         int cx = width / 2;
         graphics.centeredText(font, Component.literal("MINECRAFT PARTY GAMES"), cx, 24, 0xFFFFD84D);
         if (!PartyMinigameState.active()) {
-            graphics.centeredText(font, Component.literal("HOST: CHOOSE A MINIGAME • PARTY MEMBERS: WAITING"), cx, 58, 0xFFFFFFFF);
+            graphics.centeredText(font, Component.literal(PartyGamesRelayClient.isConnected()
+                ? "HOST: CHOOSE A MINIGAME • PARTY MEMBERS: WAITING"
+                : "CREATE A PARTY FIRST, THEN INVITE PLAYERS"), cx, 58, 0xFFFFFFFF);
             graphics.centeredText(font, Component.literal(PartyGamesRelayClient.status()), cx, 78, 0xFFB8C8FF);
         } else {
             graphics.centeredText(font, Component.literal(PartyMinigameState.game().name().replace('_',' ')), cx, 54, 0xFFFFD84D);
@@ -97,7 +101,14 @@ public final class PartyMinigameScreen extends Screen {
             }
             if (PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO) {
                 String holder = PartyGamesRelayClient.playerName(PartyMinigameState.potatoHolder());
-                graphics.centeredText(font, Component.literal("POTATO: " + holder + " • " + PartyMinigameState.potatoSeconds() + "s"), cx, height - 74, 0xFFFF6666);
+                String caption = holder + " • " + PartyMinigameState.potatoSeconds() + "s";
+                graphics.centeredText(font, Component.literal(caption), cx, 126, 0xFFFF7777);
+                int barWidth = Math.min(280, width - 48);
+                int left = cx - barWidth / 2;
+                graphics.fill(left - 1, 142, left + barWidth + 1, 154, 0xFF171717);
+                graphics.fill(left, 143, left + barWidth, 153, 0xFF4A1717);
+                int remaining = Math.round(barWidth * PartyMinigameState.potatoProgress());
+                if (remaining > 0) graphics.fill(left, 143, left + remaining, 153, 0xFFE12D35);
             }
             if (!PartyMinigameState.winner().isEmpty())
                 graphics.centeredText(font, Component.literal(PartyMinigameState.winner()), cx, height - 48, 0xFFFFD84D);
