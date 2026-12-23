@@ -57,7 +57,9 @@ public final class PartyGamesWorldRenderer {
         if (area.isEmpty()) return;
         int floorY = area.stream().mapToInt(PartyMapEditor.Point::y).min().orElse(0) + 1;
         double hologramY = floorY + 0.012;
-        double edgeY = floorY + 0.12;
+        // Extend the perimeter into a proper selection-volume wireframe,
+        // rather than drawing a nearly-flat floor lip.
+        double edgeY = Math.max(floorY + 2.0, maxY);
         Set<Long> occupied = new HashSet<>();
         for (PartyMapEditor.Point point : area) occupied.add(column(point.x(), point.z()));
         Identifier hologramTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
