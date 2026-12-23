@@ -391,19 +391,19 @@ public final class PartyGamesMenuScreen extends Screen {
                 int cardY = 112;
                 panel(graphics, x + 16, cardY, cardW, 190, 0xFF5263A8);
                 label(graphics, "HUNGER GAMES", x + 26, cardY + 18, 0xFFFFE45C);
-                label(graphics, "Survive the arena", x + 26, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "Scavenge, fight and", x + 26, cardY + 78, 0xFFE0E7FF);
-                label(graphics, "be the last player left.", x + 26, cardY + 100, 0xFFE0E7FF);
+                label(graphics, "Join an arena, fight other players", x + 26, cardY + 54, 0xFFFFFFFF);
+                label(graphics, "with lightsaber duels and", x + 26, cardY + 78, 0xFFE0E7FF);
+                label(graphics, "survive until the end.", x + 26, cardY + 100, 0xFFE0E7FF);
                 panel(graphics, x + 28 + cardW, cardY, cardW, 190, 0xFF5263A8);
                 label(graphics, "AMONG US", x + 38 + cardW, cardY + 18, 0xFFFFE45C);
-                label(graphics, "Find the impostor", x + 38 + cardW, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "Complete tasks, call", x + 38 + cardW, cardY + 78, 0xFFE0E7FF);
-                label(graphics, "meetings and vote.", x + 38 + cardW, cardY + 100, 0xFFE0E7FF);
+                label(graphics, "Complete tasks at generated", x + 38 + cardW, cardY + 54, 0xFFFFFFFF);
+                label(graphics, "locations, then teleport everyone", x + 38 + cardW, cardY + 78, 0xFFE0E7FF);
+                label(graphics, "together for meetings.", x + 38 + cardW, cardY + 100, 0xFFE0E7FF);
                 panel(graphics, x + 40 + cardW * 2, cardY, cardW, 190, 0xFF5263A8);
                 label(graphics, "HIDE N SEEK", x + 50 + cardW * 2, cardY + 18, 0xFFFFE45C);
-                label(graphics, "Hide or hunt", x + 50 + cardW * 2, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "Track players, disguise", x + 50 + cardW * 2, cardY + 78, 0xFFE0E7FF);
-                label(graphics, "yourself and survive.", x + 50 + cardW * 2, cardY + 100, 0xFFE0E7FF);
+                label(graphics, "Seeker hunts players; punches", x + 50 + cardW * 2, cardY + 54, 0xFFFFFFFF);
+                label(graphics, "eliminate them. Player heads", x + 50 + cardW * 2, cardY + 78, 0xFFE0E7FF);
+                label(graphics, "are marked out when found.", x + 50 + cardW * 2, cardY + 100, 0xFFE0E7FF);
             }
         }
     }
