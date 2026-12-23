@@ -29,7 +29,6 @@ public final class PartyMapEditor {
  private static Mode mode=Mode.PAINT;
  private static Point lastPoint;
  private static boolean recording,beacons;
- private static int interactionCooldown;
  private PartyMapEditor(){}
  private static Path directory(){return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/maps");}
  private static String safeName(String name){return name==null?"map":name.trim().replaceAll("[^A-Za-z0-9_-]","_");}
@@ -74,12 +73,6 @@ public final class PartyMapEditor {
   if(recording){
    BlockPos p=client.player.blockPosition();Point point=new Point(p.getX(),p.getY()-1,p.getZ());
    if(!point.equals(lastPoint)){lastPoint=point;if(mode==Mode.PAINT){if(area.size()<12000)area.add(point);}else area.remove(point);}
-  }
-  if(interactionCooldown>0)interactionCooldown--;
-  if(recording&&client.options.keyAttack.isDown()&&interactionCooldown==0&&client.hitResult instanceof BlockHitResult hit){
-   BlockPos p=hit.getBlockPos();Point point=new Point(p.getX(),p.getY(),p.getZ());
-   if(tasks.contains(point))tasks.remove(point);
-   interactionCooldown=10;
   }
   if(beacons){
    List<Point> floor=new ArrayList<>(area);
