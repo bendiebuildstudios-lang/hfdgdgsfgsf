@@ -13,6 +13,13 @@ public final class PartyMinigameHud implements HudElement {
             return;
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
+        java.util.List<PartyGamesRelayClient.Player> visibleMembers=new java.util.ArrayList<>();
+        for(PartyMinigameState.PlayerState member:PartyMinigameState.players()){
+            PartyGamesRelayClient.Player relay=PartyGamesRelayClient.players().stream().filter(p->p.id().equals(member.id)).findFirst().orElse(null);
+            String uuid=relay!=null?relay.uuid():(member.id.startsWith("server:")?member.id.substring(7):member.id.startsWith("solo:")?member.id.substring(5):"");
+            visibleMembers.add(new PartyGamesRelayClient.Player(member.id,member.name,relay!=null&&relay.host(),uuid));
+        }
+        PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
         String localId=PartyMinigameState.localPlayerId();
         PartyMinigameState.PlayerState me = PartyMinigameState.player(localId);
         if(me!=null&&me.blindTicks>0){
