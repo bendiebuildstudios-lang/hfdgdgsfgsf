@@ -35,7 +35,7 @@ public final class PartyMinigameScreen extends Screen {
                     } else {
                         add("COMPLETE TASK", cx - 90, y, () -> action("task", null));
                         if (PartyMinigameState.lightsSabotaged())
-                            add("REPAIR LIGHTS", cx + 5, y, () -> action("repair", null));
+                            add("REPAIR LIGHTS", cx + 110, y, () -> action("repair", null));
                     }
                     if (PartyMinigameState.meetingActive()) {
                         if (PartyGamesRelayClient.isHost())
