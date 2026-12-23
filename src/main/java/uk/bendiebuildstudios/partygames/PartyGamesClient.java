@@ -79,7 +79,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         var client = Minecraft.getInstance();
         if (client.player != null) {
             client.player.sendSystemMessage(Component.literal(
-                "§6🪙 Daily quest complete! You earned " + amount + " Bingold. New balance: " + balance + "."), false);
+                "§6🪙 Daily quest complete! You earned " + amount + " Bingold. New balance: " + balance + "."));
         }
         PartyGamesAudio.playDailyReward();
     }
