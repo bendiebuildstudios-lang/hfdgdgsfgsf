@@ -4,6 +4,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.world.entity.player.PlayerSkin;
+import com.mojang.authlib.GameProfile;
+import java.util.UUID;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -13,6 +21,8 @@ public final class PartyGamesMenuScreen extends Screen {
     private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, STAMP_COLOURS, CARD_COLOURS }
     private ShopCategory shopCategory = ShopCategory.PETS;
     private EditBox inviteCodeInput;
+    private static final Map<String, PlayerSkin> PARTY_SKINS = new ConcurrentHashMap<>();
+    private static final Set<String> PENDING_SKINS = ConcurrentHashMap.newKeySet();
     private Page page = Page.HOME;
 
     private static final int NAV_WIDTH = 174;
@@ -177,6 +187,30 @@ public final class PartyGamesMenuScreen extends Screen {
             .bounds(x, y, width, height).build());
     }
 
+    private void drawPlayerHead(GuiGraphicsExtractor graphics, PartyGamesRelayClient.Player player, int x, int y) {
+        String id = player.uuid();
+        try {
+            UUID uuid = UUID.fromString(id);
+            PlayerSkin skin = PARTY_SKINS.get(id);
+            if (skin == null) {
+                if (PENDING_SKINS.add(id)) {
+                    Minecraft.getInstance().getSkinManager().get(new GameProfile(uuid, player.name()))
+                        .whenComplete((result, error) -> {
+                            if (result != null) result.ifPresent(value -> PARTY_SKINS.put(id, value));
+                            PENDING_SKINS.remove(id);
+                        });
+                }
+                PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(uuid), x, y, 24);
+            } else {
+                PlayerFaceExtractor.extractRenderState(graphics, skin, x, y, 24);
+            }
+        } catch (RuntimeException error) {
+            graphics.fill(x, y, x + 24, y + 24, player.host() ? 0xFFFFC94A : 0xFF405A7A);
+            String initial = player.name().isEmpty() ? "?" : player.name().substring(0, 1).toUpperCase();
+            graphics.centeredText(this.font, Component.literal(initial), x + 12, y + 6, 0xFF111827);
+        }
+    }
+
     private void setShopCategory(ShopCategory category) {
         shopCategory = category;
         show(Page.SHOP);
@@ -307,8 +341,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 label(graphics, "PLAYERS", x + 24, 158, 0xFFFFFFFF);
                 int playerY = 184;
                 for (PartyGamesRelayClient.Player player : PartyGamesRelayClient.players()) {
-                    graphics.fill(x + 24, playerY, x + 48, playerY + 24, player.host() ? 0xFFFFC94A : 0xFF405A7A);
-                    graphics.centeredText(this.font, Component.literal(player.name().substring(0, 1).toUpperCase()), x + 36, playerY + 6, 0xFF111827);
+                    drawPlayerHead(graphics, player, x + 24, playerY);
                     label(graphics, player.name() + (player.host() ? "  •  HOST" : ""), x + 60, playerY + 6, 0xFFFFFFFF);
                     playerY += 30;
                 }

@@ -24,7 +24,7 @@ public final class PartyGamesRelayClient {
     private static volatile boolean host;
     private static volatile List<Player> players = List.of();
 
-    public record Player(String id, String name, boolean host) {}
+    public record Player(String id, String name, boolean host, String uuid) {}
     private PartyGamesRelayClient() {}
 
     public static void createLobby(String name) {
@@ -56,6 +56,7 @@ public final class PartyGamesRelayClient {
                 JsonObject hello = new JsonObject();
                 hello.addProperty("type", "hello");
                 hello.addProperty("name", name == null || name.isBlank() ? "Player" : name);
+                hello.addProperty("uuid", Minecraft.getInstance().getUser().getProfileId().toString());
                 ws.sendText(hello.toString(), true);
                 status = "Connected";
                 ws.request(1);
@@ -114,7 +115,8 @@ public final class PartyGamesRelayClient {
             JsonObject item = element.getAsJsonObject();
             parsed.add(new Player(item.has("id") ? item.get("id").getAsString() : "",
                 item.has("name") ? item.get("name").getAsString() : "Player",
-                item.has("host") && item.get("host").getAsBoolean()));
+                item.has("host") && item.get("host").getAsBoolean(),
+                item.has("uuid") ? item.get("uuid").getAsString() : ""));
         });
         players = List.copyOf(parsed);
         host = players.stream().anyMatch(player -> player.id().equals(playerId) && player.host());

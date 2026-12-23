@@ -42,14 +42,14 @@ export default {
 };
 
 type ClientMessage =
-  | { type: "hello"; name: string }
+  | { type: "hello"; name: string; uuid?: string }
   | { type: "state"; state: Record<string, unknown> }
   | { type: "event"; event: string; data?: unknown }
   | { type: "ping" };
 
 export class BingoLobby {
   private state: DurableObjectState;
-  private sessions = new Map<WebSocket, { id: string; name: string; host: boolean }>();
+  private sessions = new Map<WebSocket, { id: string; name: string; host: boolean; uuid: string }>();
 
   constructor(state: DurableObjectState) {
     this.state = state;
@@ -77,7 +77,7 @@ export class BingoLobby {
     const name = "Player";
     const host = this.sessions.size === 0;
     server.accept();
-    this.sessions.set(server, { id, name, host });
+    this.sessions.set(server, { id, name, host, uuid: "" });
     server.send(JSON.stringify({ type: "connected", playerId: id, host, players: this.playerList() }));
     const savedGameState = await this.state.storage.get<Record<string, unknown>>("gameState");
     if (savedGameState) server.send(JSON.stringify({ type: "state", state: savedGameState }));
@@ -93,6 +93,7 @@ export class BingoLobby {
 
     if (message.type === "hello" && typeof message.name === "string") {
       session.name = message.name.replace(/[\u0000-\u001f]/g, "").slice(0, 24) || "Player";
+      session.uuid = typeof message.uuid === "string" && /^[0-9a-f-]{36}$/i.test(message.uuid) ? message.uuid : "";
       this.broadcast({ type: "players", players: this.playerList() });
       return;
     }
@@ -129,7 +130,7 @@ export class BingoLobby {
   }
 
   private playerList() {
-    return [...this.sessions.values()].map((p) => ({ id: p.id, name: p.name, host: p.host }));
+    return [...this.sessions.values()].map((p) => ({ id: p.id, name: p.name, host: p.host, uuid: p.uuid }));
   }
 
   private broadcast(message: unknown, except?: WebSocket) {
