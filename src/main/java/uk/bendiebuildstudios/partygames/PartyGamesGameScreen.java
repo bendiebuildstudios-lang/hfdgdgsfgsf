@@ -20,8 +20,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.animal.wolf.Wolf;
-import net.minecraft.world.entity.animal.Bee;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.network.chat.Component;
 
 public final class PartyGamesGameScreen extends Screen {
@@ -49,8 +47,8 @@ public final class PartyGamesGameScreen extends Screen {
             } catch (RuntimeException error) {
                 PartyGamesAudio.playInvalidBingo();
                 if (Minecraft.getInstance().player != null) {
-                    Minecraft.getInstance().player.displayClientMessage(
-                        Component.literal("Bingo claim failed safely: " + error.getClass().getSimpleName()), false);
+                    Minecraft.getInstance().player.sendSystemMessage(
+                        Component.literal("Bingo claim failed safely: " + error.getClass().getSimpleName()));
                 }
             }
         }).bounds(this.width - 176, this.height - 58, 160, 44).build());
@@ -325,7 +323,8 @@ public final class PartyGamesGameScreen extends Screen {
         var level = Minecraft.getInstance().level;
         String pet = CosmeticProfile.equipped();
         if (level != null && pet.equals("wolf")) {
-            Wolf wolf = new Wolf(EntityType.WOLF, level);
+            Wolf wolf = new Wolf((EntityType<Wolf>) BuiltInRegistries.ENTITY_TYPE
+                .get(Identifier.fromNamespaceAndPath("minecraft", "wolf")).orElseThrow().value(), level);
             wolf.setId(-1);
             wolf.setTame(true, true);
             wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0);
@@ -333,18 +332,17 @@ public final class PartyGamesGameScreen extends Screen {
                 112, this.height - 18, 58, 0.0F, mouseX, mouseY, wolf);
             return;
         }
-        if (level != null && pet.equals("mini_bee")) {
-            Bee bee = new Bee(EntityType.BEE, level);
-            bee.setId(-2);
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
-                112, this.height - 18, 42, 0.0F, mouseX, mouseY, bee);
-            return;
-        }
-        if (level != null && pet.equals("ender_dragon")) {
-            EnderDragon dragon = new EnderDragon(EntityType.ENDER_DRAGON, level);
-            dragon.setId(-3);
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
-                112, this.height - 18, 12, 0.0F, mouseX, mouseY, dragon);
+        // Use the real vanilla mob artwork rather than the old hand-drawn
+        // placeholder creatures. These textures are supplied by Minecraft.
+        Identifier mobImage = switch (pet) {
+            case "mini_bee" -> Identifier.fromNamespaceAndPath("minecraft", "textures/entity/bee/bee.png");
+            case "ender_dragon" -> Identifier.fromNamespaceAndPath("minecraft", "textures/item/dragon_head.png");
+            case "toy_duck" -> Identifier.fromNamespaceAndPath("minecraft", "textures/entity/chicken.png");
+            default -> null;
+        };
+        if (mobImage != null) {
+            graphics.fill(8, this.height - 146, 116, this.height - 12, 0xAA111820);
+            graphics.blit(mobImage, 20, this.height - 136, 84, 84, 0.0F, 0.0F, 1.0F, 1.0F);
             return;
         }
         graphics.pose().pushMatrix();

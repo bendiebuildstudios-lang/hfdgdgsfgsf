@@ -37,7 +37,7 @@ public final class PartyGamesAudio {
             case BRITISH_90 -> "bingo/british/";
             case AMERICAN_75 -> "bingo/american/";
             case IMAGE_5X5 -> imageAudioTheme() == null ? "bingo/british/" : "bingo/image/" + imageAudioTheme() + "/";
-            case ARCADE_4X4 -> "bingo/american/";
+            case ARCADE_4X4 -> "bingo/arcade/";
         };
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, group + clip);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
@@ -69,7 +69,7 @@ public final class PartyGamesAudio {
             case FOOD -> "bbq";
             case FORTNITE -> "fortnite";
             case DISNEY -> "disney";
-            case MARVEL -> null;
+            case MARVEL -> "marvel";
         };
     }
 
