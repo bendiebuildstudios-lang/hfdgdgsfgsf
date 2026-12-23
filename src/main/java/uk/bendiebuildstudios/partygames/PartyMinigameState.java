@@ -715,7 +715,10 @@ public final class PartyMinigameState {
         List<PlayerState> alive = PLAYERS.values().stream().filter(p -> p.alive).toList();
         end(alive.isEmpty() ? "ROUND DRAW!" : alive.get(0).name + " WINS!");
     }
-    private static void end(String result) { active=false; winner=result; status=result; note(result); }
+    private static void end(String result) {
+        active = false; winner = result; status = result; note(result);
+        if (PartyGamesRelayClient.isHost() && !soloTest) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+    }
     private static void note(String message) { log.add(0,message); while(log.size()>8) log.remove(log.size()-1); }
 
     private static void requestTeleportPlayers() {
