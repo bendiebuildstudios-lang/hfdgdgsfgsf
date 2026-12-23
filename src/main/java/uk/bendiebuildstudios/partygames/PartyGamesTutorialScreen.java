@@ -14,7 +14,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private final boolean remotePreview;
     private final boolean[][] pattern = new boolean[5][5];
     private int step;
-    private int stepTicksRemaining = 200;
+    private int stepTicksRemaining = 160;
 
     public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
         this(mode, theme, false);
@@ -44,9 +44,11 @@ public final class PartyGamesTutorialScreen extends Screen {
     private void advance() {
         if (step >= finalStep()) return;
         step++;
-        int stageDuration = mode == PartyGamesGameState.Mode.AMERICAN_75 && step <= 2 ? 200
-            : mode == PartyGamesGameState.Mode.ARCADE_4X4 && step <= 3 ? 160 : step == 5 ? 160 : 100;
-        stepTicksRemaining = theme == PartyGamesImageTheme.Theme.MARVEL && step == 4 ? 180 : stageDuration;
+        int stageDuration = mode == PartyGamesGameState.Mode.BRITISH_90
+            ? (step == 3 ? 55 : step == 4 ? 45 : 72)
+            : mode == PartyGamesGameState.Mode.AMERICAN_75 && step <= 2 ? 180
+            : mode == PartyGamesGameState.Mode.ARCADE_4X4 && step <= 3 ? 145 : step == 5 ? 145 : 90;
+        stepTicksRemaining = theme == PartyGamesImageTheme.Theme.MARVEL && step == 4 ? 165 : stageDuration;
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
             else if (step == 2) PartyGamesAudio.playAnnouncement("two-lines");
@@ -84,8 +86,9 @@ public final class PartyGamesTutorialScreen extends Screen {
             PartyGamesGameState.startImageBingo(theme);
         else
             PartyGamesGameState.start(mode);
-        PartyGamesAudio.playAnnouncement("eyes-down");
         Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
+        // Eyes Down is deliberately the first call after the tutorial has closed.
+        PartyGamesAudio.playAnnouncement("eyes-down");
     }
 
     private String titleForStep() {
