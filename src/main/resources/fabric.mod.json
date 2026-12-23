@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "partygames",
+  "version": "${version}",
+  "name": "Minecraft Party Games",
+  "description": "Bingo, Image Bingo and party games for Minecraft.",
+  "authors": ["BendieBuildStudios"],
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "uk.bendiebuildstudios.partygames.PartyGamesClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

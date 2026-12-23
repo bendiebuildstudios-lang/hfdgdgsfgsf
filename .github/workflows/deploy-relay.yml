@@ -1,0 +1,37 @@
+name: Deploy Bingo Multiplayer Relay
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'relay/**'
+      - '.github/workflows/deploy-relay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install relay dependencies
+        working-directory: relay
+        run: npm install --no-audit --no-fund
+      - name: Type-check relay
+        working-directory: relay
+        run: npm run typecheck
+      - name: Deploy Cloudflare Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: relay
+          wranglerVersion: '4.52.0'
+          command: deploy

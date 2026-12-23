@@ -1,0 +1,214 @@
+package uk.bendiebuildstudios.partygames;
+
+import java.util.List;
+import net.minecraft.resources.Identifier;
+
+/** Image assets bundled with the client mod. Numbers are stable IDs within each theme. */
+public final class PartyGamesImageTheme {
+    public enum Theme {
+        FOOD("food", "Food", List.of(
+            "apple",
+            "avocado",
+            "bacon",
+            "banana",
+            "broccoli",
+            "burger",
+            "burrito",
+            "cake",
+            "carrot",
+            "cheese",
+            "chocolate",
+            "cookie",
+            "corn",
+            "crossiant",
+            "cupcake",
+            "donut",
+            "dumpling",
+            "egg",
+            "fried_chicken",
+            "fries",
+            "grape",
+            "hotdog",
+            "icecream",
+            "meatball",
+            "melon",
+            "muffin",
+            "oramge",
+            "pancakes",
+            "pasta",
+            "pizzaa",
+            "popcorn",
+            "pretzel",
+            "ramen",
+            "sandwich",
+            "strawberry",
+            "sushi",
+            "waffle",
+            "nacho",
+            "taco",
+            "toast"
+        )),
+        FORTNITE("fortnite", "Fortnite", List.of(
+            "agent_jones",
+            "battlebus",
+            "battle_star_chapter_2_icon_fortnite",
+            "bigpot",
+            "boogie_bomb_item_fortnite",
+            "bush_item_fortnite",
+            "chest",
+            "chug_jug",
+            "chug_splash_item_fortnite",
+            "cozy_campfire_trap_fortnite",
+            "damage_trap_trap_fortnite",
+            "gliders_item_fortnite",
+            "grappler",
+            "icon_vbucks",
+            "infinity_blade",
+            "jump_pad",
+            "jetpack_v4_20_item_fortnite",
+            "mythic_goldfish_item_fortnite",
+            "pickaxe_chapter_3_pickaxe_fortnite",
+            "port_a_fort_item_fortnite",
+            "reboot_van_c3s1_feature_fortnite",
+            "rift_to_go",
+            "self_revive_device_item_fortnite",
+            "shockwave",
+            "slurpjuice",
+            "stormki",
+            "supply_drop_container_fortnite",
+            "supply_llama_container_fortnite",
+            "the_flowberry_fizz",
+            "the_medkit",
+            "tomato_head",
+            "victory_crown_item_fortnite",
+            "backbling",
+            "emote",
+            "medallion",
+            "stink_grenade",
+            "victory_royale",
+            "zeropoint"
+        )),
+        MARVEL("marvel", "Marvel", List.of(
+            "am",
+            "bp",
+            "bw",
+            "ca",
+            "cm",
+            "dd",
+            "do",
+            "dp",
+            "dpg",
+            "ds",
+            "e",
+            "gal",
+            "gam",
+            "gamo",
+            "gg",
+            "gr",
+            "gro",
+            "haw",
+            "joh",
+            "lok",
+            "mag",
+            "moo",
+            "mr",
+            "qui",
+            "red",
+            "roc",
+            "san",
+            "she",
+            "sil",
+            "sta",
+            "tha",
+            "tho",
+            "vis",
+            "wand",
+            "wolv",
+            "x"
+        )),
+        DISNEY("disney", "Disney", List.of(
+            "alien",
+            "aurora",
+            "baloo",
+            "baymax",
+            "beast",
+            "dory",
+            "genie",
+            "hook",
+            "jackjack",
+            "lilo",
+            "male",
+            "mickey_mosue",
+            "migueel",
+            "moana",
+            "peter_pan",
+            "pumba",
+            "racehorse",
+            "space",
+            "simba",
+            "slinky",
+            "snow_white",
+            "stitch",
+            "tigger",
+            "tinkerbelle",
+            "winnie",
+            "woody",
+            "balloongrandpa",
+            "beauty",
+            "chefrat",
+            "clownfish",
+            "demigod",
+            "judy",
+            "longhair_princess",
+            "racecar",
+            "runningboi",
+            "scrooge",
+            "snowqueen",
+            "spaceman",
+            "storybook_girl",
+            "strongman",
+            "tapdancingrabbit",
+            "wishmaster"
+        ));
+
+        private final String id;
+        private final String displayName;
+        private final List<String> images;
+
+        Theme(String id, String displayName, List<String> images) {
+            this.id = id;
+            this.displayName = displayName;
+            this.images = images;
+        }
+
+        public String id() { return id; }
+        public String displayName() { return displayName; }
+        public int imageCount() { return images.size(); }
+        public String imageName(int number) {
+            if(number<1||number>images.size())return "Unknown picture";
+            String id=images.get(number-1);
+            return switch(id){
+                case "dp" -> "Deadpool"; case "dpg" -> "Deadpool (Green)"; case "ds" -> "Doctor Strange";
+                case "gamo" -> "Gamora"; case "moo" -> "Moon Knight"; case "tho" -> "Thor"; case "wand" -> "Wanda";
+                case "wolv" -> "Wolverine"; case "x" -> "Weapon XI"; case "tinkerbelle" -> "Tinker Bell";
+                case "mickey_mosue" -> "Mickey Mouse"; case "migueel" -> "Miguel"; case "peter_pan" -> "Peter Pan";
+                case "chefrat" -> "Remy"; case "clownfish" -> "Nemo"; case "racecar" -> "Lightning McQueen";
+                case "balloongrandpa" -> "Carl Fredricksen"; case "pizzaa" -> "Pizza"; case "oramge" -> "Orange";
+                case "crossiant" -> "Croissant"; case "icecream" -> "Ice Cream"; case "fried_chicken" -> "Fried Chicken";
+                default -> java.util.Arrays.stream(id.split("_")).map(s->s.isEmpty()?s:Character.toUpperCase(s.charAt(0))+s.substring(1)).collect(java.util.stream.Collectors.joining(" "));
+            };
+        }
+
+        public Identifier textureFor(int number) {
+            if (number < 1 || number > images.size()) {
+                return Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, "missingno");
+            }
+            return Identifier.fromNamespaceAndPath(
+                PartyGamesClient.MOD_ID,
+                "bingo/" + id + "/" + images.get(number - 1)
+            );
+        }
+    }
+
+    private PartyGamesImageTheme() {}
+}

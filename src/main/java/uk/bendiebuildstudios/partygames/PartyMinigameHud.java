@@ -1,0 +1,108 @@
+package uk.bendiebuildstudios.partygames;
+
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+
+/** Direction guidance for the nearest unfinished Among Us task. */
+public final class PartyMinigameHud implements HudElement {
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) return;
+        java.util.List<PartyGamesRelayClient.Player> relayMembers=PartyGamesRelayClient.players();
+        if (!PartyMinigameState.active()) {
+            PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,relayMembers);
+            return;
+        }
+        java.util.List<PartyGamesRelayClient.Player> visibleMembers=new java.util.ArrayList<>();
+        String localMemberId=PartyMinigameState.localPlayerId();
+        var connection=client.getConnection();
+        for(PartyMinigameState.PlayerState member:PartyMinigameState.players()){
+            PartyGamesRelayClient.Player relay=relayMembers.stream().filter(p->p.id().equals(member.id)).findFirst().orElse(null);
+            String uuid=relay!=null?relay.uuid():(member.id.startsWith("server:")?member.id.substring(7):member.id.startsWith("solo:")?member.id.substring(5):"");
+            boolean stillHere;
+            if(member.id.startsWith("server:"))stillHere=connection!=null&&connection.getOnlinePlayers().stream().anyMatch(info->info.getProfile().id().toString().equals(uuid));
+            else stillHere=member.id.equals("practice-bot")||member.id.equals(localMemberId)||relay!=null;
+            if(stillHere)visibleMembers.add(new PartyGamesRelayClient.Player(member.id,member.name,relay!=null&&relay.host(),uuid));
+        }
+        if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
+            PartyGamesGameScreen.drawPartyHeadsCentered(graphics,graphics.guiWidth(),8,visibleMembers);
+        else PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
+        if (PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO) {
+            int centre = graphics.guiWidth() / 2;
+            PartyMinigameState.PlayerState holder = PartyMinigameState.player(PartyMinigameState.potatoHolder());
+            String holderName = holder == null ? "Waiting for holder" : holder.name;
+            int seconds = PartyMinigameState.potatoSeconds();
+            int barWidth = 250;
+            int left = centre - barWidth / 2;
+            graphics.fill(left - 8, 7, left + barWidth + 8, 53, 0xDD171018);
+            graphics.centeredText(client.font, Component.literal("HOT POTATO  •  " + holderName),
+                centre, 12, 0xFFFFE7B0);
+            graphics.centeredText(client.font, Component.literal("EXPLODES IN  " + seconds + "s"),
+                centre, 25, seconds <= 5 ? 0xFFFF5555 : 0xFFFFFFFF);
+            graphics.fill(left, 40, left + barWidth, 48, 0xFF3B1717);
+            int remaining = Math.round(barWidth * PartyMinigameState.potatoProgress());
+            if (remaining > 0) graphics.fill(left, 40, left + remaining, 48, 0xFFFF3030);
+            return;
+        }
+        if(PartyMinigameState.game()!=PartyMinigameState.Game.AMONG_US)return;
+        String localId=PartyMinigameState.localPlayerId();
+        PartyMinigameState.PlayerState me = PartyMinigameState.player(localId);
+        if(me!=null&&me.blindTicks>0){
+            graphics.fill(0,0,graphics.guiWidth(),graphics.guiHeight(),0xDD000000);
+            graphics.centeredText(client.font,Component.literal("BLINDED"),graphics.guiWidth()/2,graphics.guiHeight()/2,0xFFFFFFFF);
+        }
+        if(PartyMinigameState.lightsSabotaged()){
+            graphics.fill(0,0,graphics.guiWidth(),graphics.guiHeight(),0x99000000);
+            graphics.centeredText(client.font,Component.literal("LIGHTS OUT"),graphics.guiWidth()/2,graphics.guiHeight()/2,0xFFFF5555);
+        }
+        if(PartyMinigameState.meetingFlashTicks()>0){
+            graphics.fill(graphics.guiWidth()/2-110,graphics.guiHeight()/2-24,graphics.guiWidth()/2+110,graphics.guiHeight()/2+18,0xEE9F1515);
+            graphics.centeredText(client.font,Component.literal("MEETING CALLED"),graphics.guiWidth()/2,graphics.guiHeight()/2-10,0xFFFFFFFF);
+        }
+        if (me == null || (!"CREWMATE".equals(me.role)&&!PartyMinigameState.soloTest())) return;
+        int nearest = -1;
+        double nearestDistance = Double.MAX_VALUE;
+        PartyMapEditor.Point target = null;
+        for (int i = 0; i < PartyMinigameState.mapTasks().size(); i++) {
+            if (PartyMinigameState.taskCompleted(localId, i)) continue;
+            PartyMapEditor.Point point = PartyMinigameState.mapTasks().get(i);
+            double dx = point.x() + 0.5 - client.player.getX();
+            double dy = point.y() - client.player.getY();
+            double dz = point.z() + 0.5 - client.player.getZ();
+            double distance = dx * dx + dy * dy + dz * dz;
+            if (distance < nearestDistance) { nearestDistance = distance; nearest = i; target = point; }
+        }
+        if (target == null) {
+            if (PartyMinigameState.taskCount() > 0)
+                graphics.centeredText(client.font, Component.literal("✓ ALL MAP TASKS COMPLETE"), graphics.guiWidth() / 2,
+                    34, 0xFF75F0A0);
+            return;
+        }
+        double dx = target.x() + 0.5 - client.player.getX();
+        double dz = target.z() + 0.5 - client.player.getZ();
+        double bearing = Math.toDegrees(Math.atan2(-dx, dz));
+        double relative = bearing - client.player.getYRot();
+        while (relative <= -180) relative += 360;
+        while (relative > 180) relative -= 360;
+        String[] arrows = {"↑","↗","→","↘","↓","↙","←","↖"};
+        int sector = Math.floorMod((int)Math.round(relative / 45.0), 8);
+        int remaining = PartyMinigameState.taskCount() - me.tasksDone;
+        int distance = (int)Math.round(Math.sqrt(nearestDistance));
+        int centre = graphics.guiWidth() / 2;
+        graphics.fill(centre - 104, 8, centre + 104, 45, 0xAA07130D);
+        String room=PartyMinigameState.taskRoomLabel(nearest);
+        graphics.centeredText(client.font, Component.literal(arrows[sector] + "  TASK " + (nearest + 1)
+            + (room.isBlank()?"":" • "+room.toUpperCase(java.util.Locale.ROOT)) + "  •  " + distance + "m  •  " + remaining + " LEFT"), centre, 14, 0xFFFFFFFF);
+        graphics.centeredText(client.font, Component.literal("Open the task and finish its activity"),centre,29,0xFFB8F3CE);
+        int total=PartyMinigameState.taskCount(),done=Math.min(total,me.tasksDone);
+        graphics.fill(centre-104,48,centre+104,55,0xFF17251D);
+        if(total>0)graphics.fill(centre-104,48,centre-104+(int)(208.0*done/total),55,0xFF55E58B);
+        graphics.fill(8,64,158,Math.min(graphics.guiHeight()-8,74+Math.min(8,total)*15),0xAA07130D);
+        graphics.centeredText(client.font,Component.literal("TASKS  "+done+"/"+total),83,68,0xFFFFFFFF);
+        for(int i=0;i<Math.min(8,total);i++){boolean complete=PartyMinigameState.taskCompleted(localId,i);String taskRoom=PartyMinigameState.taskRoomLabel(i);
+            graphics.centeredText(client.font,Component.literal((complete?"✓ ":"□ ")+"TASK "+(i+1)+(taskRoom.isBlank()?"":" "+taskRoom)),83,82+i*15,complete?0xFF75F0A0:0xFFFFFFFF);}
+    }
+}
