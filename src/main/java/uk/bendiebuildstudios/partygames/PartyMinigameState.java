@@ -47,6 +47,7 @@ public final class PartyMinigameState {
     public static synchronized PlayerState player(String id) { return PLAYERS.get(id); }
     public static synchronized String potatoHolder() { return potatoHolder; }
     public static synchronized int potatoSeconds() { return Math.max(0, potatoTicks / 20); }
+    public static synchronized float potatoProgress() { return Math.max(0.0F, Math.min(1.0F, potatoTicks / 400.0F)); }
     public static synchronized List<String> log() { return List.copyOf(log); }
 
     public static synchronized void start(Game selected, List<PartyGamesRelayClient.Player> party) {
@@ -74,7 +75,8 @@ public final class PartyMinigameState {
             }
             case HOT_POTATO -> {
                 status = "Pass the potato before the timer reaches zero!";
-                potatoHolder = new ArrayList<>(PLAYERS.keySet()).get(RANDOM.nextInt(PLAYERS.size()));
+                potatoHolder = PartyGamesRelayClient.playerId();
+                if (!PLAYERS.containsKey(potatoHolder)) potatoHolder = new ArrayList<>(PLAYERS.keySet()).get(0);
                 potatoTicks = 20 * 20;
                 note(PLAYERS.get(potatoHolder).name + " starts with the potato!");
             }
