@@ -10,9 +10,11 @@ import net.minecraft.network.chat.Component;
 
 /** Simple, fully interactive lobby and in-round screen for the party minigames. */
 public final class PartyMinigameScreen extends Screen {
+    private boolean connectedAtInit;
     public PartyMinigameScreen() { super(Component.literal("Party Minigames")); }
 
     @Override protected void init() {
+        connectedAtInit = PartyGamesRelayClient.isConnected();
         int cx = width / 2;
         int y = Math.max(100, height / 2 - 50);
         if (!PartyMinigameState.active()) {
@@ -23,7 +25,7 @@ public final class PartyMinigameScreen extends Screen {
                 add("HIDE AND SEEK", cx - 105, y, () -> start(PartyMinigameState.Game.HIDE_AND_SEEK));
                 add("HOT POTATO", cx, y, () -> start(PartyMinigameState.Game.HOT_POTATO));
                 add("HUNGER GAMES", cx + 105, y, () -> start(PartyMinigameState.Game.HUNGER_GAMES));
-                add("ROCK PAPER SCISSORS", cx - 50, y + 30, () -> start(PartyMinigameState.Game.ROCK_PAPER_SCISSORS));
+                addWide("ROCK PAPER SCISSORS • BEST OF 3", cx - 90, y + 30, 180, () -> start(PartyMinigameState.Game.ROCK_PAPER_SCISSORS));
             }
         } else {
             PartyMinigameState.Game game = PartyMinigameState.game();
@@ -79,6 +81,16 @@ public final class PartyMinigameScreen extends Screen {
     private void add(String label, int x, int y, Runnable action) {
         addRenderableWidget(Button.builder(Component.literal(label), b -> action.run())
             .bounds(x, y, 100, 22).build());
+    }
+    private void addWide(String label, int x, int y, int width, Runnable action) {
+        addRenderableWidget(Button.builder(Component.literal(label), b -> action.run())
+            .bounds(x, y, width, 22).build());
+    }
+
+    @Override public void tick() {
+        super.tick();
+        if (!connectedAtInit && PartyGamesRelayClient.isConnected() && !PartyMinigameState.active())
+            Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
     }
     private void start(PartyMinigameState.Game game) {
         PartyMinigameState.start(game, PartyGamesRelayClient.players());
