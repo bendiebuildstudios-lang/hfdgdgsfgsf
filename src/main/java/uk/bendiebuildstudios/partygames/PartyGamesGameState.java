@@ -78,6 +78,7 @@ public final class PartyGamesGameState {
         } else {
             generateArcadeCard();
         }
+        PartyGamesRelayClient.publishState();
     }
 
     private static void generateBritishCard(int ticket, Set<Integer> usedNumbers) {
@@ -372,6 +373,7 @@ public final class PartyGamesGameState {
                     ? (roundStage == 1 ? "two-lines" : "full-house")
                     : (roundStage == 1 ? "then-a-pattern" : "full-house");
                 PartyGamesAudio.playAnnouncement(nextAnnouncement);
+                PartyGamesRelayClient.publishState();
             }
             return;
         }

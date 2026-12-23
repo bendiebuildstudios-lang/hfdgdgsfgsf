@@ -9,6 +9,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.network.chat.Component;
 
@@ -227,7 +229,7 @@ public final class PartyGamesGameScreen extends Screen {
 
         if (!CosmeticProfile.equipped().isEmpty()) {
             if (CosmeticProfile.isEquipped("wolf") && Minecraft.getInstance().level != null) {
-                Wolf wolf = new Wolf(EntityType.WOLF, Minecraft.getInstance().level);
+                Wolf wolf = new Wolf((EntityType<Wolf>) BuiltInRegistries.ENTITY_TYPE.get(Identifier.fromNamespaceAndPath("minecraft", "wolf")), Minecraft.getInstance().level);
                 wolf.setTame(true, true);
                 wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0);
                 InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, 12, this.height - 142,
