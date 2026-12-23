@@ -82,7 +82,7 @@ public final class PartyGamesWorldRenderer {
 
     private static void floorVertex(VertexConsumer out, PoseStack.Pose pose, double x, double y, double z) {
         out.addVertex(pose, (float)x, (float)y, (float)z)
-            .setColor(20, 255, 55, 105).setUv((float)(x % 2), (float)(z % 2))
+            .setColor(20, 255, 55, 120).setUv(0.5f, 0.5f)
             .setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT)
             .setNormal(pose, 0.0f, 1.0f, 0.0f);
     }
