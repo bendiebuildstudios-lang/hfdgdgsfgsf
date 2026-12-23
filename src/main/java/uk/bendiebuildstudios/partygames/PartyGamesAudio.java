@@ -52,7 +52,7 @@ public final class PartyGamesAudio {
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, group + clip);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         currentCaption = PartyGamesCallouts.announcement(PartyGamesGameState.imageTheme, clip);
-        float playbackPitch = "first-a-line".equals(clip) ? 1.35F : 1.22F;
+        float playbackPitch = 1.0F;
         currentAnnouncement = SimpleSoundInstance.forUI(sound, volume, playbackPitch);
         Minecraft.getInstance().getSoundManager().play(currentAnnouncement);
     }
@@ -193,7 +193,7 @@ public final class PartyGamesAudio {
         currentCaption = mode == PartyGamesGameState.Mode.IMAGE_5X5
             ? PartyGamesCallouts.imageNumber(PartyGamesGameState.imageTheme, number)
             : "Number " + number;
-        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.22F);
+        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.0F);
         Minecraft.getInstance().getSoundManager().play(currentNumberCall);
     }
 }

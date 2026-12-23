@@ -196,7 +196,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 addPrimaryButton("CREATE PARTY", b -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()), x + 12, this.height - 76, 170, 34);
                 addSecondaryButton("JOIN PARTY", b -> show(Page.CODE), x + 194, this.height - 76,
                     Math.max(140, Math.min(180, w - 206)), 34);
-                addSecondaryButton("LEAVE PARTY", b -> PartyGamesRelayClient.leave(), x + 12, this.height - 36, 170, 26);
+                addSecondaryButton("LEAVE PARTY", b -> { PartyGamesGameState.endByHost(); PartyGamesRelayClient.leave(); }, x + 12, this.height - 36, 170, 26);
             }
             case REDEEM -> {
                 int keyW = 48;

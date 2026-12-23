@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.UUID;
 import java.util.LinkedHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.EntityHitResult;
@@ -67,6 +68,7 @@ public final class PartyMinigameState {
     private static int sabotageTicks;
     private static final Map<String,String> votes = new LinkedHashMap<>();
     private static final Map<String,Boolean> originalInvisibility = new LinkedHashMap<>();
+    private static final Map<UUID,Boolean> originalPotatoGlow = new LinkedHashMap<>();
     private static final List<String> log = new ArrayList<>();
     private static final List<PartyMapEditor.Point> mapTasks = new ArrayList<>();
     private static final List<PartyMapEditor.Point> mapArea = new ArrayList<>();
@@ -217,6 +219,7 @@ public final class PartyMinigameState {
 
     public static synchronized void tick() {
         applyHideVisibility();
+        applyPotatoGlow();
         if(meetingFlashTicks>0)meetingFlashTicks--;
         if (!active) return;
         handleWorldInteractions();
@@ -465,8 +468,7 @@ public final class PartyMinigameState {
         }
         if (game != Game.HOT_POTATO) return;
         if (potatoInputCooldown > 0) potatoInputCooldown--;
-        String localName = client.player.getName().getString();
-        if (localName.equals(PartyGamesRelayClient.playerName(potatoHolder))
+        if (localPlayerId().equals(potatoHolder)
             && client.options.keyAttack.isDown() && client.hitResult instanceof EntityHitResult hit
             && hit.getEntity() instanceof net.minecraft.world.entity.player.Player target
             && potatoInputCooldown == 0) {
@@ -474,7 +476,7 @@ public final class PartyMinigameState {
             String targetId = PLAYERS.values().stream().filter(p -> p.name.equals(targetName))
                 .map(p -> p.id).findFirst().orElse("");
             if (!targetId.isBlank()) {
-                PartyGamesRelayClient.sendMinigameAction("pass", targetId);
+                requestAction("pass", targetId);
                 potatoInputCooldown = 12;
             }
         }
@@ -489,6 +491,34 @@ public final class PartyMinigameState {
             }
         }
         previousHealth = health;
+    }
+
+
+    private static void applyPotatoGlow() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) return;
+        Set<UUID> glowingNow = new LinkedHashSet<>();
+        if (active && game == Game.HOT_POTATO && PLAYERS.containsKey(potatoHolder)) {
+            String holderName = PLAYERS.get(potatoHolder).name;
+            for (var entity : client.level.players()) {
+                if (!entity.getName().getString().equals(holderName)) continue;
+                UUID id = entity.getUUID();
+                originalPotatoGlow.putIfAbsent(id, entity.isCurrentlyGlowing());
+                entity.setGlowingTag(true);
+                glowingNow.add(id);
+                break;
+            }
+        }
+        for (var entry : new ArrayList<>(originalPotatoGlow.entrySet())) {
+            if (glowingNow.contains(entry.getKey())) continue;
+            for (var entity : client.level.players()) {
+                if (entity.getUUID().equals(entry.getKey())) {
+                    entity.setGlowingTag(entry.getValue());
+                    break;
+                }
+            }
+            originalPotatoGlow.remove(entry.getKey());
+        }
     }
 
     private static void removeDisconnectedPlayers() {

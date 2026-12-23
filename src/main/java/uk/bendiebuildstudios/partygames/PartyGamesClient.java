@@ -206,6 +206,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return 1;
                 })));
             dispatcher.register(ClientCommands.literal("bingoleave").executes(context -> {
+                PartyGamesGameState.endByHost();
                 PartyGamesRelayClient.leave();
                 context.getSource().sendFeedback(Component.literal("§eLeft Bingo party."));
                 return 1;

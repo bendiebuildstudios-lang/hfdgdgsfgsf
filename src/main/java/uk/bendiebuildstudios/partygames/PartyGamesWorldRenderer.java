@@ -87,7 +87,7 @@ public final class PartyGamesWorldRenderer {
         out.addVertex(pose, (float) x1, (float) y1, (float) z1)
             .setColor(20, 255, 55, 255).setNormal(pose, 0.0f, 1.0f, 0.0f).setLineWidth(3.0f);
         out.addVertex(pose, (float) x2, (float) y2, (float) z2)
-            .setColor(20, 255, 55, 255).setLineWidth(3.0f);
+            .setColor(20, 255, 55, 255).setNormal(pose, 0.0f, 1.0f, 0.0f).setLineWidth(3.0f);
     }
 
     private static void drawAmongUsPlayers(LevelRenderContext context, PoseStack poseStack,
