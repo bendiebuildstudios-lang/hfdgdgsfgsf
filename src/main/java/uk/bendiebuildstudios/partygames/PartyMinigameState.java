@@ -1,0 +1,241 @@
+package uk.bendiebuildstudios.partygames;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+/**
+ * Host-authoritative rules for the non-Bingo party games.
+ * The relay transports actions; this class validates every action against
+ * the current round and publishes a complete, serialisable game snapshot.
+ */
+public final class PartyMinigameState {
+    public enum Game { AMONG_US, HIDE_AND_SEEK, HOT_POTATO, HUNGER_GAMES }
+    public static final class PlayerState {
+        public final String id, name;
+        public String role = "PLAYER";
+        public boolean alive = true, ready = true;
+        public int tasksDone, health = 20, eliminations;
+        public String item = "NONE";
+        PlayerState(String id, String name) { this.id=id; this.name=name; }
+    }
+
+    private static final Random RANDOM = new Random();
+    private static final Map<String, PlayerState> PLAYERS = new LinkedHashMap<>();
+    private static Game game;
+    private static boolean active;
+    private static String status = "Choose a minigame";
+    private static int round = 0, timer = 0, tasksRequired = 3;
+    private static String potatoHolder = "";
+    private static int potatoTicks;
+    private static String winner = "";
+    private static final List<String> log = new ArrayList<>();
+
+    private PartyMinigameState() {}
+
+    public static synchronized boolean active() { return active; }
+    public static synchronized Game game() { return game; }
+    public static synchronized String status() { return status; }
+    public static synchronized int timer() { return timer; }
+    public static synchronized String winner() { return winner; }
+    public static synchronized List<PlayerState> players() { return List.copyOf(PLAYERS.values()); }
+    public static synchronized PlayerState player(String id) { return PLAYERS.get(id); }
+    public static synchronized String potatoHolder() { return potatoHolder; }
+    public static synchronized int potatoSeconds() { return Math.max(0, potatoTicks / 20); }
+    public static synchronized List<String> log() { return List.copyOf(log); }
+
+    public static synchronized void start(Game selected, List<PartyGamesRelayClient.Player> party) {
+        if (party == null || party.size() < 2) { status = "At least two party members are required."; return; }
+        game = selected; active = true; round++; timer = 20 * 180; winner = "";
+        potatoHolder = ""; potatoTicks = 0; log.clear(); PLAYERS.clear();
+        for (PartyGamesRelayClient.Player p : party) PLAYERS.put(p.id(), new PlayerState(p.id(), p.name()));
+        switch (selected) {
+            case AMONG_US -> {
+                status = "Crewmates: finish your tasks. Find and vote out the impostor.";
+                List<PlayerState> shuffled = new ArrayList<>(PLAYERS.values());
+                Collections.shuffle(shuffled, RANDOM);
+                shuffled.get(0).role = "IMPOSTOR";
+                for (int i=1;i<shuffled.size();i++) shuffled.get(i).role = "CREWMATE";
+                tasksRequired = 3;
+                note("Among Us started. Roles assigned privately.");
+            }
+            case HIDE_AND_SEEK -> {
+                status = "Hiders: hide! The seeker must find everyone.";
+                List<PlayerState> shuffled = new ArrayList<>(PLAYERS.values());
+                Collections.shuffle(shuffled, RANDOM);
+                shuffled.get(0).role = "SEEKER";
+                for (int i=1;i<shuffled.size();i++) shuffled.get(i).role = "HIDER";
+                note("Hide and Seek started. The seeker is chosen.");
+            }
+            case HOT_POTATO -> {
+                status = "Pass the potato before the timer reaches zero!";
+                potatoHolder = new ArrayList<>(PLAYERS.keySet()).get(RANDOM.nextInt(PLAYERS.size()));
+                potatoTicks = 20 * 20;
+                note(PLAYERS.get(potatoHolder).name + " starts with the potato!");
+            }
+            case HUNGER_GAMES -> {
+                status = "Loot, survive and be the last player standing.";
+                for (PlayerState p : PLAYERS.values()) { p.health=20; p.item="EMPTY"; }
+                note("The arena is open. Find loot and survive!");
+            }
+        }
+        PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+    }
+
+    public static synchronized void tick() {
+        if (!active || !PartyGamesRelayClient.isHost()) return;
+        if (timer > 0) timer--;
+        if (game == Game.HOT_POTATO && potatoTicks > 0) {
+            potatoTicks--;
+            if (potatoTicks == 0) {
+                PlayerState exploded = PLAYERS.get(potatoHolder);
+                if (exploded != null && exploded.alive) { exploded.alive=false; note(exploded.name + " was eliminated by the potato!"); }
+                choosePotatoHolder();
+            }
+        }
+        if (timer == 0) finishByRemaining();
+        if (timer % 20 == 0) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+    }
+
+    public static synchronized void receiveAction(String from, JsonObject data) {
+        if (!active || !PartyGamesRelayClient.isHost() || data == null) return;
+        PlayerState actor = PLAYERS.get(from);
+        if (actor == null || !actor.alive) return;
+        String action = data.has("action") ? data.get("action").getAsString() : "";
+        switch (game) {
+            case AMONG_US -> amongUsAction(actor, action, data);
+            case HIDE_AND_SEEK -> hideSeekAction(actor, action, data);
+            case HOT_POTATO -> potatoAction(actor, action, data);
+            case HUNGER_GAMES -> hungerAction(actor, action, data);
+        }
+        checkWin();
+        PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+    }
+
+    private static void amongUsAction(PlayerState p, String action, JsonObject data) {
+        if ("task".equals(action) && "CREWMATE".equals(p.role) && p.tasksDone < tasksRequired) {
+            p.tasksDone++; note(p.name + " completed a task (" + p.tasksDone + "/" + tasksRequired + ").");
+            if (PLAYERS.values().stream().filter(x -> "CREWMATE".equals(x.role)).allMatch(x -> x.tasksDone >= tasksRequired))
+                end("CREWMATES WIN — all tasks completed!");
+        } else if ("report".equals(action)) {
+            status = "Meeting called! Players may vote.";
+            note(p.name + " called a meeting.");
+        } else if ("vote".equals(action) && data.has("target")) {
+            String target = data.get("target").getAsString();
+            if (PLAYERS.containsKey(target) && PLAYERS.get(target).alive) {
+                PlayerState victim = PLAYERS.get(target); victim.alive=false;
+                note(p.name + " voted to eject " + victim.name + ".");
+                status = "Vote recorded. Ejected: " + victim.name + ".";
+            }
+        }
+    }
+
+    private static void hideSeekAction(PlayerState p, String action, JsonObject data) {
+        if ("tag".equals(action) && "SEEKER".equals(p.role) && data.has("target")) {
+            PlayerState target = PLAYERS.get(data.get("target").getAsString());
+            if (target != null && target.alive && "HIDER".equals(target.role)) {
+                target.alive=false; note(p.name + " found " + target.name + "!");
+            }
+        } else if ("hide".equals(action) && "HIDER".equals(p.role)) {
+            p.ready = !p.ready; note(p.name + (p.ready ? " left their hiding spot." : " is hiding."));
+        }
+    }
+
+    private static void potatoAction(PlayerState p, String action, JsonObject data) {
+        if (!"pass".equals(action) || !p.id.equals(potatoHolder) || !data.has("target")) return;
+        String target = data.get("target").getAsString();
+        PlayerState next = PLAYERS.get(target);
+        if (next == null || !next.alive || next.id.equals(p.id)) return;
+        potatoHolder = next.id; potatoTicks = 20 * 20;
+        note(p.name + " passed the potato to " + next.name + "!");
+    }
+
+    private static void hungerAction(PlayerState p, String action, JsonObject data) {
+        if ("loot".equals(action) && "EMPTY".equals(p.item)) {
+            String[] loot = {"WOODEN_SWORD","STONE_SWORD","GOLDEN_APPLE","SHIELD"};
+            p.item = loot[RANDOM.nextInt(loot.length)];
+            note(p.name + " found " + p.item + ".");
+        } else if ("attack".equals(action) && data.has("target")) {
+            PlayerState target = PLAYERS.get(data.get("target").getAsString());
+            if (target == null || !target.alive || target.id.equals(p.id)) return;
+            int damage = "STONE_SWORD".equals(p.item) ? 7 : "WOODEN_SWORD".equals(p.item) ? 5 : 2;
+            target.health = Math.max(0, target.health - damage);
+            note(p.name + " hit " + target.name + " for " + damage + " damage.");
+            if (target.health == 0) { target.alive=false; p.eliminations++; note(target.name + " was eliminated."); }
+        } else if ("heal".equals(action) && "GOLDEN_APPLE".equals(p.item)) {
+            p.health = Math.min(20, p.health + 10); p.item = "EMPTY"; note(p.name + " used a golden apple.");
+        }
+    }
+
+    private static void choosePotatoHolder() {
+        List<PlayerState> alive = PLAYERS.values().stream().filter(p -> p.alive).toList();
+        if (alive.size() <= 1) { finishByRemaining(); return; }
+        PlayerState next = alive.get(RANDOM.nextInt(alive.size()));
+        potatoHolder = next.id; potatoTicks = 20 * 20;
+        note(next.name + " received the potato!");
+    }
+
+    private static void checkWin() {
+        if (!active) return;
+        long alive = PLAYERS.values().stream().filter(p -> p.alive).count();
+        if (alive <= 1) finishByRemaining();
+        if (game == Game.AMONG_US) {
+            long impostors = PLAYERS.values().stream().filter(p -> p.alive && "IMPOSTOR".equals(p.role)).count();
+            long crew = PLAYERS.values().stream().filter(p -> p.alive && "CREWMATE".equals(p.role)).count();
+            if (impostors == 0) end("CREWMATES WIN — impostor ejected!");
+            else if (impostors >= crew) end("IMPOSTOR WINS!");
+        }
+    }
+
+    private static void finishByRemaining() {
+        List<PlayerState> alive = PLAYERS.values().stream().filter(p -> p.alive).toList();
+        end(alive.isEmpty() ? "ROUND DRAW!" : alive.get(0).name + " WINS!");
+    }
+    private static void end(String result) { active=false; winner=result; status=result; note(result); }
+    private static void note(String message) { log.add(0,message); while(log.size()>8) log.remove(log.size()-1); }
+
+    public static synchronized JsonObject snapshot() {
+        JsonObject out = new JsonObject();
+        out.addProperty("game", game == null ? "" : game.name());
+        out.addProperty("active", active); out.addProperty("status", status);
+        out.addProperty("timer", timer); out.addProperty("winner", winner);
+        out.addProperty("potatoHolder", potatoHolder); out.addProperty("potatoTicks", potatoTicks);
+        JsonArray people = new JsonArray();
+        for (PlayerState p : PLAYERS.values()) {
+            JsonObject item = new JsonObject();
+            item.addProperty("id",p.id); item.addProperty("name",p.name); item.addProperty("role",p.role);
+            item.addProperty("alive",p.alive); item.addProperty("tasksDone",p.tasksDone);
+            item.addProperty("health",p.health); item.addProperty("item",p.item); item.addProperty("eliminations",p.eliminations);
+            people.add(item);
+        }
+        out.add("players",people);
+        JsonArray messages = new JsonArray(); for(String line:log) messages.add(line);
+        out.add("log",messages);
+        return out;
+    }
+
+    public static synchronized void applySnapshot(JsonObject in) {
+        if (in == null) return;
+        try {
+            game = Game.valueOf(in.get("game").getAsString());
+            active = in.get("active").getAsBoolean(); status=in.get("status").getAsString();
+            timer=in.get("timer").getAsInt(); winner=in.get("winner").getAsString();
+            potatoHolder=in.get("potatoHolder").getAsString(); potatoTicks=in.get("potatoTicks").getAsInt();
+            PLAYERS.clear();
+            for (var value : in.getAsJsonArray("players")) {
+                JsonObject item=value.getAsJsonObject();
+                PlayerState p=new PlayerState(item.get("id").getAsString(),item.get("name").getAsString());
+                p.role=item.get("role").getAsString(); p.alive=item.get("alive").getAsBoolean();
+                p.tasksDone=item.get("tasksDone").getAsInt(); p.health=item.get("health").getAsInt();
+                p.item=item.get("item").getAsString(); p.eliminations=item.get("eliminations").getAsInt();
+                PLAYERS.put(p.id,p);
+            }
+            log.clear(); in.getAsJsonArray("log").forEach(v->log.add(v.getAsString()));
+        } catch (RuntimeException ignored) { }
+    }
+}
