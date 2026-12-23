@@ -12,10 +12,12 @@ import net.minecraft.network.chat.Component;
 /** Simple, fully interactive lobby and in-round screen for the party minigames. */
 public final class PartyMinigameScreen extends Screen {
     private String lobbyCodeAtInit = "";
+    private boolean activeAtInit;
     public PartyMinigameScreen() { super(Component.literal("Party Minigames")); }
 
     @Override protected void init() {
         lobbyCodeAtInit = PartyGamesRelayClient.lobbyCode();
+        activeAtInit = PartyMinigameState.active();
         int cx = width / 2;
         int y = Math.max(100, height / 2 - 50);
         if (!PartyMinigameState.active()) {
@@ -104,7 +106,7 @@ public final class PartyMinigameScreen extends Screen {
     @Override public void tick() {
         super.tick();
         String currentLobbyCode = PartyGamesRelayClient.lobbyCode();
-        if (!currentLobbyCode.isEmpty() && !currentLobbyCode.equals(lobbyCodeAtInit) && !PartyMinigameState.active())
+        if (PartyMinigameState.active() != activeAtInit || !currentLobbyCode.equals(lobbyCodeAtInit))
             Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
     }
     private void start(PartyMinigameState.Game game) {
