@@ -200,6 +200,25 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .executes(context -> PartyMinigameState.removePotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
                 .then(ClientCommands.literal("list").executes(context -> PartyMinigameState.listPotatoPlayers(context.getSource())))
                 .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearPotatoPlayers(context.getSource()))));
+            dispatcher.register(ClientCommands.literal("hotepotato")
+                .executes(context -> {
+                    Minecraft.getInstance().execute(() -> {
+                        if (PartyGamesRelayClient.isHost() && PartyGamesRelayClient.players().size() >= 2) {
+                            PartyMinigameState.start(PartyMinigameState.Game.HOT_POTATO, PartyGamesRelayClient.players());
+                        } else {
+                            PartyMinigameState.startSolo(PartyMinigameState.Game.HOT_POTATO);
+                        }
+                    });
+                    context.getSource().sendFeedback(Component.literal("§aStarting Hot Potato. Use /potato add <player> first to include specific server players."));
+                    return 1;
+                })
+                .then(ClientCommands.literal("end").executes(context -> {
+                    boolean ended = PartyMinigameState.endHotPotato();
+                    context.getSource().sendFeedback(Component.literal(ended
+                        ? "§eHot Potato game ended."
+                        : "§cOnly the host can end an active Hot Potato game."));
+                    return ended ? 1 : 0;
+                })));
             dispatcher.register(ClientCommands.literal("testgame").then(ClientCommands.argument("game",StringArgumentType.word()).suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hotpotato","hungergames","rps"),builder)).executes(context -> {
                 if(!developerMode){context.getSource().sendFeedback(Component.literal("§cDeveloper mode is disabled. Enable it with /amap devmode <password>."));return 0;}
                 String name=StringArgumentType.getString(context,"game").toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");
