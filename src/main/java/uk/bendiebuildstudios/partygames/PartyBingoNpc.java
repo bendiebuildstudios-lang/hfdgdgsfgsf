@@ -150,8 +150,9 @@ public final class PartyBingoNpc {
             if (playbackDivider % 2 == 0) { walkIndex++; if(walkIndex>=walkFrames.size())playingWalk=false; }
         }
         if (talkTicks>0 && !talkFrames.isEmpty()) {
-            if (talkIndex < talkFrames.size()-1) talkIndex++;
-            else { talkTicks=0; talkIndex=0; }
+            talkTicks--;
+            if (talkTicks == 0) talkIndex=0;
+            else talkIndex=Math.min(talkFrames.size()-1, talkFrames.size()-talkTicks);
         }
         if (previewTicks>0) previewTicks--;
     }
