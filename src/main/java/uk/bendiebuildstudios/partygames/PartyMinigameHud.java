@@ -9,12 +9,16 @@ import net.minecraft.network.chat.Component;
 public final class PartyMinigameHud implements HudElement {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
-        if (!PartyMinigameState.active()) return;
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
+        java.util.List<PartyGamesRelayClient.Player> relayMembers=PartyGamesRelayClient.players();
+        if (!PartyMinigameState.active()) {
+            PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,relayMembers);
+            return;
+        }
         java.util.List<PartyGamesRelayClient.Player> visibleMembers=new java.util.ArrayList<>();
         for(PartyMinigameState.PlayerState member:PartyMinigameState.players()){
-            PartyGamesRelayClient.Player relay=PartyGamesRelayClient.players().stream().filter(p->p.id().equals(member.id)).findFirst().orElse(null);
+            PartyGamesRelayClient.Player relay=relayMembers.stream().filter(p->p.id().equals(member.id)).findFirst().orElse(null);
             String uuid=relay!=null?relay.uuid():(member.id.startsWith("server:")?member.id.substring(7):member.id.startsWith("solo:")?member.id.substring(5):"");
             visibleMembers.add(new PartyGamesRelayClient.Player(member.id,member.name,relay!=null&&relay.host(),uuid));
         }
