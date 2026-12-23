@@ -26,9 +26,10 @@ public final class PartyGamesGameScreen extends Screen {
     protected void init() {
         int centre = this.width / 2;
         int bottom = this.height - 34;
-        this.addRenderableWidget(Button.builder(Component.literal(""), b ->
-            PartyGamesGameState.claimBingo()
-        ).bounds(this.width - 176, this.height - 58, 160, 44).build());
+        this.addRenderableWidget(Button.builder(Component.literal(""), b -> {
+            if (PartyGamesGameState.claimBingo()) PartyGamesAudio.playBingo();
+            else PartyGamesAudio.playPetAngry();
+        }).bounds(this.width - 176, this.height - 58, 160, 44).build());
         this.addRenderableWidget(Button.builder(Component.literal("X"), b ->
             Minecraft.getInstance().gui.setScreen(null)
         ).bounds(this.width - 34, 8, 24, 22).build());
@@ -74,21 +75,25 @@ public final class PartyGamesGameScreen extends Screen {
         for (int i = 0; i < recent.size(); i++) {
             int x = stripX + (firstSlot + i) * (boxW + gap);
             graphics.fill(x + 1, 45, x + boxW - 1, 66, 0xFF3A414B);
-            graphics.centeredText(this.font, Component.literal(Integer.toString(recent.get(i))), x + boxW / 2, 51, 0xFFFFFFFF);
+            String recentNumber = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 && recent.get(i) == 23 && PartyGamesGameState.special23Ticks > 0
+                ? "5000" : Integer.toString(recent.get(i));
+            graphics.centeredText(this.font, Component.literal(recentNumber), x + boxW / 2, 51, 0xFFFFFFFF);
         }
 
         // The current call is displayed prominently on the left side.
         int latest = PartyGamesGameState.called.isEmpty() ? -1 : PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
         int callPanelX = 12;
-        int callPanelY = Math.max(84, this.height / 2 - 48);
-        graphics.fill(callPanelX, callPanelY, callPanelX + 112, callPanelY + 116, 0xDD111820);
+        int callPanelY = Math.max(64, this.height / 2 - 68);
+        graphics.fill(callPanelX, callPanelY, callPanelX + 112, callPanelY + 72, 0xDD111820);
+        graphics.fill(callPanelX, callPanelY + 80, callPanelX + 112, callPanelY + 128, 0xDD111820);
         graphics.centeredText(this.font, Component.literal("NOW CALLING"), callPanelX + 56, callPanelY + 12, 0xFFFFD45A);
         if (latest > 0) {
             if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
                 int colourIndex = Math.min(3, (latest - 1) / 20);
                 String[] callColours = {"RED", "YELLOW", "BLUE", "WHITE"};
                 int[] callArgb = {0xFFFF5555, 0xFFFFFF55, 0xFF5599FF, 0xFFFFFFFF};
-                graphics.centeredText(this.font, Component.literal(callColours[colourIndex] + " " + latest),
+                String displayNumber = latest == 23 && PartyGamesGameState.special23Ticks > 0 ? "5000" : Integer.toString(latest);
+                graphics.centeredText(this.font, Component.literal(callColours[colourIndex] + " " + displayNumber),
                     callPanelX + 56, callPanelY + 39, callArgb[colourIndex]);
             } else {
                 graphics.pose().pushMatrix();
@@ -130,10 +135,10 @@ public final class PartyGamesGameScreen extends Screen {
                     int number = PartyGamesGameState.cards[ticket][r][c];
                     boolean marked = PartyGamesGameState.markedCards[ticket][r][c];
                     boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
-                    int bg = number == 0 ? 0xFF202832 : marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF30343B;
+                    int bg = number == 0 ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called ? 0xFFFFD52F : CosmeticProfile.cardColour();
                     graphics.fill(x, y, x + cellW - 1, y + cellH - 1, bg);
                     if (number > 0) graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + cellW / 2, y + 4, 0xFFFFFFFF);
-                    if (marked) drawScribble(graphics, x, y, cellW - 1, cellH - 1);
+                    
                 }
             }
         } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
@@ -142,6 +147,7 @@ public final class PartyGamesGameScreen extends Screen {
             int startX = centre - (4 * cellW) / 2;
             int startY = Math.max(105, (this.height - 120 - 4 * cellH) / 2);
             int[] colors = {0xFFB52C36, 0xFFE0B52F, 0xFF347BC4, 0xFFE7E9EE};
+            int[] cardColours = {0xFF70252B, 0xFF756020, 0xFF244D78, 0xFF555A63};
             String[] names = {"RED", "YELLOW", "BLUE", "WHITE"};
             for (int c = 0; c < 4; c++) graphics.centeredText(this.font, Component.literal(names[c]), startX + c * cellW + cellW / 2, startY - 13, colors[c]);
             graphics.fill(startX - 3, startY - 3, startX + 4 * cellW, startY, 0xFFB8C7D9);
@@ -153,10 +159,10 @@ public final class PartyGamesGameScreen extends Screen {
                 int number = PartyGamesGameState.cards[0][r][c];
                 boolean marked = PartyGamesGameState.markedCards[0][r][c];
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
-                int bg = marked ? 0xFF247A45 : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFD52F : 0xFF252D3A;
+                int bg = marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFD52F : cardColours[c];
                 graphics.fill(x, y, x + cellW - 3, y + cellH - 3, bg);
                 graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + (cellW - 3) / 2, y + 15, 0xFFFFFFFF);
-                if (marked) drawScribble(graphics, x, y, cellW - 3, cellH - 3);
+                
             }
         } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
             int cellW = IMAGE_CELL_WIDTH;
@@ -173,7 +179,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int number = PartyGamesGameState.cards[0][r][c];
                 boolean marked = PartyGamesGameState.markedCards[0][r][c];
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number);
-                int bg = number == 0 ? 0xFF202832 : marked ? 0xFF247A45 : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFD52F : 0xFF30343B;
+                int bg = number == 0 ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFD52F : CosmeticProfile.cardColour();
                 graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
                 graphics.fill(x, y, x + cellW - 2, y + 2, 0xFFB8C7D9);
                 graphics.fill(x, y + cellH - 4, x + cellW - 2, y + cellH - 2, 0xFFB8C7D9);
@@ -184,7 +190,7 @@ public final class PartyGamesGameScreen extends Screen {
                     // the bottom-right screen coordinates.
                     graphics.blit(PartyGamesGameState.imageTheme.textureFor(number), x + 3, y + 3,
                         cellW - 8, cellH - 8, 0.0F, 1.0F, 0.0F, 1.0F);
-                    if (marked) drawScribble(graphics, x, y, cellW - 2, cellH - 2);
+                    
                 }
             }
         } else {
@@ -204,19 +210,28 @@ public final class PartyGamesGameScreen extends Screen {
                 boolean free = (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75 || PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) && r == 2 && c == 2;
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number)
                     && !PartyGamesGameState.recentCalls().contains(number);
-                int bg = free && marked ? 0xFF247A45 : free ? 0xFF30343B : marked ? 0xFF247A45 : called ? 0xFFFFD52F : 0xFF30343B;
+                int bg = free && marked ? CosmeticProfile.markColour() : free ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called ? 0xFFFFD52F : CosmeticProfile.cardColour();
                 graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
                 String label = free ? "" : Integer.toString(number);
                 graphics.centeredText(this.font, Component.literal(label), x + (cellW - 2) / 2, y + 10, 0xFFFFFFFF);
-                if (marked) drawScribble(graphics, x, y, cellW - 2, cellH - 2);
+                
             }
         }
 
-        if (!CosmeticProfile.equipped().isEmpty()) drawCompanion(graphics, 18, this.height - 72);
+        if (!CosmeticProfile.equipped().isEmpty()) {
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(18.0F, this.height - 112.0F);
+            graphics.pose().scale(1.5F, 1.5F);
+            drawCompanion(graphics, 0, 0);
+            graphics.pose().popMatrix();
+        }
         // Large, high-contrast yellow claim button at the bottom-right.
         graphics.fill(this.width - 176, this.height - 58, this.width - 16, this.height - 14, 0xFFFFD52F);
         graphics.fill(this.width - 173, this.height - 55, this.width - 19, this.height - 17, 0xFFFFE66B);
-        graphics.centeredText(this.font, Component.literal("BINGO"), this.width - 96, this.height - 42, 0xFF171717);
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(2.0F, 2.0F);
+        graphics.centeredText(this.font, Component.literal("BINGO"), Math.round((this.width - 96) / 2.0F), Math.round((this.height - 42) / 2.0F), 0xFFFFFFFF);
+        graphics.pose().popMatrix();
 
         if (PartyGamesGameState.won) {
             graphics.fill(centre - 130, this.height / 2 - 42, centre + 130, this.height / 2 + 42, 0xDD101010);
@@ -236,6 +251,8 @@ public final class PartyGamesGameScreen extends Screen {
             case "paw_trail" -> 0xFFB68AE8;
             default -> 0xFFB8B8B8;
         };
+        int wag = PartyGamesGameState.petActionTicks > 0 && (PartyGamesGameState.petActionTicks / 3) % 2 == 0 ? -5 : 0;
+        if (pet.equals("wolf")) graphics.fill(x + 1, y + 13 + wag, x + 9, y + 17 + wag, body);
         graphics.fill(x + 5, y + 9, x + 31, y + 25, body);
         graphics.fill(x + 23, y + 3, x + 38, y + 18, body);
         graphics.fill(x + 24, y - 2, x + 29, y + 7, body);
@@ -244,6 +261,15 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.fill(x + 36, y + 15, x + 41, y + 18, 0xFF252525);
         graphics.fill(x + 9, y + 23, x + 14, y + 30, 0xFF777777);
         graphics.fill(x + 25, y + 23, x + 30, y + 30, 0xFF777777);
+        String accessory = CosmeticProfile.equippedAccessory();
+        if (accessory.equals("accessory_hat") || accessory.equals("accessory_crown")) {
+            graphics.fill(x + 22, y - 7, x + 40, y - 3, accessory.equals("accessory_crown") ? 0xFFFFD34E : 0xFF252525);
+        } else if (accessory.equals("accessory_scarf")) {
+            graphics.fill(x + 8, y + 17, x + 31, y + 21, 0xFFE34B59);
+        } else if (accessory.equals("accessory_wings")) {
+            graphics.fill(x + 1, y + 5, x + 8, y + 14, 0x99FFFFFF);
+            graphics.fill(x + 28, y + 2, x + 35, y + 10, 0x99FFFFFF);
+        }
         if (pet.equals("mini_bee")) {
             graphics.fill(x + 7, y + 13, x + 30, y + 17, 0xFF242424);
             graphics.fill(x + 5, y + 4, x + 14, y + 10, 0x99FFFFFF);
@@ -276,7 +302,12 @@ public final class PartyGamesGameScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
-        int panelY = Math.max(84, this.height / 2 - 48);
+        int panelY = Math.max(64, this.height / 2 - 68);
+        if (event.button() == 0 && !CosmeticProfile.equipped().isEmpty() && mouseX >= 12 && mouseX <= 90
+            && mouseY >= this.height - 122 && mouseY <= this.height - 62) {
+            PartyGamesGameState.interactWithPet();
+            return true;
+        }
         if (event.button() == 0 && mouseX >= 21 && mouseX <= 111 && mouseY >= panelY + 96 && mouseY <= panelY + 112) {
             PartyGamesAudio.setVolume((float) Math.max(0.0, Math.min(1.0, (mouseX - 24.0) / 88.0)));
             return true;

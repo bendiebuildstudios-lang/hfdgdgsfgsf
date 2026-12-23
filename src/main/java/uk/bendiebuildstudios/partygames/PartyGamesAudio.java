@@ -48,6 +48,20 @@ public final class PartyGamesAudio {
         };
     }
 
+    public static void playPetInteract() {
+        String pet = CosmeticProfile.equipped();
+        String sound = switch (pet) {
+            case "wolf" -> "entity.wolf.ambient";
+            case "villager" -> "entity.villager.ambient";
+            case "ender_dragon" -> "entity.ender_dragon.growl";
+            case "enderman" -> "entity.enderman.ambient";
+            default -> "entity.wolf.pant";
+        };
+        Identifier id = Identifier.fromNamespaceAndPath("minecraft", sound);
+        SoundEvent event = SoundEvent.createVariableRangeEvent(id);
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, 1.0F));
+    }
+
     public static void playPetAngry() {
         String pet = CosmeticProfile.equipped();
         String sound = switch (pet) {

@@ -27,6 +27,8 @@ public final class PartyGamesGameState {
     public static boolean active = false;
     public static boolean won = false;
     public static int winTicks = 0;
+    public static int petActionTicks = 0;
+    public static int special23Ticks = 0;
 
     private PartyGamesGameState() {}
 
@@ -44,6 +46,8 @@ public final class PartyGamesGameState {
         countdownTicks = 60;
         lastCountdownSecond = 4;
         growledMisses.clear();
+        petActionTicks = 0;
+        special23Ticks = 0;
         active = true;
         cards = new int[3][5][9];
         markedCards = new boolean[3][5][9];
@@ -140,6 +144,7 @@ public final class PartyGamesGameState {
         int number;
         do { number = RANDOM.nextInt(max) + 1; } while (called.contains(number));
         called.add(number);
+        if (mode == Mode.ARCADE_4X4 && number == 23) special23Ticks = 60;
         return number;
     }
 
@@ -151,12 +156,7 @@ public final class PartyGamesGameState {
         // Players may mark a number as soon as it is called, including while it
         // remains in the recent-call strip. Marks are permanent for this card.
         if (number > 0 && called.contains(number)) {
-            boolean wasMarked = markedCards[ticket][row][col];
             markedCards[ticket][row][col] = true;
-            if (!wasMarked && CosmeticProfile.isEquipped("wolf")) {
-                PartyGamesAudio.playWolfReaction("ambient", 1.0F);
-                PartyGamesAudio.playWolfReaction("pant", 1.1F);
-            }
         }
     }
 
@@ -209,8 +209,15 @@ public final class PartyGamesGameState {
         return false;
     }
 
+    public static void interactWithPet() {
+        petActionTicks = 36;
+        PartyGamesAudio.playPetInteract();
+    }
+
     public static void tick() {
         if (winTicks > 0) winTicks--;
+        if (petActionTicks > 0) petActionTicks--;
+        if (special23Ticks > 0) special23Ticks--;
         if (!active || won || called.size() >= maximumCalls()) return;
         if (countdownTicks > 0) {
             int second = (countdownTicks + 19) / 20;
