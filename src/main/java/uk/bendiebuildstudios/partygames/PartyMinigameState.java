@@ -129,7 +129,7 @@ public final class PartyMinigameState {
         if (!active) return;
         handleWorldInteractions();
         if (!PartyGamesRelayClient.isHost()) return;
-        if (game == Game.HIDE_AND_SEEK) tagNearbyPlayers();
+        if (game == Game.HIDE_AND_SEEK) { tagNearbyPlayers(); checkWin(); }
         if (game == Game.HUNGER_GAMES) syncHungerGamesHealth();
         if (timer > 0) timer--;
         if (game == Game.HOT_POTATO && potatoTicks > 0) {
