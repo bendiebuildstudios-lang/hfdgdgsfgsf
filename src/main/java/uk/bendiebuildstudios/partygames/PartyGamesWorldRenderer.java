@@ -145,6 +145,32 @@ public final class PartyGamesWorldRenderer {
             potatoLine(out, pose, x1,y1,z1,x1,y2,z1); potatoLine(out, pose, x2,y1,z1,x2,y2,z1);
             potatoLine(out, pose, x2,y1,z2,x2,y2,z2); potatoLine(out, pose, x1,y1,z2,x1,y2,z2);
         });
+        Identifier glowTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
+        double gx1=x1-0.07, gy1=y1-0.04, gz1=z1-0.07, gx2=x2+0.07, gy2=y2+0.04, gz2=z2+0.07;
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(glowTexture), (pose, out) -> {
+            glowQuad(out,pose,gx1,gy1,gz1,gx2,gy1,gz1,gx2,gy2,gz1,gx1,gy2,gz1,0,0,-1);
+            glowQuad(out,pose,gx2,gy1,gz2,gx1,gy1,gz2,gx1,gy2,gz2,gx2,gy2,gz2,0,0,1);
+            glowQuad(out,pose,gx1,gy1,gz2,gx1,gy1,gz1,gx1,gy2,gz1,gx1,gy2,gz2,-1,0,0);
+            glowQuad(out,pose,gx2,gy1,gz1,gx2,gy1,gz2,gx2,gy2,gz2,gx2,gy2,gz1,1,0,0);
+            glowQuad(out,pose,gx1,gy2,gz1,gx2,gy2,gz1,gx2,gy2,gz2,gx1,gy2,gz2,0,1,0);
+            glowQuad(out,pose,gx1,gy1,gz2,gx2,gy1,gz2,gx2,gy1,gz1,gx1,gy1,gz1,0,-1,0);
+        });
+    }
+
+    private static void glowQuad(VertexConsumer out, PoseStack.Pose pose,
+                                  double x1,double y1,double z1,double x2,double y2,double z2,
+                                  double x3,double y3,double z3,double x4,double y4,double z4,
+                                  float nx,float ny,float nz) {
+        glowVertex(out,pose,x1,y1,z1,0,0,nx,ny,nz);
+        glowVertex(out,pose,x2,y2,z2,1,0,nx,ny,nz);
+        glowVertex(out,pose,x3,y3,z3,1,1,nx,ny,nz);
+        glowVertex(out,pose,x4,y4,z4,0,1,nx,ny,nz);
+    }
+
+    private static void glowVertex(VertexConsumer out, PoseStack.Pose pose,
+                                   double x,double y,double z,float u,float v,float nx,float ny,float nz) {
+        out.addVertex(pose,(float)x,(float)y,(float)z).setColor(255,35,35,38).setUv(u,v)
+            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,nx,ny,nz);
     }
 
     private static void potatoLine(VertexConsumer out, PoseStack.Pose pose,
