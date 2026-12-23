@@ -1,6 +1,5 @@
 package uk.bendiebuildstudios.partygames;
 
-import com.mojang.blaze3d.pipeline.RenderPipelines;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -113,7 +112,7 @@ public final class PartyGamesMenuScreen extends Screen {
 
     private void addSecondaryButton(String label, java.util.function.Consumer<Button> action,
                                     int x, int y, int width, int height) {
-        addRenderableWidget(Button.builder(Component.literal(label), action)
+        addRenderableWidget(Button.builder(Component.literal(label), button -> action.accept(button))
             .bounds(x, y, width, height).build());
     }
 
@@ -135,7 +134,7 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private void drawImage(GuiGraphicsExtractor graphics, Identifier image, int x, int y, int width, int height) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, image, x, y, 0, 0, width, height, 256, 256);
+        graphics.blit(image, x, y, width, height, 0.0F, 1.0F, 0.0F, 1.0F);
     }
 
     private void panel(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
@@ -144,7 +143,7 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private void label(GuiGraphicsExtractor graphics, String value, int x, int y, int color) {
-        graphics.drawString(this.font, Component.literal(value), x, y, color);
+        graphics.centeredText(this.font, Component.literal(value), x, y, color);
     }
 
     private void centered(GuiGraphicsExtractor graphics, String value, int x, int y, int color) {
