@@ -187,7 +187,8 @@ tasks.register("prepareBingoAudio") {
                 "full-house":"BBQ - FULL HOUSE.ogg", "we-have-a-bingo":"BBQ - we have a bingo.ogg",
                 "anyone-else-have-a-bingo":"BBQ - Anyone else have a bingo.ogg",
                 "eyes-down":"BBQ - Eyes down.ogg", "you-have-a-bingo":"BBQ - What are you waiting for you have a bingo.ogg",
-                "bingo-called":"BBQ - Bingo called.ogg", "next-game-soon":"BBQ - Starting soon hang tight.ogg"
+                "bingo-called":"BBQ - Bingo called.ogg", "next-game-soon":"BBQ - Starting soon hang tight.ogg",
+                "what-are-you-waiting-for":"BBQ - What are you waiting for you have a bingo.ogg", "hang-tight":"BBQ - Starting soon hang tight.ogg"
             ],
             disney: [
                 "good-luck":"Disney- Theme.ogg", "here-we-go":"Disney- Here we go.ogg",
@@ -195,7 +196,8 @@ tasks.register("prepareBingoAudio") {
                 "full-house":"Disney- Then a full house.ogg", "we-have-a-bingo":"Disney- Bingocalled.ogg",
                 "anyone-else-have-a-bingo":"Disney- Anyone else got a bingo.ogg",
                 "eyes-down":"Disney- Eyes Down.ogg", "you-have-a-bingo":"Disney- You have a bingo.ogg",
-                "bingo-called":"Disney- Someone called a bingo.ogg", "next-game-soon":"Disney- Hang Tight.ogg"
+                "bingo-called":"Disney- Someone called a bingo.ogg", "next-game-soon":"Disney- Hang Tight.ogg",
+                "what-are-you-waiting-for":"Disney- You have a bingo.ogg", "hang-tight":"Disney- Hang Tight.ogg"
             ],
             marvel: [
                 "good-luck":"Marvel- Theme .ogg", "here-we-go":"Marvel- Here we go.ogg",
@@ -203,7 +205,8 @@ tasks.register("prepareBingoAudio") {
                 "full-house":"Marvel- Then a full house.ogg", "we-have-a-bingo":"Marvel- Bingo Called 1.ogg",
                 "anyone-else-have-a-bingo":"Marvel- Anyone else got a bingo.ogg",
                 "eyes-down":"Marvel- Eyes down.ogg", "you-have-a-bingo":"Marvel- What are you waiting for.ogg",
-                "bingo-called":"Marvel- Bingo Called 1.ogg", "next-game-soon":"Marvel- Hang tight.ogg"
+                "bingo-called":"Marvel- Bingo Called 1.ogg", "next-game-soon":"Marvel- Hang tight.ogg",
+                "what-are-you-waiting-for":"Marvel- What are you waiting for.ogg", "hang-tight":"Marvel- Hang tight.ogg"
             ],
             fortnite: [
                 "good-luck":"Jonesy Theme.ogg", "here-we-go":"Jonesy Here we go.ogg",
@@ -211,7 +214,8 @@ tasks.register("prepareBingoAudio") {
                 "full-house":"Jonesy Fullhouse.ogg", "we-have-a-bingo":"Jonesy Bingo Called.ogg",
                 "anyone-else-have-a-bingo":"Jonesy Anyone else have a bingo.ogg",
                 "eyes-down":"Jonesy Eyes down.ogg", "you-have-a-bingo":"Jonesy What are you waiting for.ogg",
-                "bingo-called":"Jonesy Bingo Called.ogg", "next-game-soon":"Jonesy Starting soon.ogg"
+                "bingo-called":"Jonesy Bingo Called.ogg", "next-game-soon":"Jonesy Starting soon.ogg",
+                "what-are-you-waiting-for":"Jonesy What are you waiting for.ogg", "hang-tight":"Jonesy Starting soon.ogg"
             ]
         ]
 
