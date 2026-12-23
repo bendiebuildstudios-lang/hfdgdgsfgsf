@@ -17,6 +17,7 @@ public final class PartyBingoNpc {
     private record WalkFrame(double x, double y, double z, float yaw) {}
     private record TalkFrame(float pitch, float yaw) {}
     private static boolean loaded, configured, recordingWalk, recordingTalk, playingWalk;
+    private static String loadedForMap = null;
     private static double x, y, z;
     private static float yaw;
     private static String name = "Bingo Caller", skinUrl = "", gameMode = "british", imageTheme = "food";
@@ -25,11 +26,24 @@ public final class PartyBingoNpc {
     private static final List<TalkFrame> talkFrames = new ArrayList<>();
 
     private PartyBingoNpc() {}
-    private static Path file() { return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/bingo-npc.json"); }
+    private static String hallKey() {
+        String hall=PartyMapEditor.activeMapName();
+        return hall==null||hall.isBlank()?"":hall.trim().replaceAll("[^A-Za-z0-9_-]","_");
+    }
+    private static Path file() {
+        String hall=hallKey();
+        String filename=hall.isBlank()?"bingo-npc.json":"bingo-npc-"+hall+".json";
+        return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/"+filename);
+    }
 
     private static synchronized void load() {
-        if (loaded) return;
+        String hall=hallKey();
+        if (loaded && hall.equals(loadedForMap)) return;
         loaded = true;
+        loadedForMap = hall;
+        configured=false; x=0; y=0; z=0; yaw=0; name="Bingo Caller"; skinUrl="";
+        gameMode="british"; imageTheme="food"; number=1; walkFrames.clear(); talkFrames.clear();
+        recordingWalk=false; recordingTalk=false; playingWalk=false; walkIndex=0; talkIndex=0;
         try {
             JsonObject data = JsonParser.parseString(Files.readString(file(), StandardCharsets.UTF_8)).getAsJsonObject();
             configured = data.has("configured") && data.get("configured").getAsBoolean();
