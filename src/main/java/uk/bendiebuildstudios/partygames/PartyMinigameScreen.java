@@ -30,7 +30,12 @@ public final class PartyMinigameScreen extends Screen {
             switch (game) {
                 case AMONG_US -> {
                     add("COMPLETE TASK", cx - 90, y, () -> action("task", null));
-                    add("CALL MEETING", cx + 5, y, () -> action("report", null));
+                    if (PartyMinigameState.meetingActive()) {
+                        if (PartyGamesRelayClient.isHost())
+                            add("END VOTING", cx + 5, y, () -> action("endmeeting", null));
+                    } else {
+                        add("CALL MEETING", cx + 5, y, () -> action("report", null));
+                    }
                 }
                 case HIDE_AND_SEEK -> {
                     add("HIDE / UNHIDE", cx - 90, y, () -> action("hide", null));
@@ -44,8 +49,8 @@ public final class PartyMinigameScreen extends Screen {
             }
             for (PartyMinigameState.PlayerState p : PartyMinigameState.players()) {
                 if (!p.alive || p.id.equals(PartyGamesRelayClient.playerId())) continue;
-                if (game == PartyMinigameState.Game.AMONG_US)
-                    add("ELIMINATE " + p.name, cx - 90, y + 38 + row * 24, () -> action("vote", p.id));
+                if (game == PartyMinigameState.Game.AMONG_US && PartyMinigameState.meetingActive())
+                    add("VOTE " + p.name, cx - 90, y + 38 + row * 24, () -> action("vote", p.id));
                 else if (game == PartyMinigameState.Game.HIDE_AND_SEEK && isRole("SEEKER") && "HIDER".equals(p.role))
                     add("TAG " + p.name, cx - 90, y + 38 + row * 24, () -> action("tag", p.id));
                 else if (game == PartyMinigameState.Game.HOT_POTATO && PartyGamesRelayClient.playerId().equals(PartyMinigameState.potatoHolder()))
@@ -88,6 +93,8 @@ public final class PartyMinigameScreen extends Screen {
         } else {
             graphics.centeredText(font, Component.literal(PartyMinigameState.game().name().replace('_',' ')), cx, 54, 0xFFFFD84D);
             graphics.centeredText(font, Component.literal(PartyMinigameState.status()), cx, 72, 0xFFFFFFFF);
+            if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && PartyMinigameState.meetingActive())
+                graphics.centeredText(font, Component.literal("MEETING • VOTES ARE PRIVATE UNTIL THE HOST ENDS THE MEETING"), cx, 132, 0xFFFF7777);
             graphics.centeredText(font, Component.literal("TIME LEFT: " + (PartyMinigameState.timer() / 20) + "s"), cx, 90, 0xFFB8C8FF);
             PartyMinigameState.PlayerState me = PartyMinigameState.player(PartyGamesRelayClient.playerId());
             if (me != null) {
