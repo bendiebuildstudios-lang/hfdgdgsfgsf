@@ -3964,42 +3964,6 @@
       {
         "name": "partygames:bingo/british/good-luck/1",
         "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/good-luck/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/good-luck/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/good-luck/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/good-luck/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/good-luck/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/good-luck/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/good-luck/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/good-luck/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/good-luck/10",
-        "type": "file"
       }
     ]
   },
@@ -4096,42 +4060,6 @@
       {
         "name": "partygames:bingo/british/first-a-line/1",
         "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/first-a-line/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/first-a-line/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/first-a-line/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/first-a-line/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/first-a-line/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/first-a-line/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/first-a-line/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/first-a-line/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/first-a-line/10",
-        "type": "file"
       }
     ]
   },
@@ -4139,42 +4067,6 @@
     "sounds": [
       {
         "name": "partygames:bingo/british/then-a-pattern/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/then-a-pattern/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/then-a-pattern/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/then-a-pattern/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/then-a-pattern/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/then-a-pattern/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/then-a-pattern/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/then-a-pattern/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/then-a-pattern/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/then-a-pattern/10",
         "type": "file"
       }
     ]
@@ -4184,42 +4076,6 @@
       {
         "name": "partygames:bingo/british/full-house/1",
         "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/full-house/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/full-house/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/full-house/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/full-house/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/full-house/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/full-house/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/full-house/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/full-house/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/full-house/10",
-        "type": "file"
       }
     ]
   },
@@ -4228,42 +4084,6 @@
       {
         "name": "partygames:bingo/british/we-have-a-bingo/1",
         "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/we-have-a-bingo/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/we-have-a-bingo/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/we-have-a-bingo/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/we-have-a-bingo/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/we-have-a-bingo/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/we-have-a-bingo/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/we-have-a-bingo/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/we-have-a-bingo/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/we-have-a-bingo/10",
-        "type": "file"
       }
     ]
   },
@@ -4271,42 +4091,6 @@
     "sounds": [
       {
         "name": "partygames:bingo/british/anyone-else-have-a-bingo/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/anyone-else-have-a-bingo/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/anyone-else-have-a-bingo/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/anyone-else-have-a-bingo/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/anyone-else-have-a-bingo/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/anyone-else-have-a-bingo/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/anyone-else-have-a-bingo/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/anyone-else-have-a-bingo/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/anyone-else-have-a-bingo/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/anyone-else-have-a-bingo/10",
         "type": "file"
       }
     ]
@@ -4447,42 +4231,6 @@
     "sounds": [
       {
         "name": "partygames:bingo/british/two-lines/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/two-lines/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/two-lines/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/two-lines/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/two-lines/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/two-lines/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/two-lines/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/two-lines/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/two-lines/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/british/two-lines/10",
         "type": "file"
       }
     ]
@@ -5531,42 +5279,6 @@
     "sounds": [
       {
         "name": "partygames:bingo/american/we-have-a-bingo/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/we-have-a-bingo/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/we-have-a-bingo/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/we-have-a-bingo/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/we-have-a-bingo/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/we-have-a-bingo/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/we-have-a-bingo/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/we-have-a-bingo/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/we-have-a-bingo/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/american/we-have-a-bingo/10",
         "type": "file"
       }
     ]
@@ -10196,42 +9908,6 @@
       {
         "name": "partygames:bingo/image/bbq/we-have-a-bingo/1",
         "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/bbq/we-have-a-bingo/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/bbq/we-have-a-bingo/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/bbq/we-have-a-bingo/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/bbq/we-have-a-bingo/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/bbq/we-have-a-bingo/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/bbq/we-have-a-bingo/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/bbq/we-have-a-bingo/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/bbq/we-have-a-bingo/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/bbq/we-have-a-bingo/10",
-        "type": "file"
       }
     ]
   },
@@ -11691,42 +11367,6 @@
     "sounds": [
       {
         "name": "partygames:bingo/image/fortnite/we-have-a-bingo/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/we-have-a-bingo/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/we-have-a-bingo/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/we-have-a-bingo/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/we-have-a-bingo/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/we-have-a-bingo/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/we-have-a-bingo/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/we-have-a-bingo/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/we-have-a-bingo/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/we-have-a-bingo/10",
         "type": "file"
       }
     ]
@@ -13188,42 +12828,6 @@
       {
         "name": "partygames:bingo/image/disney/we-have-a-bingo/1",
         "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/disney/we-have-a-bingo/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/disney/we-have-a-bingo/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/disney/we-have-a-bingo/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/disney/we-have-a-bingo/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/disney/we-have-a-bingo/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/disney/we-have-a-bingo/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/disney/we-have-a-bingo/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/disney/we-have-a-bingo/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/disney/we-have-a-bingo/10",
-        "type": "file"
       }
     ]
   },
@@ -14115,6 +13719,22 @@
     "sounds": [
       {
         "name": "partygames:bingo/arcade/80",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/arcade/we-have-a-bingo": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/arcade/we-have-a-bingo/1",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/image/marvel/we-have-a-bingo": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/marvel/we-have-a-bingo/1",
         "type": "file"
       }
     ]
