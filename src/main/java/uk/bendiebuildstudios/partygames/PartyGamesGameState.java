@@ -302,8 +302,8 @@ public final class PartyGamesGameState {
         PartyGamesRelayClient.publishState();
     }
 
-    public static void acceptRemoteBingoClaim() {
-        if (!active || won) return;
+    public static void acceptRemoteBingoClaim(int claimedStage) {
+        if (!active || won || claimedStage != roundStage) return;
         PartyGamesAudio.stopNumberCall();
         PartyGamesAudio.playBingo();
         if (roundStage >= 2) finishGame();
@@ -359,14 +359,14 @@ public final class PartyGamesGameState {
     public static void applyRelaySnapshot(JsonObject snapshot) {
         try {
             boolean wasActive = active;
-            int previousTransitionTicks = transitionTicks;
             int previousStage = roundStage;
             int previousCountdownTicks = countdownTicks;
             int previousCallCount = called.size();
             Mode remoteMode = Mode.valueOf(snapshot.get("mode").getAsString());
             PartyGamesImageTheme.Theme remoteTheme = PartyGamesImageTheme.Theme.valueOf(snapshot.get("imageTheme").getAsString());
             String remoteGameId = snapshot.has("gameId") ? snapshot.get("gameId").getAsString() : "";
-            if (!active || !gameId.equals(remoteGameId) || mode != remoteMode || imageTheme != remoteTheme) {
+            boolean newGame = !active || !gameId.equals(remoteGameId) || mode != remoteMode || imageTheme != remoteTheme;
+            if (newGame) {
                 if (remoteMode == Mode.IMAGE_5X5) startImageBingo(remoteTheme);
                 else start(remoteMode);
                 gameId = remoteGameId;
@@ -380,7 +380,7 @@ public final class PartyGamesGameState {
             roundClaimed = snapshot.has("roundClaimed") && snapshot.get("roundClaimed").getAsBoolean();
             transitionTicks = snapshot.get("transitionTicks").getAsInt();
             countdownTicks = snapshot.has("countdownTicks") ? snapshot.get("countdownTicks").getAsInt() : countdownTicks;
-            if (!wasActive && active) {
+            if (newGame && active) {
                 int second = (countdownTicks + 19) / 20;
                 if (second > 0) { lastCountdownSecond = second; PartyGamesAudio.playCountdown(second); }
                 else PartyGamesAudio.playGo();
@@ -390,7 +390,7 @@ public final class PartyGamesGameState {
             } else if (previousCountdownTicks > 0 && countdownTicks == 0) {
                 PartyGamesAudio.playGo();
             }
-            if (previousStage != roundStage && transitionTicks == 0) {
+            if (!newGame && previousStage != roundStage && transitionTicks == 0) {
                 String nextAnnouncement = mode == Mode.BRITISH_90
                     ? (roundStage == 1 ? "two-lines" : "full-house")
                     : (roundStage == 1 ? "then-a-pattern" : "full-house");

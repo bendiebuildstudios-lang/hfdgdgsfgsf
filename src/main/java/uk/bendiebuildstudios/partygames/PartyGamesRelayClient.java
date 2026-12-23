@@ -96,7 +96,11 @@ public final class PartyGamesRelayClient {
             } else if (type.equals("event") && message.has("event")
                 && message.get("event").getAsString().equals("bingo_claim")) {
                 Minecraft.getInstance().execute(() -> {
-                    if (isHost()) PartyGamesGameState.acceptRemoteBingoClaim();
+                    int claimedStage = message.has("data") && message.get("data").isJsonObject()
+                        && message.getAsJsonObject("data").has("stage")
+                        ? message.getAsJsonObject("data").get("stage").getAsInt() : -1;
+                    if (claimedStage != PartyGamesGameState.roundStage) return;
+                    if (isHost()) PartyGamesGameState.acceptRemoteBingoClaim(claimedStage);
                     else {
                         PartyGamesAudio.stopNumberCall();
                         PartyGamesAudio.playBingo();
@@ -138,6 +142,9 @@ public final class PartyGamesRelayClient {
         JsonObject message = new JsonObject();
         message.addProperty("type", "event");
         message.addProperty("event", "bingo_claim");
+        JsonObject data = new JsonObject();
+        data.addProperty("stage", PartyGamesGameState.roundStage);
+        message.add("data", data);
         ws.sendText(message.toString(), true);
     }
 
