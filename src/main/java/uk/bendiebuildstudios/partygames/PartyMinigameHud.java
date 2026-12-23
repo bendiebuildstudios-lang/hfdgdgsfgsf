@@ -30,6 +30,23 @@ public final class PartyMinigameHud implements HudElement {
         if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
             PartyGamesGameScreen.drawPartyHeadsCentered(graphics,graphics.guiWidth(),8,visibleMembers);
         else PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
+        if (PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO) {
+            int centre = graphics.guiWidth() / 2;
+            PartyMinigameState.PlayerState holder = PartyMinigameState.player(PartyMinigameState.potatoHolder());
+            String holderName = holder == null ? "Waiting for holder" : holder.name;
+            int seconds = PartyMinigameState.potatoSeconds();
+            int barWidth = 250;
+            int left = centre - barWidth / 2;
+            graphics.fill(left - 8, 7, left + barWidth + 8, 53, 0xDD171018);
+            graphics.centeredText(client.font, Component.literal("HOT POTATO  •  " + holderName),
+                centre, 12, 0xFFFFE7B0);
+            graphics.centeredText(client.font, Component.literal("EXPLODES IN  " + seconds + "s"),
+                centre, 25, seconds <= 5 ? 0xFFFF5555 : 0xFFFFFFFF);
+            graphics.fill(left, 40, left + barWidth, 48, 0xFF3B1717);
+            int remaining = Math.round(barWidth * PartyMinigameState.potatoProgress());
+            if (remaining > 0) graphics.fill(left, 40, left + remaining, 48, 0xFFFF3030);
+            return;
+        }
         if(PartyMinigameState.game()!=PartyMinigameState.Game.AMONG_US)return;
         String localId=PartyMinigameState.localPlayerId();
         PartyMinigameState.PlayerState me = PartyMinigameState.player(localId);

@@ -247,6 +247,13 @@ public final class PartyGamesMenuScreen extends Screen {
         String id = player.uuid();
         try {
             UUID uuid = UUID.fromString(id);
+            var localPlayer = Minecraft.getInstance().player;
+            // The menu's clickable top-left head must use the live local skin
+            // immediately; do not briefly replace it with a generic fallback.
+            if (localPlayer != null && localPlayer.getUUID().equals(uuid)) {
+                PlayerFaceExtractor.extractRenderState(graphics, localPlayer.getSkin(), x, y, 24);
+                return;
+            }
             PlayerSkin skin = PARTY_SKINS.get(id);
             if (skin == null) {
                 if (PENDING_SKINS.add(id)) {

@@ -34,16 +34,19 @@ public final class PartyGamesWorldRenderer {
                 || PartyMinigameState.game() == PartyMinigameState.Game.HIDE_AND_SEEK);
         boolean amongUs = PartyMinigameState.active()
             && PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US;
+        boolean hotPotato = PartyMinigameState.active()
+            && PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO;
         List<PartyMapEditor.Point> area = playingMap
             ? PartyMinigameState.mapArea() : PartyMapEditor.activeArea();
-        if ((!playingMap && !PartyMapEditor.beacons()) || (area.isEmpty() && !amongUs)) return;
+        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato) || (area.isEmpty() && !amongUs && !hotPotato)) return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         PoseStack poseStack = context.poseStack();
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
-        if (!area.isEmpty()) drawBoundary(context, poseStack, area, client.level.getMaxY());
+        if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons())) drawBoundary(context, poseStack, area, client.level.getMaxY());
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
+        if (hotPotato) drawFloatingPotato(context, poseStack, client);
         poseStack.popPose();
     }
 
@@ -88,6 +91,26 @@ public final class PartyGamesWorldRenderer {
             .setColor(20, 255, 55, 255).setNormal(pose, 0.0f, 1.0f, 0.0f).setLineWidth(3.0f);
         out.addVertex(pose, (float) x2, (float) y2, (float) z2)
             .setColor(20, 255, 55, 255).setNormal(pose, 0.0f, 1.0f, 0.0f).setLineWidth(3.0f);
+    }
+
+    /** Draws the passable potato as a small 3D item floating clearly above the holder's head. */
+    private static void drawFloatingPotato(LevelRenderContext context, PoseStack poseStack, Minecraft client) {
+        PartyMinigameState.PlayerState holder = PartyMinigameState.player(PartyMinigameState.potatoHolder());
+        if (holder == null || !holder.alive) return;
+        var entity = client.level.players().stream()
+            .filter(p -> p.getName().getString().equals(holder.name)).findFirst().orElse(null);
+        if (entity == null) return;
+        float bob = (float)Math.sin((client.level.getGameTime() + client.getTimer().getGameTimeDeltaPartialTick(false)) * 0.12) * 0.06f;
+        poseStack.pushPose();
+        poseStack.translate(entity.getX(), entity.getY() + 2.12 + bob, entity.getZ());
+        poseStack.mulPose(Axis.YP.rotationDegrees((client.level.getGameTime() * 2.5f) % 360.0f));
+        Identifier potatoTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/item/potato.png");
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(potatoTexture),
+            (pose, out) -> {
+                box(out, pose, -0.16f, -0.06f, -0.11f, 0.16f, 0.13f, 0.11f);
+                box(out, pose, -0.035f, 0.12f, -0.035f, 0.035f, 0.22f, 0.035f);
+            });
+        poseStack.popPose();
     }
 
     private static void drawAmongUsPlayers(LevelRenderContext context, PoseStack poseStack,
