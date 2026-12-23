@@ -97,10 +97,12 @@ public final class CosmeticProfile {
         else if (id.equals("pet_pack_starter")) {
             DATA.setProperty("owned.toy_duck", "true");
             DATA.setProperty("owned.mini_bee", "true");
+            DATA.setProperty("equipped", "toy_duck");
         } else if (id.equals("pet_pack_mythic")) {
             DATA.setProperty("owned.villager", "true");
             DATA.setProperty("owned.enderman", "true");
             DATA.setProperty("owned.ender_dragon", "true");
+            DATA.setProperty("equipped", "ender_dragon");
         } else DATA.setProperty("equipped", id);
         save();
         return true;

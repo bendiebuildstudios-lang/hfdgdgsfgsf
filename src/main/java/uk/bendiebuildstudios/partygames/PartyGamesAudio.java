@@ -71,6 +71,7 @@ public final class PartyGamesAudio {
 
     public static void playPetAngry() {
         String pet = CosmeticProfile.equipped();
+        if (pet == null || pet.isBlank()) return;
         String sound = switch (pet) {
             case "wolf" -> "entity.wolf.growl";
             case "toy_duck" -> "entity.chicken.hurt";

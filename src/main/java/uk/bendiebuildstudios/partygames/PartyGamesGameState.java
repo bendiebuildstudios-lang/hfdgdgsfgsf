@@ -299,7 +299,7 @@ public final class PartyGamesGameState {
         PartyGamesAudio.stopNumberCall();
         PartyGamesAudio.playBingo();
         if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) {
-            PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+            if (roundStage < 2) PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
             PartyGamesRelayClient.sendBingoClaim();
             return true;
         }
@@ -332,6 +332,8 @@ public final class PartyGamesGameState {
 
     public static void applyRelaySnapshot(JsonObject snapshot) {
         try {
+            int previousTransitionTicks = transitionTicks;
+            int previousStage = roundStage;
             Mode remoteMode = Mode.valueOf(snapshot.get("mode").getAsString());
             PartyGamesImageTheme.Theme remoteTheme = PartyGamesImageTheme.Theme.valueOf(snapshot.get("imageTheme").getAsString());
             if (!active || mode != remoteMode || imageTheme != remoteTheme) {
@@ -345,6 +347,12 @@ public final class PartyGamesGameState {
             won = snapshot.get("won").getAsBoolean();
             roundStage = snapshot.get("roundStage").getAsInt();
             transitionTicks = snapshot.get("transitionTicks").getAsInt();
+            if (previousTransitionTicks > 0 && transitionTicks == 0 && previousStage == roundStage) {
+                String nextAnnouncement = mode == Mode.BRITISH_90
+                    ? (roundStage == 1 ? "two-lines" : "full-house")
+                    : (roundStage == 1 ? "then-a-pattern" : "full-house");
+                PartyGamesAudio.playAnnouncement(nextAnnouncement);
+            }
             special23Ticks = snapshot.has("special23Ticks") ? snapshot.get("special23Ticks").getAsInt() : 0;
             called.clear();
             snapshot.getAsJsonArray("called").forEach(value -> called.add(value.getAsInt()));

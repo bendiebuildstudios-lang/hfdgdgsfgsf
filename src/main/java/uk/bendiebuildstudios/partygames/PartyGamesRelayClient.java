@@ -99,7 +99,8 @@ public final class PartyGamesRelayClient {
                     else {
                         PartyGamesAudio.stopNumberCall();
                         PartyGamesAudio.playBingo();
-                        PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+                        if (PartyGamesGameState.roundStage < 2)
+                            PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
                     }
                 });
             }
