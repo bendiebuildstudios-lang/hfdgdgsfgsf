@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Draws continuous map geometry and solid Among Us wool avatars in the world render pass. */
 public final class PartyGamesWorldRenderer {
-    private static final String[] WOOL = {"red", "blue", "green", "yellow", "purple", "cyan", "orange", "pink"};
+    private static final String[] WOOL = {"red","blue","green","yellow","purple","cyan","orange","pink","lime","magenta","light_blue","light_gray","gray","brown","black","white"};
     private static final int FULL_BRIGHT = 15728880;
 
     private PartyGamesWorldRenderer() {}
@@ -54,33 +54,32 @@ public final class PartyGamesWorldRenderer {
 
     private static void drawBoundary(LevelRenderContext context, PoseStack poseStack,
                                      List<PartyMapEditor.Point> area, int maxY) {
-        int minX = area.stream().mapToInt(PartyMapEditor.Point::x).min().orElse(0);
-        int maxX = area.stream().mapToInt(PartyMapEditor.Point::x).max().orElse(0);
-        int minZ = area.stream().mapToInt(PartyMapEditor.Point::z).min().orElse(0);
-        int maxZ = area.stream().mapToInt(PartyMapEditor.Point::z).max().orElse(0);
+        if (area.isEmpty()) return;
         int floorY = area.stream().mapToInt(PartyMapEditor.Point::y).min().orElse(0) + 1;
         double hologramY = floorY + 0.012;
         double edgeY = floorY + 0.12;
+        Set<Long> occupied = new HashSet<>();
+        for (PartyMapEditor.Point point : area) occupied.add(column(point.x(), point.z()));
         Identifier hologramTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(hologramTexture), (pose, out) -> {
-            for (int x = minX; x <= maxX; x++) {
-                for (int z = minZ; z <= maxZ; z++) {
-                    floorVertex(out, pose, x, hologramY, z);
-                    floorVertex(out, pose, x, hologramY, z + 1.0);
-                    floorVertex(out, pose, x + 1.0, hologramY, z + 1.0);
-                    floorVertex(out, pose, x + 1.0, hologramY, z);
-                }
+            for (PartyMapEditor.Point point : area) {
+                int x=point.x(), z=point.z();
+                floorVertex(out,pose,x,hologramY,z); floorVertex(out,pose,x,hologramY,z+1.0);
+                floorVertex(out,pose,x+1.0,hologramY,z+1.0); floorVertex(out,pose,x+1.0,hologramY,z);
             }
         });
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
-            edge(out, pose, minX, minZ, maxX + 1.0, minZ, floorY, edgeY);
-            edge(out, pose, maxX + 1.0, minZ, maxX + 1.0, maxZ + 1.0, floorY, edgeY);
-            edge(out, pose, maxX + 1.0, maxZ + 1.0, minX, maxZ + 1.0, floorY, edgeY);
-            edge(out, pose, minX, maxZ + 1.0, minX, minZ, floorY, edgeY);
-            for (int x = minX; x <= maxX + 1; x++)
-                gridLine(out, pose, x, hologramY + 0.002, minZ, x, hologramY + 0.002, maxZ + 1.0);
-            for (int z = minZ; z <= maxZ + 1; z++)
-                gridLine(out, pose, minX, hologramY + 0.002, z, maxX + 1.0, hologramY + 0.002, z);
+            for (PartyMapEditor.Point point : area) {
+                int x=point.x(), z=point.z();
+                gridLine(out,pose,x,hologramY+0.002,z,x+1.0,hologramY+0.002,z);
+                gridLine(out,pose,x+1.0,hologramY+0.002,z,x+1.0,hologramY+0.002,z+1.0);
+                gridLine(out,pose,x+1.0,hologramY+0.002,z+1.0,x,hologramY+0.002,z+1.0);
+                gridLine(out,pose,x,hologramY+0.002,z+1.0,x,hologramY+0.002,z);
+                if(!occupied.contains(column(x,z-1))) edge(out,pose,x,z,x+1.0,z,floorY,edgeY);
+                if(!occupied.contains(column(x+1,z))) edge(out,pose,x+1.0,z,x+1.0,z+1.0,floorY,edgeY);
+                if(!occupied.contains(column(x,z+1))) edge(out,pose,x+1.0,z+1.0,x,z+1.0,floorY,edgeY);
+                if(!occupied.contains(column(x-1,z))) edge(out,pose,x,z+1.0,x,z,floorY,edgeY);
+            }
         });
     }
 
@@ -136,8 +135,8 @@ public final class PartyGamesWorldRenderer {
         Identifier potatoTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/item/potato.png");
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(potatoTexture),
             (pose, out) -> {
-                box(out, pose, -0.30f, -0.10f, -0.20f, 0.30f, 0.24f, 0.20f);
-                box(out, pose, -0.055f, 0.22f, -0.055f, 0.055f, 0.34f, 0.055f);
+                box(out, pose, -0.48f, -0.16f, -0.31f, 0.48f, 0.39f, 0.31f);
+                box(out, pose, -0.09f, 0.36f, -0.09f, 0.09f, 0.56f, 0.09f);
             });
         poseStack.popPose();
     }
@@ -187,7 +186,7 @@ public final class PartyGamesWorldRenderer {
 
     private static void potatoLine(VertexConsumer out, PoseStack.Pose pose,
                                    double x1,double y1,double z1,double x2,double y2,double z2) {
-        out.addVertex(pose,(float)x1,(float)y1,(float)z1).setColor(255,45,45,255).setNormal(pose,0,1,0).setLineWidth(6.0f);
+        out.addVertex(pose,(float)x1,(float)y1,(float)z1).setColor(255,45,45,255).setNormal(pose,0,1,0).setLineWidth(8.0f);
         out.addVertex(pose,(float)x2,(float)y2,(float)z2).setColor(255,45,45,255).setNormal(pose,0,1,0).setLineWidth(6.0f);
     }
 
@@ -283,6 +282,7 @@ public final class PartyGamesWorldRenderer {
 
     private static void drawAmongUsPlayers(LevelRenderContext context, PoseStack poseStack,
                                            Minecraft client) {
+        int colourIndex = 0;
         for (PartyMinigameState.PlayerState player : PartyMinigameState.players()) {
             if (player.alive || player.deadBody) {
                 var entity = client.level.players().stream()
@@ -292,7 +292,7 @@ public final class PartyGamesWorldRenderer {
                 double y = player.deadBody ? player.deadY : entity.getY();
                 double z = player.deadBody ? player.deadZ : entity.getZ();
                 float yaw = entity == null ? 0.0f : entity.getYRot();
-                String wool = WOOL[Math.floorMod(player.id.hashCode(), WOOL.length)];
+                String wool = WOOL[Math.floorMod(colourIndex++, WOOL.length)];
 
                 poseStack.pushPose();
                 poseStack.translate(x, y, z);
