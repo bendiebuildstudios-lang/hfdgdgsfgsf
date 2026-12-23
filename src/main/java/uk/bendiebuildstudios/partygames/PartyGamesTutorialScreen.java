@@ -14,7 +14,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private final boolean remotePreview;
     private final boolean[][] pattern = new boolean[5][5];
     private int step;
-    private int stepTicksRemaining = 100;
+    private int stepTicksRemaining = 200;
 
     public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
         this(mode, theme, false);
@@ -44,7 +44,8 @@ public final class PartyGamesTutorialScreen extends Screen {
     private void advance() {
         if (step >= finalStep()) return;
         step++;
-        stepTicksRemaining = theme == PartyGamesImageTheme.Theme.MARVEL && step == 4 ? 140 : 100;
+        int stageDuration = mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 160 : 200;
+        stepTicksRemaining = theme == PartyGamesImageTheme.Theme.MARVEL && step == 4 ? 180 : stageDuration;
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
             else if (step == 2) PartyGamesAudio.playAnnouncement("two-lines");
@@ -154,19 +155,19 @@ public final class PartyGamesTutorialScreen extends Screen {
         if (step == 0) return false;
         if (step == finalStep()) return true;
         if(mode==PartyGamesGameState.Mode.ARCADE_4X4 && step>=1 && step<=3){
-            int cycle=Math.min(3,Math.max(0,(100-stepTicksRemaining)/20));
+            int cycle=Math.min(3,Math.max(0,(160-stepTicksRemaining)/40));
             if(step==1)return row==cycle;
             if(step==2)return col==cycle;
-            return stepTicksRemaining > 50 ? row==col : row==grid-1-col;
+            return stepTicksRemaining > 80 ? row==col : row==grid-1-col;
         }
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) return row == 0;
             if (step == 2) return row <= 1;
             return true;
         }
-        if (step == 1) return row == Math.min(grid-1,Math.max(0,(100-stepTicksRemaining)/20));
-        if (step == 2) return col == Math.min(grid-1,Math.max(0,(100-stepTicksRemaining)/20));
-        if (step == 3) return stepTicksRemaining > 50 ? row==col : row==grid-1-col;
+        if (step == 1) return row == Math.min(grid-1,Math.max(0,(200-stepTicksRemaining)/40));
+        if (step == 2) return col == Math.min(grid-1,Math.max(0,(200-stepTicksRemaining)/40));
+        if (step == 3) return stepTicksRemaining > 100 ? row==col : row==grid-1-col;
         if (step == 4) return pattern[row][col];
         return true;
     }
