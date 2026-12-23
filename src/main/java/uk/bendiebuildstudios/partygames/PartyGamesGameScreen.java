@@ -68,7 +68,7 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 5, 0xFFFFE45C);
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFE45C);
-        drawPartyHeads(graphics);
+        drawPartyHeads(graphics, this.width);
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 33, 0xFFFFE45C);
 
@@ -285,13 +285,13 @@ public final class PartyGamesGameScreen extends Screen {
         }
     }
 
-    private void drawPartyHeads(GuiGraphicsExtractor graphics) {
+    public static void drawPartyHeads(GuiGraphicsExtractor graphics, int width) {
         List<PartyGamesRelayClient.Player> players = PartyGamesRelayClient.players();
         if (players.isEmpty()) return;
-        int headSize = Math.min(24, Math.max(8, (this.width - 300) / players.size() - 4));
+        int headSize = Math.min(24, Math.max(8, (width - 300) / players.size() - 4));
         int gap = headSize <= 10 ? 2 : 4;
         int totalWidth = players.size() * headSize + Math.max(0, players.size() - 1) * gap;
-        int x = Math.max(8, this.width - 48 - totalWidth);
+        int x = Math.max(8, width - 48 - totalWidth);
         int y = 5;
         for (PartyGamesRelayClient.Player player : players) {
             String id = player.uuid();
@@ -313,7 +313,7 @@ public final class PartyGamesGameScreen extends Screen {
             } catch (RuntimeException error) {
                 graphics.fill(x, y, x + headSize, y + headSize, player.host() ? 0xFFFFD84D : 0xFF405A7A);
                 String initial = player.name().isEmpty() ? "?" : player.name().substring(0, 1).toUpperCase();
-                graphics.centeredText(this.font, Component.literal(initial), x + headSize / 2, y + Math.max(0, headSize / 4), 0xFFFFFFFF);
+                graphics.centeredText(Minecraft.getInstance().font, Component.literal(initial), x + headSize / 2, y + Math.max(0, headSize / 4), 0xFFFFFFFF);
             }
             x += headSize + gap;
         }

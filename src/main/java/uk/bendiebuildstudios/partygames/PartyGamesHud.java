@@ -12,13 +12,14 @@ public final class PartyGamesHud implements HudElement {
         Minecraft client = Minecraft.getInstance();
         int width = graphics.guiWidth();
         int centre = width / 2;
+        PartyGamesGameScreen.drawPartyHeads(graphics, width);
         int max = PartyGamesGameState.maximumCalls();
         int calls = PartyGamesGameState.called.size();
         int barWidth = 182;
         int left = centre - barWidth / 2;
         int top = 12;
 
-        // Keep the four most recent calls visible when F8 hides the full board.
+        // Keep the five most recent calls visible when F8 hides the full board.
         var recent = PartyGamesGameState.recentCalls();
         int boxW = 28;
         int gap = 5;
