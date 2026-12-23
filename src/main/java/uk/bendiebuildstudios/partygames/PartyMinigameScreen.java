@@ -11,15 +11,15 @@ import net.minecraft.network.chat.Component;
 
 /** Simple, fully interactive lobby and in-round screen for the party minigames. */
 public final class PartyMinigameScreen extends Screen {
-    private boolean connectedAtInit;
+    private String lobbyCodeAtInit = "";
     public PartyMinigameScreen() { super(Component.literal("Party Minigames")); }
 
     @Override protected void init() {
-        connectedAtInit = PartyGamesRelayClient.isConnected();
+        lobbyCodeAtInit = PartyGamesRelayClient.lobbyCode();
         int cx = width / 2;
         int y = Math.max(100, height / 2 - 50);
         if (!PartyMinigameState.active()) {
-            if (!PartyGamesRelayClient.isConnected()) {
+            if (!PartyGamesRelayClient.isConnected() || PartyGamesRelayClient.lobbyCode().isEmpty()) {
                 add("CREATE PARTY", cx - 50, y + 34, () -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()));
             } else if (PartyGamesRelayClient.isHost()) {
                 add("AMONG US", cx - 210, y, () -> start(PartyMinigameState.Game.AMONG_US));
@@ -99,7 +99,8 @@ public final class PartyMinigameScreen extends Screen {
 
     @Override public void tick() {
         super.tick();
-        if (!connectedAtInit && PartyGamesRelayClient.isConnected() && !PartyMinigameState.active())
+        String currentLobbyCode = PartyGamesRelayClient.lobbyCode();
+        if (!currentLobbyCode.isEmpty() && !currentLobbyCode.equals(lobbyCodeAtInit) && !PartyMinigameState.active())
             Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
     }
     private void start(PartyMinigameState.Game game) {
@@ -124,9 +125,10 @@ public final class PartyMinigameScreen extends Screen {
         int cx = width / 2;
         graphics.centeredText(font, Component.literal("MINECRAFT PARTY GAMES"), cx, 24, 0xFFFFD84D);
         if (!PartyMinigameState.active()) {
-            graphics.centeredText(font, Component.literal(PartyGamesRelayClient.isConnected()
-                ? "HOST: CHOOSE A MINIGAME • PARTY MEMBERS: WAITING"
-                : "CREATE A PARTY FIRST, THEN INVITE PLAYERS"), cx, 58, 0xFFFFFFFF);
+            String lobbyMessage = PartyGamesRelayClient.lobbyCode().isEmpty()
+                ? "CREATE OR JOIN A PARTY FIRST"
+                : PartyGamesRelayClient.isHost() ? "HOST: CHOOSE A MINIGAME" : "WAITING FOR THE PARTY HOST";
+            graphics.centeredText(font, Component.literal(lobbyMessage), cx, 58, 0xFFFFFFFF);
             graphics.centeredText(font, Component.literal(PartyGamesRelayClient.status()), cx, 78, 0xFFB8C8FF);
         } else {
             graphics.centeredText(font, Component.literal(PartyMinigameState.game().name().replace('_',' ')), cx, 54, 0xFFFFD84D);
