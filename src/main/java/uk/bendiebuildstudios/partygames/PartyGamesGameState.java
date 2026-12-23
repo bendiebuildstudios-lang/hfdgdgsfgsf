@@ -221,8 +221,8 @@ public final class PartyGamesGameState {
     }
 
     private static boolean hasTwoLines() {
-        int completeLines = 0;
         for (int ticket = 0; ticket < ticketCount(); ticket++) {
+            int completeLines = 0;
             for (int row = 0; row < rows(); row++) {
                 boolean complete = true;
                 int required = 0;
