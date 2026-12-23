@@ -123,6 +123,17 @@ public final class PartyGamesRelayClient {
                     PartyGamesImageTheme.Theme tutorialTheme = PartyGamesImageTheme.Theme.valueOf(data.get("imageTheme").getAsString());
                     Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.setScreen(
                         new PartyGamesTutorialScreen(tutorialMode, tutorialTheme, true)));
+                } else if (event.equals("minigame_action") && isHost() && message.has("data")) {
+                    JsonObject data = message.getAsJsonObject("data");
+                    String actor = message.has("from") ? message.get("from").getAsString() : "";
+                    Minecraft.getInstance().execute(() -> PartyMinigameState.receiveAction(actor, data));
+                } else if (event.equals("minigame_snapshot") && message.has("data")) {
+                    JsonObject data = message.getAsJsonObject("data");
+                    Minecraft.getInstance().execute(() -> {
+                        PartyMinigameState.applySnapshot(data);
+                        if (Minecraft.getInstance().gui.screen() == null && PartyMinigameState.active())
+                            Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
+                    });
                 }
             }
         } catch (RuntimeException ignored) { status = "Received an invalid party message"; }
@@ -190,6 +201,33 @@ public final class PartyGamesRelayClient {
         JsonObject data = new JsonObject();
         data.addProperty("mode", mode.name());
         data.addProperty("imageTheme", (theme == null ? PartyGamesGameState.imageTheme : theme).name());
+        message.add("data", data);
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void publishMinigameSnapshot(JsonObject snapshot) {
+        WebSocket ws = socket;
+        if (ws == null || !host || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "minigame_snapshot");
+        message.add("data", snapshot);
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void sendMinigameAction(String action, String target) {
+        JsonObject data = new JsonObject();
+        data.addProperty("action", action);
+        if (target != null) data.addProperty("target", target);
+        if (isHost()) {
+            PartyMinigameState.receiveAction(playerId, data);
+            return;
+        }
+        WebSocket ws = socket;
+        if (ws == null || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "minigame_action");
         message.add("data", data);
         ws.sendText(message.toString(), true);
     }
