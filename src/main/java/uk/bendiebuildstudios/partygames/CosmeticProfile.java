@@ -140,6 +140,15 @@ public final class CosmeticProfile {
         return true;
     }
 
+    public static synchronized int addBingold(int amount) {
+        load();
+        if (amount <= 0) return bingold();
+        int updated = bingold() + amount;
+        DATA.setProperty("bingold", Integer.toString(updated));
+        save();
+        return updated;
+    }
+
     public static synchronized void awardWinBingold() {
         load();
         DATA.setProperty("bingold", Integer.toString(bingold() + 35));

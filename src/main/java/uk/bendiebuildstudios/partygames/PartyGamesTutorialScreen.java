@@ -15,7 +15,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private final boolean remotePreview;
     private final boolean[][] pattern = new boolean[5][5];
     private int step;
-    private int stepTicksRemaining = 120;
+    private int stepTicksRemaining = 180;
 
     public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
         this(mode, theme, false);
@@ -60,14 +60,16 @@ public final class PartyGamesTutorialScreen extends Screen {
     private void advance() {
         if (step >= finalStep()) return;
         step++;
-        stepTicksRemaining = 120;
-        if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
-        else if (mode == PartyGamesGameState.Mode.BRITISH_90 && step == 2)
-            PartyGamesAudio.playAnnouncement("two-lines");
-        else if (step == (mode == PartyGamesGameState.Mode.BRITISH_90 ? 3 : finalStep()))
-            PartyGamesAudio.playAnnouncement("full-house");
-        if (mode != PartyGamesGameState.Mode.BRITISH_90 && step == 4)
-            PartyGamesAudio.playAnnouncement("then-a-pattern");
+        stepTicksRemaining = 180;
+        if (mode == PartyGamesGameState.Mode.BRITISH_90) {
+            if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
+            else if (step == 2) PartyGamesAudio.playAnnouncement("two-lines");
+            else if (step == finalStep()) PartyGamesAudio.playAnnouncement("full-house");
+        } else {
+            if (step >= 1 && step <= 3) PartyGamesAudio.playAnnouncement("first-a-line");
+            else if (step == 4) PartyGamesAudio.playAnnouncement("then-a-pattern");
+            else if (step == finalStep()) PartyGamesAudio.playAnnouncement("full-house");
+        }
         clearWidgets();
         init();
     }
@@ -81,7 +83,7 @@ public final class PartyGamesTutorialScreen extends Screen {
         }
         if (--stepTicksRemaining <= 0) {
             if (step < finalStep()) advance();
-            else startGame();
+            else startGame(); // Always leave the final tutorial page automatically.
         }
     }
 
@@ -231,7 +233,7 @@ public final class PartyGamesTutorialScreen extends Screen {
                                 y + cell / 2 - 4, 0xFFFFFFFF);
                         } else {
                             graphics.blit(theme.textureFor(row * 5 + col + 1), x + 4, y + 4,
-                                cell - 10, cell - 10, 0.0F, 1.0F, 0.0F, 1.0F);
+                                cell - 10, cell - 10, 0.0F, 0.0F, 1.0F, 1.0F);
                         }
                     } else {
                         graphics.centeredText(font, Component.literal(number), x + cell / 2 - 1,

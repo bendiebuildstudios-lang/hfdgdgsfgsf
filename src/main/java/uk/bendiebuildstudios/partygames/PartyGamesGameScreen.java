@@ -47,6 +47,8 @@ public final class PartyGamesGameScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         int centre = this.width / 2;
+        graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
+            this.width - 68, 5, 0xFFFFD45A);
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFD54F);
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.stageName()), centre, 16, 0xFFFFFFFF);
 
@@ -196,7 +198,7 @@ public final class PartyGamesGameScreen extends Screen {
                     // blit expects destination width and height here, not
                     // the bottom-right screen coordinates.
                     graphics.blit(PartyGamesGameState.imageTheme.textureFor(number), x + 3, y + 3,
-                        cellW - 8, cellH - 8, 0.0F, 1.0F, 0.0F, 1.0F);
+                        cellW - 8, cellH - 8, 0.0F, 0.0F, 1.0F, 1.0F);
                     
                 }
             }

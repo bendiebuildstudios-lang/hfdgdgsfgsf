@@ -116,6 +116,12 @@ public final class PartyGamesAudio {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 2.1F));
     }
 
+    public static void playDailyReward() {
+        Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "entity.player.levelup");
+        SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 1.15F));
+    }
+
     public static void stopNumberCall() {
         if (currentNumberCall != null) {
             Minecraft.getInstance().getSoundManager().stop(currentNumberCall);

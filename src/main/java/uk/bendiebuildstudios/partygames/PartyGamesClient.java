@@ -11,6 +11,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.network.chat.Component;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.resources.Identifier;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class PartyGamesClient implements ClientModInitializer {
     public static final String MOD_ID = "partygames";
@@ -19,6 +22,10 @@ public final class PartyGamesClient implements ClientModInitializer {
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
+    private static final Pattern DAILY_BINGOLD_REWARD = Pattern.compile(
+        "(?i)(?:\\+\\s*|earned\\s+|received\\s+|reward(?:ed)?\\s+(?:you\\s+)?)([0-9][0-9,]*)\\s*bingold");
+    private static String lastDailyRewardMessage = "";
+    private static long lastDailyRewardAt;
     private static final KeyMapping TOGGLE_BOARD = KeyMappingHelper.registerKeyMapping(
         new KeyMapping("key.partygames.toggle_board", InputConstants.Type.KEYSYM, InputConstants.KEY_F8, BOARD_CATEGORY)
     );
@@ -51,8 +58,33 @@ public final class PartyGamesClient implements ClientModInitializer {
         return 1;
     }
 
+    private static void handleDailyQuestMessage(String message) {
+        if (message == null) return;
+        String lower = message.toLowerCase(java.util.Locale.ROOT);
+        if (!lower.contains("daily") || !lower.contains("quest") || !lower.contains("bingold")) return;
+        Matcher matcher = DAILY_BINGOLD_REWARD.matcher(message);
+        if (!matcher.find()) return;
+        int amount;
+        try { amount = Integer.parseInt(matcher.group(1).replace(",", "")); }
+        catch (NumberFormatException ignored) { return; }
+        if (amount <= 0 || amount > 1_000_000) return;
+        long now = System.currentTimeMillis();
+        synchronized (PartyGamesClient.class) {
+            if (message.equals(lastDailyRewardMessage) && now - lastDailyRewardAt < 5000L) return;
+            lastDailyRewardMessage = message;
+            lastDailyRewardAt = now;
+        }
+        int balance = CosmeticProfile.addBingold(amount);
+        Minecraft.getInstance().gui.getChat().addMessage(Component.literal(
+            "§6🪙 Daily quest complete! You earned " + amount + " Bingold. New balance: " + balance + "."));
+        PartyGamesAudio.playDailyReward();
+    }
+
     @Override
     public void onInitializeClient() {
+        ClientReceiveMessageEvents.GAME.register((message, overlay) ->
+            handleDailyQuestMessage(message.getString()));
+
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
             dispatcher.register(ClientCommands.literal("bingo").executes(context -> {
                 var client = net.minecraft.client.Minecraft.getInstance();

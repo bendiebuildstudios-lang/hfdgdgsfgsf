@@ -52,14 +52,12 @@ public final class PartyGamesMenuScreen extends Screen {
         int navY = Math.max(74, this.height / 2 - 118);
         int navW = NAV_WIDTH - 42;
 
-        addNavButton("HOME", Page.HOME, navX, navY, navW);
-        addNavButton("PLAY BINGO", Page.MODES, navX, navY + 42, navW);
-        addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 84, navW);
-        addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 126, navW);
-        addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 168, navW);
-        addNavButton("JOIN WITH CODE", Page.CODE, navX, navY + 210, navW);
-        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 252, navW);
-        addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 294, navW);
+        // HOME is the landing page, not a navigation destination. Party joining stays in PARTY LOBBY.
+        addNavButton("PLAY BINGO", Page.MODES, navX, navY, navW);
+        addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 42, navW);
+        addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 84, navW);
+        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 126, navW);
+        addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 168, navW);
 
         int x = contentLeft();
         int w = contentWidth();
@@ -243,7 +241,7 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private void drawImage(GuiGraphicsExtractor graphics, Identifier image, int x, int y, int width, int height) {
-        graphics.blit(image, x, y, width, height, 0.0F, 1.0F, 0.0F, 1.0F);
+        graphics.blit(image, x, y, width, height, 0.0F, 0.0F, 1.0F, 1.0F);
     }
 
     private void panel(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
@@ -269,24 +267,26 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.fill(0, 0, NAV_WIDTH, this.height, 0xFF101A2B);
         graphics.fill(NAV_WIDTH - 2, 0, NAV_WIDTH, this.height, 0xFFFFC94A);
         graphics.fill(18, 22, 56, 60, 0xFFFFC94A);
-        centered(graphics, "B", 37, 33, 0xFF111827);
+        drawPlayerHead(graphics, new PartyGamesRelayClient.Player("local",
+            Minecraft.getInstance().getUser().getName(), true,
+            Minecraft.getInstance().getUser().getProfileId().toString()), 25, 25);
         label(graphics, "BINGO CLUB", 66, 29, 0xFFFFFFFF);
         label(graphics, "PARTY GAMES", 66, 43, 0xFF9EADC2);
         label(graphics, "YOUR NIGHT. YOUR NUMBERS.", 20, this.height - 42, 0xFF8393AA);
 
         // Navigation rail highlight
         int activeY = switch (page) {
-            case HOME -> Math.max(74, this.height / 2 - 118);
-            case MODES -> Math.max(74, this.height / 2 - 118) + 42;
-            case PARTY, CODE -> Math.max(74, this.height / 2 - 118) + 84;
-            case SHOP -> Math.max(74, this.height / 2 - 118) + 126;
-            case TUTORIAL -> Math.max(74, this.height / 2 - 118) + 168;
-            case INVENTORY -> Math.max(74, this.height / 2 - 118) + 252;
-            case COMING_SOON -> Math.max(74, this.height / 2 - 118) + 294;
+            case HOME, MODES, TUTORIAL -> Math.max(74, this.height / 2 - 118);
+            case PARTY, CODE -> Math.max(74, this.height / 2 - 118) + 42;
+            case SHOP -> Math.max(74, this.height / 2 - 118) + 84;
+            case INVENTORY -> Math.max(74, this.height / 2 - 118) + 126;
+            case COMING_SOON -> Math.max(74, this.height / 2 - 118) + 168;
         };
         graphics.fill(10, activeY - 3, 14, activeY + 32, 0xFFFFC94A);
 
         label(graphics, "BINGO CLUB  /  " + page.name().replace('_', ' '), x + 12, 18, 0xFF8FA2BB);
+        graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
+            this.width - 68, 18, 0xFFFFD45A);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
 
         switch (page) {
@@ -377,25 +377,25 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case COMING_SOON -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
-                label(graphics, "COMING SOON", x + 24, 76, 0xFFFFD45A);
+                label(graphics, "NEW PARTY GAMES ARE ON THE WAY", x + 24, 76, 0xFFFFD45A);
+                label(graphics, "Fresh modes are in development and will arrive in future updates.", x + 24, 96, 0xFFD6E0EF);
                 int cardW = (w - 56) / 3;
                 int cardY = 112;
                 panel(graphics, x + 16, cardY, cardW, 190, 0xFF263A56);
                 label(graphics, "HUNGER GAMES", x + 26, cardY + 18, 0xFFFFD45A);
-                label(graphics, "LIGHTSABER ARENA", x + 26, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "COMBAT", x + 26, cardY + 78, 0xFFB2C1D4);
-                label(graphics, "ELIMINATION", x + 26, cardY + 100, 0xFFB2C1D4);
+                label(graphics, "Survive the arena", x + 26, cardY + 54, 0xFFFFFFFF);
+                label(graphics, "Scavenge, fight and", x + 26, cardY + 78, 0xFFB2C1D4);
+                label(graphics, "be the last player left.", x + 26, cardY + 100, 0xFFB2C1D4);
                 panel(graphics, x + 28 + cardW, cardY, cardW, 190, 0xFF263A56);
                 label(graphics, "AMONG US", x + 38 + cardW, cardY + 18, 0xFFFFD45A);
-                label(graphics, "TASKS", x + 38 + cardW, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "MEETINGS", x + 38 + cardW, cardY + 78, 0xFFB2C1D4);
-                label(graphics, "VOTING", x + 38 + cardW, cardY + 100, 0xFFB2C1D4);
+                label(graphics, "Find the impostor", x + 38 + cardW, cardY + 54, 0xFFFFFFFF);
+                label(graphics, "Complete tasks, call", x + 38 + cardW, cardY + 78, 0xFFB2C1D4);
+                label(graphics, "meetings and vote.", x + 38 + cardW, cardY + 100, 0xFFB2C1D4);
                 panel(graphics, x + 40 + cardW * 2, cardY, cardW, 190, 0xFF263A56);
                 label(graphics, "HIDE N SEEK", x + 50 + cardW * 2, cardY + 18, 0xFFFFD45A);
-                label(graphics, "SEEKER STATUS", x + 50 + cardW * 2, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "PLAYER-HEAD", x + 50 + cardW * 2, cardY + 78, 0xFFB2C1D4);
-                label(graphics, "TRACKER", x + 50 + cardW * 2, cardY + 98, 0xFFB2C1D4);
-                label(graphics, "FOUND-PLAYER MARKS", x + 50 + cardW * 2, cardY + 128, 0xFFB2C1D4);
+                label(graphics, "Hide or hunt", x + 50 + cardW * 2, cardY + 54, 0xFFFFFFFF);
+                label(graphics, "Track players, disguise", x + 50 + cardW * 2, cardY + 78, 0xFFB2C1D4);
+                label(graphics, "yourself and survive.", x + 50 + cardW * 2, cardY + 100, 0xFFB2C1D4);
             }
         }
     }
