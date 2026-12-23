@@ -344,7 +344,10 @@ public final class PartyGamesGameScreen extends Screen {
     }
 
     public static void drawPartyHeads(GuiGraphicsExtractor graphics, int width, int y) {
-        List<PartyGamesRelayClient.Player> players = PartyGamesRelayClient.players();
+        drawPartyHeads(graphics,width,y,PartyGamesRelayClient.players());
+    }
+
+    public static void drawPartyHeads(GuiGraphicsExtractor graphics, int width, int y, List<PartyGamesRelayClient.Player> players) {
         if (players.isEmpty()) return;
         int headSize = Math.min(24, Math.max(8, (width - 300) / players.size() - 4));
         int gap = headSize <= 10 ? 2 : 4;
