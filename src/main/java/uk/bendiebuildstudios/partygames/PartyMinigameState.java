@@ -211,7 +211,7 @@ public final class PartyMinigameState {
                 note(PLAYERS.get(rpsPlayerA).name + " vs " + PLAYERS.get(rpsPlayerB).name + " — Round 1.");
             }
         }
-        if(PartyGamesRelayClient.isHost()&&selected==Game.AMONG_US&&!activeMapName.isBlank())sendServerCommand("warp "+activeMapName);
+        if(PartyGamesRelayClient.isHost()&&selected==Game.AMONG_US&&!activeMapName.isBlank()){String warp=PartyMapEditor.activeWarpCommand();sendServerCommand(warp.isBlank()?"warp "+activeMapName:warp);}
         if(PartyGamesRelayClient.isHost())PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
     }
 
@@ -669,7 +669,7 @@ public final class PartyMinigameState {
     }
     private static void sendServerCommand(String command) {
         Minecraft client=Minecraft.getInstance();
-        if(client.player!=null&&client.player.connection!=null)client.player.connection.sendCommand(command);
+        if(client.player!=null&&client.player.connection!=null)client.player.connection.sendCommand(command.startsWith("/")?command.substring(1):command);
     }
 
     public static synchronized JsonObject snapshot() {

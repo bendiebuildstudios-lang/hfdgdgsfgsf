@@ -29,6 +29,7 @@ public final class PartyMapEditor {
  private static final List<Point> tasks=new ArrayList<>();
  private static String mapName="";
  private static String activeMap="";
+ private static String warpCommand="";
  private static Mode mode=Mode.PAINT;
  private static Point lastPoint;
  private static Point meetingButton;
@@ -49,10 +50,11 @@ public final class PartyMapEditor {
  public static Point roomEntrance(String room){return rooms.get(room==null?"":room.toLowerCase(Locale.ROOT));}
  public static String taskRoom(int index){return index>=0&&index<taskRooms.size()?taskRooms.get(index):"";}
  public static String activeMapName(){return activeMap;}
+ public static String activeWarpCommand(){return warpCommand;}
  public static boolean beacons(){return beacons;}
 
  public static int create(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  mapName=safeName(name);activeMap=mapName;area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;lastPoint=null;mode=Mode.PAINT;recording=true;
+  mapName=safeName(name);activeMap=mapName;warpCommand="";area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;lastPoint=null;mode=Mode.PAINT;recording=true;
   source.sendFeedback(Component.literal("§aNew layout "+mapName+". Walk around to record the playable floor. Nothing is built or changed on the server."));
   return 1;
  }
@@ -72,7 +74,7 @@ public final class PartyMapEditor {
  private static boolean load(String name){
   try{
    JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();
-   area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
+   area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;warpCommand=root.has("warpCommand")?root.get("warpCommand").getAsString():"";area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
    if(root.has("taskRooms")&&root.get("taskRooms").isJsonArray())for(var v:root.getAsJsonArray("taskRooms"))taskRooms.add(v.getAsString());
    if(root.has("rooms")&&root.get("rooms").isJsonObject())for(var entry:root.getAsJsonObject("rooms").entrySet())rooms.put(entry.getKey().toLowerCase(Locale.ROOT),readPoint(entry.getValue().getAsJsonArray()));
    meetingButton=root.has("meetingButton")&&root.get("meetingButton").isJsonArray()?readPoint(root.getAsJsonArray("meetingButton")):null;
@@ -142,6 +144,15 @@ public final class PartyMapEditor {
   Minecraft client=Minecraft.getInstance();if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook at the room entrance block first."));return 0;}
   mapName=name;activeMap=name;BlockPos b=hit.getBlockPos();rooms.put(room.trim().toLowerCase(Locale.ROOT),new Point(b.getX(),b.getY(),b.getZ()));
   try{saveToDisk();source.sendFeedback(Component.literal("§aRoom entrance saved: "+room.trim()+"."));return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save room: "+ex.getMessage()));return 0;}
+ }
+ public static int setWarp(String requested,String command,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
+  String value=command==null?"":command.trim();
+  if(name.isBlank()||value.isBlank()){source.sendFeedback(Component.literal("§cUsage: /amap setwarp <map> <command>"));return 0;}
+  if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
+  mapName=name;activeMap=name;warpCommand=value;
+  try{saveToDisk();source.sendFeedback(Component.literal("§aWarp command saved for "+name+": "+value));return 1;}
+  catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save warp command: "+ex.getMessage()));return 0;}
  }
  public static int setLights(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
@@ -213,7 +224,7 @@ public final class PartyMapEditor {
   return 1;
  }
  private static void saveToDisk()throws IOException{
-  Files.createDirectories(directory());JsonObject root=new JsonObject();root.addProperty("name",mapName);
+  Files.createDirectories(directory());JsonObject root=new JsonObject();root.addProperty("name",mapName);root.addProperty("warpCommand",warpCommand);
   JsonArray cells=new JsonArray();for(Point p:area){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());cells.add(a);}
   JsonArray markers=new JsonArray();for(Point p:tasks){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());markers.add(a);}
   root.add("area",cells);root.add("tasks",markers);
