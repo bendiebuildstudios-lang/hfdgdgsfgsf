@@ -511,7 +511,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "PARTY MINIGAMES", x + 24, 76, 0xFFFFE45C);
                 label(graphics, "Open the party lobby to launch Among Us, Hide and Seek, Hot Potato, Hunger Games or RPS.", x + 24, 96, 0xFFF1F3FF);
-                label(graphics, "ROCK PAPER SCISSORS  •  ONLINE CHALLENGES  •  BEST OF THREE", x + 24, cardY + 210, 0xFFFFE45C);
+                label(graphics, "ROCK PAPER SCISSORS  •  ONLINE CHALLENGES  •  BEST OF THREE", x + 24, 322, 0xFFFFE45C);
                 label(graphics, "Create or join a six-character party; the host starts each multiplayer round.", x + 24, 456, 0xFFFFE45C);
                 int cardW = (w - 56) / 3;
                 int cardY = 112;
