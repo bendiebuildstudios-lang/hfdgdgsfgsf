@@ -59,6 +59,7 @@ public final class PartyMinigameState {
     private static int rpsRound = 1;
     private static boolean meetingActive;
     private static int meetingFlashTicks;
+    private static int meetingTicks;
     private static boolean soloTest;
     private static String soloPlayerId = "";
     private static String soloPreferredRole = "CREWMATE";
@@ -88,6 +89,7 @@ public final class PartyMinigameState {
     public static synchronized int timer() { return timer; }
     public static synchronized String winner() { return winner; }
     public static synchronized boolean meetingActive() { return meetingActive; }
+    public static synchronized int meetingSeconds() { return Math.max(0,(meetingTicks+19)/20); }
     public static synchronized boolean lightsSabotaged() { return lightsSabotaged; }
     public static synchronized List<PlayerState> players() { return List.copyOf(PLAYERS.values()); }
     public static synchronized PlayerState player(String id) { return PLAYERS.get(id); }
@@ -207,7 +209,7 @@ public final class PartyMinigameState {
         if (party == null) party = List.of();
         restoreHiddenPlayers();
         game = selected; active = true; round++; timer = 20 * 180; winner = "";
-        meetingActive = false;meetingFlashTicks=0;lightsSabotaged = false; sabotageTicks = 0; votes.clear();
+        meetingActive = false;meetingFlashTicks=0;meetingTicks=0;lightsSabotaged = false; sabotageTicks = 0; votes.clear();
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
@@ -321,6 +323,7 @@ public final class PartyMinigameState {
         applyHideVisibility();
         applyPotatoGlow();
         if(meetingFlashTicks>0)meetingFlashTicks--;
+        if(meetingActive&&meetingTicks>0)meetingTicks--;
         if (!active) return;
         handleWorldInteractions();
         if (game == Game.AMONG_US && Minecraft.getInstance().level != null) {
@@ -409,7 +412,7 @@ public final class PartyMinigameState {
             note(p.name + " repaired the lights.");
             status = "Lights restored.";
         } else if ("report".equals(action) && !meetingActive) {
-            meetingActive = true;meetingFlashTicks=80;votes.clear();
+            meetingActive = true;meetingFlashTicks=80;meetingTicks=20*30;votes.clear();
             status = "MEETING CALLED — players may vote.";
             note(p.name + " called a meeting.");
             if(!soloTest&&PartyGamesRelayClient.isHost())requestTeleportPlayers();
@@ -436,7 +439,7 @@ public final class PartyMinigameState {
                 PlayerState ejected = PLAYERS.get(leaders.get(0));
                 if (ejected != null) { ejected.alive = false;ejected.votedOut=true;ejected.deadBody=false;note(ejected.name + " was ejected."); }
             } else note("No one was ejected (tie or no votes).");
-            meetingActive = false; votes.clear(); status = "Meeting ended.";
+            meetingActive = false; meetingTicks=0; votes.clear(); status = "Meeting ended.";
         } else if ("kill".equals(action) && "IMPOSTOR".equals(p.role) && !meetingActive && data.has("target")) {
             PlayerState target=PLAYERS.get(data.get("target").getAsString());
             if(target==null||!target.alive||!"CREWMATE".equals(target.role))return;
@@ -800,7 +803,7 @@ public final class PartyMinigameState {
         out.addProperty("timer", timer); out.addProperty("winner", winner);
         out.addProperty("potatoHolder", potatoHolder); out.addProperty("potatoTicks", potatoTicks);
         out.addProperty("potatoPreviousHolder", potatoPreviousHolder);
-        out.addProperty("meetingActive", meetingActive);out.addProperty("meetingFlashTicks",meetingFlashTicks);
+        out.addProperty("meetingActive", meetingActive);out.addProperty("meetingFlashTicks",meetingFlashTicks);out.addProperty("meetingTicks",meetingTicks);
         out.addProperty("round",round);out.addProperty("mapName",activeMapName);
         if(mapMeetingButton!=null){JsonArray b=new JsonArray();b.add(mapMeetingButton.x());b.add(mapMeetingButton.y());b.add(mapMeetingButton.z());out.add("meetingButton",b);}
         out.addProperty("lightsSabotaged", lightsSabotaged); out.addProperty("sabotageTicks", sabotageTicks);
@@ -843,6 +846,7 @@ public final class PartyMinigameState {
             potatoPreviousHolder=in.has("potatoPreviousHolder") ? in.get("potatoPreviousHolder").getAsString() : "";
             meetingActive=in.has("meetingActive") && in.get("meetingActive").getAsBoolean();
             meetingFlashTicks=in.has("meetingFlashTicks")?in.get("meetingFlashTicks").getAsInt():0;
+            meetingTicks=in.has("meetingTicks")?in.get("meetingTicks").getAsInt():0;
             round=in.has("round")?in.get("round").getAsInt():round;
             activeMapName=in.has("mapName")?in.get("mapName").getAsString():activeMapName;
             mapMeetingButton=null;mapLightsSwitch=null;
