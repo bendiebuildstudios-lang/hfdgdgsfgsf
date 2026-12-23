@@ -4,6 +4,7 @@ import java.util.Random;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
 /** Interactive, visual pre-game tutorial shown before every playable Bingo mode. */
@@ -15,6 +16,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private final boolean[][] pattern = new boolean[5][5];
     private int step;
     private int stepTicksRemaining = 160;
+    private float previewSpeed = 1.0F;
 
     public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
         this(mode, theme, false);
@@ -38,7 +40,15 @@ public final class PartyGamesTutorialScreen extends Screen {
 
     @Override
     protected void init() {
-        // Tutorial is hands-free: every stage advances on its own timer.
+        // Tutorial is hands-free, but players can speed up the visual/audio demo.
+        addRenderableWidget(Button.builder(
+            Component.literal("PREVIEW SPEED  " + String.format(java.util.Locale.ROOT, "%.2fx", previewSpeed)),
+            button -> {
+                previewSpeed = previewSpeed >= 1.95F ? 0.75F : previewSpeed + 0.25F;
+                stepTicksRemaining = Math.max(20, Math.round(stepTicksRemaining / previewSpeed));
+                clearWidgets();
+                init();
+            }).bounds(Math.max(8, width - 154), Math.max(8, height - 34), 146, 24).build());
     }
 
     private void advance() {
@@ -48,7 +58,7 @@ public final class PartyGamesTutorialScreen extends Screen {
             ? (step == 3 ? 55 : step == 4 ? 45 : 72)
             : mode == PartyGamesGameState.Mode.AMERICAN_75 && step <= 2 ? 180
             : mode == PartyGamesGameState.Mode.ARCADE_4X4 && step <= 3 ? 145 : step == 5 ? 145 : 90;
-        stepTicksRemaining = theme == PartyGamesImageTheme.Theme.MARVEL && step == 4 ? 165 : stageDuration;
+        stepTicksRemaining = Math.max(20, Math.round((theme == PartyGamesImageTheme.Theme.MARVEL && step == 4 ? 165 : stageDuration) / previewSpeed));
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
             else if (step == 2) PartyGamesAudio.playAnnouncement("two-lines");
@@ -279,6 +289,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     }
 
     public boolean isRemotePreview() { return remotePreview; }
+    public float previewSpeed() { return previewSpeed; }
 
     @Override
     public boolean isPauseScreen() { return false; }
