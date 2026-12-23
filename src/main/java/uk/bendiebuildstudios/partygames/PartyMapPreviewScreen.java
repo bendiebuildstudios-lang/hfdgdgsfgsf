@@ -22,7 +22,7 @@ public final class PartyMapPreviewScreen extends Screen {
    int sx=Math.max(1,maxX-minX+1),sz=Math.max(1,maxZ-minZ+1),cell=Math.max(2,Math.min(18,Math.min((width-80)/sx,(height-110)/sz)));
    int left=(width-sx*cell)/2,top=(height-sz*cell)/2+12;
    g.fill(left-4,top-4,left+sx*cell+4,top+sz*cell+4,0xFF34415A);
-   for(var p:cells)g.fill(left+(p.x()-minX)*cell,top+(p.z()-minZ)*cell,left+(p.x()-minX+1)*cell-1,top+(p.z()-minZ+1)*cell-1,0xFF5B9A73);
+   for(var p:cells){int x=left+(p.x()-minX)*cell,z=top+(p.z()-minZ)*cell;g.fill(x,z,x+cell-1,z+cell-1,0xFF5B9A73);g.fill(x,z,x+cell-1,z+1,0xFFB7FFD0);g.fill(x,z+cell-1,x+cell-1,z+cell,0xFFB7FFD0);g.fill(x,z,x+1,z+cell-1,0xFFB7FFD0);g.fill(x+cell-1,z,x+cell,z+cell-1,0xFFB7FFD0);}
    for(var p:tasks)g.fill(left+(p.x()-minX)*cell+Math.max(0,cell/4),top+(p.z()-minZ)*cell+Math.max(0,cell/4),left+(p.x()-minX+1)*cell-Math.max(0,cell/4),top+(p.z()-minZ+1)*cell-Math.max(0,cell/4),0xFFFFD84D);
   }
   g.centeredText(font,Component.literal("GREEN = PLAY AREA • YELLOW = TASK • ESC TO CLOSE"),width/2,height-28,0xFFE0E7FF);
