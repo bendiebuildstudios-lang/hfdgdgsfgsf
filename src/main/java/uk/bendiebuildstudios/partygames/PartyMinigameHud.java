@@ -13,8 +13,8 @@ public final class PartyMinigameHud implements HudElement {
         if (client.player == null) return;
         java.util.List<PartyGamesRelayClient.Player> relayMembers=PartyGamesRelayClient.players();
         if (!PartyMinigameState.active()) {
-            PartyMapEditor.Point waypoint=PartyMapEditor.activeWaypoint();
-            if(PartyMapEditor.waypointTracking()&&waypoint!=null){
+            BingoHallManager.Point waypoint=BingoHallManager.activeWaypoint();
+            if(BingoHallManager.waypointTracking()&&waypoint!=null){
                 double dx=waypoint.x()+0.5-client.player.getX(),dz=waypoint.z()+0.5-client.player.getZ();
                 double bearing=Math.toDegrees(Math.atan2(-dx,dz)),relative=bearing-client.player.getYRot();
                 while(relative<=-180)relative+=360;while(relative>180)relative-=360;
