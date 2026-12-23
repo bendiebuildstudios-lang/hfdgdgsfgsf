@@ -20,7 +20,7 @@ public final class PartyBingoNpc {
     private static double x, y, z;
     private static float yaw;
     private static String name = "Bingo Caller", skinUrl = "";
-    private static int number = 1, previewTicks, walkIndex, talkIndex, talkTicks, captureDivider;
+    private static int number = 1, previewTicks, walkIndex, talkIndex, talkTicks, captureDivider, playbackDivider;
     private static final List<WalkFrame> walkFrames = new ArrayList<>();
     private static final List<TalkFrame> talkFrames = new ArrayList<>();
 
@@ -109,7 +109,7 @@ public final class PartyBingoNpc {
     }
     public static synchronized int playWalk(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load(); if(walkFrames.size()<2){source.sendFeedback(Component.literal("§cRecord a route first with /amap recordwalk."));return 0;}
-        walkIndex=0; playingWalk=true; previewTicks=20*60;
+        walkIndex=0; playbackDivider=0; playingWalk=true; previewTicks=Math.max(20*60,walkFrames.size()*2+40);
         source.sendFeedback(Component.literal("§aPlaying the recorded caller walk."));
         return 1;
     }
@@ -129,7 +129,7 @@ public final class PartyBingoNpc {
         load(); if(talkFrames.size()<2){source.sendFeedback(Component.literal("§cRecord a gesture first with /amap recordtalk."));return 0;}
         startTalk(); source.sendFeedback(Component.literal("§aPlaying the recorded caller speech gesture.")); return 1;
     }
-    private static void startTalk() { if(!talkFrames.isEmpty()){talkIndex=0;talkTicks=talkFrames.size();} }
+    private static void startTalk() { if(!talkFrames.isEmpty()){talkIndex=0;talkTicks=talkFrames.size()+1;} }
     private static int saveFeedback(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source,String message) {
         try { save(); source.sendFeedback(Component.literal("§a"+message)); return 1; }
         catch(IOException e){source.sendFeedback(Component.literal("§cCould not save Bingo caller: "+e.getMessage()));return 0;}
@@ -146,16 +146,16 @@ public final class PartyBingoNpc {
         if (playingWalk && !walkFrames.isEmpty()) {
             WalkFrame f=walkFrames.get(Math.min(walkIndex,walkFrames.size()-1));
             x=f.x();y=f.y();z=f.z();yaw=f.yaw();
-            if(++walkIndex>=walkFrames.size())playingWalk=false;
+            playbackDivider++;
+            if (playbackDivider % 2 == 0) { walkIndex++; if(walkIndex>=walkFrames.size())playingWalk=false; }
         }
         if (talkTicks>0 && !talkFrames.isEmpty()) {
-            talkIndex=Math.min(talkIndex+1,talkFrames.size()-1);
-            talkTicks--;
-            if(talkTicks==0)talkIndex=0;
+            if (talkIndex < talkFrames.size()-1) talkIndex++;
+            else { talkTicks=0; talkIndex=0; }
         }
         if (previewTicks>0) previewTicks--;
     }
-    public static synchronized boolean visible(){load();return configured&&(previewTicks>0||playingWalk);}
+    public static synchronized boolean visible(){load();return configured&&(previewTicks>0||playingWalk||PartyGamesGameState.active);}
     public static synchronized double x(){load();return x;}
     public static synchronized double y(){load();return y;}
     public static synchronized double z(){load();return z;}
