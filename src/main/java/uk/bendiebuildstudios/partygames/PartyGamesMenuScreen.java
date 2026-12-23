@@ -407,7 +407,8 @@ public final class PartyGamesMenuScreen extends Screen {
         };
         graphics.fill(10, activeY - 3, 14, activeY + 32, 0xFFFFD84D);
 
-        label(graphics, "BINGO CLUB  /  " + page.name().replace('_', ' '), x + 12, 18, 0xFFB8C8FF);
+        String pageLabel = page == Page.COMING_SOON ? "MINIGAMES" : page.name().replace('_', ' ');
+        label(graphics, "BINGO CLUB  /  " + pageLabel, x + 12, 18, 0xFFB8C8FF);
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 18, 0xFFFFE45C);
         switch (page) {
@@ -509,8 +510,9 @@ public final class PartyGamesMenuScreen extends Screen {
             case COMING_SOON -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "PARTY MINIGAMES", x + 24, 76, 0xFFFFE45C);
-                label(graphics, "Open the party lobby to launch Among Us, Hide and Seek, Hot Potato or Hunger Games.", x + 24, 96, 0xFFF1F3FF);
-                label(graphics, "All players must join the same six-character party. The host starts each round.", x + 24, 456, 0xFFFFE45C);
+                label(graphics, "Open the party lobby to launch Among Us, Hide and Seek, Hot Potato, Hunger Games or RPS.", x + 24, 96, 0xFFF1F3FF);
+                label(graphics, "ROCK PAPER SCISSORS  •  ONLINE CHALLENGES  •  BEST OF THREE", x + 24, cardY + 210, 0xFFFFE45C);
+                label(graphics, "Create or join a six-character party; the host starts each multiplayer round.", x + 24, 456, 0xFFFFE45C);
                 int cardW = (w - 56) / 3;
                 int cardY = 112;
                 panel(graphics, x + 16, cardY, cardW, 190, 0xFF5263A8);
