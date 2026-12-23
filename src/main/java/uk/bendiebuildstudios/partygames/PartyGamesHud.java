@@ -14,7 +14,7 @@ public final class PartyGamesHud implements HudElement {
         int width = graphics.guiWidth();
         int centre = width / 2;
         if (!PartyBingoPopout.enabled()) PartyGamesGameScreen.drawPartyHeads(graphics, width);
-        PartyBingoPopout.render(graphics);
+        if (!(client.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) PartyBingoPopout.render(graphics);
         int max = PartyGamesGameState.maximumCalls();
         int calls = PartyGamesGameState.called.size();
         int barWidth = 182;
