@@ -51,23 +51,26 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private int contentLeft() { return NAV_WIDTH + 28; }
+    private int navGap() { return Math.min(42, Math.max(26, (this.height - 80) / 8)); }
+    private int navStartY() { int gap = navGap(); return Math.max(12, (this.height - (8 * gap + 30)) / 2); }
     private int contentWidth() { return Math.max(220, this.width - contentLeft() - 28); }
 
     @Override
     protected void init() {
         int navX = 22;
-        int navY = Math.max(74, this.height / 2 - 118);
+        int navY = navStartY();
+        int navGap = navGap();
         int navW = NAV_WIDTH - 42;
 
         addNavButton("HOME", Page.HOME, navX, navY, navW);
-        addNavButton("PLAY BINGO", Page.MODES, navX, navY + 42, navW);
-        addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 84, navW);
-        addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 126, navW);
-        addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 168, navW);
-        addNavButton("JOIN WITH CODE", Page.CODE, navX, navY + 210, navW);
-        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 252, navW);
-        addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 294, navW);
-        addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 336, navW);
+        addNavButton("PLAY BINGO", Page.MODES, navX, navY + 1 * navGap, navW);
+        addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 2 * navGap, navW);
+        addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 3 * navGap, navW);
+        addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 4 * navGap, navW);
+        addNavButton("JOIN WITH CODE", Page.CODE, navX, navY + 5 * navGap, navW);
+        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 6 * navGap, navW);
+        addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 7 * navGap, navW);
+        addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 8 * navGap, navW);
 
         int x = contentLeft();
         int w = contentWidth();
@@ -408,13 +411,17 @@ public final class PartyGamesMenuScreen extends Screen {
         label(graphics,"YOUR NIGHT. YOUR NUMBERS.",20,this.height-42,0xFFB6C8F5);
 
         // Navigation rail highlight
+        int navStart = navStartY(), navStep = navGap();
         int activeY = switch (page) {
-            case MODES, PARTY, CODE -> Math.max(74, this.height / 2 - 118);
-            case SHOP -> Math.max(74, this.height / 2 - 118) + 42;
-            case INVENTORY -> Math.max(74, this.height / 2 - 118) + 84;
-            case COMING_SOON -> Math.max(74, this.height / 2 - 118) + 126;
-            case TUTORIAL -> Math.max(74, this.height / 2 - 118) + 168;
-            case REDEEM -> Math.max(74, this.height / 2 - 118) + 210;
+            case HOME -> navStart;
+            case MODES -> navStart + navStep;
+            case PARTY -> navStart + navStep * 2;
+            case SHOP -> navStart + navStep * 3;
+            case TUTORIAL -> navStart + navStep * 4;
+            case CODE -> navStart + navStep * 5;
+            case INVENTORY -> navStart + navStep * 6;
+            case COMING_SOON -> navStart + navStep * 7;
+            case REDEEM -> navStart + navStep * 8;
         };
         graphics.fill(10, activeY - 3, 14, activeY + 32, 0xFFFFD84D);
 
