@@ -14,7 +14,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     private final boolean remotePreview;
     private final boolean[][] pattern = new boolean[5][5];
     private int step;
-    private int stepTicksRemaining = 60;
+    private int stepTicksRemaining = step == finalStep() ? 120 : 60;
 
     public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
         this(mode, theme, false);
@@ -34,10 +34,7 @@ public final class PartyGamesTutorialScreen extends Screen {
         PartyGamesAudio.playAnnouncement("good-luck");
     }
 
-    private int finalStep() {
-        if (mode == PartyGamesGameState.Mode.BRITISH_90) return 3;
-        return 5;
-    }
+    private int finalStep() { return mode == PartyGamesGameState.Mode.BRITISH_90 ? 4 : 6; }
 
     @Override
     protected void init() {
@@ -51,12 +48,14 @@ public final class PartyGamesTutorialScreen extends Screen {
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
             else if (step == 2) PartyGamesAudio.playAnnouncement("two-lines");
-            else if (step == finalStep()) PartyGamesAudio.playAnnouncement("full-house");
+            else if (step == 3) PartyGamesAudio.playAnnouncement("full-house");
+            else if (step == finalStep()) PartyGamesAudio.playAnnouncement("eyes-down");
         } else {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
             else if (step == 2 || step == 3) PartyGamesAudio.playTutorialDing();
             else if (step == 4) PartyGamesAudio.playAnnouncement("then-a-pattern");
-            else if (step == finalStep()) PartyGamesAudio.playAnnouncement("full-house");
+            else if (step == 5) PartyGamesAudio.playAnnouncement("full-house");
+            else if (step == finalStep()) PartyGamesAudio.playAnnouncement("eyes-down");
         }
         clearWidgets();
         init();
@@ -93,7 +92,8 @@ public final class PartyGamesTutorialScreen extends Screen {
             return switch (step) {
                 case 1 -> "FIRST: ONE LINE";
                 case 2 -> "THEN: TWO LINES";
-                default -> "FINALLY: ONE FULL TICKET";
+                case 3 -> "FINALLY: ONE FULL TICKET";
+                default -> "EYES DOWN — GET READY";
             };
         }
         if(mode==PartyGamesGameState.Mode.ARCADE_4X4){
@@ -102,7 +102,8 @@ public final class PartyGamesTutorialScreen extends Screen {
                 case 2 -> "ALL 4 VERTICAL LINES";
                 case 3 -> "BOTH DIAGONALS";
                 case 4 -> "THEN: A RANDOM PATTERN";
-                default -> "FINALLY: A FULL HOUSE";
+                case 5 -> "FINALLY: A FULL HOUSE";
+            default -> "EYES DOWN — GET READY";
             };
         }
         return switch (step) {
@@ -129,7 +130,8 @@ public final class PartyGamesTutorialScreen extends Screen {
             return switch (step) {
                 case 1 -> "Mark every number in one horizontal row on any of your three tickets.";
                 case 2 -> "After the first line is won, the next target is two completed lines.";
-                default -> "The final British Bingo win is every number on one single ticket.";
+                case 3 -> "The final British Bingo win is every number on one single ticket.";
+                default -> "Eyes down. The game is about to begin.";
             };
         }
         if(mode==PartyGamesGameState.Mode.ARCADE_4X4){

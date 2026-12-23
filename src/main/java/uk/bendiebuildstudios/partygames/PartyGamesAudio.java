@@ -52,7 +52,7 @@ public final class PartyGamesAudio {
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, group + clip);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         currentCaption = PartyGamesCallouts.announcement(PartyGamesGameState.imageTheme, clip);
-        float playbackPitch = 1.55F;
+        float playbackPitch = "first-a-line".equals(clip) ? 1.35F : 1.22F;
         currentAnnouncement = SimpleSoundInstance.forUI(sound, volume, playbackPitch);
         Minecraft.getInstance().getSoundManager().play(currentAnnouncement);
     }
@@ -104,7 +104,7 @@ public final class PartyGamesAudio {
         };
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", sound);
         SoundEvent event = SoundEvent.createVariableRangeEvent(id);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume * 0.15F, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, 1.0F));
     }
 
     public static void playPetAngry() {
@@ -123,7 +123,7 @@ public final class PartyGamesAudio {
         };
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", sound);
         SoundEvent event = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume * 0.15F, 0.85F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, 0.85F));
     }
 
     public static void playBingo() {
@@ -140,7 +140,7 @@ public final class PartyGamesAudio {
     public static void playWolfReaction(String reaction, float pitch) {
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "entity.wolf." + reaction);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume * 0.15F, pitch));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, pitch));
     }
 
     public static void playCountdown(int number) {
@@ -153,7 +153,7 @@ public final class PartyGamesAudio {
     public static void playGo() {
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 1.15F));
     }
 
     public static void playDailyReward() {
@@ -185,11 +185,7 @@ public final class PartyGamesAudio {
             }
             case ARCADE_4X4 -> number <= 80 ? "bingo/arcade/" + number : null;
         };
-        if (path == null) {
-            if (mode == PartyGamesGameState.Mode.IMAGE_5X5)
-                currentCaption = PartyGamesCallouts.imageNumber(PartyGamesGameState.imageTheme, number);
-            return;
-        }
+        if (path == null) return;
 
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, path);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
@@ -197,7 +193,7 @@ public final class PartyGamesAudio {
         currentCaption = mode == PartyGamesGameState.Mode.IMAGE_5X5
             ? PartyGamesCallouts.imageNumber(PartyGamesGameState.imageTheme, number)
             : "Number " + number;
-        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.4F);
+        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.22F);
         Minecraft.getInstance().getSoundManager().play(currentNumberCall);
     }
 }
