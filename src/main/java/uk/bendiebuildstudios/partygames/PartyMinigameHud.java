@@ -13,18 +13,28 @@ public final class PartyMinigameHud implements HudElement {
         if (client.player == null) return;
         java.util.List<PartyGamesRelayClient.Player> relayMembers=PartyGamesRelayClient.players();
         if (!PartyMinigameState.active()) {
-            BingoHallManager.Point waypoint=BingoHallManager.activeWaypoint();
-            if(BingoHallManager.waypointTracking()&&waypoint!=null){
-                double dx=waypoint.x()+0.5-client.player.getX(),dz=waypoint.z()+0.5-client.player.getZ();
+            int centre=graphics.guiWidth()/2;
+            String[] arrows={"↑","↗","→","↘","↓","↙","←","↖"};
+            BingoHallManager.Point hallWaypoint=BingoHallManager.activeWaypoint();
+            if(BingoHallManager.waypointTracking()&&hallWaypoint!=null){
+                double dx=hallWaypoint.x()+0.5-client.player.getX(),dz=hallWaypoint.z()+0.5-client.player.getZ();
                 double bearing=Math.toDegrees(Math.atan2(-dx,dz)),relative=bearing-client.player.getYRot();
                 while(relative<=-180)relative+=360;while(relative>180)relative-=360;
-                String[] arrows={"↑","↗","→","↘","↓","↙","←","↖"};
                 int sector=Math.floorMod((int)Math.round(relative/45.0),8);
-                int distance=(int)Math.round(Math.sqrt(dx*dx+Math.pow(waypoint.y()+0.5-client.player.getY(),2)+dz*dz));
-                int centre=graphics.guiWidth()/2;
-                graphics.fill(centre-112,78,centre+112,106,0xDD07130D);
-                graphics.centeredText(client.font,Component.literal(arrows[sector]+"  BINGO WAYPOINT  •  "+distance+"m"),centre,84,0xFFFFFFFF);
+                int distance=(int)Math.round(Math.sqrt(dx*dx+Math.pow(hallWaypoint.y()+0.5-client.player.getY(),2)+dz*dz));
+                graphics.fill(centre-125,78,centre+125,106,0xDD07130D);
+                graphics.centeredText(client.font,Component.literal(arrows[sector]+"  BINGO HALL WAYPOINT  •  "+distance+"m"),centre,84,0xFFFFFFFF);
                 graphics.centeredText(client.font,Component.literal("Follow the arrow to this hall's saved destination"),centre,95,0xFFB8F3CE);
+            }
+            PartyMapEditor.Point mapWaypoint=PartyMapEditor.activeWaypoint();
+            if(PartyMapEditor.waypointTracking()&&mapWaypoint!=null){
+                double dx=mapWaypoint.x()+0.5-client.player.getX(),dz=mapWaypoint.z()+0.5-client.player.getZ();
+                double bearing=Math.toDegrees(Math.atan2(-dx,dz)),relative=bearing-client.player.getYRot();
+                while(relative<=-180)relative+=360;while(relative>180)relative-=360;
+                int sector=Math.floorMod((int)Math.round(relative/45.0),8);
+                int distance=(int)Math.round(Math.sqrt(dx*dx+Math.pow(mapWaypoint.y()+0.5-client.player.getY(),2)+dz*dz));
+                graphics.fill(centre-125,110,centre+125,126,0xDD07130D);
+                graphics.centeredText(client.font,Component.literal(arrows[sector]+"  MINIGAME MAP WAYPOINT  •  "+distance+"m"),centre,113,0xFFFFFFFF);
             }
             if (!PartyBingoPopout.enabled())
                 PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,relayMembers);
