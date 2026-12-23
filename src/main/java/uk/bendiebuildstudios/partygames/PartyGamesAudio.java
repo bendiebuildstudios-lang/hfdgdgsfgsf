@@ -31,7 +31,7 @@ public final class PartyGamesAudio {
         String group = switch (PartyGamesGameState.mode) {
             case BRITISH_90 -> "bingo/british/";
             case AMERICAN_75 -> "bingo/american/";
-            case IMAGE_5X5 -> "bingo/image/" + imageAudioTheme() + "/";
+            case IMAGE_5X5 -> imageAudioTheme() == null ? "bingo/british/" : "bingo/image/" + imageAudioTheme() + "/";
             case ARCADE_4X4 -> "bingo/american/";
         };
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, group + clip);
@@ -44,7 +44,7 @@ public final class PartyGamesAudio {
             case FOOD -> "bbq";
             case FORTNITE -> "fortnite";
             case DISNEY -> "disney";
-            case MARVEL -> "pokemon";
+            case MARVEL -> null;
         };
     }
 
