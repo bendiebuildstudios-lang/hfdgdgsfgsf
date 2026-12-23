@@ -151,9 +151,15 @@ public final class PartyGamesGameState {
             List<Integer> pool = new ArrayList<>();
             for (int n = ranges[col][0]; n <= ranges[col][1]; n++) pool.add(n);
             Collections.shuffle(pool, RANDOM);
+            int next = 0;
             for (int row = 0; row < 5; row++) {
-                if (row == 2 && col == 2) continue;
-                cards[0][row][col] = pool.get(row < 2 ? row : row - 1);
+                if (row == 2 && col == 2) {
+                    cards[0][row][col] = 0;
+                    continue;
+                }
+                // Consume a fresh shuffled value for every numbered square. This
+                // makes duplicate values impossible within an American card.
+                cards[0][row][col] = pool.get(next++);
             }
         }
     }
