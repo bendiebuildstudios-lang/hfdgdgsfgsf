@@ -12,14 +12,20 @@ public final class PartyGamesTutorialScreen extends Screen {
     private static final Random RANDOM = new Random();
     private final PartyGamesGameState.Mode mode;
     private final PartyGamesImageTheme.Theme theme;
+    private final boolean remotePreview;
     private final boolean[][] pattern = new boolean[5][5];
     private int step;
     private int stepTicksRemaining = 60;
 
     public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
+        this(mode, theme, false);
+    }
+
+    public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme, boolean remotePreview) {
         super(Component.literal("Bingo tutorial"));
         this.mode = mode;
         this.theme = theme;
+        this.remotePreview = remotePreview;
         PartyGamesGameState.mode = mode;
         if (theme != null) PartyGamesGameState.imageTheme = theme;
         for (int row = 0; row < 5; row++) {
@@ -41,6 +47,9 @@ public final class PartyGamesTutorialScreen extends Screen {
         int y = this.height - 48;
         if (step < finalStep()) {
             addRenderableWidget(Button.builder(Component.literal("NEXT"), button -> advance())
+                .bounds(x, y, buttonWidth, 30).build());
+        } else if (remotePreview) {
+            addRenderableWidget(Button.builder(Component.literal("WAITING FOR HOST"), button -> startGame())
                 .bounds(x, y, buttonWidth, 30).build());
         } else {
             addRenderableWidget(Button.builder(Component.literal("START GAME"), button -> startGame())
@@ -74,6 +83,10 @@ public final class PartyGamesTutorialScreen extends Screen {
     }
 
     private void startGame() {
+        if (remotePreview) {
+            if (PartyGamesGameState.active) Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
+            return;
+        }
         if (mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme != null)
             PartyGamesGameState.startImageBingo(theme);
         else
