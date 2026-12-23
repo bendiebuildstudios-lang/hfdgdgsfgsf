@@ -152,6 +152,13 @@ public final class PartyMinigameState {
         if(soloTest){JsonObject data=new JsonObject();data.addProperty("action","choose");data.addProperty("choice",choice);receiveAction(localPlayerId(),data);}
         else PartyGamesRelayClient.sendMinigameAction("choose",null,choice);
     }
+    public static synchronized boolean endHotPotato() {
+        if (!active || game != Game.HOT_POTATO) return false;
+        if (!soloTest && !PartyGamesRelayClient.isHost()) return false;
+        end("HOT POTATO GAME ENDED");
+        return true;
+    }
+
     public static synchronized void start(Game selected,List<PartyGamesRelayClient.Player> party) { startRound(selected,party,false); }
     public static synchronized void startSolo(Game selected) {
         Minecraft client=Minecraft.getInstance();if(client.player==null)return;
@@ -180,7 +187,7 @@ public final class PartyMinigameState {
             mapLightsSwitch=PartyMapEditor.activeLightsSwitch();
         }
         for (PartyGamesRelayClient.Player p : party) {
-            if (selected != Game.HOT_POTATO || p.id().equals(localPlayerId()))
+            if (selected != Game.HOT_POTATO || p.id().equals(localPlayerId()) || (solo && p.id().equals("practice-bot")))
                 PLAYERS.put(p.id(), new PlayerState(p.id(), p.name()));
         }
         // Include everyone on the Minecraft server tab list, even players who
