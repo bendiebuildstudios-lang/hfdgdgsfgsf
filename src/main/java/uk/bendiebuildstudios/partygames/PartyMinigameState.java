@@ -198,7 +198,7 @@ public final class PartyMinigameState {
                 new PartyGamesRelayClient.Player("practice-bot-3","Bot 3",false,""));
         } else {
             practice=List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid),
-                new PartyGamesRelayClient.Player("practice-bot-1","Bot 1",false,""));
+                new PartyGamesRelayClient.Player("practice-bot","Practice Bot",false,""));
         }
         startRound(selected,practice,true);
     }
@@ -437,7 +437,7 @@ public final class PartyMinigameState {
         } else if ("kill".equals(action) && "IMPOSTOR".equals(p.role) && !meetingActive && data.has("target")) {
             PlayerState target=PLAYERS.get(data.get("target").getAsString());
             if(target==null||!target.alive||!"CREWMATE".equals(target.role))return;
-            boolean inRange=soloTest&&target.id.equals("practice-bot");
+            boolean inRange=soloTest&&target.id.startsWith("practice-bot");
             Minecraft client=Minecraft.getInstance();
             if(!soloTest&&client.level!=null){
                 var actor=client.level.players().stream().filter(e->e.getName().getString().equals(p.name)).findFirst().orElse(null);
@@ -492,7 +492,7 @@ public final class PartyMinigameState {
             if (!player.choice.isEmpty()) return;
             player.choice = choice;
             if(soloTest&&player.id.equals(soloPlayerId)){
-                PlayerState bot=PLAYERS.get("practice-bot");
+                PlayerState bot=PLAYERS.values().stream().filter(p->p.id.startsWith("practice-bot")).findFirst().orElse(null);
                 if(bot!=null&&bot.alive&&bot.choice.isEmpty()){
                     String[] choices={"ROCK","PAPER","SCISSORS"};
                     bot.choice=choices[RANDOM.nextInt(choices.length)];
@@ -638,7 +638,7 @@ public final class PartyMinigameState {
         Set<String> online=new LinkedHashSet<>();
         for(var info:connection.getOnlinePlayers())online.add(info.getProfile().name().toLowerCase(java.util.Locale.ROOT));
         for(PlayerState p:new ArrayList<>(PLAYERS.values())){
-            if(p.id.equals("practice-bot")||p.id.equals(localPlayerId()))continue;
+            if(p.id.startsWith("practice-bot")||p.id.equals(localPlayerId()))continue;
             if(!online.contains(p.name.toLowerCase(java.util.Locale.ROOT))){
                 PLAYERS.remove(p.id);outOfBoundsTicks.remove(p.id);note(p.name+" left the server and was removed from the game.");
             }
@@ -665,7 +665,7 @@ public final class PartyMinigameState {
         Set<Long> playableColumns=new LinkedHashSet<>();
         for(PartyMapEditor.Point point:mapArea)playableColumns.add(((long)point.x()<<32)^(point.z()&0xffffffffL));
         for(PlayerState player:new ArrayList<>(PLAYERS.values())){
-            if(!player.alive||player.id.equals("practice-bot"))continue;
+            if(!player.alive||player.id.startsWith("practice-bot"))continue;
             var entity=client.level.players().stream().filter(e->e.getName().getString().equals(player.name)).findFirst().orElse(null);
             if(entity==null)continue;var pos=entity.blockPosition();
             long column=((long)pos.getX()<<32)^(pos.getZ()&0xffffffffL);
