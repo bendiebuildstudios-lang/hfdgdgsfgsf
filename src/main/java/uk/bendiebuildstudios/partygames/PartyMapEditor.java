@@ -36,6 +36,7 @@ public final class PartyMapEditor {
  private static final java.util.Map<String,Point> rooms=new java.util.LinkedHashMap<>();
  private static final List<String> taskRooms=new ArrayList<>();
  private static boolean recording,beacons;
+ private static int outlineTicks;
  private PartyMapEditor(){}
  private static Path directory(){return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/maps");}
  private static String safeName(String name){return name==null?"map":name.trim().replaceAll("[^A-Za-z0-9_-]","_");}
@@ -91,6 +92,7 @@ public final class PartyMapEditor {
    if(!point.equals(lastPoint)){lastPoint=point;if(mode==Mode.PAINT){if(area.size()<12000)area.add(point);}else area.remove(point);}
   }
   if(beacons){
+   if(++outlineTicks>=10){outlineTicks=0;drawVerticalBoundary(client);}
    List<Point> floor=new ArrayList<>(area);
    for(int i=0;i<Math.min(4,floor.size());i++){
     Point p=floor.get(client.level.getRandom().nextInt(floor.size()));
@@ -158,6 +160,21 @@ public final class PartyMapEditor {
   beacons=!beacons;
   source.sendFeedback(Component.literal(beacons?"§aLayout holograms enabled. Green = playable floor; white = task blocks.":"§eLayout holograms hidden."));
   return 1;
+ }
+ private static void drawVerticalBoundary(Minecraft client){
+  if(client.level==null||area.isEmpty())return;
+  int minY=client.level.getMinBuildHeight(),maxY=client.level.getMaxBuildHeight();
+  List<Point> edge=new ArrayList<>();
+  for(Point p:area){
+   if(!area.contains(new Point(p.x()+1,p.y(),p.z()))||!area.contains(new Point(p.x()-1,p.y(),p.z()))
+      ||!area.contains(new Point(p.x(),p.y(),p.z()+1))||!area.contains(new Point(p.x(),p.y(),p.z()-1)))edge.add(p);
+  }
+  int stride=Math.max(1,(edge.size()+47)/48);
+  for(int i=0;i<edge.size();i+=stride){
+   Point p=edge.get(i);
+   for(int y=minY;y<maxY;y+=8)
+    client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,y+0.5,p.z()+0.5,0,0,0);
+  }
  }
  public static int fill(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   source.sendFeedback(Component.literal("§cBlock filling is disabled: this editor is visual-only and does not modify the server world."));
