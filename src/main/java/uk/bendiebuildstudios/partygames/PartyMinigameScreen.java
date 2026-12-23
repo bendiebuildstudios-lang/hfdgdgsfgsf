@@ -1,0 +1,121 @@
+package uk.bendiebuildstudios.partygames;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+/** Simple, fully interactive lobby and in-round screen for the party minigames. */
+public final class PartyMinigameScreen extends Screen {
+    public PartyMinigameScreen() { super(Component.literal("Party Minigames")); }
+
+    @Override protected void init() {
+        int cx = width / 2;
+        int y = Math.max(100, height / 2 - 50);
+        if (!PartyMinigameState.active()) {
+            if (PartyGamesRelayClient.isHost()) {
+                add("AMONG US", cx - 210, y, () -> start(PartyMinigameState.Game.AMONG_US));
+                add("HIDE AND SEEK", cx - 105, y, () -> start(PartyMinigameState.Game.HIDE_AND_SEEK));
+                add("HOT POTATO", cx, y, () -> start(PartyMinigameState.Game.HOT_POTATO));
+                add("HUNGER GAMES", cx + 105, y, () -> start(PartyMinigameState.Game.HUNGER_GAMES));
+            }
+        } else {
+            PartyMinigameState.Game game = PartyMinigameState.game();
+            int row = 0;
+            switch (game) {
+                case AMONG_US -> {
+                    add("COMPLETE TASK", cx - 90, y, () -> action("task", null));
+                    add("CALL MEETING", cx + 5, y, () -> action("report", null));
+                }
+                case HIDE_AND_SEEK -> {
+                    add("HIDE / UNHIDE", cx - 90, y, () -> action("hide", null));
+                    if (isRole("SEEKER")) add("TAG PLAYER", cx + 5, y, () -> targetAction("tag"));
+                }
+                case HOT_POTATO -> {
+                    if (PartyGamesRelayClient.playerId().equals(PartyMinigameState.potatoHolder()))
+                        add("PASS POTATO", cx - 90, y, () -> targetAction("pass"));
+                }
+                case HUNGER_GAMES -> {
+                    add("SEARCH FOR LOOT", cx - 150, y, () -> action("loot", null));
+                    add("USE GOLDEN APPLE", cx - 25, y, () -> action("heal", null));
+                    add("ATTACK PLAYER", cx + 100, y, () -> targetAction("attack"));
+                }
+            }
+            for (PartyMinigameState.PlayerState p : PartyMinigameState.players()) {
+                if (!p.alive || p.id.equals(PartyGamesRelayClient.playerId())) continue;
+                if (game == PartyMinigameState.Game.AMONG_US && isRole("IMPOSTOR") && "CREWMATE".equals(p.role))
+                    add("ELIMINATE " + p.name, cx - 90, y + 38 + row * 24, () -> action("vote", p.id));
+                else if (game == PartyMinigameState.Game.HIDE_AND_SEEK && isRole("SEEKER") && "HIDER".equals(p.role))
+                    add("TAG " + p.name, cx - 90, y + 38 + row * 24, () -> action("tag", p.id));
+                else if (game == PartyMinigameState.Game.HOT_POTATO && PartyGamesRelayClient.playerId().equals(PartyMinigameState.potatoHolder()))
+                    add("PASS TO " + p.name, cx - 90, y + 38 + row * 24, () -> action("pass", p.id));
+                else if (game == PartyMinigameState.Game.HUNGER_GAMES)
+                    add("ATTACK " + p.name, cx - 90, y + 38 + row * 24, () -> action("attack", p.id));
+                else continue;
+                row++;
+            }
+        }
+        add("CLOSE", width - 82, 12, () -> Minecraft.getInstance().gui.setScreen(null));
+    }
+
+    private void add(String label, int x, int y, Runnable action) {
+        addRenderableWidget(Button.builder(Component.literal(label), b -> action.run())
+            .bounds(x, y, 100, 22).build());
+    }
+    private void start(PartyMinigameState.Game game) {
+        PartyMinigameState.start(game, PartyGamesRelayClient.players());
+        Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
+    }
+    private void action(String action, String target) {
+        PartyGamesRelayClient.sendMinigameAction(action, target);
+        Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
+    }
+    private void targetAction(String action) {
+        // Individual target buttons are laid out below the main action row.
+    }
+    private boolean isRole(String role) {
+        PartyMinigameState.PlayerState p = PartyMinigameState.player(PartyGamesRelayClient.playerId());
+        return p != null && role.equals(p.role);
+    }
+
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        graphics.fill(0, 0, width, height, 0xF0101728);
+        int cx = width / 2;
+        graphics.centeredText(font, Component.literal("MINECRAFT PARTY GAMES"), cx, 24, 0xFFFFD84D);
+        if (!PartyMinigameState.active()) {
+            graphics.centeredText(font, Component.literal("HOST: CHOOSE A MINIGAME • PARTY MEMBERS: WAITING"), cx, 58, 0xFFFFFFFF);
+            graphics.centeredText(font, Component.literal(PartyGamesRelayClient.status()), cx, 78, 0xFFB8C8FF);
+        } else {
+            graphics.centeredText(font, Component.literal(PartyMinigameState.game().name().replace('_',' ')), cx, 54, 0xFFFFD84D);
+            graphics.centeredText(font, Component.literal(PartyMinigameState.status()), cx, 72, 0xFFFFFFFF);
+            graphics.centeredText(font, Component.literal("TIME LEFT: " + (PartyMinigameState.timer() / 20) + "s"), cx, 90, 0xFFB8C8FF);
+            PartyMinigameState.PlayerState me = PartyMinigameState.player(PartyGamesRelayClient.playerId());
+            if (me != null) {
+                String privateInfo = "YOUR ROLE: " + me.role + " • TASKS: " + me.tasksDone + " • HEALTH: " + me.health + " • ITEM: " + me.item;
+                graphics.centeredText(font, Component.literal(privateInfo), cx, 112, 0xFFFFE45C);
+            }
+            int y = 150;
+            for (PartyMinigameState.PlayerState p : PartyMinigameState.players()) {
+                String line = (p.alive ? "● " : "✕ ") + p.name + "  " + (p.alive ? "ALIVE" : "OUT")
+                    + "  HP " + p.health + "  TASKS " + p.tasksDone + "  " + p.item;
+                graphics.centeredText(font, Component.literal(line), cx, y, p.alive ? 0xFFFFFFFF : 0xFF888888);
+                y += 16;
+            }
+            if (PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO) {
+                String holder = PartyGamesRelayClient.playerName(PartyMinigameState.potatoHolder());
+                graphics.centeredText(font, Component.literal("POTATO: " + holder + " • " + PartyMinigameState.potatoSeconds() + "s"), cx, height - 74, 0xFFFF6666);
+            }
+            if (!PartyMinigameState.winner().isEmpty())
+                graphics.centeredText(font, Component.literal(PartyMinigameState.winner()), cx, height - 48, 0xFFFFD84D);
+            int logY = height - 105;
+            for (String entry : PartyMinigameState.log()) {
+                graphics.centeredText(font, Component.literal(entry), cx, logY, 0xFFB8C8FF);
+                logY += 12;
+            }
+        }
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    }
+
+    @Override public boolean isPauseScreen() { return false; }
+}
