@@ -236,7 +236,7 @@ public final class PartyMinigameState {
                 }
             }
         }
-        if((game==Game.AMONG_US||game==Game.HIDE_AND_SEEK)&&!mapArea.isEmpty()&&++sharedBoundaryTicks>=8){sharedBoundaryTicks=0;drawSharedBoundary(client);}
+        if((game==Game.AMONG_US||game==Game.HIDE_AND_SEEK)&&!mapArea.isEmpty()&&++sharedBoundaryTicks>=8){sharedBoundaryTicks=0;drawSharedBoundary(Minecraft.getInstance());}
         if(game==Game.AMONG_US)drawTaskTrail();
         if (!PartyGamesRelayClient.isHost()&&!soloTest) return;
         enforceMapBoundary();
@@ -487,16 +487,17 @@ public final class PartyMinigameState {
 
     private static void drawSharedBoundary(Minecraft client) {
         if(client.level==null||mapArea.isEmpty())return;
-        List<PartyMapEditor.Point> edge=new ArrayList<>();
+        Set<Long> columns=new LinkedHashSet<>();
+        for(PartyMapEditor.Point q:mapArea)columns.add((((long)q.x())<<32)^(q.z()&0xffffffffL));
+        int minY=client.level.getMinY(),maxY=client.level.getMaxY();
         for(PartyMapEditor.Point q:mapArea){
-            if(!mapArea.contains(new PartyMapEditor.Point(q.x()+1,q.y(),q.z()))
-                ||!mapArea.contains(new PartyMapEditor.Point(q.x()-1,q.y(),q.z()))
-                ||!mapArea.contains(new PartyMapEditor.Point(q.x(),q.y(),q.z()+1))
-                ||!mapArea.contains(new PartyMapEditor.Point(q.x(),q.y(),q.z()-1)))edge.add(q);
+            long east=(((long)(q.x()+1))<<32)^(q.z()&0xffffffffL);
+            long west=(((long)(q.x()-1))<<32)^(q.z()&0xffffffffL);
+            long south=(((long)q.x())<<32)^((q.z()+1)&0xffffffffL);
+            long north=(((long)q.x())<<32)^((q.z()-1)&0xffffffffL);
+            if(columns.contains(east)&&columns.contains(west)&&columns.contains(south)&&columns.contains(north))continue;
+            for(int y=minY;y<maxY;y+=2)client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,q.x()+0.5,y+0.5,q.z()+0.5,0,0,0);
         }
-        int stride=Math.max(1,(edge.size()+63)/64),minY=client.level.getMinY(),maxY=client.level.getMaxY();
-        for(int i=0;i<edge.size();i+=stride){PartyMapEditor.Point q=edge.get(i);
-            for(int y=minY;y<maxY;y+=2)client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,q.x()+0.5,y+0.5,q.z()+0.5,0,0,0);}
     }
 
     private static void removeDisconnectedPlayers() {
