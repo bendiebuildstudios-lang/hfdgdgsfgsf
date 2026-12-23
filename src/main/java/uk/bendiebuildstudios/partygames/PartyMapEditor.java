@@ -51,6 +51,15 @@ public final class PartyMapEditor {
  public static String taskRoom(int index){return index>=0&&index<taskRooms.size()?taskRooms.get(index):"";}
  public static String activeMapName(){return activeMap;}
  public static String activeWarpCommand(){return warpCommand;}
+ public static List<String> savedMapNames(){
+  List<String> names=new ArrayList<>();
+  try{
+   Path dir=directory();if(!Files.isDirectory(dir))return names;
+   try(var files=Files.list(dir)){files.filter(p->p.getFileName().toString().endsWith(".json"))
+    .forEach(p->names.add(p.getFileName().toString().replaceFirst("\\.json$","")));}
+  }catch(IOException ignored){}
+  return names;
+ }
  public static boolean beacons(){return beacons;}
 
  public static int create(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){

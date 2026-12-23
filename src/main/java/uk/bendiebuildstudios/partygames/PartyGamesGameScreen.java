@@ -220,9 +220,9 @@ public final class PartyGamesGameScreen extends Screen {
                 
             }
         } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
-            int cellW = Math.max(24,Math.min(IMAGE_CELL_WIDTH,(this.width-150)/5));
-            int cellH = Math.max(22,Math.min(IMAGE_CELL_HEIGHT,(this.height-150)/5));
-            int startX = centre - (5 * cellW) / 2;
+            int cellW = Math.max(20,Math.min(IMAGE_CELL_WIDTH,(this.width-150)/5));
+            int cellH = Math.max(14,Math.min(IMAGE_CELL_HEIGHT,(this.height-100)/5));
+            int startX = Math.max(128,centre-(5*cellW)/2);
             int startY = Math.max(88, (this.height - 105 - 5 * cellH) / 2);
             graphics.fill(startX, startY, startX + 5 * cellW, startY + 5 * cellH, CosmeticProfile.cardColour());
             graphics.fill(startX - 3, startY - 3, startX + 5 * cellW, startY, 0xFFE2E8FF);
