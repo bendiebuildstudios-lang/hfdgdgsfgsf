@@ -37,6 +37,7 @@ public final class PartyGamesGameState {
     public static int roundStage = 0;
     public static int transitionTicks = 0;
     public static boolean roundClaimed = false;
+    public static int hostEndedTicks = 0;
     private static int relaySyncTicks = 0;
     private static String gameId = UUID.randomUUID().toString();
     public static boolean[][] winningPattern = new boolean[5][5];
@@ -63,6 +64,7 @@ public final class PartyGamesGameState {
         roundStage = 0;
         transitionTicks = 0;
         roundClaimed = false;
+        hostEndedTicks = 0;
         winningPattern = new boolean[5][5];
         for (int row = 0; row < 5; row++) for (int col = 0; col < 5; col++)
             winningPattern[row][col] = RANDOM.nextFloat() < 0.42F;
@@ -83,7 +85,22 @@ public final class PartyGamesGameState {
         } else {
             generateArcadeCard();
         }
+        validateNoDuplicateCardNumbers();
         PartyGamesRelayClient.publishState();
+    }
+
+    /** Every numbered square across all tickets/cards must be unique. */
+    private static void validateNoDuplicateCardNumbers() {
+        Set<Integer> seen = new HashSet<>();
+        for (int ticket = 0; ticket < ticketCount(); ticket++) {
+            for (int row = 0; row < rows(); row++) {
+                for (int col = 0; col < columns(); col++) {
+                    int number = cards[ticket][row][col];
+                    if (number > 0 && !seen.add(number))
+                        throw new IllegalStateException("Duplicate Bingo card number generated: " + number);
+                }
+            }
+        }
     }
 
     private static void generateBritishCard(int ticket, Set<Integer> usedNumbers) {
@@ -172,7 +189,10 @@ public final class PartyGamesGameState {
     public static void markCell(int ticket, int row, int col) {
         if (!active || won || ticket < 0 || ticket >= ticketCount()) return;
         if (row < 0 || row >= rows() || col < 0 || col >= columns()) return;
-        if ((mode == Mode.AMERICAN_75 || mode == Mode.IMAGE_5X5) && row == 2 && col == 2) return;
+        if ((mode == Mode.AMERICAN_75 || mode == Mode.IMAGE_5X5) && row == 2 && col == 2) {
+            markedCards[ticket][row][col] = true;
+            return;
+        }
         int number = cards[ticket][row][col];
         // Players may mark a number as soon as it is called, including while it
         // remains in the recent-call strip. Marks are permanent for this card.
@@ -302,6 +322,23 @@ public final class PartyGamesGameState {
         PartyGamesRelayClient.publishState();
     }
 
+    public static void endByHost() {
+        if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) return;
+        PartyGamesRelayClient.sendHostEndedGame();
+        applyHostEndedGame();
+    }
+
+    public static void applyHostEndedGame() {
+        if (hostEndedTicks > 0) return;
+        PartyGamesAudio.stopNumberCall();
+        active = false;
+        won = false;
+        roundClaimed = false;
+        transitionTicks = 0;
+        hostEndedTicks = 100;
+        PartyGamesAudio.playHostEnded();
+    }
+
     public static void acceptRemoteBingoClaim(int claimedStage) {
         if (!active || won || claimedStage != roundStage) return;
         PartyGamesAudio.stopNumberCall();
@@ -419,6 +456,12 @@ public final class PartyGamesGameState {
     }
 
     public static void tick() {
+        if (hostEndedTicks > 0) {
+            hostEndedTicks--;
+            if (hostEndedTicks == 0 && Minecraft.getInstance().gui.screen() instanceof PartyGamesGameScreen)
+                Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());
+            return;
+        }
         if (winTicks > 0) winTicks--;
         if (petActionTicks > 0) petActionTicks--;
         if (special23Ticks > 0) special23Ticks--;

@@ -91,6 +91,12 @@ public final class PartyGamesAudio {
         playAnnouncement("we-have-a-bingo");
     }
 
+    public static void playHostEnded() {
+        Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "block.bell.use");
+        SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 0.8F));
+    }
+
     public static void playWolfReaction(String reaction, float pitch) {
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "entity.wolf." + reaction);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);

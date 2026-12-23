@@ -95,7 +95,9 @@ public final class PartyGamesRelayClient {
                 Minecraft.getInstance().execute(() -> PartyGamesGameState.applyRelaySnapshot(state));
             } else if (type.equals("event") && message.has("event")) {
                 String event = message.get("event").getAsString();
-                if (event.equals("bingo_claim")) {
+                if (event.equals("host_ended_game")) {
+                    if (!isHost()) Minecraft.getInstance().execute(PartyGamesGameState::applyHostEndedGame);
+                } else if (event.equals("bingo_claim")) {
                     Minecraft.getInstance().execute(() -> {
                         int claimedStage = message.has("data") && message.get("data").isJsonObject()
                             && message.getAsJsonObject("data").has("stage")
@@ -154,6 +156,15 @@ public final class PartyGamesRelayClient {
         data.addProperty("mode", mode.name());
         data.addProperty("imageTheme", (theme == null ? PartyGamesGameState.imageTheme : theme).name());
         message.add("data", data);
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void sendHostEndedGame() {
+        WebSocket ws = socket;
+        if (ws == null || !host || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "host_ended_game");
         ws.sendText(message.toString(), true);
     }
 

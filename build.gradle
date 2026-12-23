@@ -88,8 +88,24 @@ tasks.register("prepareBingoImages") {
     }
 }
 
-tasks.named("processResources").configure {
+tasks.register("verifyBingoImages") {
     dependsOn("prepareBingoImages")
+    doLast {
+        def outputRoot = bingoGeneratedResources.get().asFile
+        def textureRoot = new File(outputRoot, "assets/partygames/textures/bingo")
+        def textures = fileTree(textureRoot).matching { include "**/*.png" }.files
+        if (textures.size() != 156)
+            throw new GradleException("Expected 156 packaged Bingo textures, found " + textures.size())
+        textures.each { texture ->
+            if (javax.imageio.ImageIO.read(texture) == null)
+                throw new GradleException("Invalid packaged Bingo texture: " + texture)
+        }
+        println("Verified " + textures.size() + " Bingo textures for the mod JAR.")
+    }
+}
+
+tasks.named("processResources").configure {
+    dependsOn("verifyBingoImages")
 }
 
 

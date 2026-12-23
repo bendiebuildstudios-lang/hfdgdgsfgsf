@@ -38,9 +38,8 @@ public final class PartyGamesGameScreen extends Screen {
             Minecraft.getInstance().gui.setScreen(null)
         ).bounds(this.width - 34, 8, 24, 22).build());
         this.addRenderableWidget(Button.builder(Component.literal("HOST END GAME"), b -> {
-            PartyGamesGameState.active = false;
-            PartyGamesGameState.won = false;
-            Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());
+            if (!PartyGamesRelayClient.isConnected() || PartyGamesRelayClient.isHost())
+                PartyGamesGameState.endByHost();
         }).bounds(12, this.height - 30, 118, 20).build());
     }
 
@@ -221,7 +220,7 @@ public final class PartyGamesGameScreen extends Screen {
                     && !PartyGamesGameState.recentCalls().contains(number);
                 int bg = free && marked ? CosmeticProfile.markColour() : free ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called ? 0xFFFFD52F : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFFB58C35 : CosmeticProfile.cardColour();
                 graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
-                String label = free ? "" : Integer.toString(number);
+                String label = free ? "FREE" : Integer.toString(number);
                 graphics.centeredText(this.font, Component.literal(label), x + (cellW - 2) / 2, y + 10, 0xFFFFFFFF);
                 
             }
@@ -250,6 +249,12 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.pose().scale(2.0F, 2.0F);
         graphics.centeredText(this.font, Component.literal("BINGO"), Math.round((this.width - 96) / 2.0F), Math.round((this.height - 42) / 2.0F), 0xFFFFFFFF);
         graphics.pose().popMatrix();
+
+        if (PartyGamesGameState.hostEndedTicks > 0) {
+            graphics.fill(centre - 190, this.height / 2 - 42, centre + 190, this.height / 2 + 42, 0xEE101010);
+            graphics.centeredText(this.font, Component.literal("HOST ENDED THE GAME"), centre,
+                this.height / 2 - 5, 0xFFFFD45A);
+        }
 
         if (PartyGamesGameState.won) {
             graphics.fill(centre - 130, this.height / 2 - 42, centre + 130, this.height / 2 + 42, 0xDD101010);
