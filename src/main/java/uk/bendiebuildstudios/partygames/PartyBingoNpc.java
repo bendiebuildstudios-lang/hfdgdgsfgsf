@@ -19,7 +19,7 @@ public final class PartyBingoNpc {
     private static boolean loaded, configured, recordingWalk, recordingTalk, playingWalk;
     private static double x, y, z;
     private static float yaw;
-    private static String name = "Bingo Caller", skinUrl = "";
+    private static String name = "Bingo Caller", skinUrl = "", gameMode = "british", imageTheme = "food";
     private static int number = 1, previewTicks, walkIndex, talkIndex, talkTicks, captureDivider, playbackDivider;
     private static final List<WalkFrame> walkFrames = new ArrayList<>();
     private static final List<TalkFrame> talkFrames = new ArrayList<>();
@@ -39,6 +39,8 @@ public final class PartyBingoNpc {
             yaw = data.has("yaw") ? data.get("yaw").getAsFloat() : 0;
             name = data.has("name") ? data.get("name").getAsString() : "Bingo Caller";
             skinUrl = data.has("skinUrl") ? data.get("skinUrl").getAsString() : "";
+            gameMode = data.has("gameMode") ? data.get("gameMode").getAsString() : "british";
+            imageTheme = data.has("imageTheme") ? data.get("imageTheme").getAsString() : "food";
             number = data.has("number") ? Math.max(1, Math.min(90, data.get("number").getAsInt())) : 1;
             walkFrames.clear();
             if (data.has("walkFrames") && data.get("walkFrames").isJsonArray())
@@ -60,6 +62,7 @@ public final class PartyBingoNpc {
         JsonObject data = new JsonObject();
         data.addProperty("configured", configured); data.addProperty("x", x); data.addProperty("y", y); data.addProperty("z", z);
         data.addProperty("yaw", yaw); data.addProperty("name", name); data.addProperty("skinUrl", skinUrl); data.addProperty("number", number);
+        data.addProperty("gameMode", gameMode); data.addProperty("imageTheme", imageTheme);
         JsonArray walk = new JsonArray();
         for (WalkFrame f : walkFrames) { JsonArray a = new JsonArray(); a.add(f.x()); a.add(f.y()); a.add(f.z()); a.add(f.yaw()); walk.add(a); }
         data.add("walkFrames", walk);
@@ -78,6 +81,25 @@ public final class PartyBingoNpc {
         load(); if(value==null||value.isBlank()||value.length()>32){source.sendFeedback(Component.literal("§cNPC name must be 1–32 characters."));return 0;}
         name=value.trim(); return saveFeedback(source,"Bingo caller named "+name+".");
     }
+    public static synchronized int setNameAndMode(String value, String mode, String theme, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        load();
+        if (value == null || value.isBlank() || value.length() > 32) { source.sendFeedback(Component.literal("§cNPC name must be 1–32 characters.")); return 0; }
+        String selected = mode == null ? "" : mode.toLowerCase(java.util.Locale.ROOT);
+        if (!List.of("british","american","arcade","image").contains(selected)) { source.sendFeedback(Component.literal("§cChoose british, american, arcade or image.")); return 0; }
+        name = value.trim(); gameMode = selected;
+        if (theme != null && !theme.isBlank()) imageTheme = theme.trim().toLowerCase(java.util.Locale.ROOT);
+        return saveFeedback(source, "Caller " + name + " configured for " + gameMode + (gameMode.equals("image") ? " / " + imageTheme : "") + ".");
+    }
+    public static synchronized int setSkinProfile(String url, String mode, String theme, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        load();
+        String selected = mode == null ? "" : mode.toLowerCase(java.util.Locale.ROOT);
+        if (!List.of("british","american","arcade","image").contains(selected)) { source.sendFeedback(Component.literal("§cChoose british, american, arcade or image.")); return 0; }
+        if (theme != null && !theme.isBlank()) imageTheme = theme.trim().toLowerCase(java.util.Locale.ROOT);
+        gameMode = selected;
+        return setSkinUrl(url, source);
+    }
+    public static synchronized String gameMode() { load(); return gameMode; }
+    public static synchronized String imageTheme() { load(); return imageTheme; }
     public static synchronized int setSkinUrl(String value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load(); String url=value==null?"":value.trim();
         if(!(url.startsWith("https://")||url.startsWith("http://"))||url.length()>2048){source.sendFeedback(Component.literal("§cUse a direct HTTP(S) skin-image URL."));return 0;}
@@ -147,7 +169,7 @@ public final class PartyBingoNpc {
             WalkFrame f=walkFrames.get(Math.min(walkIndex,walkFrames.size()-1));
             x=f.x();y=f.y();z=f.z();yaw=f.yaw();
             playbackDivider++;
-            if (playbackDivider % 2 == 0) { walkIndex++; if(walkIndex>=walkFrames.size())playingWalk=false; }
+            if (playbackDivider % 4 == 0) { walkIndex++; if(walkIndex>=walkFrames.size())playingWalk=false; }
         }
         if (talkTicks>0 && !talkFrames.isEmpty()) {
             talkTicks--;
