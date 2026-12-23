@@ -101,6 +101,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
+            dispatcher.register(ClientCommands.literal("plunder").executes(context -> { PartyPlunderHud.show(); context.getSource().sendFeedback(Component.literal("§6You found the pirate token!")); return 1; }));
             dispatcher.register(ClientCommands.literal("bingo").executes(context -> {
                 var client = net.minecraft.client.Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));
@@ -288,6 +289,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyMinigameState.tick();
             PartyMapEditor.tick();
             PartyBingoNpc.tick();
+            PartyPlunderHud.tick();
         });
     }
 }
