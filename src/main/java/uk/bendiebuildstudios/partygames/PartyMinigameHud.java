@@ -13,13 +13,22 @@ public final class PartyMinigameHud implements HudElement {
             return;
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
-        PartyMinigameState.PlayerState me = PartyMinigameState.player(PartyGamesRelayClient.playerId());
+        String localId=PartyMinigameState.localPlayerId();
+        PartyMinigameState.PlayerState me = PartyMinigameState.player(localId);
+        if(me!=null&&me.blindTicks>0){
+            graphics.fill(0,0,graphics.guiWidth(),graphics.guiHeight(),0xDD000000);
+            graphics.centeredText(client.font,Component.literal("BLINDED"),graphics.guiWidth()/2,graphics.guiHeight()/2,0xFFFFFFFF);
+        }
+        if(PartyMinigameState.meetingFlashTicks()>0){
+            graphics.fill(graphics.guiWidth()/2-110,graphics.guiHeight()/2-24,graphics.guiWidth()/2+110,graphics.guiHeight()/2+18,0xEE9F1515);
+            graphics.centeredText(client.font,Component.literal("MEETING CALLED"),graphics.guiWidth()/2,graphics.guiHeight()/2-10,0xFFFFFFFF);
+        }
         if (me == null || !"CREWMATE".equals(me.role)) return;
         int nearest = -1;
         double nearestDistance = Double.MAX_VALUE;
         PartyMapEditor.Point target = null;
         for (int i = 0; i < PartyMinigameState.mapTasks().size(); i++) {
-            if (PartyMinigameState.taskCompleted(PartyGamesRelayClient.playerId(), i)) continue;
+            if (PartyMinigameState.taskCompleted(localId, i)) continue;
             PartyMapEditor.Point point = PartyMinigameState.mapTasks().get(i);
             double dx = point.x() + 0.5 - client.player.getX();
             double dy = point.y() - client.player.getY();

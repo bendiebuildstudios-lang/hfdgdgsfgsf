@@ -105,6 +105,10 @@ public final class PartyMinigameState {
         if(soloTest){JsonObject data=new JsonObject();data.addProperty("action",action);if(target!=null)data.addProperty("target",target);receiveAction(localPlayerId(),data);}
         else PartyGamesRelayClient.sendMinigameAction(action,target);
     }
+    public static synchronized void requestChoice(String choice) {
+        if(soloTest){JsonObject data=new JsonObject();data.addProperty("action","choose");data.addProperty("choice",choice);receiveAction(localPlayerId(),data);}
+        else PartyGamesRelayClient.sendMinigameAction("choose",null,choice);
+    }
     public static synchronized void start(Game selected,List<PartyGamesRelayClient.Player> party) { startRound(selected,party,false); }
     public static synchronized void startSolo(Game selected) {
         Minecraft client=Minecraft.getInstance();if(client.player==null)return;
