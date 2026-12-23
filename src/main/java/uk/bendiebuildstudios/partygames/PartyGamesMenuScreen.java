@@ -276,10 +276,6 @@ public final class PartyGamesMenuScreen extends Screen {
                             PENDING_SKINS.remove(id);
                         });
                 }
-                var localPlayer = Minecraft.getInstance().player;
-            if (localPlayer != null && localPlayer.getUUID().equals(uuid))
-                PlayerFaceExtractor.extractRenderState(graphics, localPlayer.getSkin(), x, y, 24);
-            else
                 PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(uuid), x, y, 24);
             } else {
                 PlayerFaceExtractor.extractRenderState(graphics, skin, x, y, 24);
