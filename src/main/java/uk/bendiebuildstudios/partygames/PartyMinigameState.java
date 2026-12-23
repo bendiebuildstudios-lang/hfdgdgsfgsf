@@ -59,7 +59,7 @@ public final class PartyMinigameState {
     public static synchronized List<String> log() { return List.copyOf(log); }
 
     public static synchronized void start(Game selected, List<PartyGamesRelayClient.Player> party) {
-        if (party == null || party.size() < 2) { status = "At least two party members are required."; return; }
+        if (party == null) party = List.of();
         game = selected; active = true; round++; timer = 20 * 180; winner = "";
         meetingActive = false; votes.clear();
         potatoHolder = ""; potatoTicks = 0; log.clear(); PLAYERS.clear();
@@ -74,6 +74,11 @@ public final class PartyMinigameState {
                 if (!alreadyInParty) PLAYERS.putIfAbsent(externalId,
                     new PlayerState(externalId, info.getProfile().getName()));
             }
+        }
+        if (PLAYERS.size() < 2) {
+            active = false;
+            status = "At least two online server players are required.";
+            return;
         }
         switch (selected) {
             case AMONG_US -> {
