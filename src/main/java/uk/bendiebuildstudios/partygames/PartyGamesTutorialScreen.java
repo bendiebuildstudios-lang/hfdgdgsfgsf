@@ -161,17 +161,17 @@ public final class PartyGamesTutorialScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, width, height, 0xFF080D18);
+        graphics.fill(0, 0, width, height, 0xFF171B3B);
         int centre = width / 2;
         int panelWidth = Math.min(650, width - 36);
         int left = centre - panelWidth / 2;
         int top = 30;
-        graphics.fill(left, top, left + panelWidth, height - 28, 0xFF17243A);
-        graphics.fill(left, top, left + panelWidth, top + 3, 0xFFFFC94A);
+        graphics.fill(left, top, left + panelWidth, height - 28, 0xFF343B78);
+        graphics.fill(left, top, left + panelWidth, top + 3, 0xFFFFD84D);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
-        graphics.centeredText(font, Component.literal("HOW TO PLAY"), centre, top + 18, 0xFFFFD45A);
+        graphics.centeredText(font, Component.literal("HOW TO PLAY"), centre, top + 18, 0xFFFFE45C);
         graphics.centeredText(font, Component.literal(titleForStep()), centre, top + 43, 0xFFFFFFFF);
-        graphics.centeredText(font, Component.literal(explanation()), centre, top + 63, 0xFFB9C7D8);
+        graphics.centeredText(font, Component.literal(explanation()), centre, top + 63, 0xFFDAE4FF);
 
         int grid = mode == PartyGamesGameState.Mode.BRITISH_90 ? 9 :
             mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
@@ -190,9 +190,9 @@ public final class PartyGamesTutorialScreen extends Screen {
             for (int ticket = 0; ticket < 3; ticket++) {
                 int ticketY = startY + ticket * (3 * cell + 10);
                 graphics.fill(startX - 5, ticketY - 5, startX + gridWidth + 5,
-                    ticketY + 3 * cell + 5, 0xFF080D18);
+                    ticketY + 3 * cell + 5, 0xFF171B3B);
                 graphics.centeredText(font, Component.literal("TICKET " + (ticket + 1)),
-                    centre, ticketY - 13, ticket == 0 ? 0xFFFFD45A : 0xFFB9C7D8);
+                    centre, ticketY - 13, ticket == 0 ? 0xFFFFE45C : 0xFFDAE4FF);
                 for (int row = 0; row < 3; row++) {
                     for (int col = 0; col < 9; col++) {
                         int x = startX + col * cell;
@@ -201,7 +201,7 @@ public final class PartyGamesTutorialScreen extends Screen {
                         boolean active = ticket == 0 && ((step == 1 && row == 0)
                             || (step == 2 && row <= 1) || step == finalStep());
                         graphics.fill(x, y, x + cell - 2, y + cell - 2,
-                            active ? 0xFFFFC94A : hasNumber ? 0xFF303B4B : 0xFF1C2634);
+                            active ? 0xFFFFD84D : hasNumber ? 0xFF4656A0 : 0xFF292B5B);
                         if (hasNumber) {
                             int value = columnStart[col] + ((ticket * 3 + row) % columnSize[col]);
                             graphics.centeredText(font, Component.literal(Integer.toString(value)),
@@ -216,16 +216,16 @@ public final class PartyGamesTutorialScreen extends Screen {
             int startX = centre - gridWidth / 2;
             int startY = Math.max(112, (height - grid * cell) / 2 + 12);
             graphics.fill(startX - 5, startY - 5, startX + gridWidth + 5,
-                startY + grid * cell + 5, 0xFF080D18);
+                startY + grid * cell + 5, 0xFF171B3B);
             for (int row = 0; row < grid; row++) {
                 for (int col = 0; col < grid; col++) {
                     int x = startX + col * cell;
                     int y = startY + row * cell;
                     boolean active = highlighted(row, col, grid);
                     int base = mode == PartyGamesGameState.Mode.ARCADE_4X4
-                        ? new int[]{0xFF70252B, 0xFF756020, 0xFF244D78, 0xFF555A63}[col]
-                        : 0xFF303B4B;
-                    graphics.fill(x, y, x + cell - 2, y + cell - 2, active ? 0xFFFFC94A : base);
+                        ? new int[]{0xFF9B355B, 0xFF9A7A25, 0xFF285C9B, 0xFF626B9B}[col]
+                        : 0xFF4656A0;
+                    graphics.fill(x, y, x + cell - 2, y + cell - 2, active ? 0xFFFFD84D : base);
                     String number = Integer.toString(row * grid + col + 1);
                     if (mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme != null) {
                         if (row == 2 && col == 2) {
@@ -246,7 +246,7 @@ public final class PartyGamesTutorialScreen extends Screen {
             }
         }
         graphics.centeredText(font, Component.literal("STEP " + (step + 1) + " OF " + (finalStep() + 1)),
-            centre, height - 66, 0xFFFFD45A);
+            centre, height - 66, 0xFFFFE45C);
     }
 
     public boolean isRemotePreview() { return remotePreview; }
