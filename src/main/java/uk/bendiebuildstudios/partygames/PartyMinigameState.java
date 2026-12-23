@@ -171,8 +171,13 @@ public final class PartyMinigameState {
                 status = "Hiders: hide! The seeker must find everyone.";
                 List<PlayerState> shuffled = new ArrayList<>(PLAYERS.values());
                 Collections.shuffle(shuffled, RANDOM);
-                shuffled.get(0).role = "SEEKER";
-                for (int i=1;i<shuffled.size();i++) shuffled.get(i).role = "HIDER";
+                if(soloTest){
+                    PlayerState local=PLAYERS.get(soloPlayerId);if(local!=null)local.role="SEEKER";
+                    for(PlayerState other:PLAYERS.values())if(!other.id.equals(soloPlayerId))other.role="HIDER";
+                }else{
+                    shuffled.get(0).role = "SEEKER";
+                    for (int i=1;i<shuffled.size();i++) shuffled.get(i).role = "HIDER";
+                }
                 note("Hide and Seek started. The seeker is chosen.");
             }
             case HOT_POTATO -> {
@@ -359,6 +364,13 @@ public final class PartyMinigameState {
             if (!choice.equals("ROCK") && !choice.equals("PAPER") && !choice.equals("SCISSORS")) return;
             if (!player.choice.isEmpty()) return;
             player.choice = choice;
+            if(soloTest&&player.id.equals(soloPlayerId)){
+                PlayerState bot=PLAYERS.get("practice-bot");
+                if(bot!=null&&bot.alive&&bot.choice.isEmpty()){
+                    String[] choices={"ROCK","PAPER","SCISSORS"};
+                    bot.choice=choices[RANDOM.nextInt(choices.length)];
+                }
+            }
             PlayerState a = PLAYERS.get(rpsPlayerA), b = PLAYERS.get(rpsPlayerB);
             if (a == null || b == null || a.choice.isEmpty() || b.choice.isEmpty()) {
                 status = "Choice locked. Waiting for the other player...";

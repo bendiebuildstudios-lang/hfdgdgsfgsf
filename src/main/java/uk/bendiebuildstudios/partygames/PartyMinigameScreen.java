@@ -59,7 +59,10 @@ public final class PartyMinigameScreen extends Screen {
                     }
                 }
                 case HIDE_AND_SEEK -> {
-                    add("HIDE / UNHIDE", cx - 90, y, () -> action("hide", null));
+                    if(isRole("SEEKER")&&PartyMinigameState.soloTest())
+                        add("TAG PRACTICE BOT",cx-90,y,()->action("tag","practice-bot"));
+                    else if(isRole("HIDER"))
+                        add("HIDE / UNHIDE", cx - 90, y, () -> action("hide", null));
                 }
                 case HOT_POTATO -> {
                     if (PartyMinigameState.localPlayerId().equals(PartyMinigameState.potatoHolder())) {
