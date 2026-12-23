@@ -95,7 +95,16 @@ public final class PartyMinigameState {
         var match = connection.getOnlinePlayers().stream()
             .filter(info -> info.getProfile().name().equalsIgnoreCase(name.trim())).findFirst().orElse(null);
         if (match == null) { source.sendFeedback(Component.literal("§cPlayer is not on the server tab list: " + name)); return 0; }
-        POTATO_SELECTION.put(match.getProfile().id().toString(), match.getProfile().name());
+        String uuid = match.getProfile().id().toString();
+        POTATO_SELECTION.put(uuid, match.getProfile().name());
+        if (active && game == Game.HOT_POTATO && (soloTest || PartyGamesRelayClient.isHost())) {
+            PartyGamesRelayClient.Player partyMember = PartyGamesRelayClient.players().stream()
+                .filter(player -> player.uuid().equals(uuid)).findFirst().orElse(null);
+            String playerId = partyMember == null ? "server:" + uuid : partyMember.id();
+            PLAYERS.putIfAbsent(playerId, new PlayerState(playerId, match.getProfile().name()));
+            if (PartyGamesRelayClient.isHost() && !soloTest)
+                PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+        }
         source.sendFeedback(Component.literal("§aAdded " + match.getProfile().name() + " to the Potato Tag player list."));
         return 1;
     }
