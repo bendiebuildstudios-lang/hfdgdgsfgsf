@@ -1,4 +1,5 @@
 package uk.bendiebuildstudios.partygames;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -13,77 +14,122 @@ import java.util.Locale;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.BlockHitResult;
 
-/** Client-side walk-paint editor. Maps are saved locally as JSON. */
+/** Client-only map layout editor. It never places, breaks, or changes server blocks. */
 public final class PartyMapEditor {
  public enum Mode { PAINT, ERASE }
  public record Point(int x,int y,int z) {}
  private static final Set<Point> area=new LinkedHashSet<>();
  private static final List<Point> tasks=new ArrayList<>();
  private static String mapName="";
+ private static String activeMap="";
  private static Mode mode=Mode.PAINT;
  private static Point lastPoint;
- private static boolean recording;
+ private static boolean recording,beacons;
+ private static int interactionCooldown;
  private PartyMapEditor(){}
  private static Path directory(){return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/maps");}
- private static String safeName(String name){return name==null?"map":name.replaceAll("[^A-Za-z0-9_-]","_");}
+ private static String safeName(String name){return name==null?"map":name.trim().replaceAll("[^A-Za-z0-9_-]","_");}
+ private static Path file(String name){return directory().resolve(safeName(name)+".json");}
+ public static String activeMap(){return activeMap;}
+ public static List<Point> activeTasks(){return List.copyOf(tasks);}
+ public static List<Point> activeArea(){return List.copyOf(area);}
+ public static boolean beacons(){return beacons;}
+
  public static int create(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  mapName=safeName(name);area.clear();tasks.clear();lastPoint=null;mode=Mode.PAINT;recording=true;
-  source.sendFeedback(Component.literal("§aRecording "+mapName+". Walk to paint; use /amap save when finished."));return 1;
+  mapName=safeName(name);activeMap=mapName;area.clear();tasks.clear();lastPoint=null;mode=Mode.PAINT;recording=true;
+  source.sendFeedback(Component.literal("§aNew layout "+mapName+". Walk around to record the playable floor. Nothing is built or changed on the server."));
+  return 1;
+ }
+ /** Reopens an existing layout and appends to its saved area/tasks. */
+ public static int edit(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  if(!load(name)){source.sendFeedback(Component.literal("§cMap not found. Create it first with /amap create "+name+"."));return 0;}
+  mapName=safeName(name);activeMap=mapName;recording=true;lastPoint=null;mode=Mode.PAINT;
+  source.sendFeedback(Component.literal("§aEditing "+mapName+" • "+area.size()+" floor tiles • "+tasks.size()+" tasks. Walk to add more."));
+  return 1;
+ }
+ public static int use(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  if(!load(name)){source.sendFeedback(Component.literal("§cMap not found. Create it first with /amap create "+name+"."));return 0;}
+  activeMap=safeName(name);mapName=activeMap;recording=false;
+  source.sendFeedback(Component.literal("§aActive minigame map: "+activeMap+" • shared layout for Among Us and Hide and Seek."));
+  return 1;
+ }
+ private static boolean load(String name){
+  try{
+   JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();
+   area.clear();tasks.clear();area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
+   return true;
+  }catch(Exception ignored){return false;}
  }
  public static int setMode(Mode selected,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  if(!recording){source.sendFeedback(Component.literal("§cStart with /amap create <name>."));return 0;}
+  if(!recording){source.sendFeedback(Component.literal("§cStart or reopen a map with /amap create <name> or /amap edit <name>."));return 0;}
   mode=selected;lastPoint=null;source.sendFeedback(Component.literal("§eMap mode: "+selected.name().toLowerCase(Locale.ROOT)));return 1;
  }
  public static void tick(){
-  if(!recording||Minecraft.getInstance().player==null)return;
-  BlockPos p=Minecraft.getInstance().player.blockPosition();Point point=new Point(p.getX(),p.getY(),p.getZ());
-  if(point.equals(lastPoint))return;lastPoint=point;
-  if(mode==Mode.PAINT){if(area.size()<12000)area.add(point);}else area.remove(point);
+  Minecraft client=Minecraft.getInstance();
+  if(client.player==null||client.level==null)return;
+  if(recording){
+   BlockPos p=client.player.blockPosition();Point point=new Point(p.getX(),p.getY()-1,p.getZ());
+   if(!point.equals(lastPoint)){lastPoint=point;if(mode==Mode.PAINT){if(area.size()<12000)area.add(point);}else area.remove(point);}
+  }
+  if(interactionCooldown>0)interactionCooldown--;
+  if(recording&&client.options.keyAttack.isDown()&&interactionCooldown==0&&client.hitResult instanceof BlockHitResult hit){
+   BlockPos p=hit.getBlockPos();Point point=new Point(p.getX(),p.getY(),p.getZ());
+   if(tasks.contains(point)){tasks.remove(point);client.player.displayClientMessage(Component.literal("§eRemoved task marker. Use /amap settask "+mapName+" while looking at a block to add it again."),true);}
+   interactionCooldown=10;
+  }
+  if(beacons){
+   for(Point p:area)if(client.level.random.nextInt(12)==0)
+    client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,p.y()+0.12,p.z()+0.5,0,0.015,0);
+   for(Point p:tasks)if(client.level.random.nextInt(2)==0)
+    client.level.addParticle(ParticleTypes.END_ROD,p.x()+0.5,p.y()+0.35,p.z()+0.5,0,0.025,0);
+  }
  }
- public static int setTask(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  if(!recording||Minecraft.getInstance().player==null){source.sendFeedback(Component.literal("§cStart a map first."));return 0;}
-  BlockPos p=Minecraft.getInstance().player.blockPosition();Point point=new Point(p.getX(),p.getY(),p.getZ());
-  if(!tasks.contains(point))tasks.add(point);
-  source.sendFeedback(Component.literal("§aTask location "+tasks.size()+" added."));return 1;
+ public static int setTask(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
+  if(name.isBlank()||Minecraft.getInstance().player==null){source.sendFeedback(Component.literal("§cUsage: /amap settask <map> while looking at the block you want players to visit."));return 0;}
+  if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
+  mapName=name;activeMap=name;
+  Minecraft client=Minecraft.getInstance();
+  if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook directly at a block first."));return 0;}
+  BlockPos b=hit.getBlockPos();Point p=new Point(b.getX(),b.getY(),b.getZ());
+  if(!tasks.contains(p))tasks.add(p);
+  try{saveToDisk();source.sendFeedback(Component.literal("§aTask "+tasks.size()+" added at "+p.x()+", "+p.y()+", "+p.z()+". Use /amap save when finished."));return 1;}
+  catch(IOException e){source.sendFeedback(Component.literal("§cCould not save task: "+e.getMessage()));return 0;}
+ }
+ public static int toggleBeacons(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
+  if(!name.isBlank()&&!name.equals(mapName)){if(!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}mapName=name;activeMap=name;}
+  beacons=!beacons;
+  source.sendFeedback(Component.literal(beacons?"§aLayout holograms enabled. Green = playable floor; white = task blocks.":"§eLayout holograms hidden."));
+  return 1;
  }
  public static int fill(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  if(!recording||area.isEmpty()){source.sendFeedback(Component.literal("§cPaint an outline first."));return 0;}
-  int minX=area.stream().mapToInt(Point::x).min().orElse(0),maxX=area.stream().mapToInt(Point::x).max().orElse(0);
-  int minZ=area.stream().mapToInt(Point::z).min().orElse(0),maxZ=area.stream().mapToInt(Point::z).max().orElse(0);
-  int y=area.stream().mapToInt(Point::y).min().orElse(0);long count=(long)(maxX-minX+1)*(maxZ-minZ+1);
-  if(count>12000){source.sendFeedback(Component.literal("§cFill is limited to 12,000 tiles."));return 0;}
-  for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)area.add(new Point(x,y,z));
-  source.sendFeedback(Component.literal("§aFilled "+count+" tiles."));return 1;
+  source.sendFeedback(Component.literal("§cBlock filling is disabled: this editor is visual-only and does not modify the server world."));
+  return 0;
  }
  public static int outline(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  if(!recording||area.isEmpty()){source.sendFeedback(Component.literal("§cPaint two points first."));return 0;}
-  int minX=area.stream().mapToInt(Point::x).min().orElse(0),maxX=area.stream().mapToInt(Point::x).max().orElse(0);
-  int minZ=area.stream().mapToInt(Point::z).min().orElse(0),maxZ=area.stream().mapToInt(Point::z).max().orElse(0);
-  int y=area.stream().mapToInt(Point::y).min().orElse(0);
-  for(int x=minX;x<=maxX;x++){area.add(new Point(x,y,minZ));area.add(new Point(x,y,maxZ));}
-  for(int z=minZ;z<=maxZ;z++){area.add(new Point(minX,y,z));area.add(new Point(maxX,y,z));}
-  source.sendFeedback(Component.literal("§aOutlined the map bounds."));return 1;
+  source.sendFeedback(Component.literal("§cWorld block outlines are disabled. Use /amap beacon for client-side floor holograms."));
+  return 0;
+ }
+ private static void saveToDisk()throws IOException{
+  Files.createDirectories(directory());JsonObject root=new JsonObject();root.addProperty("name",mapName);
+  JsonArray cells=new JsonArray();for(Point p:area){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());cells.add(a);}
+  JsonArray markers=new JsonArray();for(Point p:tasks){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());markers.add(a);}
+  root.add("area",cells);root.add("tasks",markers);Files.writeString(file(mapName),root.toString(),StandardCharsets.UTF_8);
  }
  public static int save(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()||area.isEmpty()){source.sendFeedback(Component.literal("§cNo map area to save."));return 0;}
-  try{
-   Files.createDirectories(directory());JsonObject root=new JsonObject();root.addProperty("name",mapName);
-   JsonArray cells=new JsonArray();for(Point p:area){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());cells.add(a);}
-   JsonArray markers=new JsonArray();for(Point p:tasks){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());markers.add(a);}
-   root.add("area",cells);root.add("tasks",markers);
-   Files.writeString(directory().resolve(mapName+".json"),root.toString(),StandardCharsets.UTF_8);
-   recording=false;source.sendFeedback(Component.literal("§aSaved "+mapName+" • "+area.size()+" tiles • "+tasks.size()+" tasks."));return 1;
-  }catch(IOException e){source.sendFeedback(Component.literal("§cMap save failed: "+e.getMessage()));return 0;}
+  try{saveToDisk();recording=false;activeMap=mapName;source.sendFeedback(Component.literal("§aSaved "+mapName+" • "+area.size()+" floor tiles • "+tasks.size()+" tasks. Use /amap edit "+mapName+" to add more later."));return 1;}
+  catch(IOException e){source.sendFeedback(Component.literal("§cMap save failed: "+e.getMessage()));return 0;}
  }
  public static int stop(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){recording=false;source.sendFeedback(Component.literal("§eMap recording stopped."));return 1;}
  public static int preview(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  try{
-   JsonObject root=JsonParser.parseString(Files.readString(directory().resolve(safeName(name)+".json"),StandardCharsets.UTF_8)).getAsJsonObject();
-   List<Point> cells=readPoints(root.getAsJsonArray("area")),markers=readPoints(root.getAsJsonArray("tasks"));
-   Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new PartyMapPreviewScreen(name,cells,markers)));return 1;
-  }catch(Exception e){source.sendFeedback(Component.literal("§cMap not found. Save it first with /amap save."));return 0;}
+  if(!load(name)){source.sendFeedback(Component.literal("§cMap not found. Save it first with /amap save."));return 0;}
+  Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new PartyMapPreviewScreen(name,area.stream().toList(),tasks)));return 1;
  }
  private static List<Point> readPoints(JsonArray array){
   List<Point> out=new ArrayList<>();if(array!=null)for(var v:array){JsonArray p=v.getAsJsonArray();if(p.size()==3)out.add(new Point(p.get(0).getAsInt(),p.get(1).getAsInt(),p.get(2).getAsInt()));}return out;
