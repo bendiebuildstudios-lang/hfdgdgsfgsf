@@ -370,7 +370,9 @@ public final class PartyGamesGameState {
                 if (remoteMode == Mode.IMAGE_5X5) startImageBingo(remoteTheme);
                 else start(remoteMode);
                 gameId = remoteGameId;
-                if (!(Minecraft.getInstance().gui.screen() instanceof PartyGamesTutorialScreen))
+                boolean showingRemoteTutorial = Minecraft.getInstance().gui.screen() instanceof PartyGamesTutorialScreen tutorial
+                    && tutorial.isRemotePreview();
+                if (!showingRemoteTutorial)
                     Minecraft.getInstance().gui.setScreen(new PartyGamesTutorialScreen(remoteMode, remoteTheme, true));
             }
             mode = remoteMode;

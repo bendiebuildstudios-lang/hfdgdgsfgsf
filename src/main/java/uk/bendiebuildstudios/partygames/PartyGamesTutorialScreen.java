@@ -171,7 +171,7 @@ public final class PartyGamesTutorialScreen extends Screen {
         int grid = mode == PartyGamesGameState.Mode.BRITISH_90 ? 9 :
             mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
         if (grid == 9) {
-            int cell = 28;
+            int cell = Math.min(28, Math.max(16, (height - 140) / 9));
             int gridWidth = grid * cell;
             int startX = centre - gridWidth / 2;
             int startY = 108;
@@ -243,6 +243,8 @@ public final class PartyGamesTutorialScreen extends Screen {
         graphics.centeredText(font, Component.literal("STEP " + (step + 1) + " OF " + (finalStep() + 1)),
             centre, height - 66, 0xFFFFD45A);
     }
+
+    public boolean isRemotePreview() { return remotePreview; }
 
     @Override
     public boolean isPauseScreen() { return false; }
