@@ -104,7 +104,7 @@ public final class PartyGamesAudio {
         };
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", sound);
         SoundEvent event = SoundEvent.createVariableRangeEvent(id);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume * 0.35F, 1.0F));
     }
 
     public static void playPetAngry() {
@@ -123,7 +123,7 @@ public final class PartyGamesAudio {
         };
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", sound);
         SoundEvent event = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, 0.85F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume * 0.35F, 0.85F));
     }
 
     public static void playBingo() {
