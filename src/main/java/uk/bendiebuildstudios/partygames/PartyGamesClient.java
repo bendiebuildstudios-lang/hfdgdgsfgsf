@@ -5,6 +5,9 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.minecraft.client.gui.screens.ChatScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -101,6 +104,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
+            dispatcher.register(ClientCommands.literal("bingopopout").executes(context -> { PartyBingoPopout.toggle(); context.getSource().sendFeedback(Component.literal(PartyBingoPopout.enabled() ? "§aBingo popout enabled. Open chat to mark your compact card." : "§eBingo popout disabled.")); return 1; }));
             dispatcher.register(ClientCommands.literal("plunder").executes(context -> { CosmeticProfile.setDeveloperUnlocks(true); PartyPlunderHud.show(); context.getSource().sendFeedback(Component.literal("§6You found the pirate token! All Party Games shop items are temporarily unlocked for free.")); return 1; }));
             dispatcher.register(ClientCommands.literal("bingo").executes(context -> {
                 var client = net.minecraft.client.Minecraft.getInstance();
@@ -288,6 +292,13 @@ public final class PartyGamesClient implements ClientModInitializer {
             Identifier.fromNamespaceAndPath(MOD_ID, "party_minigame_task_hud"),
             new PartyMinigameHud()
         );
+
+        ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (screen instanceof ChatScreen) {
+                ScreenMouseEvents.afterMouseClick(screen).register((currentScreen, click, doubleClick) ->
+                    PartyBingoPopout.handleChatClick(currentScreen, click));
+            }
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (TOGGLE_BOARD.consumeClick()) {
