@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.network.chat.Component;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.SharedSuggestionProvider;
 import java.util.List;
 import net.minecraft.resources.Identifier;
@@ -178,8 +179,16 @@ public final class PartyGamesClient implements ClientModInitializer {
                         .executes(context -> PartyMapEditor.toggleBeacons(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("save").executes(context -> PartyMapEditor.save(context.getSource())))
                 .then(ClientCommands.literal("stop").executes(context -> PartyMapEditor.stop(context.getSource())))
-                .then(ClientCommands.literal("preview").then(ClientCommands.argument("name", StringArgumentType.word())
-                    .executes(context -> PartyMapEditor.preview(StringArgumentType.getString(context, "name"), context.getSource())))));
+                .then(ClientCommands.literal("setupnpc").executes(context -> PartyBingoNpc.setup(context.getSource())))
+                .then(ClientCommands.literal("setnpcname").then(ClientCommands.argument("name", StringArgumentType.greedyString())
+                    .executes(context -> PartyBingoNpc.setName(StringArgumentType.getString(context, "name"), context.getSource()))))
+                .then(ClientCommands.literal("setnpcskin").then(ClientCommands.argument("url", StringArgumentType.greedyString())
+                    .executes(context -> PartyBingoNpc.setSkinUrl(StringArgumentType.getString(context, "url"), context.getSource()))))
+                .then(ClientCommands.literal("setbingonumber").then(ClientCommands.argument("number", IntegerArgumentType.integer(1, 90))
+                    .executes(context -> PartyBingoNpc.setNumber(IntegerArgumentType.getInteger(context, "number"), context.getSource()))))
+                .then(ClientCommands.literal("preview").executes(context -> PartyBingoNpc.preview(context.getSource()))
+                    .then(ClientCommands.argument("name", StringArgumentType.word())
+                    .executes(context -> PartyMapEditor.preview(StringArgumentType.getString(context, "name"), context.getSource()))));
             dispatcher.register(ClientCommands.literal("testgame").then(ClientCommands.argument("game",StringArgumentType.word()).suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hotpotato","hungergames","rps"),builder)).executes(context -> {
                 if(!developerMode){context.getSource().sendFeedback(Component.literal("§cDeveloper mode is disabled. Enable it with /amap devmode <password>."));return 0;}
                 String name=StringArgumentType.getString(context,"game").toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");
@@ -247,6 +256,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyGamesGameState.tick();
             PartyMinigameState.tick();
             PartyMapEditor.tick();
+            PartyBingoNpc.tick();
         });
     }
 }

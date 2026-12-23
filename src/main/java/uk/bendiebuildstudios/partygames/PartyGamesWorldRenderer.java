@@ -36,9 +36,10 @@ public final class PartyGamesWorldRenderer {
             && PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US;
         boolean hotPotato = PartyMinigameState.active()
             && PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO;
+        boolean bingoCaller = PartyBingoNpc.visible();
         List<PartyMapEditor.Point> area = playingMap
             ? PartyMinigameState.mapArea() : PartyMapEditor.activeArea();
-        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato) || (area.isEmpty() && !amongUs && !hotPotato)) return;
+        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller) || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller)) return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         PoseStack poseStack = context.poseStack();
@@ -47,6 +48,7 @@ public final class PartyGamesWorldRenderer {
         if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons())) drawBoundary(context, poseStack, area, client.level.getMaxY());
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
+        if (bingoCaller) drawBingoCaller(context, poseStack);
         poseStack.popPose();
     }
 
@@ -110,6 +112,68 @@ public final class PartyGamesWorldRenderer {
                 box(out, pose, -0.16f, -0.06f, -0.11f, 0.16f, 0.13f, 0.11f);
                 box(out, pose, -0.035f, 0.12f, -0.035f, 0.035f, 0.22f, 0.035f);
             });
+        poseStack.popPose();
+    }
+
+    /** Client-only stage caller preview: blocky animated host and a bright seven-segment number hologram. */
+    private static void drawBingoCaller(LevelRenderContext context, PoseStack poseStack) {
+        double x = PartyBingoNpc.x(), y = PartyBingoNpc.y(), z = PartyBingoNpc.z();
+        float swing = PartyBingoNpc.armSwing();
+        Identifier cloth = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
+        poseStack.pushPose();
+        poseStack.translate(x, y, z);
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(cloth), (pose, out) -> {
+            box(out, pose, -0.28f, 0.82f, -0.16f, 0.28f, 1.42f, 0.16f);
+            box(out, pose, -0.22f, 1.42f, -0.18f, 0.22f, 1.86f, 0.18f);
+            box(out, pose, -0.22f, 0.18f, -0.13f, -0.03f, 0.82f, 0.13f);
+            box(out, pose, 0.03f, 0.18f, -0.13f, 0.22f, 0.82f, 0.13f);
+        });
+        poseStack.pushPose();
+        poseStack.translate(-0.28, 1.34, 0.0);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(swing));
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(cloth),
+            (pose, out) -> box(out, pose, -0.10f, -0.62f, -0.12f, 0.10f, 0.04f, 0.12f));
+        poseStack.popPose();
+        poseStack.pushPose();
+        poseStack.translate(0.28, 1.34, 0.0);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(-swing));
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(cloth),
+            (pose, out) -> box(out, pose, -0.10f, -0.62f, -0.12f, 0.10f, 0.04f, 0.12f));
+        poseStack.popPose();
+        poseStack.popPose();
+
+        // A large, bright cyan seven-segment readout floats beside the caller.
+        poseStack.pushPose();
+        poseStack.translate(x + 0.78, y + 1.38, z + 0.22);
+        int value = PartyBingoNpc.number();
+        String digits = Integer.toString(value);
+        float digitWidth = 0.34f, digitHeight = 0.62f, spacing = 0.12f;
+        float total = digits.length() * digitWidth + (digits.length() - 1) * spacing;
+        poseStack.translate(-total / 2.0, 0, 0);
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
+            for (int i = 0; i < digits.length(); i++) {
+                int digit = digits.charAt(i) - '0';
+                float ox = i * (digitWidth + spacing);
+                boolean[][] map = {
+                    {true,true,true,true,true,true,false}, {false,true,true,false,false,false,false},
+                    {true,true,false,true,true,false,true}, {true,true,true,true,false,false,true},
+                    {false,true,true,false,false,true,true}, {true,false,true,true,false,true,true},
+                    {true,false,true,true,true,true,true}, {true,true,true,false,false,false,false},
+                    {true,true,true,true,true,true,true}, {true,true,true,true,false,true,true}
+                };
+                float[][] seg = {
+                    {0,digitHeight, digitWidth,digitHeight}, {digitWidth,digitHeight, digitWidth,digitHeight*0.52f},
+                    {digitWidth,digitHeight*0.52f, digitWidth,0}, {0,0, digitWidth,0},
+                    {0,digitHeight*0.52f, 0,0}, {0,digitHeight, 0,digitHeight*0.52f},
+                    {0,digitHeight*0.52f, digitWidth,digitHeight*0.52f}
+                };
+                for (int s = 0; s < 7; s++) if (map[digit][s]) {
+                    float x1 = ox + seg[s][0], y1 = seg[s][1], x2 = ox + seg[s][2], y2 = seg[s][3];
+                    out.addVertex(pose, x1, y1, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(5.0f);
+                    out.addVertex(pose, x2, y2, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(5.0f);
+                }
+            }
+        });
         poseStack.popPose();
     }
 
