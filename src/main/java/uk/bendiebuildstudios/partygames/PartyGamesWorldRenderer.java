@@ -77,7 +77,19 @@ public final class PartyGamesWorldRenderer {
             edge(out, pose, maxX + 1.0, minZ, maxX + 1.0, maxZ + 1.0, floorY, edgeY);
             edge(out, pose, maxX + 1.0, maxZ + 1.0, minX, maxZ + 1.0, floorY, edgeY);
             edge(out, pose, minX, maxZ + 1.0, minX, minZ, floorY, edgeY);
+            for (int x = minX; x <= maxX + 1; x++)
+                gridLine(out, pose, x, hologramY + 0.002, minZ, x, hologramY + 0.002, maxZ + 1.0);
+            for (int z = minZ; z <= maxZ + 1; z++)
+                gridLine(out, pose, minX, hologramY + 0.002, z, maxX + 1.0, hologramY + 0.002, z);
         });
+    }
+
+    private static void gridLine(VertexConsumer out, PoseStack.Pose pose,
+                                  double x1,double y1,double z1,double x2,double y2,double z2) {
+        out.addVertex(pose,(float)x1,(float)y1,(float)z1).setColor(20,255,55,210)
+            .setNormal(pose,0,1,0).setLineWidth(1.5f);
+        out.addVertex(pose,(float)x2,(float)y2,(float)z2).setColor(20,255,55,210)
+            .setNormal(pose,0,1,0).setLineWidth(1.5f);
     }
 
     private static void floorVertex(VertexConsumer out, PoseStack.Pose pose, double x, double y, double z) {
