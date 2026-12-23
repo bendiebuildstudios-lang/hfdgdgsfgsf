@@ -399,7 +399,6 @@ public final class PartyGamesMenuScreen extends Screen {
             case SHOP -> Math.max(74, this.height / 2 - 118) + 42;
             case INVENTORY -> Math.max(74, this.height / 2 - 118) + 84;
             case COMING_SOON -> Math.max(74, this.height / 2 - 118) + 126;
-            case SECRET_GAMES -> -1;
             case TUTORIAL -> Math.max(74, this.height / 2 - 118) + 168;
             case REDEEM -> Math.max(74, this.height / 2 - 118) + 210;
         };

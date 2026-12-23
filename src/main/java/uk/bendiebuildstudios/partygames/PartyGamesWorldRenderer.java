@@ -100,7 +100,7 @@ public final class PartyGamesWorldRenderer {
         var entity = client.level.players().stream()
             .filter(p -> p.getName().getString().equals(holder.name)).findFirst().orElse(null);
         if (entity == null) return;
-        float bob = (float)Math.sin((client.level.getGameTime() + client.getTimer().getGameTimeDeltaPartialTick(false)) * 0.12) * 0.06f;
+        float bob = (float)Math.sin(client.level.getGameTime() * 0.12) * 0.06f;
         poseStack.pushPose();
         poseStack.translate(entity.getX(), entity.getY() + 2.12 + bob, entity.getZ());
         poseStack.mulPose(Axis.YP.rotationDegrees((client.level.getGameTime() * 2.5f) % 360.0f));
