@@ -214,7 +214,7 @@ public final class PartyGamesAudio {
             currentNumberCall = SimpleSoundInstance.forUI(letterSound, volume);
             Minecraft.getInstance().getSoundManager().play(currentNumberCall);
             pendingAmericanNumber = sound;
-            pendingAmericanDelay = 12;
+            pendingAmericanDelay = 18;
             return;
         }
         currentCaption = mode == PartyGamesGameState.Mode.IMAGE_5X5
