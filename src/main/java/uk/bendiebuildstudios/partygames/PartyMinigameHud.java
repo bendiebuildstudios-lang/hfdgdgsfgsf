@@ -25,7 +25,7 @@ public final class PartyMinigameHud implements HudElement {
             String uuid=relay!=null?relay.uuid():(member.id.startsWith("server:")?member.id.substring(7):member.id.startsWith("solo:")?member.id.substring(5):"");
             boolean stillHere;
             if(member.id.startsWith("server:"))stillHere=connection!=null&&connection.getOnlinePlayers().stream().anyMatch(info->info.getProfile().id().toString().equals(uuid));
-            else stillHere=member.id.equals("practice-bot")||member.id.equals(localMemberId)||relay!=null;
+            else stillHere=member.id.startsWith("practice-bot")||member.id.equals(localMemberId)||relay!=null;
             if(stillHere)visibleMembers.add(new PartyGamesRelayClient.Player(member.id,member.name,relay!=null&&relay.host(),uuid));
         }
         if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
