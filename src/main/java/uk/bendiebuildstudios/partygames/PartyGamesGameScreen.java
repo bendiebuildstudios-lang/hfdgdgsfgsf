@@ -229,7 +229,6 @@ public final class PartyGamesGameScreen extends Screen {
                 if (number > 0) {
                     // GuiGraphicsExtractor uses destination end coordinates and
                     // normalized UV bounds (0..1) for a full texture.
-                    graphics.fill(x + 2, y + 2, x + cellW - 3, y + cellH - 3, 0xFF283044);
                     graphics.blit(PartyGamesGameState.imageTheme.textureFor(number),
                         x + 3, y + 3, x + cellW - 5, y + cellH - 5,
                         0.0F, 1.0F, 0.0F, 1.0F);

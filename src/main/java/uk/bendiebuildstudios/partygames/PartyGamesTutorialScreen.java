@@ -96,6 +96,15 @@ public final class PartyGamesTutorialScreen extends Screen {
                 default -> "FINALLY: ONE FULL TICKET";
             };
         }
+        if(mode==PartyGamesGameState.Mode.ARCADE_4X4){
+            return switch(step){
+                case 1 -> "ALL 4 HORIZONTAL LINES";
+                case 2 -> "ALL 4 VERTICAL LINES";
+                case 3 -> "BOTH DIAGONALS";
+                case 4 -> "THEN: A RANDOM PATTERN";
+                default -> "FINALLY: A FULL HOUSE";
+            };
+        }
         return switch (step) {
             case 1 -> "FIRST: A LINE ACROSS";
             case 2 -> "A LINE DOWN";
@@ -121,6 +130,15 @@ public final class PartyGamesTutorialScreen extends Screen {
                 case 1 -> "Mark every number in one horizontal row on any of your three tickets.";
                 case 2 -> "After the first line is won, the next target is two completed lines.";
                 default -> "The final British Bingo win is every number on one single ticket.";
+            };
+        }
+        if(mode==PartyGamesGameState.Mode.ARCADE_4X4){
+            return switch(step){
+                case 1 -> "Every one of the four horizontal rows is a possible line.";
+                case 2 -> "Every one of the four vertical columns is a possible line.";
+                case 3 -> "Both diagonals — top-left to bottom-right and top-right to bottom-left — count.";
+                case 4 -> "The next target is a randomly selected pattern. Match every highlighted space.";
+                default -> "The final target is a full house: every space on your card is marked.";
             };
         }
         return switch (step) {

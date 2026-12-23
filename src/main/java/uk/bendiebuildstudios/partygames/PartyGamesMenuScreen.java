@@ -262,6 +262,11 @@ public final class PartyGamesMenuScreen extends Screen {
         String id = player.uuid();
         try {
             UUID uuid = UUID.fromString(id);
+            var localPlayer = Minecraft.getInstance().player;
+            if (localPlayer != null && localPlayer.getUUID().equals(uuid)) {
+                PlayerFaceExtractor.extractRenderState(graphics, localPlayer.getSkin(), x, y, 24);
+                return;
+            }
             PlayerSkin skin = PARTY_SKINS.get(id);
             if (skin == null) {
                 if (PENDING_SKINS.add(id)) {
@@ -392,12 +397,14 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.fill(0, 0, this.width, this.height, 0xFF171B3B);
         graphics.fill(0, 0, NAV_WIDTH, this.height, 0xFF292B5B);
         graphics.fill(NAV_WIDTH - 2, 0, NAV_WIDTH, this.height, 0xFFFFD84D);
-        graphics.fill(18, 22, 56, 60, 0xFFFFD84D);
+        label(graphics, "BINGO CLUB", 25, 29, 0xFFFFFFFF);
+        label(graphics, "PARTY GAMES", 25, 43, 0xFFB9C9FF);
+        graphics.fill(this.width - 42, 8, this.width - 8, 42, 0xFFFFD84D);
         drawPlayerHead(graphics, new PartyGamesRelayClient.Player("local",
             Minecraft.getInstance().getUser().getName(), true,
-            Minecraft.getInstance().getUser().getProfileId().toString()), 25, 25);
-        label(graphics, "BINGO CLUB", 66, 29, 0xFFFFFFFF);
-        label(graphics, "PARTY GAMES", 66, 43, 0xFFB9C9FF);
+            Minecraft.getInstance().getUser().getProfileId().toString()), this.width - 37, 13);
+        graphics.centeredText(this.font, Component.literal(secretHeadClicks + "/10"),
+            this.width - 25, 45, 0xFFFFE45C);
         label(graphics, "YOUR NIGHT. YOUR NUMBERS.", 20, this.height - 42, 0xFFB6C8F5);
 
         // Navigation rail highlight
@@ -414,7 +421,7 @@ public final class PartyGamesMenuScreen extends Screen {
         String pageLabel = page == Page.COMING_SOON ? "MINIGAMES" : page.name().replace('_', ' ');
         label(graphics, "BINGO CLUB  /  " + pageLabel, x + 12, 18, 0xFFB8C8FF);
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
-            this.width - 68, 18, 0xFFFFE45C);
+            this.width - 100, 18, 0xFFFFE45C);
         switch (page) {
             case MODES -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
@@ -492,9 +499,9 @@ public final class PartyGamesMenuScreen extends Screen {
             case COMING_SOON -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "PARTY MINIGAMES", x + 24, 76, 0xFFFFE45C);
-                label(graphics, "Open the party lobby to launch Among Us, Hide and Seek, Hot Potato, Hunger Games or RPS.", x + 24, 96, 0xFFF1F3FF);
+                label(graphics, "Start a minigame by yourself for practice, or invite friends for multiplayer.", x + 24, 96, 0xFFF1F3FF);
                 label(graphics, "ROCK PAPER SCISSORS  •  ONLINE CHALLENGES  •  BEST OF THREE", x + 24, 322, 0xFFFFE45C);
-                label(graphics, "Create or join a six-character party; the host starts each multiplayer round.", x + 24, 456, 0xFFFFE45C);
+                label(graphics, "Solo practice is available now — no lobby or invite code required.", x + 24, 456, 0xFFFFE45C);
                 int cardW = (w - 56) / 3;
                 int cardY = 112;
                 panel(graphics, x + 16, cardY, cardW, 190, 0xFF5263A8);
@@ -520,12 +527,13 @@ public final class PartyGamesMenuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0 && event.x() >= 24 && event.x() <= 52
-            && event.y() >= 24 && event.y() <= 52) {
+        if (event.button() == 0 && event.x() >= this.width - 42 && event.x() <= this.width - 8
+            && event.y() >= 8 && event.y() <= 42) {
             secretHeadClicks++;
             if (secretHeadClicks >= 10) {
                 secretHeadClicks = 0;
-                show(Page.MODES);
+                PartyMinigameState.startSolo(PartyMinigameState.Game.HOT_POTATO);
+                Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
             }
             return true;
         }

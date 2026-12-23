@@ -7,14 +7,12 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /** Simple, fully interactive lobby and in-round screen for the party minigames. */
 public final class PartyMinigameScreen extends Screen {
     private String lobbyCodeAtInit = "";
     private boolean activeAtInit;
-    private int secretHeadClicks;
     public PartyMinigameScreen() { super(Component.literal("Party Minigames")); }
 
     @Override protected void init() {
@@ -208,25 +206,7 @@ public final class PartyMinigameScreen extends Screen {
                 logY += 12;
             }
         }
-        var user=Minecraft.getInstance().getUser();
-        graphics.fill(width-38,6,width-6,38,0xFF27344A);
-        PartyGamesMenuScreen.drawPlayerHead(graphics,
-            new PartyGamesRelayClient.Player("local",user.getName(),true,user.getProfileId().toString()),width-36,8);
-        graphics.centeredText(font,Component.literal(secretHeadClicks+"/10"),width-22,40,0xFFFFD84D);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
-    }
-
-    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if(event.x()>=width-40&&event.x()<=width-4&&event.y()>=4&&event.y()<=42){
-            secretHeadClicks++;
-            if(secretHeadClicks>=10){
-                secretHeadClicks=0;
-                PartyMinigameState.startSolo(PartyMinigameState.Game.HOT_POTATO);
-                Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
-            }
-            return true;
-        }
-        return super.mouseClicked(event,doubleClick);
     }
 
     @Override public boolean isPauseScreen() { return false; }
