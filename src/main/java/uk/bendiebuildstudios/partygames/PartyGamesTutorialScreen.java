@@ -59,8 +59,11 @@ public final class PartyGamesTutorialScreen extends Screen {
         step++;
         int stageDuration = mode == PartyGamesGameState.Mode.BRITISH_90
             ? (step == 3 ? 55 : step == 4 ? 45 : 72)
-            : mode == PartyGamesGameState.Mode.AMERICAN_75 && step <= 2 ? 180
-            : mode == PartyGamesGameState.Mode.ARCADE_4X4 && step <= 3 ? 145 : step == 5 ? 145 : 90;
+            : mode == PartyGamesGameState.Mode.ARCADE_4X4 && step <= 3 ? 145
+            : (mode == PartyGamesGameState.Mode.AMERICAN_75 || mode == PartyGamesGameState.Mode.IMAGE_5X5)
+                && (step == 1 || step == 3) ? 200
+            : mode == PartyGamesGameState.Mode.AMERICAN_75 && step == 2 ? 180
+            : step == 5 ? 145 : 90;
         stepTicksRemaining = Math.max(20, Math.round((theme == PartyGamesImageTheme.Theme.MARVEL && step == 4 ? 165 : stageDuration) / previewSpeed));
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
