@@ -28,6 +28,10 @@ public final class PartyMinigameScreen extends Screen {
                 add("HUNGER GAMES", cx + 105, y, () -> start(PartyMinigameState.Game.HUNGER_GAMES));
                 addWide("ROCK PAPER SCISSORS • BEST OF 3", cx - 90, y + 30, 180, () -> start(PartyMinigameState.Game.ROCK_PAPER_SCISSORS));
             }
+            if (!PartyMinigameState.winner().isEmpty()
+                && PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS
+                && PartyGamesRelayClient.isHost())
+                add("REMATCH", cx - 50, y + 62, () -> start(PartyMinigameState.Game.ROCK_PAPER_SCISSORS));
         } else {
             PartyMinigameState.Game game = PartyMinigameState.game();
             int row = 0;
@@ -130,10 +134,6 @@ public final class PartyMinigameScreen extends Screen {
                 : PartyGamesRelayClient.isHost() ? "HOST: CHOOSE A MINIGAME" : "WAITING FOR THE PARTY HOST";
             graphics.centeredText(font, Component.literal(lobbyMessage), cx, 58, 0xFFFFFFFF);
             graphics.centeredText(font, Component.literal(PartyGamesRelayClient.status()), cx, 78, 0xFFB8C8FF);
-            if (!PartyMinigameState.winner().isEmpty()
-                && PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS
-                && PartyGamesRelayClient.isHost())
-                add("REMATCH", cx - 50, y + 62, () -> start(PartyMinigameState.Game.ROCK_PAPER_SCISSORS));
         } else {
             graphics.centeredText(font, Component.literal(PartyMinigameState.game().name().replace('_',' ')), cx, 54, 0xFFFFD84D);
             graphics.centeredText(font, Component.literal(PartyMinigameState.status()), cx, 72, 0xFFFFFFFF);
