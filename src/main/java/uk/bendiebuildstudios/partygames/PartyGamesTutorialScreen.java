@@ -191,10 +191,10 @@ public final class PartyGamesTutorialScreen extends Screen {
         int grid = mode == PartyGamesGameState.Mode.BRITISH_90 ? 9 :
             mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
         if (grid == 9) {
-            int cell = Math.min(28, Math.max(16, (height - 140) / 9));
+            int cell = Math.max(10, Math.min(28, (height - 160) / 9));
             int gridWidth = grid * cell;
             int startX = centre - gridWidth / 2;
-            int startY = 108;
+            int startY = Math.max(88, height - (9 * cell + 50) - 40);
             int[] columnStart = {1, 10, 20, 30, 40, 50, 60, 70, 80};
             int[] columnSize = {9, 10, 10, 10, 10, 10, 10, 10, 11};
             boolean[][] occupied = {
@@ -226,10 +226,10 @@ public final class PartyGamesTutorialScreen extends Screen {
                 }
             }
         } else {
-            int cell = grid == 4 ? 58 : 48;
+            int cell = Math.max(20, Math.min(grid == 4 ? 58 : 48, Math.min((height - 150) / grid, (width - 60) / grid)));
             int gridWidth = grid * cell;
             int startX = centre - gridWidth / 2;
-            int startY = Math.max(112, (height - grid * cell) / 2 + 12);
+            int startY = Math.max(96, (height - grid * cell) / 2 + 18);
             graphics.fill(startX - 5, startY - 5, startX + gridWidth + 5,
                 startY + grid * cell + 5, 0xFF171B3B);
             for (int row = 0; row < grid; row++) {
