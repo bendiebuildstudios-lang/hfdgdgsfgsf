@@ -30,10 +30,16 @@ public final class PartyMinigameScreen extends Screen {
             int row = 0;
             switch (game) {
                 case AMONG_US -> {
-                    add("COMPLETE TASK", cx - 90, y, () -> action("task", null));
+                    if (isRole("IMPOSTOR")) {
+                        add("SABOTAGE LIGHTS", cx - 90, y, () -> action("sabotage", null));
+                    } else {
+                        add("COMPLETE TASK", cx - 90, y, () -> action("task", null));
+                        if (PartyMinigameState.lightsSabotaged())
+                            add("REPAIR LIGHTS", cx + 5, y, () -> action("repair", null));
+                    }
                     if (PartyMinigameState.meetingActive()) {
                         if (PartyGamesRelayClient.isHost())
-                            add("END VOTING", cx + 5, y, () -> action("endmeeting", null));
+                            add("END VOTING", cx + 5, y + 28, () -> action("endmeeting", null));
                     } else {
                         add("CALL MEETING", cx + 5, y, () -> action("report", null));
                     }
@@ -105,6 +111,8 @@ public final class PartyMinigameScreen extends Screen {
             graphics.centeredText(font, Component.literal(PartyMinigameState.status()), cx, 72, 0xFFFFFFFF);
             if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && PartyMinigameState.meetingActive())
                 graphics.centeredText(font, Component.literal("MEETING • VOTES ARE PRIVATE UNTIL THE HOST ENDS THE MEETING"), cx, 132, 0xFFFF7777);
+            else if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && PartyMinigameState.lightsSabotaged())
+                graphics.centeredText(font, Component.literal("LIGHTS SABOTAGED • CREWMATES: REPAIR LIGHTS"), cx, 132, 0xFFFF5555);
             graphics.centeredText(font, Component.literal("TIME LEFT: " + (PartyMinigameState.timer() / 20) + "s"), cx, 90, 0xFFB8C8FF);
             PartyMinigameState.PlayerState me = PartyMinigameState.player(PartyGamesRelayClient.playerId());
             if (me != null) {
