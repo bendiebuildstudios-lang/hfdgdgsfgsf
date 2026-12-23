@@ -66,7 +66,9 @@ public final class PartyMinigameState {
         if (party == null) party = List.of();
         game = selected; active = true; round++; timer = 20 * 180; winner = "";
         meetingActive = false; votes.clear();
-        potatoHolder = ""; potatoTicks = 0; log.clear(); PLAYERS.clear();
+        potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
+        previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
+        log.clear(); PLAYERS.clear();
         for (PartyGamesRelayClient.Player p : party) PLAYERS.put(p.id(), new PlayerState(p.id(), p.name()));
         // Include everyone on the Minecraft server tab list, even players who
         // are outside entity tracking range or have not joined the relay party.
