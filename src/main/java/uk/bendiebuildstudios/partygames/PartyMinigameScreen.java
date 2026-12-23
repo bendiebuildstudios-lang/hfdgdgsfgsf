@@ -113,7 +113,9 @@ public final class PartyMinigameScreen extends Screen {
                 String caption = holder + " • " + PartyMinigameState.potatoSeconds() + "s";
                 String holderUuid = PartyGamesRelayClient.players().stream()
                     .filter(player -> player.id().equals(PartyMinigameState.potatoHolder()))
-                    .map(PartyGamesRelayClient.Player::uuid).findFirst().orElse("");
+                    .map(PartyGamesRelayClient.Player::uuid).findFirst().orElse(
+                        PartyMinigameState.potatoHolder().startsWith("server:")
+                            ? PartyMinigameState.potatoHolder().substring("server:".length()) : "");
                 try {
                     java.util.UUID uuid = java.util.UUID.fromString(holderUuid);
                     PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(uuid), cx - 12, 94, 24);
