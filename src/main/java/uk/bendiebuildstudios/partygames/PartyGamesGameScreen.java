@@ -24,6 +24,8 @@ import net.minecraft.world.entity.animal.bee.Bee;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.network.chat.Component;
 
 public final class PartyGamesGameScreen extends Screen {
@@ -418,21 +420,51 @@ public final class PartyGamesGameScreen extends Screen {
     }
 
     private void drawPetPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (CosmeticProfile.equipped().isBlank()) return;
-        int left=8,top=this.height-146;
-        graphics.fill(left,top,left+108,top+134,0xDD111820);
-        graphics.fill(left,top,left+108,top+3,0xFFFFD84D);
-        graphics.centeredText(this.font,Component.literal("YOUR PET"),left+54,top+8,0xFFFFE45C);
-        // Render the pet as a stable pixel sprite rather than a temporary entity
-        // with an unassigned ID (which caused invisible/black previews).
-        graphics.pose().pushMatrix();
-        float idleBob=(float)Math.sin(System.currentTimeMillis()/420.0D)*1.5F;
-        graphics.pose().translate(28.0F,top+54.0F+idleBob);
-        graphics.pose().scale(1.25F,1.25F);
-        drawCompanion(graphics,0,0);
-        graphics.pose().popMatrix();
-        graphics.centeredText(this.font,Component.literal(CosmeticProfile.equipped().replace('_',' ').toUpperCase(java.util.Locale.ROOT)),
-            left+54,top+112,0xFFFFFFFF);
+        var level = Minecraft.getInstance().level;
+        String pet = CosmeticProfile.equipped();
+        if (level == null || pet.isBlank()) return;
+
+        // Use the real vanilla entity and renderer for every animal/creature pet.
+        // This preserves each mob's actual model, texture, proportions and animation.
+        LivingEntity companion = switch (pet) {
+            case "wolf" -> new Wolf(EntityType.WOLF, level);
+            case "toy_duck" -> new Chicken(EntityType.CHICKEN, level);
+            case "mini_bee" -> new Bee(EntityType.BEE, level);
+            case "slime" -> new Slime(EntityType.SLIME, level);
+            case "villager" -> new Villager(EntityType.VILLAGER, level);
+            case "enderman" -> new EnderMan(EntityType.ENDERMAN, level);
+            case "ender_dragon" -> new EnderDragon(EntityType.ENDER_DRAGON, level);
+            default -> null;
+        };
+
+        int left = 8, top = this.height - 146;
+        graphics.fill(left, top, left + 108, top + 134, 0xDD111820);
+        graphics.fill(left, top, left + 108, top + 3, 0xFFFFD84D);
+        graphics.centeredText(this.font, Component.literal("YOUR PET"), left + 54, top + 8, 0xFFFFE45C);
+
+        if (companion != null) {
+            companion.setId(-1000 - Math.floorMod(pet.hashCode(), 1000));
+            if (companion instanceof Wolf wolf) {
+                wolf.setTame(true, true);
+                wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0);
+            }
+            if (companion instanceof Slime slime) slime.setSize(1, true);
+            animateCompanion(companion, 1.0F);
+            int scale = pet.equals("ender_dragon") ? 12 : pet.equals("enderman") ? 39 : pet.equals("mini_bee") ? 48 : 55;
+            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, left + 4, top + 22,
+                left + 104, top + 116, scale, 0.0F, mouseX, mouseY, companion);
+        } else {
+            // Non-animal cosmetics (for example the crown and paw-trail effects)
+            // remain graphic cosmetics; all actual pets above are rendered as 3D mobs.
+            graphics.pose().pushMatrix();
+            float idleBob = (float)Math.sin(System.currentTimeMillis() / 420.0D) * 1.5F;
+            graphics.pose().translate(left + 28.0F, top + 58.0F + idleBob);
+            graphics.pose().scale(1.25F, 1.25F);
+            drawCompanion(graphics, 0, 0);
+            graphics.pose().popMatrix();
+        }
+        graphics.centeredText(this.font, Component.literal(pet.replace('_', ' ').toUpperCase(java.util.Locale.ROOT)),
+            left + 54, top + 119, 0xFFFFFFFF);
     }
 
     private void drawCompanion(GuiGraphicsExtractor graphics, int x, int y) {
