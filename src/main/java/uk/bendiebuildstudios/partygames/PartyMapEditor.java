@@ -72,7 +72,7 @@ public final class PartyMapEditor {
  private static boolean load(String name){
   try{
    JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();
-   area.clear();tasks.clear();taskRooms.clear();rooms.clear();area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
+   area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
    if(root.has("taskRooms")&&root.get("taskRooms").isJsonArray())for(var v:root.getAsJsonArray("taskRooms"))taskRooms.add(v.getAsString());
    if(root.has("rooms")&&root.get("rooms").isJsonObject())for(var entry:root.getAsJsonObject("rooms").entrySet())rooms.put(entry.getKey().toLowerCase(Locale.ROOT),readPoint(entry.getValue().getAsJsonArray()));
    meetingButton=root.has("meetingButton")&&root.get("meetingButton").isJsonArray()?readPoint(root.getAsJsonArray("meetingButton")):null;

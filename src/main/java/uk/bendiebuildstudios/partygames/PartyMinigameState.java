@@ -73,6 +73,7 @@ public final class PartyMinigameState {
     private static int taskWorldCooldown;
     private static final Map<String,Integer> outOfBoundsTicks = new LinkedHashMap<>();
     private static int taskTrailCooldown;
+    private static int sharedBoundaryTicks;
 
     private PartyMinigameState() {}
 
@@ -133,7 +134,7 @@ public final class PartyMinigameState {
         restoreHiddenPlayers();
         game = selected; active = true; round++; timer = 20 * 180; winner = "";
         meetingActive = false;meetingFlashTicks=0;lightsSabotaged = false; sabotageTicks = 0; votes.clear();
-        worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
+        worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;sharedBoundaryTicks=0;
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
         log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear(); mapArea.clear(); mapLightsSwitch=null;
@@ -235,9 +236,11 @@ public final class PartyMinigameState {
                 }
             }
         }
+        if((game==Game.AMONG_US||game==Game.HIDE_AND_SEEK)&&!mapArea.isEmpty()&&++sharedBoundaryTicks>=8){sharedBoundaryTicks=0;drawSharedBoundary(client);}
+        if(game==Game.AMONG_US)drawTaskTrail();
         if (!PartyGamesRelayClient.isHost()&&!soloTest) return;
         enforceMapBoundary();
-        if(game==Game.AMONG_US)drawTaskTrail();
+        removeDisconnectedPlayers();
         for(PlayerState participant:PLAYERS.values())if(participant.blindTicks>0)participant.blindTicks--;
         if (game == Game.HIDE_AND_SEEK) { tagNearbyPlayers(); checkWin(); }
         if (game == Game.HUNGER_GAMES) syncHungerGamesHealth();
@@ -480,6 +483,33 @@ public final class PartyMinigameState {
             }
         }
         previousHealth = health;
+    }
+
+    private static void drawSharedBoundary(Minecraft client) {
+        if(client.level==null||mapArea.isEmpty())return;
+        List<PartyMapEditor.Point> edge=new ArrayList<>();
+        for(PartyMapEditor.Point q:mapArea){
+            if(!mapArea.contains(new PartyMapEditor.Point(q.x()+1,q.y(),q.z()))
+                ||!mapArea.contains(new PartyMapEditor.Point(q.x()-1,q.y(),q.z()))
+                ||!mapArea.contains(new PartyMapEditor.Point(q.x(),q.y(),q.z()+1))
+                ||!mapArea.contains(new PartyMapEditor.Point(q.x(),q.y(),q.z()-1)))edge.add(q);
+        }
+        int stride=Math.max(1,(edge.size()+63)/64),minY=client.level.getMinY(),maxY=client.level.getMaxY();
+        for(int i=0;i<edge.size();i+=stride){PartyMapEditor.Point q=edge.get(i);
+            for(int y=minY;y<maxY;y+=2)client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,q.x()+0.5,y+0.5,q.z()+0.5,0,0,0);}
+    }
+
+    private static void removeDisconnectedPlayers() {
+        var connection=Minecraft.getInstance().getConnection();if(connection==null)return;
+        Set<String> online=new LinkedHashSet<>();
+        for(var info:connection.getOnlinePlayers())online.add(info.getProfile().name().toLowerCase(java.util.Locale.ROOT));
+        for(PlayerState p:new ArrayList<>(PLAYERS.values())){
+            if(p.id.equals("practice-bot")||p.id.equals(localPlayerId()))continue;
+            if(!online.contains(p.name.toLowerCase(java.util.Locale.ROOT))){
+                PLAYERS.remove(p.id);outOfBoundsTicks.remove(p.id);note(p.name+" left the server and was removed from the game.");
+            }
+        }
+        checkWin();
     }
 
     private static void drawTaskTrail() {
