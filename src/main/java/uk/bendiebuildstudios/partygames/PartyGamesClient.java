@@ -158,6 +158,11 @@ public final class PartyGamesClient implements ClientModInitializer {
             new PartyGamesHud()
         );
 
+        HudElementRegistry.addLast(
+            Identifier.fromNamespaceAndPath(MOD_ID, "party_minigame_task_hud"),
+            new PartyMinigameHud()
+        );
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (TOGGLE_BOARD.consumeClick()) {
                 if (client.gui.screen() instanceof PartyGamesGameScreen) {
