@@ -186,6 +186,7 @@ public final class PartyBingoNpc {
     public static synchronized String name(){load();return name;}
     public static synchronized String skinUrl(){load();return skinUrl;}
     public static synchronized int number(){load();return number;}
+    public static synchronized boolean isSpeaking(){ return talkTicks > 0; }
     public static synchronized float headPitch(){
         if(talkTicks<=0||talkFrames.isEmpty())return 0;
         return Math.max(-38.0f,Math.min(38.0f,talkFrames.get(Math.min(talkIndex,talkFrames.size()-1)).pitch()));
