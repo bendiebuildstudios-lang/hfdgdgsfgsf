@@ -227,10 +227,11 @@ public final class PartyGamesGameScreen extends Screen {
                 graphics.fill(x, y, x + 2, y + cellH - 2, 0xFFE2E8FF);
                 graphics.fill(x + cellW - 4, y, x + cellW - 2, y + cellH - 2, 0xFFE2E8FF);
                 if (number > 0) {
-                    // blit expects destination width and height here, not
-                    // the bottom-right screen coordinates.
-                    graphics.blit(PartyGamesGameState.imageTheme.textureFor(number), x + 3, y + 3,
-                        cellW - 8, cellH - 8, 0.0F, 0.0F, 256.0F, 256.0F);
+                    // GuiGraphicsExtractor uses destination end coordinates and
+                    // normalized UV bounds (0..1) for a full texture.
+                    graphics.blit(PartyGamesGameState.imageTheme.textureFor(number),
+                        x + 3, y + 3, x + cellW - 5, y + cellH - 5,
+                        0.0F, 1.0F, 0.0F, 1.0F);
                     
                 }
             }
