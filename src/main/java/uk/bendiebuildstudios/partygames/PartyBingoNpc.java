@@ -100,6 +100,18 @@ public final class PartyBingoNpc {
     }
     public static synchronized String gameMode() { load(); return gameMode; }
     public static synchronized String imageTheme() { load(); return imageTheme; }
+    public static synchronized int setNameConfig(String args, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String[] parts = args == null ? new String[0] : args.trim().split("\\s+");
+        if (parts.length == 0) return setName("", source);
+        if (parts.length == 1) return setName(parts[0], source);
+        return setNameAndMode(parts[0], parts[1], parts.length > 2 ? parts[2] : "", source);
+    }
+    public static synchronized int setSkinConfig(String args, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String[] parts = args == null ? new String[0] : args.trim().split("\\s+");
+        if (parts.length == 0) return setSkinUrl("", source);
+        if (parts.length == 1) return setSkinUrl(parts[0], source);
+        return setSkinProfile(parts[0], parts[1], parts.length > 2 ? parts[2] : "", source);
+    }
     public static synchronized int setSkinUrl(String value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load(); String url=value==null?"":value.trim();
         if(!(url.startsWith("https://")||url.startsWith("http://"))||url.length()>2048){source.sendFeedback(Component.literal("§cUse a direct HTTP(S) skin-image URL."));return 0;}
