@@ -122,7 +122,7 @@ public final class PartyGamesAudio {
         String soundPack = CosmeticProfile.equippedSoundPack();
         if (soundPack == null || soundPack.isBlank()) return;
         String pet = soundPack.equals("sound_default") ? CosmeticProfile.equipped()
-            : soundPack.equals("sound_wolf") ? "wolf" : soundPack.replace("sound_", "");
+            : soundPack.equals("sound_wolf") ? "wolf" : soundPack.equals("sound_dragon") ? "ender_dragon" : soundPack.replace("sound_", "");
         String sound = switch (pet) {
             case "wolf" -> "entity.wolf.growl";
             case "toy_duck" -> "entity.chicken.hurt";
