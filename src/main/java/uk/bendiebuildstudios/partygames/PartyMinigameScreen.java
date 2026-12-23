@@ -42,8 +42,8 @@ public final class PartyMinigameScreen extends Screen {
                     if (isRole("IMPOSTOR")) {
                         add("SABOTAGE LIGHTS", cx - 90, y, () -> action("sabotage", null));
                         if(PartyMinigameState.soloTest()){
-                            add("BLIND PRACTICE BOT",cx-90,y+24,()->action("blind","practice-bot"));
-                            add("KILL PRACTICE BOT",cx-90,y+48,()->action("kill","practice-bot"));
+                            add("BLIND PRACTICE BOT",cx-90,y+24,()->action("blind","practice-bot-1"));
+                            add("KILL PRACTICE BOT",cx-90,y+48,()->action("kill","practice-bot-1"));
                         }
                     } else {
                         if (PartyMinigameState.taskCount() == 0)
@@ -61,7 +61,7 @@ public final class PartyMinigameScreen extends Screen {
                 }
                 case HIDE_AND_SEEK -> {
                     if(isRole("SEEKER")&&PartyMinigameState.soloTest())
-                        add("TAG PRACTICE BOT",cx-90,y,()->action("tag","practice-bot"));
+                        add("TAG PRACTICE BOT",cx-90,y,()->action("tag","practice-bot-1"));
                     else if(isRole("HIDER"))
                         add("HIDE / UNHIDE", cx - 90, y, () -> action("hide", null));
                 }
