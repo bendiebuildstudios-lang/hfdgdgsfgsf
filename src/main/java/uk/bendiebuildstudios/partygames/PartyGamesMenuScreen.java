@@ -192,10 +192,10 @@ public final class PartyGamesMenuScreen extends Screen {
                     x + 12, top + 108, w - 24, 32);
             }
             case PARTY -> {
-                addPrimaryButton("CREATE PARTY", b -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()), x + 12, this.height - 76, 170, 34);
-                addSecondaryButton("JOIN PARTY", b -> show(Page.CODE), x + 194, this.height - 76,
+                addPrimaryButton("CREATE LOBBY", b -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()), x + 12, this.height - 76, 170, 34);
+                addSecondaryButton("JOIN LOBBY", b -> show(Page.CODE), x + 194, this.height - 76,
                     Math.max(140, Math.min(180, w - 206)), 34);
-                addSecondaryButton("LEAVE PARTY", b -> PartyGamesRelayClient.leave(), x + 12, this.height - 36, 170, 26);
+                addSecondaryButton("LEAVE LOBBY", b -> PartyGamesRelayClient.leave(), x + 12, this.height - 36, 170, 26);
             }
             case REDEEM -> {
                 int keyW = 48;
@@ -435,13 +435,15 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case PARTY -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
-                label(graphics, "YOUR PARTY", x + 24, 76, 0xFFFFFFFF);
+                label(graphics, "PARTY LOBBY", x + 24, 76, 0xFFFFFFFF);
                 label(graphics, PartyGamesRelayClient.status(), x + 24, 100, 0xFFE0E7FF);
                 label(graphics, PartyGamesRelayClient.lobbyCode().isEmpty()
                     ? "Create a party to generate an invite code."
                     : "INVITE CODE: " + PartyGamesRelayClient.lobbyCode(), x + 24, 126, 0xFFFFE45C);
                 label(graphics, "PLAYERS", x + 24, 158, 0xFFFFFFFF);
                 int playerY = 184;
+                if (PartyGamesRelayClient.players().isEmpty())
+                    label(graphics, "No players yet. Create a lobby or join with an invite code.", x + 24, playerY + 6, 0xFFE0E7FF);
                 for (PartyGamesRelayClient.Player player : PartyGamesRelayClient.players()) {
                     drawPlayerHead(graphics, player, x + 24, playerY);
                     label(graphics, player.name() + (player.host() ? "  •  HOST" : ""), x + 60, playerY + 6, 0xFFFFFFFF);
