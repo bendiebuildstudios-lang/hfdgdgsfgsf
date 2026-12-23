@@ -177,9 +177,12 @@ public final class PartyMinigameScreen extends Screen {
             }
             int y = 150;
             for (PartyMinigameState.PlayerState p : PartyMinigameState.players()) {
+                String[] suitColours={"RED","BLUE","GREEN","YELLOW","PURPLE","CYAN","ORANGE","PINK","LIME","MAGENTA","LIGHT BLUE","LIGHT GRAY","GRAY","BROWN","BLACK","WHITE"};
+                String suit=PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US
+                    ? "  •  "+suitColours[Math.floorMod(p.woolColour,suitColours.length)] : "";
                 String line = PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS
                     ? p.name + "  •  SCORE " + p.score + "  •  " + (p.choice.isEmpty() ? "CHOOSING" : "LOCKED IN")
-                    : (p.alive ? "● " : "✕ ") + p.name + "  " + (p.alive ? "ALIVE" : "OUT")
+                    : (p.alive ? "● " : "✕ ") + p.name + suit + "  " + (p.alive ? "ALIVE" : "OUT")
                         + "  HP " + p.health + "  TASKS " + p.tasksDone + "  " + p.item;
                 graphics.centeredText(font, Component.literal(line), cx, y, p.alive ? 0xFFFFFFFF : 0xFF888888);
                 y += 16;
