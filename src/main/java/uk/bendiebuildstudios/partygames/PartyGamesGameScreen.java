@@ -65,7 +65,7 @@ public final class PartyGamesGameScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("HOST END GAME"), b -> {
             if (!PartyGamesRelayClient.isConnected() || PartyGamesRelayClient.isHost())
                 PartyGamesGameState.endByHost();
-        }).bounds(12, this.height - 30, 118, 20).build());
+        }).bounds(12, 8, 118, 22).build());
     }
 
     @Override
@@ -309,7 +309,8 @@ public final class PartyGamesGameScreen extends Screen {
                 lines.set(5,last+"...");
             }
             int lineHeight=11;
-            int captionY=this.height-94-(lines.size()-1)*lineHeight;
+            int captionBase=(PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75||PartyGamesGameState.mode==PartyGamesGameState.Mode.ARCADE_4X4)?this.height-70:this.height-94;
+            int captionY=captionBase-(lines.size()-1)*lineHeight;
             graphics.fill(centre-captionWidth/2-8,captionY-5,centre+captionWidth/2+8,
                 captionY+lines.size()*lineHeight+3,0xCC101827);
             for(int i=0;i<lines.size();i++)
@@ -470,6 +471,15 @@ public final class PartyGamesGameScreen extends Screen {
             drawCompanion(graphics, 0, 0);
             graphics.pose().popMatrix();
         }
+        String accessory = CosmeticProfile.equippedAccessory();
+        if (accessory.equals("accessory_crown") || pet.equals("crown")) {
+            int crownX = left + 39, crownY = top + 27;
+            graphics.fill(crownX, crownY + 8, crownX + 30, crownY + 13, 0xFFFFC928);
+            graphics.fill(crownX + 2, crownY + 2, crownX + 7, crownY + 9, 0xFFFFE45C);
+            graphics.fill(crownX + 12, crownY - 2, crownX + 18, crownY + 9, 0xFFFFE45C);
+            graphics.fill(crownX + 23, crownY + 2, crownX + 28, crownY + 9, 0xFFFFE45C);
+            graphics.fill(crownX + 5, crownY + 9, crownX + 25, crownY + 11, 0xFFFFFFFF);
+        }
         graphics.centeredText(this.font, Component.literal(pet.replace('_', ' ').toUpperCase(java.util.Locale.ROOT)),
             left + 54, top + 119, 0xFFFFFFFF);
     }
@@ -567,12 +577,12 @@ public final class PartyGamesGameScreen extends Screen {
         if(mode==PartyGamesGameState.Mode.ARCADE_4X4){
             graphics.fill(x+8,y+2,x+66,y+59,jacket);graphics.fill(x+14,y+8,x+34,y+28,0xFFFFFFFF);graphics.fill(x+42,y+8,x+60,y+28,0xFFFFFFFF);
             graphics.fill(x+22,y+14,x+29,y+24,0xFF111827);graphics.fill(x+48,y+14,x+55,y+24,0xFF111827);
-            graphics.fill(x+25,y+35,x+52,y+48,0xFF6E203D);graphics.fill(x+5,y+59,x+69,y+78,0xFF5D3E91);
+            graphics.fill(x+25,y+39,x+52,y+50,0xFF35151C);graphics.fill(x+5,y+59,x+69,y+78,0xFF5D3E91);
         }else{
             graphics.fill(x+7,y+1,x+68,y+61,hair);graphics.fill(x+14,y+8,x+61,y+56,skin);graphics.fill(x+14,y+8,x+61,y+18,hair);
             graphics.fill(x+7,y+17,x+17,y+48,hair);graphics.fill(x+58,y+17,x+68,y+48,hair);
             graphics.fill(x+22,y+25,x+29,y+32,0xFF211B19);graphics.fill(x+46,y+25,x+53,y+32,0xFF211B19);
-            graphics.fill(x+35,y+31,x+41,y+39,0xFFD69F78);graphics.fill(x+27,y+47,x+48,y+51,0xFF8B4547);
+            graphics.fill(x+35,y+31,x+41,y+39,0xFFD69F78);
             graphics.fill(x+4,y+60,x+71,y+82,jacket);graphics.fill(x+29,y+60,x+46,y+70,0xFFE2E8F0);
             graphics.fill(x+35,y+68,x+40,y+79,mode==PartyGamesGameState.Mode.BRITISH_90?0xFFB63D4D:0xFFFFD84D);
             if(mode==PartyGamesGameState.Mode.BRITISH_90){graphics.fill(x+10,y-2,x+65,y+5,0xFF1F2937);graphics.fill(x+27,y-8,x+48,y-2,0xFF1F2937);}
@@ -596,8 +606,8 @@ public final class PartyGamesGameScreen extends Screen {
             }
         }
         boolean talking=PartyGamesAudio.isAnnouncementPlaying()&&(System.currentTimeMillis()/135L)%2L==0L;
-        graphics.fill(x+28,y+34,x+45,y+(talking?48:39),0xFF35151C);
-        if(talking){graphics.fill(x+30,y+35,x+43,y+38,0xFFFFFFFF);graphics.fill(x+32,y+42,x+41,y+46,0xFFB83E59);}
+        graphics.fill(x+28,y+39,x+45,y+(talking?53:44),0xFF35151C);
+        if(talking){graphics.fill(x+30,y+40,x+43,y+43,0xFFFFFFFF);graphics.fill(x+32,y+47,x+41,y+51,0xFFB83E59);}
     }
 
     private void drawScribble(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
