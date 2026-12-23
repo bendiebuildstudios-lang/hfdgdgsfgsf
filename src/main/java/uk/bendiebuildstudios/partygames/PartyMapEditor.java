@@ -82,10 +82,18 @@ public final class PartyMapEditor {
    interactionCooldown=10;
   }
   if(beacons){
-   for(Point p:area)if(client.level.random.nextInt(12)==0)
+   List<Point> floor=new ArrayList<>(area);
+   for(int i=0;i<Math.min(24,floor.size());i++){
+    Point p=floor.get(client.level.random.nextInt(floor.size()));
     client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,p.y()+0.12,p.z()+0.5,0,0.015,0);
-   for(Point p:tasks)if(client.level.random.nextInt(2)==0)
-    client.level.addParticle(ParticleTypes.END_ROD,p.x()+0.5,p.y()+0.35,p.z()+0.5,0,0.025,0);
+   }
+   for(Point p:tasks){
+    double y=p.y()+0.12;
+    for(int i=0;i<4;i++){
+     double x=p.x()+(i==0||i==3?0.08:0.92),z=p.z()+(i<2?0.08:0.92);
+     client.level.addParticle(ParticleTypes.END_ROD,x,y,z,0,0.015,0);
+    }
+   }
   }
  }
  public static int setTask(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
