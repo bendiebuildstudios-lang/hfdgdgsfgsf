@@ -42,7 +42,8 @@ public final class PartyMinigameScreen extends Screen {
                     if (isRole("IMPOSTOR")) {
                         add("SABOTAGE LIGHTS", cx - 90, y, () -> action("sabotage", null));
                     } else {
-                        add("COMPLETE TASK", cx - 90, y, () -> action("task", null));
+                        if (PartyMinigameState.taskCount() == 0)
+                            add("COMPLETE TASK", cx - 90, y, () -> action("task", null));
                         if (PartyMinigameState.lightsSabotaged())
                             add("REPAIR LIGHTS", cx + 110, y, () -> action("repair", null));
                     }
@@ -148,6 +149,9 @@ public final class PartyMinigameScreen extends Screen {
             if (me != null) {
                 String privateInfo = "YOUR ROLE: " + me.role + " • TASKS: " + me.tasksDone + " • HEALTH: " + me.health + " • ITEM: " + me.item;
                 graphics.centeredText(font, Component.literal(privateInfo), cx, 112, 0xFFFFE45C);
+                if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && PartyMinigameState.taskCount() > 0)
+                    graphics.centeredText(font, Component.literal("MAP TASKS: punch each glowing white block • use the arrow at the top to navigate"),
+                        cx, 132, 0xFFB8F3CE);
             }
             int y = 150;
             for (PartyMinigameState.PlayerState p : PartyMinigameState.players()) {
