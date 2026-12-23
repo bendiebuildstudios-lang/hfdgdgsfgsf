@@ -438,8 +438,8 @@ public final class PartyGamesMenuScreen extends Screen {
                 label(graphics, "Enter the five digits using the keypad below.", x + 24, 98, 0xFFE0E7FF);
                 centered(graphics, redeemCodeValue.isEmpty() ? "— — — — —"
                     : String.join(" ", redeemCodeValue.split("")), centre, 130, 0xFFFFE45C);
-                label(graphics, redeemStatus, x + 24, 320, 0xFFFFE45C);
-                label(graphics, "Each code can be claimed once per Minecraft account.", x + 24, 342, 0xFFE0E7FF);
+                label(graphics, redeemStatus, x + 24, 414, 0xFFFFE45C);
+                label(graphics, "Each code can be claimed once per Minecraft account.", x + 24, 436, 0xFFE0E7FF);
             }
             case CODE -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
