@@ -495,7 +495,7 @@ public final class PartyMinigameState {
     private static void handleWorldInteractions() {
         Minecraft client=Minecraft.getInstance();if(client.player==null||client.level==null||client.gui.screen()!=null)return;
         String local=localPlayerId();if(worldActionCooldown>0)worldActionCooldown--;
-        if(game==Game.AMONG_US&&active&&client.options.keyAttack.isDown()&&worldActionCooldown==0){
+        if(game==Game.AMONG_US&&active&&(client.options.keyAttack.isDown()||client.options.keyUse.isDown())&&worldActionCooldown==0){
             PlayerState me=PLAYERS.get(local);
             if(client.hitResult instanceof net.minecraft.world.phys.BlockHitResult block){
                 var pos=block.getBlockPos();
