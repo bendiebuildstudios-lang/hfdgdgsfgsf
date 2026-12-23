@@ -30,6 +30,7 @@ public final class PartyMinigameState {
         public boolean alive = true, ready = true;
         public boolean deadBody, votedOut;
         public int blindTicks;
+        public double deadX, deadY, deadZ;
         public int tasksDone, health = 20, eliminations;
         public String item = "NONE";
         public String choice = "";
@@ -321,8 +322,13 @@ public final class PartyMinigameState {
                 var actor=client.level.players().stream().filter(e->e.getName().getString().equals(p.name)).findFirst().orElse(null);
                 var victim=client.level.players().stream().filter(e->e.getName().getString().equals(target.name)).findFirst().orElse(null);
                 inRange=actor!=null&&victim!=null&&actor.distanceToSqr(victim)<=16.0;
+                if(inRange&&victim!=null){target.deadX=victim.getX();target.deadY=victim.getY();target.deadZ=victim.getZ();}
             }
             if(!inRange)return;
+            if(soloTest){
+                var local=Minecraft.getInstance().player;
+                if(local!=null){target.deadX=local.getX()+1.0;target.deadY=local.getY();target.deadZ=local.getZ();}
+            }
             target.alive=false;target.deadBody=true;p.eliminations++;note(target.name+" was killed by "+p.name+".");
         } else if ("blind".equals(action) && "IMPOSTOR".equals(p.role) && !meetingActive && data.has("target")) {
             PlayerState target=PLAYERS.get(data.get("target").getAsString());
@@ -493,7 +499,9 @@ public final class PartyMinigameState {
         String[] palette={"red_wool","blue_wool","green_wool","yellow_wool","purple_wool","cyan_wool"};
         var chosen=BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft",palette[Math.floorMod(player.id.hashCode(),palette.length)]));
         BlockParticleOption particle=new BlockParticleOption(ParticleTypes.BLOCK,chosen.defaultBlockState());
-        double x=entity.getX(),y=entity.getY(),z=entity.getZ();
+        double x=player.deadBody?player.deadX:entity.getX();
+        double y=player.deadBody?player.deadY:entity.getY();
+        double z=player.deadBody?player.deadZ:entity.getZ();
         if(player.deadBody){
             for(int i=0;i<5;i++)entity.level().addParticle(particle,x-0.36+i*0.18,y+0.18,z,0,0,0);
             entity.level().addParticle(particle,x+0.48,y+0.2,z,0,0,0);
@@ -609,6 +617,7 @@ public final class PartyMinigameState {
             item.addProperty("alive",p.alive); item.addProperty("ready",p.ready); item.addProperty("tasksDone",p.tasksDone);
             item.addProperty("health",p.health); item.addProperty("item",p.item); item.addProperty("eliminations",p.eliminations);
             item.addProperty("blindTicks",p.blindTicks);item.addProperty("deadBody",p.deadBody);item.addProperty("votedOut",p.votedOut);
+            item.addProperty("deadX",p.deadX);item.addProperty("deadY",p.deadY);item.addProperty("deadZ",p.deadZ);
             item.addProperty("choice",p.choice); item.addProperty("score",p.score);
             JsonArray completed=new JsonArray();for(Integer index:p.completedTasks)completed.add(index);item.add("completedTasks",completed);
             people.add(item);
@@ -660,6 +669,9 @@ public final class PartyMinigameState {
                 p.blindTicks=item.has("blindTicks")?item.get("blindTicks").getAsInt():0;
                 p.deadBody=item.has("deadBody")&&item.get("deadBody").getAsBoolean();
                 p.votedOut=item.has("votedOut")&&item.get("votedOut").getAsBoolean();
+                p.deadX=item.has("deadX")?item.get("deadX").getAsDouble():0;
+                p.deadY=item.has("deadY")?item.get("deadY").getAsDouble():0;
+                p.deadZ=item.has("deadZ")?item.get("deadZ").getAsDouble():0;
                 p.choice=item.has("choice")?item.get("choice").getAsString():"";
                 p.score=item.has("score")?item.get("score").getAsInt():0;
                 if(item.has("completedTasks")&&item.get("completedTasks").isJsonArray())
