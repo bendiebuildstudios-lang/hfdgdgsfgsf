@@ -532,15 +532,18 @@ public final class PartyMinigameState {
         }
         if (game != Game.HOT_POTATO) return;
         if (potatoInputCooldown > 0) potatoInputCooldown--;
-        if (localPlayerId().equals(potatoHolder)
-            && client.options.keyAttack.isDown() && client.hitResult instanceof EntityHitResult hit
+        if (client.options.keyAttack.isDown() && client.hitResult instanceof EntityHitResult hit
             && hit.getEntity() instanceof net.minecraft.world.entity.player.Player target
             && potatoInputCooldown == 0) {
             String targetName = target.getName().getString();
             String targetId = PLAYERS.values().stream().filter(p -> p.name.equalsIgnoreCase(targetName))
                 .map(p -> p.id).findFirst().orElse("");
-            if (!targetId.isBlank()) {
+            if (!targetId.isBlank() && localPlayerId().equals(potatoHolder)) {
                 requestAction("pass", targetId);
+                potatoInputCooldown = 12;
+            } else if (!targetId.isBlank() && localPlayerId().equals(potatoPreviousHolder)
+                && targetId.equals(potatoHolder)) {
+                requestAction("return", targetId);
                 potatoInputCooldown = 12;
             }
         }
