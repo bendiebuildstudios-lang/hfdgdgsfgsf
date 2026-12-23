@@ -57,7 +57,7 @@ public final class PartyGamesWorldRenderer {
         Set<Long> columns = new HashSet<>();
         for (PartyMapEditor.Point p : area) columns.add(column(p.x(), p.z()));
         int floorY = area.stream().mapToInt(PartyMapEditor.Point::y).min().orElse(0) + 1;
-        int topY = Math.max(floorY + 1, maxY);
+        int topY = floorY + 0.12;
         Identifier hologramTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(hologramTexture), (pose, out) -> {
             for (PartyMapEditor.Point p : area) {
@@ -133,7 +133,7 @@ public final class PartyGamesWorldRenderer {
         poseStack.popPose();
     }
 
-    /** Draw an unmistakable, continuous golden outline around the current potato holder. */
+    /** Draw an unmistakable, continuous red glow outline around the current potato holder. */
     private static void drawPotatoHolderOutline(LevelRenderContext context, PoseStack poseStack,
                                                 net.minecraft.world.entity.player.Player entity) {
         var bounds = entity.getBoundingBox().inflate(0.045);
