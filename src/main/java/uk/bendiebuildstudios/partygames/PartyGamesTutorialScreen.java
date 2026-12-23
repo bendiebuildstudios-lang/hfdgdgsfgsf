@@ -27,6 +27,8 @@ public final class PartyGamesTutorialScreen extends Screen {
         this.mode = mode;
         this.theme = theme;
         this.remotePreview = remotePreview;
+        // Marvel's longer opening gets five extra seconds before the visual tutorial begins.
+        this.stepTicksRemaining = theme == PartyGamesImageTheme.Theme.MARVEL ? 260 : 160;
         PartyGamesGameState.mode = mode;
         if (theme != null) PartyGamesGameState.imageTheme = theme;
         for (int row = 0; row < 5; row++) {
@@ -66,6 +68,7 @@ public final class PartyGamesTutorialScreen extends Screen {
             else if (step == 3) PartyGamesAudio.playAnnouncement("full-house");
         } else {
             if (step == 1) PartyGamesAudio.playAnnouncement("first-a-line");
+            else if (step == 4) PartyGamesAudio.playAnnouncement("then-a-pattern");
             else if (step == 5) PartyGamesAudio.playAnnouncement("full-house");
         }
         clearWidgets();
@@ -80,7 +83,7 @@ public final class PartyGamesTutorialScreen extends Screen {
             return;
         }
         boolean voiceStep = step == 0 || (mode == PartyGamesGameState.Mode.BRITISH_90
-            ? step == 1 || step == 2 || step == 3 : step == 1 || step == 3);
+            ? step == 1 || step == 2 || step == 3 : step == 1 || step == 4 || step == 5);
         if (stepTicksRemaining <= 1 && voiceStep && PartyGamesAudio.isAnnouncementPlaying()) return;
         if (--stepTicksRemaining <= 0) {
             if (step < finalStep()) advance();
@@ -115,17 +118,17 @@ public final class PartyGamesTutorialScreen extends Screen {
         if(mode==PartyGamesGameState.Mode.ARCADE_4X4){
             return switch(step){
                 case 1 -> "ALL 4 HORIZONTAL LINES";
-                case 2 -> "ALL 4 VERTICAL LINES";
-                case 3 -> "BOTH DIAGONALS";
+                case 2 -> "BOTH DIAGONALS";
+                case 3 -> "ALL 4 VERTICAL LINES";
                 case 4 -> "THEN: A RANDOM PATTERN";
                 case 5 -> "FINALLY: A FULL HOUSE";
-            default -> "EYES DOWN — GET READY";
+                default -> "EYES DOWN — GET READY";
             };
         }
         return switch (step) {
-            case 1 -> "FIRST: A LINE ACROSS";
-            case 2 -> "A LINE DOWN";
-            case 3 -> "A DIAGONAL LINE";
+            case 1 -> "FIRST: ALL HORIZONTAL ROWS";
+            case 2 -> "THEN: BOTH DIAGONALS";
+            case 3 -> "ALL VERTICAL COLUMNS";
             case 4 -> "THEN: A RANDOM PATTERN";
             default -> "FINALLY: A FULL HOUSE";
         };
@@ -152,17 +155,17 @@ public final class PartyGamesTutorialScreen extends Screen {
         }
         if(mode==PartyGamesGameState.Mode.ARCADE_4X4){
             return switch(step){
-                case 1 -> "Every one of the four horizontal rows is a possible line.";
-                case 2 -> "Every one of the four vertical columns is a possible line.";
-                case 3 -> "Both diagonals — top-left to bottom-right and top-right to bottom-left — count.";
+                case 1 -> "Every horizontal row, from the top row down to the bottom row, can win.";
+                case 2 -> "Both corner-to-corner diagonals count: top-left to bottom-right and top-right to bottom-left.";
+                case 3 -> "Every vertical column, from left to right, can also win.";
                 case 4 -> "The next target is a randomly selected pattern. Match every highlighted space.";
                 default -> "The final target is a full house: every space on your card is marked.";
             };
         }
         return switch (step) {
-            case 1 -> "Mark every called number across one complete horizontal row.";
-            case 2 -> "A vertical line counts too: complete every space in one column.";
-            case 3 -> "A diagonal from corner to corner also counts as a line.";
+            case 1 -> "Complete any horizontal row. The tutorial shows every row from top to bottom.";
+            case 2 -> "Both corner-to-corner diagonals count: top-left to bottom-right and top-right to bottom-left.";
+            case 3 -> "Vertical columns count too. The tutorial shows them from left to right.";
             case 4 -> "The next target is a randomly selected pattern. Match every highlighted space.";
             default -> "The final target is a full house: every space on your card is marked.";
         };
@@ -174,8 +177,8 @@ public final class PartyGamesTutorialScreen extends Screen {
         if(mode==PartyGamesGameState.Mode.ARCADE_4X4 && step>=1 && step<=3){
             int cycle=Math.min(3,Math.max(0,(160-stepTicksRemaining)/40));
             if(step==1)return row==cycle;
-            if(step==2)return col==cycle;
-            return stepTicksRemaining > 80 ? row==col : row==grid-1-col;
+            if(step==2)return stepTicksRemaining > 80 ? row==col : row==grid-1-col;
+            return col==cycle;
         }
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             if (step == 1) return row == 0;
@@ -183,8 +186,8 @@ public final class PartyGamesTutorialScreen extends Screen {
             return true;
         }
         if (step == 1) return row == Math.min(grid-1,Math.max(0,(200-stepTicksRemaining)/40));
-        if (step == 2) return col == Math.min(grid-1,Math.max(0,(200-stepTicksRemaining)/40));
-        if (step == 3) return stepTicksRemaining > 50 ? row==col : row==grid-1-col;
+        if (step == 2) return stepTicksRemaining > 50 ? row==col : row==grid-1-col;
+        if (step == 3) return col == Math.min(grid-1,Math.max(0,(200-stepTicksRemaining)/40));
         if (step == 4) return pattern[row][col];
         return true;
     }
