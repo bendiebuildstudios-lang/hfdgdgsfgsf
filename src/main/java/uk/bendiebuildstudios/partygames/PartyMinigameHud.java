@@ -70,7 +70,24 @@ public final class PartyMinigameHud implements HudElement {
             graphics.fill(graphics.guiWidth()/2-110,graphics.guiHeight()/2-24,graphics.guiWidth()/2+110,graphics.guiHeight()/2+18,0xEE9F1515);
             graphics.centeredText(client.font,Component.literal("MEETING CALLED"),graphics.guiWidth()/2,graphics.guiHeight()/2-10,0xFFFFFFFF);
         }
-        if (me == null || (!"CREWMATE".equals(me.role)&&!PartyMinigameState.soloTest())) return;
+        if (me == null) return;
+        graphics.fill(8, 8, 166, 56, 0xDD101A25);
+        graphics.fill(8, 8, 166, 11, "IMPOSTOR".equals(me.role) ? 0xFFE34B59 : 0xFF55E58B);
+        graphics.centeredText(client.font, Component.literal("AMONG US"), 87, 15, 0xFFFFFFFF);
+        graphics.centeredText(client.font, Component.literal("ROLE: " + me.role), 87, 28,
+            "IMPOSTOR".equals(me.role) ? 0xFFFF7777 : 0xFF9BFFBD);
+        graphics.centeredText(client.font, Component.literal("TASKS: " + me.tasksDone + "/" + PartyMinigameState.taskCount()),
+            87, 41, 0xFFE8F0F7);
+        if (!"CREWMATE".equals(me.role) && !PartyMinigameState.soloTest()) {
+            graphics.centeredText(client.font, Component.literal("Find and stop the impostor."),
+                graphics.guiWidth() / 2, 64, 0xFFFF7777);
+            return;
+        }
+        if (PartyMinigameState.taskCount() == 0) {
+            graphics.centeredText(client.font, Component.literal("NO MAP TASKS REGISTERED — SET TASKS WITH /AMAP SETTASK"),
+                graphics.guiWidth() / 2, 64, 0xFFFFD45A);
+            return;
+        }
         int nearest = -1;
         double nearestDistance = Double.MAX_VALUE;
         PartyMapEditor.Point target = null;
