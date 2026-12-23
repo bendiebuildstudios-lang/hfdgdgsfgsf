@@ -191,11 +191,12 @@ public final class PartyGamesAudio {
             case AMERICAN_75 -> number <= 75 ? "bingo/american/" + number : null;
             case IMAGE_5X5 -> {
                 String themeId = PartyGamesGameState.imageTheme.id();
-                // Numbered call recordings are currently present for Fortnite
-                // and Disney image themes. Do not play unrelated audio for the
-                // other image themes.
-                yield (themeId.equals("fortnite") || themeId.equals("disney"))
-                    ? "bingo/image/" + themeId + "/" + number : null;
+                // Numbered voice clips are packaged for every image theme.
+                // Food recordings are stored under the legacy "bbq" resource ID.
+                String audioTheme = themeId.equals("food") ? "bbq" : themeId;
+                yield (audioTheme.equals("bbq") || audioTheme.equals("disney")
+                    || audioTheme.equals("marvel") || audioTheme.equals("fortnite"))
+                    ? "bingo/image/" + audioTheme + "/" + number : null;
             }
             case ARCADE_4X4 -> number <= 80 ? "bingo/arcade/" + number : null;
         };
