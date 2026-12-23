@@ -193,6 +193,7 @@ public final class PartyGamesGameState {
         int number;
         do { number = RANDOM.nextInt(max) + 1; } while (called.contains(number));
         called.add(number);
+        PartyBingoNpc.onNumberCalled(number);
         if (mode == Mode.ARCADE_4X4 && number == 23) special23Ticks = 60;
         PartyGamesRelayClient.publishState();
         return number;

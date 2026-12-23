@@ -86,6 +86,9 @@ public final class PartyBingoNpc {
     public static synchronized int setNumber(int value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load(); number=value; startTalk(); return saveFeedback(source,"Bingo hologram number set to "+number+".");
     }
+    public static synchronized void onNumberCalled(int value) {
+        load(); number=Math.max(1,Math.min(90,value)); startTalk();
+    }
     public static synchronized int preview(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load(); if(!configured){source.sendFeedback(Component.literal("§cUse /amap setupnpc first."));return 0;}
         previewTicks=20*60; source.sendFeedback(Component.literal("§aCaller preview enabled for 60 seconds.")); return 1;
@@ -145,7 +148,11 @@ public final class PartyBingoNpc {
             x=f.x();y=f.y();z=f.z();yaw=f.yaw();
             if(++walkIndex>=walkFrames.size())playingWalk=false;
         }
-        if (talkTicks>0) { talkIndex=Math.min(talkIndex,talkFrames.size()-1); talkTicks--; if(talkTicks==0)talkIndex=0; }
+        if (talkTicks>0 && !talkFrames.isEmpty()) {
+            talkIndex=Math.min(talkIndex+1,talkFrames.size()-1);
+            talkTicks--;
+            if(talkTicks==0)talkIndex=0;
+        }
         if (previewTicks>0) previewTicks--;
     }
     public static synchronized boolean visible(){load();return configured&&(previewTicks>0||playingWalk);}

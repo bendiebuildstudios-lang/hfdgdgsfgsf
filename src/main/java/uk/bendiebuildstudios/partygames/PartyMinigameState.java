@@ -156,9 +156,10 @@ public final class PartyMinigameState {
     public static synchronized void startSolo(Game selected) {
         Minecraft client=Minecraft.getInstance();if(client.player==null)return;
         String uuid=client.player.getUUID().toString();soloPlayerId="solo:"+uuid;
-        List<PartyGamesRelayClient.Player> practice=List.of(
-            new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid),
-            new PartyGamesRelayClient.Player("practice-bot","Practice Bot",false,""));
+        List<PartyGamesRelayClient.Player> practice = selected == Game.HOT_POTATO && !POTATO_SELECTION.isEmpty()
+            ? List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid))
+            : List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid),
+                new PartyGamesRelayClient.Player("practice-bot","Practice Bot",false,""));
         startRound(selected,practice,true);
     }
     private static synchronized void startRound(Game selected,List<PartyGamesRelayClient.Player> party,boolean solo) {
@@ -178,7 +179,10 @@ public final class PartyMinigameState {
             mapArea.addAll(PartyMapEditor.activeArea());
             mapLightsSwitch=PartyMapEditor.activeLightsSwitch();
         }
-        for (PartyGamesRelayClient.Player p : party) PLAYERS.put(p.id(), new PlayerState(p.id(), p.name()));
+        for (PartyGamesRelayClient.Player p : party) {
+            if (selected != Game.HOT_POTATO || p.id().equals(localPlayerId()))
+                PLAYERS.put(p.id(), new PlayerState(p.id(), p.name()));
+        }
         // Include everyone on the Minecraft server tab list, even players who
         // are outside entity tracking range or have not joined the relay party.
         var connection = Minecraft.getInstance().getConnection();
