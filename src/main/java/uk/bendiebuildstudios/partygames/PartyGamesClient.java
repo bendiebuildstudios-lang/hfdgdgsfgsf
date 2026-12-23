@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 public final class PartyGamesClient implements ClientModInitializer {
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 9;
+    public static final int VARIANT = 10;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -76,8 +76,11 @@ public final class PartyGamesClient implements ClientModInitializer {
             lastDailyRewardAt = now;
         }
         int balance = CosmeticProfile.addBingold(amount);
-        Minecraft.getInstance().gui.getChat().addMessage(Component.literal(
-            "§6🪙 Daily quest complete! You earned " + amount + " Bingold. New balance: " + balance + "."));
+        var client = Minecraft.getInstance();
+        if (client.player != null) {
+            client.player.displayClientMessage(Component.literal(
+                "§6🪙 Daily quest complete! You earned " + amount + " Bingold. New balance: " + balance + "."), false);
+        }
         PartyGamesAudio.playDailyReward();
     }
 
