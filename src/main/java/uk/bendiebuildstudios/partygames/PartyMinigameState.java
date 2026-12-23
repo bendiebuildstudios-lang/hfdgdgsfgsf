@@ -14,7 +14,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 
 /**
  * Host-authoritative rules for the non-Bingo party games.
@@ -418,7 +419,7 @@ public final class PartyMinigameState {
             }
         }
         if(game==Game.AMONG_US&&mapMeetingButton!=null){
-            BlockParticleOption red=new BlockParticleOption(ParticleTypes.BLOCK,Blocks.RED_CONCRETE.defaultBlockState());
+            BlockParticleOption red=new BlockParticleOption(ParticleTypes.BLOCK,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft","red_concrete")).defaultBlockState());
             for(int i=0;i<8;i++)client.level.addParticle(red,mapMeetingButton.x()+0.12+(i%2)*0.76,
                 mapMeetingButton.y()+0.12+((i/2)%2)*0.76,mapMeetingButton.z()+0.12+(i/4)*0.76,0,0,0);
         }
@@ -476,8 +477,9 @@ public final class PartyMinigameState {
     }
 
     private static void emitHologram(net.minecraft.world.entity.player.Player entity, PlayerState player) {
-        net.minecraft.world.level.block.Block[] palette={Blocks.RED_WOOL,Blocks.BLUE_WOOL,Blocks.GREEN_WOOL,Blocks.YELLOW_WOOL,Blocks.PURPLE_WOOL,Blocks.CYAN_WOOL};
-        BlockParticleOption particle=new BlockParticleOption(ParticleTypes.BLOCK,palette[Math.floorMod(player.id.hashCode(),palette.length)].defaultBlockState());
+        String[] palette={"red_wool","blue_wool","green_wool","yellow_wool","purple_wool","cyan_wool"};
+        var chosen=BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft",palette[Math.floorMod(player.id.hashCode(),palette.length)]));
+        BlockParticleOption particle=new BlockParticleOption(ParticleTypes.BLOCK,chosen.defaultBlockState());
         double x=entity.getX(),y=entity.getY(),z=entity.getZ();
         if(player.deadBody){
             for(int i=0;i<5;i++)entity.level().addParticle(particle,x-0.36+i*0.18,y+0.18,z,0,0,0);

@@ -16,7 +16,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -94,7 +95,7 @@ public final class PartyMapEditor {
     }
    }
    if(meetingButton!=null){
-    BlockParticleOption red=new BlockParticleOption(ParticleTypes.BLOCK,Blocks.RED_CONCRETE.defaultBlockState());
+    BlockParticleOption red=new BlockParticleOption(ParticleTypes.BLOCK,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft","red_concrete")).defaultBlockState());
     for(int i=0;i<8;i++)client.level.addParticle(red,meetingButton.x()+0.12+(i%2)*0.76,
         meetingButton.y()+0.12+((i/2)%2)*0.76,meetingButton.z()+0.12+(i/4)*0.76,0,0,0);
    }
