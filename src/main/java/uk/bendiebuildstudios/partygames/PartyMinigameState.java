@@ -158,7 +158,7 @@ public final class PartyMinigameState {
         handleWorldInteractions();
         if ((game == Game.AMONG_US || game == Game.HIDE_AND_SEEK) && Minecraft.getInstance().level != null) {
             Minecraft client=Minecraft.getInstance();
-            for(int i=0;i<Math.min(24,mapArea.size());i++){
+            for(int i=0;i<Math.min(3,mapArea.size());i++){
                 PartyMapEditor.Point floor=mapArea.get(client.level.random.nextInt(mapArea.size()));
                 client.level.addParticle(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
                     floor.x()+0.5,floor.y()+0.08,floor.z()+0.5,0,0.01,0);
@@ -167,11 +167,10 @@ public final class PartyMinigameState {
                 if(taskCompleted(PartyGamesRelayClient.playerId(),i))continue;
                 PartyMapEditor.Point p=mapTasks.get(i);
                 double y=p.y()+0.1;
-                for(int edge=0;edge<4;edge++){
-                    double x=p.x()+(edge==0||edge==3?0.08:0.92);
-                    double z=p.z()+(edge<2?0.08:0.92);
-                    client.level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,x,y,z,0,0.015,0);
-                }
+                int edge=client.level.random.nextInt(4);
+                double x=p.x()+(edge==0||edge==3?0.08:0.92);
+                double z=p.z()+(edge<2?0.08:0.92);
+                client.level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,x,y,z,0,0.015,0);
             }
         }
         if (!PartyGamesRelayClient.isHost()) return;
@@ -215,6 +214,12 @@ public final class PartyMinigameState {
             int index = data.has("taskIndex") ? data.get("taskIndex").getAsInt() : -1;
             if (!mapTasks.isEmpty()) {
                 if (index < 0 || index >= mapTasks.size() || !p.completedTasks.add(index)) return;
+                if (!data.has("playerX") || !data.has("playerY") || !data.has("playerZ")) { p.completedTasks.remove(index); return; }
+                PartyMapEditor.Point task=mapTasks.get(index);
+                double dx=data.get("playerX").getAsDouble()-(task.x()+0.5);
+                double dy=data.get("playerY").getAsDouble()-(task.y()+0.5);
+                double dz=data.get("playerZ").getAsDouble()-(task.z()+0.5);
+                if(dx*dx+dy*dy+dz*dz>36.0){p.completedTasks.remove(index);return;}
                 p.tasksDone = p.completedTasks.size();
             } else {
                 p.tasksDone++;
@@ -375,9 +380,11 @@ public final class PartyMinigameState {
     }
 
     private static void sendTaskAction(int index) {
+        Minecraft client=Minecraft.getInstance();
         JsonObject data=new JsonObject();data.addProperty("action","task");data.addProperty("taskIndex",index);
+        data.addProperty("playerX",client.player.getX());data.addProperty("playerY",client.player.getY());data.addProperty("playerZ",client.player.getZ());
         if(PartyGamesRelayClient.isHost()) receiveAction(PartyGamesRelayClient.playerId(),data);
-        else PartyGamesRelayClient.sendMinigameTaskAction(index);
+        else PartyGamesRelayClient.sendMinigameTaskAction(index,client.player.getX(),client.player.getY(),client.player.getZ());
     }
 
     private static void applyHideVisibility() {
