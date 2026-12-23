@@ -48,7 +48,7 @@ public final class PartyGamesAudio {
         };
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, group + clip);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        currentAnnouncement = SimpleSoundInstance.forUI(sound, volume);
+        currentAnnouncement = SimpleSoundInstance.forUI(sound, volume, 1.0F);
         Minecraft.getInstance().getSoundManager().play(currentAnnouncement);
     }
 
@@ -136,7 +136,7 @@ public final class PartyGamesAudio {
     }
 
     public static void playCountdown(int number) {
-        float pitch = switch (number) { case 3 -> 0.75F; case 2 -> 1.0F; default -> 1.25F; };
+        float pitch = switch (number) { case 3 -> 0.90F; case 2 -> 1.00F; default -> 1.10F; };
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, pitch));
@@ -145,7 +145,7 @@ public final class PartyGamesAudio {
     public static void playGo() {
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 2.1F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 1.15F));
     }
 
     public static void playDailyReward() {
