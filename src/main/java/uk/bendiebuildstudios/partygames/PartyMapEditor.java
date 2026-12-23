@@ -115,7 +115,7 @@ public final class PartyMapEditor {
  }
  public static int setTask(String requested,String room,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
-  if(name.isBlank()||Minecraft.getInstance().player==null){source.sendFeedback(Component.literal("§cUsage: /amap settask <map> while looking at the block you want players to visit."));return 0;}
+  if(name.isBlank()||Minecraft.getInstance().player==null){source.sendFeedback(Component.literal("§cUsage: /amap settask <map> <roomname> while looking at the task block."));return 0;}
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
   mapName=name;activeMap=name;
   Minecraft client=Minecraft.getInstance();
@@ -126,6 +126,13 @@ public final class PartyMapEditor {
   if(room!=null&&!room.isBlank())taskRooms.set(index,room.trim());
   try{saveToDisk();String label=taskRooms.get(index).isBlank()?"":" in room "+taskRooms.get(index);source.sendFeedback(Component.literal("§aTask "+(index+1)+label+" added at "+p.x()+", "+p.y()+", "+p.z()+"."));return 1;}
   catch(IOException e){source.sendFeedback(Component.literal("§cCould not save task: "+e.getMessage()));return 0;}
+ }
+ public static int setRoom(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
+  if(name.isBlank()){source.sendFeedback(Component.literal("§cUsage: /amap setroom <map> while looking at a room entrance."));return 0;}
+  if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
+  int index=1;while(rooms.containsKey(("Room "+index).toLowerCase(Locale.ROOT)))index++;
+  return setRoom(name,"Room "+index,source);
  }
  public static int setRoom(String requested,String room,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
@@ -181,8 +188,10 @@ public final class PartyMapEditor {
   return 0;
  }
  public static int outline(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  source.sendFeedback(Component.literal("§cWorld block outlines are disabled. Use /amap beacon for client-side floor holograms."));
-  return 0;
+  if(area.isEmpty()){source.sendFeedback(Component.literal("§cLoad or record a map first."));return 0;}
+  beacons=!beacons;outlineTicks=0;
+  source.sendFeedback(Component.literal(beacons?"§aGreen map boundaries enabled from bedrock to build height.":"§eMap boundaries hidden."));
+  return 1;
  }
  private static void saveToDisk()throws IOException{
   Files.createDirectories(directory());JsonObject root=new JsonObject();root.addProperty("name",mapName);
