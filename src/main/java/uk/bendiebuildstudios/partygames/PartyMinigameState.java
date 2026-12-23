@@ -17,13 +17,15 @@ import net.minecraft.world.phys.EntityHitResult;
  * the current round and publishes a complete, serialisable game snapshot.
  */
 public final class PartyMinigameState {
-    public enum Game { AMONG_US, HIDE_AND_SEEK, HOT_POTATO, HUNGER_GAMES }
+    public enum Game { AMONG_US, HIDE_AND_SEEK, HOT_POTATO, HUNGER_GAMES, ROCK_PAPER_SCISSORS }
     public static final class PlayerState {
         public final String id, name;
         public String role = "PLAYER";
         public boolean alive = true, ready = true;
         public int tasksDone, health = 20, eliminations;
         public String item = "NONE";
+        public String choice = "";
+        public int score;
         PlayerState(String id, String name) { this.id=id; this.name=name; }
     }
 
@@ -39,6 +41,8 @@ public final class PartyMinigameState {
     private static float previousHealth = -1.0F;
     private static int potatoTicks;
     private static String winner = "";
+    private static String rpsPlayerA = "", rpsPlayerB = "";
+    private static int rpsRound = 1;
     private static boolean meetingActive;
     private static final Map<String,String> votes = new LinkedHashMap<>();
     private static final List<String> log = new ArrayList<>();
@@ -110,6 +114,13 @@ public final class PartyMinigameState {
                 for (PlayerState p : PLAYERS.values()) { p.health=20; p.item="EMPTY"; }
                 note("The arena is open. Find loot and survive!");
             }
+            case ROCK_PAPER_SCISSORS -> {
+                List<PartyGamesRelayClient.Player> members = party.stream().filter(p -> PLAYERS.containsKey(p.id())).toList();
+                if (members.size() < 2) { active = false; status = "Rock Paper Scissors needs two party players."; return; }
+                rpsPlayerA = members.get(0).id(); rpsPlayerB = members.get(1).id();
+                status = "Best of three. Both players choose at the same time.";
+                note(PLAYERS.get(rpsPlayerA).name + " vs " + PLAYERS.get(rpsPlayerB).name + " — Round 1.");
+            }
         }
         PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
     }
@@ -143,6 +154,7 @@ public final class PartyMinigameState {
             case HIDE_AND_SEEK -> hideSeekAction(actor, action, data);
             case HOT_POTATO -> potatoAction(actor, action, data);
             case HUNGER_GAMES -> hungerAction(actor, action, data);
+            case ROCK_PAPER_SCISSORS -> rpsAction(actor, action, data);
         }
         checkWin();
         PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
@@ -203,6 +215,32 @@ public final class PartyMinigameState {
         potatoPreviousHolder = p.id;
         potatoHolder = next.id; potatoTicks = 20 * 20;
         note(p.name + " passed the potato to " + next.name + "!");
+    }
+
+    private static void rpsAction(PlayerState player, String action, JsonObject data) {
+        if ("choose".equals(action) && data.has("choice")
+            && (player.id.equals(rpsPlayerA) || player.id.equals(rpsPlayerB))) {
+            String choice = data.get("choice").getAsString().toUpperCase(java.util.Locale.ROOT);
+            if (!choice.equals("ROCK") && !choice.equals("PAPER") && !choice.equals("SCISSORS")) return;
+            if (!player.choice.isEmpty()) return;
+            player.choice = choice;
+            PlayerState a = PLAYERS.get(rpsPlayerA), b = PLAYERS.get(rpsPlayerB);
+            if (a == null || b == null || a.choice.isEmpty() || b.choice.isEmpty()) {
+                status = "Choice locked. Waiting for the other player...";
+                return;
+            }
+            if (a.choice.equals(b.choice)) note("Round " + rpsRound + " is a draw — both chose " + a.choice + ".");
+            else {
+                boolean aWins = (a.choice.equals("ROCK") && b.choice.equals("SCISSORS"))
+                    || (a.choice.equals("PAPER") && b.choice.equals("ROCK"))
+                    || (a.choice.equals("SCISSORS") && b.choice.equals("PAPER"));
+                PlayerState roundWinner = aWins ? a : b;
+                roundWinner.score++;
+                note(roundWinner.name + " wins round " + rpsRound + " (" + a.choice + " vs " + b.choice + ").");
+            }
+            if (a.score >= 2 || b.score >= 2) end((a.score >= 2 ? a.name : b.name) + " WINS ROCK PAPER SCISSORS!");
+            else { a.choice = ""; b.choice = ""; rpsRound++; status = "Round " + rpsRound + " — choose again!"; }
+        }
     }
 
     private static void hungerAction(PlayerState p, String action, JsonObject data) {
@@ -308,6 +346,7 @@ public final class PartyMinigameState {
         out.addProperty("potatoHolder", potatoHolder); out.addProperty("potatoTicks", potatoTicks);
         out.addProperty("potatoPreviousHolder", potatoPreviousHolder);
         out.addProperty("meetingActive", meetingActive);
+        out.addProperty("rpsPlayerA", rpsPlayerA); out.addProperty("rpsPlayerB", rpsPlayerB); out.addProperty("rpsRound", rpsRound);
         JsonObject voteData = new JsonObject(); votes.forEach(voteData::addProperty); out.add("votes", voteData);
         JsonArray people = new JsonArray();
         for (PlayerState p : PLAYERS.values()) {
@@ -315,6 +354,7 @@ public final class PartyMinigameState {
             item.addProperty("id",p.id); item.addProperty("name",p.name); item.addProperty("role",p.role);
             item.addProperty("alive",p.alive); item.addProperty("tasksDone",p.tasksDone);
             item.addProperty("health",p.health); item.addProperty("item",p.item); item.addProperty("eliminations",p.eliminations);
+            item.addProperty("choice",p.choice); item.addProperty("score",p.score);
             people.add(item);
         }
         out.add("players",people);
@@ -332,6 +372,9 @@ public final class PartyMinigameState {
             potatoHolder=in.get("potatoHolder").getAsString(); potatoTicks=in.get("potatoTicks").getAsInt();
             potatoPreviousHolder=in.has("potatoPreviousHolder") ? in.get("potatoPreviousHolder").getAsString() : "";
             meetingActive=in.has("meetingActive") && in.get("meetingActive").getAsBoolean();
+            rpsPlayerA=in.has("rpsPlayerA")?in.get("rpsPlayerA").getAsString():"";
+            rpsPlayerB=in.has("rpsPlayerB")?in.get("rpsPlayerB").getAsString():"";
+            rpsRound=in.has("rpsRound")?in.get("rpsRound").getAsInt():1;
             votes.clear(); if(in.has("votes") && in.get("votes").isJsonObject())
                 in.getAsJsonObject("votes").entrySet().forEach(e -> votes.put(e.getKey(),e.getValue().getAsString()));
             PLAYERS.clear();
@@ -341,6 +384,8 @@ public final class PartyMinigameState {
                 p.role=item.get("role").getAsString(); p.alive=item.get("alive").getAsBoolean();
                 p.tasksDone=item.get("tasksDone").getAsInt(); p.health=item.get("health").getAsInt();
                 p.item=item.get("item").getAsString(); p.eliminations=item.get("eliminations").getAsInt();
+                p.choice=item.has("choice")?item.get("choice").getAsString():"";
+                p.score=item.has("score")?item.get("score").getAsInt():0;
                 PLAYERS.put(p.id,p);
             }
             log.clear(); in.getAsJsonArray("log").forEach(v->log.add(v.getAsString()));
