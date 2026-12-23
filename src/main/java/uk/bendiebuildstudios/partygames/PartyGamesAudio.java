@@ -8,14 +8,17 @@ import net.minecraft.sounds.SoundEvent;
 /** Plays prerecorded Bingo calls from the mod's OGG resource pack. */
 public final class PartyGamesAudio {
     private static float volume = 1.0F;
+    private static float sliderPosition = 0.5F;
     private static SimpleSoundInstance currentNumberCall;
 
     private PartyGamesAudio() {}
 
     public static float volume() { return volume; }
+    public static float sliderPosition() { return sliderPosition; }
 
     public static void setVolume(float value) {
         volume = Math.max(0.0F, Math.min(1.0F, value));
+        sliderPosition = volume;
     }
 
     public static void playTutorialStep(int step) {
@@ -53,6 +56,9 @@ public final class PartyGamesAudio {
         String pet = CosmeticProfile.equipped();
         String sound = switch (pet) {
             case "wolf" -> "entity.wolf.ambient";
+            case "toy_duck" -> "entity.chicken.ambient";
+            case "mini_bee" -> "entity.bee.loop";
+            case "slime" -> "entity.slime.jump";
             case "villager" -> "entity.villager.ambient";
             case "ender_dragon" -> "entity.ender_dragon.growl";
             case "enderman" -> "entity.enderman.ambient";
@@ -67,6 +73,9 @@ public final class PartyGamesAudio {
         String pet = CosmeticProfile.equipped();
         String sound = switch (pet) {
             case "wolf" -> "entity.wolf.growl";
+            case "toy_duck" -> "entity.chicken.hurt";
+            case "mini_bee" -> "entity.bee.hurt";
+            case "slime" -> "entity.slime.hurt";
             case "villager" -> "entity.villager.no";
             case "ender_dragon" -> "entity.ender_dragon.growl";
             case "enderman" -> "entity.enderman.scream";

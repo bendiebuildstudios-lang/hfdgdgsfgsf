@@ -380,7 +380,7 @@ public final class PartyGamesGameState {
             case BRITISH_90 -> "British 90-ball • 3 tickets";
             case AMERICAN_75 -> "American 75-ball";
             case IMAGE_5X5 -> "Image Bingo • " + imageTheme.displayName();
-            case ARCADE_4X4 -> "Arcade Bingo • 4×4";
+            case ARCADE_4X4 -> "PUPPET BINGO • 4×4";
         };
     }
 }
