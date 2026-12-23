@@ -102,6 +102,7 @@ public final class PartyGamesWorldRenderer {
         var entity = client.level.players().stream()
             .filter(p -> p.getName().getString().equals(holder.name)).findFirst().orElse(null);
         if (entity == null) return;
+        drawPotatoHolderOutline(context, poseStack, entity);
         float bob = (float)Math.sin(client.level.getGameTime() * 0.12) * 0.06f;
         poseStack.pushPose();
         poseStack.translate(entity.getX(), entity.getY() + 2.12 + bob, entity.getZ());
@@ -113,6 +114,29 @@ public final class PartyGamesWorldRenderer {
                 box(out, pose, -0.035f, 0.12f, -0.035f, 0.035f, 0.22f, 0.035f);
             });
         poseStack.popPose();
+    }
+
+    /** Draw an unmistakable, continuous golden outline around the current potato holder. */
+    private static void drawPotatoHolderOutline(LevelRenderContext context, PoseStack poseStack,
+                                                net.minecraft.world.entity.player.Player entity) {
+        var bounds = entity.getBoundingBox().inflate(0.045);
+        double x1 = bounds.minX, x2 = bounds.maxX;
+        double y1 = bounds.minY, y2 = bounds.maxY;
+        double z1 = bounds.minZ, z2 = bounds.maxZ;
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
+            potatoLine(out, pose, x1,y1,z1,x2,y1,z1); potatoLine(out, pose, x2,y1,z1,x2,y1,z2);
+            potatoLine(out, pose, x2,y1,z2,x1,y1,z2); potatoLine(out, pose, x1,y1,z2,x1,y1,z1);
+            potatoLine(out, pose, x1,y2,z1,x2,y2,z1); potatoLine(out, pose, x2,y2,z1,x2,y2,z2);
+            potatoLine(out, pose, x2,y2,z2,x1,y2,z2); potatoLine(out, pose, x1,y2,z2,x1,y2,z1);
+            potatoLine(out, pose, x1,y1,z1,x1,y2,z1); potatoLine(out, pose, x2,y1,z1,x2,y2,z1);
+            potatoLine(out, pose, x2,y1,z2,x2,y2,z2); potatoLine(out, pose, x1,y1,z2,x1,y2,z2);
+        });
+    }
+
+    private static void potatoLine(VertexConsumer out, PoseStack.Pose pose,
+                                   double x1,double y1,double z1,double x2,double y2,double z2) {
+        out.addVertex(pose,(float)x1,(float)y1,(float)z1).setColor(255,205,35,255).setNormal(pose,0,1,0).setLineWidth(4.0f);
+        out.addVertex(pose,(float)x2,(float)y2,(float)z2).setColor(255,205,35,255).setNormal(pose,0,1,0).setLineWidth(4.0f);
     }
 
     /** Client-only stage caller preview: blocky animated host and a bright seven-segment number hologram. */
