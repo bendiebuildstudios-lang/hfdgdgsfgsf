@@ -17,10 +17,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class PartyGamesMenuScreen extends Screen {
-    private enum Page { HOME, MODES, SHOP, PARTY, CODE, TUTORIAL, INVENTORY, COMING_SOON }
+    private enum Page { HOME, MODES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON }
     private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, STAMP_COLOURS, CARD_COLOURS }
     private ShopCategory shopCategory = ShopCategory.PETS;
     private EditBox inviteCodeInput;
+    private String redeemCodeValue = "";
+    private String redeemStatus = "Enter a five-digit code to claim Bingold.";
+    private boolean redeemPending;
     private static final Map<String, PlayerSkin> PARTY_SKINS = new ConcurrentHashMap<>();
     private static final Set<String> PENDING_SKINS = ConcurrentHashMap.newKeySet();
     private Page page = Page.HOME;
@@ -59,6 +62,7 @@ public final class PartyGamesMenuScreen extends Screen {
         addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 126, navW);
         addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 168, navW);
         addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 210, navW);
+        addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 252, navW);
 
         int x = contentLeft();
         int w = contentWidth();
@@ -161,6 +165,36 @@ public final class PartyGamesMenuScreen extends Screen {
                     Math.max(140, Math.min(180, w - 206)), 34);
                 addSecondaryButton("LEAVE PARTY", b -> PartyGamesRelayClient.leave(), x + 12, this.height - 36, 170, 26);
             }
+            case REDEEM -> {
+                int keyW = 48;
+                int keyH = 28;
+                int keyGap = 8;
+                int startX = centre - (keyW * 3 + keyGap * 2) / 2;
+                int startY = top + 82;
+                for (int digit = 1; digit <= 9; digit++) {
+                    final int value = digit;
+                    int col = (digit - 1) % 3;
+                    int row = (digit - 1) / 3;
+                    addSecondaryButton(Integer.toString(digit), b -> appendRedeemDigit(value),
+                        startX + col * (keyW + keyGap), startY + row * (keyH + 7), keyW, keyH);
+                }
+                addSecondaryButton("CLEAR", b -> {
+                    redeemCodeValue = "";
+                    redeemStatus = "Code cleared.";
+                    show(Page.REDEEM);
+                }, startX, startY + 3 * (keyH + 7), keyW, keyH);
+                addSecondaryButton("0", b -> appendRedeemDigit(0),
+                    startX + keyW + keyGap, startY + 3 * (keyH + 7), keyW, keyH);
+                addSecondaryButton("⌫", b -> {
+                    if (!redeemCodeValue.isEmpty())
+                        redeemCodeValue = redeemCodeValue.substring(0, redeemCodeValue.length() - 1);
+                    redeemStatus = "Enter a five-digit code to claim Bingold.";
+                    show(Page.REDEEM);
+                }, startX + 2 * (keyW + keyGap), startY + 3 * (keyH + 7), keyW, keyH);
+                addPrimaryButton(redeemPending ? "CHECKING..." : "REDEEM",
+                    b -> submitRedeemCode(), centre - 82, startY + 4 * (keyH + 7) + 2, 164, 30);
+                addSecondaryButton("BACK", b -> show(Page.HOME), centre - 55, startY + 4 * (keyH + 7) + 38, 110, 26);
+            }
             case CODE -> {
                 inviteCodeInput = new EditBox(this.font, x + 24, top + 78, 180, 28, Component.literal("Invite code"));
                 inviteCodeInput.setMaxLength(6);
@@ -213,6 +247,42 @@ public final class PartyGamesMenuScreen extends Screen {
             String initial = player.name().isEmpty() ? "?" : player.name().substring(0, 1).toUpperCase();
             graphics.centeredText(this.font, Component.literal(initial), x + 12, y + 6, 0xFF111827);
         }
+    }
+
+
+    private void appendRedeemDigit(int digit) {
+        if (redeemPending || redeemCodeValue.length() >= 5) return;
+        redeemCodeValue += digit;
+        redeemStatus = "Enter a five-digit code to claim Bingold.";
+        show(Page.REDEEM);
+    }
+
+    private void submitRedeemCode() {
+        if (redeemPending) return;
+        if (redeemCodeValue.length() != 5) {
+            redeemStatus = "Please enter all five digits.";
+            show(Page.REDEEM);
+            return;
+        }
+        redeemPending = true;
+        redeemStatus = "Checking code...";
+        show(Page.REDEEM);
+        PartyGamesRelayClient.redeemCode(redeemCodeValue, result -> {
+            redeemPending = false;
+            if (result > 0) {
+                int balance = CosmeticProfile.addBingold(result);
+                redeemCodeValue = "";
+                redeemStatus = "Success! +" + result + " Bingold. Balance: " + balance + ".";
+            } else if (result == -2) {
+                redeemStatus = "You have already redeemed this code.";
+            } else if (result == -1) {
+                redeemStatus = "That code is invalid. Check the five digits.";
+            } else {
+                redeemStatus = "Could not reach the code service. Try again.";
+            }
+            if (Minecraft.getInstance().gui.screen() == this && page == Page.REDEEM)
+                show(Page.REDEEM);
+        });
     }
 
     private void setShopCategory(ShopCategory category) {
@@ -292,6 +362,7 @@ public final class PartyGamesMenuScreen extends Screen {
         int activeY = switch (page) {
             case HOME, MODES -> Math.max(74, this.height / 2 - 118);
             case TUTORIAL -> Math.max(74, this.height / 2 - 118) + 210;
+            case REDEEM -> Math.max(74, this.height / 2 - 118) + 252;
             case PARTY, CODE -> Math.max(74, this.height / 2 - 118) + 42;
             case SHOP -> Math.max(74, this.height / 2 - 118) + 84;
             case INVENTORY -> Math.max(74, this.height / 2 - 118) + 126;
@@ -360,6 +431,15 @@ public final class PartyGamesMenuScreen extends Screen {
                     label(graphics, player.name() + (player.host() ? "  •  HOST" : ""), x + 60, playerY + 6, 0xFFFFFFFF);
                     playerY += 30;
                 }
+            }
+            case REDEEM -> {
+                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
+                label(graphics, "REDEEM A BINGOLD CODE", x + 24, 76, 0xFFFFFFFF);
+                label(graphics, "Enter the five digits using the keypad below.", x + 24, 98, 0xFFE0E7FF);
+                centered(graphics, redeemCodeValue.isEmpty() ? "— — — — —"
+                    : String.join(" ", redeemCodeValue.split("")), centre, 130, 0xFFFFE45C);
+                label(graphics, redeemStatus, x + 24, 320, 0xFFFFE45C);
+                label(graphics, "Each code can be claimed once per Minecraft account.", x + 24, 342, 0xFFE0E7FF);
             }
             case CODE -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
