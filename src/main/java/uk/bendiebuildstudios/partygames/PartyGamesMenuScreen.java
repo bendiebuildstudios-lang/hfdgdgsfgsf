@@ -111,8 +111,8 @@ public final class PartyGamesMenuScreen extends Screen {
                         {"stamp_gold", "GOLD", "3500"}
                     };
                     case CARD_COLOURS -> new String[][] {
-                        {"card_midnight", "MIDNIGHT", "2000"}, {"card_ocean", "OCEAN", "2500"},
-                        {"card_rose", "ROSE", "2500"}, {"card_gold", "GOLD", "5000"}
+                        {"card_midnight", "MIDNIGHT", "0"}, {"card_ocean", "OCEAN", "0"},
+                        {"card_rose", "ROSE", "0"}, {"card_gold", "GOLD", "0"}
                     };
                 };
                 for (String[] item : items) {
@@ -184,6 +184,7 @@ public final class PartyGamesMenuScreen extends Screen {
 
     private String shopItemLabel(String id, String name, int price) {
         if (CosmeticProfile.isOwned(id)) return CosmeticProfile.isEquipped(id) ? "EQUIPPED  •  " + name : "EQUIP  •  " + name;
+        if (id.startsWith("card_")) return name + "  •  WIN " + CosmeticProfile.cardColourWinsRequired(id) + " GAMES";
         return name + "  •  " + price + " BINGOLD";
     }
 

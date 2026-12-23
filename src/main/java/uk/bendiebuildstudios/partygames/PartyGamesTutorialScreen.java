@@ -161,8 +161,17 @@ public final class PartyGamesTutorialScreen extends Screen {
                 graphics.fill(x, y, x + cell - 2, y + cell - 2, active ? 0xFFFFC94A : base);
                 String number = grid == 9 ? (row * 9 + col + 1) % 90 == 0 ? "90" : Integer.toString(row * 9 + col + 1)
                     : Integer.toString(row * grid + col + 1);
-                graphics.centeredText(font, Component.literal(number), x + cell / 2 - 1, y + cell / 2 - 4,
-                    active ? 0xFF111827 : 0xFFFFFFFF);
+                if (mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme != null) {
+                    if (row == 2 && col == 2) {
+                        graphics.centeredText(font, Component.literal("FREE"), x + cell / 2 - 1, y + cell / 2 - 4, 0xFFFFFFFF);
+                    } else {
+                        graphics.blit(theme.textureFor(row * 5 + col + 1), x + 4, y + 4,
+                            cell - 10, cell - 10, 0.0F, 1.0F, 0.0F, 1.0F);
+                    }
+                } else {
+                    graphics.centeredText(font, Component.literal(number), x + cell / 2 - 1, y + cell / 2 - 4,
+                        active ? 0xFF111827 : 0xFFFFFFFF);
+                }
             }
         }
         if (mode != PartyGamesGameState.Mode.BRITISH_90 && grid == 5) {

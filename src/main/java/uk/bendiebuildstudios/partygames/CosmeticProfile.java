@@ -40,8 +40,24 @@ public final class CosmeticProfile {
         return Integer.parseInt(DATA.getProperty("bingold", "300"));
     }
 
+    public static synchronized int wins() {
+        load();
+        return Integer.parseInt(DATA.getProperty("wins", "0"));
+    }
+
+    public static synchronized int cardColourWinsRequired(String id) {
+        return switch (id) {
+            case "card_ocean" -> 3;
+            case "card_rose" -> 8;
+            case "card_gold" -> 20;
+            default -> 0;
+        };
+    }
+
     public static synchronized boolean isOwned(String id) {
         load();
+        if (id.equals("stamp_green") || id.equals("card_midnight")) return true;
+        if (id.startsWith("card_")) return wins() >= cardColourWinsRequired(id);
         return Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
     }
 
@@ -86,6 +102,12 @@ public final class CosmeticProfile {
 
     public static synchronized boolean buyOrEquip(String id, int price) {
         load();
+        if (id.startsWith("card_")) {
+            if (!isOwned(id)) return false;
+            DATA.setProperty("cardColour", id);
+            save();
+            return true;
+        }
         if (!isOwned(id)) {
             if (bingold() < price) return false;
             DATA.setProperty("bingold", Integer.toString(bingold() - price));
@@ -121,6 +143,7 @@ public final class CosmeticProfile {
     public static synchronized void awardWinBingold() {
         load();
         DATA.setProperty("bingold", Integer.toString(bingold() + 35));
+        DATA.setProperty("wins", Integer.toString(wins() + 1));
         save();
     }
 }
