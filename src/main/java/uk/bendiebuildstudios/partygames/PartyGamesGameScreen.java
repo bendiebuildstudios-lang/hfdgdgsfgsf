@@ -531,7 +531,22 @@ public final class PartyGamesGameScreen extends Screen {
             if(mode==PartyGamesGameState.Mode.BRITISH_90){graphics.fill(x+10,y-2,x+65,y+5,0xFF1F2937);graphics.fill(x+27,y-8,x+48,y-2,0xFF1F2937);}
             else if(mode==PartyGamesGameState.Mode.AMERICAN_75){graphics.fill(x+8,y+2,x+66,y+8,0xFF252B38);graphics.fill(x+29,y-4,x+45,y+3,0xFF252B38);}
             else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.FORTNITE){graphics.fill(x+12,y+2,x+64,y+8,0xFF2C79B9);graphics.fill(x+17,y-5,x+60,y+3,0xFF2C79B9);}
-            else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.DISNEY){graphics.fill(x+12,y+1,x+24,y+10,0xFF6B3A73);graphics.fill(x+50,y+1,x+62,y+10,0xFF6B3A73);}
+            else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.DISNEY){
+                graphics.fill(x-5,y+16,x+12,y+39,0xFFDDF7FF);graphics.fill(x+63,y+16,x+80,y+39,0xFFDDF7FF);
+                graphics.fill(x+17,y-8,x+58,y+9,0xFFFFD76A);graphics.fill(x+31,y-14,x+47,y-7,0xFFFFEBA1);
+                graphics.fill(x+4,y+60,x+71,y+82,0xFF58B957);
+            } else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.MARVEL){
+                graphics.fill(x+7,y+1,x+68,y+61,0xFFB51F2B);
+                graphics.fill(x+17,y+20,x+34,y+34,0xFF171717);graphics.fill(x+43,y+20,x+60,y+34,0xFF171717);
+                graphics.fill(x+21,y+24,x+31,y+29,0xFFF5F5F5);graphics.fill(x+47,y+24,x+57,y+29,0xFFF5F5F5);
+                graphics.fill(x+4,y+60,x+71,y+82,0xFFB51F2B);
+            } else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.FOOD){
+                graphics.fill(x+1,y-5,x+74,y+4,0xFF6B3B20);graphics.fill(x+17,y-14,x+58,y-4,0xFF8A512B);
+                graphics.fill(x+34,y+30,x+48,y+48,0xFFD69F78);graphics.fill(x+38,y+39,x+51,y+50,0xFFB97855);
+                graphics.fill(x+4,y+60,x+71,y+82,0xFF9B4F2C);
+            } else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.FORTNITE){
+                graphics.fill(x+1,y-5,x+74,y+4,0xFF2C79B9);graphics.fill(x+17,y-14,x+58,y-4,0xFFB87B36);
+            }
         }
         boolean talking=PartyGamesAudio.isAnnouncementPlaying()&&(System.currentTimeMillis()/135L)%2L==0L;
         graphics.fill(x+28,y+34,x+45,y+(talking?48:39),0xFF35151C);
