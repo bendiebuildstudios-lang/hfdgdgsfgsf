@@ -5,9 +5,10 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
-/** Plays prerecorded Bingo calls from the mod's OGG resource pack. */
+/** Plays prerecorded Bingo calls from the mod's OGG resource pack at their original, unaltered pitch. */
 public final class PartyGamesAudio {
     // Start at the midpoint so players can raise or lower announcement volume.
+    private static final float ORIGINAL_BINGO_VOICE_PITCH = 1.0F;
     private static float volume = 0.5F;
     private static float sliderPosition = 0.5F;
     private static SimpleSoundInstance currentNumberCall;
@@ -52,7 +53,7 @@ public final class PartyGamesAudio {
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, group + clip);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         currentCaption = PartyGamesCallouts.announcement(PartyGamesGameState.imageTheme, clip);
-        float playbackPitch = 1.0F;
+        float playbackPitch = ORIGINAL_BINGO_VOICE_PITCH;
         currentAnnouncement = SimpleSoundInstance.forUI(sound, volume, playbackPitch);
         Minecraft.getInstance().getSoundManager().play(currentAnnouncement);
     }
@@ -193,7 +194,7 @@ public final class PartyGamesAudio {
         currentCaption = mode == PartyGamesGameState.Mode.IMAGE_5X5
             ? PartyGamesCallouts.imageNumber(PartyGamesGameState.imageTheme, number)
             : "Number " + number;
-        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.0F);
+        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, ORIGINAL_BINGO_VOICE_PITCH);
         Minecraft.getInstance().getSoundManager().play(currentNumberCall);
     }
 }
