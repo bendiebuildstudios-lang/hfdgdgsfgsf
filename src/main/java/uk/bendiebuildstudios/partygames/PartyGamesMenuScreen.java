@@ -231,12 +231,14 @@ public final class PartyGamesMenuScreen extends Screen {
 
     private void start(PartyGamesGameState.Mode mode) {
         PartyGamesGameState.mode = mode;
+        PartyGamesRelayClient.sendTutorialStart(mode, null);
         Minecraft.getInstance().gui.setScreen(new PartyGamesTutorialScreen(mode, null));
     }
 
     public static void startImageBingo(PartyGamesImageTheme.Theme theme) {
         PartyGamesGameState.mode = PartyGamesGameState.Mode.IMAGE_5X5;
         PartyGamesGameState.imageTheme = theme;
+        PartyGamesRelayClient.sendTutorialStart(PartyGamesGameState.Mode.IMAGE_5X5, theme);
         Minecraft.getInstance().gui.setScreen(new PartyGamesTutorialScreen(PartyGamesGameState.Mode.IMAGE_5X5, theme));
     }
 

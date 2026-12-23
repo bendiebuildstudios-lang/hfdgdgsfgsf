@@ -66,6 +66,10 @@ public final class PartyGamesTutorialScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        if (remotePreview && step >= finalStep() && PartyGamesGameState.active) {
+            Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
+            return;
+        }
         if (step < finalStep() && --stepTicksRemaining <= 0) advance();
     }
 

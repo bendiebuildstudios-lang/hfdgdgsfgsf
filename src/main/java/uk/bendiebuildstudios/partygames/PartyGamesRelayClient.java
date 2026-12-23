@@ -93,21 +93,29 @@ public final class PartyGamesRelayClient {
             } else if (type.equals("state") && message.has("state")) {
                 JsonObject state = message.getAsJsonObject("state");
                 Minecraft.getInstance().execute(() -> PartyGamesGameState.applyRelaySnapshot(state));
-            } else if (type.equals("event") && message.has("event")
-                && message.get("event").getAsString().equals("bingo_claim")) {
-                Minecraft.getInstance().execute(() -> {
-                    int claimedStage = message.has("data") && message.get("data").isJsonObject()
-                        && message.getAsJsonObject("data").has("stage")
-                        ? message.getAsJsonObject("data").get("stage").getAsInt() : -1;
-                    if (claimedStage != PartyGamesGameState.roundStage) return;
-                    if (isHost()) PartyGamesGameState.acceptRemoteBingoClaim(claimedStage);
-                    else {
-                        PartyGamesAudio.stopNumberCall();
-                        PartyGamesAudio.playBingo();
-                        if (PartyGamesGameState.roundStage < 2 && !PartyGamesGameState.roundClaimed)
-                            PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
-                    }
-                });
+            } else if (type.equals("event") && message.has("event")) {
+                String event = message.get("event").getAsString();
+                if (event.equals("bingo_claim")) {
+                    Minecraft.getInstance().execute(() -> {
+                        int claimedStage = message.has("data") && message.get("data").isJsonObject()
+                            && message.getAsJsonObject("data").has("stage")
+                            ? message.getAsJsonObject("data").get("stage").getAsInt() : -1;
+                        if (claimedStage != PartyGamesGameState.roundStage) return;
+                        if (isHost()) PartyGamesGameState.acceptRemoteBingoClaim(claimedStage);
+                        else {
+                            PartyGamesAudio.stopNumberCall();
+                            PartyGamesAudio.playBingo();
+                            if (PartyGamesGameState.roundStage < 2 && !PartyGamesGameState.roundClaimed)
+                                PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+                        }
+                    });
+                } else if (event.equals("tutorial_start") && !isHost() && message.has("data")) {
+                    JsonObject data = message.getAsJsonObject("data");
+                    PartyGamesGameState.Mode tutorialMode = PartyGamesGameState.Mode.valueOf(data.get("mode").getAsString());
+                    PartyGamesImageTheme.Theme tutorialTheme = PartyGamesImageTheme.Theme.valueOf(data.get("imageTheme").getAsString());
+                    Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.setScreen(
+                        new PartyGamesTutorialScreen(tutorialMode, tutorialTheme, true)));
+                }
             }
         } catch (RuntimeException ignored) { status = "Received an invalid party message"; }
     }
@@ -133,6 +141,19 @@ public final class PartyGamesRelayClient {
         JsonObject message = new JsonObject();
         message.addProperty("type", "state");
         message.add("state", PartyGamesGameState.relaySnapshot());
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void sendTutorialStart(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
+        WebSocket ws = socket;
+        if (ws == null || !host || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "tutorial_start");
+        JsonObject data = new JsonObject();
+        data.addProperty("mode", mode.name());
+        data.addProperty("imageTheme", (theme == null ? PartyGamesGameState.imageTheme : theme).name());
+        message.add("data", data);
         ws.sendText(message.toString(), true);
     }
 
