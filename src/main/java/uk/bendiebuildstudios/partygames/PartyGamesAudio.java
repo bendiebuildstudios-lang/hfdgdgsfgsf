@@ -46,8 +46,9 @@ public final class PartyGamesAudio {
     }
 
     public static boolean isAnnouncementPlaying() {
-        return currentAnnouncement != null
-            && Minecraft.getInstance().getSoundManager().isActive(currentAnnouncement);
+        var soundManager = Minecraft.getInstance().getSoundManager();
+        return (currentAnnouncement != null && soundManager.isActive(currentAnnouncement))
+            || (currentNumberCall != null && soundManager.isActive(currentNumberCall));
     }
 
     public static void playMarkSound() {
