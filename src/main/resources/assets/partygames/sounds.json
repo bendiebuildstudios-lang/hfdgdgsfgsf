@@ -8687,50 +8687,6 @@
       }
     ]
   },
-  "bingo/image/fortnite/5": {
-    "sounds": [
-      {
-        "name": "partygames:bingo/image/fortnite/5/1",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/5/2",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/5/3",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/5/4",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/5/5",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/5/6",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/5/7",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/5/8",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/5/9",
-        "type": "file"
-      },
-      {
-        "name": "partygames:bingo/image/fortnite/5/10",
-        "type": "file"
-      }
-    ]
-  },
   "bingo/image/fortnite/6": {
     "sounds": [
       {
