@@ -67,7 +67,7 @@ public final class PartyGamesTutorialScreen extends Screen {
             return;
         }
         boolean voiceStep = step == 0 || (mode == PartyGamesGameState.Mode.BRITISH_90
-            ? step == 1 || step == 2 || step == 3 : step == 1 || step == 5);
+            ? step == 1 || step == 2 || step == 3 : step == 1 || step == 3);
         if (stepTicksRemaining <= 1 && voiceStep && PartyGamesAudio.isAnnouncementPlaying()) return;
         if (--stepTicksRemaining <= 0) {
             if (step < finalStep()) advance();
