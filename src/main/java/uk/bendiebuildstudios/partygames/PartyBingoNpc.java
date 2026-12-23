@@ -27,7 +27,7 @@ public final class PartyBingoNpc {
 
     private PartyBingoNpc() {}
     private static String hallKey() {
-        String hall=PartyMapEditor.activeMapName();
+        String hall=BingoHallManager.activeHallName();
         return hall==null||hall.isBlank()?"":hall.trim().replaceAll("[^A-Za-z0-9_-]","_");
     }
     private static Path file() {
