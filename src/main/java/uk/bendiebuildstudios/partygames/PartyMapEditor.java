@@ -32,6 +32,9 @@ public final class PartyMapEditor {
  private static Mode mode=Mode.PAINT;
  private static Point lastPoint;
  private static Point meetingButton;
+ private static Point lightsSwitch;
+ private static final java.util.Map<String,Point> rooms=new java.util.LinkedHashMap<>();
+ private static final List<String> taskRooms=new ArrayList<>();
  private static boolean recording,beacons;
  private PartyMapEditor(){}
  private static Path directory(){return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/maps");}
@@ -41,11 +44,14 @@ public final class PartyMapEditor {
  public static List<Point> activeTasks(){return List.copyOf(tasks);}
  public static List<Point> activeArea(){return List.copyOf(area);}
  public static Point activeMeetingButton(){return meetingButton;}
+ public static Point activeLightsSwitch(){return lightsSwitch;}
+ public static Point roomEntrance(String room){return rooms.get(room==null?"":room.toLowerCase(Locale.ROOT));}
+ public static String taskRoom(int index){return index>=0&&index<taskRooms.size()?taskRooms.get(index):"";}
  public static String activeMapName(){return activeMap;}
  public static boolean beacons(){return beacons;}
 
  public static int create(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  mapName=safeName(name);activeMap=mapName;area.clear();tasks.clear();meetingButton=null;lastPoint=null;mode=Mode.PAINT;recording=true;
+  mapName=safeName(name);activeMap=mapName;area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;lastPoint=null;mode=Mode.PAINT;recording=true;
   source.sendFeedback(Component.literal("§aNew layout "+mapName+". Walk around to record the playable floor. Nothing is built or changed on the server."));
   return 1;
  }
@@ -65,8 +71,11 @@ public final class PartyMapEditor {
  private static boolean load(String name){
   try{
    JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();
-   area.clear();tasks.clear();area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
+   area.clear();tasks.clear();taskRooms.clear();rooms.clear();area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
+   if(root.has("taskRooms")&&root.get("taskRooms").isJsonArray())for(var v:root.getAsJsonArray("taskRooms"))taskRooms.add(v.getAsString());
+   if(root.has("rooms")&&root.get("rooms").isJsonObject())for(var entry:root.getAsJsonObject("rooms").entrySet())rooms.put(entry.getKey().toLowerCase(Locale.ROOT),readPoint(entry.getValue().getAsJsonArray()));
    meetingButton=root.has("meetingButton")&&root.get("meetingButton").isJsonArray()?readPoint(root.getAsJsonArray("meetingButton")):null;
+   lightsSwitch=root.has("lightsSwitch")&&root.get("lightsSwitch").isJsonArray()?readPoint(root.getAsJsonArray("lightsSwitch")):null;
    return true;
   }catch(Exception ignored){return false;}
  }
@@ -102,7 +111,7 @@ public final class PartyMapEditor {
    }
   }
  }
- public static int setTask(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+ public static int setTask(String requested,String room,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
   if(name.isBlank()||Minecraft.getInstance().player==null){source.sendFeedback(Component.literal("§cUsage: /amap settask <map> while looking at the block you want players to visit."));return 0;}
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
@@ -110,9 +119,27 @@ public final class PartyMapEditor {
   Minecraft client=Minecraft.getInstance();
   if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook directly at a block first."));return 0;}
   BlockPos b=hit.getBlockPos();Point p=new Point(b.getX(),b.getY(),b.getZ());
-  if(!tasks.contains(p))tasks.add(p);
-  try{saveToDisk();source.sendFeedback(Component.literal("§aTask "+tasks.size()+" added at "+p.x()+", "+p.y()+", "+p.z()+". Use /amap save when finished."));return 1;}
+  int index=tasks.indexOf(p);if(index<0){tasks.add(p);index=tasks.size()-1;taskRooms.add("");}
+  while(taskRooms.size()<tasks.size())taskRooms.add("");
+  if(room!=null&&!room.isBlank())taskRooms.set(index,room.trim());
+  try{saveToDisk();String label=taskRooms.get(index).isBlank()?"":" in room "+taskRooms.get(index);source.sendFeedback(Component.literal("§aTask "+(index+1)+label+" added at "+p.x()+", "+p.y()+", "+p.z()+"."));return 1;}
   catch(IOException e){source.sendFeedback(Component.literal("§cCould not save task: "+e.getMessage()));return 0;}
+ }
+ public static int setRoom(String requested,String room,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
+  if(name.isBlank()||room==null||room.isBlank()){source.sendFeedback(Component.literal("§cUsage: /amap setroom <map> <roomname> while looking at the room entrance."));return 0;}
+  if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
+  Minecraft client=Minecraft.getInstance();if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook at the room entrance block first."));return 0;}
+  mapName=name;activeMap=name;BlockPos b=hit.getBlockPos();rooms.put(room.trim().toLowerCase(Locale.ROOT),new Point(b.getX(),b.getY(),b.getZ()));
+  try{saveToDisk();source.sendFeedback(Component.literal("§aRoom entrance saved: "+room.trim()+"."));return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save room: "+ex.getMessage()));return 0;}
+ }
+ public static int setLights(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
+  if(name.isBlank()){source.sendFeedback(Component.literal("§cUsage: /amap setlights <map> while looking at the lights repair block."));return 0;}
+  if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
+  Minecraft client=Minecraft.getInstance();if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook at the lights repair block first."));return 0;}
+  mapName=name;activeMap=name;BlockPos b=hit.getBlockPos();lightsSwitch=new Point(b.getX(),b.getY(),b.getZ());
+  try{saveToDisk();source.sendFeedback(Component.literal("§aLights repair location saved."));return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save lights location: "+ex.getMessage()));return 0;}
  }
  public static int setButton(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
@@ -145,6 +172,9 @@ public final class PartyMapEditor {
   JsonArray cells=new JsonArray();for(Point p:area){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());cells.add(a);}
   JsonArray markers=new JsonArray();for(Point p:tasks){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());markers.add(a);}
   root.add("area",cells);root.add("tasks",markers);
+  JsonArray roomLabels=new JsonArray();for(int i=0;i<tasks.size();i++)roomLabels.add(i<taskRooms.size()?taskRooms.get(i):"");root.add("taskRooms",roomLabels);
+  JsonObject roomData=new JsonObject();rooms.forEach((key,value)->{JsonArray coords=new JsonArray();coords.add(value.x());coords.add(value.y());coords.add(value.z());roomData.add(key,coords);});root.add("rooms",roomData);
+  if(lightsSwitch!=null){JsonArray lights=new JsonArray();lights.add(lightsSwitch.x());lights.add(lightsSwitch.y());lights.add(lightsSwitch.z());root.add("lightsSwitch",lights);}
   if(meetingButton!=null){JsonArray button=new JsonArray();button.add(meetingButton.x());button.add(meetingButton.y());button.add(meetingButton.z());root.add("meetingButton",button);}
   Files.writeString(file(mapName),root.toString(),StandardCharsets.UTF_8);
  }
