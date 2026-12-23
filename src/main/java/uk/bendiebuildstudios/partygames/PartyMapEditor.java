@@ -8,6 +8,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -206,6 +208,37 @@ public final class PartyMapEditor {
   source.sendFeedback(Component.literal(beacons?"§aLayout holograms enabled. Green = playable floor; white = task blocks.":"§eLayout holograms hidden."));
   return 1;
  }
+ public static int fillInside(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  if(mapName.isBlank()||area.size()<8){source.sendFeedback(Component.literal("§cRecord a closed outline first with /amap create <name>, then walk the complete perimeter."));return 0;}
+  int minX=area.stream().mapToInt(Point::x).min().orElse(0),maxX=area.stream().mapToInt(Point::x).max().orElse(0);
+  int minZ=area.stream().mapToInt(Point::z).min().orElse(0),maxZ=area.stream().mapToInt(Point::z).max().orElse(0);
+  long width=(long)maxX-minX+1,depth=(long)maxZ-minZ+1;
+  if(width<3||depth<3||width*depth>12000L){source.sendFeedback(Component.literal("§cOutline is too small or too large to fill safely (maximum 12,000 map tiles)."));return 0;}
+  java.util.Map<Integer,Integer> heights=new java.util.HashMap<>();for(Point p:area)heights.merge(p.y(),1,Integer::sum);
+  int floorY=heights.entrySet().stream().max(java.util.Map.Entry.comparingByValue()).map(java.util.Map.Entry::getKey).orElse(area.iterator().next().y());
+  Set<Long> wall=new HashSet<>();for(Point p:area)wall.add(column(p.x(),p.z()));
+  int left=minX-1,right=maxX+1,top=minZ-1,bottom=maxZ+1;
+  Set<Long> outside=new HashSet<>();ArrayDeque<Long> queue=new ArrayDeque<>();
+  long start=column(left,top);outside.add(start);queue.add(start);
+  int[][] directions={{1,0},{-1,0},{0,1},{0,-1}};
+  while(!queue.isEmpty()){
+   long current=queue.removeFirst();int x=(int)(current>>32),z=(int)current;
+   for(int[] d:directions){int nx=x+d[0],nz=z+d[1];if(nx<left||nx>right||nz<top||nz>bottom)continue;
+    long key=column(nx,nz);if(wall.contains(key)||!outside.add(key))continue;queue.addLast(key);
+   }
+  }
+  List<Point> interior=new ArrayList<>();
+  for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++){
+   long key=column(x,z);if(!wall.contains(key)&&!outside.contains(key))interior.add(new Point(x,floorY,z));
+  }
+  if(interior.isEmpty()){source.sendFeedback(Component.literal("§cI couldn't find an enclosed interior. Check that your outline is continuous and fully closed, then try again."));return 0;}
+  if(area.size()+interior.size()>12000){source.sendFeedback(Component.literal("§cThe filled map would exceed 12,000 tiles. Make the outline smaller."));return 0;}
+  for(Point p:interior)area.add(p);
+  recording=false;beacons=true;
+  try{saveToDisk();source.sendFeedback(Component.literal("§aFilled and saved "+interior.size()+" interior tiles ("+area.size()+" total). The outline is now the exact playable map area. Use /amap use "+mapName+"."));return 1;}
+  catch(IOException ex){source.sendFeedback(Component.literal("§cInterior was calculated but could not be saved: "+ex.getMessage()));return 0;}
+ }
+ private static long column(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
  public static int fill(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   source.sendFeedback(Component.literal("§cBlock filling is disabled: this editor is visual-only and does not modify the server world."));
   return 0;
