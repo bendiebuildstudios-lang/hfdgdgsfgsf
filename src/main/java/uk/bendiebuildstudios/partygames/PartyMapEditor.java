@@ -270,15 +270,15 @@ public final class PartyMapEditor {
   Files.writeString(file(mapName),root.toString(),StandardCharsets.UTF_8);
  }
  public static int setWaypoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  if(mapName.isBlank()||Minecraft.getInstance().player==null){source.sendFeedback(Component.literal("§cLoad or edit a hall first, then use /amap waypoint."));return 0;}
+  if(mapName.isBlank()||Minecraft.getInstance().player==null){source.sendFeedback(Component.literal("§cLoad or edit an Among Us/Hide and Seek map first, then use /amap waypoint."));return 0;}
   BlockPos pos=Minecraft.getInstance().player.blockPosition();waypoint=new Point(pos.getX(),pos.getY()-1,pos.getZ());
-  try{saveToDisk();source.sendFeedback(Component.literal("§aBingo waypoint saved for "+mapName+" at "+waypoint.x()+", "+waypoint.y()+", "+waypoint.z()+"."));return 1;}
+  try{saveToDisk();source.sendFeedback(Component.literal("§aMinigame map waypoint saved for "+mapName+" at "+waypoint.x()+", "+waypoint.y()+", "+waypoint.z()+"."));return 1;}
   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save waypoint: "+ex.getMessage()));return 0;}
  }
  public static int toggleWaypoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  if(waypoint==null){source.sendFeedback(Component.literal("§cNo waypoint saved for this hall. Stand at the destination and use /amap waypoint first."));return 0;}
+  if(waypoint==null){source.sendFeedback(Component.literal("§cNo waypoint saved for this minigame map. Stand at the destination and use /amap waypoint first."));return 0;}
   waypointTracking=!waypointTracking;
-  source.sendFeedback(Component.literal(waypointTracking?"§aWaypoint route guidance enabled. Follow the arrow and beacon.":"§eWaypoint route guidance hidden."));
+  source.sendFeedback(Component.literal(waypointTracking?"§aMinigame map waypoint guidance enabled. Follow the arrow and beacon.":"§eWaypoint route guidance hidden."));
   return 1;
  }
  public static int save(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
