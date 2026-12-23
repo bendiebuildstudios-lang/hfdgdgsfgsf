@@ -64,6 +64,16 @@ public final class CosmeticProfile {
         return true;
     }
 
+    public static synchronized boolean redeemDeveloperCode(String code) {
+        load();
+        if (!"BINGOLD2026DEV".equalsIgnoreCase(code) ||
+            Boolean.parseBoolean(DATA.getProperty("devCodeRedeemed", "false"))) return false;
+        DATA.setProperty("bingold", Integer.toString(bingold() + 50000));
+        DATA.setProperty("devCodeRedeemed", "true");
+        save();
+        return true;
+    }
+
     public static synchronized void awardWinBingold() {
         load();
         DATA.setProperty("bingold", Integer.toString(bingold() + 35));
