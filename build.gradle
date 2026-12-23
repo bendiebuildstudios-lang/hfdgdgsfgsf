@@ -154,6 +154,17 @@ tasks.register("prepareBingoAudio") {
             }
         }
 
+        def copyCoreAudio = { String gameTheme, String sourceName, String destination ->
+            def source = new File(bingoThemeAudioRoot, sourceName)
+            if (!source.exists()) throw new GradleException("Missing Bingo voice asset: " + source)
+            def target = new File(outputRoot, "assets/partygames/sounds/bingo/" + gameTheme + "/" + destination)
+            target.parentFile.mkdirs()
+            java.nio.file.Files.copy(source.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+        copyCoreAudio("british", "British - Eyes Down.ogg", "eyes-down/1.ogg")
+        copyCoreAudio("american", "American-Eyes Down.ogg", "eyes-down/1.ogg")
+        copyCoreAudio("arcade", "Arcade- Eyes down.ogg", "eyes-down/1.ogg")
+
         // The original voice recordings live beside the image themes. Package
         // them into Minecraft's sounds namespace so the sound events can load them.
         copyNumbered("bbq", "food/audio", /^BBQ(?: - | )(\d+).*\.ogg$/)
