@@ -216,9 +216,14 @@ public final class PartyGamesRelayClient {
     }
 
     public static void sendMinigameAction(String action, String target) {
+        sendMinigameAction(action, target, null);
+    }
+
+    public static void sendMinigameAction(String action, String target, String choice) {
         JsonObject data = new JsonObject();
         data.addProperty("action", action);
         if (target != null) data.addProperty("target", target);
+        if (choice != null) data.addProperty("choice", choice);
         if (isHost()) {
             PartyMinigameState.receiveAction(playerId, data);
             return;
