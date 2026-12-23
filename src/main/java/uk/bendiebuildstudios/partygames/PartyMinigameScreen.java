@@ -109,7 +109,8 @@ public final class PartyMinigameScreen extends Screen {
                 y += 16;
             }
             if (PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO) {
-                String holder = PartyGamesRelayClient.playerName(PartyMinigameState.potatoHolder());
+                PartyMinigameState.PlayerState holderState = PartyMinigameState.player(PartyMinigameState.potatoHolder());
+                String holder = holderState == null ? PartyGamesRelayClient.playerName(PartyMinigameState.potatoHolder()) : holderState.name;
                 String caption = holder + " • " + PartyMinigameState.potatoSeconds() + "s";
                 String holderUuid = PartyGamesRelayClient.players().stream()
                     .filter(player -> player.id().equals(PartyMinigameState.potatoHolder()))
