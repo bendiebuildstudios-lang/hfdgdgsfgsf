@@ -341,13 +341,6 @@ public final class PartyMinigameState {
             if (!mapTasks.isEmpty()) {
                 if (index < 0 || index >= mapTasks.size() || !p.completedTasks.add(index)) return;
                 if (!data.has("playerX") || !data.has("playerY") || !data.has("playerZ")) { p.completedTasks.remove(index); return; }
-                if(!mapArea.isEmpty()){
-                    int playerBlockX=(int)Math.floor(data.get("playerX").getAsDouble());
-                    int playerBlockZ=(int)Math.floor(data.get("playerZ").getAsDouble());
-                    boolean inside=false;
-                    for(PartyMapEditor.Point floor:mapArea)if(floor.x()==playerBlockX&&floor.z()==playerBlockZ){inside=true;break;}
-                    if(!inside){p.completedTasks.remove(index);return;}
-                }
                 PartyMapEditor.Point task=mapTasks.get(index);
                 double dx=data.get("playerX").getAsDouble()-(task.x()+0.5);
                 double dy=data.get("playerY").getAsDouble()-(task.y()+0.5);
@@ -504,10 +497,16 @@ public final class PartyMinigameState {
                 }else if(me!=null&&("CREWMATE".equals(me.role)||soloTest)&&mapLightsSwitch!=null&&pos.getX()==mapLightsSwitch.x()&&pos.getY()==mapLightsSwitch.y()&&pos.getZ()==mapLightsSwitch.z()&&lightsSabotaged){
                     requestAction("repair",null);worldActionCooldown=15;
                 }else if(me!=null&&("CREWMATE".equals(me.role)||soloTest)){
-                    for(int i=0;i<mapTasks.size();i++){PartyMapEditor.Point point=mapTasks.get(i);
-                        if(point.x()==pos.getX()&&point.y()==pos.getY()&&point.z()==pos.getZ()&&!taskCompleted(local,i)){
-                            client.gui.setScreen(new PartyTaskScreen(i));worldActionCooldown=20;break;
-                        }
+                    int nearestTask=-1;double nearestTaskDistance=Double.MAX_VALUE;
+                    for(int i=0;i<mapTasks.size();i++){
+                        if(taskCompleted(local,i))continue;
+                        PartyMapEditor.Point point=mapTasks.get(i);
+                        double tx=point.x()+0.5-(pos.getX()+0.5),ty=point.y()-(pos.getY()),tz=point.z()+0.5-(pos.getZ()+0.5);
+                        double distance=tx*tx+ty*ty+tz*tz;
+                        if(distance<nearestTaskDistance){nearestTaskDistance=distance;nearestTask=i;}
+                    }
+                    if(nearestTask>=0&&nearestTaskDistance<=4.0){
+                        client.gui.setScreen(new PartyTaskScreen(nearestTask));worldActionCooldown=20;
                     }
                 }
             }else if(me!=null&&"IMPOSTOR".equals(me.role)&&client.hitResult instanceof EntityHitResult hit
@@ -529,7 +528,7 @@ public final class PartyMinigameState {
             && hit.getEntity() instanceof net.minecraft.world.entity.player.Player target
             && potatoInputCooldown == 0) {
             String targetName = target.getName().getString();
-            String targetId = PLAYERS.values().stream().filter(p -> p.name.equals(targetName))
+            String targetId = PLAYERS.values().stream().filter(p -> p.name.equalsIgnoreCase(targetName))
                 .map(p -> p.id).findFirst().orElse("");
             if (!targetId.isBlank()) {
                 requestAction("pass", targetId);
