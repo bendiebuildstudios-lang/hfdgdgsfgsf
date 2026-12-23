@@ -8,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.LinkedHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.EntityHitResult;
 
@@ -26,6 +28,7 @@ public final class PartyMinigameState {
         public String item = "NONE";
         public String choice = "";
         public int score;
+        public final Set<Integer> completedTasks = new LinkedHashSet<>();
         PlayerState(String id, String name) { this.id=id; this.name=name; }
     }
 
@@ -49,6 +52,8 @@ public final class PartyMinigameState {
     private static final Map<String,String> votes = new LinkedHashMap<>();
     private static final Map<String,Boolean> originalInvisibility = new LinkedHashMap<>();
     private static final List<String> log = new ArrayList<>();
+    private static final List<PartyMapEditor.Point> mapTasks = new ArrayList<>();
+    private static int taskWorldCooldown;
 
     private PartyMinigameState() {}
 
@@ -70,6 +75,9 @@ public final class PartyMinigameState {
     public static synchronized int potatoSeconds() { return Math.max(0, potatoTicks / 20); }
     public static synchronized float potatoProgress() { return Math.max(0.0F, Math.min(1.0F, potatoTicks / 400.0F)); }
     public static synchronized List<String> log() { return List.copyOf(log); }
+    public static synchronized List<PartyMapEditor.Point> mapTasks() { return List.copyOf(mapTasks); }
+    public static synchronized int taskCount() { return mapTasks.size(); }
+    public static synchronized boolean taskCompleted(String playerId, int index) { PlayerState p=PLAYERS.get(playerId); return p!=null&&p.completedTasks.contains(index); }
 
     public static synchronized void start(Game selected, List<PartyGamesRelayClient.Player> party) {
         if (party == null) party = List.of();
@@ -78,7 +86,8 @@ public final class PartyMinigameState {
         meetingActive = false; lightsSabotaged = false; sabotageTicks = 0; votes.clear();
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
-        log.clear(); PLAYERS.clear();
+        log.clear(); PLAYERS.clear(); mapTasks.clear();
+        if (selected == Game.AMONG_US && PartyGamesRelayClient.isHost()) mapTasks.addAll(PartyMapEditor.activeTasks());
         for (PartyGamesRelayClient.Player p : party) PLAYERS.put(p.id(), new PlayerState(p.id(), p.name()));
         // Include everyone on the Minecraft server tab list, even players who
         // are outside entity tracking range or have not joined the relay party.
@@ -103,8 +112,9 @@ public final class PartyMinigameState {
                 Collections.shuffle(shuffled, RANDOM);
                 shuffled.get(0).role = "IMPOSTOR";
                 for (int i=1;i<shuffled.size();i++) shuffled.get(i).role = "CREWMATE";
-                tasksRequired = 3;
-                note("Among Us started. Roles assigned privately.");
+                tasksRequired = mapTasks.isEmpty() ? 3 : mapTasks.size();
+                note(mapTasks.isEmpty() ? "Among Us started. Use the task button to complete practice tasks." :
+                    "Among Us started with " + mapTasks.size() + " real-world tasks on " + PartyMapEditor.activeMap() + ".");
             }
             case HIDE_AND_SEEK -> {
                 status = "Hiders: hide! The seeker must find everyone.";
@@ -141,6 +151,16 @@ public final class PartyMinigameState {
         applyHideVisibility();
         if (!active) return;
         handleWorldInteractions();
+        if (game == Game.AMONG_US && Minecraft.getInstance().level != null) {
+            Minecraft client=Minecraft.getInstance();
+            for(int i=0;i<mapTasks.size();i++){
+                if(taskCompleted(PartyGamesRelayClient.playerId(),i))continue;
+                PartyMapEditor.Point p=mapTasks.get(i);
+                if(client.level.random.nextInt(2)==0)
+                    client.level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                        p.x()+0.5,p.y()+0.55,p.z()+0.5,0,0.02,0);
+            }
+        }
         if (!PartyGamesRelayClient.isHost()) return;
         if (game == Game.HIDE_AND_SEEK) { tagNearbyPlayers(); checkWin(); }
         if (game == Game.HUNGER_GAMES) syncHungerGamesHealth();
@@ -179,7 +199,14 @@ public final class PartyMinigameState {
 
     private static void amongUsAction(PlayerState p, String action, JsonObject data) {
         if ("task".equals(action) && "CREWMATE".equals(p.role) && p.tasksDone < tasksRequired) {
-            p.tasksDone++; note(p.name + " completed a task (" + p.tasksDone + "/" + tasksRequired + ").");
+            int index = data.has("taskIndex") ? data.get("taskIndex").getAsInt() : -1;
+            if (!mapTasks.isEmpty()) {
+                if (index < 0 || index >= mapTasks.size() || !p.completedTasks.add(index)) return;
+                p.tasksDone = p.completedTasks.size();
+            } else {
+                p.tasksDone++;
+            }
+            note(p.name + " completed a task (" + p.tasksDone + "/" + tasksRequired + ").");
             if (PLAYERS.values().stream().filter(x -> "CREWMATE".equals(x.role)).allMatch(x -> x.tasksDone >= tasksRequired))
                 end("CREWMATES WIN — all tasks completed!");
         } else if ("sabotage".equals(action) && "IMPOSTOR".equals(p.role) && !lightsSabotaged && !meetingActive) {
@@ -287,9 +314,26 @@ public final class PartyMinigameState {
 
 
     private static void handleWorldInteractions() {
-        if (game != Game.HOT_POTATO) return;
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return;
+        if (game == Game.AMONG_US && active && "CREWMATE".equals(
+            PLAYERS.containsKey(PartyGamesRelayClient.playerId()) ? PLAYERS.get(PartyGamesRelayClient.playerId()).role : "")) {
+            if (taskWorldCooldown > 0) taskWorldCooldown--;
+            if (client.options.keyAttack.isDown() && taskWorldCooldown == 0
+                && client.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit && !mapTasks.isEmpty()) {
+                var pos = hit.getBlockPos();
+                for (int i=0;i<mapTasks.size();i++) {
+                    PartyMapEditor.Point point=mapTasks.get(i);
+                    if (point.x()==pos.getX() && point.y()==pos.getY() && point.z()==pos.getZ()
+                        && !taskCompleted(PartyGamesRelayClient.playerId(),i)) {
+                        sendTaskAction(i);
+                        taskWorldCooldown=12;
+                        break;
+                    }
+                }
+            }
+        }
+        if (game != Game.HOT_POTATO) return;
         if (potatoInputCooldown > 0) potatoInputCooldown--;
         String localName = client.player.getName().getString();
         if (localName.equals(PartyGamesRelayClient.playerName(potatoHolder))
@@ -315,6 +359,12 @@ public final class PartyMinigameState {
             }
         }
         previousHealth = health;
+    }
+
+    private static void sendTaskAction(int index) {
+        JsonObject data=new JsonObject();data.addProperty("action","task");data.addProperty("taskIndex",index);
+        if(PartyGamesRelayClient.isHost()) receiveAction(PartyGamesRelayClient.playerId(),data);
+        else PartyGamesRelayClient.sendMinigameTaskAction(index);
     }
 
     private static void applyHideVisibility() {
@@ -428,9 +478,13 @@ public final class PartyMinigameState {
             item.addProperty("alive",p.alive); item.addProperty("ready",p.ready); item.addProperty("tasksDone",p.tasksDone);
             item.addProperty("health",p.health); item.addProperty("item",p.item); item.addProperty("eliminations",p.eliminations);
             item.addProperty("choice",p.choice); item.addProperty("score",p.score);
+            JsonArray completed=new JsonArray();for(Integer index:p.completedTasks)completed.add(index);item.add("completedTasks",completed);
             people.add(item);
         }
         out.add("players",people);
+        JsonArray taskPositions=new JsonArray();
+        for(PartyMapEditor.Point point:mapTasks){JsonArray coords=new JsonArray();coords.add(point.x());coords.add(point.y());coords.add(point.z());taskPositions.add(coords);}
+        out.add("mapTasks",taskPositions);
         JsonArray messages = new JsonArray(); for(String line:log) messages.add(line);
         out.add("log",messages);
         return out;
@@ -462,7 +516,13 @@ public final class PartyMinigameState {
                 p.item=item.get("item").getAsString(); p.eliminations=item.get("eliminations").getAsInt();
                 p.choice=item.has("choice")?item.get("choice").getAsString():"";
                 p.score=item.has("score")?item.get("score").getAsInt():0;
+                if(item.has("completedTasks")&&item.get("completedTasks").isJsonArray())
+                    item.getAsJsonArray("completedTasks").forEach(v->p.completedTasks.add(v.getAsInt()));
                 PLAYERS.put(p.id,p);
+            }
+            mapTasks.clear();
+            if(in.has("mapTasks")&&in.get("mapTasks").isJsonArray()) for(var value:in.getAsJsonArray("mapTasks")){
+                JsonArray coords=value.getAsJsonArray();if(coords.size()==3)mapTasks.add(new PartyMapEditor.Point(coords.get(0).getAsInt(),coords.get(1).getAsInt(),coords.get(2).getAsInt()));
             }
             log.clear(); in.getAsJsonArray("log").forEach(v->log.add(v.getAsString()));
         } catch (RuntimeException ignored) { }
