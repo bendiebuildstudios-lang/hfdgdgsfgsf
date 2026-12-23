@@ -135,7 +135,9 @@ public final class PartyMinigameScreen extends Screen {
     private void start(PartyMinigameState.Game game) {
         if(PartyGamesRelayClient.isConnected())PartyMinigameState.start(game,PartyGamesRelayClient.players());
         else PartyMinigameState.startSolo(game);
-        Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
+        // The round HUD (including the Potato Tag timer) belongs on the live game
+        // screen, not underneath the minigame control menu.
+        Minecraft.getInstance().gui.setScreen(null);
     }
     private void action(String action, String target) {
         PartyMinigameState.requestAction(action,target);

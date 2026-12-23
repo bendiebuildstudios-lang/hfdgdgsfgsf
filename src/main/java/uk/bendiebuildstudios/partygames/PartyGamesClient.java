@@ -186,9 +186,22 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .executes(context -> PartyBingoNpc.setSkinUrl(StringArgumentType.getString(context, "url"), context.getSource()))))
                 .then(ClientCommands.literal("setbingonumber").then(ClientCommands.argument("number", IntegerArgumentType.integer(1, 90))
                     .executes(context -> PartyBingoNpc.setNumber(IntegerArgumentType.getInteger(context, "number"), context.getSource()))))
+                .then(ClientCommands.literal("recordwalk").executes(context -> PartyBingoNpc.recordWalk(context.getSource())))
+                .then(ClientCommands.literal("stopwalk").executes(context -> PartyBingoNpc.stopWalk(context.getSource())))
+                .then(ClientCommands.literal("playwalk").executes(context -> PartyBingoNpc.playWalk(context.getSource())))
+                .then(ClientCommands.literal("recordtalk").executes(context -> PartyBingoNpc.recordTalk(context.getSource())))
+                .then(ClientCommands.literal("stoptalk").executes(context -> PartyBingoNpc.stopTalk(context.getSource())))
+                .then(ClientCommands.literal("playtalk").executes(context -> PartyBingoNpc.playTalkCommand(context.getSource())))
                 .then(ClientCommands.literal("preview").executes(context -> PartyBingoNpc.preview(context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.preview(StringArgumentType.getString(context, "name"), context.getSource()))));
+            dispatcher.register(ClientCommands.literal("potato")
+                .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
+                    .executes(context -> PartyMinigameState.addPotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
+                .then(ClientCommands.literal("remove").then(ClientCommands.argument("player", StringArgumentType.word())
+                    .executes(context -> PartyMinigameState.removePotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
+                .then(ClientCommands.literal("list").executes(context -> PartyMinigameState.listPotatoPlayers(context.getSource())))
+                .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearPotatoPlayers(context.getSource()))));
             dispatcher.register(ClientCommands.literal("testgame").then(ClientCommands.argument("game",StringArgumentType.word()).suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hotpotato","hungergames","rps"),builder)).executes(context -> {
                 if(!developerMode){context.getSource().sendFeedback(Component.literal("§cDeveloper mode is disabled. Enable it with /amap devmode <password>."));return 0;}
                 String name=StringArgumentType.getString(context,"game").toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");

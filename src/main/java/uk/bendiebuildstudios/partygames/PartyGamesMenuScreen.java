@@ -499,7 +499,7 @@ public final class PartyGamesMenuScreen extends Screen {
             secretHeadClicks++;
             if (secretHeadClicks >= 10) {
                 secretHeadClicks = 0;
-                show(Page.SECRET_GAMES);
+                Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
             }
             return true;
         }

@@ -122,12 +122,18 @@ public final class PartyGamesWorldRenderer {
         Identifier cloth = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
         poseStack.pushPose();
         poseStack.translate(x, y, z);
+        poseStack.mulPose(Axis.YP.rotationDegrees(-PartyBingoNpc.yaw()));
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(cloth), (pose, out) -> {
             box(out, pose, -0.28f, 0.82f, -0.16f, 0.28f, 1.42f, 0.16f);
-            box(out, pose, -0.22f, 1.42f, -0.18f, 0.22f, 1.86f, 0.18f);
             box(out, pose, -0.22f, 0.18f, -0.13f, -0.03f, 0.82f, 0.13f);
             box(out, pose, 0.03f, 0.18f, -0.13f, 0.22f, 0.82f, 0.13f);
         });
+        poseStack.pushPose();
+        poseStack.translate(0.0, 1.42, 0.0);
+        poseStack.mulPose(Axis.XP.rotationDegrees(PartyBingoNpc.headPitch()));
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(cloth),
+            (pose, out) -> box(out, pose, -0.22f, 0.0f, -0.18f, 0.22f, 0.44f, 0.18f));
+        poseStack.popPose();
         poseStack.pushPose();
         poseStack.translate(-0.28, 1.34, 0.0);
         poseStack.mulPose(Axis.ZP.rotationDegrees(swing));

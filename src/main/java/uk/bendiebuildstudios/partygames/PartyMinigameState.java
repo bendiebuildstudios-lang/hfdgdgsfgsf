@@ -43,6 +43,7 @@ public final class PartyMinigameState {
 
     private static final Random RANDOM = new Random();
     private static final Map<String, PlayerState> PLAYERS = new LinkedHashMap<>();
+    private static final Map<String, String> POTATO_SELECTION = new LinkedHashMap<>();
     private static Game game;
     private static boolean active;
     private static String status = "Choose a minigame";
@@ -87,6 +88,37 @@ public final class PartyMinigameState {
     public static synchronized boolean lightsSabotaged() { return lightsSabotaged; }
     public static synchronized List<PlayerState> players() { return List.copyOf(PLAYERS.values()); }
     public static synchronized PlayerState player(String id) { return PLAYERS.get(id); }
+    public static synchronized int addPotatoPlayer(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        if (name == null || name.isBlank()) return 0;
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) { source.sendFeedback(Component.literal("§cJoin a server before adding Potato Tag players.")); return 0; }
+        var match = connection.getOnlinePlayers().stream()
+            .filter(info -> info.getProfile().name().equalsIgnoreCase(name.trim())).findFirst().orElse(null);
+        if (match == null) { source.sendFeedback(Component.literal("§cPlayer is not on the server tab list: " + name)); return 0; }
+        POTATO_SELECTION.put(match.getProfile().id().toString(), match.getProfile().name());
+        source.sendFeedback(Component.literal("§aAdded " + match.getProfile().name() + " to the Potato Tag player list."));
+        return 1;
+    }
+    public static synchronized int removePotatoPlayer(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String key = POTATO_SELECTION.entrySet().stream()
+            .filter(e -> e.getValue().equalsIgnoreCase(name == null ? "" : name.trim()))
+            .map(Map.Entry::getKey).findFirst().orElse("");
+        if (key.isEmpty()) { source.sendFeedback(Component.literal("§cThat player is not in the Potato Tag list.")); return 0; }
+        String removed = POTATO_SELECTION.remove(key);
+        source.sendFeedback(Component.literal("§eRemoved " + removed + " from the Potato Tag player list."));
+        return 1;
+    }
+    public static synchronized int clearPotatoPlayers(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        POTATO_SELECTION.clear();
+        source.sendFeedback(Component.literal("§ePotato Tag manual player list cleared. Party members will still be included."));
+        return 1;
+    }
+    public static synchronized int listPotatoPlayers(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String names = String.join(", ", POTATO_SELECTION.values());
+        source.sendFeedback(Component.literal("§6Potato Tag extra players: " + (names.isEmpty() ? "none" : names)));
+        return 1;
+    }
+
     public static synchronized String playerIdForName(String name) {
         if (name == null) return "";
         return PLAYERS.values().stream().filter(p -> p.name.equalsIgnoreCase(name.trim()))
@@ -150,12 +182,23 @@ public final class PartyMinigameState {
         // Include everyone on the Minecraft server tab list, even players who
         // are outside entity tracking range or have not joined the relay party.
         var connection = Minecraft.getInstance().getConnection();
-        if (connection != null && (selected == Game.HOT_POTATO || selected == Game.HUNGER_GAMES)) {
+        if (connection != null && selected == Game.HUNGER_GAMES) {
             for (var info : connection.getOnlinePlayers()) {
                 String externalId = "server:" + info.getProfile().id();
                 boolean alreadyInParty = party.stream().anyMatch(p -> p.uuid().equals(info.getProfile().id().toString()));
                 if (!alreadyInParty) PLAYERS.putIfAbsent(externalId,
                     new PlayerState(externalId, info.getProfile().name()));
+            }
+        }
+        if (connection != null && selected == Game.HOT_POTATO) {
+            for (var info : connection.getOnlinePlayers()) {
+                String uuid = info.getProfile().id().toString();
+                if (!POTATO_SELECTION.containsKey(uuid)) continue;
+                boolean alreadyInParty = party.stream().anyMatch(p -> p.uuid().equals(uuid));
+                if (!alreadyInParty) {
+                    String externalId = "server:" + uuid;
+                    PLAYERS.putIfAbsent(externalId, new PlayerState(externalId, info.getProfile().name()));
+                }
             }
         }
         if (PLAYERS.size() < 2) {
