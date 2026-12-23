@@ -3,6 +3,7 @@ package uk.bendiebuildstudios.partygames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.resources.DefaultPlayerSkin;
@@ -19,7 +20,10 @@ import net.minecraft.resources.Identifier;
 public final class PartyGamesMenuScreen extends Screen {
     private enum Page { HOME, MODES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON }
     private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, STAMP_COLOURS, CARD_COLOURS }
+    private enum InventoryCategory { PETS, PACKS, ACCESSORIES, STAMP_COLOURS, CARD_COLOURS }
     private ShopCategory shopCategory = ShopCategory.PETS;
+    private InventoryCategory inventoryCategory = InventoryCategory.PETS;
+    private int secretHeadClicks;
     private EditBox inviteCodeInput;
     private String redeemCodeValue = "";
     private String redeemStatus = "Enter a five-digit code to claim Bingold.";
@@ -56,11 +60,10 @@ public final class PartyGamesMenuScreen extends Screen {
         int navW = NAV_WIDTH - 42;
 
         // HOME is the landing page, not a navigation destination. Party joining stays in PARTY LOBBY.
-        addNavButton("PLAY BINGO", Page.MODES, navX, navY, navW);
         addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 42, navW);
         addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 84, navW);
         addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 126, navW);
-        addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 168, navW);
+        addNavButton("MINIGAMES", Page.COMING_SOON, navX, navY + 168, navW);
         addNavButton("HOW TO PLAY", Page.TUTORIAL, navX, navY + 210, navW);
         addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 252, navW);
 
@@ -73,7 +76,6 @@ public final class PartyGamesMenuScreen extends Screen {
 
         switch (page) {
             case HOME -> {
-                addPrimaryButton("PLAY NOW", b -> show(Page.MODES), x + 24, this.height - 82, 170, 36);
                 addSecondaryButton("CREATE / JOIN PARTY", b -> show(Page.PARTY), x + 206, this.height - 82,
                     Math.max(150, Math.min(220, w - 230)), 36);
                 addSecondaryButton("BINGOLD SHOP", b -> show(Page.SHOP), x + 24, this.height - 38, 170, 26);
@@ -141,20 +143,43 @@ public final class PartyGamesMenuScreen extends Screen {
                 }
             }
             case INVENTORY -> {
-                String[] owned = {"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","crown","slime","paw_trail",
-                    "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
-                    "stamp_green","stamp_red","stamp_blue","stamp_pink","stamp_gold",
-                    "card_midnight","card_ocean","card_rose","card_gold"};
+                int tabW = (w - 36) / 3;
+                addSecondaryButton("PETS", b -> setInventoryCategory(InventoryCategory.PETS), x + 12, top + 24, tabW, 24);
+                addSecondaryButton("PACKS", b -> setInventoryCategory(InventoryCategory.PACKS), x + 18 + tabW, top + 24, tabW, 24);
+                addSecondaryButton("ACCESSORIES", b -> setInventoryCategory(InventoryCategory.ACCESSORIES), x + 24 + tabW * 2, top + 24, tabW, 24);
+                addSecondaryButton("STAMP COLOURS", b -> setInventoryCategory(InventoryCategory.STAMP_COLOURS), x + 12, top + 54, tabW + 20, 24);
+                addSecondaryButton("CARD COLOURS", b -> setInventoryCategory(InventoryCategory.CARD_COLOURS), x + 38 + tabW, top + 54, tabW + 20, 24);
+                String[][] items = switch (inventoryCategory) {
+                    case PETS -> new String[][] {
+                        {"wolf", "WOLF"}, {"toy_duck", "TOY DUCK"}, {"mini_bee", "MINI BEE"},
+                        {"villager", "VILLAGER"}, {"enderman", "ENDERMAN"}, {"ender_dragon", "ENDER DRAGON"},
+                        {"slime", "SLIME"}, {"crown", "CROWN"}, {"paw_trail", "PAW TRAIL"}
+                    };
+                    case PACKS -> new String[][] {
+                        {"pet_pack_starter", "STARTER PET PACK"}, {"pet_pack_mythic", "MYTHIC PET PACK"}
+                    };
+                    case ACCESSORIES -> new String[][] {
+                        {"accessory_hat", "MINI TOP HAT"}, {"accessory_scarf", "PET SCARF"},
+                        {"accessory_wings", "PET WINGS"}, {"accessory_crown", "ROYAL CROWN"}
+                    };
+                    case STAMP_COLOURS -> new String[][] {
+                        {"stamp_green", "CLASSIC GREEN"}, {"stamp_red", "RUBY RED"},
+                        {"stamp_blue", "OCEAN BLUE"}, {"stamp_pink", "CANDY PINK"}, {"stamp_gold", "GOLD"}
+                    };
+                    case CARD_COLOURS -> new String[][] {
+                        {"card_midnight", "MIDNIGHT"}, {"card_ocean", "OCEAN"},
+                        {"card_rose", "ROSE"}, {"card_gold", "GOLD"}
+                    };
+                };
                 int count = 0;
-                for (String id : owned) {
-                    if (!CosmeticProfile.isOwned(id)) continue;
+                for (String[] item : items) {
+                    if (!CosmeticProfile.isOwned(item[0])) continue;
                     int col = count % 2;
                     int line = count / 2;
-                    String label = id.replace('_', ' ').toUpperCase();
-                    addSecondaryButton(shopItemLabel(id, label, 0), b -> {
-                        CosmeticProfile.buyOrEquip(id, 0);
+                    addSecondaryButton(shopItemLabel(item[0], item[1], 0), b -> {
+                        CosmeticProfile.buyOrEquip(item[0], 0);
                         show(Page.INVENTORY);
-                    }, x + 12 + col * (half + gap), top + 62 + line * 38, half, 32);
+                    }, x + 12 + col * (half + gap), top + 88 + line * 38, half, 32);
                     count++;
                 }
             }
@@ -295,6 +320,11 @@ public final class PartyGamesMenuScreen extends Screen {
     private void setShopCategory(ShopCategory category) {
         shopCategory = category;
         show(Page.SHOP);
+    }
+
+    private void setInventoryCategory(InventoryCategory category) {
+        inventoryCategory = category;
+        show(Page.INVENTORY);
     }
 
     private String shopItemLabel(String id, String name, int price) {
@@ -464,8 +494,9 @@ public final class PartyGamesMenuScreen extends Screen {
             case INVENTORY -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "YOUR INVENTORY", x + 24, 76, 0xFFFFFFFF);
-                label(graphics, "Owned pets, packs, accessories, stamps and card styles.", x + 24, 96, 0xFFE0E7FF);
+                label(graphics, "Choose a section: Pets, Packs, Accessories or colours.", x + 24, 96, 0xFFE0E7FF);
                 label(graphics, "Select an owned item below to equip it.", x + 24, 116, 0xFFFFE45C);
+                label(graphics, "SECTION: " + inventoryCategory.name().replace('_', ' '), x + 24, 138, 0xFFFFE45C);
                 int count = 0;
                 for (String id : new String[]{"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","crown","slime","paw_trail",
                     "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
@@ -501,6 +532,20 @@ public final class PartyGamesMenuScreen extends Screen {
         }
         // Render controls after page backgrounds so buttons remain visible and clickable.
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0 && event.x() >= 24 && event.x() <= 52
+            && event.y() >= 24 && event.y() <= 52) {
+            secretHeadClicks++;
+            if (secretHeadClicks >= 10) {
+                secretHeadClicks = 0;
+                show(Page.MODES);
+            }
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
