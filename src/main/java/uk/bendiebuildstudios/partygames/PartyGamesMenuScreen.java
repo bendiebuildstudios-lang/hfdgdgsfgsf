@@ -123,7 +123,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 }
             }
             case INVENTORY -> {
-                String[] owned = {"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon",
+                String[] owned = {"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","crown","slime","paw_trail",
                     "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
                     "stamp_green","stamp_red","stamp_blue","stamp_pink","stamp_gold",
                     "card_midnight","card_ocean","card_rose","card_gold"};
@@ -332,7 +332,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 label(graphics, "Owned pets, packs, accessories, stamps and card styles.", x + 24, 96, 0xFFB2C1D4);
                 label(graphics, "Select an owned item below to equip it.", x + 24, 116, 0xFFFFD45A);
                 int count = 0;
-                for (String id : new String[]{"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon",
+                for (String id : new String[]{"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","crown","slime","paw_trail",
                     "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
                     "stamp_green","stamp_red","stamp_blue","stamp_pink","stamp_gold","card_midnight","card_ocean","card_rose","card_gold"}) {
                     if (CosmeticProfile.isOwned(id)) count++;
@@ -343,9 +343,24 @@ public final class PartyGamesMenuScreen extends Screen {
             case COMING_SOON -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF17243A);
                 label(graphics, "COMING SOON", x + 24, 76, 0xFFFFD45A);
-                label(graphics, "HIDE & SEEK", x + 24, 126, 0xFFFFFFFF);
-                label(graphics, "Explore the arena, hide from the seekers and survive.", x + 24, 148, 0xFFB2C1D4);
-                label(graphics, "More party games will appear here as they are added.", x + 24, 190, 0xFF8FA2BB);
+                int cardW = (w - 56) / 3;
+                int cardY = 112;
+                panel(graphics, x + 16, cardY, cardW, 190, 0xFF263A56);
+                label(graphics, "HUNGER GAMES", x + 26, cardY + 18, 0xFFFFD45A);
+                label(graphics, "LIGHTSABER ARENA", x + 26, cardY + 54, 0xFFFFFFFF);
+                label(graphics, "COMBAT", x + 26, cardY + 78, 0xFFB2C1D4);
+                label(graphics, "ELIMINATION", x + 26, cardY + 100, 0xFFB2C1D4);
+                panel(graphics, x + 28 + cardW, cardY, cardW, 190, 0xFF263A56);
+                label(graphics, "AMONG US", x + 38 + cardW, cardY + 18, 0xFFFFD45A);
+                label(graphics, "TASKS", x + 38 + cardW, cardY + 54, 0xFFFFFFFF);
+                label(graphics, "MEETINGS", x + 38 + cardW, cardY + 78, 0xFFB2C1D4);
+                label(graphics, "VOTING", x + 38 + cardW, cardY + 100, 0xFFB2C1D4);
+                panel(graphics, x + 40 + cardW * 2, cardY, cardW, 190, 0xFF263A56);
+                label(graphics, "HIDE N SEEK", x + 50 + cardW * 2, cardY + 18, 0xFFFFD45A);
+                label(graphics, "SEEKER STATUS", x + 50 + cardW * 2, cardY + 54, 0xFFFFFFFF);
+                label(graphics, "PLAYER-HEAD", x + 50 + cardW * 2, cardY + 78, 0xFFB2C1D4);
+                label(graphics, "TRACKER", x + 50 + cardW * 2, cardY + 98, 0xFFB2C1D4);
+                label(graphics, "FOUND-PLAYER MARKS", x + 50 + cardW * 2, cardY + 128, 0xFFB2C1D4);
             }
         }
     }

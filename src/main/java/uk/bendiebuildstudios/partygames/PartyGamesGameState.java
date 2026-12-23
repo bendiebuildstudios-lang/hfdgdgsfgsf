@@ -36,6 +36,7 @@ public final class PartyGamesGameState {
     public static int roundStage = 0;
     public static int transitionTicks = 0;
     private static int relaySyncTicks = 0;
+    private static String gameId = UUID.randomUUID().toString();
     public static boolean[][] winningPattern = new boolean[5][5];
 
     private PartyGamesGameState() {}
@@ -46,6 +47,7 @@ public final class PartyGamesGameState {
     }
 
     public static void start(Mode selectedMode) {
+        gameId = UUID.randomUUID().toString();
         mode = selectedMode;
         called.clear();
         won = false;
@@ -310,6 +312,7 @@ public final class PartyGamesGameState {
 
     public static JsonObject relaySnapshot() {
         JsonObject snapshot = new JsonObject();
+        snapshot.addProperty("gameId", gameId);
         snapshot.addProperty("mode", mode.name());
         snapshot.addProperty("imageTheme", imageTheme.name());
         snapshot.addProperty("active", active);
@@ -317,6 +320,7 @@ public final class PartyGamesGameState {
         snapshot.addProperty("roundStage", roundStage);
         snapshot.addProperty("transitionTicks", transitionTicks);
         snapshot.addProperty("special23Ticks", special23Ticks);
+        snapshot.addProperty("countdownTicks", countdownTicks);
         JsonArray calls = new JsonArray();
         for (int number : called) calls.add(number);
         snapshot.add("called", calls);
@@ -332,13 +336,18 @@ public final class PartyGamesGameState {
 
     public static void applyRelaySnapshot(JsonObject snapshot) {
         try {
+            boolean wasActive = active;
             int previousTransitionTicks = transitionTicks;
             int previousStage = roundStage;
+            int previousCountdownTicks = countdownTicks;
+            int previousCallCount = called.size();
             Mode remoteMode = Mode.valueOf(snapshot.get("mode").getAsString());
             PartyGamesImageTheme.Theme remoteTheme = PartyGamesImageTheme.Theme.valueOf(snapshot.get("imageTheme").getAsString());
-            if (!active || mode != remoteMode || imageTheme != remoteTheme) {
+            String remoteGameId = snapshot.has("gameId") ? snapshot.get("gameId").getAsString() : "";
+            if (!active || !gameId.equals(remoteGameId) || mode != remoteMode || imageTheme != remoteTheme) {
                 if (remoteMode == Mode.IMAGE_5X5) startImageBingo(remoteTheme);
                 else start(remoteMode);
+                gameId = remoteGameId;
                 Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
             }
             mode = remoteMode;
@@ -347,6 +356,17 @@ public final class PartyGamesGameState {
             won = snapshot.get("won").getAsBoolean();
             roundStage = snapshot.get("roundStage").getAsInt();
             transitionTicks = snapshot.get("transitionTicks").getAsInt();
+            countdownTicks = snapshot.has("countdownTicks") ? snapshot.get("countdownTicks").getAsInt() : countdownTicks;
+            if (!wasActive && active) {
+                int second = (countdownTicks + 19) / 20;
+                if (second > 0) { lastCountdownSecond = second; PartyGamesAudio.playCountdown(second); }
+                else PartyGamesAudio.playGo();
+            } else if (previousCountdownTicks > 0 && countdownTicks > 0) {
+                int second = (countdownTicks + 19) / 20;
+                if (second != lastCountdownSecond) { lastCountdownSecond = second; PartyGamesAudio.playCountdown(second); }
+            } else if (previousCountdownTicks > 0 && countdownTicks == 0) {
+                PartyGamesAudio.playGo();
+            }
             if (previousTransitionTicks > 0 && transitionTicks == 0 && previousStage == roundStage) {
                 String nextAnnouncement = mode == Mode.BRITISH_90
                     ? (roundStage == 1 ? "two-lines" : "full-house")
@@ -356,6 +376,8 @@ public final class PartyGamesGameState {
             special23Ticks = snapshot.has("special23Ticks") ? snapshot.get("special23Ticks").getAsInt() : 0;
             called.clear();
             snapshot.getAsJsonArray("called").forEach(value -> called.add(value.getAsInt()));
+            if (called.size() > previousCallCount && !called.isEmpty())
+                PartyGamesAudio.playNumber(mode, called.get(called.size() - 1));
             JsonArray rows = snapshot.getAsJsonArray("pattern");
             for (int row = 0; row < 5 && row < rows.size(); row++) {
                 JsonArray columns = rows.get(row).getAsJsonArray();

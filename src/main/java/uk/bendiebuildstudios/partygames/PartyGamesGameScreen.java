@@ -115,7 +115,7 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.fill(callPanelX + 12, callPanelY + 101,
             callPanelX + 12 + Math.round(88 * PartyGamesAudio.sliderPosition()), callPanelY + 107, 0xFFFFD45A);
         graphics.fill(callPanelX + 9 + Math.round(88 * PartyGamesAudio.sliderPosition()), callPanelY + 98,
-            callPanelX + 15 + Math.round(88 * PartyGamesAudio.volume()), callPanelY + 110, 0xFFFFFFFF);
+            callPanelX + 15 + Math.round(88 * PartyGamesAudio.sliderPosition()), callPanelY + 110, 0xFFFFFFFF);
 
         if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
             int cellW = BRITISH_CELL_WIDTH;
