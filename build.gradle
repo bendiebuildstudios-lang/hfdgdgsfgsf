@@ -43,7 +43,9 @@ java {
 // textures in the mod JAR so the client download stays reasonably small.
 def bingoImageSourceDir = file("image-source")
 def bingoGeneratedResources = layout.buildDirectory.dir("generated/bingo-resources")
-sourceSets.main.resources.setSrcDirs([bingoGeneratedResources, "src/main/resources"])
+def bingoGeneratedAudio = layout.buildDirectory.dir("generated/bingo-audio-resources")
+def bingoThemeAudioRoot = file("src/main/resources/assets/partygames/images/5x5/themes")
+sourceSets.main.resources.setSrcDirs([bingoGeneratedResources, bingoGeneratedAudio, "src/main/resources"])
 
 tasks.named("processResources").configure {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -116,4 +118,116 @@ tasks.named("processResources").configure {
 tasks.named("sourcesJar").configure {
     dependsOn("prepareBingoImages")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+
+tasks.register("prepareBingoAudio") {
+    inputs.dir(bingoThemeAudioRoot)
+    outputs.dir(bingoGeneratedAudio)
+
+    doLast {
+        def outputRoot = bingoGeneratedAudio.get().asFile
+        delete(outputRoot)
+
+        def copyAudio = { String theme, String sourceFolder, String sourceName, String destination ->
+            def source = new File(new File(bingoThemeAudioRoot, sourceFolder), sourceName)
+            if (!source.exists()) {
+                throw new GradleException("Missing Bingo voice asset: " + source)
+            }
+            def target = new File(outputRoot, "assets/partygames/sounds/bingo/image/" + theme + "/" + destination)
+            target.parentFile.mkdirs()
+            java.nio.file.Files.copy(source.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+
+        def copyNumbered = { String theme, String sourceFolder, pattern ->
+            def sourceDirectory = new File(bingoThemeAudioRoot, sourceFolder)
+            fileTree(sourceDirectory).files.sort { it.name }.each { source ->
+                def matcher = source.name =~ pattern
+                if (matcher.matches()) {
+                    def number = matcher[0][1]
+                    def target = new File(outputRoot, "assets/partygames/sounds/bingo/image/" + theme + "/" + number + ".ogg")
+                    if (!target.exists()) {
+                        target.parentFile.mkdirs()
+                        java.nio.file.Files.copy(source.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    }
+                }
+            }
+        }
+
+        // The original voice recordings live beside the image themes. Package
+        // them into Minecraft's sounds namespace so the sound events can load them.
+        copyNumbered("bbq", "food/audio", /^BBQ(?: - | )(\\d+).*\\.ogg$/)
+        copyNumbered("disney", "disney/audio", /^Disney- (\\d+).*\\.ogg$/)
+        copyNumbered("marvel", "marvel/audio", /^Marvel- (\\d+).*\\.ogg$/)
+        copyAudio("disney", "disney/audio", "Slinky.ogg", "41.ogg")
+
+        def fortniteNumbers = [
+            1:"Jonesy Agent Jones.ogg", 2:"Jonesy The Battle Bus.ogg", 3:"Jonesy Battle Stars.ogg",
+            4:"Jonesy The shield pot.ogg", 6:"Jonesy The Bush.ogg", 7:"Jonesy The Chest.ogg",
+            8:"Jonesy The Chug Jug.ogg", 9:"Jonesy The Splashes.ogg", 10:"Jonesy Campfire.ogg",
+            11:"Jonesy The Trap.ogg", 12:"Jonesy The Glider.ogg", 13:"Jonesy Grappler.ogg",
+            14:"Jonesy Vbucks.ogg", 15:"Jonesy The Infinity Blade.ogg", 16:"Jonesy Jump Pad.ogg",
+            17:"Jonesy The Jetpack.ogg", 18:"Jonesy Mythic Goldish.ogg", 19:"Jonesy The Pickaxe.ogg",
+            20:"Jonesy Portafort.ogg", 21:"Jonesy Reboot Van.ogg", 22:"Jonesy Rift to go.ogg",
+            23:"Jonesy Self revive.ogg", 24:"Jonesy The Shockwave.ogg", 25:"Jonesy Slurp Juice.ogg",
+            26:"Jonesy The Storm.ogg", 27:"Jonesy Supply Drop.ogg", 28:"Jonesy The Llama.ogg",
+            29:"Jonesy Flowberry Fizz.ogg", 30:"Jonesy Medkit.ogg", 31:"Jonesy Tomato Head.ogg",
+            32:"Jonesy Victory Crown.ogg", 33:"Jonesy Backbling.ogg", 34:"Jonesy The Emote.ogg",
+            35:"Jonesy Medallion.ogg", 36:"Jonesy The Stink Grenade.ogg", 37:"Jonesy The victory Royale.ogg",
+            38:"Jonesy Zero point.ogg"
+        ]
+        fortniteNumbers.each { number, sourceName ->
+            copyAudio("fortnite", "fortnite/audio", sourceName, number + ".ogg")
+        }
+
+        def announcements = [
+            bbq: [
+                "good-luck":"BBQ - Theme Food.ogg", "here-we-go":"BBQ - Here we go.ogg",
+                "first-a-line":"BBQ - a line.ogg", "then-a-pattern":"BBQ - Then a pattern.ogg",
+                "full-house":"BBQ - FULL HOUSE.ogg", "we-have-a-bingo":"BBQ - we have a bingo.ogg",
+                "anyone-else-have-a-bingo":"BBQ - Anyone else have a bingo.ogg",
+                "eyes-down":"BBQ - Eyes down.ogg", "you-have-a-bingo":"BBQ - What are you waiting for you have a bingo.ogg",
+                "bingo-called":"BBQ - Bingo called.ogg", "next-game-soon":"BBQ - Starting soon hang tight.ogg"
+            ],
+            disney: [
+                "good-luck":"Disney- Theme.ogg", "here-we-go":"Disney- Here we go.ogg",
+                "first-a-line":"Disney- First a line.ogg", "then-a-pattern":"Disney- Then a pattern.ogg",
+                "full-house":"Disney- Then a full house.ogg", "we-have-a-bingo":"Disney- Bingocalled.ogg",
+                "anyone-else-have-a-bingo":"Disney- Anyone else got a bingo.ogg",
+                "eyes-down":"Disney- Eyes Down.ogg", "you-have-a-bingo":"Disney- You have a bingo.ogg",
+                "bingo-called":"Disney- Someone called a bingo.ogg", "next-game-soon":"Disney- Hang Tight.ogg"
+            ],
+            marvel: [
+                "good-luck":"Marvel- Theme .ogg", "here-we-go":"Marvel- Here we go.ogg",
+                "first-a-line":"Marvel- First a line.ogg", "then-a-pattern":"Marvel- Then a pattern.ogg",
+                "full-house":"Marvel- Then a full house.ogg", "we-have-a-bingo":"Marvel- Bingo Called 1.ogg",
+                "anyone-else-have-a-bingo":"Marvel- Anyone else got a bingo.ogg",
+                "eyes-down":"Marvel- Eyes down.ogg", "you-have-a-bingo":"Marvel- What are you waiting for.ogg",
+                "bingo-called":"Marvel- Bingo Called 1.ogg", "next-game-soon":"Marvel- Hang tight.ogg"
+            ],
+            fortnite: [
+                "good-luck":"Jonesy Theme.ogg", "here-we-go":"Jonesy Here we go.ogg",
+                "first-a-line":"Jonesy First a line.ogg", "then-a-pattern":"Jonesy Pattern.ogg",
+                "full-house":"Jonesy Fullhouse.ogg", "we-have-a-bingo":"Jonesy Bingo Called.ogg",
+                "anyone-else-have-a-bingo":"Jonesy Anyone else have a bingo.ogg",
+                "eyes-down":"Jonesy Eyes down.ogg", "you-have-a-bingo":"Jonesy What are you waiting for.ogg",
+                "bingo-called":"Jonesy Bingo Called.ogg", "next-game-soon":"Jonesy Starting soon.ogg"
+            ]
+        ]
+
+        announcements.each { theme, clips ->
+            clips.each { clip, sourceName ->
+                def folder = theme == "bbq" ? "food/audio" : theme + "/audio"
+                copyAudio(theme, folder, sourceName, clip + "/1.ogg")
+            }
+        }
+    }
+}
+
+tasks.named("processResources").configure {
+    dependsOn("prepareBingoAudio")
+}
+
+tasks.named("sourcesJar").configure {
+    dependsOn("prepareBingoAudio")
 }
