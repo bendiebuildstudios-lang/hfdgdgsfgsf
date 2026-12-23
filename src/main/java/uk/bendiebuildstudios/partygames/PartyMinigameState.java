@@ -37,6 +37,7 @@ public final class PartyMinigameState {
         public String item = "NONE";
         public String choice = "";
         public int score;
+        public int woolColour;
         public final Set<Integer> completedTasks = new LinkedHashSet<>();
         PlayerState(String id, String name) { this.id=id; this.name=name; }
     }
@@ -60,6 +61,8 @@ public final class PartyMinigameState {
     private static int meetingFlashTicks;
     private static boolean soloTest;
     private static String soloPlayerId = "";
+    private static String soloPreferredRole = "CREWMATE";
+    private static int soloPreferredColour;
     private static String activeMapName = "";
     private static PartyMapEditor.Point mapMeetingButton;
     private static PartyMapEditor.Point mapLightsSwitch;
@@ -146,6 +149,19 @@ public final class PartyMinigameState {
     public static synchronized int blindTicks(String playerId) { PlayerState p=PLAYERS.get(playerId);return p==null?0:p.blindTicks; }
     public static synchronized int meetingFlashTicks() { return meetingFlashTicks; }
     public static synchronized boolean soloTest() { return soloTest; }
+    public static synchronized int setSoloRole(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String role = requested == null ? "" : requested.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!role.equals("CREWMATE") && !role.equals("IMPOSTOR")) { source.sendFeedback(Component.literal("§cChoose crewmate or impostor.")); return 0; }
+        soloPreferredRole = role;
+        source.sendFeedback(Component.literal("§aSolo Among Us role set to " + role + " for your next test."));
+        return 1;
+    }
+    public static synchronized int setSoloColour(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String[] colours = {"red","blue","green","yellow","purple","cyan","orange","pink","lime","magenta","light_blue","light_gray","gray","brown","black","white"};
+        String value = requested == null ? "" : requested.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '_');
+        for (int i=0;i<colours.length;i++) if (colours[i].equals(value)) { soloPreferredColour=i; source.sendFeedback(Component.literal("§aYour Among Us suit is now " + colours[i].replace('_',' ').toUpperCase(java.util.Locale.ROOT) + ".")); return 1; }
+        source.sendFeedback(Component.literal("§cChoose a colour: " + String.join(", ", colours) + ".")); return 0;
+    }
     public static synchronized void completeTaskFromScreen(int index) { sendTaskAction(index); }
     public static synchronized String activeMapName() { return activeMapName; }
     public static synchronized boolean shouldAutoAcceptTeleport(String message) {
@@ -235,12 +251,17 @@ public final class PartyMinigameState {
                 Collections.shuffle(shuffled, RANDOM);
                 if(soloTest){
                     // Solo map testing must let the human complete real tasks.
-                    PlayerState local=PLAYERS.get(soloPlayerId);if(local!=null)local.role="CREWMATE";
-                    for(PlayerState other:PLAYERS.values())if(!other.id.equals(soloPlayerId))other.role="IMPOSTOR";
+                    PlayerState local=PLAYERS.get(soloPlayerId);if(local!=null)local.role=soloPreferredRole;
+                    for(PlayerState other:PLAYERS.values())if(!other.id.equals(soloPlayerId))other.role=soloPreferredRole.equals("IMPOSTOR")?"CREWMATE":"IMPOSTOR";
                 }else{
                     shuffled.get(0).role = "IMPOSTOR";
                     for (int i=1;i<shuffled.size();i++) shuffled.get(i).role = "CREWMATE";
                 }
+                int colourCursor=0;
+                List<Integer> colourOrder=new ArrayList<>();for(int i=0;i<16;i++)colourOrder.add(i);
+                Collections.shuffle(colourOrder,RANDOM);
+                for(PlayerState member:PLAYERS.values())member.woolColour=colourOrder.get(colourCursor++%colourOrder.size());
+                if(soloTest){PlayerState local=PLAYERS.get(soloPlayerId);if(local!=null)local.woolColour=soloPreferredColour;}
                 tasksRequired = mapTasks.isEmpty() ? 3 : mapTasks.size();
                 note(mapTasks.isEmpty() ? "Among Us started. Use the task button to complete practice tasks." :
                     "Among Us started with " + mapTasks.size() + " real-world tasks on " + PartyMapEditor.activeMap() + ".");
@@ -377,7 +398,11 @@ public final class PartyMinigameState {
             if(!soloTest&&PartyGamesRelayClient.isHost())requestTeleportPlayers();
         } else if ("vote".equals(action) && meetingActive && data.has("target")) {
             String target = data.get("target").getAsString();
-            if (PLAYERS.containsKey(target) && PLAYERS.get(target).alive && !target.equals(p.id)) {
+            if ("SKIP".equalsIgnoreCase(target)) {
+                votes.put(p.id, "SKIP");
+                note(p.name + " voted to skip.");
+                status = votes.size() + " votes recorded.";
+            } else if (PLAYERS.containsKey(target) && PLAYERS.get(target).alive && !target.equals(p.id)) {
                 votes.put(p.id, target);
                 note(p.name + " voted.");
                 status = votes.size() + " votes recorded.";
@@ -386,9 +411,11 @@ public final class PartyMinigameState {
             Map<String,Integer> totals = new LinkedHashMap<>();
             for (String target : votes.values()) totals.merge(target, 1, Integer::sum);
             int highest = totals.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+            long skipVotes=votes.values().stream().filter("SKIP"::equals).count();
             List<String> leaders = totals.entrySet().stream().filter(e -> e.getValue() == highest && highest > 0)
                 .map(Map.Entry::getKey).toList();
-            if (leaders.size() == 1) {
+            if (skipVotes >= highest && skipVotes > 0) note("The crew skipped the vote.");
+            else if (leaders.size() == 1) {
                 PlayerState ejected = PLAYERS.get(leaders.get(0));
                 if (ejected != null) { ejected.alive = false;ejected.votedOut=true;ejected.deadBody=false;note(ejected.name + " was ejected."); }
             } else note("No one was ejected (tie or no votes).");
@@ -514,8 +541,12 @@ public final class PartyMinigameState {
                         double distance=tx*tx+ty*ty+tz*tz;
                         if(distance<nearestTaskDistance){nearestTaskDistance=distance;nearestTask=i;}
                     }
-                    if(nearestTask>=0&&nearestTaskDistance<=4.0){
-                        client.gui.setScreen(new PartyTaskScreen(nearestTask));worldActionCooldown=20;
+                    if(nearestTask>=0){
+                        PartyMapEditor.Point target=mapTasks.get(nearestTask);
+                        double px=target.x()+0.5-client.player.getX(),py=target.y()+0.5-client.player.getY(),pz=target.z()+0.5-client.player.getZ();
+                        boolean lookingAtTask=nearestTaskDistance<=9.0;
+                        boolean closeEnough=px*px+py*py+pz*pz<=25.0;
+                        if(lookingAtTask&&closeEnough){client.gui.setScreen(new PartyTaskScreen(nearestTask));worldActionCooldown=15;}
                     }
                 }
             }else if(me!=null&&"IMPOSTOR".equals(me.role)&&client.hitResult instanceof EntityHitResult hit
@@ -766,7 +797,7 @@ public final class PartyMinigameState {
             item.addProperty("health",p.health); item.addProperty("item",p.item); item.addProperty("eliminations",p.eliminations);
             item.addProperty("blindTicks",p.blindTicks);item.addProperty("deadBody",p.deadBody);item.addProperty("votedOut",p.votedOut);
             item.addProperty("deadX",p.deadX);item.addProperty("deadY",p.deadY);item.addProperty("deadZ",p.deadZ);
-            item.addProperty("choice",p.choice); item.addProperty("score",p.score);
+            item.addProperty("choice",p.choice); item.addProperty("score",p.score); item.addProperty("woolColour",p.woolColour);
             JsonArray completed=new JsonArray();for(Integer index:p.completedTasks)completed.add(index);item.add("completedTasks",completed);
             people.add(item);
         }
@@ -825,6 +856,7 @@ public final class PartyMinigameState {
                 p.deadZ=item.has("deadZ")?item.get("deadZ").getAsDouble():0;
                 p.choice=item.has("choice")?item.get("choice").getAsString():"";
                 p.score=item.has("score")?item.get("score").getAsInt():0;
+                p.woolColour=item.has("woolColour")?Math.floorMod(item.get("woolColour").getAsInt(),16):0;
                 if(item.has("completedTasks")&&item.get("completedTasks").isJsonArray())
                     item.getAsJsonArray("completedTasks").forEach(v->p.completedTasks.add(v.getAsInt()));
                 PLAYERS.put(p.id,p);
