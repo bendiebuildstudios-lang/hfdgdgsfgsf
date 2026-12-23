@@ -137,6 +137,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("colour").then(ClientCommands.argument("colour",StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("red","blue","green","yellow","purple","cyan","orange","pink","lime","magenta","light_blue","light_gray","gray","brown","black","white"),builder))
                     .executes(context->PartyMinigameState.setSoloColour(StringArgumentType.getString(context,"colour"),context.getSource()))))
+                .then(ClientCommands.literal("waypoint").executes(context->PartyMapEditor.setWaypoint(context.getSource())))
+                .then(ClientCommands.literal("track").executes(context->PartyMapEditor.toggleWaypoint(context.getSource())))
                 .then(ClientCommands.literal("paint").executes(context -> PartyMapEditor.setMode(PartyMapEditor.Mode.PAINT, context.getSource())))
                 .then(ClientCommands.literal("erase").executes(context -> PartyMapEditor.setMode(PartyMapEditor.Mode.ERASE, context.getSource())))
                 .then(ClientCommands.literal("fill").executes(context -> PartyMapEditor.fill(context.getSource())))
