@@ -27,6 +27,7 @@ public final class PartySchematicManager {
     private static final List<Entry> entries = new ArrayList<>();
     private record Entry(int x,int y,int z,String id,Map<String,String> properties) {}
     private record Ghost(AABB box,int r,int g,int b) {}
+    private record ModelGhost(BlockState state,BlockPos pos) {}
     private PartySchematicManager() {}
     private static Path file(String name) {
         return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/schematics")
@@ -96,12 +97,21 @@ public final class PartySchematicManager {
     public static void render(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext context,PoseStack pose,Minecraft mc){
         if(!visible()||mc.level==null||pos1==null)return;
         List<Ghost> ghosts=new ArrayList<>();
+        List<ModelGhost> models=new ArrayList<>();
         for(Entry e:entries){
             BlockState expected=state(e);BlockPos p=pos1.offset(e.x(),e.y(),e.z());BlockState actual=mc.level.getBlockState(p);
-            int r=actual.equals(expected)?35:255,g=actual.equals(expected)?235:actual.isAir()?55:155,b=actual.equals(expected)?85:20;
+            boolean matches=actual.equals(expected);
+            if(!matches) models.add(new ModelGhost(expected,p));
+            int r=matches?35:255,g=matches?235:actual.isAir()?55:155,b=matches?85:20;
             for(AABB shape:expected.getShape(mc.level,p).toAabbs())ghosts.add(new Ghost(new AABB(p.getX()+shape.minX,p.getY()+shape.minY,p.getZ()+shape.minZ,p.getX()+shape.maxX,p.getY()+shape.maxY,p.getZ()+shape.maxZ),r,g,b));
         }
         if(ghosts.isEmpty())return;
+        if(!models.isEmpty()) {
+            Identifier blockAtlas=Identifier.fromNamespaceAndPath("minecraft","textures/atlas/blocks.png");
+            context.submitNodeCollector().submitCustomGeometry(pose,net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(blockAtlas),(mat,out)->{
+                for(ModelGhost g:models) mc.getBlockRenderer().renderBreakingTexture(g.state(),g.pos(),mc.level,mat,out);
+            });
+        }
         Identifier white=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png");
         context.submitNodeCollector().submitCustomGeometry(pose,net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(white),(mat,out)->{
             for(Ghost g:ghosts)drawBox(out,mat,g.box(),g.r(),g.g(),g.b());
