@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -50,6 +50,17 @@ jobs:
           fi
           echo "Packaging: ${playable[0]}"
           ls -lh "${playable[0]}"
+
+      # Publish the playable JAR as a persistent GitHub Release asset.
+      # The fixed tag is updated on each successful main-branch build.
+      - name: Publish playable JAR to GitHub Releases
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-build
+          name: Latest Minecraft Party Games build
+          make_latest: true
+          files: build/libs/minecraft-party-games-*.jar
 
       # Set the repository Actions variable ENABLE_ARTIFACT_UPLOAD=true to
       # publish the JAR when artifact storage is available again.
