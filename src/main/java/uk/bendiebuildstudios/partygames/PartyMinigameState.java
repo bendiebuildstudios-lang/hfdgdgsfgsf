@@ -94,6 +94,8 @@ public final class PartyMinigameState {
     public static synchronized boolean meetingActive() { return meetingActive; }
     public static synchronized int meetingSeconds() { return Math.max(0,(meetingTicks+19)/20); }
     public static synchronized boolean lightsSabotaged() { return lightsSabotaged; }
+    public static synchronized PartyMapEditor.Point meetingButtonPosition() { return mapMeetingButton; }
+    public static synchronized PartyMapEditor.Point lightsPanelPosition() { return mapLightsSwitch; }
     public static synchronized List<PlayerState> players() { return List.copyOf(PLAYERS.values()); }
     public static synchronized PlayerState player(String id) { return PLAYERS.get(id); }
     public static synchronized int addPotatoPlayer(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
@@ -613,12 +615,6 @@ public final class PartyMinigameState {
                 if(!target.isBlank()){requestAction("kill",target);worldActionCooldown=15;}
             }
         }
-        if(game==Game.AMONG_US&&mapMeetingButton!=null){
-            BlockParticleOption red=new BlockParticleOption(ParticleTypes.BLOCK,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft","red_concrete")).defaultBlockState());
-            for(int dx=0;dx<3;dx++)for(int dy=0;dy<3;dy++)for(int dz=0;dz<3;dz++)
-                client.level.addParticle(red,mapMeetingButton.x()+0.18+dx*0.32,
-                    mapMeetingButton.y()+0.18+dy*0.32,mapMeetingButton.z()+0.18+dz*0.32,0,0,0);
-        }
         if (game != Game.HOT_POTATO) return;
         if (potatoInputCooldown > 0) potatoInputCooldown--;
         if (client.options.keyAttack.isDown() && client.hitResult instanceof EntityHitResult hit
@@ -738,7 +734,7 @@ public final class PartyMinigameState {
             if (entity == null) continue;
             if (game == Game.HIDE_AND_SEEK && "HIDER".equals(player.role) && !player.ready) {
                 originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
-            } else if (game == Game.AMONG_US && (player.alive || player.deadBody)) {
+            } else if (game == Game.AMONG_US && (player.alive || player.deadBody) && entity != client.player) {
                 originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
             } else {
                 Boolean original = originalInvisibility.remove(player.name); if (original != null) entity.setInvisible(original);
