@@ -793,6 +793,33 @@ public final class PartyMinigameState {
         note(next.name + " received the potato!");
     }
 
+    /** Remove a party member cleanly when their relay connection closes. */
+    public static synchronized void handlePlayerDisconnect(String playerId) {
+        if (!active || playerId == null || playerId.isBlank()) return;
+        PlayerState removed = PLAYERS.remove(playerId);
+        if (removed == null) return;
+        note(removed.name + " disconnected from the minigame.");
+        if (game == Game.ROCK_PAPER_SCISSORS
+            && (playerId.equals(rpsPlayerA) || playerId.equals(rpsPlayerB))) {
+            String survivorId = playerId.equals(rpsPlayerA) ? rpsPlayerB : rpsPlayerA;
+            PlayerState survivor = PLAYERS.get(survivorId);
+            end(survivor == null ? "ROUND ENDED — player disconnected."
+                : survivor.name + " WINS BY FORFEIT!");
+            return;
+        }
+        if (game == Game.HIDE_AND_SEEK && "SEEKER".equals(removed.role)) {
+            PlayerState replacement = PLAYERS.values().stream().filter(p -> p.alive).findFirst().orElse(null);
+            if (replacement != null) {
+                replacement.role = "SEEKER";
+                note(replacement.name + " became the new seeker.");
+            }
+        }
+        if (game == Game.HOT_POTATO && playerId.equals(potatoHolder)) choosePotatoHolder();
+        if (active) checkWin();
+        if (PartyGamesRelayClient.isHost() && !soloTest)
+            PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+    }
+
     private static void checkWin() {
         if (!active) return;
         long alive = PLAYERS.values().stream().filter(p -> p.alive).count();

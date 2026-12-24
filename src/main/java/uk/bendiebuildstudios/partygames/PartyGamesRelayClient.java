@@ -160,6 +160,7 @@ public final class PartyGamesRelayClient {
     }
 
     private static void readPlayers(JsonArray array) {
+        List<Player> previous = players;
         List<Player> parsed = new ArrayList<>();
         if (array != null) array.forEach(element -> {
             if (!element.isJsonObject()) return;
@@ -172,6 +173,11 @@ public final class PartyGamesRelayClient {
         players = List.copyOf(parsed);
         host = players.stream().anyMatch(player -> player.id().equals(playerId) && player.host());
         if (socket != null) status = host ? "Connected • Party host" : "Connected • Party member";
+        List<String> disconnected = previous.stream().map(Player::id)
+            .filter(id -> !id.isBlank() && parsed.stream().noneMatch(player -> player.id().equals(id)))
+            .toList();
+        if (!disconnected.isEmpty()) Minecraft.getInstance().execute(() ->
+            disconnected.forEach(PartyMinigameState::handlePlayerDisconnect));
     }
 
 
@@ -348,7 +354,11 @@ public final class PartyGamesRelayClient {
     }
 
     public static void leave() {
-        leaveSocketOnly(); lobbyCode = ""; playerId = ""; host = false; players = List.of(); status = "Not connected";
+        String leavingId = playerId;
+        leaveSocketOnly();
+        lobbyCode = ""; playerId = ""; host = false; players = List.of(); status = "Not connected";
+        if (leavingId != null && !leavingId.isBlank())
+            Minecraft.getInstance().execute(() -> PartyMinigameState.handlePlayerDisconnect(leavingId));
     }
     private static void leaveSocketOnly() {
         WebSocket ws = socket; socket = null;
