@@ -33,6 +33,8 @@ public final class PartyMinigameState {
         public boolean deadBody, votedOut;
         public int blindTicks;
         public double deadX, deadY, deadZ;
+        public double botX, botY, botZ;
+        public boolean botPositionSet;
         public int tasksDone, health = 20, eliminations;
         public String item = "NONE";
         public String choice = "";
@@ -69,6 +71,7 @@ public final class PartyMinigameState {
     private static PartyMapEditor.Point mapLightsSwitch;
     private static final List<String> mapTaskRooms = new ArrayList<>();
     private static int worldActionCooldown;
+    private static String botAwaitingPlacement = "";
     private static boolean lightsSabotaged;
     private static int sabotageTicks;
     private static final Map<String,String> votes = new LinkedHashMap<>();
@@ -151,6 +154,17 @@ public final class PartyMinigameState {
     public static synchronized int blindTicks(String playerId) { PlayerState p=PLAYERS.get(playerId);return p==null?0:p.blindTicks; }
     public static synchronized int meetingFlashTicks() { return meetingFlashTicks; }
     public static synchronized boolean soloTest() { return soloTest; }
+    public static synchronized String botAwaitingPlacement() { return botAwaitingPlacement; }
+    public static synchronized int beginBotPlacement(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String id = requested == null ? "" : requested.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!soloTest || game != Game.AMONG_US || !id.matches("[1-3]")) {
+            source.sendFeedback(Component.literal("§cUse /amap placebot 1, 2 or 3 during a solo Among Us test.")); return 0;
+        }
+        String botId = "practice-bot-" + id;
+        if (!PLAYERS.containsKey(botId)) { source.sendFeedback(Component.literal("§cThat practice bot is not in this round.")); return 0; }
+        botAwaitingPlacement = botId;
+        source.sendFeedback(Component.literal("§eRight-click a block to place Bot " + id + ".")); return 1;
+    }
     public static synchronized int setSoloRole(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         String role = requested == null ? "" : requested.trim().toUpperCase(java.util.Locale.ROOT);
         if (!role.equals("CREWMATE") && !role.equals("IMPOSTOR")) { source.sendFeedback(Component.literal("§cChoose crewmate or impostor.")); return 0; }
@@ -221,6 +235,7 @@ public final class PartyMinigameState {
             mapArea.addAll(PartyMapEditor.activeArea());
             mapLightsSwitch=PartyMapEditor.activeLightsSwitch();
         }
+        botAwaitingPlacement = "";
         for (PartyGamesRelayClient.Player p : party) {
             if (selected != Game.HOT_POTATO || !solo || p.id().equals(localPlayerId()) || p.id().equals("practice-bot"))
                 PLAYERS.put(p.id(), new PlayerState(p.id(), p.name()));
@@ -247,6 +262,16 @@ public final class PartyMinigameState {
                     String externalId = "server:" + uuid;
                     PLAYERS.putIfAbsent(externalId, new PlayerState(externalId, info.getProfile().name()));
                 }
+            }
+        }
+        if (soloTest && selected == Game.AMONG_US && Minecraft.getInstance().player != null) {
+            var origin = Minecraft.getInstance().player;
+            for (PlayerState bot : PLAYERS.values()) if (bot.id.startsWith("practice-bot")) {
+                int number = 1; try { number = Integer.parseInt(bot.id.substring("practice-bot-".length())); } catch (RuntimeException ignored) {}
+                bot.botX = origin.getX() + (number == 2 ? -4.0 : number == 3 ? 0.0 : 4.0);
+                bot.botY = origin.getY();
+                bot.botZ = origin.getZ() + (number == 3 ? -4.0 : 3.0);
+                bot.botPositionSet = true;
             }
         }
         if (PLAYERS.size() < 2) {
@@ -452,9 +477,8 @@ public final class PartyMinigameState {
                 if(inRange&&victim!=null){target.deadX=victim.getX();target.deadY=victim.getY();target.deadZ=victim.getZ();}
             }
             if(!inRange)return;
-            if(soloTest){
-                var local=Minecraft.getInstance().player;
-                if(local!=null){target.deadX=local.getX()+1.0;target.deadY=local.getY();target.deadZ=local.getZ();}
+            if(soloTest&&target.id.startsWith("practice-bot")){
+                target.deadX=target.botX;target.deadY=target.botY;target.deadZ=target.botZ;
             }
             target.alive=false;target.deadBody=true;p.eliminations++;note(target.name+" was killed by "+p.name+".");
         } else if ("blind".equals(action) && "IMPOSTOR".equals(p.role) && !meetingActive && data.has("target")) {
@@ -541,13 +565,27 @@ public final class PartyMinigameState {
     }
 
 
+    private static boolean meIsImpostor(String id) { PlayerState me = PLAYERS.get(id); return me != null && "IMPOSTOR".equals(me.role); }
+
     private static void handleWorldInteractions() {
         Minecraft client=Minecraft.getInstance();if(client.player==null||client.level==null||client.gui.screen()!=null)return;
         String local=localPlayerId();if(worldActionCooldown>0)worldActionCooldown--;
+        if (game == Game.AMONG_US && soloTest && meIsImpostor(local) && client.options.keyDrop.isDown() && worldActionCooldown == 0) {
+            PlayerState nearest = PLAYERS.values().stream().filter(p -> p.id.startsWith("practice-bot-") && p.alive && "CREWMATE".equals(p.role))
+                .min(java.util.Comparator.comparingDouble(p -> client.player.distanceToSqr(p.botX, p.botY, p.botZ))).orElse(null);
+            if (nearest != null && client.player.distanceToSqr(nearest.botX, nearest.botY, nearest.botZ) <= 64.0) {
+                requestAction("kill", nearest.id); worldActionCooldown = 12;
+            }
+        }
         if(game==Game.AMONG_US&&active&&(client.options.keyAttack.isDown()||client.options.keyUse.isDown())&&worldActionCooldown==0){
             PlayerState me=PLAYERS.get(local);
             if(client.hitResult instanceof net.minecraft.world.phys.BlockHitResult block){
                 var pos=block.getBlockPos();
+                if (!botAwaitingPlacement.isEmpty() && client.options.keyUse.isDown()) {
+                    PlayerState bot = PLAYERS.get(botAwaitingPlacement);
+                    if (bot != null) { var place = pos.relative(block.getDirection()); bot.botX = place.getX()+0.5; bot.botY = place.getY(); bot.botZ = place.getZ()+0.5; bot.botPositionSet = true; note(bot.name + " was manually placed."); }
+                    botAwaitingPlacement = ""; worldActionCooldown = 12; return;
+                }
                 if(mapMeetingButton!=null&&pos.getX()==mapMeetingButton.x()&&pos.getY()==mapMeetingButton.y()&&pos.getZ()==mapMeetingButton.z()){
                     requestAction("report",null);worldActionCooldown=15;
                 }else if(me!=null&&("CREWMATE".equals(me.role)||soloTest)&&mapLightsSwitch!=null&&pos.getX()==mapLightsSwitch.x()&&pos.getY()==mapLightsSwitch.y()&&pos.getZ()==mapLightsSwitch.z()&&lightsSabotaged){
