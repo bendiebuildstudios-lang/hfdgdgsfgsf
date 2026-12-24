@@ -62,9 +62,11 @@ public final class PartyGamesCallouts {
     };
     private PartyGamesCallouts() {}
     public static String imageNumber(PartyGamesImageTheme.Theme theme,int number){
-        String[] source=theme==PartyGamesImageTheme.Theme.DISNEY?DISNEY:
-            theme==PartyGamesImageTheme.Theme.FOOD?FOOD:null;
-        return theme==null?"Unknown picture":theme.imageName(number);
+        if (theme == null || number < 1 || number > theme.imageCount()) return "Unknown picture";
+        String[] source = theme == PartyGamesImageTheme.Theme.DISNEY ? DISNEY
+            : theme == PartyGamesImageTheme.Theme.FOOD ? FOOD : null;
+        if (source != null && number <= source.length) return source[number - 1];
+        return theme.imageName(number);
     }
     public static String announcement(PartyGamesImageTheme.Theme theme,String clip){
         if(theme==PartyGamesImageTheme.Theme.MARVEL)return switch(clip){
