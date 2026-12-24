@@ -65,13 +65,16 @@ public final class PartyGamesWorldRenderer {
     private static void drawBlockHolograms(LevelRenderContext context, PoseStack poseStack,
                                            Minecraft client, List<PartyMapEditor.Point> area) {
         var displayContext = net.minecraft.client.renderer.block.model.BlockDisplayContext.create();
+        // Fabric does not expose NeoForge's Minecraft#getBlockModelResolver().
+        // Construct the resolver from the active model manager instead.
+        var blockModelResolver = new net.minecraft.client.renderer.block.BlockModelResolver(client.getModelManager());
         for (PartyMapEditor.Point point : area) {
             BlockPos pos = new BlockPos(point.x(), point.y(), point.z());
             var state = client.level.getBlockState(pos);
             if (state.isAir() || state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) continue;
 
             var model = new net.minecraft.client.renderer.block.BlockModelRenderState();
-            client.getBlockModelResolver().update(model, state, displayContext);
+            blockModelResolver.update(model, state, displayContext);
             poseStack.pushPose();
             poseStack.translate(point.x(), point.y(), point.z());
             model.submit(poseStack, context.submitNodeCollector(), FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
