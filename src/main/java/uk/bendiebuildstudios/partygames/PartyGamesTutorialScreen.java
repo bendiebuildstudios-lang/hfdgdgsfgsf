@@ -141,6 +141,14 @@ public final class PartyGamesTutorialScreen extends Screen {
     public void skipFromVote() {
         if (skipTriggered) return;
         skipTriggered = true;
+        if (remotePreview) {
+            // Wait for the host's game-state snapshot if it has not arrived yet;
+            // the remote-preview tick will open the game as soon as it becomes active.
+            step = finalStep();
+            stepTicksRemaining = 1;
+            if (PartyGamesGameState.active && !PartyGamesGameState.won) startGame();
+            return;
+        }
         startGame();
     }
 
