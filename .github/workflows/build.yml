@@ -51,9 +51,11 @@ jobs:
           echo "Packaging: ${playable[0]}"
           ls -lh "${playable[0]}"
 
+      # Set the repository Actions variable ENABLE_ARTIFACT_UPLOAD=true to
+      # publish the JAR when artifact storage is available again.
       - name: Upload playable mod JAR only
+        if: vars.ENABLE_ARTIFACT_UPLOAD == 'true'
         uses: actions/upload-artifact@v4
-        continue-on-error: true
         with:
           name: minecraft-party-games
           path: |
