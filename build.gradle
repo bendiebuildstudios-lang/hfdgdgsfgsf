@@ -100,8 +100,8 @@ tasks.register("verifyBingoImages") {
         def outputRoot = bingoGeneratedResources.get().asFile
         def textureRoot = new File(outputRoot, "assets/partygames/textures/bingo")
         def textures = fileTree(textureRoot).matching { include "**/*.png" }.files
-        if (textures.size() != 156)
-            throw new GradleException("Expected 156 packaged Bingo textures, found " + textures.size())
+        if (textures.size() != 190)
+            throw new GradleException("Expected 190 packaged Bingo textures, found " + textures.size())
         textures.each { texture ->
             if (javax.imageio.ImageIO.read(texture) == null)
                 throw new GradleException("Invalid packaged Bingo texture: " + texture)
