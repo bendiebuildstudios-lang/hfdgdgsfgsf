@@ -588,9 +588,9 @@ public final class PartyMinigameState {
                     if (bot != null) { var place = pos.relative(block.getDirection()); bot.botX = place.getX()+0.5; bot.botY = place.getY(); bot.botZ = place.getZ()+0.5; bot.botPositionSet = true; note(bot.name + " was manually placed."); }
                     botAwaitingPlacement = ""; worldActionCooldown = 12; return;
                 }
-                if(mapMeetingButton!=null&&pos.getX()==mapMeetingButton.x()&&pos.getY()==mapMeetingButton.y()&&pos.getZ()==mapMeetingButton.z()){
+                if(mapMeetingButton!=null&&Math.abs(pos.getX()-mapMeetingButton.x())<=1&&pos.getY()==mapMeetingButton.y()&&Math.abs(pos.getZ()-mapMeetingButton.z())<=1){
                     requestAction("report",null);worldActionCooldown=15;
-                }else if(me!=null&&("CREWMATE".equals(me.role)||soloTest)&&mapLightsSwitch!=null&&pos.getX()==mapLightsSwitch.x()&&pos.getY()==mapLightsSwitch.y()&&pos.getZ()==mapLightsSwitch.z()&&lightsSabotaged){
+                }else if(me!=null&&("CREWMATE".equals(me.role)||soloTest)&&mapLightsSwitch!=null&&Math.abs(pos.getX()-mapLightsSwitch.x())<=1&&pos.getY()>=mapLightsSwitch.y()&&pos.getY()<=mapLightsSwitch.y()+2&&pos.getZ()==mapLightsSwitch.z()&&lightsSabotaged){
                     requestAction("repair",null);worldActionCooldown=15;
                 }else if(me!=null&&("CREWMATE".equals(me.role)||soloTest)){
                     int nearestTask=-1;double nearestTaskDistance=Double.MAX_VALUE;
