@@ -113,26 +113,8 @@ public final class PartyMapEditor {
   if(waypointTracking&&waypoint!=null){
    for(int i=0;i<5;i++)client.level.addParticle(ParticleTypes.END_ROD,waypoint.x()+0.5,waypoint.y()+1.0+i*0.35,waypoint.z()+0.5,0,0.015,0);
   }
-  if(beacons){
-   List<Point> floor=new ArrayList<>(area);
-   for(int i=0;i<Math.min(4,floor.size());i++){
-    Point p=floor.get(client.level.getRandom().nextInt(floor.size()));
-    client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,p.y()+0.12,p.z()+0.5,0,0.015,0);
-   }
-   for(Point p:rooms.values())client.level.addParticle(ParticleTypes.HAPPY_VILLAGER,p.x()+0.5,p.y()+1.05,p.z()+0.5,0,0.02,0);
-   for(Point p:tasks){
-    double y=p.y()+0.12;
-    for(int i=0;i<4;i++){
-     double x=p.x()+(i==0||i==3?0.08:0.92),z=p.z()+(i<2?0.08:0.92);
-     client.level.addParticle(ParticleTypes.END_ROD,x,y,z,0,0.015,0);
-    }
-   }
-   if(meetingButton!=null){
-    BlockParticleOption red=new BlockParticleOption(ParticleTypes.BLOCK,BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft","red_concrete")).defaultBlockState());
-    for(int dx=0;dx<3;dx++)for(int dy=0;dy<3;dy++)for(int dz=0;dz<3;dz++)
-     client.level.addParticle(red,meetingButton.x()+0.18+dx*0.32,meetingButton.y()+0.18+dy*0.32,meetingButton.z()+0.18+dz*0.32,0,0,0);
-   }
-  }
+  // Static map markers are rendered in the world renderer; avoid particle emitters
+  // here because per-tick random particles made the holograms visibly shake.
  }
  public static int setTask(String requested,String room,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
