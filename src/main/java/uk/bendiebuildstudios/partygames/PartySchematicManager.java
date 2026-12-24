@@ -105,7 +105,7 @@ public final class PartySchematicManager {
             int r=matches?35:255,g=matches?235:actual.isAir()?55:155,b=matches?85:20;
             for(AABB shape:expected.getShape(mc.level,p).toAabbs())ghosts.add(new Ghost(new AABB(p.getX()+shape.minX,p.getY()+shape.minY,p.getZ()+shape.minZ,p.getX()+shape.maxX,p.getY()+shape.maxY,p.getZ()+shape.maxZ),r,g,b));
         }
-        if(ghosts.isEmpty())return;
+        if(ghosts.isEmpty() && models.isEmpty())return;
         if(!models.isEmpty()) {
             Identifier blockAtlas=Identifier.fromNamespaceAndPath("minecraft","textures/atlas/blocks.png");
             context.submitNodeCollector().submitCustomGeometry(pose,net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(blockAtlas),(mat,out)->{
