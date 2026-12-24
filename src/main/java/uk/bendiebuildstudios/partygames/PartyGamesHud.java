@@ -35,8 +35,15 @@ public final class PartyGamesHud implements HudElement {
         int firstSlot = 5 - recent.size();
         for (int i = 0; i < recent.size(); i++) {
             int x = stripLeft + (firstSlot + i) * (boxW + gap);
+            int recentValue = recent.get(i);
             graphics.fill(x + 1, top + 30, x + boxW - 1, top + 49, 0xFF3A414B);
-            graphics.centeredText(client.font, Component.literal(Integer.toString(recent.get(i))), x + boxW / 2, top + 35, 0xFFFFFFFF);
+            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
+                graphics.blit(PartyGamesGameState.imageTheme.textureFor(recentValue),
+                    x + 2, top + 30, x + boxW - 2, top + 49, 0.0F, 1.0F, 0.0F, 1.0F);
+            } else {
+                graphics.centeredText(client.font, Component.literal(Integer.toString(recentValue)),
+                    x + boxW / 2, top + 35, 0xFFFFFFFF);
+            }
         }
 
         // Countdown bar drains from full to empty between automatic calls.
