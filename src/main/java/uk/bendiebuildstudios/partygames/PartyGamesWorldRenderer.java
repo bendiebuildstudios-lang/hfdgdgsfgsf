@@ -47,7 +47,7 @@ public final class PartyGamesWorldRenderer {
         poseStack.translate(-camera.x, -camera.y, -camera.z);
         if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons())) drawBoundary(context, poseStack, area, client.level.getMaxY());
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
-        if (amongUs) drawAmongUsMapProps(context, poseStack);
+        if (amongUs || PartyMapEditor.beacons()) drawAmongUsMapProps(context, poseStack);
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoCaller) drawBingoCaller(context, poseStack);
         poseStack.popPose();
@@ -284,7 +284,7 @@ public final class PartyGamesWorldRenderer {
 
     /** Stable, block-model-style map markers: no particle emitters or random jitter. */
     private static void drawAmongUsMapProps(LevelRenderContext context, PoseStack poseStack) {
-        var meeting = PartyMinigameState.meetingButtonPosition();
+        var meeting = PartyMapEditor.activeMeetingButton();
         if (meeting != null) {
             Identifier redWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/red_wool.png");
             poseStack.pushPose();
@@ -293,7 +293,7 @@ public final class PartyGamesWorldRenderer {
                 (pose, out) -> box(out, pose, -1.0f, 0.04f, -1.0f, 2.0f, 0.52f, 2.0f));
             poseStack.popPose();
         }
-        var lights = PartyMinigameState.lightsPanelPosition();
+        var lights = PartyMapEditor.activeLightsSwitch();
         if (lights != null) {
             Identifier grayWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/gray_wool.png");
             poseStack.pushPose();
@@ -303,11 +303,19 @@ public final class PartyGamesWorldRenderer {
             poseStack.popPose();
         }
         Identifier markerWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
-        for (PartyMapEditor.Point task : PartyMinigameState.mapTasks()) {
+        for (PartyMapEditor.Point task : PartyMapEditor.activeTasks()) {
             poseStack.pushPose();
             poseStack.translate(task.x() + 0.5, task.y() + 0.05, task.z() + 0.5);
             context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(markerWool),
                 (pose, out) -> box(out, pose, -0.16f, 0.0f, -0.16f, 0.16f, 0.32f, 0.16f));
+            poseStack.popPose();
+        }
+        Identifier roomWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/light_blue_wool.png");
+        for (PartyMapEditor.Point room : PartyMapEditor.activeRooms()) {
+            poseStack.pushPose();
+            poseStack.translate(room.x() + 0.5, room.y() + 0.05, room.z() + 0.5);
+            context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(roomWool),
+                (pose, out) -> box(out, pose, -0.22f, 0.0f, -0.22f, 0.22f, 0.44f, 0.22f));
             poseStack.popPose();
         }
     }
