@@ -35,6 +35,7 @@ public final class PartyGamesGameState {
     public static boolean won = false;
     public static int winTicks = 0;
     public static int petActionTicks = 0;
+    public static boolean petSittingReaction = false;
     public static int special23Ticks = 0;
     public static int roundStage = 0;
     public static int transitionTicks = 0;
@@ -66,6 +67,7 @@ public final class PartyGamesGameState {
         lastCountdownSecond = 4;
         growledMisses.clear();
         petActionTicks = 0;
+        petSittingReaction = false;
         special23Ticks = 0;
         roundStage = 0;
         transitionTicks = 0;
@@ -601,6 +603,8 @@ public final class PartyGamesGameState {
 
     public static void interactWithPet() {
         petActionTicks = 36;
+        // Alternate the wolf's response: sometimes it sits, other times it gets excited.
+        petSittingReaction = RANDOM.nextBoolean();
         PartyGamesAudio.playPetInteract();
     }
 
