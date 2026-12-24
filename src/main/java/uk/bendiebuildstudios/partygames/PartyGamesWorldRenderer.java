@@ -68,12 +68,14 @@ public final class PartyGamesWorldRenderer {
         Identifier blockAtlas = Identifier.fromNamespaceAndPath("minecraft", "textures/atlas/blocks.png");
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(blockAtlas),
             (pose, out) -> {
+                PoseStack modelPose = new PoseStack();
+                modelPose.mulPose(pose.pose());
                 VertexConsumer green = new GreenHologramConsumer(out);
                 for (PartyMapEditor.Point point : area) {
                     BlockPos pos = new BlockPos(point.x(), point.y(), point.z());
                     var state = client.level.getBlockState(pos);
                     if (state.isAir() || state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) continue;
-                    client.getBlockRenderer().renderBreakingTexture(state, pos, client.level, poseStack, green);
+                    client.getBlockRenderer().renderBreakingTexture(state, pos, client.level, modelPose, green);
                 }
             });
     }
