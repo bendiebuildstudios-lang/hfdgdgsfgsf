@@ -72,26 +72,34 @@ public final class PartyBingoPopout {
         int cellW = british ? 14 : 22;
         int cellH = british ? 11 : 19;
         int cardH = british ? 124 : cols * cellH + 22;
+        List<PartyGamesGameState.WinnerCard> winners = PartyGamesGameState.winnerCardsForStage(PartyGamesGameState.roundStage);
+        PartyGamesGameState.WinnerCard winner = PartyGamesGameState.roundClaimed && !winners.isEmpty() ? winners.get(0) : null;
+        int[][][] shownCards = winner == null ? PartyGamesGameState.cards : winner.cards();
+        boolean[][][] shownMarks = winner == null ? PartyGamesGameState.markedCards : winner.marks();
+        String heading = winner == null ? "MY BINGO CARD" : "WINNER: " + PartyGamesRelayClient.playerName(winner.playerId());
         g.fill(x - 4, y - 4, x + cols * cellW + 4, y + cardH, 0xE6101820);
         g.fill(x - 4, y - 4, x + cols * cellW + 4, y - 1, 0xFF45D878);
-        g.centeredText(mc.font, Component.literal("MY BINGO CARD"), x + cols * cellW / 2, y + 2, 0xFF8CFFAA);
+        g.centeredText(mc.font, Component.literal(heading), x + cols * cellW / 2, y + 2, 0xFF8CFFAA);
+        boolean blink = ((System.currentTimeMillis() / 350L) & 1L) == 0L;
+        int[][] winning = winner == null ? null : shownCards[0];
         if (british) {
             for (int t = 0; t < 3; t++) {
                 int sy = y + 17 + t * 35;
                 for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) {
-                    int n = PartyGamesGameState.cards[t][r][c];
+                    int n = shownCards[t][r][c];
                     int cx = x + c * cellW, cy = sy + r * cellH;
-                    boolean marked = PartyGamesGameState.markedCards[t][r][c];
+                    boolean marked = shownMarks[t][r][c];
                     int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) ? 0xFF8A7334 : 0xFF263342;
                     g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
                     if (n > 0) g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 1, 0xFFFFFFFF);
+                    if (winner != null && blink && marked) drawRedOutline(g, cx, cy, cellW - 1, cellH - 1);
                 }
             }
         } else {
             for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) {
-                int n = PartyGamesGameState.cards[0][r][c];
+                int n = shownCards[0][r][c];
                 int cx = x + c * cellW, cy = y + 17 + r * cellH;
-                boolean marked = PartyGamesGameState.markedCards[0][r][c];
+                boolean marked = shownMarks[0][r][c];
                 int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) ? 0xFF8A7334 : 0xFF263342;
                 g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 && n > 0) {
@@ -102,8 +110,23 @@ public final class PartyBingoPopout {
                 } else {
                     g.centeredText(mc.font, Component.literal("FREE"), cx + cellW / 2, cy + 4, 0xFFFFFFFF);
                 }
+                boolean highlight = winner != null && (PartyGamesGameState.roundStage == 2
+                    ? n > 0 : PartyGamesGameState.roundStage == 1
+                    ? PartyGamesGameState.winningPattern[r][c] : marked);
+                if (highlight && blink) drawRedOutline(g, cx, cy, cellW - 1, cellH - 1);
             }
         }
+        if (winner != null) {
+            g.centeredText(mc.font, Component.literal(PartyGamesGameState.stageName().replace("WIN: ", "") + " WINNING CARD"),
+                x + cols * cellW / 2, y + cardH - 10, 0xFFFF7777);
+        }
+    }
+
+    private static void drawRedOutline(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + 2, 0xFFFF2020);
+        g.fill(x, y + h - 2, x + w, y + h, 0xFFFF2020);
+        g.fill(x, y, x + 2, y + h, 0xFFFF2020);
+        g.fill(x + w - 2, y, x + w, y + h, 0xFFFF2020);
     }
 
     /** Called by the screen mouse event; returns true only for a click on the compact card. */
