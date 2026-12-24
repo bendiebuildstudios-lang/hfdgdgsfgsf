@@ -35,8 +35,8 @@ public final class PartyGamesGameScreen extends Screen {
     private static final int BRITISH_TICKET_GAP = 8;
     private static final int STANDARD_CELL_WIDTH = 48;
     private static final int STANDARD_CELL_HEIGHT = 31;
-    private static final int IMAGE_CELL_WIDTH = 72;
-    private static final int IMAGE_CELL_HEIGHT = 60;
+    private static final int IMAGE_CELL_WIDTH = 58;
+    private static final int IMAGE_CELL_HEIGHT = 48;
     private static final int ARCADE_CELL_WIDTH = 62;
     private static final int ARCADE_CELL_HEIGHT = 42;
     private static final Map<String, PlayerSkin> PARTY_SKINS = new ConcurrentHashMap<>();
@@ -75,7 +75,8 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 5, 0xFFFFE45C);
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFE45C);
-        drawPartyHeads(graphics, this.width, 32);
+        if (PartyBingoPopout.mainPlayersVisible()) drawPartyHeads(graphics, this.width, 32);
+        PartyBingoPopout.drawMainControls(graphics, Minecraft.getInstance());
 
         // Countdown remains centred at the top; Menu is in the top-right corner.
         int barWidth = 180;
@@ -301,7 +302,7 @@ public final class PartyGamesGameScreen extends Screen {
             }
         }
 
-        if (!CosmeticProfile.equipped().isEmpty()) drawPetPreview(graphics, this.font, 8, this.height - 146, mouseX, mouseY);
+        if (PartyBingoPopout.mainPetsVisible() && !CosmeticProfile.equipped().isEmpty()) drawPetPreview(graphics, this.font, 8, this.height - 146, mouseX, mouseY);
         drawAnnouncer(graphics);
         String spokenCaption=PartyGamesAudio.currentCaption();
         if(!spokenCaption.isBlank()){
@@ -681,6 +682,7 @@ public final class PartyGamesGameScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
+        if (PartyBingoPopout.handleMainClick(event)) return true;
         int panelY = Math.max(24, this.height / 2 - 122);
         if (event.button() == 0 && !CosmeticProfile.equipped().isEmpty() && mouseX >= 12 && mouseX <= 112
             && mouseY >= this.height - 142 && mouseY <= this.height - 18) {
