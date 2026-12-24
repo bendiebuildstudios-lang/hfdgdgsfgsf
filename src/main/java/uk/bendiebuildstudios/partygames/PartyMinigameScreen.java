@@ -40,7 +40,7 @@ public final class PartyMinigameScreen extends Screen {
             switch (game) {
                 case AMONG_US -> {
                     if (isRole("IMPOSTOR")) {
-                        addWide("KILL NEAREST (Q)", cx - 90, y, 180, () -> action("kill", nearestPracticeBot()));
+                        if (PartyMinigameState.soloTest()) addWide("KILL NEAREST (Q)", cx - 90, y, 180, () -> action("kill", nearestPracticeBot()));
                         add("SABOTAGE LIGHTS", cx - 90, y + 22, () -> action("sabotage", null));
                         if(PartyMinigameState.soloTest()){
                             add("BLIND PRACTICE BOT",cx-90,y+44,()->action("blind","practice-bot-1"));
