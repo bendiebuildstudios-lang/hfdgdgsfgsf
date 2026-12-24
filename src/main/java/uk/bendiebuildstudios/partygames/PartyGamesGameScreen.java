@@ -318,7 +318,8 @@ public final class PartyGamesGameScreen extends Screen {
             }
             int lineHeight=11;
             int captionBase=PartyGamesGameState.mode==PartyGamesGameState.Mode.ARCADE_4X4?this.height-42
-                :PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75?this.height-70:this.height-94;
+                :PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75?this.height-70
+                :PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5?94:this.height-94;
             int captionY=captionBase-(lines.size()-1)*lineHeight;
             graphics.fill(centre-captionWidth/2-8,captionY-5,centre+captionWidth/2+8,
                 captionY+lines.size()*lineHeight+3,0xCC101827);
