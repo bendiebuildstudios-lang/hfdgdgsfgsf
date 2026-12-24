@@ -43,8 +43,7 @@ public final class PartyMinigameScreen extends Screen {
                         addWide("KILL NEAREST (Q)", cx - 90, y, 180, () -> action("kill", nearestPracticeBot()));
                         add("SABOTAGE LIGHTS", cx - 90, y + 22, () -> action("sabotage", null));
                         if(PartyMinigameState.soloTest()){
-                            add("BLIND PRACTICE BOT",cx-90,y+24,()->action("blind","practice-bot-1"));
-                            add("KILL PRACTICE BOT",cx-90,y+48,()->action("kill","practice-bot-1"));
+                            add("BLIND PRACTICE BOT",cx-90,y+44,()->action("blind","practice-bot-1"));
                         }
                     } else {
                         if (PartyMinigameState.taskCount() == 0)
