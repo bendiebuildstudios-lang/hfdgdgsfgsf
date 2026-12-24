@@ -573,7 +573,7 @@ public final class PartyMinigameState {
         Minecraft client=Minecraft.getInstance();if(client.player==null||client.level==null||client.gui.screen()!=null)return;
         String local=localPlayerId();if(worldActionCooldown>0)worldActionCooldown--;
         if (game == Game.AMONG_US && meIsImpostor(local) && !meetingActive
-            && client.options.keyDrop.isDown() && worldActionCooldown == 0) {
+            && client.options.keyDrop.consumeClick() && worldActionCooldown == 0) {
             String targetId = "";
             if (client.hitResult instanceof EntityHitResult hit
                 && hit.getEntity() instanceof net.minecraft.world.entity.player.Player victim) {
