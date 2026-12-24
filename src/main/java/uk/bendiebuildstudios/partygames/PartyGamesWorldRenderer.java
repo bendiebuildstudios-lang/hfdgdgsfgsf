@@ -305,7 +305,6 @@ public final class PartyGamesWorldRenderer {
             poseStack.popPose();
         }
     }
-    }
 
     private static void drawAmongUsPlayers(LevelRenderContext context, PoseStack poseStack,
                                            Minecraft client) {
