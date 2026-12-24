@@ -143,8 +143,8 @@ public final class PartyGamesMenuScreen extends Screen {
                     };
                     case SOUND_PACKS -> new String[][] {
                         {"sound_default", "DEFAULT PET SOUNDS", "0"},
-                        {"sound_wolf", "WOLF SOUND PACK", "3500"},
-                        {"sound_dragon", "DRAGON SOUND PACK", "12000"}
+                        {"sound_wolf", "WOLF SOUND PACK", "0"},
+                        {"sound_dragon", "DRAGON SOUND PACK", "0"}
                     };
                     case STAMP_COLOURS -> new String[][] {
                         {"stamp_green", "CLASSIC GREEN", "1000"}, {"stamp_red", "RUBY RED", "1500"},
@@ -368,6 +368,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private String shopItemLabel(String id, String name, int price) {
         if (CosmeticProfile.isOwned(id)) return CosmeticProfile.isEquipped(id) ? "EQUIPPED  •  " + name : "EQUIP  •  " + name;
         if (id.startsWith("card_")) return name + "  •  WIN " + CosmeticProfile.cardColourWinsRequired(id) + " GAMES";
+        if (id.startsWith("sound_")) return name + "  •  WIN " + CosmeticProfile.soundPackWinsRequired(id) + " GAMES";
         return name + "  •  " + price + " BINGOLD";
     }
 
@@ -410,7 +411,8 @@ public final class PartyGamesMenuScreen extends Screen {
         if (id.startsWith("accessory_scarf")) return "A cosy scarf cosmetic for your pet.";
         if (id.startsWith("accessory_wings")) return "Decorative wings for your pet companion.";
         if (id.startsWith("accessory_crown")) return "A royal crown cosmetic for your pet.";
-        if (id.startsWith("sound_")) return id.equals("sound_default") ? "The standard companion sound set." : "Changes the sounds used by your pet companion.";
+        if (id.startsWith("sound_")) return id.equals("sound_default") ? "The standard companion sound set."
+            : "Earn this sound pack for free by winning " + CosmeticProfile.soundPackWinsRequired(id) + " Bingo games.";
         if (id.startsWith("stamp_")) return "Changes the colour of your Bingo number stamps.";
         if (id.startsWith("card_")) return "A custom Bingo card colour. Earn it by winning the required games.";
         return "A cosmetic unlock for your Bingo Club profile.";
@@ -524,7 +526,9 @@ public final class PartyGamesMenuScreen extends Screen {
                     label(graphics, shopItemDescription(selectedShopId), x + 78, 374, 0xFFFFFFFF);
                     String state = CosmeticProfile.isOwned(selectedShopId)
                         ? (CosmeticProfile.isEquipped(selectedShopId) ? "Already equipped" : "Owned — equip it below")
-                        : (selectedShopId.startsWith("card_") ? "Unlock requirement: win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games" : "Price: " + selectedShopPrice + " Bingold");
+                        : (selectedShopId.startsWith("card_") ? "Unlock requirement: win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games"
+                            : selectedShopId.startsWith("sound_") ? "Unlock requirement: win " + CosmeticProfile.soundPackWinsRequired(selectedShopId) + " games"
+                            : "Price: " + selectedShopPrice + " Bingold");
                     label(graphics, state, x + 78, 398, 0xFFB9C9FF);
                 } else {
                     panel(graphics, x + 12, 344, w - 24, 92, 0xFF252D60);

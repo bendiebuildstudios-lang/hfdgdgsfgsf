@@ -64,6 +64,14 @@ public final class CosmeticProfile {
         };
     }
 
+    public static synchronized int soundPackWinsRequired(String id) {
+        return switch (id) {
+            case "sound_wolf" -> 5;
+            case "sound_dragon" -> 15;
+            default -> 0;
+        };
+    }
+
     public static synchronized void setDeveloperUnlocks(boolean enabled) {
         load();
         developerUnlocks = enabled;
@@ -79,6 +87,8 @@ public final class CosmeticProfile {
         load();
         if (developerUnlocks) return true;
         if (id.equals("sound_default")) return true;
+        if (id.startsWith("sound_"))
+            return wins() >= soundPackWinsRequired(id) || Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
         if (id.equals("stamp_green") || id.equals("card_midnight")) return true;
         if (id.startsWith("card_")) return wins() >= cardColourWinsRequired(id);
         return Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
@@ -135,6 +145,12 @@ public final class CosmeticProfile {
         if (id.startsWith("card_")) {
             if (!isOwned(id)) return false;
             DATA.setProperty("cardColour", id);
+            save();
+            return true;
+        }
+        if (id.startsWith("sound_")) {
+            if (!isOwned(id)) return false;
+            DATA.setProperty("equippedSoundPack", id);
             save();
             return true;
         }

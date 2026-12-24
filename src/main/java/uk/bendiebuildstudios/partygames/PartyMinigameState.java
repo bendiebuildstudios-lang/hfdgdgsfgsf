@@ -375,7 +375,6 @@ public final class PartyMinigameState {
         removeDisconnectedPlayers();
         for(PlayerState participant:PLAYERS.values())if(participant.blindTicks>0)participant.blindTicks--;
         if (game == Game.HIDE_AND_SEEK) { tagNearbyPlayers(); checkWin(); }
-        if (game == Game.HUNGER_GAMES) syncHungerGamesHealth();
         if (timer > 0) timer--;
         if (game == Game.AMONG_US && lightsSabotaged && sabotageTicks > 0 && --sabotageTicks == 0) {
             lightsSabotaged = false; note("The lights sabotage expired.");
@@ -557,6 +556,11 @@ public final class PartyMinigameState {
         } else if ("attack".equals(action) && data.has("target")) {
             PlayerState target = PLAYERS.get(data.get("target").getAsString());
             if (target == null || !target.alive || target.id.equals(p.id)) return;
+            if ("SHIELD".equals(target.item)) {
+                target.item = "EMPTY";
+                note(target.name + " blocked " + p.name + "'s attack with a shield!");
+                return;
+            }
             int damage = "STONE_SWORD".equals(p.item) ? 7 : "WOODEN_SWORD".equals(p.item) ? 5 : 2;
             target.health = Math.max(0, target.health - damage);
             note(p.name + " hit " + target.name + " for " + damage + " damage.");
@@ -760,22 +764,6 @@ public final class PartyMinigameState {
             }
         }
         originalInvisibility.clear();
-    }
-
-    private static void syncHungerGamesHealth() {
-        Minecraft client = Minecraft.getInstance();
-        if (client.level == null) return;
-        for (PlayerState player : PLAYERS.values()) {
-            var entity = client.level.players().stream()
-                .filter(p -> p.getName().getString().equals(player.name)).findFirst().orElse(null);
-            if (entity == null) continue;
-            player.health = Math.max(0, (int)Math.ceil(entity.getHealth()));
-            if (player.alive && player.health <= 0) {
-                player.alive = false;
-                note(player.name + " was eliminated in the arena!");
-            }
-        }
-        checkWin();
     }
 
     private static void tagNearbyPlayers() {
