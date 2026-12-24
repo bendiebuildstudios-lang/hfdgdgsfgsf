@@ -73,11 +73,12 @@ public final class PartyBingoPopout {
         int cellH = british ? 11 : 19;
         int cardH = british ? 124 : cols * cellH + 22;
         List<PartyGamesGameState.WinnerCard> winners = PartyGamesGameState.winnerCardsForStage(PartyGamesGameState.roundStage);
-        PartyGamesGameState.WinnerCard winner = PartyGamesGameState.roundClaimed && !winners.isEmpty() ? winners.get(0) : null;
+        int winnerIndex = winners.isEmpty() ? 0 : (int)((System.currentTimeMillis() / 4000L) % winners.size());
+        PartyGamesGameState.WinnerCard winner = PartyGamesGameState.roundClaimed && !winners.isEmpty() ? winners.get(winnerIndex) : null;
         int[][][] shownCards = winner == null ? PartyGamesGameState.cards : winner.cards();
         boolean[][][] shownMarks = winner == null ? PartyGamesGameState.markedCards : winner.marks();
         String winnerName = winner == null ? "" : winner.playerId().isBlank() ? "YOU" : PartyGamesRelayClient.playerName(winner.playerId());
-        String heading = winner == null ? "MY BINGO CARD" : "WINNER: " + winnerName;
+        String heading = winner == null ? "MY BINGO CARD" : "WINNER " + (winnerIndex + 1) + "/" + winners.size() + ": " + winnerName;
         g.fill(x - 4, y - 4, x + cols * cellW + 4, y + cardH, 0xE6101820);
         g.fill(x - 4, y - 4, x + cols * cellW + 4, y - 1, 0xFF45D878);
         g.centeredText(mc.font, Component.literal(heading), x + cols * cellW / 2, y + 2, 0xFF8CFFAA);
