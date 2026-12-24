@@ -40,6 +40,7 @@ public final class PartyGamesGameState {
     public static int roundStage = 0;
     public static int transitionTicks = 0;
     public static boolean roundClaimed = false;
+    private static boolean claimPromptPending = false;
     public static int hostEndedTicks = 0;
     private static int relaySyncTicks = 0;
     private static String gameId = UUID.randomUUID().toString();
@@ -72,6 +73,7 @@ public final class PartyGamesGameState {
         roundStage = 0;
         transitionTicks = 0;
         roundClaimed = false;
+        claimPromptPending = false;
         hostEndedTicks = 0;
         winningPattern = new boolean[5][5];
         for (int row = 0; row < 5; row++) for (int col = 0; col < 5; col++)
@@ -326,8 +328,8 @@ public final class PartyGamesGameState {
 
     private static void beginClaimWindow() {
         roundClaimed = true;
-        transitionTicks = 100;
-        PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+        transitionTicks = 300; // 15 seconds for every player to submit a claim.
+        claimPromptPending = true; // Wait for the Bingo callout to finish before asking for other claims.
         PartyGamesRelayClient.publishState();
     }
 
@@ -336,6 +338,7 @@ public final class PartyGamesGameState {
         roundStage++;
         acceptedRemoteClaims.clear();
         roundClaimed = false;
+        claimPromptPending = false;
         transitionTicks = 0;
         String nextAnnouncement = mode == Mode.BRITISH_90
             ? (roundStage == 1 ? "two-lines" : "full-house")
@@ -348,6 +351,7 @@ public final class PartyGamesGameState {
         won = true;
         winTicks = 20 * 8;
         roundClaimed = false;
+        claimPromptPending = false;
         transitionTicks = 0;
         CosmeticProfile.awardWinBingold();
         PartyGamesRelayClient.publishState();
@@ -365,6 +369,7 @@ public final class PartyGamesGameState {
         active = false;
         won = false;
         roundClaimed = false;
+        claimPromptPending = false;
         transitionTicks = 0;
         hostEndedTicks = 100;
         PartyGamesAudio.playHostEnded();
@@ -620,9 +625,18 @@ public final class PartyGamesGameState {
         if (special23Ticks > 0) special23Ticks--;
         if (transitionTicks > 0) {
             transitionTicks--;
+            if (claimPromptPending && !PartyGamesAudio.isAnnouncementPlaying()) {
+                PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+                claimPromptPending = false;
+            }
             if (transitionTicks == 0 && active && !won && roundClaimed
                 && (!PartyGamesRelayClient.isConnected() || PartyGamesRelayClient.isHost())) {
-                finishRoundStage();
+                // Do not announce the next stage over the "anyone else" prompt.
+                if (PartyGamesAudio.isAnnouncementPlaying()) {
+                    transitionTicks = 1;
+                } else {
+                    finishRoundStage();
+                }
             }
             return;
         }
