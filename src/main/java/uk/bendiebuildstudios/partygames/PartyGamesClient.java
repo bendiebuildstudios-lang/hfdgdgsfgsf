@@ -106,12 +106,36 @@ public final class PartyGamesClient implements ClientModInitializer {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
             dispatcher.register(ClientCommands.literal("bingopopout").executes(context -> { PartyBingoPopout.toggle(); context.getSource().sendFeedback(Component.literal(PartyBingoPopout.enabled() ? "§aBingo popout enabled. Open chat to mark your compact card." : "§eBingo popout disabled.")); return 1; }));
             dispatcher.register(ClientCommands.literal("plunder").executes(context -> { CosmeticProfile.setDeveloperUnlocks(true); PartyPlunderHud.show(); context.getSource().sendFeedback(Component.literal("§6You found the pirate token! All Party Games shop items are temporarily unlocked for free.")); return 1; }));
-            dispatcher.register(ClientCommands.literal("bingo").executes(context -> {
-                var client = net.minecraft.client.Minecraft.getInstance();
-                client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));
-                context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 11"));
-                return 1;
-            }));
+            dispatcher.register(ClientCommands.literal("bingo")
+                .executes(context -> {
+                    var client = net.minecraft.client.Minecraft.getInstance();
+                    client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));
+                    context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 11"));
+                    return 1;
+                })
+                .then(ClientCommands.literal("soundpreview")
+                    .then(ClientCommands.argument("theme", StringArgumentType.word())
+                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                            List.of("food", "fortnite", "marvel", "disney"), builder))
+                        .executes(context -> {
+                            String selected = StringArgumentType.getString(context, "theme").toLowerCase(java.util.Locale.ROOT);
+                            PartyGamesImageTheme.Theme theme = switch (selected) {
+                                case "food" -> PartyGamesImageTheme.Theme.FOOD;
+                                case "fortnite" -> PartyGamesImageTheme.Theme.FORTNITE;
+                                case "marvel" -> PartyGamesImageTheme.Theme.MARVEL;
+                                case "disney" -> PartyGamesImageTheme.Theme.DISNEY;
+                                default -> null;
+                            };
+                            if (theme == null) {
+                                context.getSource().sendFeedback(Component.literal("§cChoose food, fortnite, marvel or disney."));
+                                return 0;
+                            }
+                            Minecraft.getInstance().execute(() ->
+                                Minecraft.getInstance().gui.setScreen(new PartyGamesSoundPreviewScreen(theme)));
+                            context.getSource().sendFeedback(Component.literal("§aOpening " + theme.displayName() + " image sound preview."));
+                            return 1;
+                        }))));
+
             dispatcher.register(ClientCommands.literal("amap")
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.create(StringArgumentType.getString(context, "name"), context.getSource()))))
