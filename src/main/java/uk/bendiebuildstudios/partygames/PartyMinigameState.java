@@ -572,12 +572,20 @@ public final class PartyMinigameState {
     private static void handleWorldInteractions() {
         Minecraft client=Minecraft.getInstance();if(client.player==null||client.level==null||client.gui.screen()!=null)return;
         String local=localPlayerId();if(worldActionCooldown>0)worldActionCooldown--;
-        if (game == Game.AMONG_US && soloTest && meIsImpostor(local) && client.options.keyDrop.isDown() && worldActionCooldown == 0) {
-            PlayerState nearest = PLAYERS.values().stream().filter(p -> p.id.startsWith("practice-bot-") && p.alive && "CREWMATE".equals(p.role))
-                .min(java.util.Comparator.comparingDouble(p -> client.player.distanceToSqr(p.botX, p.botY, p.botZ))).orElse(null);
-            if (nearest != null && client.player.distanceToSqr(nearest.botX, nearest.botY, nearest.botZ) <= 64.0) {
-                requestAction("kill", nearest.id); worldActionCooldown = 12;
+        if (game == Game.AMONG_US && meIsImpostor(local) && !meetingActive
+            && client.options.keyDrop.isDown() && worldActionCooldown == 0) {
+            String targetId = "";
+            if (client.hitResult instanceof EntityHitResult hit
+                && hit.getEntity() instanceof net.minecraft.world.entity.player.Player victim) {
+                targetId = playerIdForName(victim.getName().getString());
+            } else if (soloTest) {
+                PlayerState nearest = PLAYERS.values().stream()
+                    .filter(p -> p.id.startsWith("practice-bot-") && p.alive && "CREWMATE".equals(p.role))
+                    .min(java.util.Comparator.comparingDouble(p -> client.player.distanceToSqr(p.botX, p.botY, p.botZ))).orElse(null);
+                if (nearest != null && client.player.distanceToSqr(nearest.botX, nearest.botY, nearest.botZ) <= 64.0)
+                    targetId = nearest.id;
             }
+            if (!targetId.isBlank()) { requestAction("kill", targetId); worldActionCooldown = 12; }
         }
         if(game==Game.AMONG_US&&active&&(client.options.keyAttack.isDown()||client.options.keyUse.isDown())&&worldActionCooldown==0){
             PlayerState me=PLAYERS.get(local);
