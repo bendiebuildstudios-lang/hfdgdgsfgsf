@@ -88,7 +88,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyGamesAudio.playNumber(PartyGamesGameState.Mode.IMAGE_5X5, firstTile);
             client.gui.setScreen(new PartyGamesGameScreen());
         });
-        String audioStatus = PartyGamesAudio.hasImagePreviewSound(theme, firstTile)
+        String audioStatus = PartyGamesAudio.hasImagePreviewSound(theme, 1)
             ? "The first card image and its matching numbered sound are being tested."
             : "The image card will open, but this image has no matching numbered sound recording.";
         source.sendFeedback(Component.literal("§eImage Bingo test: " + theme.displayName() + ". " + audioStatus));
