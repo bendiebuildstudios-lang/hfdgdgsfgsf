@@ -205,7 +205,7 @@ public final class PartyGamesImageTheme {
             }
             return Identifier.fromNamespaceAndPath(
                 PartyGamesClient.MOD_ID,
-                "textures/bingo/" + id + "/" + images.get(number - 1)
+                "textures/bingo/" + id + "/" + images.get(number - 1) + ".png"
             );
         }
     }
