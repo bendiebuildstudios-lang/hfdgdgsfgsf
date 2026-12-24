@@ -376,12 +376,30 @@ public final class PartyGamesGameScreen extends Screen {
         }
     }
 
+    /** Party members plus the local client, including ordinary singleplayer worlds. */
+    public static List<PartyGamesRelayClient.Player> displayPlayers() {
+        java.util.LinkedHashMap<String, PartyGamesRelayClient.Player> merged = new java.util.LinkedHashMap<>();
+        for (PartyGamesRelayClient.Player player : PartyGamesRelayClient.players()) {
+            String key = player.uuid() == null || player.uuid().isBlank() ? player.id() : player.uuid();
+            merged.put(key, player);
+        }
+        Minecraft client = Minecraft.getInstance();
+        if (client.getUser() != null) {
+            String uuid = client.getUser().getProfileId().toString();
+            String key = uuid;
+            merged.putIfAbsent(key, new PartyGamesRelayClient.Player(
+                PartyGamesRelayClient.playerId().isBlank() ? "local:" + uuid : PartyGamesRelayClient.playerId(),
+                client.getUser().getName(), PartyGamesRelayClient.isHost(), uuid));
+        }
+        return List.copyOf(merged.values());
+    }
+
     public static void drawPartyHeads(GuiGraphicsExtractor graphics, int width) {
         drawPartyHeads(graphics, width, 5);
     }
 
     public static void drawPartyHeads(GuiGraphicsExtractor graphics, int width, int y) {
-        drawPartyHeads(graphics,width,y,PartyGamesRelayClient.players());
+        drawPartyHeads(graphics,width,y,displayPlayers());
     }
 
     public static void drawPartyHeads(GuiGraphicsExtractor graphics, int width, int y, List<PartyGamesRelayClient.Player> players) {
@@ -398,6 +416,13 @@ public final class PartyGamesGameScreen extends Screen {
         int gap = headSize <= 10 ? 2 : 4;
         int totalWidth = players.size() * headSize + Math.max(0, players.size() - 1) * gap;
         int x = centered ? Math.max(8,(width-totalWidth)/2) : Math.max(8,width-48-totalWidth);
+        if (!centered) {
+            int labelWidth = Minecraft.getInstance().font.width("PLAYERS (" + players.size() + ")") + 12;
+            graphics.fill(x - labelWidth - 5, y, x - 2, y + headSize, 0xCC101820);
+            graphics.centeredText(Minecraft.getInstance().font,
+                Component.literal("PLAYERS (" + players.size() + ")"),
+                x - labelWidth / 2 - 3, y + Math.max(1, (headSize - 8) / 2), 0xFFFF7777);
+        }
         for (PartyGamesRelayClient.Player player : players) {
             String id = player.uuid();
             try {

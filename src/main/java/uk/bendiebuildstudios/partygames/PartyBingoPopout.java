@@ -17,7 +17,7 @@ public final class PartyBingoPopout {
     public static boolean mainPetsVisible() { return mainPetsVisible; }
     public static void drawMainControls(GuiGraphicsExtractor g, Minecraft mc) {
         if (mainPlayersVisible) {
-            int n = PartyGamesRelayClient.players().size();
+            int n = PartyGamesGameScreen.displayPlayers().size();
             g.fill(12, 34, 150, 57, 0xCC101820);
             g.fill(12, 34, 150, 37, 0xFFE34B59);
             g.text(mc.font, Component.literal("PLAYERS (" + n + ")"), 18, 42, 0xFFFF7777);
@@ -67,7 +67,7 @@ public final class PartyBingoPopout {
     private static void drawPlayers(GuiGraphicsExtractor g, Minecraft mc, int width) {
         if (!popoutPlayersVisible) return;
         List<PartyMinigameState.PlayerState> gamePlayers = PartyMinigameState.players();
-        List<PartyGamesRelayClient.Player> party = PartyGamesRelayClient.players();
+        List<PartyGamesRelayClient.Player> party = PartyGamesGameScreen.displayPlayers();
         int count = Math.min(6, !gamePlayers.isEmpty() ? gamePlayers.size() : party.size());
         int left = width - 132, top = 8;
         g.fill(left, top, width - 8, top + 23 + count * 13, 0xCC101820);
