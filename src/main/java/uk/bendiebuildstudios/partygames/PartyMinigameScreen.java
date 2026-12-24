@@ -94,8 +94,11 @@ public final class PartyMinigameScreen extends Screen {
                     add("TAG " + p.name, cx - 90, y + 38 + row * 24, () -> action("tag", p.id));
                 else if (game == PartyMinigameState.Game.HOT_POTATO && PartyMinigameState.localPlayerId().equals(PartyMinigameState.potatoHolder()))
                     add("PASS TO " + p.name, cx - 90, y + 38 + row * 24, () -> action("pass", p.id));
-                else if (game == PartyMinigameState.Game.AMONG_US && isRole("IMPOSTOR") && !PartyMinigameState.meetingActive())
-                    add("BLIND " + p.name, cx - 90, y + 38 + row * 24, () -> action("blind", p.id));
+                else if (game == PartyMinigameState.Game.AMONG_US && isRole("IMPOSTOR") && !PartyMinigameState.meetingActive()) {
+                    add("KILL " + p.name, cx - 90, y + 38 + row * 24, () -> action("kill", p.id));
+                    add("BLIND " + p.name, cx - 90, y + 58 + row * 24, () -> action("blind", p.id));
+                    row++;
+                }
                 else if (game == PartyMinigameState.Game.HUNGER_GAMES)
                     add("ATTACK " + p.name, cx - 90, y + 38 + row * 24, () -> action("attack", p.id));
                 else continue;
