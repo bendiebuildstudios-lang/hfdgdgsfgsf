@@ -9,6 +9,7 @@ import java.util.Set;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -39,18 +40,94 @@ public final class PartyGamesWorldRenderer {
         boolean bingoCaller = PartyBingoNpc.visible();
         List<PartyMapEditor.Point> area = playingMap
             ? PartyMinigameState.mapArea() : PartyMapEditor.activeArea();
-        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller && !PartySchematicManager.visible()) || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !PartySchematicManager.visible())) return;
+        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller) || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller)) return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         PoseStack poseStack = context.poseStack();
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
-        if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons())) drawBoundary(context, poseStack, area, client.level.getMaxY());
+        if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons())) {
+            drawBlockHolograms(context, poseStack, client, area);
+            drawBoundary(context, poseStack, area, client.level.getMaxY());
+        }
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
         if (amongUs || PartyMapEditor.beacons()) drawAmongUsMapProps(context, poseStack);
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoCaller) drawBingoCaller(context, poseStack);
         poseStack.popPose();
+    }
+
+
+    /**
+     * Re-renders each recorded floor block with its real baked block model and texture.
+     * The vertex tint turns the texture bright green while retaining its detail and
+     * transparency, producing a filled hologram rather than a wireframe/particle effect.
+     */
+    private static void drawBlockHolograms(LevelRenderContext context, PoseStack poseStack,
+                                           Minecraft client, List<PartyMapEditor.Point> area) {
+        Identifier blockAtlas = Identifier.fromNamespaceAndPath("minecraft", "textures/atlas/blocks.png");
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(blockAtlas),
+            (pose, out) -> {
+                VertexConsumer green = new GreenHologramConsumer(out);
+                for (PartyMapEditor.Point point : area) {
+                    BlockPos pos = new BlockPos(point.x(), point.y(), point.z());
+                    var state = client.level.getBlockState(pos);
+                    if (state.isAir() || state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) continue;
+                    client.getBlockRenderer().renderBreakingTexture(state, pos, client.level, poseStack, green);
+                }
+            });
+    }
+
+    /** Multiplies the original block texture by a bright green tint and hologram alpha. */
+    private static final class GreenHologramConsumer implements VertexConsumer {
+        private final VertexConsumer delegate;
+
+        private GreenHologramConsumer(VertexConsumer delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override public VertexConsumer addVertex(float x, float y, float z) {
+            delegate.addVertex(x, y, z);
+            return this;
+        }
+
+        @Override public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            delegate.setColor(red * 35 / 255, green, blue * 35 / 255, alpha * 150 / 255);
+            return this;
+        }
+
+        @Override public VertexConsumer setColor(int color) {
+            int alpha = color >>> 24 & 255;
+            int red = color >>> 16 & 255;
+            int green = color >>> 8 & 255;
+            int blue = color & 255;
+            return setColor(red, green, blue, alpha);
+        }
+
+        @Override public VertexConsumer setUv(float u, float v) {
+            delegate.setUv(u, v);
+            return this;
+        }
+
+        @Override public VertexConsumer setUv1(int u, int v) {
+            delegate.setUv1(u, v);
+            return this;
+        }
+
+        @Override public VertexConsumer setUv2(int u, int v) {
+            delegate.setUv2(u, v);
+            return this;
+        }
+
+        @Override public VertexConsumer setNormal(float x, float y, float z) {
+            delegate.setNormal(x, y, z);
+            return this;
+        }
+
+        @Override public VertexConsumer setLineWidth(float width) {
+            delegate.setLineWidth(width);
+            return this;
+        }
     }
 
     private static void drawBoundary(LevelRenderContext context, PoseStack poseStack,
