@@ -302,8 +302,8 @@ public final class PartyGamesWorldRenderer {
                         int digit = digits.charAt(d) - '0';
                         float ox = dx + d * (digitWidth + digitGap);
                         for (int s = 0; s < 7; s++) if (map[digit][s]) {
-                            float x1 = ox + seg[s][0], y1 = ny + seg[s][1];
-                            float x2 = ox + seg[s][2], y2 = ny + seg[s][3];
+                            float x1 = ox + seg[s][0], y1 = seg[s][1];
+                            float x2 = ox + seg[s][2], y2 = seg[s][3];
                             out.addVertex(pose, x1, y1, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(2.4f);
                             out.addVertex(pose, x2, y2, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(2.4f);
                         }
