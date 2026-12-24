@@ -180,5 +180,6 @@ public final class PartyBingoPopout {
             return true;
         }
         // The compact popout is display-only: marking is done on the main Bingo screen.
+        return false;
     }
 }
