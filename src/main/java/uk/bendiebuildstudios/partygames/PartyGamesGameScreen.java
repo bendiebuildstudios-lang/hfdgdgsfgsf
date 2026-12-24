@@ -359,20 +359,43 @@ public final class PartyGamesGameScreen extends Screen {
         }
 
         if (PartyGamesGameState.won) {
-            graphics.fill(centre - 220, this.height / 2 - 112, centre + 220, this.height / 2 + 112, 0xF0101820);
-            graphics.centeredText(this.font, Component.literal("BINGO CHAMPIONS"), centre, this.height / 2 - 96, 0xFFFFE45C);
+            int panelTop = this.height / 2 - 116;
+            int panelBottom = this.height / 2 + 112;
+            graphics.fill(centre - 230, panelTop, centre + 230, panelBottom, 0xF0101820);
+            graphics.fill(centre - 230, panelTop, centre + 230, panelTop + 3, 0xFFFFD447);
+            graphics.centeredText(this.font, Component.literal("BINGO CHAMPIONS"), centre,
+                panelTop + 13, 0xFFFFE45C);
+
             String[] labels = PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90
                 ? new String[]{"1 • ONE LINE", "2 • TWO LINES", "3 • FULL HOUSE"}
                 : new String[]{"1 • LINE", "2 • PATTERN", "3 • FULL HOUSE"};
-            for (int stage = 0; stage < 3; stage++) {
-                int y = this.height / 2 - 62 + stage * 54;
-                graphics.fill(centre - 204, y - 5, centre + 204, y + 42, 0xAA263447);
-                graphics.centeredText(this.font, Component.literal(labels[stage]), centre, y, 0xFFFFD66B);
-                String names = PartyGamesGameState.winnersForStage(stage).stream()
-                    .map(PartyGamesRelayClient::playerName).reduce((a, b) -> a + "  •  " + b).orElse("No winner recorded");
-                graphics.centeredText(this.font, Component.literal(names), centre, y + 20, 0xFFFFFFFF);
+            int baseY = this.height / 2 + 70;
+            int[] podiumStages = {1, 0, 2};
+            int[] podiumNumbers = {2, 1, 3};
+            int[] podiumHeights = {58, 86, 43};
+            int[] podiumCentres = {centre - 142, centre, centre + 142};
+            int[] podiumColours = {0xFFB8C2CC, 0xFFFFD447, 0xFFCD8956};
+            for (int i = 0; i < 3; i++) {
+                int stage = podiumStages[i];
+                int podiumX = podiumCentres[i];
+                int podiumTop = baseY - podiumHeights[i];
+                graphics.fill(podiumX - 56, podiumTop, podiumX + 56, baseY, 0xFF263447);
+                graphics.fill(podiumX - 56, podiumTop, podiumX + 56, podiumTop + 4, podiumColours[i]);
+                graphics.fill(podiumX - 56, baseY - 3, podiumX + 56, baseY, podiumColours[i]);
+                graphics.centeredText(this.font, Component.literal(labels[stage]), podiumX,
+                    podiumTop - 25, 0xFFFFE9A6);
+                List<String> winners = PartyGamesGameState.winnersForStage(stage);
+                String names = winners.stream().map(PartyGamesRelayClient::playerName)
+                    .reduce((a, b) -> a + ", " + b).orElse("No winner");
+                int maxNameWidth = 104;
+                while (this.font.width(names) > maxNameWidth && names.length() > 4)
+                    names = names.substring(0, names.length() - 4) + "...";
+                graphics.centeredText(this.font, Component.literal(names), podiumX,
+                    podiumTop + 15, 0xFFFFFFFF);
+                graphics.centeredText(this.font, Component.literal(Integer.toString(podiumNumbers[i])),
+                    podiumX, podiumTop + 34, podiumColours[i]);
             }
-            drawPartyHeads(graphics, this.width, this.height / 2 + 88);
+            drawPartyHeads(graphics, this.width, this.height / 2 + 94);
         }
     }
 

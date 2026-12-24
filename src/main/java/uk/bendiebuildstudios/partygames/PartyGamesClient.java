@@ -11,6 +11,7 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.particles.ParticleTypes;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.network.chat.Component;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -23,6 +24,32 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class PartyGamesClient implements ClientModInitializer {
+    private static int bingoFireworkTicks = 0;
+    private static int bingoFireworkFrame = 0;
+    private static final java.util.Random BINGO_FIREWORK_RANDOM = new java.util.Random();
+
+    /** Start a short celebratory firework burst for a locally validated Bingo claim. */
+    public static void triggerBingoFireworks() {
+        bingoFireworkTicks = 100;
+        bingoFireworkFrame = 0;
+    }
+
+    private static void tickBingoFireworks(Minecraft client) {
+        if (bingoFireworkTicks <= 0 || client.player == null || client.level == null) return;
+        bingoFireworkTicks--;
+        if (++bingoFireworkFrame % 3 != 0) return;
+        for (int i = 0; i < 7; i++) {
+            double angle = BINGO_FIREWORK_RANDOM.nextDouble() * Math.PI * 2.0;
+            double radius = 0.65 + BINGO_FIREWORK_RANDOM.nextDouble() * 1.65;
+            double x = client.player.getX() + Math.cos(angle) * radius;
+            double y = client.player.getY() + 1.0 + BINGO_FIREWORK_RANDOM.nextDouble() * 2.1;
+            double z = client.player.getZ() + Math.sin(angle) * radius;
+            double vx = (BINGO_FIREWORK_RANDOM.nextDouble() - 0.5) * 0.12;
+            double vy = 0.035 + BINGO_FIREWORK_RANDOM.nextDouble() * 0.11;
+            double vz = (BINGO_FIREWORK_RANDOM.nextDouble() - 0.5) * 0.12;
+            client.level.addParticle(ParticleTypes.FIREWORK, x, y, z, vx, vy, vz);
+        }
+    }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
     public static final int VARIANT = 13;
@@ -341,6 +368,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     client.gui.setScreen(new PartyGamesGameScreen());
                 }
             }
+            tickBingoFireworks(client);
             PartyGamesAudio.tick();
             PartyGamesGameState.tick();
             PartyMinigameState.tick();

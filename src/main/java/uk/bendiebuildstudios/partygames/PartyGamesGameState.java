@@ -523,6 +523,7 @@ public final class PartyGamesGameState {
         if (!valid) return false;
         PartyGamesAudio.stopNumberCall();
         PartyGamesAudio.playBingo();
+        PartyGamesClient.triggerBingoFireworks();
         if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) {
             PartyGamesRelayClient.sendBingoClaim();
             return true;
