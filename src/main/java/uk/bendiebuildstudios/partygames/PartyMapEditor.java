@@ -47,6 +47,7 @@ public final class PartyMapEditor {
  private static Path file(String name){return directory().resolve(safeName(name)+".json");}
  public static String activeMap(){return activeMap;}
  public static List<Point> activeTasks(){return List.copyOf(tasks);}
+ public static List<Point> activeRooms(){return List.copyOf(rooms.values());}
  public static List<Point> activeArea(){return List.copyOf(area);}
  public static Point activeMeetingButton(){return meetingButton;}
  public static Point activeLightsSwitch(){return lightsSwitch;}
