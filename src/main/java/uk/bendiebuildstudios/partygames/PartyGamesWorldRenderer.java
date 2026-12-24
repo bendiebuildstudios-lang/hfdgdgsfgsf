@@ -39,13 +39,14 @@ public final class PartyGamesWorldRenderer {
         boolean bingoCaller = PartyBingoNpc.visible();
         List<PartyMapEditor.Point> area = playingMap
             ? PartyMinigameState.mapArea() : PartyMapEditor.activeArea();
-        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller) || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller)) return;
+        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller && !PartySchematicManager.visible()) || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !PartySchematicManager.visible())) return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         PoseStack poseStack = context.poseStack();
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
         if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons())) drawBoundary(context, poseStack, area, client.level.getMaxY());
+        PartySchematicManager.render(context, poseStack, client);
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
         if (amongUs || PartyMapEditor.beacons()) drawAmongUsMapProps(context, poseStack);
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
