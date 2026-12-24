@@ -22,11 +22,8 @@ public final class PartyBingoPopout {
         int w = g.guiWidth(), h = g.guiHeight();
         if (!CosmeticProfile.equipped().isEmpty()) PartyGamesGameScreen.drawPetPreview(g, mc.font, 8, 8, (int) mc.mouseHandler.xpos(), (int) mc.mouseHandler.ypos());
         drawPlayers(g, mc, w);
-        drawBingoButton(g, mc, w, h);
         drawCard(g, mc, w, h);
-        if (mc.gui.screen() instanceof ChatScreen) {
-            g.centeredText(mc.font, Component.literal("CLICK CARD TO MARK"), w - 76, h - 139, 0xFFB9FFC8);
-        }
+        drawBingoButton(g, mc, w, h);
     }
 
     private static void drawPlayers(GuiGraphicsExtractor g, Minecraft mc, int width) {
@@ -46,15 +43,25 @@ public final class PartyBingoPopout {
 
     private static boolean britishCard() { return PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90; }
     private static int cardX(int width) { return width - (britishCard() ? 144 : 132); }
-    private static int cardY(int height) { return height - 140; }
-    private static int bingoButtonX(int width) { return width - 116; }
-    private static int bingoButtonY(int height) { return height - 168; }
+    private static int cardY(int height) { return height - (britishCard() ? 164 : 166); }
+    private static int cardContentHeight() {
+        return britishCard() ? 124
+            : (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5) * (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 19 : 19) + 22;
+    }
+    private static int bingoButtonX(int width) {
+        int cols = britishCard() ? 9 : (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5);
+        int cellW = britishCard() ? 14 : 22;
+        int cardLeft = cardX(width);
+        int cardWidth = cols * cellW;
+        return cardLeft + (cardWidth - 68) / 2;
+    }
+    private static int bingoButtonY(int height) { return cardY(height) + cardContentHeight() + 5; }
 
     private static void drawBingoButton(GuiGraphicsExtractor g, Minecraft mc, int width, int height) {
         int x = bingoButtonX(width), y = bingoButtonY(height);
-        g.fill(x, y, x + 104, y + 24, 0xFFFFD83D);
-        g.fill(x + 2, y + 2, x + 102, y + 22, 0xFFFFEE86);
-        g.centeredText(mc.font, Component.literal("BINGO!"), x + 52, y + 7, 0xFF17202A);
+        g.fill(x, y, x + 68, y + 17, 0xFFFFD83D);
+        g.fill(x + 2, y + 2, x + 66, y + 15, 0xFFFFEE86);
+        g.centeredText(mc.font, Component.literal("BINGO!"), x + 34, y + 5, 0xFF17202A);
     }
 
     private static void drawCard(GuiGraphicsExtractor g, Minecraft mc, int width, int height) {
@@ -109,28 +116,10 @@ public final class PartyBingoPopout {
         }
         double mx = event.x(), my = event.y();
         int buttonX = bingoButtonX(screen.width), buttonY = bingoButtonY(screen.height);
-        if (mx >= buttonX && mx < buttonX + 104 && my >= buttonY && my < buttonY + 24) {
+        if (mx >= buttonX && mx < buttonX + 68 && my >= buttonY && my < buttonY + 17) {
             if (!PartyGamesGameState.claimBingo()) PartyGamesAudio.playInvalidBingo();
             return true;
         }
-        int width = screen.width, height = screen.height;
-        int x = cardX(width), y = cardY(height);
-        boolean british = britishCard();
-        int rows = british ? 9 : (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5);
-        int cols = british ? 9 : rows;
-        int cellW = british ? 14 : 22, cellH = british ? 11 : 19;
-        if (mx < x || mx >= x + cols * cellW || my < y + 17) return false;
-        int col = (int)((mx - x) / cellW);
-        if (british) {
-            int ticket = (int)((my - y - 17) / 30);
-            int row = (int)(((my - y - 17) % 30) / cellH);
-            if (ticket < 0 || ticket >= 3 || row < 0 || row >= 3) return false;
-            PartyGamesGameState.markCell(ticket, row, col);
-            return true;
-        }
-        int row = (int)((my - y - 17) / cellH);
-        if (row < 0 || row >= rows) return false;
-        PartyGamesGameState.markCell(0, row, col);
-        return true;
+        // The compact popout is display-only: marking is done on the main Bingo screen.
     }
 }
