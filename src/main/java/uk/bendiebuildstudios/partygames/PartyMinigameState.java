@@ -500,19 +500,13 @@ public final class PartyMinigameState {
     }
 
     private static void potatoAction(PlayerState p, String action, JsonObject data) {
-        if ("return".equals(action) && p.id.equals(potatoPreviousHolder) && data.has("target")
-            && data.get("target").getAsString().equals(potatoHolder)) {
-            potatoHolder = p.id; potatoPreviousHolder = ""; potatoTicks = 20 * 20;
-            note(p.name + " got the potato back after being hit!");
-            return;
-        }
-        if (!"pass".equals(action) || !p.id.equals(potatoHolder) || !data.has("target")) return;
-        String target = data.get("target").getAsString();
-        PlayerState next = PLAYERS.get(target);
-        if (next == null || !next.alive || next.id.equals(p.id)) return;
+        if (!"hitpass".equals(action) || !p.id.equals(potatoHolder) || !data.has("target")) return;
+        PlayerState attacker = PLAYERS.get(data.get("target").getAsString());
+        if (attacker == null || !attacker.alive || attacker.id.equals(p.id)) return;
         potatoPreviousHolder = p.id;
-        potatoHolder = next.id; potatoTicks = 20 * 20;
-        note(p.name + " passed the potato to " + next.name + "!");
+        potatoHolder = attacker.id;
+        potatoTicks = 20 * 20;
+        note(p.name + " was hit by " + attacker.name + " and passed the potato!");
     }
 
     private static void rpsAction(PlayerState player, String action, JsonObject data) {
@@ -628,30 +622,15 @@ public final class PartyMinigameState {
             }
         }
         if (game != Game.HOT_POTATO) return;
-        if (potatoInputCooldown > 0) potatoInputCooldown--;
-        if (client.options.keyAttack.isDown() && client.hitResult instanceof EntityHitResult hit
-            && hit.getEntity() instanceof net.minecraft.world.entity.player.Player target
-            && potatoInputCooldown == 0) {
-            String targetName = target.getName().getString();
-            String targetId = PLAYERS.values().stream().filter(p -> p.name.equalsIgnoreCase(targetName))
-                .map(p -> p.id).findFirst().orElse("");
-            if (!targetId.isBlank() && localPlayerId().equals(potatoHolder)) {
-                requestAction("pass", targetId);
-                potatoInputCooldown = 12;
-            } else if (!targetId.isBlank() && localPlayerId().equals(potatoPreviousHolder)
-                && targetId.equals(potatoHolder)) {
-                requestAction("return", targetId);
-                potatoInputCooldown = 12;
-            }
-        }
         float health = client.player.getHealth();
-        if (previousHealth >= 0.0F && health < previousHealth) {
+        if (previousHealth >= 0.0F && health < previousHealth
+            && localPlayerId().equals(potatoHolder)) {
             var damage = client.player.getLastDamageSource();
-            if (damage != null && damage.getEntity() instanceof net.minecraft.world.entity.player.Player attacker
-                && localPlayerId().equals(potatoPreviousHolder)
-                && PLAYERS.containsKey(potatoHolder)
-                && attacker.getName().getString().equals(PLAYERS.get(potatoHolder).name)) {
-                PartyGamesRelayClient.sendMinigameAction("return", potatoHolder);
+            if (damage != null && damage.getEntity() instanceof net.minecraft.world.entity.player.Player attacker) {
+                String attackerId = playerIdForName(attacker.getName().getString());
+                if (!attackerId.isBlank() && !attackerId.equals(localPlayerId())) {
+                    requestAction("hitpass", attackerId);
+                }
             }
         }
         previousHealth = health;
