@@ -117,6 +117,17 @@ public final class PartyGamesRelayClient {
                                 PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
                         }
                     });
+                } else if (event.equals("tutorial_skip_vote")) {
+                    String voterId = message.has("from") ? message.get("from").getAsString() : "";
+                    Minecraft.getInstance().execute(() -> {
+                        if (Minecraft.getInstance().gui.screen() instanceof PartyGamesTutorialScreen tutorial)
+                            tutorial.receiveSkipVote(voterId);
+                    });
+                } else if (event.equals("tutorial_skip")) {
+                    Minecraft.getInstance().execute(() -> {
+                        if (Minecraft.getInstance().gui.screen() instanceof PartyGamesTutorialScreen tutorial)
+                            tutorial.skipFromVote();
+                    });
                 } else if (event.equals("tutorial_start") && !isHost() && message.has("data")) {
                     JsonObject data = message.getAsJsonObject("data");
                     PartyGamesGameState.Mode tutorialMode = PartyGamesGameState.Mode.valueOf(data.get("mode").getAsString());
@@ -202,6 +213,24 @@ public final class PartyGamesRelayClient {
         data.addProperty("mode", mode.name());
         data.addProperty("imageTheme", (theme == null ? PartyGamesGameState.imageTheme : theme).name());
         message.add("data", data);
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void sendTutorialSkipVote() {
+        WebSocket ws = socket;
+        if (ws == null || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "tutorial_skip_vote");
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void sendTutorialSkip() {
+        WebSocket ws = socket;
+        if (ws == null || !host || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "tutorial_skip");
         ws.sendText(message.toString(), true);
     }
 
