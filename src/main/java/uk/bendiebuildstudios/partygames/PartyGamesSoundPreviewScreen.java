@@ -103,8 +103,8 @@ public final class PartyGamesSoundPreviewScreen extends Screen {
                 if (PartyGamesAudio.hasImagePreviewSound(theme, number)) {
                     PartyGamesAudio.playImagePreview(theme, number);
                 } else if (Minecraft.getInstance().player != null) {
-                    Minecraft.getInstance().player.displayClientMessage(
-                        Component.literal("§cNo numbered sound recording is installed for " + theme.imageName(number) + "."), true);
+                    Minecraft.getInstance().gui.setOverlayMessage(
+                        Component.literal("§cNo numbered sound recording is installed for " + theme.imageName(number) + "."), false);
                 }
                 return true;
             }
