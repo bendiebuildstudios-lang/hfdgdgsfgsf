@@ -22,6 +22,7 @@ public final class PartyBingoPopout {
         int w = g.guiWidth(), h = g.guiHeight();
         drawPet(g, mc);
         drawPlayers(g, mc, w);
+        drawBingoButton(g, mc, w, h);
         drawCard(g, mc, w, h);
         if (mc.gui.screen() instanceof ChatScreen) {
             g.centeredText(mc.font, Component.literal("CLICK CARD TO MARK"), w - 76, h - 139, 0xFFB9FFC8);
@@ -60,23 +61,33 @@ public final class PartyBingoPopout {
         }
     }
 
-    private static int cardX(int width) { return width - 132; }
-    private static int cardY(int height) { return height - 130; }
+    private static boolean britishCard() { return PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90; }
+    private static int cardX(int width) { return width - (britishCard() ? 144 : 132); }
+    private static int cardY(int height) { return height - 140; }
+    private static int bingoButtonX(int width) { return width - 116; }
+    private static int bingoButtonY(int height) { return height - 168; }
+
+    private static void drawBingoButton(GuiGraphicsExtractor g, Minecraft mc, int width, int height) {
+        int x = bingoButtonX(width), y = bingoButtonY(height);
+        g.fill(x, y, x + 104, y + 24, 0xFFFFD83D);
+        g.fill(x + 2, y + 2, x + 102, y + 22, 0xFFFFEE86);
+        g.centeredText(mc.font, Component.literal("BINGO!"), x + 52, y + 7, 0xFF17202A);
+    }
 
     private static void drawCard(GuiGraphicsExtractor g, Minecraft mc, int width, int height) {
         int x = cardX(width), y = cardY(height);
-        boolean british = PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90;
+        boolean british = britishCard();
         int rows = british ? 9 : (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5);
         int cols = british ? 9 : rows;
-        int cellW = british ? 12 : 20;
-        int cellH = british ? 10 : 17;
-        int cardH = british ? 104 : cols * cellH + 22;
+        int cellW = british ? 14 : 22;
+        int cellH = british ? 11 : 19;
+        int cardH = british ? 124 : cols * cellH + 22;
         g.fill(x - 4, y - 4, x + cols * cellW + 4, y + cardH, 0xE6101820);
         g.fill(x - 4, y - 4, x + cols * cellW + 4, y - 1, 0xFF45D878);
         g.centeredText(mc.font, Component.literal("MY BINGO CARD"), x + cols * cellW / 2, y + 2, 0xFF8CFFAA);
         if (british) {
             for (int t = 0; t < 3; t++) {
-                int sy = y + 17 + t * 30;
+                int sy = y + 17 + t * 35;
                 for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) {
                     int n = PartyGamesGameState.cards[t][r][c];
                     int cx = x + c * cellW, cy = sy + r * cellH;
@@ -110,12 +121,17 @@ public final class PartyBingoPopout {
         if (!enabled || !(screen instanceof ChatScreen) || event.button() != 0 || !PartyGamesGameState.active || PartyGamesGameState.won)
             return false;
         double mx = event.x(), my = event.y();
+        int buttonX = bingoButtonX(screen.width), buttonY = bingoButtonY(screen.height);
+        if (mx >= buttonX && mx < buttonX + 104 && my >= buttonY && my < buttonY + 24) {
+            if (!PartyGamesGameState.claimBingo()) PartyGamesAudio.playInvalidBingo();
+            return true;
+        }
         int width = screen.width, height = screen.height;
         int x = cardX(width), y = cardY(height);
-        boolean british = PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90;
+        boolean british = britishCard();
         int rows = british ? 9 : (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5);
         int cols = british ? 9 : rows;
-        int cellW = british ? 12 : 20, cellH = british ? 10 : 17;
+        int cellW = british ? 14 : 22, cellH = british ? 11 : 19;
         if (mx < x || mx >= x + cols * cellW || my < y + 17) return false;
         int col = (int)((mx - x) / cellW);
         if (british) {
