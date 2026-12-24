@@ -59,25 +59,22 @@ public final class PartyGamesWorldRenderer {
 
 
     /**
-     * Builds each recorded floor block through Minecraft's 26.2 block-model resolver.
-     * The old BlockRenderDispatcher API was removed in 26.2; model render states are
-     * now submitted directly to the feature collector.
+     * Submits the actual baked block model for each recorded floor position.
+     * Minecraft 26.2 uses BlockModelResolver and BlockModelRenderState for this.
      */
     private static void drawBlockHolograms(LevelRenderContext context, PoseStack poseStack,
                                            Minecraft client, List<PartyMapEditor.Point> area) {
+        var displayContext = net.minecraft.client.renderer.block.model.BlockDisplayContext.create();
         for (PartyMapEditor.Point point : area) {
             BlockPos pos = new BlockPos(point.x(), point.y(), point.z());
             var state = client.level.getBlockState(pos);
             if (state.isAir() || state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) continue;
 
             var model = new net.minecraft.client.renderer.block.BlockModelRenderState();
-            client.getBlockModelResolver().update(model, state,
-                new net.minecraft.client.renderer.block.model.BlockDisplayContext());
-
+            client.getBlockModelResolver().update(model, state, displayContext);
             poseStack.pushPose();
             poseStack.translate(point.x(), point.y(), point.z());
-            model.submitMultiLayer(poseStack, context.submitNodeCollector(),
-                FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+            model.submit(poseStack, context.submitNodeCollector(), FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();
         }
     }
