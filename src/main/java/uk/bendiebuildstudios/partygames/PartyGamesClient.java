@@ -100,8 +100,12 @@ public final class PartyGamesClient implements ClientModInitializer {
         String lower = message.toLowerCase(java.util.Locale.ROOT);
         if (!lower.contains("daily") || !lower.contains("quest") || !lower.contains("bingold")) return;
         Matcher matcher = DAILY_BINGOLD_REWARD.matcher(message);
-        if (!matcher.find()) matcher = DAILY_BINGOLD_REWARD_ALT.matcher(message);
-        if (!matcher.find()) return;
+        boolean found = matcher.find();
+        if (!found) {
+            matcher = DAILY_BINGOLD_REWARD_ALT.matcher(message);
+            found = matcher.find();
+        }
+        if (!found) return;
         int amount;
         try { amount = Integer.parseInt(matcher.group(1).replace(",", "")); }
         catch (NumberFormatException ignored) { return; }

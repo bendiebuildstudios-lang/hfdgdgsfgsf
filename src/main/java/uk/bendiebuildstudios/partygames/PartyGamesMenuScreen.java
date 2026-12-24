@@ -229,6 +229,10 @@ public final class PartyGamesMenuScreen extends Screen {
                 addSecondaryButton("JOIN PARTY", b -> show(Page.CODE), x + 194, this.height - 76,
                     Math.max(140, Math.min(180, w - 206)), 34);
                 addSecondaryButton("LEAVE PARTY", b -> PartyGamesRelayClient.leave(), x + 12, this.height - 36, 170, 26);
+                addSecondaryButton("COPY INVITE CODE", b -> {
+                    String code = PartyGamesRelayClient.lobbyCode();
+                    if (!code.isBlank()) Minecraft.getInstance().keyboardHandler.setClipboard(code);
+                }, x + 194, this.height - 36, Math.max(140, Math.min(180, w - 206)), 26);
             }
             case REDEEM -> {
                 int keyW = 48;
