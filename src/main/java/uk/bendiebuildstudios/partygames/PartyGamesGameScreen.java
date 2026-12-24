@@ -35,8 +35,8 @@ public final class PartyGamesGameScreen extends Screen {
     private static final int BRITISH_TICKET_GAP = 8;
     private static final int STANDARD_CELL_WIDTH = 48;
     private static final int STANDARD_CELL_HEIGHT = 31;
-    private static final int IMAGE_CELL_WIDTH = 84;
-    private static final int IMAGE_CELL_HEIGHT = 70;
+    private static final int IMAGE_CELL_WIDTH = 72;
+    private static final int IMAGE_CELL_HEIGHT = 60;
     private static final int ARCADE_CELL_WIDTH = 62;
     private static final int ARCADE_CELL_HEIGHT = 42;
     private static final Map<String, PlayerSkin> PARTY_SKINS = new ConcurrentHashMap<>();
@@ -153,12 +153,12 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.centeredText(this.font, Component.literal("---"), callPanelX + 56, callPanelY + 48, 0xFFFFFFFF);
         }
         // Clickable volume slider.
-        graphics.centeredText(this.font, Component.literal("VOLUME"), callPanelX + 56, callPanelY + 82, 0xFFDAE4FF);
-        graphics.fill(callPanelX + 12, callPanelY + 95, callPanelX + 100, callPanelY + 101, 0xFF343B46);
-        graphics.fill(callPanelX + 12, callPanelY + 101,
-            callPanelX + 12 + Math.round(88 * PartyGamesAudio.sliderPosition()), callPanelY + 107, 0xFFFFE45C);
-        graphics.fill(callPanelX + 9 + Math.round(88 * PartyGamesAudio.sliderPosition()), callPanelY + 92,
-            callPanelX + 15 + Math.round(88 * PartyGamesAudio.sliderPosition()), callPanelY + 104, 0xFFFFFFFF);
+        graphics.centeredText(this.font, Component.literal("VOLUME"), callPanelX + 56, callPanelY + 90, 0xFFDAE4FF);
+        graphics.fill(callPanelX + 12, callPanelY + 103, callPanelX + 100, callPanelY + 109, 0xFF343B46);
+        graphics.fill(callPanelX + 12, callPanelY + 109,
+            callPanelX + 12 + Math.round(88 * PartyGamesAudio.sliderPosition()), callPanelY + 115, 0xFFFFE45C);
+        graphics.fill(callPanelX + 9 + Math.round(88 * PartyGamesAudio.sliderPosition()), callPanelY + 100,
+            callPanelX + 15 + Math.round(88 * PartyGamesAudio.sliderPosition()), callPanelY + 112, 0xFFFFFFFF);
 
         if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
             int cellW = BRITISH_CELL_WIDTH;
@@ -225,7 +225,7 @@ public final class PartyGamesGameScreen extends Screen {
         } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
             int cellW = Math.max(20,Math.min(IMAGE_CELL_WIDTH,(this.width-150)/5));
             int cellH = Math.max(14,Math.min(IMAGE_CELL_HEIGHT,(this.height-100)/5));
-            int startX = Math.max(128,centre-(5*cellW)/2);
+            int startX = centre-(5*cellW)/2;
             int startY = Math.max(88, (this.height - 105 - 5 * cellH) / 2);
             graphics.fill(startX, startY, startX + 5 * cellW, startY + 5 * cellH, CosmeticProfile.cardColour());
             graphics.fill(startX - 3, startY - 3, startX + 5 * cellW, startY, 0xFFE2E8FF);
@@ -238,7 +238,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int number = PartyGamesGameState.cards[0][r][c];
                 boolean marked = PartyGamesGameState.markedCards[0][r][c];
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number);
-                int bg = number == 0 ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFE45C : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8 : CosmeticProfile.cardColour();
+                int bg = number == 0 && !marked ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFE45C : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8 : CosmeticProfile.cardColour();
                 graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
                 graphics.fill(x, y, x + cellW - 2, y + 2, 0xFFE2E8FF);
                 graphics.fill(x, y + cellH - 4, x + cellW - 2, y + cellH - 2, 0xFFE2E8FF);
@@ -459,7 +459,7 @@ public final class PartyGamesGameScreen extends Screen {
             companion.setId(-1000 - Math.floorMod(pet.hashCode(), 1000));
             if (companion instanceof Wolf wolf) {
                 wolf.setTame(true, true);
-                wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0);
+                wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0 && PartyGamesGameState.petSittingReaction);
             }
             if (companion instanceof Slime slime) slime.setSize(PartyGamesGameState.petActionTicks > 0 ? 2 : 1, true);
             boolean reacting = PartyGamesGameState.petActionTicks > 0;
@@ -478,7 +478,7 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.pose().popMatrix();
         }
         // A few of the friendlier pets give off little floating hearts when petted.
-        if (PartyGamesGameState.petActionTicks > 0
+        if (PartyGamesGameState.petActionTicks > 0 && !PartyGamesGameState.petSittingReaction
             && Set.of("wolf", "toy_duck", "mini_bee", "slime").contains(pet)) {
             long now = System.currentTimeMillis();
             for (int i = 0; i < 3; i++) {
@@ -490,25 +490,20 @@ public final class PartyGamesGameScreen extends Screen {
         }
         String accessory = CosmeticProfile.equippedAccessory();
         if (accessory.equals("accessory_crown") || pet.equals("crown")) {
-            // Replace the flat crown graphic with a tiny, randomly selected vanilla mob model.
-            String[] headModels = {"wolf", "chicken", "bee", "slime", "villager", "enderman"};
-            String modelId = headModels[Math.floorMod((int)(System.currentTimeMillis() / 12000L) + pet.hashCode(), headModels.length)];
-            LivingEntity headModel = switch (modelId) {
-                case "wolf" -> new Wolf(petEntityType("wolf"), level);
-                case "chicken" -> new Chicken(petEntityType("chicken"), level);
-                case "bee" -> new Bee(petEntityType("bee"), level);
-                case "slime" -> new Slime(petEntityType("slime"), level);
-                case "villager" -> new Villager(petEntityType("villager"), level);
-                default -> new EnderMan(petEntityType("enderman"), level);
-            };
-            headModel.setId(-3000 - Math.floorMod(modelId.hashCode(), 1000));
-            if (headModel instanceof Slime slime) slime.setSize(1, true);
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, left + 35, top + 17,
-                left + 73, top + 55, 18, 0.0F, mouseX, mouseY, headModel);
+            // Stable block-built crown: it remains the same unlockable cosmetic and never cycles models.
+            graphics.fill(left + 34, top + 30, left + 74, top + 36, 0xFFB8860B);
+            graphics.fill(left + 36, top + 24, left + 72, top + 32, 0xFFFFD84D);
+            graphics.fill(left + 37, top + 18, left + 43, top + 28, 0xFFFFEBA1);
+            graphics.fill(left + 51, top + 14, left + 57, top + 28, 0xFFFFEBA1);
+            graphics.fill(left + 65, top + 18, left + 71, top + 28, 0xFFFFEBA1);
+            graphics.fill(left + 39, top + 27, left + 69, top + 30, 0xFFFFF4C2);
         } else if (accessory.equals("accessory_hat")) {
-            graphics.fill(left + 38, top + 30, left + 72, top + 35, 0xFFB92F35);
-            graphics.fill(left + 45, top + 20, left + 66, top + 32, 0xFFE34B4B);
-            graphics.fill(left + 45, top + 18, left + 66, top + 21, 0xFFFFD84D);
+            // Chunky top-hat silhouette with visible brim, crown and shaded side.
+            graphics.fill(left + 34, top + 32, left + 76, top + 38, 0xFF151B2B);
+            graphics.fill(left + 42, top + 18, left + 68, top + 34, 0xFF252E45);
+            graphics.fill(left + 42, top + 18, left + 64, top + 21, 0xFF56627B);
+            graphics.fill(left + 64, top + 21, left + 68, top + 34, 0xFF111827);
+            graphics.fill(left + 42, top + 29, left + 68, top + 33, 0xFFB92F35);
         } else if (accessory.equals("accessory_scarf")) {
             graphics.fill(left + 39, top + 66, left + 73, top + 74, 0xFF2D8DDB);
             graphics.fill(left + 62, top + 70, left + 70, top + 87, 0xFF2D8DDB);
@@ -680,7 +675,7 @@ public final class PartyGamesGameScreen extends Screen {
             PartyGamesGameState.interactWithPet();
             return true;
         }
-        if (event.button() == 0 && mouseX >= 21 && mouseX <= 111 && mouseY >= panelY + 90 && mouseY <= panelY + 106) {
+        if (event.button() == 0 && mouseX >= 21 && mouseX <= 111 && mouseY >= panelY + 100 && mouseY <= panelY + 116) {
             PartyGamesAudio.setVolume((float) Math.max(0.0, Math.min(1.0, (mouseX - 24.0) / 88.0)));
             return true;
         }
@@ -705,10 +700,14 @@ public final class PartyGamesGameScreen extends Screen {
                 }
             } else {
                 int grid = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
-                int cellW = grid == 4 ? ARCADE_CELL_WIDTH : PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 ? IMAGE_CELL_WIDTH : STANDARD_CELL_WIDTH;
-                int cellH = grid == 4 ? ARCADE_CELL_HEIGHT : PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 ? IMAGE_CELL_HEIGHT : STANDARD_CELL_HEIGHT;
+                int cellW = grid == 4 ? ARCADE_CELL_WIDTH : PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5
+                    ? Math.max(20,Math.min(IMAGE_CELL_WIDTH,(this.width-150)/5)) : STANDARD_CELL_WIDTH;
+                int cellH = grid == 4 ? ARCADE_CELL_HEIGHT : PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5
+                    ? Math.max(14,Math.min(IMAGE_CELL_HEIGHT,(this.height-100)/5)) : STANDARD_CELL_HEIGHT;
                 int startX = centre - (grid * cellW) / 2;
-                int startY = Math.max(105, (this.height - 120 - grid * cellH) / 2);
+                int startY = PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5
+                    ? Math.max(88,(this.height-105-grid*cellH)/2)
+                    : Math.max(105, (this.height - 120 - grid * cellH) / 2);
                 int col = (int) ((mouseX - startX) / cellW);
                 int row = (int) ((mouseY - startY) / cellH);
                 if (col >= 0 && col < grid && row >= 0 && row < grid &&
