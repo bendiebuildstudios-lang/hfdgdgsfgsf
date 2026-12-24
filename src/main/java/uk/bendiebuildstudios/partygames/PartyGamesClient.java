@@ -113,6 +113,14 @@ public final class PartyGamesClient implements ClientModInitializer {
                 return 1;
             }));
             dispatcher.register(ClientCommands.literal("amap")
+                .then(ClientCommands.literal("schematic")
+                    .then(ClientCommands.literal("pos1").executes(ctx -> PartySchematicManager.corner(1, ctx.getSource())))
+                    .then(ClientCommands.literal("pos2").executes(ctx -> PartySchematicManager.corner(2, ctx.getSource())))
+                    .then(ClientCommands.literal("capture").then(ClientCommands.argument("name", StringArgumentType.word())
+                        .executes(ctx -> PartySchematicManager.capture(StringArgumentType.getString(ctx, "name"), ctx.getSource()))))
+                    .then(ClientCommands.literal("show").then(ClientCommands.argument("name", StringArgumentType.word())
+                        .executes(ctx -> PartySchematicManager.show(StringArgumentType.getString(ctx, "name"), ctx.getSource()))))
+                    .then(ClientCommands.literal("hide").executes(ctx -> PartySchematicManager.hide(ctx.getSource()))))
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.create(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("edit").then(ClientCommands.argument("name", StringArgumentType.word())
