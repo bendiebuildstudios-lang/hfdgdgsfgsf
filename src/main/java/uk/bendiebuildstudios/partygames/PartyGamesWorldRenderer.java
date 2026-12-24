@@ -59,76 +59,26 @@ public final class PartyGamesWorldRenderer {
 
 
     /**
-     * Re-renders each recorded floor block with its real baked block model and texture.
-     * The vertex tint turns the texture bright green while retaining its detail and
-     * transparency, producing a filled hologram rather than a wireframe/particle effect.
+     * Builds each recorded floor block through Minecraft's 26.2 block-model resolver.
+     * The old BlockRenderDispatcher API was removed in 26.2; model render states are
+     * now submitted directly to the feature collector.
      */
     private static void drawBlockHolograms(LevelRenderContext context, PoseStack poseStack,
                                            Minecraft client, List<PartyMapEditor.Point> area) {
-        Identifier blockAtlas = Identifier.fromNamespaceAndPath("minecraft", "textures/atlas/blocks.png");
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(blockAtlas),
-            (pose, out) -> {
-                PoseStack modelPose = new PoseStack();
-                modelPose.mulPose(pose.pose());
-                VertexConsumer green = new GreenHologramConsumer(out);
-                for (PartyMapEditor.Point point : area) {
-                    BlockPos pos = new BlockPos(point.x(), point.y(), point.z());
-                    var state = client.level.getBlockState(pos);
-                    if (state.isAir() || state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) continue;
-                    client.getBlockRenderer().renderBreakingTexture(state, pos, client.level, modelPose, green);
-                }
-            });
-    }
+        for (PartyMapEditor.Point point : area) {
+            BlockPos pos = new BlockPos(point.x(), point.y(), point.z());
+            var state = client.level.getBlockState(pos);
+            if (state.isAir() || state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) continue;
 
-    /** Multiplies the original block texture by a bright green tint and hologram alpha. */
-    private static final class GreenHologramConsumer implements VertexConsumer {
-        private final VertexConsumer delegate;
+            var model = new net.minecraft.client.renderer.block.BlockModelRenderState();
+            client.getBlockModelResolver().update(model, state,
+                new net.minecraft.client.renderer.block.model.BlockDisplayContext());
 
-        private GreenHologramConsumer(VertexConsumer delegate) {
-            this.delegate = delegate;
-        }
-
-        @Override public VertexConsumer addVertex(float x, float y, float z) {
-            delegate.addVertex(x, y, z);
-            return this;
-        }
-
-        @Override public VertexConsumer setColor(int red, int green, int blue, int alpha) {
-            delegate.setColor(red * 35 / 255, green, blue * 35 / 255, alpha * 150 / 255);
-            return this;
-        }
-
-        @Override public VertexConsumer setColor(int color) {
-            int alpha = color >>> 24 & 255;
-            int red = color >>> 16 & 255;
-            int green = color >>> 8 & 255;
-            int blue = color & 255;
-            return setColor(red, green, blue, alpha);
-        }
-
-        @Override public VertexConsumer setUv(float u, float v) {
-            delegate.setUv(u, v);
-            return this;
-        }
-
-        @Override public VertexConsumer setUv1(int u, int v) {
-            delegate.setUv1(u, v);
-            return this;
-        }
-
-        @Override public VertexConsumer setUv2(int u, int v) {
-            delegate.setUv2(u, v);
-            return this;
-        }
-
-        @Override public VertexConsumer setNormal(float x, float y, float z) {
-            delegate.setNormal(x, y, z);
-            return this;
-        }
-
-        @Override public VertexConsumer setLineWidth(float width) {
-            delegate.setLineWidth(width);
-            return this;
+            poseStack.pushPose();
+            poseStack.translate(point.x(), point.y(), point.z());
+            model.submitMultiLayer(poseStack, context.submitNodeCollector(),
+                FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+            poseStack.popPose();
         }
     }
 
