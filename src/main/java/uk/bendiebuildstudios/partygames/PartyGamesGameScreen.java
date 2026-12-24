@@ -27,6 +27,8 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.network.chat.Component;
 
 public final class PartyGamesGameScreen extends Screen {
@@ -490,20 +492,11 @@ public final class PartyGamesGameScreen extends Screen {
         }
         String accessory = CosmeticProfile.equippedAccessory();
         if (accessory.equals("accessory_crown") || pet.equals("crown")) {
-            // Stable block-built crown: it remains the same unlockable cosmetic and never cycles models.
-            graphics.fill(left + 34, top + 30, left + 74, top + 36, 0xFFB8860B);
-            graphics.fill(left + 36, top + 24, left + 72, top + 32, 0xFFFFD84D);
-            graphics.fill(left + 37, top + 18, left + 43, top + 28, 0xFFFFEBA1);
-            graphics.fill(left + 51, top + 14, left + 57, top + 28, 0xFFFFEBA1);
-            graphics.fill(left + 65, top + 18, left + 71, top + 28, 0xFFFFEBA1);
-            graphics.fill(left + 39, top + 27, left + 69, top + 30, 0xFFFFF4C2);
+            // Render the unlockable crown using Minecraft's 3D golden-helmet item model.
+            graphics.renderItem(new ItemStack(Items.GOLDEN_HELMET), left + 44, top + 18);
         } else if (accessory.equals("accessory_hat")) {
-            // Chunky top-hat silhouette with visible brim, crown and shaded side.
-            graphics.fill(left + 34, top + 32, left + 76, top + 38, 0xFF151B2B);
-            graphics.fill(left + 42, top + 18, left + 68, top + 34, 0xFF252E45);
-            graphics.fill(left + 42, top + 18, left + 64, top + 21, 0xFF56627B);
-            graphics.fill(left + 64, top + 21, left + 68, top + 34, 0xFF111827);
-            graphics.fill(left + 42, top + 29, left + 68, top + 33, 0xFFB92F35);
+            // Use a real 3D block item rather than the old flat 2D hat drawing.
+            graphics.renderItem(new ItemStack(Items.BLACK_CONCRETE), left + 44, top + 18);
         } else if (accessory.equals("accessory_scarf")) {
             graphics.fill(left + 39, top + 66, left + 73, top + 74, 0xFF2D8DDB);
             graphics.fill(left + 62, top + 70, left + 70, top + 87, 0xFF2D8DDB);
