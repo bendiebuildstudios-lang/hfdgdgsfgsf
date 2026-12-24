@@ -65,6 +65,7 @@ public final class PartyGamesAudio {
         };
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, group + clip);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
+        if (currentAnnouncement != null) Minecraft.getInstance().getSoundManager().stop(currentAnnouncement);
         currentCaption = PartyGamesCallouts.announcement(PartyGamesGameState.imageTheme, clip);
         float announcementPitch = PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90 ? 1.06F : 1.0F;
         currentAnnouncement = SimpleSoundInstance.forUI(sound, volume, announcementPitch);
