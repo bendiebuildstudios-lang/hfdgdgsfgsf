@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 public final class PartyGamesRelayClient {
     private static final String BASE_URL = "https://minecraft-party-games-relay.justthisproductions.workers.dev";
@@ -116,6 +117,14 @@ public final class PartyGamesRelayClient {
                             if (PartyGamesGameState.roundStage < 2 && !PartyGamesGameState.roundClaimed)
                                 PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
                         }
+                    });
+                } else if (event.equals("gg_message")) {
+                    String senderId = message.has("from") ? message.get("from").getAsString() : "";
+                    Minecraft.getInstance().execute(() -> {
+                        Minecraft client = Minecraft.getInstance();
+                        if (client.player != null)
+                            client.player.sendSystemMessage(Component.literal("§aGG! §f"
+                                + playerName(senderId) + " congratulated the Bingo winners."));
                     });
                 } else if (event.equals("tutorial_skip_vote")) {
                     String voterId = message.has("from") ? message.get("from").getAsString() : "";
@@ -326,6 +335,16 @@ public final class PartyGamesRelayClient {
         data.add("marks", markTickets);
         message.add("data", data);
         ws.sendText(message.toString(), true);
+    }
+
+    public static boolean sendGgMessage() {
+        WebSocket ws = socket;
+        if (ws == null || ws.isOutputClosed()) return false;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "gg_message");
+        ws.sendText(message.toString(), true);
+        return true;
     }
 
     public static void leave() {

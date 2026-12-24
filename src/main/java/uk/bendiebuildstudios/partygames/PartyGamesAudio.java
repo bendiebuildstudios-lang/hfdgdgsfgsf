@@ -188,18 +188,41 @@ public final class PartyGamesAudio {
         }
     }
 
-    /** Only numbered image-call recordings that actually exist in the resource pack are previewable. */
+    /** Resolve the numbered recording that belongs to this exact image ID. */
+    private static String imageNumberSoundPath(PartyGamesImageTheme.Theme theme, int number) {
+        if (theme == null || number < 1 || number > theme.imageCount()) return null;
+        return switch (theme) {
+            case FOOD -> number <= 40 ? "bingo/image/bbq/" + number : null;
+            case FORTNITE -> number <= 38 && number != 5 ? "bingo/image/fortnite/" + number : null;
+            case DISNEY -> number != 12 && number != 36 && number != 38
+                ? "bingo/image/disney/" + number : null;
+            case MARVEL -> {
+                int track = switch (theme.imageId(number)) {
+                    case "am" -> 8; case "bp" -> 16; case "bw" -> 6; case "ca" -> 2;
+                    case "cm" -> 9; case "dd" -> 34; case "do" -> 22; case "dp", "dpg" -> 40;
+                    case "ds" -> 10; case "e" -> 26; case "gal" -> 30; case "gam" -> 29;
+                    case "gamo" -> 14; case "gg" -> 21; case "gr" -> 28; case "gro" -> 12;
+                    case "haw" -> 7; case "joh" -> 38; case "lok" -> 24; case "mag" -> 20;
+                    case "moo" -> 17; case "mr" -> 37; case "qui" -> 11; case "red" -> 23;
+                    case "roc" -> 13; case "san" -> 25; case "she" -> 33; case "sil" -> 32;
+                    case "sta" -> 15; case "tha" -> 19; case "tho" -> 5; case "vis" -> 36;
+                    case "wand" -> 18; case "wolv" -> 35; case "x" -> 39;
+                    case "to" -> java.util.concurrent.ThreadLocalRandom.current().nextBoolean() ? 3 : 31;
+                    default -> -1;
+                };
+                yield track < 0 ? null : "bingo/image/marvel/" + track;
+            }
+        };
+    }
+
     public static boolean hasImagePreviewSound(PartyGamesImageTheme.Theme theme, int number) {
-        if (theme == null || number < 1 || number > theme.imageCount()) return false;
-        // The current pack contains numbered image recordings for Disney only.
-        // Disney image IDs 12, 36 and 38 do not have matching OGG files.
-        return theme == PartyGamesImageTheme.Theme.DISNEY && number != 12 && number != 36 && number != 38;
+        return imageNumberSoundPath(theme, number) != null;
     }
 
     public static void playImagePreview(PartyGamesImageTheme.Theme theme, int number) {
-        if (!hasImagePreviewSound(theme, number)) return;
+        String path = imageNumberSoundPath(theme, number);
+        if (path == null) return;
         stopNumberCall();
-        String path = "bingo/image/disney/" + number;
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, path);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         currentCaption = theme.imageName(number);
@@ -213,15 +236,7 @@ public final class PartyGamesAudio {
         String path = switch (mode) {
             case BRITISH_90 -> number <= 90 ? "bingo/british/" + number : null;
             case AMERICAN_75 -> number <= 75 ? "bingo/american/" + number : null;
-            case IMAGE_5X5 -> {
-                String themeId = PartyGamesGameState.imageTheme.id();
-                // Numbered voice clips are packaged for every image theme.
-                // Food recordings are stored under the legacy "bbq" resource ID.
-                String audioTheme = themeId.equals("food") ? "bbq" : themeId;
-                yield (audioTheme.equals("bbq") || audioTheme.equals("disney")
-                    || audioTheme.equals("marvel") || (audioTheme.equals("fortnite") && number != 5))
-                    ? "bingo/image/" + audioTheme + "/" + number : null;
-            }
+            case IMAGE_5X5 -> imageNumberSoundPath(PartyGamesGameState.imageTheme, number),
             case ARCADE_4X4 -> number <= 80 ? "bingo/arcade/" + number : null;
         };
         if (path == null) return;

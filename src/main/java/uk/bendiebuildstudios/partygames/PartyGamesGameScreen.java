@@ -232,8 +232,8 @@ public final class PartyGamesGameScreen extends Screen {
                 
             }
         } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
-            int cellW = Math.max(20,Math.min(IMAGE_CELL_WIDTH,(this.width-150)/5));
-            int cellH = Math.max(14,Math.min(IMAGE_CELL_HEIGHT,(this.height-100)/5));
+            int cellW = Math.max(16, Math.round(Math.max(20, Math.min(IMAGE_CELL_WIDTH, (this.width - 150) / 5)) * 0.8F));
+            int cellH = Math.max(12, Math.round(Math.max(14, Math.min(IMAGE_CELL_HEIGHT, (this.height - 100) / 5)) * 0.8F));
             int startX = centre-(5*cellW)/2;
             int startY = Math.max(88, (this.height - 105 - 5 * cellH) / 2);
             graphics.fill(startX, startY, startX + 5 * cellW, startY + 5 * cellH, CosmeticProfile.cardColour());
@@ -365,6 +365,9 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.fill(centre - 230, panelTop, centre + 230, panelTop + 3, 0xFFFFD447);
             graphics.centeredText(this.font, Component.literal("BINGO CHAMPIONS"), centre,
                 panelTop + 13, 0xFFFFE45C);
+            graphics.fill(centre - 48, panelTop + 28, centre + 48, panelTop + 48, 0xFF334A6B);
+            graphics.centeredText(this.font, Component.literal("SEND GG!"), centre,
+                panelTop + 34, 0xFFFFFFFF);
 
             String[] labels = PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90
                 ? new String[]{"1 • ONE LINE", "2 • TWO LINES", "3 • FULL HOUSE"}
@@ -385,17 +388,17 @@ public final class PartyGamesGameScreen extends Screen {
                 graphics.centeredText(this.font, Component.literal(labels[stage]), podiumX,
                     podiumTop - 25, 0xFFFFE9A6);
                 List<String> winners = PartyGamesGameState.winnersForStage(stage);
-                String names = winners.stream().map(PartyGamesRelayClient::playerName)
+                drawWinnerHeads(graphics, podiumX, podiumTop + 3, winners);
+                String names = winners.stream().map(PartyGamesGameScreen::displayPlayerName)
                     .reduce((a, b) -> a + ", " + b).orElse("No winner");
                 int maxNameWidth = 104;
                 while (this.font.width(names) > maxNameWidth && names.length() > 4)
                     names = names.substring(0, names.length() - 4) + "...";
                 graphics.centeredText(this.font, Component.literal(names), podiumX,
-                    podiumTop + 15, 0xFFFFFFFF);
+                    podiumTop + 18, 0xFFFFFFFF);
                 graphics.centeredText(this.font, Component.literal(Integer.toString(podiumNumbers[i])),
                     podiumX, podiumTop + 34, podiumColours[i]);
             }
-            drawPartyHeads(graphics, this.width, this.height / 2 + 94);
         }
     }
 
@@ -415,6 +418,50 @@ public final class PartyGamesGameScreen extends Screen {
                 client.getUser().getName(), PartyGamesRelayClient.isHost(), uuid));
         }
         return List.copyOf(merged.values());
+    }
+
+    private static String displayPlayerName(String id) {
+        return displayPlayers().stream().filter(player -> player.id().equals(id))
+            .map(PartyGamesRelayClient.Player::name).findFirst().orElse(PartyGamesRelayClient.playerName(id));
+    }
+
+    private static void drawWinnerHeads(GuiGraphicsExtractor graphics, int centreX, int y, List<String> winnerIds) {
+        if (winnerIds.isEmpty()) return;
+        Map<String, PartyGamesRelayClient.Player> byId = new java.util.LinkedHashMap<>();
+        for (PartyGamesRelayClient.Player player : displayPlayers()) byId.put(player.id(), player);
+        List<PartyGamesRelayClient.Player> winners = winnerIds.stream().map(byId::get)
+            .filter(java.util.Objects::nonNull).toList();
+        if (winners.isEmpty()) return;
+        int gap = 2;
+        int headSize = Math.max(5, Math.min(11, (104 - gap * (winners.size() - 1)) / winners.size()));
+        int total = winners.size() * headSize + (winners.size() - 1) * gap;
+        int x = centreX - total / 2;
+        for (PartyGamesRelayClient.Player winner : winners) {
+            try {
+                UUID uuid = UUID.fromString(winner.uuid());
+                PlayerSkin skin = PARTY_SKINS.get(winner.uuid());
+                if (skin == null && PENDING_SKINS.add(winner.uuid())) {
+                    Minecraft.getInstance().getSkinManager().get(new GameProfile(uuid, winner.name()))
+                        .whenComplete((result, error) -> {
+                            if (result != null) result.ifPresent(value -> PARTY_SKINS.put(winner.uuid(), value));
+                            PENDING_SKINS.remove(winner.uuid());
+                        });
+                }
+                var local = Minecraft.getInstance().player;
+                if (local != null && local.getUUID().equals(uuid))
+                    PlayerFaceExtractor.extractRenderState(graphics, local.getSkin(), x, y, headSize);
+                else if (skin != null)
+                    PlayerFaceExtractor.extractRenderState(graphics, skin, x, y, headSize);
+                else
+                    PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(uuid), x, y, headSize);
+            } catch (RuntimeException ignored) {
+                graphics.fill(x, y, x + headSize, y + headSize, 0xFF405A7A);
+                graphics.centeredText(Minecraft.getInstance().font,
+                    Component.literal(winner.name().isEmpty() ? "?" : winner.name().substring(0, 1).toUpperCase()),
+                    x + headSize / 2, y + Math.max(0, headSize / 4), 0xFFFFFFFF);
+            }
+            x += headSize + gap;
+        }
     }
 
     public static void drawPartyHeads(GuiGraphicsExtractor graphics, int width) {
@@ -730,6 +777,19 @@ public final class PartyGamesGameScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
+        if (event.button() == 0 && PartyGamesGameState.won) {
+            int centre = this.width / 2;
+            int panelTop = this.height / 2 - 116;
+            if (mouseX >= centre - 48 && mouseX <= centre + 48
+                && mouseY >= panelTop + 28 && mouseY <= panelTop + 48) {
+                boolean sent = PartyGamesRelayClient.sendGgMessage();
+                if (Minecraft.getInstance().player != null)
+                    Minecraft.getInstance().player.sendSystemMessage(Component.literal(sent
+                        ? "§aGG! Message sent to your party."
+                        : "§aGG! You congratulated the winners."));
+                return true;
+            }
+        }
         if (PartyBingoPopout.handleMainClick(event)) return true;
         int panelY = Math.max(24, this.height / 2 - 122);
         if (event.button() == 0 && !CosmeticProfile.equipped().isEmpty() && mouseX >= 12 && mouseX <= 112
@@ -763,9 +823,9 @@ public final class PartyGamesGameScreen extends Screen {
             } else {
                 int grid = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
                 int cellW = grid == 4 ? ARCADE_CELL_WIDTH : PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5
-                    ? Math.max(20,Math.min(IMAGE_CELL_WIDTH,(this.width-150)/5)) : STANDARD_CELL_WIDTH;
+                    ? Math.max(16, Math.round(Math.max(20, Math.min(IMAGE_CELL_WIDTH, (this.width - 150) / 5)) * 0.8F)) : STANDARD_CELL_WIDTH;
                 int cellH = grid == 4 ? ARCADE_CELL_HEIGHT : PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5
-                    ? Math.max(14,Math.min(IMAGE_CELL_HEIGHT,(this.height-100)/5)) : STANDARD_CELL_HEIGHT;
+                    ? Math.max(12, Math.round(Math.max(14, Math.min(IMAGE_CELL_HEIGHT, (this.height - 100) / 5)) * 0.8F)) : STANDARD_CELL_HEIGHT;
                 int startX = centre - (grid * cellW) / 2;
                 int startY = PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5
                     ? Math.max(88,(this.height-105-grid*cellH)/2)

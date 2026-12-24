@@ -124,7 +124,8 @@ public final class PartyGamesImageTheme {
             "vis",
             "wand",
             "wolv",
-            "x"
+            "x",
+            "to"
         )),
         DISNEY("disney", "Disney", List.of(
             "alien",
@@ -184,13 +185,16 @@ public final class PartyGamesImageTheme {
         public String id() { return id; }
         public String displayName() { return displayName; }
         public int imageCount() { return images.size(); }
+        public String imageId(int number) {
+            return number < 1 || number > images.size() ? "" : images.get(number - 1);
+        }
         public String imageName(int number) {
             if(number<1||number>images.size())return "Unknown picture";
             String id=images.get(number-1);
             return switch(id){
                 case "dp" -> "Deadpool"; case "dpg" -> "Deadpool (Green)"; case "ds" -> "Doctor Strange";
                 case "gamo" -> "Gamora"; case "moo" -> "Moon Knight"; case "tho" -> "Thor"; case "wand" -> "Wanda";
-                case "wolv" -> "Wolverine"; case "x" -> "Weapon XI"; case "tinkerbelle" -> "Tinker Bell";
+                case "wolv" -> "Wolverine"; case "x" -> "Weapon XI"; case "to" -> "Tony Stark / Iron Man"; case "tinkerbelle" -> "Tinker Bell";
                 case "mickey_mosue" -> "Mickey Mouse"; case "migueel" -> "Miguel"; case "peter_pan" -> "Peter Pan";
                 case "chefrat" -> "Remy"; case "clownfish" -> "Nemo"; case "racecar" -> "Lightning McQueen";
                 case "balloongrandpa" -> "Carl Fredricksen"; case "pizzaa" -> "Pizza"; case "oramge" -> "Orange";

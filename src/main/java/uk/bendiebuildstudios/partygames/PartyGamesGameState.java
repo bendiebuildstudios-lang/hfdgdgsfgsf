@@ -3,6 +3,7 @@ package uk.bendiebuildstudios.partygames;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -360,6 +361,9 @@ public final class PartyGamesGameState {
         claimPromptPending = false;
         transitionTicks = 0;
         CosmeticProfile.awardWinBingold();
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null) client.player.sendSystemMessage(Component.literal(
+            "§6+35 BINGOLD §7• New balance: " + CosmeticProfile.bingold()));
         PartyGamesRelayClient.publishState();
     }
 
@@ -501,12 +505,14 @@ public final class PartyGamesGameState {
 
     private static void recordLocalWinner() {
         String id = PartyGamesRelayClient.playerId();
-        if (id != null && !id.isBlank()) {
-            acceptedRemoteClaims.add(id);
-            stageWinners.computeIfAbsent(roundStage, ignored -> new ArrayList<>()).add(id);
+        if (id == null || id.isBlank()) {
+            Minecraft client = Minecraft.getInstance();
+            id = client.getUser() == null ? "local" : "local:" + client.getUser().getProfileId();
         }
+        acceptedRemoteClaims.add(id);
+        stageWinners.computeIfAbsent(roundStage, ignored -> new ArrayList<>()).add(id);
         stageWinnerCards.computeIfAbsent(roundStage, ignored -> new ArrayList<>())
-            .add(copyLocalWinnerCard(id == null ? "" : id));
+            .add(copyLocalWinnerCard(id));
     }
 
     public static List<String> winnersForStage(int stage) {
