@@ -40,7 +40,8 @@ public final class PartyMinigameScreen extends Screen {
             switch (game) {
                 case AMONG_US -> {
                     if (isRole("IMPOSTOR")) {
-                        add("SABOTAGE LIGHTS", cx - 90, y, () -> action("sabotage", null));
+                        addWide("KILL NEAREST (Q)", cx - 90, y, 180, () -> action("kill", nearestPracticeBot()));
+                        add("SABOTAGE LIGHTS", cx - 90, y + 22, () -> action("sabotage", null));
                         if(PartyMinigameState.soloTest()){
                             add("BLIND PRACTICE BOT",cx-90,y+24,()->action("blind","practice-bot-1"));
                             add("KILL PRACTICE BOT",cx-90,y+48,()->action("kill","practice-bot-1"));
@@ -143,6 +144,14 @@ public final class PartyMinigameScreen extends Screen {
         PartyMinigameState.requestChoice(choice);
         Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
     }
+    private String nearestPracticeBot() {
+        var client = Minecraft.getInstance();
+        if (client.player == null) return "practice-bot-1";
+        return PartyMinigameState.players().stream().filter(p -> p.id.startsWith("practice-bot-") && p.alive && "CREWMATE".equals(p.role))
+            .min(java.util.Comparator.comparingDouble(p -> client.player.distanceToSqr(p.botX, p.botY, p.botZ)))
+            .map(p -> p.id).orElse("practice-bot-1");
+    }
+
     private boolean isRole(String role) {
         PartyMinigameState.PlayerState p = PartyMinigameState.player(PartyMinigameState.localPlayerId());
         return p != null && role.equals(p.role);
