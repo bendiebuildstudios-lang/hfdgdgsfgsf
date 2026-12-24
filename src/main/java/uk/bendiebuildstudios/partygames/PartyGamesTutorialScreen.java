@@ -221,10 +221,12 @@ public final class PartyGamesTutorialScreen extends Screen {
         int grid = mode == PartyGamesGameState.Mode.BRITISH_90 ? 9 :
             mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
         if (grid == 9) {
-            int cell = Math.max(10, Math.min(28, (height - 160) / 9));
+            // Scale the three-ticket demo to the available height so its first
+            // ticket never collides with the instruction line on shorter screens.
+            int cell = Math.max(10, Math.min(28, (height - 230) / 9));
             int gridWidth = grid * cell;
             int startX = centre - gridWidth / 2;
-            int startY = Math.max(88, height - (9 * cell + 50) - 40);
+            int startY = Math.max(104, height - (9 * cell + 50) - 40);
             int[] columnStart = {1, 10, 20, 30, 40, 50, 60, 70, 80};
             int[] columnSize = {9, 10, 10, 10, 10, 10, 10, 10, 11};
             boolean[][] occupied = {
