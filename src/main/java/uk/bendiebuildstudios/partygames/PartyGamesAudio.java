@@ -188,6 +188,25 @@ public final class PartyGamesAudio {
         }
     }
 
+    /** Only numbered image-call recordings that actually exist in the resource pack are previewable. */
+    public static boolean hasImagePreviewSound(PartyGamesImageTheme.Theme theme, int number) {
+        if (theme == null || number < 1 || number > theme.imageCount()) return false;
+        // The current pack contains numbered image recordings for Disney only.
+        // Disney image IDs 12, 36 and 38 do not have matching OGG files.
+        return theme == PartyGamesImageTheme.Theme.DISNEY && number != 12 && number != 36 && number != 38;
+    }
+
+    public static void playImagePreview(PartyGamesImageTheme.Theme theme, int number) {
+        if (!hasImagePreviewSound(theme, number)) return;
+        stopNumberCall();
+        String path = "bingo/image/disney/" + number;
+        Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, path);
+        SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
+        currentCaption = theme.imageName(number);
+        currentNumberCall = SimpleSoundInstance.forUI(sound, volume);
+        Minecraft.getInstance().getSoundManager().play(currentNumberCall);
+    }
+
     public static void playNumber(PartyGamesGameState.Mode mode, int number) {
         if (number < 1) return;
 
