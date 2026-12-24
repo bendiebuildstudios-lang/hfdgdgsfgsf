@@ -53,6 +53,7 @@ jobs:
 
       - name: Upload playable mod JAR only
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: minecraft-party-games
           path: |
