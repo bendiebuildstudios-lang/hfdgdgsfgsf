@@ -86,7 +86,7 @@ public final class PartySchematicManager {
 
     @SuppressWarnings({"rawtypes","unchecked"})
     private static BlockState state(Entry e){
-        Block block=BuiltInRegistries.BLOCK.get(Identifier.parse(e.id()));
+        Block block=BuiltInRegistries.BLOCK.get(Identifier.parse(e.id())).orElseThrow().value();
         BlockState s=block.defaultBlockState();
         for(var pair:e.properties().entrySet())for(Property p:s.getProperties())if(p.getName().equals(pair.getKey())){
             var v=p.getValue(pair.getValue());if(v.isPresent())s=s.setValue(p,(Comparable)v.get());
