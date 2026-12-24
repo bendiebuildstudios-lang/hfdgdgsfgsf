@@ -62,6 +62,7 @@ public final class PartyGamesGameState {
     }
 
     public static void start(Mode selectedMode) {
+        BingoHallManager.announceBingoStart();
         gameId = UUID.randomUUID().toString();
         acceptedRemoteClaims.clear();
         stageWinners.clear();

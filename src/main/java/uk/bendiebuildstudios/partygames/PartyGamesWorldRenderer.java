@@ -48,10 +48,8 @@ public final class PartyGamesWorldRenderer {
         PoseStack poseStack = new PoseStack();
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
-        if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons())) {
-            drawBlockHolograms(context, poseStack, client, area);
-            drawBoundary(context, poseStack, area, client.level.getMaxY());
-        }
+        if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons()))
+            drawNearbyFloorHolograms(context, poseStack, client, area);
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
         if (amongUs || PartyMapEditor.beacons()) drawAmongUsMapProps(context, poseStack);
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
@@ -64,72 +62,36 @@ public final class PartyGamesWorldRenderer {
      * Submits the actual baked block model for each recorded floor position.
      * Minecraft 26.2 uses BlockModelResolver and BlockModelRenderState for this.
      */
-    private static void drawBlockHolograms(LevelRenderContext context, PoseStack poseStack,
-                                           Minecraft client, List<PartyMapEditor.Point> area) {
-        var displayContext = net.minecraft.client.renderer.block.model.BlockDisplayContext.create();
-        // Fabric does not expose NeoForge's Minecraft#getBlockModelResolver().
-        // Construct the resolver from the active model manager instead.
-        var blockModelResolver = new net.minecraft.client.renderer.block.BlockModelResolver(client.getModelManager());
-        for (PartyMapEditor.Point point : area) {
-            BlockPos pos = new BlockPos(point.x(), point.y(), point.z());
-            var state = client.level.getBlockState(pos);
-            if (state.isAir() || state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) continue;
-
-            var model = new net.minecraft.client.renderer.block.BlockModelRenderState();
-            blockModelResolver.update(model, state, displayContext);
-            poseStack.pushPose();
-            poseStack.translate(point.x(), point.y(), point.z());
-            model.submit(poseStack, context.submitNodeCollector(), FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
-            poseStack.popPose();
-        }
-    }
-
-    private static void drawBoundary(LevelRenderContext context, PoseStack poseStack,
-                                     List<PartyMapEditor.Point> area, int maxY) {
-        if (area.isEmpty()) return;
-        int floorY = area.stream().mapToInt(PartyMapEditor.Point::y).min().orElse(0) + 1;
-        double hologramY = floorY + 0.012;
-        // Extend the perimeter into a proper selection-volume wireframe,
-        // rather than drawing a nearly-flat floor lip.
-        double edgeY = Math.max(floorY + 2.0, maxY);
+    /** Render only nearby individual green floor tiles; warn red on an unclaimed tile underfoot. */
+    private static void drawNearbyFloorHolograms(LevelRenderContext context, PoseStack poseStack,
+                                                  Minecraft client, List<PartyMapEditor.Point> area) {
+        if (client.player == null) return;
+        int px = client.player.blockPosition().getX(), pz = client.player.blockPosition().getZ();
         Set<Long> occupied = new HashSet<>();
         for (PartyMapEditor.Point point : area) occupied.add(column(point.x(), point.z()));
-        Identifier hologramTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(hologramTexture), (pose, out) -> {
+        Identifier texture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(texture), (pose, out) -> {
             for (PartyMapEditor.Point point : area) {
-                int x=point.x(), z=point.z();
-                floorVertex(out,pose,x,hologramY,z); floorVertex(out,pose,x,hologramY,z+1.0);
-                floorVertex(out,pose,x+1.0,hologramY,z+1.0); floorVertex(out,pose,x+1.0,hologramY,z);
+                if (Math.abs(point.x() - px) > 50 || Math.abs(point.z() - pz) > 50) continue;
+                double x=point.x(), y=point.y()+0.025, z=point.z();
+                floorQuad(out,pose,x,y,z,x+1,y,z+1,35,255,75,115);
             }
-        });
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
-            for (PartyMapEditor.Point point : area) {
-                int x=point.x(), z=point.z();
-                gridLine(out,pose,x,hologramY+0.002,z,x+1.0,hologramY+0.002,z);
-                gridLine(out,pose,x+1.0,hologramY+0.002,z,x+1.0,hologramY+0.002,z+1.0);
-                gridLine(out,pose,x+1.0,hologramY+0.002,z+1.0,x,hologramY+0.002,z+1.0);
-                gridLine(out,pose,x,hologramY+0.002,z+1.0,x,hologramY+0.002,z);
-                if(!occupied.contains(column(x,z-1))) edge(out,pose,x,z,x+1.0,z,floorY,edgeY);
-                if(!occupied.contains(column(x+1,z))) edge(out,pose,x+1.0,z,x+1.0,z+1.0,floorY,edgeY);
-                if(!occupied.contains(column(x,z+1))) edge(out,pose,x+1.0,z+1.0,x,z+1.0,floorY,edgeY);
-                if(!occupied.contains(column(x-1,z))) edge(out,pose,x,z+1.0,x,z,floorY,edgeY);
+            if (!occupied.contains(column(px,pz))) {
+                double x=px,y=client.player.getY()-0.96,z=pz;
+                floorQuad(out,pose,x,y,z,x+1,y,z+1,255,45,45,165);
             }
         });
     }
-
-    private static void gridLine(VertexConsumer out, PoseStack.Pose pose,
-                                  double x1,double y1,double z1,double x2,double y2,double z2) {
-        out.addVertex(pose,(float)x1,(float)y1,(float)z1).setColor(20,255,55,210)
-            .setNormal(pose,0,1,0).setLineWidth(1.5f);
-        out.addVertex(pose,(float)x2,(float)y2,(float)z2).setColor(20,255,55,210)
-            .setNormal(pose,0,1,0).setLineWidth(1.5f);
-    }
-
-    private static void floorVertex(VertexConsumer out, PoseStack.Pose pose, double x, double y, double z) {
-        out.addVertex(pose, (float)x, (float)y, (float)z)
-            .setColor(20, 255, 55, 120).setUv(0.5f, 0.5f)
-            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT)
-            .setNormal(pose, 0.0f, 1.0f, 0.0f);
+    private static void floorQuad(VertexConsumer out, PoseStack.Pose pose, double x1,double y,double z1,
+                                  double x2,double y2,double z2,int r,int g,int b,int a) {
+        out.addVertex(pose,(float)x1,(float)y,(float)z1).setColor(r,g,b,a).setUv(0,0)
+            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,1,0);
+        out.addVertex(pose,(float)x1,(float)y,(float)z2).setColor(r,g,b,a).setUv(0,1)
+            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,1,0);
+        out.addVertex(pose,(float)x2,(float)y2,(float)z2).setColor(r,g,b,a).setUv(1,1)
+            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,1,0);
+        out.addVertex(pose,(float)x2,(float)y2,(float)z1).setColor(r,g,b,a).setUv(1,0)
+            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,1,0);
     }
 
     private static long column(int x, int z) {
@@ -342,14 +304,7 @@ public final class PartyGamesWorldRenderer {
                 (pose, out) -> box(out, pose, -0.16f, 0.0f, -0.16f, 0.16f, 0.32f, 0.16f));
             poseStack.popPose();
         }
-        Identifier roomWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/light_blue_wool.png");
-        for (PartyMapEditor.Point room : PartyMapEditor.activeRooms()) {
-            poseStack.pushPose();
-            poseStack.translate(room.x() + 0.5, room.y() + 0.05, room.z() + 0.5);
-            context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(roomWool),
-                (pose, out) -> box(out, pose, -0.22f, 0.0f, -0.22f, 0.22f, 0.44f, 0.22f));
-            poseStack.popPose();
-        }
+    }
     }
 
     private static void drawAmongUsPlayers(LevelRenderContext context, PoseStack poseStack,
@@ -384,21 +339,6 @@ public final class PartyGamesWorldRenderer {
                 Identifier visorTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/light_blue_stained_glass.png");
                 context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(visorTexture),
                     (pose, out) -> box(out, pose, -0.23f, 0.78f, 0.235f, 0.23f, 1.08f, 0.285f));
-                Identifier whiteWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
-                Identifier blackWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/black_wool.png");
-                Identifier redWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/red_wool.png");
-                context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(whiteWool),
-                    (pose, out) -> {
-                        box(out, pose, -0.19f, 1.16f, 0.245f, -0.07f, 1.27f, 0.30f);
-                        box(out, pose, 0.07f, 1.16f, 0.245f, 0.19f, 1.27f, 0.30f);
-                    });
-                context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(blackWool),
-                    (pose, out) -> {
-                        box(out, pose, -0.145f, 1.18f, 0.301f, -0.09f, 1.245f, 0.315f);
-                        box(out, pose, 0.09f, 1.18f, 0.301f, 0.145f, 1.245f, 0.315f);
-                    });
-                context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(redWool),
-                    (pose, out) -> box(out, pose, -0.105f, 0.99f, 0.247f, 0.105f, 1.045f, 0.305f));
                 poseStack.popPose();
             }
         }

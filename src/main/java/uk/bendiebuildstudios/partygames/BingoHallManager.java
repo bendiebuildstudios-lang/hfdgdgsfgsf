@@ -33,6 +33,13 @@ public final class BingoHallManager {
     public static Point activeWaypoint() { return waypoint; }
     public static boolean waypointTracking() { return waypointTracking; }
 
+    public static void announceBingoStart() {
+        Minecraft client=Minecraft.getInstance();
+        if(client.player==null)return;
+        String place=activeHall.isBlank()?"the selected Bingo venue":activeHall;
+        client.player.sendSystemMessage(Component.literal("§6BINGO IS STARTING AT "+place.toUpperCase(java.util.Locale.ROOT)+"!"));
+        client.player.sendSystemMessage(Component.literal("§eGoing to the hall is OPTIONAL. To join in person, use /warp shmoozies."));
+    }
     public static int create(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         String name = safeName(requested);
         if (name.isBlank()) { source.sendFeedback(Component.literal("§cChoose a Bingo hall name.")); return 0; }

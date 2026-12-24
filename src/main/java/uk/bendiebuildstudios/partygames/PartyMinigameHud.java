@@ -7,6 +7,12 @@ import net.minecraft.network.chat.Component;
 
 /** Direction guidance for the nearest unfinished Among Us task. */
 public final class PartyMinigameHud implements HudElement {
+    private static int suitColour(int index) {
+        int[] colours={0xFFE34B59,0xFF5599FF,0xFF55D878,0xFFFFD34E,0xFFB46BE8,0xFF35D8D0,
+            0xFFFF9A42,0xFFFF83B8,0xFF9BDF48,0xFFFF55E5,0xFF8ADCF0,0xFFBFC7D2,
+            0xFF777777,0xFF9A6846,0xFF292929,0xFFF2F2F2};
+        return colours[Math.floorMod(index,colours.length)];
+    }
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
@@ -51,7 +57,18 @@ public final class PartyMinigameHud implements HudElement {
             else stillHere=member.id.startsWith("practice-bot")||member.id.equals(localMemberId)||relay!=null;
             if(stillHere)visibleMembers.add(new PartyGamesRelayClient.Player(member.id,member.name,relay!=null&&relay.host(),uuid));
         }
-        if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
+        if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US) {
+            int right=graphics.guiWidth()-10,y=10;
+            for(PartyMinigameState.PlayerState member:PartyMinigameState.players()){
+                int colour=suitColour(member.woolColour);
+                String label=member.name+(member.id.equals(localMemberId)?" (YOU)":"");
+                int w=client.font.width(label);
+                graphics.fill(right-w-17,y-2,right,y+10,0xAA071019);
+                graphics.fill(right-w-17,y-2,right-w-13,y+10,colour);
+                graphics.drawString(client.font,Component.literal(label),right-w-10,y,member.alive?0xFFFFFFFF:0xFF9A9A9A);
+                y+=14;
+            }
+        } else if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
             PartyGamesGameScreen.drawPartyHeadsCentered(graphics,graphics.guiWidth(),8,visibleMembers);
         else PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
         if (PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO) {
