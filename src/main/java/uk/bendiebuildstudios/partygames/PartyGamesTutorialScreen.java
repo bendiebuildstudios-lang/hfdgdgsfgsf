@@ -60,6 +60,7 @@ public final class PartyGamesTutorialScreen extends Screen {
         step++;
         int stageDuration = mode == PartyGamesGameState.Mode.BRITISH_90
             ? (step == 3 ? 55 : step == 4 ? 45 : 72)
+            : mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme == PartyGamesImageTheme.Theme.FORTNITE && step == 1 ? 90
             : mode == PartyGamesGameState.Mode.ARCADE_4X4 && step <= 3 ? 145
             : (mode == PartyGamesGameState.Mode.AMERICAN_75 || mode == PartyGamesGameState.Mode.IMAGE_5X5)
                 && (step == 1 || step == 3) ? 200
@@ -189,7 +190,11 @@ public final class PartyGamesTutorialScreen extends Screen {
             if (step == 2) return row <= 1;
             return true;
         }
-        if (step == 1) return row == Math.min(grid-1,Math.max(0,(200-stepTicksRemaining)/40));
+        if (step == 1) {
+            int duration = mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme == PartyGamesImageTheme.Theme.FORTNITE ? 90 : 200;
+            int interval = Math.max(1, duration / grid);
+            return row == Math.min(grid-1,Math.max(0,(duration-stepTicksRemaining)/interval));
+        }
         if (step == 2) return stepTicksRemaining > 50 ? row==col : row==grid-1-col;
         if (step == 3) return col == Math.min(grid-1,Math.max(0,(200-stepTicksRemaining)/40));
         if (step == 4) return pattern[row][col];
@@ -211,7 +216,7 @@ public final class PartyGamesTutorialScreen extends Screen {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         graphics.centeredText(font, Component.literal("HOW TO PLAY"), centre, top + 18, 0xFFFFE45C);
         graphics.centeredText(font, Component.literal(titleForStep()), centre, top + 43, 0xFFFFFFFF);
-        graphics.centeredText(font, Component.literal(explanation()), centre, top + 63, 0xFFDAE4FF);
+        graphics.centeredText(font, Component.literal(explanation()), centre, top + 58, 0xFFDAE4FF);
 
         int grid = mode == PartyGamesGameState.Mode.BRITISH_90 ? 9 :
             mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
@@ -251,7 +256,8 @@ public final class PartyGamesTutorialScreen extends Screen {
                 }
             }
         } else {
-            int cell = Math.max(20, Math.min(grid == 4 ? 58 : 48, Math.min((height - 150) / grid, (width - 60) / grid)));
+            int desiredCell = grid == 4 ? 58 : mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme == PartyGamesImageTheme.Theme.DISNEY ? 58 : 48;
+            int cell = Math.max(20, Math.min(desiredCell, Math.min((height - 150) / grid, (width - 60) / grid)));
             int gridWidth = grid * cell;
             int startX = centre - gridWidth / 2;
             int startY = Math.max(96, (height - grid * cell) / 2 + 18);
