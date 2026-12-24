@@ -119,9 +119,10 @@ public final class PartyGamesSoundPreviewScreen extends Screen {
                 if (PartyGamesAudio.hasImagePreviewSound(theme, number)) {
                     selectedNumber = number;
                     PartyGamesAudio.playImagePreview(theme, number);
-                } else if (Minecraft.getInstance().player != null) {
-                    Minecraft.getInstance().gui.setOverlayMessage(
-                        Component.literal("§cNo numbered sound recording is installed for " + theme.imageName(number) + "."), false);
+                } else {
+                    // Still select the image so its linked subtitle/name is visible,
+                    // even when this theme has no recording installed for that number.
+                    selectedNumber = number;
                 }
                 return true;
             }
