@@ -198,6 +198,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("button").executes(context -> PartyMapEditor.setButton("", context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
+                .then(ClientCommands.literal("placebot").then(ClientCommands.argument("bot", StringArgumentType.word())
+                    .executes(context -> PartyMinigameState.beginBotPlacement(StringArgumentType.getString(context, "bot"), context.getSource()))))
                 .then(ClientCommands.literal("beacon").executes(context -> PartyMapEditor.toggleBeacons("", context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.toggleBeacons(StringArgumentType.getString(context, "name"), context.getSource()))))
