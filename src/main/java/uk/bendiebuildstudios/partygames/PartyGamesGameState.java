@@ -46,6 +46,11 @@ public final class PartyGamesGameState {
     private static String gameId = UUID.randomUUID().toString();
     private static final Set<String> acceptedRemoteClaims = new HashSet<>();
     private static final Map<Integer, List<String>> stageWinners = new LinkedHashMap<>();
+    public record WinnerCard(String playerId, int[][][] cards, boolean[][][] marks) {}
+    private static final Map<Integer, List<WinnerCard>> stageWinnerCards = new LinkedHashMap<>();
+    public static List<WinnerCard> winnerCardsForStage(int stage) {
+        return List.copyOf(stageWinnerCards.getOrDefault(stage, List.of()));
+    }
     public static boolean[][] winningPattern = new boolean[5][5];
 
     private PartyGamesGameState() {}
@@ -59,6 +64,7 @@ public final class PartyGamesGameState {
         gameId = UUID.randomUUID().toString();
         acceptedRemoteClaims.clear();
         stageWinners.clear();
+        stageWinnerCards.clear();
         mode = selectedMode;
         called.clear();
         won = false;
@@ -454,6 +460,29 @@ public final class PartyGamesGameState {
         } catch (RuntimeException ignored) { return false; }
     }
 
+    private static WinnerCard copyWinnerCard(String playerId, JsonArray cardTickets, JsonArray markTickets) {
+        int ticketCount = cardTickets.size();
+        int rowCount = ticketCount == 0 ? 0 : cardTickets.get(0).getAsJsonArray().size();
+        int colCount = rowCount == 0 ? 0 : cardTickets.get(0).getAsJsonArray().get(0).getAsJsonArray().size();
+        int[][][] cardCopy = new int[ticketCount][rowCount][colCount];
+        boolean[][][] markCopy = new boolean[ticketCount][rowCount][colCount];
+        for (int t = 0; t < ticketCount; t++) for (int r = 0; r < rowCount; r++) for (int c = 0; c < colCount; c++) {
+            cardCopy[t][r][c] = cardTickets.get(t).getAsJsonArray().get(r).getAsJsonArray().get(c).getAsInt();
+            markCopy[t][r][c] = markTickets.get(t).getAsJsonArray().get(r).getAsJsonArray().get(c).getAsBoolean();
+        }
+        return new WinnerCard(playerId, cardCopy, markCopy);
+    }
+
+    private static WinnerCard copyLocalWinnerCard(String playerId) {
+        int[][][] cardCopy = new int[ticketCount()][rows()][columns()];
+        boolean[][][] markCopy = new boolean[ticketCount()][rows()][columns()];
+        for (int t = 0; t < ticketCount(); t++) for (int r = 0; r < rows(); r++) for (int c = 0; c < columns(); c++) {
+            cardCopy[t][r][c] = cards[t][r][c];
+            markCopy[t][r][c] = markedCards[t][r][c];
+        }
+        return new WinnerCard(playerId, cardCopy, markCopy);
+    }
+
     public static void acceptRemoteBingoClaim(JsonObject data, String claimantId) {
         if (!active || won || claimantId == null || claimantId.isBlank() || data == null) return;
         int claimedStage = data.has("stage") ? data.get("stage").getAsInt() : -1;
@@ -462,6 +491,8 @@ public final class PartyGamesGameState {
             || acceptedRemoteClaims.contains(claimantId) || !validateRemoteCard(data, claimedStage)) return;
         acceptedRemoteClaims.add(claimantId);
         stageWinners.computeIfAbsent(roundStage, ignored -> new ArrayList<>()).add(claimantId);
+        stageWinnerCards.computeIfAbsent(roundStage, ignored -> new ArrayList<>())
+            .add(copyWinnerCard(claimantId, data.getAsJsonArray("cards"), data.getAsJsonArray("marks")));
         PartyGamesAudio.stopNumberCall();
         PartyGamesAudio.playBingo();
         if (!roundClaimed) beginClaimWindow();
@@ -474,6 +505,8 @@ public final class PartyGamesGameState {
             acceptedRemoteClaims.add(id);
             stageWinners.computeIfAbsent(roundStage, ignored -> new ArrayList<>()).add(id);
         }
+        stageWinnerCards.computeIfAbsent(roundStage, ignored -> new ArrayList<>())
+            .add(copyLocalWinnerCard(id == null ? "" : id));
     }
 
     public static List<String> winnersForStage(int stage) {
@@ -520,6 +553,30 @@ public final class PartyGamesGameState {
             winners.add(item);
         }
         snapshot.add("stageWinners", winners);
+        JsonArray winnerCardsJson = new JsonArray();
+        for (Map.Entry<Integer, List<WinnerCard>> entry : stageWinnerCards.entrySet()) {
+            for (WinnerCard winner : entry.getValue()) {
+                JsonObject item = new JsonObject();
+                item.addProperty("stage", entry.getKey());
+                item.addProperty("playerId", winner.playerId());
+                JsonArray cardTickets = new JsonArray(), markTickets = new JsonArray();
+                for (int t = 0; t < winner.cards().length; t++) {
+                    JsonArray cardRows = new JsonArray(), markRows = new JsonArray();
+                    for (int r = 0; r < winner.cards()[t].length; r++) {
+                        JsonArray cardRow = new JsonArray(), markRow = new JsonArray();
+                        for (int c = 0; c < winner.cards()[t][r].length; c++) {
+                            cardRow.add(winner.cards()[t][r][c]);
+                            markRow.add(winner.marks()[t][r][c]);
+                        }
+                        cardRows.add(cardRow); markRows.add(markRow);
+                    }
+                    cardTickets.add(cardRows); markTickets.add(markRows);
+                }
+                item.add("cards", cardTickets); item.add("marks", markTickets);
+                winnerCardsJson.add(item);
+            }
+        }
+        snapshot.add("winnerCards", winnerCardsJson);
         snapshot.addProperty("transitionTicks", transitionTicks);
         snapshot.addProperty("special23Ticks", special23Ticks);
         snapshot.addProperty("countdownTicks", countdownTicks);
@@ -564,6 +621,16 @@ public final class PartyGamesGameState {
                 CosmeticProfile.awardWinBingold();
             roundStage = snapshot.get("roundStage").getAsInt();
             roundClaimed = snapshot.has("roundClaimed") && snapshot.get("roundClaimed").getAsBoolean();
+            if (snapshot.has("winnerCards")) {
+                stageWinnerCards.clear();
+                snapshot.getAsJsonArray("winnerCards").forEach(element -> {
+                    JsonObject item = element.getAsJsonObject();
+                    int stage = item.get("stage").getAsInt();
+                    WinnerCard winner = copyWinnerCard(item.has("playerId") ? item.get("playerId").getAsString() : "",
+                        item.getAsJsonArray("cards"), item.getAsJsonArray("marks"));
+                    stageWinnerCards.computeIfAbsent(stage, ignored -> new ArrayList<>()).add(winner);
+                });
+            }
             if (snapshot.has("stageWinners")) {
                 stageWinners.clear();
                 snapshot.getAsJsonArray("stageWinners").forEach(entry -> {
