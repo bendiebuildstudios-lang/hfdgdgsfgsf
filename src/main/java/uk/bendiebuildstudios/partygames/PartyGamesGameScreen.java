@@ -27,8 +27,6 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.network.chat.Component;
 
 public final class PartyGamesGameScreen extends Screen {
@@ -285,7 +283,7 @@ public final class PartyGamesGameScreen extends Screen {
             }
         }
 
-        if (!CosmeticProfile.equipped().isEmpty()) drawPetPreview(graphics, mouseX, mouseY);
+        if (!CosmeticProfile.equipped().isEmpty()) drawPetPreview(graphics, this.font, 8, this.height - 146, mouseX, mouseY);
         drawAnnouncer(graphics);
         String spokenCaption=PartyGamesAudio.currentCaption();
         if(!spokenCaption.isBlank()){
@@ -434,7 +432,7 @@ public final class PartyGamesGameScreen extends Screen {
             .get(Identifier.fromNamespaceAndPath("minecraft", id)).orElseThrow().value();
     }
 
-    private void drawPetPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    public static void drawPetPreview(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, int left, int top, int mouseX, int mouseY) {
         var level = Minecraft.getInstance().level;
         String pet = CosmeticProfile.equipped();
         if (level == null || pet.isBlank()) return;
@@ -452,10 +450,9 @@ public final class PartyGamesGameScreen extends Screen {
             default -> null;
         };
 
-        int left = 8, top = this.height - 146;
         graphics.fill(left, top, left + 108, top + 134, 0xDD111820);
         graphics.fill(left, top, left + 108, top + 3, 0xFFFFD84D);
-        graphics.centeredText(this.font, Component.literal("YOUR PET"), left + 54, top + 8, 0xFFFFE45C);
+        graphics.centeredText(font, Component.literal("YOUR PET"), left + 54, top + 8, 0xFFFFE45C);
 
         if (companion != null) {
             companion.setId(-1000 - Math.floorMod(pet.hashCode(), 1000));
@@ -493,10 +490,14 @@ public final class PartyGamesGameScreen extends Screen {
         String accessory = CosmeticProfile.equippedAccessory();
         if (accessory.equals("accessory_crown") || pet.equals("crown")) {
             // Render the unlockable crown using Minecraft's 3D golden-helmet item model.
-            graphics.renderItem(new ItemStack(Items.GOLDEN_HELMET), left + 44, top + 18);
+            graphics.fill(left + 39, top + 17, left + 69, top + 23, 0xFFFFD84D);
+            graphics.fill(left + 43, top + 10, left + 49, top + 19, 0xFFFFE45C);
+            graphics.fill(left + 52, top + 7, left + 58, top + 19, 0xFFFFE45C);
+            graphics.fill(left + 61, top + 10, left + 67, top + 19, 0xFFFFE45C);
         } else if (accessory.equals("accessory_hat")) {
             // Use a real 3D block item rather than the old flat 2D hat drawing.
-            graphics.renderItem(new ItemStack(Items.BLACK_CONCRETE), left + 44, top + 18);
+            graphics.fill(left + 39, top + 15, left + 69, top + 22, 0xFF252B38);
+            graphics.fill(left + 45, top + 7, left + 63, top + 17, 0xFF303A70);
         } else if (accessory.equals("accessory_scarf")) {
             graphics.fill(left + 39, top + 66, left + 73, top + 74, 0xFF2D8DDB);
             graphics.fill(left + 62, top + 70, left + 70, top + 87, 0xFF2D8DDB);
@@ -506,11 +507,11 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.fill(left + 24, top + 63, left + 36, top + 76, 0xFFB8D9F5);
             graphics.fill(left + 75, top + 63, left + 87, top + 76, 0xFFB8D9F5);
         }
-        graphics.centeredText(this.font, Component.literal(pet.replace('_', ' ').toUpperCase(java.util.Locale.ROOT)),
+        graphics.centeredText(font, Component.literal(pet.replace('_', ' ').toUpperCase(java.util.Locale.ROOT)),
             left + 54, top + 119, 0xFFFFFFFF);
     }
 
-    private void drawPetHeart(GuiGraphicsExtractor graphics, int x, int y) {
+    private static void drawPetHeart(GuiGraphicsExtractor graphics, int x, int y) {
         int pink = 0xFFFF5C9A;
         graphics.fill(x + 1, y, x + 4, y + 3, pink);
         graphics.fill(x + 5, y, x + 8, y + 3, pink);
@@ -520,7 +521,7 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.fill(x + 2, y + 1, x + 3, y + 2, 0xFFFFC1D8);
     }
 
-    private void drawCompanion(GuiGraphicsExtractor graphics, int x, int y) {
+    private static void drawCompanion(GuiGraphicsExtractor graphics, int x, int y) {
         String pet = CosmeticProfile.equipped();
         int body = switch (pet) {
             case "wolf" -> 0xFFB8B8B8;
