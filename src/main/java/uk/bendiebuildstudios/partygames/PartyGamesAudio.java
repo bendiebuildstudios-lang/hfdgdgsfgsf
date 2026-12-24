@@ -24,7 +24,7 @@ public final class PartyGamesAudio {
     public static float sliderPosition() { return sliderPosition; }
 
     public static void setVolume(float value) {
-        volume = Math.max(0.0F, Math.min(2.0F, value));
+        volume = Math.max(0.0F, Math.min(1.0F, value));
         sliderPosition = volume;
     }
 
@@ -33,7 +33,7 @@ public final class PartyGamesAudio {
         if (--pendingAmericanDelay <= 0) {
             var soundManager = Minecraft.getInstance().getSoundManager();
             if (currentNumberCall != null && soundManager.isActive(currentNumberCall)) return;
-            currentNumberCall = SimpleSoundInstance.forUI(pendingAmericanNumber, volume);
+            currentNumberCall = SimpleSoundInstance.forUI(pendingAmericanNumber, volume, 1.0F);
             soundManager.play(currentNumberCall);
             pendingAmericanNumber = null;
         }
@@ -81,7 +81,7 @@ public final class PartyGamesAudio {
     public static void playMarkSound() {
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, "bingo/scribble");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 1.0F));
     }
 
     public static void playInvalidBingo() {
@@ -203,7 +203,7 @@ public final class PartyGamesAudio {
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, path);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         currentCaption = theme.imageName(number);
-        currentNumberCall = SimpleSoundInstance.forUI(sound, volume);
+        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.0F);
         Minecraft.getInstance().getSoundManager().play(currentNumberCall);
     }
 
@@ -235,7 +235,7 @@ public final class PartyGamesAudio {
                 "bingo/american/letter-" + letter.toLowerCase(java.util.Locale.ROOT));
             SoundEvent letterSound = SoundEvent.createVariableRangeEvent(letterId);
             currentCaption = letter + " " + number;
-            currentNumberCall = SimpleSoundInstance.forUI(letterSound, volume);
+            currentNumberCall = SimpleSoundInstance.forUI(letterSound, volume, 1.0F);
             Minecraft.getInstance().getSoundManager().play(currentNumberCall);
             pendingAmericanNumber = sound;
             pendingAmericanDelay = 18;
