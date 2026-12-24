@@ -46,7 +46,6 @@ public final class PartyGamesWorldRenderer {
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
         if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons())) drawBoundary(context, poseStack, area, client.level.getMaxY());
-        PartySchematicManager.render(context, poseStack, client);
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
         if (amongUs || PartyMapEditor.beacons()) drawAmongUsMapProps(context, poseStack);
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
