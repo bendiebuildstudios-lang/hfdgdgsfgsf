@@ -48,7 +48,7 @@ public final class PartyGamesGameScreen extends Screen {
     protected void init() {
         int centre = this.width / 2;
         int bottom = this.height - 34;
-        this.addRenderableWidget(Button.builder(Component.literal(""), b -> {
+        this.addRenderableWidget(Button.builder(Component.literal("BINGO!"), b -> {
             try {
                 if (!PartyGamesGameState.claimBingo()) PartyGamesAudio.playInvalidBingo();
             } catch (RuntimeException error) {
@@ -58,7 +58,7 @@ public final class PartyGamesGameScreen extends Screen {
                         Component.literal("Bingo claim failed safely: " + error.getClass().getSimpleName()));
                 }
             }
-        }).bounds(this.width - 176, this.height - 58, 160, 44).build());
+        }).bounds(this.width - 132, this.height - 46, 116, 30).build());
         this.addRenderableWidget(Button.builder(Component.literal("X"), b ->
             Minecraft.getInstance().gui.setScreen(null)
         ).bounds(this.width - 34, 8, 24, 22).build());
@@ -125,8 +125,8 @@ public final class PartyGamesGameScreen extends Screen {
                 graphics.blit(PartyGamesGameState.imageTheme.textureFor(recentValue),x+2,44,x+boxW-2,67,0.0F,1.0F,0.0F,1.0F);
             }else graphics.centeredText(this.font, Component.literal(recentNumber), x + boxW / 2, 50, recentTextColour);
         }
-        graphics.centeredText(this.font, Component.literal(PartyGamesGameState.stageName().replace("WIN: ", "")),
-            centre, 82, 0xFFFFFFFF);
+        // Stage label is drawn directly above the announcer so the active
+        // milestone is visually associated with the host.\n
 
         // The current call is displayed prominently on the left side.
         int latest = PartyGamesGameState.called.isEmpty() ? -1 : PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
@@ -325,13 +325,10 @@ public final class PartyGamesGameScreen extends Screen {
             for(int i=0;i<lines.size();i++)
                 graphics.centeredText(this.font,Component.literal(lines.get(i)),centre,captionY+i*lineHeight,0xFFFFFFFF);
         }
-        // Large, high-contrast yellow claim button at the bottom-right.
-        graphics.fill(this.width - 176, this.height - 58, this.width - 16, this.height - 14, 0xFFFFE45C);
-        graphics.fill(this.width - 173, this.height - 55, this.width - 19, this.height - 17, 0xFFFFF09A);
-        graphics.pose().pushMatrix();
-        graphics.pose().scale(2.0F, 2.0F);
-        graphics.centeredText(this.font, Component.literal("BINGO"), Math.round((this.width - 96) / 2.0F), Math.round((this.height - 42) / 2.0F), 0xFFFFFFFF);
-        graphics.pose().popMatrix();
+        // Compact, clearly labelled claim button at the bottom-right.
+        graphics.fill(this.width - 132, this.height - 46, this.width - 16, this.height - 16, 0xFFFFD83D);
+        graphics.fill(this.width - 129, this.height - 43, this.width - 19, this.height - 19, 0xFFFFF09A);
+        graphics.centeredText(this.font, Component.literal("BINGO!"), this.width - 74, this.height - 36, 0xFF17202A);
 
         if (PartyGamesGameState.hostEndedTicks > 0) {
             graphics.fill(centre - 190, this.height / 2 - 42, centre + 190, this.height / 2 + 42, 0xEE101010);
@@ -599,7 +596,7 @@ public final class PartyGamesGameScreen extends Screen {
             case BRITISH_90 -> "BINGO CALLER"; case AMERICAN_75 -> "GAME HOST";
             case IMAGE_5X5 -> switch(PartyGamesGameState.imageTheme){
                 case FOOD -> "CHEF HOST"; case FORTNITE -> "JONESY HOST";
-                case MARVEL -> "HERO HOST"; case DISNEY -> "MAGIC HOST";
+                case MARVEL -> "ALIVEPOOL"; case DISNEY -> "MAGIC HOST";
             };
             case ARCADE_4X4 -> "PUPPET BINGO";
         };
@@ -618,7 +615,9 @@ public final class PartyGamesGameScreen extends Screen {
             };
             case ARCADE_4X4 -> 0xFF5D3E91;
         };
-        graphics.fill(x-7,y-16,x+78,y+2,0xDD111820);
+        graphics.fill(x-7,y-31,x+78,y+2,0xDD111820);
+        graphics.centeredText(this.font,Component.literal(PartyGamesGameState.stageName().replace("WIN: ", "")),
+            x+35,y-26,0xFFFFFFFF);
         graphics.centeredText(this.font,Component.literal(heading),x+35,y-12,0xFFFFE45C);
         if(mode==PartyGamesGameState.Mode.ARCADE_4X4){
             graphics.fill(x+8,y+2,x+66,y+59,jacket);graphics.fill(x+14,y+8,x+34,y+28,0xFFFFFFFF);graphics.fill(x+42,y+8,x+60,y+28,0xFFFFFFFF);
