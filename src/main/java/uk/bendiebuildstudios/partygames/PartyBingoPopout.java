@@ -76,7 +76,8 @@ public final class PartyBingoPopout {
         PartyGamesGameState.WinnerCard winner = PartyGamesGameState.roundClaimed && !winners.isEmpty() ? winners.get(0) : null;
         int[][][] shownCards = winner == null ? PartyGamesGameState.cards : winner.cards();
         boolean[][][] shownMarks = winner == null ? PartyGamesGameState.markedCards : winner.marks();
-        String heading = winner == null ? "MY BINGO CARD" : "WINNER: " + PartyGamesRelayClient.playerName(winner.playerId());
+        String winnerName = winner == null ? "" : winner.playerId().isBlank() ? "YOU" : PartyGamesRelayClient.playerName(winner.playerId());
+        String heading = winner == null ? "MY BINGO CARD" : "WINNER: " + winnerName;
         g.fill(x - 4, y - 4, x + cols * cellW + 4, y + cardH, 0xE6101820);
         g.fill(x - 4, y - 4, x + cols * cellW + 4, y - 1, 0xFF45D878);
         g.centeredText(mc.font, Component.literal(heading), x + cols * cellW / 2, y + 2, 0xFF8CFFAA);
@@ -92,7 +93,7 @@ public final class PartyBingoPopout {
                     int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) ? 0xFF8A7334 : 0xFF263342;
                     g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
                     if (n > 0) g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 1, 0xFFFFFFFF);
-                    if (winner != null && blink && marked) drawRedOutline(g, cx, cy, cellW - 1, cellH - 1);
+                    if (winner != null && blink && isWinningSquare(shownCards, shownMarks, t, r, c)) drawRedOutline(g, cx, cy, cellW - 1, cellH - 1);
                 }
             }
         } else {
@@ -110,9 +111,7 @@ public final class PartyBingoPopout {
                 } else {
                     g.centeredText(mc.font, Component.literal("FREE"), cx + cellW / 2, cy + 4, 0xFFFFFFFF);
                 }
-                boolean highlight = winner != null && (PartyGamesGameState.roundStage == 2
-                    ? n > 0 : PartyGamesGameState.roundStage == 1
-                    ? PartyGamesGameState.winningPattern[r][c] : marked);
+                boolean highlight = winner != null && isWinningSquare(shownCards, shownMarks, 0, r, c);
                 if (highlight && blink) drawRedOutline(g, cx, cy, cellW - 1, cellH - 1);
             }
         }
@@ -120,6 +119,43 @@ public final class PartyBingoPopout {
             g.centeredText(mc.font, Component.literal(PartyGamesGameState.stageName().replace("WIN: ", "") + " WINNING CARD"),
                 x + cols * cellW / 2, y + cardH - 10, 0xFFFF7777);
         }
+    }
+
+    private static boolean isWinningSquare(int[][][] cards, boolean[][][] marks, int ticket, int row, int col) {
+        int stage = PartyGamesGameState.roundStage;
+        int number = cards[ticket][row][col];
+        if (number <= 0) return false;
+        if (stage >= 2) return true;
+        if (stage == 1 && PartyGamesGameState.mode != PartyGamesGameState.Mode.BRITISH_90)
+            return PartyGamesGameState.winningPattern[row][col];
+        if (stage == 1 || stage == 0) {
+            boolean rowComplete = true;
+            for (int c = 0; c < PartyGamesGameState.columns(); c++) {
+                if (cards[ticket][row][c] > 0 && !marks[ticket][row][c]) rowComplete = false;
+            }
+            if (rowComplete) return true;
+            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) return false;
+            boolean colComplete = true;
+            for (int r = 0; r < PartyGamesGameState.rows(); r++) {
+                if (cards[ticket][r][col] > 0 && !marks[ticket][r][col]) colComplete = false;
+            }
+            if (colComplete) return true;
+            if (row == col) {
+                boolean diagonal = true;
+                for (int i = 0; i < PartyGamesGameState.rows(); i++)
+                    if (cards[ticket][i][i] > 0 && !marks[ticket][i][i]) diagonal = false;
+                if (diagonal) return true;
+            }
+            if (row + col == PartyGamesGameState.columns() - 1) {
+                boolean diagonal = true;
+                for (int i = 0; i < PartyGamesGameState.rows(); i++) {
+                    int j = PartyGamesGameState.columns() - 1 - i;
+                    if (cards[ticket][i][j] > 0 && !marks[ticket][i][j]) diagonal = false;
+                }
+                if (diagonal) return true;
+            }
+        }
+        return false;
     }
 
     private static void drawRedOutline(GuiGraphicsExtractor g, int x, int y, int w, int h) {
