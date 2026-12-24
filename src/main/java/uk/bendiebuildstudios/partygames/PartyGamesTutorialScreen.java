@@ -1,6 +1,8 @@
 package uk.bendiebuildstudios.partygames;
 
 import java.util.Random;
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -16,7 +18,9 @@ public final class PartyGamesTutorialScreen extends Screen {
     private final boolean[][] pattern = new boolean[5][5];
     private int step;
     private int stepTicksRemaining = 160;
-    private float previewSpeed = 1.0F;
+    private final Set<String> skipVotes = new HashSet<>();
+    private Button skipButton;
+    private boolean skipTriggered;
 
     public PartyGamesTutorialScreen(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
         this(mode, theme, false);
@@ -43,16 +47,9 @@ public final class PartyGamesTutorialScreen extends Screen {
 
     @Override
     protected void init() {
-        // Tutorial is hands-free, but players can speed up the visual/audio demo.
-        addRenderableWidget(Button.builder(
-            Component.literal("PREVIEW SPEED  " + String.format(java.util.Locale.ROOT, "%.2fx", previewSpeed)),
-            button -> {
-                float oldSpeed = previewSpeed;
-                previewSpeed = previewSpeed >= 1.95F ? 0.75F : previewSpeed + 0.25F;
-                stepTicksRemaining = Math.max(20, Math.round(stepTicksRemaining * oldSpeed / previewSpeed));
-                clearWidgets();
-                init();
-            }).bounds(Math.max(8, width - 154), Math.max(8, height - 34), 146, 24).build());
+        skipButton = Button.builder(skipButtonLabel(), button -> voteToSkip())
+            .bounds(Math.max(8, width - 164), Math.max(8, height - 34), 156, 24).build();
+        addRenderableWidget(skipButton);
     }
 
     private void advance() {
@@ -83,6 +80,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        updateSkipButton();
         if (remotePreview && step >= finalStep() && PartyGamesGameState.active && !PartyGamesGameState.won) {
             Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
             return;
@@ -94,6 +92,56 @@ public final class PartyGamesTutorialScreen extends Screen {
             if (step < finalStep()) advance();
             else startGame(); // Always leave the final tutorial page automatically.
         }
+    }
+
+    private Component skipButtonLabel() {
+        if (!PartyGamesRelayClient.isConnected()) return Component.literal("SKIP TUTORIAL");
+        int total = Math.max(1, PartyGamesRelayClient.players().size());
+        int required = total / 2 + 1;
+        int votes = skipVotes.size();
+        return Component.literal((skipVotes.contains(PartyGamesRelayClient.playerId()) ? "VOTED  •  " : "VOTE SKIP  •  ")
+            + votes + "/" + required);
+    }
+
+    private void updateSkipButton() {
+        if (skipButton != null) skipButton.setMessage(skipButtonLabel());
+    }
+
+    private void voteToSkip() {
+        if (skipTriggered) return;
+        if (!PartyGamesRelayClient.isConnected()) {
+            skipTriggered = true;
+            startGame();
+            return;
+        }
+        String ownId = PartyGamesRelayClient.playerId();
+        if (ownId.isEmpty() || !skipVotes.add(ownId)) return;
+        PartyGamesRelayClient.sendTutorialSkipVote();
+        updateSkipButton();
+        checkSkipMajority();
+    }
+
+    public void receiveSkipVote(String voterId) {
+        if (voterId == null || voterId.isEmpty() || skipTriggered) return;
+        skipVotes.add(voterId);
+        updateSkipButton();
+        checkSkipMajority();
+    }
+
+    private void checkSkipMajority() {
+        if (!PartyGamesRelayClient.isHost() || skipTriggered) return;
+        int total = Math.max(1, PartyGamesRelayClient.players().size());
+        if (skipVotes.size() >= total / 2 + 1) {
+            skipTriggered = true;
+            PartyGamesRelayClient.sendTutorialSkip();
+            startGame();
+        }
+    }
+
+    public void skipFromVote() {
+        if (skipTriggered) return;
+        skipTriggered = true;
+        startGame();
     }
 
     private void startGame() {
@@ -305,7 +353,6 @@ public final class PartyGamesTutorialScreen extends Screen {
     }
 
     public boolean isRemotePreview() { return remotePreview; }
-    public float previewSpeed() { return previewSpeed; }
 
     @Override
     public boolean isPauseScreen() { return false; }
