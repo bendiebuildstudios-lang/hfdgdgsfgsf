@@ -20,30 +20,13 @@ public final class PartyBingoPopout {
         if (!enabled || !PartyGamesGameState.active) return;
         Minecraft mc = Minecraft.getInstance();
         int w = g.guiWidth(), h = g.guiHeight();
-        drawPet(g, mc);
+        if (!CosmeticProfile.equipped().isEmpty()) PartyGamesGameScreen.drawPetPreview(g, mc.font, 8, 8, (int) mc.mouseHandler.xpos(), (int) mc.mouseHandler.ypos());
         drawPlayers(g, mc, w);
         drawBingoButton(g, mc, w, h);
         drawCard(g, mc, w, h);
         if (mc.gui.screen() instanceof ChatScreen) {
             g.centeredText(mc.font, Component.literal("CLICK CARD TO MARK"), w - 76, h - 139, 0xFFB9FFC8);
         }
-    }
-
-    private static void drawPet(GuiGraphicsExtractor g, Minecraft mc) {
-        if (CosmeticProfile.equipped().isEmpty()) return;
-        g.fill(8, 8, 78, 65, 0xCC101820);
-        g.fill(8, 8, 78, 11, 0xFF55D98B);
-        g.centeredText(mc.font, Component.literal("PET"), 43, 15, 0xFFFFFFFF);
-        int body = switch (CosmeticProfile.equipped()) {
-            case "toy_duck" -> 0xFFFFD83D; case "mini_bee" -> 0xFFFFC928;
-            case "slime" -> 0xFF59D98E; case "enderman" -> 0xFF3B286C;
-            case "ender_dragon" -> 0xFF5C3D91; default -> 0xFFB8B8B8;
-        };
-        g.fill(28, 31, 58, 50, body);
-        g.fill(49, 26, 64, 43, body);
-        g.fill(53, 32, 56, 35, 0xFF20264D);
-        g.fill(61, 37, 66, 40, 0xFF303A70);
-        g.centeredText(mc.font, Component.literal(CosmeticProfile.equipped().replace('_',' ').toUpperCase()), 43, 53, 0xFFFFFFFF);
     }
 
     private static void drawPlayers(GuiGraphicsExtractor g, Minecraft mc, int width) {
@@ -120,6 +103,10 @@ public final class PartyBingoPopout {
     public static boolean handleChatClick(Screen screen, MouseButtonEvent event) {
         if (!enabled || !(screen instanceof ChatScreen) || event.button() != 0 || !PartyGamesGameState.active || PartyGamesGameState.won)
             return false;
+        if (!CosmeticProfile.equipped().isEmpty() && event.x() >= 8 && event.x() <= 116 && event.y() >= 8 && event.y() <= 142) {
+            PartyGamesGameState.interactWithPet();
+            return true;
+        }
         double mx = event.x(), my = event.y();
         int buttonX = bingoButtonX(screen.width), buttonY = bingoButtonY(screen.height);
         if (mx >= buttonX && mx < buttonX + 104 && my >= buttonY && my < buttonY + 24) {
