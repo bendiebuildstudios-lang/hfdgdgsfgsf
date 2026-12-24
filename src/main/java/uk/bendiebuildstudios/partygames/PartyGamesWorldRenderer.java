@@ -75,7 +75,7 @@ public final class PartyGamesWorldRenderer {
                     BlockPos pos = new BlockPos(point.x(), point.y(), point.z());
                     var state = client.level.getBlockState(pos);
                     if (state.isAir() || state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) continue;
-                    client.getBlockRenderer().renderBreakingTexture(state, pos, client.level, modelPose, green);
+                    client.blockRenderer.renderBreakingTexture(state, pos, client.level, modelPose, green);
                 }
             });
     }
