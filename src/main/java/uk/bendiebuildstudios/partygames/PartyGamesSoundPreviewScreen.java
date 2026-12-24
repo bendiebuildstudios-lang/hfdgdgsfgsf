@@ -13,6 +13,7 @@ public final class PartyGamesSoundPreviewScreen extends Screen {
     private static final int PAGE_SIZE = COLUMNS * ROWS;
     private final PartyGamesImageTheme.Theme theme;
     private int page;
+    private int selectedNumber;
 
     public PartyGamesSoundPreviewScreen(PartyGamesImageTheme.Theme theme) {
         super(Component.literal("Bingo Sound Preview"));
@@ -58,12 +59,27 @@ public final class PartyGamesSoundPreviewScreen extends Screen {
         }
 
         int pages = Math.max(1, (theme.imageCount() + PAGE_SIZE - 1) / PAGE_SIZE);
+        if (selectedNumber > 0) {
+            int captionTop = height - 78;
+            g.fill(left + 8, captionTop, panelRight - 8, captionTop + 27, 0xEE080D14);
+            g.centeredText(font, Component.literal("PLAYING: " + theme.imageName(selectedNumber)
+                + "  •  IMAGE " + selectedNumber), width / 2, captionTop + 3, 0xFFFFD76A);
+            String subtitle = PartyGamesCallouts.imageNumber(theme, selectedNumber);
+            var lines = font.split(Component.literal("SUBTITLE: " + subtitle), panelRight - left - 28);
+            for (int line = 0; line < Math.min(2, lines.size()); line++) {
+                g.centeredText(font, lines.get(line), width / 2, captionTop + 14 + line * 9, 0xFFFFFFFF);
+            }
+        } else {
+            g.fill(left + 8, height - 67, panelRight - 8, height - 48, 0xAA080D14);
+            g.centeredText(font, Component.literal("Select an image to see its spoken subtitle here."),
+                width / 2, height - 61, 0xFFD8E2EF);
+        }
         g.centeredText(font, Component.literal("PAGE " + (page + 1) + " / " + pages),
-            width / 2, height - 38, 0xFFEAF0F8);
-        g.fill(width / 2 - 112, height - 44, width / 2 - 48, height - 24, 0xFF35465A);
-        g.centeredText(font, Component.literal("‹ PREVIOUS"), width / 2 - 80, height - 39, 0xFFFFFFFF);
-        g.fill(width / 2 + 48, height - 44, width / 2 + 112, height - 24, 0xFF35465A);
-        g.centeredText(font, Component.literal("NEXT ›"), width / 2 + 80, height - 39, 0xFFFFFFFF);
+            width / 2, height - 27, 0xFFEAF0F8);
+        g.fill(width / 2 - 112, height - 33, width / 2 - 48, height - 13, 0xFF35465A);
+        g.centeredText(font, Component.literal("‹ PREVIOUS"), width / 2 - 80, height - 28, 0xFFFFFFFF);
+        g.fill(width / 2 + 48, height - 33, width / 2 + 112, height - 13, 0xFF35465A);
+        g.centeredText(font, Component.literal("NEXT ›"), width / 2 + 80, height - 28, 0xFFFFFFFF);
         g.fill(panelRight - 25, top + 7, panelRight - 7, top + 25, 0xFF7A3038);
         g.centeredText(font, Component.literal("X"), panelRight - 16, top + 11, 0xFFFFFFFF);
     }
@@ -79,7 +95,7 @@ public final class PartyGamesSoundPreviewScreen extends Screen {
             Minecraft.getInstance().gui.setScreen(null);
             return true;
         }
-        if (my >= height - 44 && my < height - 24) {
+        if (my >= height - 33 && my < height - 13) {
             if (mx >= width / 2 - 112 && mx < width / 2 - 48) {
                 page = Math.max(0, page - 1);
                 return true;
@@ -101,6 +117,7 @@ public final class PartyGamesSoundPreviewScreen extends Screen {
             int number = page * PAGE_SIZE + row * COLUMNS + col + 1;
             if (number <= theme.imageCount()) {
                 if (PartyGamesAudio.hasImagePreviewSound(theme, number)) {
+                    selectedNumber = number;
                     PartyGamesAudio.playImagePreview(theme, number);
                 } else if (Minecraft.getInstance().player != null) {
                     Minecraft.getInstance().gui.setOverlayMessage(
