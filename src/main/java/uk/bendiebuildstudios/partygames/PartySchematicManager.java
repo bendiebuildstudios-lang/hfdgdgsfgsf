@@ -116,6 +116,6 @@ public final class PartySchematicManager {
         quad(o,p,b.minX,b.minY,b.minZ,b.maxX,b.minY,b.minZ,b.maxX,b.minY,b.maxZ,b.minX,b.minY,b.maxZ,0,-1,0,r,g,bl);
     }
     private static void quad(VertexConsumer o,PoseStack.Pose p,double... v){
-        for(int i=0;i<4;i++){int n=i*3;o.addVertex(p,(float)v[n],(float)v[n+1],(float)v[n+2]).setColor((int)v[12],(int)v[13],(int)v[14],105).setUv(.5f,.5f).setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(LIGHT).setNormal(p,(float)v[9],(float)v[10],(float)v[11]);}
+        for(int i=0;i<4;i++){int n=i*3;o.addVertex(p,(float)v[n],(float)v[n+1],(float)v[n+2]).setColor((int)v[15],(int)v[16],(int)v[17],105).setUv(.5f,.5f).setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(LIGHT).setNormal(p,(float)v[12],(float)v[13],(float)v[14]);}
     }
 }
