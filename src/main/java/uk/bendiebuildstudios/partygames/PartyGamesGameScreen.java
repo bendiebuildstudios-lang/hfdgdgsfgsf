@@ -258,7 +258,17 @@ public final class PartyGamesGameScreen extends Screen {
                     graphics.blit(PartyGamesGameState.imageTheme.textureFor(number),
                         x + 3, y + 3, x + cellW - 5, y + cellH - 5,
                         0.0F, 1.0F, 0.0F, 1.0F);
-                    
+                    if (marked) {
+                        // Darken the picture and add a bold green frame and tick so marked
+                        // image tiles remain obvious even when the source image is bright.
+                        graphics.fill(x + 3, y + 3, x + cellW - 5, y + cellH - 5, 0x99001808);
+                        graphics.fill(x, y, x + cellW - 2, y + 4, 0xFF35FF75);
+                        graphics.fill(x, y + cellH - 6, x + cellW - 2, y + cellH - 2, 0xFF35FF75);
+                        graphics.fill(x, y, x + 4, y + cellH - 2, 0xFF35FF75);
+                        graphics.fill(x + cellW - 6, y, x + cellW - 2, y + cellH - 2, 0xFF35FF75);
+                        graphics.fill(x + cellW - 21, y + 3, x + cellW - 4, y + 20, 0xEE07351A);
+                        graphics.centeredText(this.font, Component.literal("✓"), x + cellW - 12, y + 5, 0xFF55FF88);
+                    }
                 }
             }
         } else {
@@ -459,7 +469,6 @@ public final class PartyGamesGameScreen extends Screen {
 
         graphics.fill(left, top, left + 108, top + 134, 0xDD111820);
         graphics.fill(left, top, left + 108, top + 3, 0xFFFFD84D);
-        graphics.centeredText(font, Component.literal("YOUR PET"), left + 54, top + 8, 0xFFFFE45C);
 
         if (companion != null) {
             companion.setId(-1000 - Math.floorMod(pet.hashCode(), 1000));
