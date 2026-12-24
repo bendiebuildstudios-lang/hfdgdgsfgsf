@@ -65,7 +65,7 @@ public final class PartyMinigameHud implements HudElement {
                 int w=client.font.width(label);
                 graphics.fill(right-w-17,y-2,right,y+10,0xAA071019);
                 graphics.fill(right-w-17,y-2,right-w-13,y+10,colour);
-                graphics.drawString(client.font,Component.literal(label),right-w-10,y,member.alive?0xFFFFFFFF:0xFF9A9A9A);
+                graphics.centeredText(client.font,Component.literal(label),right-w-10+w/2,y,member.alive?0xFFFFFFFF:0xFF9A9A9A);
                 y+=14;
             }
         } else if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
