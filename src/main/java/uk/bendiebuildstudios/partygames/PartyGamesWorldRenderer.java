@@ -43,7 +43,9 @@ public final class PartyGamesWorldRenderer {
         if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller) || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller)) return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
-        PoseStack poseStack = context.poseStack();
+        // Use a private stack: other renderers (notably shader pipelines) may leave the event stack empty.
+        // This prevents our cleanup pop from corrupting or depending on Fabric's shared render stack.
+        PoseStack poseStack = new PoseStack();
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
         if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons())) {
@@ -265,15 +267,19 @@ public final class PartyGamesWorldRenderer {
         poseStack.popPose();
         poseStack.popPose();
 
-        // One shared hologram panel shows every number called in this round.
+        // The hologram shows only the latest call and faces the direction the local player faces.
         List<Integer> called = PartyGamesGameState.called;
         if (!called.isEmpty()) {
+            Minecraft client = Minecraft.getInstance();
+            float facingYaw = client.player == null ? PartyBingoNpc.yaw() : client.player.getYRot();
+            int latestCall = called.get(called.size() - 1);
             poseStack.pushPose();
-            poseStack.translate(x + 1.05, y + 3.25, z + 0.22);
-            float digitWidth = 0.060f, digitHeight = 0.14f, digitGap = 0.014f;
+            poseStack.translate(x, y + 3.25, z);
+            poseStack.mulPose(Axis.YP.rotationDegrees(-facingYaw));
+            poseStack.translate(0.0, 0.0, 1.05);
+            float digitWidth = 0.16f, digitHeight = 0.34f, digitGap = 0.035f;
             float numberWidth = digitWidth * 2 + digitGap;
-            float columnGap = 0.055f;
-            float totalWidth = 10 * numberWidth + 9 * columnGap;
+            float totalWidth = numberWidth;
             poseStack.translate(-totalWidth / 2.0, 0, 0);
             context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
                 boolean[][] map = {
@@ -289,12 +295,9 @@ public final class PartyGamesWorldRenderer {
                     {0,digitHeight*0.52f, 0,0}, {0,digitHeight, 0,digitHeight*0.52f},
                     {0,digitHeight*0.52f, digitWidth,digitHeight*0.52f}
                 };
-                for (int i = 0; i < called.size(); i++) {
-                    String digits = Integer.toString(called.get(i));
-                    int col = i % 10, row = i / 10;
-                    float nx = col * (numberWidth + columnGap);
-                    float ny = -row * 0.25f;
-                    float dx = nx + (digits.length() == 1 ? digitWidth + digitGap : 0);
+                {
+                    String digits = Integer.toString(latestCall);
+                    float dx = digits.length() == 1 ? digitWidth + digitGap : 0;
                     for (int d = 0; d < digits.length(); d++) {
                         int digit = digits.charAt(d) - '0';
                         float ox = dx + d * (digitWidth + digitGap);
