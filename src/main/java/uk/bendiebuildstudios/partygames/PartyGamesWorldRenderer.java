@@ -267,7 +267,7 @@ public final class PartyGamesWorldRenderer {
         poseStack.popPose();
         poseStack.popPose();
 
-        // The hologram shows only the latest call and faces the direction the local player faces.
+        // The hologram shows only the latest call and faces the local player's current direction.
         List<Integer> called = PartyGamesGameState.called;
         if (!called.isEmpty()) {
             Minecraft client = Minecraft.getInstance();
