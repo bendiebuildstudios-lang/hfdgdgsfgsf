@@ -125,6 +125,20 @@ public final class PartyGamesClient implements ClientModInitializer {
         PartyGamesAudio.playDailyReward();
     }
 
+    private static int startHungerGames(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        Minecraft client = Minecraft.getInstance();
+        client.execute(() -> {
+            if (PartyGamesRelayClient.isHost() && PartyGamesRelayClient.players().size() >= 2) {
+                PartyMinigameState.start(PartyMinigameState.Game.HUNGER_GAMES, PartyGamesRelayClient.players());
+            } else {
+                PartyMinigameState.startSolo(PartyMinigameState.Game.HUNGER_GAMES);
+            }
+            client.gui.setScreen(new PartyMinigameScreen());
+        });
+        source.sendFeedback(Component.literal("§aStarting Hunger Games / Battle Royale."));
+        return 1;
+    }
+
     @Override
     public void onInitializeClient() {
         PartyGamesWorldRenderer.register();
@@ -311,6 +325,13 @@ public final class PartyGamesClient implements ClientModInitializer {
                 Minecraft.getInstance().execute(()->{PartyMinigameState.startSolo(selected);if(selected==PartyMinigameState.Game.AMONG_US)Minecraft.getInstance().gui.setScreen(null);else Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());});
                 context.getSource().sendFeedback(Component.literal("§aStarting solo test: "+selected.name()+"."));return 1;
             })));
+            dispatcher.register(ClientCommands.literal("devtutorial").executes(context -> {
+                Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.setScreen(new PartyDeveloperTutorialScreen()));
+                context.getSource().sendFeedback(Component.literal("§aOpening the Party Games developer tutorials."));
+                return 1;
+            }));
+            dispatcher.register(ClientCommands.literal("hg").executes(context -> startHungerGames(context.getSource())));
+            dispatcher.register(ClientCommands.literal("br").executes(context -> startHungerGames(context.getSource())));
             dispatcher.register(ClientCommands.literal("partyminigames").executes(context -> {
                 var client = Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new PartyMinigameScreen()));
