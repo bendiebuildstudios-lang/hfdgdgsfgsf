@@ -100,7 +100,7 @@ public final class PartyDeveloperTutorialScreen extends Screen {
     private void startPractice() {
         Minecraft client = Minecraft.getInstance();
         if (section == 2) {
-            client.setScreen(new PartyGamesMenuScreen());
+            client.gui.setScreen(new PartyGamesMenuScreen());
             return;
         }
         PartyMinigameState.Game game = switch (section) {
@@ -109,7 +109,7 @@ public final class PartyDeveloperTutorialScreen extends Screen {
             default -> PartyMinigameState.Game.HUNGER_GAMES;
         };
         PartyMinigameState.startSolo(game);
-        client.setScreen(new PartyMinigameScreen());
+        client.gui.setScreen(new PartyMinigameScreen());
     }
 
     @Override
