@@ -563,6 +563,11 @@ public final class PartyGamesGameScreen extends Screen {
             String id = player.uuid();
             try {
                 UUID uuid = UUID.fromString(id);
+                var connection = Minecraft.getInstance().getConnection();
+                var liveInfo = connection == null ? null : connection.getPlayerInfo(uuid);
+                if (liveInfo != null) {
+                    PlayerFaceExtractor.extractRenderState(graphics, liveInfo.getSkin(), x, y, headSize);
+                } else {
                 PlayerSkin skin = PARTY_SKINS.get(id);
                 if (skin == null) {
                     if (PENDING_SKINS.add(id)) {
@@ -579,6 +584,7 @@ public final class PartyGamesGameScreen extends Screen {
                 PlayerFaceExtractor.extractRenderState(graphics, DefaultPlayerSkin.get(uuid), x, y, headSize);
                 } else {
                     PlayerFaceExtractor.extractRenderState(graphics, skin, x, y, headSize);
+                }
                 }
             } catch (RuntimeException error) {
                 graphics.fill(x, y, x + headSize, y + headSize, player.host() ? 0xFFFFD84D : 0xFF405A7A);
