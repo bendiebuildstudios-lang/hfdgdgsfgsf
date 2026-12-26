@@ -68,7 +68,7 @@ public final class PartyGamesMenuScreen extends Screen {
         addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 126, navW);
         addNavButton("JOIN WITH CODE", Page.CODE, navX, navY + 168, navW);
         addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 210, navW);
-        addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 252, navW);
+        addNavButton("MINIGAMES", Page.COMING_SOON, navX, navY + 252, navW);
         addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 294, navW);
 
         int x = contentLeft();
