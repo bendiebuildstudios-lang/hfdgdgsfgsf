@@ -143,6 +143,7 @@ public final class PartyBingoPopout {
                 int cx = x + c * cellW, cy = y + 17 + r * cellH;
                 boolean marked = shownMarks[0][r][c];
                 int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) && !PartyGamesGameState.recentCalls().contains(n) ? 0xFF8A7334 : CosmeticProfile.cardColour();
+                if (winner == null && PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c]) colour = 0xFF9C69E8;
                 g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 && n > 0) {
                     g.blit(PartyGamesGameState.imageTheme.textureFor(n), cx + 1, cy + 1, cx + cellW - 2, cy + cellH - 2,
@@ -154,7 +155,7 @@ public final class PartyBingoPopout {
                     g.centeredText(mc.font, Component.literal("FREE"), cx + cellW / 2, cy + 4, 0xFFFFFFFF);
                 }
                 boolean highlight = winner != null && isWinningSquare(shownCards, shownMarks, 0, r, c);
-                if (highlight && blink) drawRedOutline(g, cx, cy, cellW - 1, cellH - 1);
+                if ((highlight && blink) || (winner == null && PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c])) drawPatternOutline(g, cx, cy, cellW - 1, cellH - 1);
             }
         }
         if (winner != null) {
@@ -205,6 +206,14 @@ public final class PartyBingoPopout {
         g.fill(x, y + h - 2, x + w, y + h, 0xFFFFD83D);
         g.fill(x, y, x + 2, y + h, 0xFFFFD83D);
         g.fill(x + w - 2, y, x + w, y + h, 0xFFFFD83D);
+    }
+
+    private static void drawPatternOutline(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        int colour = 0xFFD9A0FF;
+        g.fill(x, y, x + w, y + 2, colour);
+        g.fill(x, y + h - 2, x + w, y + h, colour);
+        g.fill(x, y, x + 2, y + h, colour);
+        g.fill(x + w - 2, y, x + w, y + h, colour);
     }
 
     private static void drawRedOutline(GuiGraphicsExtractor g, int x, int y, int w, int h) {
