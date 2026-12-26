@@ -59,6 +59,7 @@ public final class PartyGamesGameState {
     public static void startImageBingo(PartyGamesImageTheme.Theme theme) {
         imageTheme = theme;
         start(Mode.IMAGE_5X5);
+        if (theme == PartyGamesImageTheme.Theme.DISNEY) PartyDisneySnowWoman.begin();
     }
 
     public static void start(Mode selectedMode) {
