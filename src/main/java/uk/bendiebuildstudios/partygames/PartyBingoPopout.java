@@ -8,7 +8,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/** Compact Bingo card and corner widgets. Card marking is deliberately enabled only while chat is open. */
+/** Compact Bingo card and corner widgets. Card marking is enabled while chat is open. */
 public final class PartyBingoPopout {
     private static boolean enabled;
     private static boolean popoutPlayersVisible = true, popoutPetsVisible = true, popoutSettingsOpen;
@@ -130,7 +130,9 @@ public final class PartyBingoPopout {
                     int n = shownCards[t][r][c];
                     int cx = x + c * cellW, cy = sy + r * cellH;
                     boolean marked = shownMarks[t][r][c];
-                    int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) ? 0xFF8A7334 : 0xFF263342;
+                    int[] arcadeCardColours = {0xFF9B355B, 0xFF9A7A25, 0xFF285C9B, 0xFF626B9B};
+                int baseColour = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? arcadeCardColours[c] : 0xFF263342;
+                int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) ? 0xFFFFD34E : baseColour;
                     g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
                     if (n > 0) g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 1, 0xFFFFFFFF);
                     if (winner != null && blink && isWinningSquare(shownCards, shownMarks, t, r, c)) drawRedOutline(g, cx, cy, cellW - 1, cellH - 1);
@@ -146,6 +148,7 @@ public final class PartyBingoPopout {
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 && n > 0) {
                     g.blit(PartyGamesGameState.imageTheme.textureFor(n), cx + 1, cy + 1, cx + cellW - 2, cy + cellH - 2,
                         0.0F, 1.0F, 0.0F, 1.0F);
+                    if (!marked && PartyGamesGameState.called.contains(n)) drawCallOutline(g, cx, cy, cellW - 1, cellH - 1);
                 } else if (n > 0) {
                     g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 4, 0xFFFFFFFF);
                 } else {
@@ -198,6 +201,13 @@ public final class PartyBingoPopout {
         return false;
     }
 
+    private static void drawCallOutline(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + 2, 0xFFFFD83D);
+        g.fill(x, y + h - 2, x + w, y + h, 0xFFFFD83D);
+        g.fill(x, y, x + 2, y + h, 0xFFFFD83D);
+        g.fill(x + w - 2, y, x + w, y + h, 0xFFFFD83D);
+    }
+
     private static void drawRedOutline(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + 2, 0xFFFF2020);
         g.fill(x, y + h - 2, x + w, y + h, 0xFFFF2020);
@@ -224,7 +234,36 @@ public final class PartyBingoPopout {
             if (!PartyGamesGameState.claimBingo()) PartyGamesAudio.playInvalidBingo();
             return true;
         }
-        // The compact popout is display-only: marking is done on the main Bingo screen.
+        // Let players mark called numbers directly on the compact card while chat is open.
+        if (!PartyGamesGameState.roundClaimed) {
+            int x = cardX(screen.width), y = cardY(screen.height);
+            if (britishCard()) {
+                int cellW = 14, cellH = 11;
+                for (int ticket = 0; ticket < 3; ticket++) {
+                    int gridY = y + 17 + ticket * 35;
+                    int col = (int) ((mx - x) / cellW);
+                    int row = (int) ((my - gridY) / cellH);
+                    if (col >= 0 && col < 9 && row >= 0 && row < 3
+                        && mx >= x && mx < x + 9 * cellW
+                        && my >= gridY && my < gridY + 3 * cellH) {
+                        PartyGamesGameState.markCell(ticket, row, col);
+                        return true;
+                    }
+                }
+            } else {
+                int grid = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
+                int cellW = 22, cellH = 19;
+                int startY = y + 17;
+                int col = (int) ((mx - x) / cellW);
+                int row = (int) ((my - startY) / cellH);
+                if (col >= 0 && col < grid && row >= 0 && row < grid
+                    && mx >= x && mx < x + grid * cellW
+                    && my >= startY && my < startY + grid * cellH) {
+                    PartyGamesGameState.markCell(0, row, col);
+                    return true;
+                }
+            }
+        }
         return false;
     }
 }
