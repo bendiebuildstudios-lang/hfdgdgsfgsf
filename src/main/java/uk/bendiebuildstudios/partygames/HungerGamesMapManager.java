@@ -101,4 +101,6 @@ public final class HungerGamesMapManager {
     private static String fmt(BlockPos p){return p.getX()+", "+p.getY()+", "+p.getZ();}
     public static String activeName(){load();return active;}
     public static Arena activeArena(){return current().freeze();}
+    public static int chestIndex(BlockPos pos){List<BlockPos> points=current().chests;for(int i=0;i<points.size();i++)if(points.get(i).equals(pos))return i;return -1;}
+    public static boolean hasArenaSetup(){MutableArena a=current();return !a.spawns.isEmpty()&&!a.chests.isEmpty()&&a.min!=null&&a.max!=null;}
 }
