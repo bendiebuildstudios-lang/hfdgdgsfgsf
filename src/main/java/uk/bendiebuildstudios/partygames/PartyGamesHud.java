@@ -36,13 +36,21 @@ public final class PartyGamesHud implements HudElement {
         for (int i = 0; i < recent.size(); i++) {
             int x = stripLeft + (firstSlot + i) * (boxW + gap);
             int recentValue = recent.get(i);
-            graphics.fill(x + 1, top + 30, x + boxW - 1, top + 49, 0xFF3A414B);
+            int recentColour = 0xFF3A414B;
+            int recentTextColour = 0xFFFFFFFF;
+            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
+                int colourIndex = Math.min(3, Math.max(0, (recentValue - 1) / 20));
+                int[] arcadeColours = {0xFFFF5555, 0xFFFFFF55, 0xFF5599FF, 0xFFFFFFFF};
+                recentColour = arcadeColours[colourIndex];
+                recentTextColour = colourIndex == 1 || colourIndex == 3 ? 0xFF17202A : 0xFFFFFFFF;
+            }
+            graphics.fill(x + 1, top + 30, x + boxW - 1, top + 49, recentColour);
             if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
                 graphics.blit(PartyGamesGameState.imageTheme.textureFor(recentValue),
                     x + 2, top + 30, x + boxW - 2, top + 49, 0.0F, 1.0F, 0.0F, 1.0F);
             } else {
                 graphics.centeredText(client.font, Component.literal(Integer.toString(recentValue)),
-                    x + boxW / 2, top + 35, 0xFFFFFFFF);
+                    x + boxW / 2, top + 35, recentTextColour);
             }
         }
 
