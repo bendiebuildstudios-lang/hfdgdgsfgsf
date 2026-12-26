@@ -66,23 +66,22 @@ public final class PartyBingoPopout {
 
     private static void drawPlayers(GuiGraphicsExtractor g, Minecraft mc, int width) {
         if (!popoutPlayersVisible) return;
-        List<PartyMinigameState.PlayerState> gamePlayers = PartyMinigameState.players();
         List<PartyGamesRelayClient.Player> party = PartyGamesGameScreen.displayPlayers();
-        int count = Math.min(6, !gamePlayers.isEmpty() ? gamePlayers.size() : party.size());
+        int count = Math.min(6, party.size());
         int left = width - 132, top = 8;
         g.fill(left, top, width - 8, top + 23 + count * 13, 0xCC101820);
         g.fill(left, top, width - 8, top + 3, 0xFFE34B59);
-        g.centeredText(mc.font, Component.literal("PLAYERS (" + (!gamePlayers.isEmpty() ? gamePlayers.size() : party.size()) + ")"),
+        g.centeredText(mc.font, Component.literal("PLAYERS (" + party.size() + ")"),
             left + 62, top + 7, 0xFFFF7777);
         for (int i = 0; i < count; i++) {
-            String name = !gamePlayers.isEmpty() ? gamePlayers.get(i).name : party.get(i).name();
+            String name = party.get(i).name();
             g.text(mc.font, Component.literal(name), left + 6, top + 21 + i * 13, 0xFFFFFFFF);
         }
     }
 
     private static boolean britishCard() { return PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90; }
     private static int cardX(int width) { return width - (britishCard() ? 144 : 132); }
-    private static int cardY(int height) { return height - (britishCard() ? 164 : 166); }
+    private static int cardY(int height) { return height - (britishCard() ? 154 : 156); }
     private static int cardContentHeight() {
         return britishCard() ? 124
             : (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5) * (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 19 : 19) + 22;
@@ -117,7 +116,7 @@ public final class PartyBingoPopout {
         int[][][] shownCards = winner == null ? PartyGamesGameState.cards : winner.cards();
         boolean[][][] shownMarks = winner == null ? PartyGamesGameState.markedCards : winner.marks();
         String winnerName = winner == null ? "" : winner.playerId().isBlank() ? "YOU" : PartyGamesRelayClient.playerName(winner.playerId());
-        String heading = winner == null ? "MY BINGO CARD" : "WINNER " + (winnerIndex + 1) + "/" + winners.size() + ": " + winnerName;
+        String heading = winner == null ? "MY CARD • " + PartyGamesGameState.stageName().replace("WIN: ", "") : "WINNER " + (winnerIndex + 1) + "/" + winners.size() + ": " + winnerName;
         g.fill(x - 4, y - 4, x + cols * cellW + 4, y + cardH, 0xE6101820);
         g.fill(x - 4, y - 4, x + cols * cellW + 4, y - 1, 0xFF45D878);
         g.centeredText(mc.font, Component.literal(heading), x + cols * cellW / 2, y + 2, 0xFF8CFFAA);
@@ -131,8 +130,8 @@ public final class PartyBingoPopout {
                     int cx = x + c * cellW, cy = sy + r * cellH;
                     boolean marked = shownMarks[t][r][c];
                     int[] arcadeCardColours = {0xFF9B355B, 0xFF9A7A25, 0xFF285C9B, 0xFF626B9B};
-                int baseColour = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? arcadeCardColours[c] : 0xFF263342;
-                int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) ? 0xFFFFD34E : baseColour;
+                int baseColour = CosmeticProfile.cardColour();
+                int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) && !PartyGamesGameState.recentCalls().contains(n) ? 0xFFFFD34E : baseColour;
                     g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
                     if (n > 0) g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 1, 0xFFFFFFFF);
                     if (winner != null && blink && isWinningSquare(shownCards, shownMarks, t, r, c)) drawRedOutline(g, cx, cy, cellW - 1, cellH - 1);
@@ -143,12 +142,12 @@ public final class PartyBingoPopout {
                 int n = shownCards[0][r][c];
                 int cx = x + c * cellW, cy = y + 17 + r * cellH;
                 boolean marked = shownMarks[0][r][c];
-                int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) ? 0xFF8A7334 : 0xFF263342;
+                int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) && !PartyGamesGameState.recentCalls().contains(n) ? 0xFF8A7334 : CosmeticProfile.cardColour();
                 g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 && n > 0) {
                     g.blit(PartyGamesGameState.imageTheme.textureFor(n), cx + 1, cy + 1, cx + cellW - 2, cy + cellH - 2,
                         0.0F, 1.0F, 0.0F, 1.0F);
-                    if (!marked && PartyGamesGameState.called.contains(n)) drawCallOutline(g, cx, cy, cellW - 1, cellH - 1);
+                    if (!marked && PartyGamesGameState.called.contains(n) && !PartyGamesGameState.recentCalls().contains(n)) drawCallOutline(g, cx, cy, cellW - 1, cellH - 1);
                 } else if (n > 0) {
                     g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 4, 0xFFFFFFFF);
                 } else {
