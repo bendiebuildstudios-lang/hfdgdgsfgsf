@@ -75,6 +75,7 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 5, 0xFFFFE45C);
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFE45C);
+        if (PartyBingoPopout.mainPlayersVisible()) drawPartyHeads(graphics, this.width, 32);
 
         // Countdown remains centred at the top; Menu is in the top-right corner.
         int barWidth = 180;
