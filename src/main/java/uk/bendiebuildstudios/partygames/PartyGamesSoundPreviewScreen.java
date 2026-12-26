@@ -52,7 +52,7 @@ public final class PartyGamesSoundPreviewScreen extends Screen {
             boolean hovered = mouseX >= x && mouseX < right && mouseY >= y && mouseY < bottom;
 
             g.fill(x + 1, y + 1, right - 1, bottom - 1, hovered ? 0xFF52677D : 0xFF202B38);
-            int imageBottom = y + Math.max(1, (int)(h * 0.62));
+            int imageBottom = y + Math.max(1, (int)(h * 0.48));
             g.blit(theme.textureFor(number), x + 3, y + 3, right - 3, imageBottom,
                 0.0F, 1.0F, 0.0F, 1.0F);
 
