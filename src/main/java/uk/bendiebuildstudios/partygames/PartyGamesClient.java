@@ -69,29 +69,10 @@ public final class PartyGamesClient implements ClientModInitializer {
 
     private static int testImage(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source,
                                  PartyGamesImageTheme.Theme theme) {
-        var client = net.minecraft.client.Minecraft.getInstance();
-        client.execute(() -> {
-            PartyGamesGameState.startImageBingo(theme);
-            // Force the first tile to image 1 so the test is deterministic and
-            // uses the known numbered sound clip for Disney/Fortnite.
-            int firstTile = 1;
-            int displacedTile = PartyGamesGameState.cards[0][0][0];
-            for (int row = 0; row < 5; row++) {
-                for (int col = 0; col < 5; col++) {
-                    if (PartyGamesGameState.cards[0][row][col] == firstTile) {
-                        PartyGamesGameState.cards[0][row][col] = displacedTile;
-                    }
-                }
-            }
-            PartyGamesGameState.cards[0][0][0] = firstTile;
-            PartyGamesGameState.called.add(firstTile);
-            PartyGamesAudio.playNumber(PartyGamesGameState.Mode.IMAGE_5X5, firstTile);
-            client.gui.setScreen(new PartyGamesGameScreen());
-        });
-        String audioStatus = PartyGamesAudio.hasImagePreviewSound(theme, 1)
-            ? "The first card image and its matching numbered sound are being tested."
-            : "The image card will open, but this image has no matching numbered sound recording.";
-        source.sendFeedback(Component.literal("§eImage Bingo test: " + theme.displayName() + ". " + audioStatus));
+        Minecraft.getInstance().execute(() ->
+            Minecraft.getInstance().gui.setScreen(new PartyGamesSoundPreviewScreen(theme)));
+        source.sendFeedback(Component.literal("§aOpening the full-screen " + theme.displayName()
+            + " image test gallery. Click any photo to play its linked sound."));
         return 1;
     }
 
@@ -412,11 +393,13 @@ public final class PartyGamesClient implements ClientModInitializer {
                         : "§cInvalid code or this developer code has already been redeemed."));
                     return redeemed ? 1 : 0;
                 })));
-            dispatcher.register(ClientCommands.literal("bingotestimage")
+            java.util.function.Consumer<String> registerImageTest = root -> dispatcher.register(ClientCommands.literal(root)
                 .then(ClientCommands.literal("food").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.FOOD)))
                 .then(ClientCommands.literal("fortnite").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.FORTNITE)))
                 .then(ClientCommands.literal("marvel").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.MARVEL)))
                 .then(ClientCommands.literal("disney").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.DISNEY))));
+            registerImageTest.accept("bingotestimage");
+            registerImageTest.accept("testimage");
         });
 
         HudElementRegistry.addLast(
