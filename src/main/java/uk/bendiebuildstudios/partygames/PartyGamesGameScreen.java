@@ -177,7 +177,7 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.fill(callPanelX + 9 + Math.round(88 * PartyGamesAudio.sliderPosition()), volumePanelY + 100,
             callPanelX + 15 + Math.round(88 * PartyGamesAudio.sliderPosition()), volumePanelY + 112, 0xFFFFFFFF);
 
-        if (PartyBingoPopout.mainCardVisible() && PartyGamesGameState.active && !PartyGamesGameState.won) {
+        if (PartyBingoPopout.mainCardVisible() && (PartyGamesGameState.active || PartyGamesGameState.won)) {
         boolean blinkWinner = claimWinner != null && ((System.currentTimeMillis() / 350L) & 1L) == 0L;
         if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
             int cellW = BRITISH_CELL_WIDTH;
