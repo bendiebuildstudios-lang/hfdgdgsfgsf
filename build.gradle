@@ -45,6 +45,85 @@ def bingoImageSourceDir = file("image-source")
 def bingoGeneratedResources = layout.buildDirectory.dir("generated/bingo-resources")
 def bingoGeneratedAudio = layout.buildDirectory.dir("generated/bingo-audio-resources")
 def bingoThemeAudioRoot = file("src/main/resources/assets/partygames/images/5x5/themes")
+// Replacement uploads are authoritative; lowercase legacy duplicates are ignored.
+def bingoReplacementImageAliases = [
+    "fortnite/Agent jones.png": "agent_jones",
+    "fortnite/BattleBus.png": "battlebus",
+    "fortnite/Battle_Star_(Chapter_2)_-_Icon_-_Fortnite.png": "battle_star_chapter_2_icon_fortnite",
+    "fortnite/Bigpot.png": "bigpot",
+    "fortnite/Boogie_Bomb_-_Item_-_Fortnite.png": "boogie_bomb_item_fortnite",
+    "fortnite/Burger.png": "burger",
+    "fortnite/Bush_-_Item_-_Fortnite.png": "bush_item_fortnite",
+    "fortnite/Chest.png": "chest",
+    "fortnite/Chug Jug.png": "chug_jug",
+    "fortnite/Chug_Splash_-_Item_-_Fortnite.png": "chug_splash_item_fortnite",
+    "fortnite/Cozy_Campfire_-_Trap_-_Fortnite.png": "cozy_campfire_trap_fortnite",
+    "fortnite/Damage_Trap_-_Trap_-_Fortnite.png": "damage_trap_trap_fortnite",
+    "fortnite/Gliders_-_Item_-_Fortnite.png": "gliders_item_fortnite",
+    "fortnite/Grappler.png": "grappler",
+    "fortnite/Icon_VBucks.png": "icon_vbucks",
+    "fortnite/Infinity Blade.png": "infinity_blade",
+    "fortnite/JUmp pad.png": "jump_pad",
+    "fortnite/Jetpack_(v4.20)_-_Item_-_Fortnite.png": "jetpack_v4_20_item_fortnite",
+    "fortnite/Mythic_Goldfish_-_Item_-_Fortnite.png": "mythic_goldfish_item_fortnite",
+    "fortnite/Pickaxe_(Chapter_3)_-_Pickaxe_-_Fortnite.png": "pickaxe_chapter_3_pickaxe_fortnite",
+    "fortnite/Port-A-Fort_-_Item_-_Fortnite.png": "port_a_fort_item_fortnite",
+    "fortnite/Reboot_Van_(C3S1)_-_Feature_-_Fortnite.png": "reboot_van_c3s1_feature_fortnite",
+    "fortnite/Rift to go.png": "rift_to_go",
+    "fortnite/Self-Revive_Device_-_Item_-_Fortnite.png": "self_revive_device_item_fortnite",
+    "fortnite/Shockwave.png": "shockwave",
+    "fortnite/Slurpjuice.png": "slurpjuice",
+    "fortnite/Supply_Drop_-_Container_-_Fortnite.png": "supply_drop_container_fortnite",
+    "fortnite/Supply_Llama_-_Container_-_Fortnite.png": "supply_llama_container_fortnite",
+    "fortnite/The FLOWBERRY FIZZ.png": "the_flowberry_fizz",
+    "fortnite/The medkit.png": "the_medkit",
+    "fortnite/Tomato head.png": "tomato_head",
+    "fortnite/Victory_Crown_-_Item_-_Fortnite.png": "victory_crown_item_fortnite",
+    "fortnite/backbling.png": "backbling",
+    "fortnite/emote.png": "emote",
+    "fortnite/medallion.png": "medallion",
+    "fortnite/stink grenade.png": "stink_grenade",
+    "fortnite/victory royale.png": "victory_royale",
+    "fortnite/zeropoint.png": "zeropoint",
+    "marvel/AM.png": "am",
+    "marvel/BP.png": "bp",
+    "marvel/BW.png": "bw",
+    "marvel/CA.jpg": "ca",
+    "marvel/CM.png": "cm",
+    "marvel/DD.png": "dd",
+    "marvel/DO.png": "do",
+    "marvel/DP.png": "dp",
+    "marvel/DPG.png": "dpg",
+    "marvel/DS.png": "ds",
+    "marvel/E.png": "e",
+    "marvel/GAL.png": "gal",
+    "marvel/GAM.png": "gam",
+    "marvel/GAMO.png": "gamo",
+    "marvel/GG.png": "gg",
+    "marvel/GR.png": "gr",
+    "marvel/GRO.png": "gro",
+    "marvel/HAW.png": "haw",
+    "marvel/JOH.png": "joh",
+    "marvel/LOK.png": "lok",
+    "marvel/MAG.png": "mag",
+    "marvel/MOO.png": "moo",
+    "marvel/MR.png": "mr",
+    "marvel/QUI.png": "qui",
+    "marvel/RED.png": "red",
+    "marvel/ROC.png": "roc",
+    "marvel/SAN.png": "san",
+    "marvel/SHE.png": "she",
+    "marvel/SIL.png": "sil",
+    "marvel/STA.png": "sta",
+    "marvel/THA.png": "tha",
+    "marvel/THO.png": "tho",
+    "marvel/TO.png": "to",
+    "marvel/VIS.png": "vis",
+    "marvel/WAND.png": "wand",
+    "marvel/WOLV.png": "wolv",
+    "marvel/X.png": "x",
+    "marvel/SM.jpg": "sm"
+]
 sourceSets.main.resources.setSrcDirs([bingoGeneratedResources, bingoGeneratedAudio, "src/main/resources"])
 
 tasks.named("processResources").configure {
@@ -63,7 +142,10 @@ tasks.register("prepareBingoImages") {
             sourceRoot.eachFileRecurse { source ->
                 if (source.isFile() && source.parentFile != sourceRoot && source.name.toLowerCase(Locale.ROOT).matches(/.*\.(png|jpg|jpeg|gif|bmp)$/)) {
                     def relative = sourceRoot.toPath().relativize(source.toPath()).toString().replace(File.separator, "/")
-                    def outputName = relative.substring(0, relative.lastIndexOf(".")) + ".png"
+                    def isReplacementTheme = relative.startsWith("fortnite/") || relative.startsWith("marvel/")
+                    def replacementId = bingoReplacementImageAliases[relative]
+                    if (isReplacementTheme && replacementId == null) return
+                    def outputName = replacementId != null ? relative.substring(0, relative.indexOf("/")) + "/" + replacementId + ".png" : relative.substring(0, relative.lastIndexOf(".")) + ".png"
                     def target = new File(outputRoot, "assets/partygames/textures/bingo/" + outputName)
                     target.parentFile.mkdirs()
 
@@ -100,11 +182,16 @@ tasks.register("verifyBingoImages") {
         def outputRoot = bingoGeneratedResources.get().asFile
         def textureRoot = new File(outputRoot, "assets/partygames/textures/bingo")
         def textures = fileTree(textureRoot).matching { include "**/*.png" }.files
-        def sourceImages = fileTree(bingoImageSourceDir).matching {
-            include "**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.gif", "**/*.bmp"
-        }.files.findAll { it.parentFile != bingoImageSourceDir }
+        def sourceImages = []
+        bingoImageSourceDir.eachFileRecurse { source ->
+            if (source.isFile() && source.parentFile != bingoImageSourceDir && source.name.toLowerCase(Locale.ROOT).matches(/.*\.(png|jpg|jpeg|gif|bmp)$/)) {
+                def relative = bingoImageSourceDir.toPath().relativize(source.toPath()).toString().replace(File.separator, "/")
+                def isReplacementTheme = relative.startsWith("fortnite/") || relative.startsWith("marvel/")
+                if (!isReplacementTheme || bingoReplacementImageAliases.containsKey(relative)) sourceImages << source
+            }
+        }
         if (textures.size() != sourceImages.size())
-            throw new GradleException("Expected " + sourceImages.size() + " packaged Bingo textures from image-source, found " + textures.size())
+            throw new GradleException("Expected " + sourceImages.size() + " packaged Bingo textures (using current Fortnite/Marvel replacements), found " + textures.size())
         textures.each { texture ->
             if (javax.imageio.ImageIO.read(texture) == null)
                 throw new GradleException("Invalid packaged Bingo texture: " + texture)
