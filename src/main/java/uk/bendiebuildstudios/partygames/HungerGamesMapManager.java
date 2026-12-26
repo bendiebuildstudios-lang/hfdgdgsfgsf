@@ -84,6 +84,23 @@ public final class HungerGamesMapManager {
             case "spawns"->a.spawns.clear();case "chests"->a.chests.clear();case "podium"->a.podium=null;case "bounds"->{a.min=null;a.max=null;}case "all"->{a.spawns.clear();a.chests.clear();a.podium=null;a.min=null;a.max=null;}default->{return fail(s,"Choose spawns, chests, podium, bounds or all.");}}
         save();return ok(s,"Cleared "+what+" from arena '"+active+"'.");
     }
+    public static int check(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s) {
+        MutableArena a = current();
+        s.sendFeedback(Component.literal("§6BATTLE ROYALE / HUNGER GAMES SETUP CHECK"));
+        checkLine(s, !a.spawns.isEmpty(), "Player spawn points", a.spawns.size() + " saved");
+        checkLine(s, !a.chests.isEmpty(), "Loot chests", a.chests.size() + " saved");
+        checkLine(s, a.podium != null, "Winner podium", a.podium == null ? "not set" : fmt(a.podium));
+        checkLine(s, a.min != null && a.max != null, "Arena boundaries",
+            a.min == null || a.max == null ? "not set" : fmt(a.min) + " to " + fmt(a.max));
+        checkLine(s, hasArenaSetup(), "Arena readiness",
+            hasArenaSetup() ? "ready for a match" : "finish the missing setup items above");
+        return 1;
+    }
+    private static void checkLine(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s,
+                                  boolean done, String label, String detail) {
+        s.sendFeedback(Component.literal((done ? "§a✓ " : "§c✗ ") + label + " §7— " + detail));
+    }
+
     public static int info(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         MutableArena a=current();String bounds=a.min==null||a.max==null?"not set":fmt(a.min)+" to "+fmt(a.max);
         s.sendFeedback(Component.literal("§6HG/BR arena: §f"+active+"\n§eSpawns: §f"+a.spawns.size()+"\n§eChests: §f"+a.chests.size()+"\n§ePodium: §f"+(a.podium==null?"not set":fmt(a.podium))+"\n§eBounds: §f"+bounds));
