@@ -580,6 +580,10 @@ public final class PartyGamesGameScreen extends Screen {
             drawCompanion(graphics, 0, 0);
             graphics.pose().popMatrix();
         }
+        if (pet.equals("villager") && PartyGamesGameState.petEmeraldVisible()) {
+            graphics.blit(Identifier.fromNamespaceAndPath("minecraft", "textures/item/emerald.png"),
+                left + 74, top + 72, left + 90, top + 88, 0.0F, 1.0F, 0.0F, 1.0F);
+        }
         // A few of the friendlier pets give off little floating hearts when petted.
         if (PartyGamesGameState.petActionTicks > 0 && !PartyGamesGameState.petSittingReaction
             && Set.of("wolf", "toy_duck", "mini_bee", "slime").contains(pet)) {
@@ -786,6 +790,8 @@ public final class PartyGamesGameScreen extends Screen {
         int panelY = Math.max(24, this.height / 2 - 122);
         if (event.button() == 0 && !CosmeticProfile.equipped().isEmpty() && mouseX >= 12 && mouseX <= 112
             && mouseY >= this.height - 142 && mouseY <= this.height - 18) {
+            if (mouseX >= 82 && mouseX <= 98 && mouseY >= this.height - 74 && mouseY <= this.height - 58
+                && PartyGamesGameState.collectPetEmerald()) return true;
             PartyGamesGameState.interactWithPet();
             return true;
         }
