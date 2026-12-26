@@ -27,7 +27,6 @@ public final class PartyMinigameScreen extends Screen {
                 add("AMONG US", cx - 174, y, () -> start(PartyMinigameState.Game.AMONG_US));
                 add("HIDE & SEEK", cx - 87, y, () -> start(PartyMinigameState.Game.HIDE_AND_SEEK));
                 add("HOT POTATO", cx, y, () -> start(PartyMinigameState.Game.HOT_POTATO));
-                add("HUNGER", cx + 87, y, () -> start(PartyMinigameState.Game.HUNGER_GAMES));
                 addWide("ROCK PAPER SCISSORS • BEST OF 3", cx - 82, y + 28, 164, () -> start(PartyMinigameState.Game.ROCK_PAPER_SCISSORS));
             }
             if (!PartyMinigameState.winner().isEmpty()
@@ -81,10 +80,6 @@ public final class PartyMinigameScreen extends Screen {
                     add("PAPER", cx - 50, y, () -> choose("PAPER"));
                     add("SCISSORS", cx + 50, y, () -> choose("SCISSORS"));
                 }
-                case HUNGER_GAMES -> {
-                    add("SEARCH FOR LOOT", cx - 150, y, () -> action("loot", null));
-                    add("USE GOLDEN APPLE", cx - 25, y, () -> action("heal", null));
-                }
             }
             for (PartyMinigameState.PlayerState p : PartyMinigameState.players()) {
                 if (!p.alive || p.id.equals(PartyMinigameState.localPlayerId())) continue;
@@ -99,13 +94,12 @@ public final class PartyMinigameScreen extends Screen {
                     add("BLIND " + p.name, cx - 90, y + 58 + row * 24, () -> action("blind", p.id));
                     row++;
                 }
-                else if (game == PartyMinigameState.Game.HUNGER_GAMES)
-                    add("ATTACK " + p.name, cx - 90, y + 38 + row * 24, () -> action("attack", p.id));
                 else continue;
                 row++;
             }
         }
-        add("CLOSE", width - 82, 12, () -> Minecraft.getInstance().gui.setScreen(null));
+        if (PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES)
+            add("CLOSE", width - 82, 12, () -> Minecraft.getInstance().gui.setScreen(null));
     }
 
     private void add(String label, int x, int y, Runnable action) {
