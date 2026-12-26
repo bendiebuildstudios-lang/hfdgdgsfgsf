@@ -266,8 +266,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.toggleBeacons(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("save").executes(context -> PartyMapEditor.save(context.getSource())))
-                .then(ClientCommands.literal("stop").executes(context -> PartyMapEditor.stop(context.getSource())))
-                .then(ClientCommands.literal("preview").executes(context -> PartyBingoNpc.preview(context.getSource()))));
+                .then(ClientCommands.literal("stop").executes(context -> PartyMapEditor.stop(context.getSource())));
 
             dispatcher.register(ClientCommands.literal("bmap")
                 .then(ClientCommands.literal("hall")
