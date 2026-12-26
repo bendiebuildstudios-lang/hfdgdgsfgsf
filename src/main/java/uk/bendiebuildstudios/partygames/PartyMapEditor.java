@@ -141,7 +141,7 @@ public final class PartyMapEditor {
   int index=tasks.indexOf(p);if(index<0){tasks.add(p);index=tasks.size()-1;taskRooms.add("");}
   while(taskRooms.size()<tasks.size())taskRooms.add("");
   if(room!=null&&!room.isBlank())taskRooms.set(index,room.trim());
-  try{saveToDisk();String label=taskRooms.get(index).isBlank()?"":" in room "+taskRooms.get(index);source.sendFeedback(Component.literal("§aTask "+(index+1)+label+" added at "+p.x()+", "+p.y()+", "+p.z()+"."));return 1;}
+  try{saveToDisk();String label=taskRooms.get(index).isBlank()?"":" in room "+taskRooms.get(index);source.sendFeedback(Component.literal("§aTask "+(index+1)+label+" added at "+p.x()+", "+p.y()+", "+p.z()+"."));completeGuide(4,source);return 1;}
   catch(IOException e){source.sendFeedback(Component.literal("§cCould not save task: "+e.getMessage()));return 0;}
  }
  public static int setRoom(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -338,7 +338,7 @@ public final class PartyMapEditor {
   String name=requested==null||requested.isBlank()?activeMap:requested;
   if(name.isBlank()||!load(name)){source.sendFeedback(Component.literal("§cMap not found. Use /amap list to see saved maps, or /amap save first."));return 0;}
   activeMap=safeName(name);mapName=activeMap;
-  Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new PartyMapPreviewScreen(activeMap,area.stream().toList(),tasks)));return 1;
+  Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new PartyMapPreviewScreen(activeMap,area.stream().toList(),tasks,mapTheme,mapGameMode)));return 1;
  }
  private static Point readPoint(JsonArray p){return p!=null&&p.size()==3?new Point(p.get(0).getAsInt(),p.get(1).getAsInt(),p.get(2).getAsInt()):null;}
  private static List<Point> readPoints(JsonArray array){

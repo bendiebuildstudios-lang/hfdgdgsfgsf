@@ -254,7 +254,9 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .executes(context -> {
                         String map=StringArgumentType.getString(context,"name");
                         if(PartyMapEditor.use(map,context.getSource())==0)return 0;
-                        PartyMinigameState.startSolo(PartyMinigameState.Game.AMONG_US);
+                        String configured=PartyMapEditor.activeGameMode();
+                        PartyMinigameState.Game selected="hidenseek".equals(configured)?PartyMinigameState.Game.HIDE_AND_SEEK:PartyMinigameState.Game.AMONG_US;
+                        PartyMinigameState.startSolo(selected);
                         String warp=PartyMapEditor.activeWarpCommand();
                         if(!warp.isBlank()&&Minecraft.getInstance().player!=null)
                             Minecraft.getInstance().player.connection.sendCommand(warp.startsWith("/")?warp.substring(1):warp);
