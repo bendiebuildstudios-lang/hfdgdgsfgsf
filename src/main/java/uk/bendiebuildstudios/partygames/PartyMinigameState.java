@@ -82,6 +82,7 @@ public final class PartyMinigameState {
     private static final List<PartyMapEditor.Point> mapArea = new ArrayList<>();
     private static int taskWorldCooldown;
     private static final Map<String,Integer> outOfBoundsTicks = new LinkedHashMap<>();
+    private static final Set<Integer> lootedHungerChests = new LinkedHashSet<>();
     private static int taskTrailCooldown;
 
     private PartyMinigameState() {}
@@ -230,7 +231,7 @@ public final class PartyMinigameState {
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
-        log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear(); mapArea.clear(); mapLightsSwitch=null;
+        log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear(); mapArea.clear(); mapLightsSwitch=null; lootedHungerChests.clear();
         activeMapName=PartyMapEditor.activeMapName();mapMeetingButton=PartyMapEditor.activeMeetingButton();
         if ((PartyGamesRelayClient.isHost()||soloTest) && (selected == Game.AMONG_US || selected == Game.HIDE_AND_SEEK)) {
             mapTasks.addAll(PartyMapEditor.activeTasks());
@@ -541,10 +542,18 @@ public final class PartyMinigameState {
     }
 
     private static void hungerAction(PlayerState p, String action, JsonObject data) {
-        if ("loot".equals(action) && "EMPTY".equals(p.item)) {
-            String[] loot = {"WOODEN_SWORD","STONE_SWORD","GOLDEN_APPLE","SHIELD"};
+        if ("loot".equals(action) && "EMPTY".equals(p.item) && data.has("target")) {
+            int chestIndex; try { chestIndex=Integer.parseInt(data.get("target").getAsString()); } catch(RuntimeException ex){return;}
+            HungerGamesMapManager.Arena arena=HungerGamesMapManager.activeArena();
+            if(chestIndex<0||chestIndex>=arena.chests().size()||lootedHungerChests.contains(chestIndex))return;
+            BlockPos chest=arena.chests().get(chestIndex);
+            Minecraft client=Minecraft.getInstance();
+            var actor=client.level==null?null:client.level.players().stream().filter(e->e.getName().getString().equals(p.name)).findFirst().orElse(null);
+            if(actor==null||actor.distanceToSqr(chest.getX()+0.5,chest.getY()+0.5,chest.getZ()+0.5)>25.0)return;
+            lootedHungerChests.add(chestIndex);
+            String[] loot = {"WOODEN_SWORD","STONE_SWORD","GOLDEN_APPLE","SHIELD","WOODEN_SWORD","GOLDEN_APPLE"};
             p.item = loot[RANDOM.nextInt(loot.length)];
-            note(p.name + " found " + p.item + ".");
+            note(p.name + " looted chest #" + (chestIndex+1) + " and found " + p.item + ".");
         } else if ("attack".equals(action) && data.has("target")) {
             PlayerState target = PLAYERS.get(data.get("target").getAsString());
             if (target == null || !target.alive || target.id.equals(p.id)) return;
@@ -582,6 +591,11 @@ public final class PartyMinigameState {
                     targetId = nearest.id;
             }
             if (!targetId.isBlank()) { requestAction("kill", targetId); worldActionCooldown = 12; }
+        }
+        if(game==Game.HUNGER_GAMES&&active&&client.options.keyUse.consumeClick()&&worldActionCooldown==0
+            &&client.hitResult instanceof net.minecraft.world.phys.BlockHitResult hgBlock){
+            int chestIndex=HungerGamesMapManager.chestIndex(hgBlock.getBlockPos());
+            if(chestIndex>=0){requestAction("loot",Integer.toString(chestIndex));worldActionCooldown=12;return;}
         }
         if(game==Game.AMONG_US&&active&&(client.options.keyAttack.isDown()||client.options.keyUse.isDown())&&worldActionCooldown==0){
             PlayerState me=PLAYERS.get(local);
