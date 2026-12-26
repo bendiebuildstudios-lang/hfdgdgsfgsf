@@ -278,6 +278,12 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("save").executes(context -> PartyMapEditor.save(context.getSource())))
                 .then(ClientCommands.literal("stop").executes(context -> PartyMapEditor.stop(context.getSource())))
                 .then(ClientCommands.literal("setupnpc").executes(context -> PartyBingoNpc.setup(context.getSource())))
+                .then(ClientCommands.literal("disney").then(ClientCommands.literal("snowwoman")
+                    .then(ClientCommands.literal("set").executes(context -> PartyDisneySnowWoman.setTarget(context.getSource())))
+                    .then(ClientCommands.literal("status").executes(context -> PartyDisneySnowWoman.status(context.getSource())))
+                    .then(ClientCommands.argument("part", StringArgumentType.word())
+                        .suggests((context,builder) -> SharedSuggestionProvider.suggest(List.of("wool1","wool2","stick1","stick2","carrot","button1","button2"), builder))
+                        .executes(context -> PartyDisneySnowWoman.setPart(StringArgumentType.getString(context,"part"), context.getSource())))))
                 .then(ClientCommands.literal("setnpcname").then(ClientCommands.argument("name", StringArgumentType.greedyString())
                     .executes(context -> PartyBingoNpc.setNameConfig(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("setnpcskin").then(ClientCommands.argument("url", StringArgumentType.greedyString())
@@ -401,7 +407,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyGamesGameState.tick();
             PartyMinigameState.tick();
             PartyMapEditor.tick();
-            PartyBingoNpc.tick();
+            PartyBingoNpc.tick();\n            PartyDisneySnowWoman.tick();
             PartyPlunderHud.tick();
         });
     }
