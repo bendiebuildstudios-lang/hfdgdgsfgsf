@@ -97,7 +97,7 @@ public final class BingoHallManager {
     }
     public static int setWaypoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         if (activeHall.isBlank() || Minecraft.getInstance().player == null) {
-            source.sendFeedback(Component.literal("§cSelect a Bingo hall first with /amap hall use <name>.")); return 0;
+            source.sendFeedback(Component.literal("§cSelect a Bingo hall first with /bmap hall use <name>.")); return 0;
         }
         BlockPos pos = Minecraft.getInstance().player.blockPosition();
         waypoint = new Point(pos.getX(), pos.getY() - 1, pos.getZ());
@@ -125,7 +125,11 @@ public final class BingoHallManager {
             "§e7. Preview the caller: §f/bmap preview",
             "§dDISNEY IMAGE BINGO ONLY — SNOW-WOMAN ASSEMBLY",
             "§e8. Build/place the seven ingredients: 2 wool, 2 sticks, 1 carrot and 2 buttons.",
-            "§e9. Look directly at each ingredient block and save it with §f/bmap disney snowwoman wool1|wool2|stick1|stick2|carrot|button1|button2",
+            "§e9. Look directly at each ingredient block and run its matching command:",
+            "§f/bmap disney snowwoman wool1   /bmap disney snowwoman wool2",
+            "§f/bmap disney snowwoman stick1  /bmap disney snowwoman stick2",
+            "§f/bmap disney snowwoman carrot  /bmap disney snowwoman button1",
+            "§f/bmap disney snowwoman button2",
             "§e10. Stand where the snow-woman should assemble, face the direction she should look, then run §f/bmap disney snowwoman set",
             "§e11. Check all saved positions with §f/bmap disney snowwoman status",
             "§aWhen Disney Image Bingo starts, the saved ingredients fly in and assemble. Other Bingo themes are unaffected.",
