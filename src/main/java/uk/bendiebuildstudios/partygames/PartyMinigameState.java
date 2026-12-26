@@ -566,7 +566,7 @@ public final class PartyMinigameState {
             int damage = "STONE_SWORD".equals(p.item) ? 7 : "WOODEN_SWORD".equals(p.item) ? 5 : 2;
             target.health = Math.max(0, target.health - damage);
             note(p.name + " hit " + target.name + " for " + damage + " damage.");
-            if (target.health == 0) { target.alive=false; p.eliminations++; note(target.name + " was eliminated."); }
+            if (target.health == 0) { playHungerCannon(target); target.alive=false; p.eliminations++; note(target.name + " was eliminated."); }
         } else if ("heal".equals(action) && "GOLDEN_APPLE".equals(p.item)) {
             p.health = Math.min(20, p.health + 10); p.item = "EMPTY"; note(p.name + " used a golden apple.");
         }
@@ -775,6 +775,29 @@ public final class PartyMinigameState {
                 note(seeker.name + " tagged " + hider.name + "!");
             }
         }
+    }
+
+    private static void playHungerCannon(PlayerState eliminated) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) return;
+        var entity = client.level.players().stream()
+            .filter(player -> player.getName().getString().equals(eliminated.name))
+            .findFirst().orElse(null);
+        if (entity == null) return;
+        double x = entity.getX(), y = entity.getY() + 1.0, z = entity.getZ();
+        client.level.addParticle(ParticleTypes.EXPLOSION_EMITTER, x, y, z, 0, 0, 0);
+        for (int i = 0; i < 18; i++) {
+            double angle = RANDOM.nextDouble() * Math.PI * 2.0;
+            double radius = 0.4 + RANDOM.nextDouble();
+            client.level.addParticle(ParticleTypes.CLOUD,
+                x + Math.cos(angle) * radius, y + RANDOM.nextDouble(),
+                z + Math.sin(angle) * radius,
+                (RANDOM.nextDouble() - 0.5) * 0.2, 0.06,
+                (RANDOM.nextDouble() - 0.5) * 0.2);
+        }
+        var soundId = Identifier.fromNamespaceAndPath("minecraft", "entity.generic.explode");
+        var sound = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(soundId);
+        client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 1.0F, 0.65F));
     }
 
     private static void playPotatoExplosion(PlayerState exploded) {
