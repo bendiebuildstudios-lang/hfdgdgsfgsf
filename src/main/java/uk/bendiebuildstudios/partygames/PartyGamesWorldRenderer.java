@@ -38,9 +38,10 @@ public final class PartyGamesWorldRenderer {
         boolean hotPotato = PartyMinigameState.active()
             && PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO;
         boolean bingoCaller = PartyBingoNpc.visible();
+        boolean disneySnowWoman = PartyDisneySnowWoman.visible();
         List<PartyMapEditor.Point> area = playingMap
             ? PartyMinigameState.mapArea() : PartyMapEditor.activeArea();
-        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller) || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller)) return;
+        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller) || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !disneySnowWoman)) return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         // Use a private stack: other renderers (notably shader pipelines) may leave the event stack empty.
@@ -54,6 +55,7 @@ public final class PartyGamesWorldRenderer {
         if (amongUs || PartyMapEditor.beacons()) drawAmongUsMapProps(context, poseStack);
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoCaller) drawBingoCaller(context, poseStack);
+        if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
         poseStack.popPose();
     }
 
@@ -273,6 +275,45 @@ public final class PartyGamesWorldRenderer {
                 }
             });
             poseStack.popPose();
+        }
+    }
+
+    /** Disney-only assembly animation: seven saved ingredients fly into a block-built snow-woman. */
+    private static void drawDisneySnowWoman(LevelRenderContext context, PoseStack poseStack) {
+        for (String part : PartyDisneySnowWoman.parts()) {
+            poseStack.pushPose();
+            poseStack.translate(PartyDisneySnowWoman.x(part), PartyDisneySnowWoman.y(part), PartyDisneySnowWoman.z(part));
+            Identifier texture;
+            switch (part) {
+                case "wool1", "wool2" -> texture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
+                case "stick1", "stick2" -> texture = Identifier.fromNamespaceAndPath("minecraft", "textures/item/stick.png");
+                case "carrot" -> texture = Identifier.fromNamespaceAndPath("minecraft", "textures/item/carrot.png");
+                default -> texture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/stone.png");
+            }
+            context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(texture), (pose, out) -> {
+                switch (part) {
+                    case "wool1" -> box(out, pose, -0.34f, -0.34f, -0.34f, 0.34f, 0.34f, 0.34f);
+                    case "wool2" -> box(out, pose, -0.25f, -0.25f, -0.25f, 0.25f, 0.25f, 0.25f);
+                    case "stick1" -> box(out, pose, -0.48f, -0.035f, -0.035f, 0.48f, 0.035f, 0.035f);
+                    case "stick2" -> box(out, pose, -0.48f, -0.035f, -0.035f, 0.48f, 0.035f, 0.035f);
+                    case "carrot" -> {
+                        box(out, pose, -0.055f, -0.055f, -0.20f, 0.055f, 0.055f, 0.17f);
+                        box(out, pose, -0.035f, -0.035f, -0.31f, 0.035f, 0.035f, -0.16f);
+                    }
+                    default -> box(out, pose, -0.075f, -0.075f, -0.045f, 0.075f, 0.075f, 0.045f);
+                }
+            });
+            poseStack.popPose();
+        }
+        if (!PartyDisneySnowWoman.assembled()) {
+            // A little snow sparkle around the assembling figure, kept separate from other Bingo themes.
+            Minecraft client = Minecraft.getInstance();
+            if (client.level != null && client.level.getGameTime() % 4 == 0) {
+                double x = PartyDisneySnowWoman.x("wool1");
+                double y = PartyDisneySnowWoman.y("wool1");
+                double z = PartyDisneySnowWoman.z("wool1");
+                client.level.addParticle(net.minecraft.core.particles.ParticleTypes.SNOWFLAKE, x, y + 0.55, z, 0, 0.025, 0);
+            }
         }
     }
 
