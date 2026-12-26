@@ -13,6 +13,22 @@ public final class PartyBingoPopout {
     private static boolean enabled;
     private static boolean popoutPlayersVisible = true, popoutPetsVisible = true, popoutSettingsOpen;
     private static boolean mainPlayersVisible = true, mainPetsVisible = true, mainSettingsOpen;
+    private static boolean mainCardVisible = true;
+    public static boolean mainCardVisible() { return mainCardVisible; }
+    public static void toggleMainCard() { mainCardVisible = !mainCardVisible; }
+    public static void drawMainCardToggle(GuiGraphicsExtractor g, Minecraft mc, int width, int height) {
+        String symbol = mainCardVisible ? "−" : "+";
+        g.fill(width - 28, 62, width - 8, 82, 0xDD101820);
+        g.centeredText(mc.font, Component.literal(symbol), width - 18, 66, 0xFFFFFFFF);
+        if (mainCardVisible) {
+            int cardRight = width / 2 + 126;
+            g.fill(cardRight - 18, 88, cardRight, 106, 0xDD101820);
+            g.centeredText(mc.font, Component.literal("−"), cardRight - 9, 91, 0xFFFFFFFF);
+        } else {
+            g.fill(width / 2 + 104, 88, width / 2 + 126, 110, 0xDD101820);
+            g.centeredText(mc.font, Component.literal("+"), width / 2 + 115, 92, 0xFF55E88A);
+        }
+    }
     public static boolean mainPlayersVisible() { return mainPlayersVisible; }
     public static boolean mainPetsVisible() { return mainPetsVisible; }
     public static void drawMainControls(GuiGraphicsExtractor g, Minecraft mc) {
@@ -47,7 +63,7 @@ public final class PartyBingoPopout {
     public static void toggle() { enabled = !enabled; }
 
     public static void render(GuiGraphicsExtractor g) {
-        if (!enabled || !PartyGamesGameState.active) return;
+        if (!enabled || !PartyGamesGameState.active || PartyGamesGameState.won) return;
         Minecraft mc = Minecraft.getInstance();
         int w = g.guiWidth(), h = g.guiHeight();
         if (popoutPetsVisible && !CosmeticProfile.equipped().isEmpty()) PartyGamesGameScreen.drawPetPreview(g, mc.font, 8, 8, (int) mc.mouseHandler.xpos(), (int) mc.mouseHandler.ypos());
@@ -164,7 +180,7 @@ public final class PartyBingoPopout {
         }
     }
 
-    private static boolean isWinningSquare(int[][][] cards, boolean[][][] marks, int ticket, int row, int col) {
+    public static boolean isWinningSquare(int[][][] cards, boolean[][][] marks, int ticket, int row, int col) {
         int stage = PartyGamesGameState.roundStage;
         int number = cards[ticket][row][col];
         if (number <= 0) return false;
@@ -216,7 +232,7 @@ public final class PartyBingoPopout {
         g.fill(x + w - 2, y, x + w, y + h, colour);
     }
 
-    private static void drawRedOutline(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+    public static void drawRedOutline(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + 2, 0xFFFF2020);
         g.fill(x, y + h - 2, x + w, y + h, 0xFFFF2020);
         g.fill(x, y, x + 2, y + h, 0xFFFF2020);
