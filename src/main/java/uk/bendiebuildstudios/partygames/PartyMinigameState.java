@@ -52,6 +52,7 @@ public final class PartyMinigameState {
     private static boolean active;
     private static String status = "Choose a minigame";
     private static int round = 0, timer = 0, tasksRequired = 3;
+    private static int hungerCountdownTicks;
     private static String potatoHolder = "";
     private static String potatoPreviousHolder = "";
     private static int potatoInputCooldown;
@@ -92,6 +93,7 @@ public final class PartyMinigameState {
     public static synchronized Game game() { return game; }
     public static synchronized String status() { return status; }
     public static synchronized int timer() { return timer; }
+    public static synchronized int hungerCountdownSeconds() { return (hungerCountdownTicks + 19) / 20; }
     public static synchronized String winner() { return winner; }
     public static synchronized boolean meetingActive() { return meetingActive; }
     public static synchronized int meetingSeconds() { return Math.max(0,(meetingTicks+19)/20); }
@@ -227,7 +229,7 @@ public final class PartyMinigameState {
         soloTest=solo;
         if (party == null) party = List.of();
         restoreHiddenPlayers();
-        game = selected; active = true; round++; timer = 20 * 180; winner = "";
+        game = selected; active = true; round++; timer = 20 * 180; winner = ""; hungerCountdownTicks = 0;
         meetingActive = false;meetingFlashTicks=0;meetingTicks=0;lightsSabotaged = false; sabotageTicks = 0; votes.clear();
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
@@ -346,9 +348,11 @@ public final class PartyMinigameState {
                 note(PLAYERS.get(potatoHolder).name + " starts with the potato!");
             }
             case HUNGER_GAMES -> {
-                status = "Loot, survive and be the last player standing.";
+                hungerCountdownTicks = 60;
+                status = "THE GAMES BEGIN IN 3...";
                 for (PlayerState p : PLAYERS.values()) { p.health=20; p.item="EMPTY"; }
-                note("The arena is open. Find loot and survive!");
+                note("The Hunger Games countdown has begun!");
+                playHungerCountdownDing(3);
             }
             case ROCK_PAPER_SCISSORS -> {
                 List<PartyGamesRelayClient.Player> members = party.stream().filter(p -> PLAYERS.containsKey(p.id())).toList();
@@ -368,6 +372,24 @@ public final class PartyMinigameState {
         if(meetingFlashTicks>0)meetingFlashTicks--;
         if(meetingActive&&meetingTicks>0)meetingTicks--;
         if (!active) return;
+        if (game == Game.HUNGER_GAMES && hungerCountdownTicks > 0) {
+            if (PartyGamesRelayClient.isHost() || soloTest) {
+                int previousSecond = (hungerCountdownTicks + 19) / 20;
+                hungerCountdownTicks--;
+                int currentSecond = (hungerCountdownTicks + 19) / 20;
+                if (currentSecond < previousSecond) {
+                    if (currentSecond > 0) {
+                        status = "THE GAMES BEGIN IN " + currentSecond + "...";
+                        playHungerCountdownDing(currentSecond);
+                    } else {
+                        status = "The arena is open. Find loot and survive!";
+                        note("The arena is open. Find loot and survive!");
+                    }
+                    PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+                }
+            }
+            return;
+        }
         handleWorldInteractions();
         if (game == Game.AMONG_US && Minecraft.getInstance().level != null) {
             Minecraft client = Minecraft.getInstance();
@@ -793,6 +815,16 @@ public final class PartyMinigameState {
         }
     }
 
+    private static void playHungerCountdownDing(int number) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) return;
+        var soundId = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.bell");
+        var sound = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(soundId);
+        float pitch = number == 3 ? 0.82F : number == 2 ? 1.0F : 1.22F;
+        client.getSoundManager().play(
+            net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 2.0F, pitch));
+    }
+
     private static void playHungerCannon(PlayerState eliminated) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
@@ -910,6 +942,7 @@ public final class PartyMinigameState {
     public static synchronized JsonObject snapshot() {
         JsonObject out = new JsonObject();
         out.addProperty("game", game == null ? "" : game.name());
+        out.addProperty("hungerCountdownTicks", hungerCountdownTicks);
         out.addProperty("active", active); out.addProperty("status", status);
         out.addProperty("timer", timer); out.addProperty("winner", winner);
         out.addProperty("potatoHolder", potatoHolder); out.addProperty("potatoTicks", potatoTicks);
@@ -951,6 +984,13 @@ public final class PartyMinigameState {
         try {
             boolean wasMeeting=meetingActive;int previousRound=round;
             game = Game.valueOf(in.get("game").getAsString());
+            int previousHungerCountdown = hungerCountdownTicks;
+            hungerCountdownTicks = in.has("hungerCountdownTicks") ? in.get("hungerCountdownTicks").getAsInt() : 0;
+            int previousHungerSecond = (previousHungerCountdown + 19) / 20;
+            int incomingHungerSecond = (hungerCountdownTicks + 19) / 20;
+            if (game == Game.HUNGER_GAMES && incomingHungerSecond > 0
+                && (previousHungerSecond == 0 || incomingHungerSecond < previousHungerSecond))
+                playHungerCountdownDing(incomingHungerSecond);
             active = in.get("active").getAsBoolean(); status=in.get("status").getAsString();
             timer=in.get("timer").getAsInt(); winner=in.get("winner").getAsString();
             potatoHolder=in.get("potatoHolder").getAsString(); potatoTicks=in.get("potatoTicks").getAsInt();
