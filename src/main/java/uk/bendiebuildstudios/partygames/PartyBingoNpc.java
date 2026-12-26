@@ -89,7 +89,7 @@ public final class PartyBingoNpc {
     public static synchronized int setup(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         Minecraft c = Minecraft.getInstance(); if (c.player == null) return 0; load();
         x=c.player.getX(); y=c.player.getY(); z=c.player.getZ(); yaw=c.player.getYRot(); configured=true; previewTicks=0;
-        return saveFeedback(source, "Bingo caller position saved. Record a walk with /amap recordwalk.");
+        return saveFeedback(source, "Bingo caller position saved. Record a walk with /bmap recordwalk.");
     }
     public static synchronized int setName(String value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load(); if(value==null||value.isBlank()||value.length()>32){source.sendFeedback(Component.literal("§cNPC name must be 1–32 characters."));return 0;}
@@ -138,25 +138,25 @@ public final class PartyBingoNpc {
         load(); number=Math.max(1,Math.min(90,value)); startTalk();
     }
     public static synchronized int preview(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        load(); if(!configured){source.sendFeedback(Component.literal("§cUse /amap setupnpc first."));return 0;}
+        load(); if(!configured){source.sendFeedback(Component.literal("§cUse /bmap setupnpc first."));return 0;}
         previewTicks=20*60; source.sendFeedback(Component.literal("§aCaller preview enabled for 60 seconds.")); return 1;
     }
     public static synchronized int recordWalk(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         Minecraft c=Minecraft.getInstance(); if(c.player==null)return 0; load();
         configured=true; recordingWalk=true; playingWalk=false; walkFrames.clear(); captureDivider=0;
         walkFrames.add(new WalkFrame(c.player.getX(),c.player.getY(),c.player.getZ(),c.player.getYRot()));
-        source.sendFeedback(Component.literal("§eRecording caller walk. Walk the route, then use /amap stopwalk."));
+        source.sendFeedback(Component.literal("§eRecording caller walk. Walk the route, then use /bmap stopwalk."));
         return 1;
     }
     public static synchronized int stopWalk(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load(); recordingWalk=false;
         if(walkFrames.size()<2){source.sendFeedback(Component.literal("§cWalk recording too short. Record at least a few steps."));return 0;}
         x=walkFrames.get(0).x(); y=walkFrames.get(0).y(); z=walkFrames.get(0).z(); yaw=walkFrames.get(0).yaw();
-        int result=saveFeedback(source,"Saved "+walkFrames.size()+" walk frames. Use /amap playwalk to preview the route.");
+        int result=saveFeedback(source,"Saved "+walkFrames.size()+" walk frames. Use /bmap playwalk to preview the route.");
         return result;
     }
     public static synchronized int playWalk(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        load(); if(walkFrames.size()<2){source.sendFeedback(Component.literal("§cRecord a route first with /amap recordwalk."));return 0;}
+        load(); if(walkFrames.size()<2){source.sendFeedback(Component.literal("§cRecord a route first with /bmap recordwalk."));return 0;}
         walkIndex=0; playbackDivider=0; playingWalk=true; previewTicks=Math.max(20*60,walkFrames.size()*2+40);
         source.sendFeedback(Component.literal("§aPlaying the recorded caller walk."));
         return 1;
@@ -165,16 +165,16 @@ public final class PartyBingoNpc {
         Minecraft c=Minecraft.getInstance(); if(c.player==null)return 0; load();
         recordingTalk=true; talkFrames.clear(); captureDivider=0;
         talkFrames.add(new TalkFrame(c.player.getXRot(),c.player.getYRot()));
-        source.sendFeedback(Component.literal("§eRecording caller speech gesture. Look down/up to make a nod, then /amap stoptalk."));
+        source.sendFeedback(Component.literal("§eRecording caller speech gesture. Look down/up to make a nod, then /bmap stoptalk."));
         return 1;
     }
     public static synchronized int stopTalk(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load(); recordingTalk=false;
         if(talkFrames.size()<2){source.sendFeedback(Component.literal("§cGesture recording too short."));return 0;}
-        return saveFeedback(source,"Saved "+talkFrames.size()+" speech frames. Use /amap playtalk to preview it.");
+        return saveFeedback(source,"Saved "+talkFrames.size()+" speech frames. Use /bmap playtalk to preview it.");
     }
     public static synchronized int playTalkCommand(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        load(); if(talkFrames.size()<2){source.sendFeedback(Component.literal("§cRecord a gesture first with /amap recordtalk."));return 0;}
+        load(); if(talkFrames.size()<2){source.sendFeedback(Component.literal("§cRecord a gesture first with /bmap recordtalk."));return 0;}
         startTalk(); source.sendFeedback(Component.literal("§aPlaying the recorded caller speech gesture.")); return 1;
     }
     private static void startTalk() { if(!talkFrames.isEmpty()){talkIndex=0;talkTicks=talkFrames.size()+1;} }
