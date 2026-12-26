@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.LinkedHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
