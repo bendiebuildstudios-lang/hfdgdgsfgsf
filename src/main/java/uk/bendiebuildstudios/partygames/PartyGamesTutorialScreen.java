@@ -56,7 +56,7 @@ public final class PartyGamesTutorialScreen extends Screen {
         if (step >= finalStep()) return;
         step++;
         int stageDuration = mode == PartyGamesGameState.Mode.BRITISH_90
-            ? (step == 3 ? 55 : step == 4 ? 45 : 72)
+            ? (step == 1 ? 55 : step == 3 ? 55 : step == 4 ? 45 : 72)
             : mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme == PartyGamesImageTheme.Theme.FORTNITE && step == 1 ? 90
             : mode == PartyGamesGameState.Mode.ARCADE_4X4 && step <= 3 ? 145
             : (mode == PartyGamesGameState.Mode.AMERICAN_75 || mode == PartyGamesGameState.Mode.IMAGE_5X5)
