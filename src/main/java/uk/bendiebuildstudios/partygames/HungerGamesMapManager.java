@@ -9,6 +9,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Style;
 
 /** Shared Hunger Games / Battle Royale arena setup. Both command roots edit the same maps. */
 public final class HungerGamesMapManager {
@@ -96,7 +98,9 @@ public final class HungerGamesMapManager {
             "§6HG/BR MAP GUIDE 4/5\n§fSet arena corners with /hgmap pos1 and /hgmap pos2. Stand where the winners should appear and run /hgmap podium.",
             "§6HG/BR MAP GUIDE 5/5\n§fUse /hgmap info to check setup, /hgmap list to see arenas, /hgmap clear <spawns|chests|podium|bounds|all> to reset sections. /hgmap next repeats the guide."
         };
-        String page=pages[guidePage%pages.length];guidePage=(guidePage+1)%pages.length;s.sendFeedback(Component.literal(page));return 1;
+        String page=pages[guidePage%pages.length];guidePage=(guidePage+1)%pages.length;
+        Component next=Component.literal(" §a§l[NEXT]").withStyle(Style.EMPTY.withClickEvent(new ClickEvent.RunCommand("/hgmap next")));
+        s.sendFeedback(Component.literal(page).append(next));return 1;
     }
     private static String fmt(BlockPos p){return p.getX()+", "+p.getY()+", "+p.getZ();}
     public static String activeName(){load();return active;}
