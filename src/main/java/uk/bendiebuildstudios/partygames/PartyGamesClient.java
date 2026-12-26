@@ -184,6 +184,27 @@ public final class PartyGamesClient implements ClientModInitializer {
                             return 1;
                         }))));
 
+            java.util.function.Consumer<String> registerHgMap = root -> dispatcher.register(ClientCommands.literal(root)
+                .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .executes(c -> HungerGamesMapManager.create(StringArgumentType.getString(c,"name"),c.getSource()))))
+                .then(ClientCommands.literal("use").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .suggests((c,b)->SharedSuggestionProvider.suggest(java.util.List.of(HungerGamesMapManager.activeName()),b))
+                    .executes(c -> HungerGamesMapManager.use(StringArgumentType.getString(c,"name"),c.getSource()))))
+                .then(ClientCommands.literal("spawn").executes(c->HungerGamesMapManager.spawn(c.getSource())))
+                .then(ClientCommands.literal("chest").executes(c->HungerGamesMapManager.chest(c.getSource())))
+                .then(ClientCommands.literal("podium").executes(c->HungerGamesMapManager.podium(c.getSource())))
+                .then(ClientCommands.literal("pos1").executes(c->HungerGamesMapManager.pos1(c.getSource())))
+                .then(ClientCommands.literal("pos2").executes(c->HungerGamesMapManager.pos2(c.getSource())))
+                .then(ClientCommands.literal("list").executes(c->HungerGamesMapManager.list(c.getSource())))
+                .then(ClientCommands.literal("info").executes(c->HungerGamesMapManager.info(c.getSource())))
+                .then(ClientCommands.literal("guide").executes(c->HungerGamesMapManager.guide(c.getSource())))
+                .then(ClientCommands.literal("next").executes(c->HungerGamesMapManager.nextGuide(c.getSource())))
+                .then(ClientCommands.literal("clear").then(ClientCommands.argument("section",StringArgumentType.word())
+                    .suggests((c,b)->SharedSuggestionProvider.suggest(java.util.List.of("spawns","chests","podium","bounds","all"),b))
+                    .executes(c->HungerGamesMapManager.clear(StringArgumentType.getString(c,"section"),c.getSource())))));
+            registerHgMap.accept("hgmap");
+            registerHgMap.accept("brmap");
+
             dispatcher.register(ClientCommands.literal("amap")
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.create(StringArgumentType.getString(context, "name"), context.getSource()))))
