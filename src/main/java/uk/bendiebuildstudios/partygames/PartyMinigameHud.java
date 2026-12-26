@@ -98,6 +98,16 @@ public final class PartyMinigameHud implements HudElement {
         }
         if(PartyMinigameState.game()!=PartyMinigameState.Game.AMONG_US)return;
         String localId=PartyMinigameState.localPlayerId();
+        PartyMinigameState.PlayerState localPlayer = PartyMinigameState.player(localId);
+        if (localPlayer != null && localPlayer.alive && "IMPOSTOR".equals(localPlayer.role)
+            && !PartyMinigameState.meetingActive()) {
+            int right = graphics.guiWidth() - 18;
+            int bottom = graphics.guiHeight() - 42;
+            graphics.fill(right - 76, bottom - 25, right, bottom + 2, 0xEED51D2A);
+            graphics.fill(right - 74, bottom - 23, right - 2, bottom, 0xFF8F101B);
+            graphics.centeredText(client.font, Component.literal("Q"), right - 56, bottom - 20, 0xFFFFFFFF);
+            graphics.centeredText(client.font, Component.literal("KILL"), right - 25, bottom - 20, 0xFFFFFFFF);
+        }
         PartyMinigameState.PlayerState me = PartyMinigameState.player(localId);
         if(me!=null&&me.blindTicks>0){
             graphics.fill(0,0,graphics.guiWidth(),graphics.guiHeight(),0xDD000000);
