@@ -86,8 +86,10 @@ public final class PartyDisneySnowWoman {
         }
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return 0;
-        SOURCES.put(part, client.player.blockPosition());
-        return save(source, "Saved " + part + " at " + client.player.blockPosition() + ". Stand by each ingredient and run its matching command.");
+        BlockPos saved = client.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
+            ? hit.getBlockPos() : client.player.blockPosition().below();
+        SOURCES.put(part, saved);
+        return save(source, "Saved " + part + " at " + saved + ". Look directly at the ingredient block when recording it.");
     }
 
     public static synchronized int setTarget(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
