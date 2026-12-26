@@ -84,6 +84,7 @@ public final class PartyGamesGameState {
         transitionTicks = 0;
         roundClaimed = false;
         claimPromptPending = false;
+        replayLastCallPending = false;
         hostEndedTicks = 0;
         winningPattern = new boolean[5][5];
         for (int row = 0; row < 5; row++) for (int col = 0; col < 5; col++)
@@ -350,6 +351,7 @@ public final class PartyGamesGameState {
         acceptedRemoteClaims.clear();
         roundClaimed = false;
         claimPromptPending = false;
+        replayLastCallPending = false;
         transitionTicks = 0;
         String nextAnnouncement = mode == Mode.BRITISH_90
             ? (roundStage == 1 ? "two-lines" : "full-house")
@@ -384,6 +386,7 @@ public final class PartyGamesGameState {
         won = false;
         roundClaimed = false;
         claimPromptPending = false;
+        replayLastCallPending = false;
         transitionTicks = 0;
         hostEndedTicks = 100;
         PartyGamesAudio.playHostEnded();
