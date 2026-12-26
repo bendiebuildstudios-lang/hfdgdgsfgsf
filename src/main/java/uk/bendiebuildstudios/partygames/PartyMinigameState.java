@@ -383,7 +383,7 @@ public final class PartyMinigameState {
             potatoTicks--;
             if (potatoTicks == 0) {
                 PlayerState exploded = PLAYERS.get(potatoHolder);
-                if (exploded != null && exploded.alive) { exploded.alive=false; note(exploded.name + " was eliminated by the potato!"); }
+                if (exploded != null && exploded.alive) { playPotatoExplosion(exploded); exploded.alive=false; note(exploded.name + " was eliminated by the potato!"); }
                 potatoPreviousHolder = "";
                 choosePotatoHolder();
             }
@@ -775,6 +775,29 @@ public final class PartyMinigameState {
                 note(seeker.name + " tagged " + hider.name + "!");
             }
         }
+    }
+
+    private static void playPotatoExplosion(PlayerState exploded) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) return;
+        var entity = client.level.players().stream()
+            .filter(player -> player.getName().getString().equals(exploded.name))
+            .findFirst().orElse(null);
+        if (entity == null) return;
+        double x = entity.getX(), y = entity.getY() + 1.0, z = entity.getZ();
+        client.level.addParticle(ParticleTypes.EXPLOSION_EMITTER, x, y, z, 0, 0, 0);
+        for (int i = 0; i < 28; i++) {
+            double angle = RANDOM.nextDouble() * Math.PI * 2.0;
+            double radius = 0.5 + RANDOM.nextDouble() * 1.5;
+            client.level.addParticle(ParticleTypes.FIREWORK,
+                x + Math.cos(angle) * radius, y + RANDOM.nextDouble() * 1.8,
+                z + Math.sin(angle) * radius,
+                (RANDOM.nextDouble() - 0.5) * 0.15, 0.04 + RANDOM.nextDouble() * 0.12,
+                (RANDOM.nextDouble() - 0.5) * 0.15);
+        }
+        var soundId = Identifier.fromNamespaceAndPath("minecraft", "entity.firework_rocket.large_blast");
+        var sound = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(soundId);
+        client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 1.0F, 1.0F));
     }
 
     private static void choosePotatoHolder() {
