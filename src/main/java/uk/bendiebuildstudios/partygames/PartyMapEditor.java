@@ -23,6 +23,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** Client-only map layout editor. It never places, breaks, or changes server blocks. */
@@ -285,20 +287,20 @@ public final class PartyMapEditor {
  public static int testLights(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()&&activeMap.isBlank()){source.sendFeedback(Component.literal("§cLoad or create a map first."));return 0;}
   lightsTest=!lightsTest;
-  source.sendFeedback(Component.literal(lightsTest?"§eLights test enabled — the lights marker is showing its test state.":"§aLights test disabled."));
+  if(lightsTest&&Minecraft.getInstance().player!=null)Minecraft.getInstance().player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,160,0,false,false,true));
+  source.sendFeedback(Component.literal(lightsTest?"§eLights test enabled — your screen is blinded for 8 seconds.":"§aLights test disabled."));
   return 1;
  }
  private static void showGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String[] steps={
-   "STEP 1/9 — Create your map: /amap create <name>",
-   "STEP 2/9 — Walk the full playable perimeter, then run /amap fillinside. The filled area is flattened to one Y level.",
-   "STEP 3/9 — Set its theme: /amap theme disney|arcade|marvel|british|fortnite|food",
-   "STEP 4/9 — Choose the game mode: /amap gamemode amongus or /amap gamemode hidenseek",
-   "STEP 5/9 — Look at each task block and use /amap settask <map> [room]. Repeat for every task.",
-   "STEP 6/9 — Look at the lights repair point and use /amap setlights <map>. Use /amap testlights to test its beacon.",
-   "STEP 7/9 — Look at the meeting button block and use /amap button <map>.",
-   "STEP 8/9 — Optional: pre-place practice bots by looking at their floor positions and using /amap setbot 1, 2 or 3. No bots are added unless placed.",
-   "STEP 9/9 — Save with /amap save, preview with /amap preview, then activate with /amap use <map>."
+   "STEP 1/8 — Create your minigame map: /amap create <name>",
+   "STEP 2/8 — Walk the full playable perimeter, then run /amap fillinside. The filled area is flattened to one Y level.",
+   "STEP 3/8 — Choose the game mode: /amap gamemode amongus or /amap gamemode hidenseek",
+   "STEP 4/8 — Look at each task block and use /amap settask <map> [room]. Repeat for every task.",
+   "STEP 5/8 — Look at the lights repair point and use /amap setlights <map>. Use /amap testlights to test the blindness effect.",
+   "STEP 6/8 — Look at the meeting button block and use /amap button <map>.",
+   "STEP 7/8 — Optional: pre-place practice bots by looking at their floor positions and using /amap setbot 1, 2 or 3. No bots are added unless placed.",
+   "STEP 8/8 — Save with /amap save, preview with /amap preview, then activate with /amap use <map>."
   };
   if(guideStep<0||guideStep>=steps.length){source.sendFeedback(Component.literal("§aMAP SETUP GUIDE COMPLETE."));return;}
   var line=Component.literal("§e"+steps[guideStep]+" ");
