@@ -237,6 +237,22 @@ public final class PartyMinigameState {
         if ((PartyGamesRelayClient.isHost()||soloTest) && (selected == Game.AMONG_US || selected == Game.HIDE_AND_SEEK)) {
             mapTasks.addAll(PartyMapEditor.activeTasks());
             mapTaskRooms.clear();for(int i=0;i<mapTasks.size();i++)mapTaskRooms.add(PartyMapEditor.taskRoom(i));
+            // Give each round a fresh random subset rather than assigning every task.
+            if (selected == Game.AMONG_US && mapTasks.size() > 1) {
+                List<Integer> order = new ArrayList<>();
+                for (int i = 0; i < mapTasks.size(); i++) order.add(i);
+                Collections.shuffle(order, RANDOM);
+                int count = 1 + RANDOM.nextInt(mapTasks.size() - 1);
+                List<PartyMapEditor.Point> chosen = new ArrayList<>();
+                List<String> rooms = new ArrayList<>();
+                for (int i = 0; i < count; i++) {
+                    int index = order.get(i);
+                    chosen.add(mapTasks.get(index));
+                    rooms.add(mapTaskRooms.get(index));
+                }
+                mapTasks.clear(); mapTasks.addAll(chosen);
+                mapTaskRooms.clear(); mapTaskRooms.addAll(rooms);
+            }
             mapArea.addAll(PartyMapEditor.activeArea());
             mapLightsSwitch=PartyMapEditor.activeLightsSwitch();
         }
