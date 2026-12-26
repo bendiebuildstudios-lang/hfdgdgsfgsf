@@ -94,7 +94,11 @@ public final class PartyGamesMenuScreen extends Screen {
                     addSecondaryButton("CLOSE SECRET SELECTOR", b -> { secretModesOpen = false; show(Page.HOME); },
                         x + 12, gameY + 104, w - 24, 28);
                 } else {
-                    // HOME is an information landing page; navigation stays in the left rail.
+                    addPrimaryButton("PLAY MINIGAMES", b ->
+                        Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen()),
+                        x + 12, top + 164, w - 24, 38);
+                    addSecondaryButton("BINGO MODES", b -> show(Page.MODES),
+                        x + 12, top + 210, w - 24, 32);
                 }
             }
             case MODES -> {
