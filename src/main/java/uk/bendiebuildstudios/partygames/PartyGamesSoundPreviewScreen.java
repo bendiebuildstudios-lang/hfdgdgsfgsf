@@ -6,127 +6,88 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/** Clickable gallery for checking which image is paired with each recorded call. */
+/**
+ * Full-screen, image-only test gallery. Every image is visible at once;
+ * clicking a tile plays only that image's linked numbered voice clip.
+ */
 public final class PartyGamesSoundPreviewScreen extends Screen {
-    private static final int COLUMNS = 5;
-    private static final int ROWS = 4;
-    private static final int PAGE_SIZE = COLUMNS * ROWS;
     private final PartyGamesImageTheme.Theme theme;
-    private int page;
-    private int selectedNumber;
+    private int columns;
+    private int rows;
+    private int cellWidth;
+    private int cellHeight;
 
     public PartyGamesSoundPreviewScreen(PartyGamesImageTheme.Theme theme) {
-        super(Component.literal("Bingo Sound Preview"));
+        super(Component.literal("Image Test"));
         this.theme = theme;
+    }
+
+    private void layout() {
+        int count = theme.imageCount();
+        columns = Math.max(1, (int)Math.ceil(Math.sqrt(count * (width / (double)Math.max(1, height)))));
+        columns = Math.min(columns, Math.max(1, width / 48));
+        rows = (count + columns - 1) / columns;
+        cellWidth = Math.max(1, width / columns);
+        cellHeight = Math.max(1, height / rows);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
-        int left = Math.max(8, (width - 470) / 2);
-        int top = 24;
-        int panelRight = Math.min(width - 8, left + 470);
-        g.fill(0, 0, width, height, 0xD9000000);
-        g.fill(left, top, panelRight, height - 24, 0xF0101825);
-        g.fill(left, top, panelRight, top + 3, 0xFFFFD34E);
-        g.centeredText(font, Component.literal(theme.displayName().toUpperCase(java.util.Locale.ROOT) + " SOUND PREVIEW"),
-            width / 2, top + 10, 0xFFFFE477);
-        g.centeredText(font, Component.literal("Click an image to play its linked call"),
-            width / 2, top + 25, 0xFFD8E2EF);
+        layout();
 
-        int start = page * PAGE_SIZE;
-        int cellW = 88;
-        int cellH = 78;
-        int gridW = COLUMNS * cellW;
-        int gridLeft = (width - gridW) / 2;
-        int gridTop = top + 48;
-        for (int i = 0; i < PAGE_SIZE; i++) {
-            int number = start + i + 1;
-            if (number > theme.imageCount()) break;
-            int col = i % COLUMNS;
-            int row = i / COLUMNS;
-            int x = gridLeft + col * cellW;
-            int y = gridTop + row * cellH;
+        // No title, announcer, menu, navigation, or game HUD: only the photos
+        // and their own sound/subtitle labels are drawn.
+        g.fill(0, 0, width, height, 0xFF080B10);
+        for (int number = 1; number <= theme.imageCount(); number++) {
+            int index = number - 1;
+            int col = index % columns;
+            int row = index / columns;
+            int x = col * cellWidth;
+            int y = row * cellHeight;
+            int right = col == columns - 1 ? width : x + cellWidth;
+            int bottom = row == rows - 1 ? height : y + cellHeight;
+            int w = right - x;
+            int h = bottom - y;
+            boolean hovered = mouseX >= x && mouseX < right && mouseY >= y && mouseY < bottom;
+
+            g.fill(x + 1, y + 1, right - 1, bottom - 1, hovered ? 0xFF52677D : 0xFF202B38);
+            int imageBottom = y + Math.max(1, (int)(h * 0.62));
+            g.blit(theme.textureFor(number), x + 3, y + 3, right - 3, imageBottom,
+                0.0F, 1.0F, 0.0F, 1.0F);
+
+            int textY = imageBottom + 2;
+            int textWidth = Math.max(1, w - 8);
+            String name = theme.imageName(number);
+            g.centeredText(font, Component.literal(name), x + w / 2, textY,
+                hovered ? 0xFFFFFFA8 : 0xFFFFFFFF);
+
             boolean hasSound = PartyGamesAudio.hasImagePreviewSound(theme, number);
-            boolean hovered = mouseX >= x && mouseX < x + cellW - 4 && mouseY >= y && mouseY < y + cellH - 4;
-            g.fill(x, y, x + cellW - 4, y + cellH - 4, hovered ? 0xFF40536A : 0xFF263447);
-            g.blit(theme.textureFor(number), x + 5, y + 4, x + cellW - 9, y + 51, 0.0F, 1.0F, 0.0F, 1.0F);
-            g.centeredText(font, Component.literal(number + ". " + theme.imageName(number)),
-                x + (cellW - 4) / 2, y + 54, 0xFFFFFFFF);
-            g.centeredText(font, Component.literal(hasSound ? "▶ PLAY SOUND" : "NO RECORDING"),
-                x + (cellW - 4) / 2, y + 66, hasSound ? 0xFF7CFFA0 : 0xFFFF8585);
-            if (!hasSound) g.fill(x + 2, y + 2, x + cellW - 6, y + cellH - 6, 0x33000000);
-        }
+            g.centeredText(font, Component.literal(hasSound ? "▶ PLAY SOUND" : "NO SOUND"),
+                x + w / 2, textY + 10, hasSound ? 0xFF8FFFB0 : 0xFFFF8888);
 
-        int pages = Math.max(1, (theme.imageCount() + PAGE_SIZE - 1) / PAGE_SIZE);
-        if (selectedNumber > 0) {
-            int captionTop = height - 78;
-            g.fill(left + 8, captionTop, panelRight - 8, captionTop + 27, 0xEE080D14);
-            g.centeredText(font, Component.literal("PLAYING: " + theme.imageName(selectedNumber)
-                + "  •  IMAGE " + selectedNumber), width / 2, captionTop + 3, 0xFFFFD76A);
-            String subtitle = PartyGamesCallouts.imageNumber(theme, selectedNumber);
-            var lines = font.split(Component.literal("SUBTITLE: " + subtitle), panelRight - left - 28);
-            for (int line = 0; line < Math.min(2, lines.size()); line++) {
-                g.centeredText(font, lines.get(line), width / 2, captionTop + 14 + line * 9, 0xFFFFFFFF);
+            String subtitle = PartyGamesCallouts.imageNumber(theme, number);
+            var lines = font.split(Component.literal(subtitle), textWidth);
+            int maxLines = Math.max(1, (bottom - (textY + 21) - 2) / 9);
+            int lineCount = Math.min(Math.min(3, maxLines), lines.size());
+            for (int line = 0; line < lineCount; line++) {
+                g.centeredText(font, lines.get(line), x + w / 2, textY + 21 + line * 9,
+                    0xFFDCE6F2);
             }
-        } else {
-            g.fill(left + 8, height - 67, panelRight - 8, height - 48, 0xAA080D14);
-            g.centeredText(font, Component.literal("Select an image to see its spoken subtitle here."),
-                width / 2, height - 61, 0xFFD8E2EF);
         }
-        g.centeredText(font, Component.literal("PAGE " + (page + 1) + " / " + pages),
-            width / 2, height - 27, 0xFFEAF0F8);
-        g.fill(width / 2 - 112, height - 33, width / 2 - 48, height - 13, 0xFF35465A);
-        g.centeredText(font, Component.literal("‹ PREVIOUS"), width / 2 - 80, height - 28, 0xFFFFFFFF);
-        g.fill(width / 2 + 48, height - 33, width / 2 + 112, height - 13, 0xFF35465A);
-        g.centeredText(font, Component.literal("NEXT ›"), width / 2 + 80, height - 28, 0xFFFFFFFF);
-        g.fill(panelRight - 25, top + 7, panelRight - 7, top + 25, 0xFF7A3038);
-        g.centeredText(font, Component.literal("X"), panelRight - 16, top + 11, 0xFFFFFFFF);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() != 0) return super.mouseClicked(event, doubleClick);
-        double mx = event.x(), my = event.y();
-        int left = Math.max(8, (width - 470) / 2);
-        int panelRight = Math.min(width - 8, left + 470);
-        int top = 24;
-        if (mx >= panelRight - 25 && mx < panelRight - 7 && my >= top + 7 && my < top + 25) {
-            Minecraft.getInstance().gui.setScreen(null);
-            return true;
+        layout();
+        int col = Math.max(0, Math.min(columns - 1, (int)(event.x() / cellWidth)));
+        int row = Math.max(0, Math.min(rows - 1, (int)(event.y() / cellHeight)));
+        int number = row * columns + col + 1;
+        if (event.x() < 0 || event.y() < 0 || number > theme.imageCount()) return true;
+        if (PartyGamesAudio.hasImagePreviewSound(theme, number)) {
+            PartyGamesAudio.playImagePreview(theme, number);
         }
-        if (my >= height - 33 && my < height - 13) {
-            if (mx >= width / 2 - 112 && mx < width / 2 - 48) {
-                page = Math.max(0, page - 1);
-                return true;
-            }
-            if (mx >= width / 2 + 48 && mx < width / 2 + 112) {
-                int pages = Math.max(1, (theme.imageCount() + PAGE_SIZE - 1) / PAGE_SIZE);
-                page = Math.min(pages - 1, page + 1);
-                return true;
-            }
-        }
-
-        int cellW = 88, cellH = 78;
-        int gridLeft = (width - COLUMNS * cellW) / 2;
-        int gridTop = top + 48;
-        if (mx >= gridLeft && mx < gridLeft + COLUMNS * cellW
-            && my >= gridTop && my < gridTop + ROWS * cellH) {
-            int col = (int)(mx - gridLeft) / cellW;
-            int row = (int)(my - gridTop) / cellH;
-            int number = page * PAGE_SIZE + row * COLUMNS + col + 1;
-            if (number <= theme.imageCount()) {
-                if (PartyGamesAudio.hasImagePreviewSound(theme, number)) {
-                    selectedNumber = number;
-                    PartyGamesAudio.playImagePreview(theme, number);
-                } else {
-                    // Still select the image so its linked subtitle/name is visible,
-                    // even when this theme has no recording installed for that number.
-                    selectedNumber = number;
-                }
-                return true;
-            }
-        }
-        return super.mouseClicked(event, doubleClick);
+        return true;
     }
 }
