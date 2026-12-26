@@ -320,31 +320,28 @@ public final class PartyGamesWorldRenderer {
     /** Stable, block-model-style map markers: no particle emitters or random jitter. */
     private static void drawAmongUsMapProps(LevelRenderContext context, PoseStack poseStack) {
         var meeting = PartyMapEditor.activeMeetingButton();
-        if (meeting != null) {
-            Identifier redWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/red_wool.png");
-            poseStack.pushPose();
-            poseStack.translate(meeting.x(), meeting.y(), meeting.z());
-            context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(redWool),
-                (pose, out) -> box(out, pose, -1.0f, 0.04f, -1.0f, 2.0f, 0.52f, 2.0f));
-            poseStack.popPose();
-        }
+        if (meeting != null) drawMapBeacon(context, poseStack, meeting, 70, 255, 80);
         var lights = PartyMapEditor.activeLightsSwitch();
         if (lights != null) {
-            Identifier grayWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/gray_wool.png");
-            poseStack.pushPose();
-            poseStack.translate(lights.x(), lights.y(), lights.z());
-            context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(grayWool),
-                (pose, out) -> box(out, pose, -1.0f, 0.15f, -0.16f, 2.0f, 2.35f, 0.18f));
-            poseStack.popPose();
+            boolean test = PartyMapEditor.lightsTest();
+            drawMapBeacon(context, poseStack, lights, test ? 255 : 80, test ? 55 : 220, test ? 45 : 255);
         }
-        Identifier markerWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
-        for (PartyMapEditor.Point task : PartyMapEditor.activeTasks()) {
-            poseStack.pushPose();
-            poseStack.translate(task.x() + 0.5, task.y() + 0.05, task.z() + 0.5);
-            context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(markerWool),
-                (pose, out) -> box(out, pose, -0.16f, 0.0f, -0.16f, 0.16f, 0.32f, 0.16f));
-            poseStack.popPose();
-        }
+        for (PartyMapEditor.Point task : PartyMapEditor.activeTasks())
+            drawMapBeacon(context, poseStack, task, 255, 230, 80);
+    }
+
+    /** Tall client-only beacon guide for tasks, meeting button and lights. */
+    private static void drawMapBeacon(LevelRenderContext context, PoseStack poseStack,
+                                      PartyMapEditor.Point point, int red, int green, int blue) {
+        double x=point.x()+0.5, z=point.z()+0.5, y=point.y()+0.15;
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
+            for (double offset : new double[]{-0.055,0.055}) {
+                out.addVertex(pose,(float)(x+offset),(float)y,(float)z).setColor(red,green,blue,255).setNormal(pose,0,1,0).setLineWidth(5.0f);
+                out.addVertex(pose,(float)(x+offset),(float)(y+48.0),(float)z).setColor(red,green,blue,255).setNormal(pose,0,1,0).setLineWidth(5.0f);
+                out.addVertex(pose,(float)x,(float)y,(float)(z+offset)).setColor(red,green,blue,255).setNormal(pose,0,1,0).setLineWidth(5.0f);
+                out.addVertex(pose,(float)x,(float)(y+48.0),(float)(z+offset)).setColor(red,green,blue,255).setNormal(pose,0,1,0).setLineWidth(5.0f);
+            }
+        });
     }
 
     private static void drawAmongUsPlayers(LevelRenderContext context, PoseStack poseStack,
