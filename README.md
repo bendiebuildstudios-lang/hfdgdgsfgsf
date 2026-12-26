@@ -49,3 +49,30 @@ for the exact folder examples.
 - Fabric API: 0.161.0+26.2
 - Java: 25
 - Gradle: 9.7.1
+
+
+## Bingo hall setup
+
+Bingo venues and Bingo caller settings use `/bmap`. Among Us and Hide & Seek map editing remains under `/amap`.
+
+Run `/bmap guide` for the in-game step-by-step setup walkthrough. Common commands:
+
+- `/bmap hall create <name>`, `/bmap hall use <name>`, `/bmap hall edit <name>`, `/bmap hall list`
+- `/bmap hall waypoint` and `/bmap hall track`
+- `/bmap setupnpc`, `/bmap recordwalk`, `/bmap stopwalk`, `/bmap recordtalk`, `/bmap stoptalk`, `/bmap preview`
+
+For Disney Image Bingo only, the optional snow-woman assembly uses seven saved ingredient blocks:
+
+```text
+/bmap disney snowwoman wool1
+/bmap disney snowwoman wool2
+/bmap disney snowwoman stick1
+/bmap disney snowwoman stick2
+/bmap disney snowwoman carrot
+/bmap disney snowwoman button1
+/bmap disney snowwoman button2
+/bmap disney snowwoman set
+/bmap disney snowwoman status
+```
+
+Look directly at each ingredient block when saving it. Stand at the final assembly position and face the direction the snow-woman should face before running `set`. When Disney Image Bingo starts, the ingredients fly together; other Bingo themes are unchanged.
