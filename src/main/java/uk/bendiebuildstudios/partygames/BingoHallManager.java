@@ -46,7 +46,7 @@ public final class BingoHallManager {
         try {
             Files.createDirectories(directory());
             Path target = file(name);
-            if (Files.exists(target)) { source.sendFeedback(Component.literal("§cBingo hall already exists: " + name + ". Use /amap hall edit " + name + " or /amap hall use " + name + ".")); return 0; }
+            if (Files.exists(target)) { source.sendFeedback(Component.literal("§cBingo hall already exists: " + name + ". Use /bmap hall edit " + name + " or /bmap hall use " + name + ".")); return 0; }
             JsonObject data = new JsonObject();
             data.addProperty("name", name);
             Files.writeString(target, data.toString(), StandardCharsets.UTF_8);
@@ -67,7 +67,7 @@ public final class BingoHallManager {
     private static int activate(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, boolean editing) {
         String name = safeName(requested);
         if (name.isBlank() || !Files.isRegularFile(file(name))) {
-            source.sendFeedback(Component.literal("§cBingo hall not found. Create it with /amap hall create " + name + ".")); return 0;
+            source.sendFeedback(Component.literal("§cBingo hall not found. Create it with /bmap hall create " + name + ".")); return 0;
         }
         try {
             JsonObject data = JsonParser.parseString(Files.readString(file(name), StandardCharsets.UTF_8)).getAsJsonObject();
@@ -112,8 +112,31 @@ public final class BingoHallManager {
             source.sendFeedback(Component.literal("§cCould not save Bingo waypoint: " + ex.getMessage())); return 0;
         }
     }
+    /** Prints the complete Bingo-hall setup walkthrough, including the optional Disney-only snow-woman. */
+    public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String[] steps = {
+            "§6BINGO HALL SETUP — STEP BY STEP",
+            "§e1. Create a hall: §f/bmap hall create <name>",
+            "§e2. Select an existing hall: §f/bmap hall use <name> §7(or /bmap hall edit <name>)",
+            "§e3. Set the hall waypoint: stand at the destination and run §f/bmap hall waypoint",
+            "§e4. Set up the Bingo caller: stand where the caller should appear and run §f/bmap setupnpc",
+            "§e5. Optional caller walk: §f/bmap recordwalk §7→ walk the route → §f/bmap stopwalk",
+            "§e6. Optional caller speech gesture: §f/bmap recordtalk §7→ move your view → §f/bmap stoptalk",
+            "§e7. Preview the caller: §f/bmap preview",
+            "§dDISNEY IMAGE BINGO ONLY — SNOW-WOMAN ASSEMBLY",
+            "§e8. Build/place the seven ingredients: 2 wool, 2 sticks, 1 carrot and 2 buttons.",
+            "§e9. Look directly at each ingredient block and save it with §f/bmap disney snowwoman wool1|wool2|stick1|stick2|carrot|button1|button2",
+            "§e10. Stand where the snow-woman should assemble, face the direction she should look, then run §f/bmap disney snowwoman set",
+            "§e11. Check all saved positions with §f/bmap disney snowwoman status",
+            "§aWhen Disney Image Bingo starts, the saved ingredients fly in and assemble. Other Bingo themes are unaffected.",
+            "§7Hall list: /bmap hall list  •  Waypoint guidance: /bmap hall track"
+        };
+        for (String step : steps) source.sendFeedback(Component.literal(step));
+        return 1;
+    }
+
     public static int toggleWaypoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        if (waypoint == null) { source.sendFeedback(Component.literal("§cThis Bingo hall has no waypoint. Use /amap hall waypoint first.")); return 0; }
+        if (waypoint == null) { source.sendFeedback(Component.literal("§cThis Bingo hall has no waypoint. Use /bmap hall waypoint first.")); return 0; }
         waypointTracking = !waypointTracking;
         source.sendFeedback(Component.literal(waypointTracking ? "§aBingo hall waypoint guidance enabled." : "§eBingo hall waypoint guidance hidden."));
         return 1;
