@@ -407,7 +407,8 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyGamesGameState.tick();
             PartyMinigameState.tick();
             PartyMapEditor.tick();
-            PartyBingoNpc.tick();\n            PartyDisneySnowWoman.tick();
+            PartyBingoNpc.tick();
+            PartyDisneySnowWoman.tick();
             PartyPlunderHud.tick();
         });
     }
