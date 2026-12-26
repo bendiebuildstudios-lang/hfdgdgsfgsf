@@ -1,0 +1,104 @@
+package uk.bendiebuildstudios.partygames;
+
+import com.google.gson.*;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+
+/** Shared Hunger Games / Battle Royale arena setup. Both command roots edit the same maps. */
+public final class HungerGamesMapManager {
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("partygames-hg-maps.json");
+    private static final Map<String, Arena> MAPS = new LinkedHashMap<>();
+    private static String active = "default";
+    private static int guidePage;
+    private static boolean loaded;
+    private HungerGamesMapManager() {}
+
+    public record Arena(String name, List<BlockPos> spawns, List<BlockPos> chests,
+                        BlockPos podium, BlockPos min, BlockPos max) {}
+    private static final class MutableArena {
+        String name; List<BlockPos> spawns=new ArrayList<>(), chests=new ArrayList<>();
+        BlockPos podium, min, max;
+        MutableArena(String name){this.name=name;}
+        Arena freeze(){return new Arena(name,List.copyOf(spawns),List.copyOf(chests),podium,min,max);}
+    }
+    private static final Map<String, MutableArena> DATA = new LinkedHashMap<>();
+    private static void load() {
+        if(loaded)return; loaded=true;
+        try {
+            if(!Files.exists(FILE)){DATA.put("default",new MutableArena("default"));save();return;}
+            JsonObject root=JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();
+            active=root.has("active")?root.get("active").getAsString():"default";
+            JsonObject maps=root.getAsJsonObject("maps");
+            if(maps!=null) for(var entry:maps.entrySet()){
+                JsonObject j=entry.getValue().getAsJsonObject(); MutableArena a=new MutableArena(entry.getKey());
+                readPositions(j.getAsJsonArray("spawns"),a.spawns);readPositions(j.getAsJsonArray("chests"),a.chests);
+                a.podium=readPos(j.get("podium"));a.min=readPos(j.get("min"));a.max=readPos(j.get("max"));DATA.put(entry.getKey(),a);
+            }
+        } catch(Exception ignored){DATA.clear();}
+        if(DATA.isEmpty())DATA.put("default",new MutableArena("default"));
+        if(!DATA.containsKey(active))active=DATA.keySet().iterator().next();
+    }
+    private static void save(){
+        JsonObject root=new JsonObject(), maps=new JsonObject();root.addProperty("active",active);
+        for(MutableArena a:DATA.values()){
+            JsonObject j=new JsonObject();j.add("spawns",positions(a.spawns));j.add("chests",positions(a.chests));
+            if(a.podium!=null)j.add("podium",position(a.podium));if(a.min!=null)j.add("min",position(a.min));if(a.max!=null)j.add("max",position(a.max));
+            maps.add(a.name,j);
+        }
+        root.add("maps",maps);
+        try{Files.createDirectories(FILE.getParent());Files.writeString(FILE,new GsonBuilder().setPrettyPrinting().create().toJson(root));}
+        catch(IOException ignored){}
+    }
+    private static JsonArray positions(List<BlockPos> list){JsonArray a=new JsonArray();for(BlockPos p:list)a.add(position(p));return a;}
+    private static JsonArray position(BlockPos p){JsonArray a=new JsonArray();a.add(p.getX());a.add(p.getY());a.add(p.getZ());return a;}
+    private static BlockPos readPos(JsonElement e){if(e==null||!e.isJsonArray())return null;JsonArray a=e.getAsJsonArray();return a.size()==3?new BlockPos(a.get(0).getAsInt(),a.get(1).getAsInt(),a.get(2).getAsInt()):null;}
+    private static void readPositions(JsonArray a,List<BlockPos> out){if(a!=null)for(JsonElement e:a){BlockPos p=readPos(e);if(p!=null)out.add(p);}}
+    private static MutableArena current(){load();return DATA.computeIfAbsent(active,MutableArena::new);}
+    private static BlockPos here(){Minecraft c=Minecraft.getInstance();return c.player==null?null:c.player.blockPosition();}
+    private static int fail(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s,String msg){s.sendFeedback(Component.literal("§c"+msg));return 0;}
+    private static int ok(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s,String msg){s.sendFeedback(Component.literal("§a"+msg));return 1;}
+
+    public static int create(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        load();String n=name.toLowerCase(Locale.ROOT);if(!n.matches("[a-z0-9_-]{1,32}"))return fail(s,"Use a map name with letters, numbers, _ or -.");
+        if(DATA.containsKey(n))return fail(s,"That arena already exists.");DATA.put(n,new MutableArena(n));active=n;save();return ok(s,"Created and selected HG arena '"+n+"'.");
+    }
+    public static int use(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        load();String n=name.toLowerCase(Locale.ROOT);if(!DATA.containsKey(n))return fail(s,"Unknown arena. Use /hgmap list.");active=n;save();return ok(s,"Selected shared HG/BR arena '"+n+"'.");
+    }
+    public static int list(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){load();return ok(s,"Saved shared HG/BR arenas: "+String.join(", ",DATA.keySet())+" | Active: "+active);}
+    public static int spawn(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().spawns.add(p);save();return ok(s,"Added player spawn #"+current().spawns.size()+" at "+fmt(p));}
+    public static int chest(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().chests.add(p);save();return ok(s,"Registered chest #"+current().chests.size()+" at "+fmt(p));}
+    public static int podium(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().podium=p;save();return ok(s,"Podium location saved at "+fmt(p));}
+    public static int pos1(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().min=p;save();return ok(s,"Arena corner 1 saved at "+fmt(p));}
+    public static int pos2(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().max=p;save();return ok(s,"Arena corner 2 saved at "+fmt(p));}
+    public static int clear(String what,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        MutableArena a=current();switch(what.toLowerCase(Locale.ROOT)){
+            case "spawns"->a.spawns.clear();case "chests"->a.chests.clear();case "podium"->a.podium=null;case "bounds"->{a.min=null;a.max=null;}case "all"->{a.spawns.clear();a.chests.clear();a.podium=null;a.min=null;a.max=null;}default->{return fail(s,"Choose spawns, chests, podium, bounds or all.");}}
+        save();return ok(s,"Cleared "+what+" from arena '"+active+"'.");
+    }
+    public static int info(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        MutableArena a=current();String bounds=a.min==null||a.max==null?"not set":fmt(a.min)+" to "+fmt(a.max);
+        s.sendFeedback(Component.literal("§6HG/BR arena: §f"+active+"\n§eSpawns: §f"+a.spawns.size()+"\n§eChests: §f"+a.chests.size()+"\n§ePodium: §f"+(a.podium==null?"not set":fmt(a.podium))+"\n§eBounds: §f"+bounds));
+        return 1;
+    }
+    public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){guidePage=0;return nextGuide(s);}
+    public static int nextGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        String[] pages={
+            "§6HG/BR MAP GUIDE 1/5\n§fBoth /hgmap and /brmap edit the SAME arena data. Start with /hgmap create <name>, then /hgmap use <name>.",
+            "§6HG/BR MAP GUIDE 2/5\n§fWalk to each player start point and run /hgmap spawn. Add several spawn points so players are spread around the arena.",
+            "§6HG/BR MAP GUIDE 3/5\n§fStand at each chest location and run /hgmap chest. This records chest coordinates for the arena layout.",
+            "§6HG/BR MAP GUIDE 4/5\n§fSet arena corners with /hgmap pos1 and /hgmap pos2. Stand where the winners should appear and run /hgmap podium.",
+            "§6HG/BR MAP GUIDE 5/5\n§fUse /hgmap info to check setup, /hgmap list to see arenas, /hgmap clear <spawns|chests|podium|bounds|all> to reset sections. /hgmap next repeats the guide."
+        };
+        String page=pages[guidePage%pages.length];guidePage=(guidePage+1)%pages.length;s.sendFeedback(Component.literal(page));return 1;
+    }
+    private static String fmt(BlockPos p){return p.getX()+", "+p.getY()+", "+p.getZ();}
+    public static String activeName(){load();return active;}
+    public static Arena activeArena(){return current().freeze();}
+}
