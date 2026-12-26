@@ -301,7 +301,7 @@ public final class PartyMapEditor {
    "STEP 9/9 — Save with /amap save, preview with /amap preview, then activate with /amap use <map>."
   };
   if(guideStep<0||guideStep>=steps.length){source.sendFeedback(Component.literal("§aMAP SETUP GUIDE COMPLETE."));return;}
-  Component line=Component.literal("§e"+steps[guideStep]+" ");
+  var line=Component.literal("§e"+steps[guideStep]+" ");
   Component next=Component.literal("§a§l[NEXT]").withStyle(Style.EMPTY.withColor(0x55FF55).withClickEvent(new ClickEvent.RunCommand("/amap next")));
   source.sendFeedback(line.append(next));
  }
