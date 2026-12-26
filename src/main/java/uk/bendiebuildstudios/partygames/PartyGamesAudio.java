@@ -194,8 +194,51 @@ public final class PartyGamesAudio {
         return switch (theme) {
             case FOOD -> number <= 40 ? "bingo/image/bbq/" + number : null;
             case FORTNITE -> number <= 38 && number != 5 ? "bingo/image/fortnite/" + number : null;
-            case DISNEY -> number != 12 && number != 36 && number != 38
-                ? "bingo/image/disney/" + number : null;
+            case DISNEY -> {
+                int track = switch (theme.imageId(number)) {
+                    case "space" -> 1;
+                    case "racehorse" -> 2;
+                    case "balloongrandpa" -> 3;
+                    case "strongman" -> 4;
+                    case "jackjack" -> 5;
+                    case "runningboi" -> 6;
+                    case "dory" -> 7;
+                    case "clownfish" -> 8;
+                    case "racecar" -> 9;
+                    case "baymax" -> 10;
+                    case "alien" -> 11;
+                    case "migueel" -> 12;
+                    case "chefrat" -> 14;
+                    case "simba" -> 15;
+                    case "baloo" -> 16;
+                    case "winnie" -> 17;
+                    case "tigger", "longhair_princess" -> 18;
+                    case "lilo" -> 19;
+                    case "stitch", "slinky" -> 20;
+                    case "tinkerbelle" -> 21;
+                    case "woody" -> 22;
+                    case "male" -> 23;
+                    case "beast" -> 24;
+                    case "genie", "wishmaster" -> 25;
+                    case "beauty" -> 26;
+                    case "snowqueen" -> 28;
+                    case "peter_pan" -> 29;
+                    case "hook" -> 30;
+                    case "pumba" -> 31;
+                    case "moana" -> 34;
+                    case "demigod" -> 35;
+                    case "snow_white" -> 36;
+                    case "tapdancingrabbit" -> 37;
+                    case "aurora" -> 38;
+                    case "storybook_girl" -> 39;
+                    case "judy" -> 40;
+                    default -> -1;
+                };
+                // These three numbered Disney recordings are not present in the
+                // packaged audio set yet, so never show them as playable.
+                yield track > 0 && track != 12 && track != 36 && track != 38
+                    ? "bingo/image/disney/" + track : null;
+            }
             case MARVEL -> {
                 int track = switch (theme.imageId(number)) {
                     case "am" -> 8; case "bp" -> 16; case "bw" -> 6; case "ca" -> 2;
