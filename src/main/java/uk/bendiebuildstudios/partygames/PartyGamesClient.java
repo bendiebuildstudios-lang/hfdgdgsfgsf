@@ -380,6 +380,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 return 1;
             }));
             dispatcher.register(ClientCommands.literal("hg").executes(context -> startHungerGames(context.getSource())));
+            dispatcher.register(ClientCommands.literal("hungergames").executes(context -> startHungerGames(context.getSource())));
             dispatcher.register(ClientCommands.literal("br").executes(context -> startHungerGames(context.getSource())));
             dispatcher.register(ClientCommands.literal("partyminigames").executes(context -> {
                 var client = Minecraft.getInstance();
