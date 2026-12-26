@@ -76,3 +76,22 @@ For Disney Image Bingo only, the optional snow-woman assembly uses seven saved i
 ```
 
 Look directly at each ingredient block when saving it. Stand at the final assembly position and face the direction the snow-woman should face before running `set`. When Disney Image Bingo starts, the ingredients fly together; other Bingo themes are unchanged.
+
+
+## Hunger Games / Battle Royale arena setup
+
+`/hg` and `/br` start the same Hunger Games mode. The arena editor is shared too:
+`/hgmap` and `/brmap` are aliases and always edit the same saved arenas.
+
+Run `/hgmap guide` for the in-game walkthrough. Setup commands:
+
+- `/hgmap create <name>` — create and select an arena.
+- `/hgmap use <name>` — select an existing arena.
+- `/hgmap spawn` — save a player spawn point at your current block.
+- `/hgmap chest` — register a chest block at your current position.
+- `/hgmap pos1` and `/hgmap pos2` — save opposite arena-boundary corners.
+- `/hgmap podium` — save the podium location.
+- `/hgmap info` and `/hgmap list` — inspect saved setup.
+- `/hgmap clear <spawns|chests|podium|bounds|all>` — clear a setup section.
+
+Arena definitions are stored locally in `config/partygames-hg-maps.json`. Registered chest blocks can be right-clicked during Hunger Games to request a one-time random loot reward; the host validates that the player is close to the registered chest. The saved spawn points, boundary corners and podium are currently map-editor data; automatic player teleportation, boundary enforcement and a 1st/2nd/3rd podium ceremony are not yet implemented.
