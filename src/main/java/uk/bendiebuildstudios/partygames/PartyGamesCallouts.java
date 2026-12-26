@@ -63,9 +63,50 @@ public final class PartyGamesCallouts {
     private PartyGamesCallouts() {}
     public static String imageNumber(PartyGamesImageTheme.Theme theme,int number){
         if (theme == null || number < 1 || number > theme.imageCount()) return "Unknown picture";
-        String[] source = theme == PartyGamesImageTheme.Theme.DISNEY ? DISNEY
-            : theme == PartyGamesImageTheme.Theme.FOOD ? FOOD : null;
-        if (source != null && number <= source.length) return source[number - 1];
+        if (theme == PartyGamesImageTheme.Theme.DISNEY) {
+            int track = switch (theme.imageId(number)) {
+                case "space" -> 1;
+                case "racehorse" -> 2;
+                case "balloongrandpa" -> 3;
+                case "strongman" -> 4;
+                case "jackjack" -> 5;
+                case "runningboi" -> 6;
+                case "dory" -> 7;
+                case "clownfish" -> 8;
+                case "racecar" -> 9;
+                case "baymax" -> 10;
+                case "alien" -> 11;
+                case "migueel" -> 12;
+                case "chefrat" -> 14;
+                case "simba" -> 15;
+                case "baloo" -> 16;
+                case "winnie" -> 17;
+                case "tigger", "longhair_princess" -> 18;
+                case "lilo" -> 19;
+                case "stitch", "slinky" -> 20;
+                case "tinkerbelle" -> 21;
+                case "woody" -> 22;
+                case "male" -> 23;
+                case "beast" -> 24;
+                case "genie", "wishmaster" -> 25;
+                case "beauty" -> 26;
+                case "snowqueen" -> 28;
+                case "peter_pan" -> 29;
+                case "hook" -> 30;
+                case "pumba" -> 31;
+                case "moana" -> 34;
+                case "demigod" -> 35;
+                case "snow_white" -> 36;
+                case "tapdancingrabbit" -> 37;
+                case "aurora" -> 38;
+                case "storybook_girl" -> 39;
+                case "judy" -> 40;
+                default -> -1;
+            };
+            if (track > 0 && track <= DISNEY.length) return DISNEY[track - 1];
+            return theme.imageName(number);
+        }
+        if (theme == PartyGamesImageTheme.Theme.FOOD && number <= FOOD.length) return FOOD[number - 1];
         return theme.imageName(number);
     }
     public static String announcement(PartyGamesImageTheme.Theme theme,String clip){
