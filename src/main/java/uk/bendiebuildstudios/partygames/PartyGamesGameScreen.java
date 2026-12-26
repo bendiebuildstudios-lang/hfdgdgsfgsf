@@ -72,6 +72,13 @@ public final class PartyGamesGameScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         int centre = this.width / 2;
+        List<PartyGamesGameState.WinnerCard> claimWinners = PartyGamesGameState.roundClaimed
+            ? PartyGamesGameState.winnerCardsForStage(PartyGamesGameState.roundStage) : List.of();
+        int claimWinnerIndex = claimWinners.isEmpty() ? 0
+            : (int)((System.currentTimeMillis() / 4000L) % claimWinners.size());
+        PartyGamesGameState.WinnerCard claimWinner = claimWinners.isEmpty() ? null : claimWinners.get(claimWinnerIndex);
+        int[][][] displayCards = claimWinner == null ? PartyGamesGameState.cards : claimWinner.cards();
+        boolean[][][] displayMarks = claimWinner == null ? PartyGamesGameState.markedCards : claimWinner.marks();
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 5, 0xFFFFE45C);
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFE45C);
@@ -169,6 +176,7 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.fill(callPanelX + 9 + Math.round(88 * PartyGamesAudio.sliderPosition()), volumePanelY + 100,
             callPanelX + 15 + Math.round(88 * PartyGamesAudio.sliderPosition()), volumePanelY + 112, 0xFFFFFFFF);
 
+        if (PartyBingoPopout.mainCardVisible() && PartyGamesGameState.active && !PartyGamesGameState.won) {
         if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
             int cellW = BRITISH_CELL_WIDTH;
             int cellH = BRITISH_CELL_HEIGHT;
@@ -190,8 +198,8 @@ public final class PartyGamesGameScreen extends Screen {
                 for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) {
                     int x = startX + c * cellW;
                     int y = gridY + r * cellH;
-                    int number = PartyGamesGameState.cards[ticket][r][c];
-                    boolean marked = PartyGamesGameState.markedCards[ticket][r][c];
+                    int number = displayCards[ticket][r][c];
+                    boolean marked = displayMarks[ticket][r][c];
                     boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
                     int bg = number == 0 ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called ? 0xFFFFE45C : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8 : CosmeticProfile.cardColour();
                     graphics.fill(x, y, x + cellW - 1, y + cellH - 1, bg);
@@ -219,8 +227,8 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.fill(startX + 4 * cellW - 3, startY, startX + 4 * cellW, startY + 4 * cellH - 3, 0xFFE2E8FF);
             for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) {
                 int x = startX + c * cellW, y = startY + r * cellH;
-                int number = PartyGamesGameState.cards[0][r][c];
-                boolean marked = PartyGamesGameState.markedCards[0][r][c];
+                int number = displayCards[0][r][c];
+                boolean marked = displayMarks[0][r][c];
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
                 int bg = marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFE45C : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8 : CosmeticProfile.cardColour();
                 graphics.fill(x, y, x + cellW - 3, y + cellH - 3, bg);
@@ -297,8 +305,16 @@ public final class PartyGamesGameScreen extends Screen {
             }
         }
 
-        if (PartyBingoPopout.mainPetsVisible() && !CosmeticProfile.equipped().isEmpty()) drawPetPreview(graphics, this.font, 8, this.height - 146, mouseX, mouseY);
-        drawAnnouncer(graphics);
+        }
+        PartyBingoPopout.drawMainCardToggle(graphics, Minecraft.getInstance(), this.width, this.height);
+        if (PartyGamesGameState.active && !PartyGamesGameState.won && PartyBingoPopout.mainPetsVisible() && !CosmeticProfile.equipped().isEmpty()) drawPetPreview(graphics, this.font, 8, this.height - 146, mouseX, mouseY);
+        if (!PartyGamesGameState.roundClaimed) drawAnnouncer(graphics);
+        if (claimWinner != null && PartyBingoPopout.mainCardVisible()) {
+            String winnerName = PartyGamesRelayClient.playerName(claimWinner.playerId());
+            if (winnerName == null || winnerName.isBlank()) winnerName = claimWinner.playerId().startsWith("local:") ? Minecraft.getInstance().getUser().getName() : "Winner";
+            graphics.centeredText(this.font, Component.literal("BINGO CARD • " + winnerName), centre,
+                this.height / 2 + 164, 0xFFFFE45C);
+        }
         String spokenCaption=PartyGamesAudio.currentCaption();
         if(!spokenCaption.isBlank()){
             int captionWidth=Math.min(680,this.width-180);
