@@ -152,6 +152,8 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
+            dispatcher.register(ClientCommands.literal("brcheck")
+                .executes(context -> HungerGamesMapManager.check(context.getSource())));
             dispatcher.register(ClientCommands.literal("bingopopout").executes(context -> { PartyBingoPopout.toggle(); context.getSource().sendFeedback(Component.literal(PartyBingoPopout.enabled() ? "§aBingo popout enabled. Open chat to mark your compact card." : "§eBingo popout disabled.")); return 1; }));
             dispatcher.register(ClientCommands.literal("plunder").executes(context -> { CosmeticProfile.setDeveloperUnlocks(true); PartyPlunderHud.show(); context.getSource().sendFeedback(Component.literal("§6You found the pirate token! All Party Games shop items are temporarily unlocked for free.")); return 1; }));
             dispatcher.register(ClientCommands.literal("bingo")
