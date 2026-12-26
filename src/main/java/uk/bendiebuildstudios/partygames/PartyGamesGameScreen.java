@@ -221,7 +221,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int number = PartyGamesGameState.cards[0][r][c];
                 boolean marked = PartyGamesGameState.markedCards[0][r][c];
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
-                int bg = marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFE45C : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8 : cardColours[c];
+                int bg = marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFE45C : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8 : CosmeticProfile.cardColour();
                 graphics.fill(x, y, x + cellW - 3, y + cellH - 3, bg);
                 graphics.fill(x, y, x + cellW - 3, y + 2, 0xFFE2E8FF);
                 graphics.fill(x, y + cellH - 5, x + cellW - 3, y + cellH - 3, 0xFFE2E8FF);
@@ -258,7 +258,12 @@ public final class PartyGamesGameScreen extends Screen {
                     graphics.blit(PartyGamesGameState.imageTheme.textureFor(number),
                         x + 3, y + 3, x + cellW - 5, y + cellH - 5,
                         0.0F, 1.0F, 0.0F, 1.0F);
-
+                    if (!marked && called && !PartyGamesGameState.recentCalls().contains(number)) {
+                        graphics.fill(x, y, x + cellW - 2, y + 3, 0xFFFFD83D);
+                        graphics.fill(x, y + cellH - 5, x + cellW - 2, y + cellH - 2, 0xFFFFD83D);
+                        graphics.fill(x, y, x + 3, y + cellH - 2, 0xFFFFD83D);
+                        graphics.fill(x + cellW - 5, y, x + cellW - 2, y + cellH - 2, 0xFFFFD83D);
+                    }
                 }
             }
         } else {
