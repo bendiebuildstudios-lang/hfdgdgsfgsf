@@ -387,15 +387,6 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§eOpening Party Minigames."));
                 return 1;
             }));
-            dispatcher.register(ClientCommands.literal("bingo").executes(context -> {
-                Minecraft client = Minecraft.getInstance();
-                client.execute(() -> {
-                    if (client.gui.screen() instanceof PartyGamesGameScreen) client.gui.setScreen(null);
-                    else if (PartyGamesGameState.active) client.gui.setScreen(new PartyGamesGameScreen());
-                });
-                context.getSource().sendFeedback(Component.literal("§eToggled the Bingo board."));
-                return 1;
-            }));
             dispatcher.register(ClientCommands.literal("bingocreate").executes(context -> {
                 PartyGamesRelayClient.createLobby(net.minecraft.client.Minecraft.getInstance().getUser().getName());
                 context.getSource().sendFeedback(Component.literal("§eCreating Bingo party..."));
