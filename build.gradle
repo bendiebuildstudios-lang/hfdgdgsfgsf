@@ -161,6 +161,8 @@ def bingoReplacementImageAliases = [
     "disney/scrooge.png": "scrooge",
     "disney/snowqueen.png": "snowqueen",
     "disney/storybook girl.png": "storybook_girl",
+    "disney/spaceman.png": "spaceman",
+    "disney/tapdancingrabbit.png": "tapdancingrabbit",
     "disney/strongman.png": "strongman",
     "disney/wishmaster.png": "wishmaster",
     "disney/alien.png": "alien_legacy",
@@ -254,7 +256,7 @@ tasks.register("verifyBingoImages") {
         bingoImageSourceDir.eachFileRecurse { source ->
             if (source.isFile() && source.parentFile != bingoImageSourceDir && source.name.toLowerCase(Locale.ROOT).matches(/.*\.(png|jpg|jpeg|gif|bmp)$/)) {
                 def relative = bingoImageSourceDir.toPath().relativize(source.toPath()).toString().replace(File.separator, "/")
-                def isReplacementTheme = relative.startsWith("fortnite/") || relative.startsWith("marvel/")
+                def isReplacementTheme = relative.startsWith("fortnite/") || relative.startsWith("marvel/") || relative.startsWith("disney/")
                 if (!isReplacementTheme || bingoReplacementImageAliases.containsKey(relative)) sourceImages << source
             }
         }
