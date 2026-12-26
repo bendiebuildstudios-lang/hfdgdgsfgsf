@@ -36,6 +36,9 @@ public final class PartyGamesGameState {
     public static boolean won = false;
     public static int winTicks = 0;
     public static int petActionTicks = 0;
+    private static int petEmeraldCooldownTicks = 20 * 8;
+    private static int petEmeraldVisibleTicks = 0;
+    private static boolean petEmeraldVisible = false;
     public static boolean petSittingReaction = false;
     public static int special23Ticks = 0;
     public static int roundStage = 0;
@@ -79,6 +82,9 @@ public final class PartyGamesGameState {
         growledMisses.clear();
         petActionTicks = 0;
         petSittingReaction = false;
+        petEmeraldVisible = false;
+        petEmeraldVisibleTicks = 0;
+        petEmeraldCooldownTicks = 20 * (8 + RANDOM.nextInt(13));
         special23Ticks = 0;
         roundStage = 0;
         transitionTicks = 0;
@@ -689,6 +695,20 @@ public final class PartyGamesGameState {
         } catch (RuntimeException ignored) { }
     }
 
+    public static boolean petEmeraldVisible() { return petEmeraldVisible && CosmeticProfile.equipped().equals("villager"); }
+
+    public static boolean collectPetEmerald() {
+        if (!petEmeraldVisible()) return false;
+        petEmeraldVisible = false;
+        petEmeraldVisibleTicks = 0;
+        petEmeraldCooldownTicks = 20 * (8 + RANDOM.nextInt(13));
+        int balance = CosmeticProfile.addBingold(10);
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null) client.player.sendSystemMessage(Component.literal("§aVillager found an emerald! §6+10 Bingold §7• Balance: " + balance));
+        PartyGamesAudio.playDailyReward();
+        return true;
+    }
+
     public static void interactWithPet() {
         petActionTicks = 36;
         // Alternate the wolf's response: sometimes it sits, other times it gets excited.
@@ -705,6 +725,20 @@ public final class PartyGamesGameState {
         }
         if (winTicks > 0) winTicks--;
         if (petActionTicks > 0) petActionTicks--;
+        if (CosmeticProfile.equipped().equals("villager")) {
+            if (petEmeraldVisible) {
+                if (--petEmeraldVisibleTicks <= 0) {
+                    petEmeraldVisible = false;
+                    petEmeraldCooldownTicks = 20 * (8 + RANDOM.nextInt(13));
+                }
+            } else if (--petEmeraldCooldownTicks <= 0) {
+                petEmeraldVisible = true;
+                petEmeraldVisibleTicks = 20 * 8;
+            }
+        } else {
+            petEmeraldVisible = false;
+            petEmeraldVisibleTicks = 0;
+        }
         if (special23Ticks > 0) special23Ticks--;
         if (transitionTicks > 0) {
             transitionTicks--;
