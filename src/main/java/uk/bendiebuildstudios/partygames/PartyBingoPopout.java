@@ -235,6 +235,7 @@ public final class PartyBingoPopout {
         }
         if (popoutPlayersVisible && mx >= screen.width-30 && mx <= screen.width-8 && my >= 13 && my <= 31) { popoutPlayersVisible=false; return true; }
         if (popoutPetsVisible && !CosmeticProfile.equipped().isEmpty() && mx >= 8 && mx <= 116 && my >= 8 && my <= 142) {
+            if (mx >= 82 && mx <= 98 && my >= 80 && my <= 96 && PartyGamesGameState.collectPetEmerald()) return true;
             PartyGamesGameState.interactWithPet(); return true;
         }
         int buttonX = bingoButtonX(screen.width), buttonY = bingoButtonY(screen.height);
