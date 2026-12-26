@@ -210,10 +210,11 @@ public final class PartyMinigameState {
         if(selected==Game.HOT_POTATO&&!POTATO_SELECTION.isEmpty()) {
             practice=List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid));
         } else if(selected==Game.AMONG_US) {
-            practice=List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid),
-                new PartyGamesRelayClient.Player("practice-bot-1","Bot 1",false,""),
-                new PartyGamesRelayClient.Player("practice-bot-2","Bot 2",false,""),
-                new PartyGamesRelayClient.Player("practice-bot-3","Bot 3",false,""));
+            List<PartyGamesRelayClient.Player> placed=new ArrayList<>();
+            placed.add(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid));
+            for(int i=1;i<=3;i++)if(PartyMapEditor.botSpawn(i)!=null)
+                placed.add(new PartyGamesRelayClient.Player("practice-bot-"+i,"Bot "+i,false,""));
+            practice=placed;
         } else {
             practice=List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid),
                 new PartyGamesRelayClient.Player("practice-bot","Practice Bot",false,""));
@@ -266,14 +267,11 @@ public final class PartyMinigameState {
                 }
             }
         }
-        if (soloTest && selected == Game.AMONG_US && Minecraft.getInstance().player != null) {
-            var origin = Minecraft.getInstance().player;
+        if (soloTest && selected == Game.AMONG_US) {
             for (PlayerState bot : PLAYERS.values()) if (bot.id.startsWith("practice-bot")) {
                 int number = 1; try { number = Integer.parseInt(bot.id.substring("practice-bot-".length())); } catch (RuntimeException ignored) {}
-                bot.botX = origin.getX() + (number == 2 ? -4.0 : number == 3 ? 0.0 : 4.0);
-                bot.botY = origin.getY();
-                bot.botZ = origin.getZ() + (number == 3 ? -4.0 : 3.0);
-                bot.botPositionSet = true;
+                PartyMapEditor.Point spawn=PartyMapEditor.botSpawn(number);
+                if(spawn!=null){bot.botX=spawn.x()+0.5;bot.botY=spawn.y();bot.botZ=spawn.z()+0.5;bot.botPositionSet=true;}
             }
         }
         if (PLAYERS.size() < 2) {
