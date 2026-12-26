@@ -259,6 +259,14 @@ public final class PartyGamesGameScreen extends Screen {
                     graphics.blit(PartyGamesGameState.imageTheme.textureFor(number),
                         x + 3, y + 3, x + cellW - 5, y + cellH - 5,
                         0.0F, 1.0F, 0.0F, 1.0F);
+                    if (!marked && called) {
+                        // The image fills the tile, so show called-but-unmarked
+                        // squares with a bright gold frame instead of a hidden fill.
+                        graphics.fill(x, y, x + cellW - 2, y + 3, 0xFFFFD83D);
+                        graphics.fill(x, y + cellH - 5, x + cellW - 2, y + cellH - 2, 0xFFFFD83D);
+                        graphics.fill(x, y, x + 3, y + cellH - 2, 0xFFFFD83D);
+                        graphics.fill(x + cellW - 5, y, x + cellW - 2, y + cellH - 2, 0xFFFFD83D);
+                    }
                     if (marked) {
                         // Darken the picture and add a bold green frame and tick so marked
                         // image tiles remain obvious even when the source image is bright.
