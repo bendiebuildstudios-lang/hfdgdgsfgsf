@@ -170,6 +170,22 @@ public final class PartyMinigameScreen extends Screen {
                 : PartyGamesRelayClient.isHost() ? "HOST: CHOOSE A MINIGAME" : "WAITING FOR THE PARTY HOST";
             graphics.centeredText(font, Component.literal(lobbyMessage), cx, 58, 0xFFFFFFFF);
             graphics.centeredText(font, Component.literal(PartyGamesRelayClient.status()), cx, 78, 0xFFB8C8FF);
+            int podiumWidth = Math.min(300, width - 32);
+            int podiumLeft = cx - podiumWidth / 2;
+            int podiumTop = 104;
+            graphics.fill(podiumLeft, podiumTop, podiumLeft + podiumWidth, podiumTop + 116, 0xDD171820);
+            graphics.fill(podiumLeft, podiumTop, podiumLeft + podiumWidth, podiumTop + 4, 0xFFFFD84D);
+            graphics.centeredText(font, Component.literal("WINNERS PODIUM"), cx, podiumTop + 14, 0xFFFFE45C);
+            int stepWidth = Math.max(42, (podiumWidth - 32) / 3);
+            int firstX = cx - stepWidth - 8;
+            int secondX = cx - stepWidth / 2;
+            int thirdX = cx + 8;
+            graphics.fill(firstX, podiumTop + 56, firstX + stepWidth, podiumTop + 96, 0xFFB78B35);
+            graphics.fill(secondX, podiumTop + 72, secondX + stepWidth, podiumTop + 96, 0xFF8D96A5);
+            graphics.fill(thirdX, podiumTop + 82, thirdX + stepWidth, podiumTop + 96, 0xFF9A6848);
+            graphics.centeredText(font, Component.literal("1ST"), firstX + stepWidth / 2, podiumTop + 66, 0xFFFFFFFF);
+            graphics.centeredText(font, Component.literal("2ND"), secondX + stepWidth / 2, podiumTop + 78, 0xFFFFFFFF);
+            graphics.centeredText(font, Component.literal("3RD"), thirdX + stepWidth / 2, podiumTop + 84, 0xFFFFFFFF);
         } else {
             graphics.centeredText(font, Component.literal(PartyMinigameState.game().name().replace('_',' ')), cx, 54, 0xFFFFD84D);
             graphics.centeredText(font, Component.literal(PartyMinigameState.status()), cx, 72, 0xFFFFFFFF);
