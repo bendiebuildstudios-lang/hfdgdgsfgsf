@@ -75,8 +75,6 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 5, 0xFFFFE45C);
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFE45C);
-        if (PartyBingoPopout.mainPlayersVisible()) drawPartyHeads(graphics, this.width, 32);
-        PartyBingoPopout.drawMainControls(graphics, Minecraft.getInstance());
 
         // Countdown remains centred at the top; Menu is in the top-right corner.
         int barWidth = 180;
@@ -132,7 +130,8 @@ public final class PartyGamesGameScreen extends Screen {
         // The current call is displayed prominently on the left side.
         int latest = PartyGamesGameState.called.isEmpty() ? -1 : PartyGamesGameState.called.get(PartyGamesGameState.called.size() - 1);
         int callPanelX = 12;
-        int callPanelY = Math.max(24, this.height / 2 - 122);
+        int callPanelY = Math.max(24, this.height / 2 - 132);
+        int volumePanelY = Math.max(24, this.height / 2 - 122);
         graphics.fill(callPanelX, callPanelY, callPanelX + 112, callPanelY + 84, 0xDD111820);
         graphics.fill(callPanelX, callPanelY + 80, callPanelX + 112, callPanelY + 128, 0xDD111820);
         graphics.centeredText(this.font, Component.literal("NOW CALLING"), callPanelX + 56, callPanelY + 10, 0xFFFFE45C);
@@ -162,12 +161,12 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.centeredText(this.font, Component.literal("---"), callPanelX + 56, callPanelY + 48, 0xFFFFFFFF);
         }
         // Clickable volume slider.
-        graphics.centeredText(this.font, Component.literal("VOLUME"), callPanelX + 56, callPanelY + 90, 0xFFDAE4FF);
-        graphics.fill(callPanelX + 12, callPanelY + 103, callPanelX + 100, callPanelY + 109, 0xFF343B46);
-        graphics.fill(callPanelX + 12, callPanelY + 109,
-            callPanelX + 12 + Math.round(88 * PartyGamesAudio.sliderPosition()), callPanelY + 115, 0xFFFFE45C);
-        graphics.fill(callPanelX + 9 + Math.round(88 * PartyGamesAudio.sliderPosition()), callPanelY + 100,
-            callPanelX + 15 + Math.round(88 * PartyGamesAudio.sliderPosition()), callPanelY + 112, 0xFFFFFFFF);
+        graphics.centeredText(this.font, Component.literal("VOLUME"), callPanelX + 56, volumePanelY + 90, 0xFFDAE4FF);
+        graphics.fill(callPanelX + 12, volumePanelY + 103, callPanelX + 100, volumePanelY + 109, 0xFF343B46);
+        graphics.fill(callPanelX + 12, volumePanelY + 109,
+            callPanelX + 12 + Math.round(88 * PartyGamesAudio.sliderPosition()), volumePanelY + 115, 0xFFFFE45C);
+        graphics.fill(callPanelX + 9 + Math.round(88 * PartyGamesAudio.sliderPosition()), volumePanelY + 100,
+            callPanelX + 15 + Math.round(88 * PartyGamesAudio.sliderPosition()), volumePanelY + 112, 0xFFFFFFFF);
 
         if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
             int cellW = BRITISH_CELL_WIDTH;
@@ -259,25 +258,7 @@ public final class PartyGamesGameScreen extends Screen {
                     graphics.blit(PartyGamesGameState.imageTheme.textureFor(number),
                         x + 3, y + 3, x + cellW - 5, y + cellH - 5,
                         0.0F, 1.0F, 0.0F, 1.0F);
-                    if (!marked && called) {
-                        // The image fills the tile, so show called-but-unmarked
-                        // squares with a bright gold frame instead of a hidden fill.
-                        graphics.fill(x, y, x + cellW - 2, y + 3, 0xFFFFD83D);
-                        graphics.fill(x, y + cellH - 5, x + cellW - 2, y + cellH - 2, 0xFFFFD83D);
-                        graphics.fill(x, y, x + 3, y + cellH - 2, 0xFFFFD83D);
-                        graphics.fill(x + cellW - 5, y, x + cellW - 2, y + cellH - 2, 0xFFFFD83D);
-                    }
-                    if (marked) {
-                        // Darken the picture and add a bold green frame and tick so marked
-                        // image tiles remain obvious even when the source image is bright.
-                        graphics.fill(x + 3, y + 3, x + cellW - 5, y + cellH - 5, 0x99001808);
-                        graphics.fill(x, y, x + cellW - 2, y + 4, 0xFF35FF75);
-                        graphics.fill(x, y + cellH - 6, x + cellW - 2, y + cellH - 2, 0xFF35FF75);
-                        graphics.fill(x, y, x + 4, y + cellH - 2, 0xFF35FF75);
-                        graphics.fill(x + cellW - 6, y, x + cellW - 2, y + cellH - 2, 0xFF35FF75);
-                        graphics.fill(x + cellW - 21, y + 3, x + cellW - 4, y + 20, 0xEE07351A);
-                        graphics.centeredText(this.font, Component.literal("✓"), x + cellW - 12, y + 5, 0xFF55FF88);
-                    }
+
                 }
             }
         } else {
@@ -336,9 +317,7 @@ public final class PartyGamesGameScreen extends Screen {
                 lines.set(5,last+"...");
             }
             int lineHeight=11;
-            int captionBase=PartyGamesGameState.mode==PartyGamesGameState.Mode.ARCADE_4X4?this.height-42
-                :PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75?this.height-70
-                :PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5?76:this.height-94;
+            int captionBase=this.height-42;
             int captionY=captionBase-(lines.size()-1)*lineHeight;
             graphics.fill(centre-captionWidth/2-8,captionY-5,centre+captionWidth/2+8,
                 captionY+lines.size()*lineHeight+3,0xCC101827);
