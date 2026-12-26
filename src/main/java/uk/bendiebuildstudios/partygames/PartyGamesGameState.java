@@ -20,7 +20,7 @@ public final class PartyGamesGameState {
     public enum Mode { BRITISH_90, AMERICAN_75, IMAGE_5X5, ARCADE_4X4 }
 
     private static final Random RANDOM = new Random();
-    private static final int AUTO_CALL_INTERVAL_TICKS = 300; // 15 seconds
+    private static final int AUTO_CALL_INTERVAL_TICKS = 200; // 10 seconds
     private static final int FIRST_CALL_INTERVAL_TICKS = 80; // 4 seconds
     private static int autoCallTicks = 0;
     private static int countdownTicks = 0;
@@ -337,7 +337,7 @@ public final class PartyGamesGameState {
 
     private static void beginClaimWindow() {
         roundClaimed = true;
-        transitionTicks = 300; // 15 seconds for every player to submit a claim.
+        transitionTicks = 200; // 10 seconds for every player to submit a claim.
         claimPromptPending = true; // Wait for the Bingo callout to finish before asking for other claims.
         PartyGamesRelayClient.publishState();
     }
