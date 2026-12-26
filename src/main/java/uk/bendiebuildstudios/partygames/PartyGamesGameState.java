@@ -42,6 +42,7 @@ public final class PartyGamesGameState {
     public static int transitionTicks = 0;
     public static boolean roundClaimed = false;
     private static boolean claimPromptPending = false;
+    private static boolean replayLastCallPending = false;
     public static int hostEndedTicks = 0;
     private static int relaySyncTicks = 0;
     private static String gameId = UUID.randomUUID().toString();
@@ -339,6 +340,7 @@ public final class PartyGamesGameState {
         roundClaimed = true;
         transitionTicks = 200; // 10 seconds for every player to submit a claim.
         claimPromptPending = true; // Wait for the Bingo callout to finish before asking for other claims.
+        replayLastCallPending = !called.isEmpty();
         PartyGamesRelayClient.publishState();
     }
 
@@ -629,7 +631,9 @@ public final class PartyGamesGameState {
             if (!wasWon && won && PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost())
                 CosmeticProfile.awardWinBingold();
             roundStage = snapshot.get("roundStage").getAsInt();
+            boolean wasRoundClaimed = roundClaimed;
             roundClaimed = snapshot.has("roundClaimed") && snapshot.get("roundClaimed").getAsBoolean();
+            if (!wasRoundClaimed && roundClaimed && !called.isEmpty()) replayLastCallPending = true;
             if (snapshot.has("winnerCards")) {
                 stageWinnerCards.clear();
                 snapshot.getAsJsonArray("winnerCards").forEach(element -> {
@@ -701,6 +705,11 @@ public final class PartyGamesGameState {
         if (special23Ticks > 0) special23Ticks--;
         if (transitionTicks > 0) {
             transitionTicks--;
+            if (replayLastCallPending && !PartyGamesAudio.isAnnouncementPlaying() && !called.isEmpty()) {
+                PartyGamesAudio.playNumber(mode, called.get(called.size() - 1));
+                autoCallTicks = 0;
+                replayLastCallPending = false;
+            }
             if (claimPromptPending && !PartyGamesAudio.isAnnouncementPlaying()) {
                 PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
                 claimPromptPending = false;
