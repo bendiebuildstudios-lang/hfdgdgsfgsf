@@ -317,7 +317,7 @@ public final class PartyGamesGameScreen extends Screen {
         if (PartyGamesGameState.active && !PartyGamesGameState.won && PartyBingoPopout.mainPetsVisible() && !CosmeticProfile.equipped().isEmpty()) drawPetPreview(graphics, this.font, 8, this.height - 146, mouseX, mouseY);
         if (!PartyGamesGameState.roundClaimed) drawAnnouncer(graphics);
         if (claimWinner != null && PartyBingoPopout.mainCardVisible()) {
-            String winnerName = PartyGamesRelayClient.playerName(claimWinner.playerId());
+            String winnerName = displayPlayerName(claimWinner.playerId());
             if (winnerName == null || winnerName.isBlank()) winnerName = claimWinner.playerId().startsWith("local:") ? Minecraft.getInstance().getUser().getName() : "Winner";
             graphics.centeredText(this.font, Component.literal("BINGO CARD • " + winnerName), centre,
                 this.height / 2 + 164, 0xFFFFE45C);
