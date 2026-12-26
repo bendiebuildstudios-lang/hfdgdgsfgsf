@@ -77,8 +77,8 @@ public final class PartyGamesGameScreen extends Screen {
         int claimWinnerIndex = claimWinners.isEmpty() ? 0
             : (int)((System.currentTimeMillis() / 4000L) % claimWinners.size());
         PartyGamesGameState.WinnerCard claimWinner = claimWinners.isEmpty() ? null : claimWinners.get(claimWinnerIndex);
-        int[][][] displayCards = claimWinner == null ? PartyGamesGameState.cards : claimWinner.cards();
-        boolean[][][] displayMarks = claimWinner == null ? PartyGamesGameState.markedCards : claimWinner.marks();
+        int[][][] displayCards = PartyGamesGameState.cards;
+        boolean[][][] displayMarks = PartyGamesGameState.markedCards;
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 5, 0xFFFFE45C);
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFE45C);
@@ -315,13 +315,8 @@ public final class PartyGamesGameScreen extends Screen {
         }
         PartyBingoPopout.drawMainCardToggle(graphics, Minecraft.getInstance(), this.width, this.height);
         if (PartyGamesGameState.active && !PartyGamesGameState.won && PartyBingoPopout.mainPetsVisible() && !CosmeticProfile.equipped().isEmpty()) drawPetPreview(graphics, this.font, 8, this.height - 146, mouseX, mouseY);
-        if (!PartyGamesGameState.roundClaimed) drawAnnouncer(graphics);
-        if (claimWinner != null && PartyBingoPopout.mainCardVisible()) {
-            String winnerName = displayPlayerName(claimWinner.playerId());
-            if (winnerName == null || winnerName.isBlank()) winnerName = claimWinner.playerId().startsWith("local:") ? Minecraft.getInstance().getUser().getName() : "Winner";
-            graphics.centeredText(this.font, Component.literal("BINGO CARD • " + winnerName), centre,
-                this.height / 2 + 164, 0xFFFFE45C);
-        }
+        if (claimWinner != null) drawClaimWinnerCard(graphics, claimWinner, blinkWinnerForClaim());
+        else drawAnnouncer(graphics);
         String spokenCaption=PartyGamesAudio.currentCaption();
         if(!spokenCaption.isBlank()){
             int captionWidth=Math.min(680,this.width-180);
@@ -413,6 +408,64 @@ public final class PartyGamesGameScreen extends Screen {
                     podiumX, podiumTop + 34, podiumColours[i]);
             }
         }
+    }
+
+    private static boolean blinkWinnerForClaim() {
+        return ((System.currentTimeMillis() / 350L) & 1L) == 0L;
+    }
+
+    /** Replaces the announcer with the current claimant's full-size card while claims are checked. */
+    private void drawClaimWinnerCard(GuiGraphicsExtractor g, PartyGamesGameState.WinnerCard winner, boolean blink) {
+        int left = this.width - 252;
+        int top = this.height / 2 - 132;
+        int[][][] numbers = winner.cards();
+        boolean[][][] marks = winner.marks();
+        String name = displayPlayerName(winner.playerId());
+        g.fill(left - 8, top - 8, left + 232, top + 232, 0xEE101820);
+        g.fill(left - 8, top - 8, left + 232, top - 4, 0xFFFFD447);
+        g.centeredText(this.font, Component.literal("BINGO • " + name), left + 112, top + 2, 0xFFFFE45C);
+        int bottom;
+        if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
+            int cellW = 22, cellH = 15;
+            for (int ticket = 0; ticket < 3; ticket++) {
+                int gridY = top + 23 + ticket * 63;
+                g.centeredText(this.font, Component.literal("TICKET " + (ticket + 1)), left + 99, gridY - 10, 0xFFD8E6F5);
+                for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++) {
+                    int x = left + col * cellW, y = gridY + row * cellH;
+                    int value = numbers[ticket][row][col];
+                    boolean marked = marks[ticket][row][col];
+                    g.fill(x, y, x + cellW - 1, y + cellH - 1, marked ? CosmeticProfile.markColour() : CosmeticProfile.cardColour());
+                    if (value > 0) g.centeredText(this.font, Component.literal(Integer.toString(value)), x + cellW / 2, y + 3, 0xFFFFFFFF);
+                    if (blink && PartyBingoPopout.isWinningSquare(numbers, marks, ticket, row, col))
+                        PartyBingoPopout.drawRedOutline(g, x, y, cellW - 1, cellH - 1);
+                }
+            }
+            bottom = top + 23 + 3 * 63 - 3;
+        } else {
+            int count = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
+            int cellW = count == 4 ? 40 : 36;
+            int cellH = count == 4 ? 32 : 28;
+            int gridW = count * cellW;
+            int startX = left + (224 - gridW) / 2;
+            int startY = top + 28;
+            for (int row = 0; row < count; row++) for (int col = 0; col < count; col++) {
+                int x = startX + col * cellW, y = startY + row * cellH;
+                int value = numbers[0][row][col];
+                boolean marked = marks[0][row][col];
+                g.fill(x, y, x + cellW - 2, y + cellH - 2, marked ? CosmeticProfile.markColour() : CosmeticProfile.cardColour());
+                if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 && value > 0) {
+                    g.blit(PartyGamesGameState.imageTheme.textureFor(value), x + 2, y + 2, x + cellW - 4, y + cellH - 4,
+                        0.0F, 1.0F, 0.0F, 1.0F);
+                } else {
+                    String label = value == 0 ? "FREE" : Integer.toString(value);
+                    g.centeredText(this.font, Component.literal(label), x + cellW / 2, y + cellH / 2 - 4, 0xFFFFFFFF);
+                }
+                if (blink && PartyBingoPopout.isWinningSquare(numbers, marks, 0, row, col))
+                    PartyBingoPopout.drawRedOutline(g, x, y, cellW - 2, cellH - 2);
+            }
+            bottom = startY + count * cellH;
+        }
+        g.centeredText(this.font, Component.literal(name), left + 112, bottom + 5, 0xFFFFFFFF);
     }
 
     /** Party members plus the local client, including ordinary singleplayer worlds. */
