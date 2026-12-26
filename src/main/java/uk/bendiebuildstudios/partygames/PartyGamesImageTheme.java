@@ -74,7 +74,7 @@ public final class PartyGamesImageTheme {
             "self_revive_device_item_fortnite",
             "shockwave",
             "slurpjuice",
-            "stormki",
+            "burger",
             "supply_drop_container_fortnite",
             "supply_llama_container_fortnite",
             "the_flowberry_fizz",
@@ -118,6 +118,7 @@ public final class PartyGamesImageTheme {
             "san",
             "she",
             "sil",
+            "sm",
             "sta",
             "tha",
             "tho",
@@ -194,7 +195,7 @@ public final class PartyGamesImageTheme {
             return switch(id){
                 case "dp" -> "Deadpool"; case "dpg" -> "Deadpool (Green)"; case "ds" -> "Doctor Strange";
                 case "gamo" -> "Gamora"; case "moo" -> "Moon Knight"; case "tho" -> "Thor"; case "wand" -> "Wanda";
-                case "wolv" -> "Wolverine"; case "x" -> "Weapon XI"; case "to" -> "Tony Stark / Iron Man"; case "tinkerbelle" -> "Tinker Bell";
+                case "wolv" -> "Wolverine"; case "x" -> "Weapon XI"; case "to" -> "Tony Stark / Iron Man"; case "sm" -> "Spider-Man"; case "tinkerbelle" -> "Tinker Bell";
                 case "mickey_mosue" -> "Mickey Mouse"; case "migueel" -> "Miguel"; case "peter_pan" -> "Peter Pan";
                 case "chefrat" -> "Remy"; case "clownfish" -> "Nemo"; case "racecar" -> "Lightning McQueen";
                 case "balloongrandpa" -> "Carl Fredricksen"; case "pizzaa" -> "Pizza"; case "oramge" -> "Orange";
