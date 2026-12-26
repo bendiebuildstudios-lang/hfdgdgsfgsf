@@ -122,7 +122,75 @@ def bingoReplacementImageAliases = [
     "marvel/WAND.png": "wand",
     "marvel/WOLV.png": "wolv",
     "marvel/X.png": "x",
-    "marvel/SM.jpg": "sm"
+    "marvel/SM.jpg": "sm",
+    "disney/ALIEN.png": "alien",
+    "disney/Aurora.png": "aurora",
+    "disney/Baloo.png": "baloo",
+    "disney/Baymax.png": "baymax",
+    "disney/Beast.png": "beast",
+    "disney/Dory.png": "dory",
+    "disney/Genie.png": "genie",
+    "disney/Hook.png": "hook",
+    "disney/JackJack.png": "jackjack",
+    "disney/Lilo.png": "lilo",
+    "disney/Male.png": "male",
+    "disney/Mickey Mosue.png": "mickey_mosue",
+    "disney/Migueel.png": "migueel",
+    "disney/Moana.png": "moana",
+    "disney/Peter Pan.png": "peter_pan",
+    "disney/Pumba.png": "pumba",
+    "disney/Racehorse.png": "racehorse",
+    "disney/SPACE.png": "space",
+    "disney/Simba.png": "simba",
+    "disney/Slinky.png": "slinky",
+    "disney/Snow white.png": "snow_white",
+    "disney/Stitch.png": "stitch",
+    "disney/Tigger.png": "tigger",
+    "disney/Tinkerbelle.png": "tinkerbelle",
+    "disney/Winnie.png": "winnie",
+    "disney/Woody.png": "woody",
+    "disney/balloongrandpa.png": "balloongrandpa",
+    "disney/beauty.png": "beauty",
+    "disney/chefrat.png": "chefrat",
+    "disney/clownfish.png": "clownfish",
+    "disney/demigod.png": "demigod",
+    "disney/judy.png": "judy",
+    "disney/longhair princess.png": "longhair_princess",
+    "disney/racecar.png": "racecar",
+    "disney/runningboi.png": "runningboi",
+    "disney/scrooge.png": "scrooge",
+    "disney/snowqueen.png": "snowqueen",
+    "disney/storybook girl.png": "storybook_girl",
+    "disney/strongman.png": "strongman",
+    "disney/wishmaster.png": "wishmaster",
+    "disney/alien.png": "alien_legacy",
+    "disney/aurora.png": "aurora_legacy",
+    "disney/baloo.png": "baloo_legacy",
+    "disney/baymax.png": "baymax_legacy",
+    "disney/beast.png": "beast_legacy",
+    "disney/dory.png": "dory_legacy",
+    "disney/genie.png": "genie_legacy",
+    "disney/hook.png": "hook_legacy",
+    "disney/jackjack.png": "jackjack_legacy",
+    "disney/lilo.png": "lilo_legacy",
+    "disney/male.png": "male_legacy",
+    "disney/mickey_mosue.png": "mickey_mosue_legacy",
+    "disney/migueel.png": "migueel_legacy",
+    "disney/moana.png": "moana_legacy",
+    "disney/peter_pan.png": "peter_pan_legacy",
+    "disney/pumba.png": "pumba_legacy",
+    "disney/racehorse.png": "racehorse_legacy",
+    "disney/space.png": "space_legacy",
+    "disney/simba.png": "simba_legacy",
+    "disney/slinky.png": "slinky_legacy",
+    "disney/snow_white.png": "snow_white_legacy",
+    "disney/stitch.png": "stitch_legacy",
+    "disney/tigger.png": "tigger_legacy",
+    "disney/tinkerbelle.png": "tinkerbelle_legacy",
+    "disney/winnie.png": "winnie_legacy",
+    "disney/woody.png": "woody_legacy",
+    "disney/longhair_princess.png": "longhair_princess_legacy",
+    "disney/storybook_girl.png": "storybook_girl_legacy"
 ]
 sourceSets.main.resources.setSrcDirs([bingoGeneratedResources, bingoGeneratedAudio, "src/main/resources"])
 
@@ -142,7 +210,7 @@ tasks.register("prepareBingoImages") {
             sourceRoot.eachFileRecurse { source ->
                 if (source.isFile() && source.parentFile != sourceRoot && source.name.toLowerCase(Locale.ROOT).matches(/.*\.(png|jpg|jpeg|gif|bmp)$/)) {
                     def relative = sourceRoot.toPath().relativize(source.toPath()).toString().replace(File.separator, "/")
-                    def isReplacementTheme = relative.startsWith("fortnite/") || relative.startsWith("marvel/")
+                    def isReplacementTheme = relative.startsWith("fortnite/") || relative.startsWith("marvel/") || relative.startsWith("disney/")
                     def replacementId = bingoReplacementImageAliases[relative]
                     if (isReplacementTheme && replacementId == null) return
                     def outputName = replacementId != null ? relative.substring(0, relative.indexOf("/")) + "/" + replacementId + ".png" : relative.substring(0, relative.lastIndexOf(".")) + ".png"
@@ -191,7 +259,7 @@ tasks.register("verifyBingoImages") {
             }
         }
         if (textures.size() != sourceImages.size())
-            throw new GradleException("Expected " + sourceImages.size() + " packaged Bingo textures (using current Fortnite/Marvel replacements), found " + textures.size())
+            throw new GradleException("Expected " + sourceImages.size() + " packaged Bingo textures (using current Fortnite/Marvel/Disney replacements), found " + textures.size())
         textures.each { texture ->
             if (javax.imageio.ImageIO.read(texture) == null)
                 throw new GradleException("Invalid packaged Bingo texture: " + texture)
