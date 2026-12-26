@@ -133,7 +133,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             } else {
                 PartyMinigameState.startSolo(PartyMinigameState.Game.HUNGER_GAMES);
             }
-            client.gui.setScreen(new PartyMinigameScreen());
+            client.gui.setScreen(null);
         });
         source.sendFeedback(Component.literal("§aStarting Hunger Games / Battle Royale."));
         return 1;
