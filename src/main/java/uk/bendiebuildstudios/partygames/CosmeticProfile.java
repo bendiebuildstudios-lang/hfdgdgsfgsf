@@ -136,7 +136,7 @@ public final class CosmeticProfile {
             case "card_ocean" -> 0xFF163D5A;
             case "card_rose" -> 0xFF63344F;
             case "card_gold" -> 0xFF66501E;
-            default -> 0xFF202A3B;
+            default -> 0xFF285C9B;
         };
     }
 
