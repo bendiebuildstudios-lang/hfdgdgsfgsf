@@ -41,7 +41,7 @@ public final class PartyGamesWorldRenderer {
         boolean disneySnowWoman = PartyDisneySnowWoman.visible();
         List<PartyMapEditor.Point> area = playingMap
             ? PartyMinigameState.mapArea() : PartyMapEditor.activeArea();
-        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller) || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !disneySnowWoman)) return;
+        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller && !disneySnowWoman) || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !disneySnowWoman)) return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         // Use a private stack: other renderers (notably shader pipelines) may leave the event stack empty.
