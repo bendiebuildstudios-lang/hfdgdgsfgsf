@@ -22,6 +22,7 @@ public final class PartyDisneySnowWoman {
     private static float targetYaw;
     private static int animationTicks = -1;
     private static boolean assembled;
+    private static String loadedHall;
     private static final int FLIGHT_TICKS = 100;
 
     private PartyDisneySnowWoman() {}
@@ -33,7 +34,11 @@ public final class PartyDisneySnowWoman {
     }
 
     private static void load() {
-        if (!SOURCES.isEmpty() || target != null) return;
+        String hall = BingoHallManager.activeHallName();
+        hall = hall == null ? "" : hall;
+        if (hall.equals(loadedHall)) return;
+        loadedHall = hall;
+        SOURCES.clear(); target = null; targetYaw = 0;
         try {
             JsonObject data = JsonParser.parseString(Files.readString(file(), StandardCharsets.UTF_8)).getAsJsonObject();
             for (String part : PARTS) {
@@ -175,10 +180,10 @@ public final class PartyDisneySnowWoman {
         double t = assembled ? 1.0 : Math.min(1.0, Math.max(0.0, (animationTicks - PARTS_INDEX(part) * 5) / (double) FLIGHT_TICKS));
         double arc = assembled ? 0 : Math.sin(t * Math.PI) * 1.1;
         double a = from.getX() + 0.5, b = from.getY() + 0.5, c = from.getZ() + 0.5;
-        double dx = target.getX() + end[0], dy = target.getY() + end[1], dz = target.getZ() + end[2];
+        double dy = target.getY() + end[1];
         double angle = Math.toRadians(targetYaw);
-        double rx = dx * Math.cos(angle) - dz * Math.sin(angle);
-        double rz = dx * Math.sin(angle) + dz * Math.cos(angle);
-        return new double[]{lerp(a, target.getX() + rx, t), lerp(b, dy, t) + arc, lerp(c, target.getZ() + rz, t)};
+        double rx = end[0] * Math.cos(angle) - end[2] * Math.sin(angle);
+        double rz = end[0] * Math.sin(angle) + end[2] * Math.cos(angle);
+        return new double[]{lerp(a, target.getX() + 0.5 + rx, t), lerp(b, dy, t) + arc, lerp(c, target.getZ() + 0.5 + rz, t)};
     }
 }
