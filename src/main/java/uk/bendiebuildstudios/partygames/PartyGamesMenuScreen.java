@@ -221,15 +221,9 @@ public final class PartyGamesMenuScreen extends Screen {
                 }
             }
             case COMING_SOON -> {
-                addPrimaryButton("OPEN PLAYABLE MINIGAMES", b ->
-                    Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen()),
-                    x + 12, top + 62, w - 24, 38);
-                addSecondaryButton("MINIGAME LOBBY / RULES", b ->
-                    Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen()),
-                    x + 12, top + 108, w - 24, 32);
+                // This legacy page no longer duplicates the secret minigame selector.
             }
             case PARTY -> {
-                addPrimaryButton("CREATE PARTY", b -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()), x + 12, this.height - 76, 170, 34);
                 addSecondaryButton("JOIN PARTY", b -> show(Page.CODE), x + 194, this.height - 76,
                     Math.max(140, Math.min(180, w - 206)), 34);
                 addSecondaryButton("LEAVE PARTY", b -> PartyGamesRelayClient.leave(), x + 12, this.height - 36, 170, 26);
