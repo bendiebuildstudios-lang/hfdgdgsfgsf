@@ -71,6 +71,26 @@ public final class PartyMinigameHud implements HudElement {
         } else if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
             PartyGamesGameScreen.drawPartyHeadsCentered(graphics,graphics.guiWidth(),8,visibleMembers);
         else PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
+        if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
+            && PartyMinigameState.hungerCountdownSeconds() > 0) {
+            int centre = graphics.guiWidth() / 2;
+            int middle = graphics.guiHeight() / 2;
+            int seconds = PartyMinigameState.hungerCountdownSeconds();
+            graphics.fill(centre - 118, middle - 82, centre + 118, middle + 82, 0xD9101420);
+            graphics.fill(centre - 118, middle - 82, centre + 118, middle - 78, 0xFFFF3B3B);
+            graphics.fill(centre - 118, middle + 78, centre + 118, middle + 82, 0xFFFF3B3B);
+            graphics.pose().pushMatrix();
+            graphics.pose().scale(5.0F, 5.0F);
+            graphics.centeredText(client.font, Component.literal(Integer.toString(seconds)),
+                Math.round(centre / 5.0F), Math.round((middle - 43) / 5.0F),
+                seconds == 1 ? 0xFFFF5555 : 0xFFFFFFFF);
+            graphics.pose().popMatrix();
+            graphics.centeredText(client.font, Component.literal("THE HUNGER GAMES"),
+                centre, middle + 28, 0xFFFFD84D);
+            graphics.centeredText(client.font, Component.literal("GET READY"),
+                centre, middle + 46, 0xFFFFFFFF);
+            return;
+        }
         if (PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO) {
             int centre = graphics.guiWidth() / 2;
             PartyMinigameState.PlayerState holder = PartyMinigameState.player(PartyMinigameState.potatoHolder());
