@@ -205,6 +205,7 @@ public final class PartyBingoPopout {
                     int colour = marked ? CosmeticProfile.markColour() : calledOutsideRecent ? 0xFFFFD34E : baseColour;
                     g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
                     if (n > 0) g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 1, 0xFFFFFFFF);
+                    if (!marked && calledOutsideRecent) drawCallOutline(g, cx, cy, cellW - 1, cellH - 1);
                     if (winner != null && blink && isWinningSquare(shownCards, shownMarks, t, r, c)) drawRedOutline(g, cx, cy, cellW - 1, cellH - 1);
                 }
             }
@@ -234,6 +235,8 @@ public final class PartyBingoPopout {
                 } else {
                     g.centeredText(mc.font, Component.literal("FREE"), cx + cellW / 2, cy + 4, 0xFFFFFFFF);
                 }
+                if (PartyGamesGameState.mode != PartyGamesGameState.Mode.IMAGE_5X5
+                    && !marked && calledOutsideRecent) drawCallOutline(g, cx, cy, cellW - 1, cellH - 1);
                 boolean highlight = winner != null && isWinningSquare(shownCards, shownMarks, 0, r, c);
                 if ((highlight && blink) || (winner == null && PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c])) drawPatternOutline(g, cx, cy, cellW - 1, cellH - 1);
             }
