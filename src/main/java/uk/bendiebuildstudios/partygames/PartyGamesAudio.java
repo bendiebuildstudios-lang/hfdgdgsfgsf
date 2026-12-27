@@ -200,7 +200,7 @@ public final class PartyGamesAudio {
             case FORTNITE -> number <= 38 && number != 5 ? "bingo/image/fortnite/" + number : null;
             case DISNEY -> {
                 int track = switch (theme.imageId(number)) {
-                    case "space" -> 1;
+                    case "space", "spaceman" -> 1;
                     case "racehorse" -> 2;
                     case "balloongrandpa" -> 3;
                     case "strongman" -> 4;
