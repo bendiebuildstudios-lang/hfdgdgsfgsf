@@ -23,6 +23,9 @@ import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.animal.bee.Bee;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.cubemob.Slime;
@@ -674,6 +677,13 @@ public final class PartyGamesGameScreen extends Screen {
 
         if (companion != null) {
             companion.setId(-1000 - Math.floorMod(pet.hashCode(), 1000));
+            String hatId = CosmeticProfile.petHatItem();
+            if (!hatId.isBlank()) {
+                try {
+                    var hatItem = BuiltInRegistries.ITEM.get(Identifier.parse(hatId)).orElseThrow().value();
+                    if (hatItem != Items.AIR) companion.setItemSlot(EquipmentSlot.HEAD, new ItemStack(hatItem));
+                } catch (RuntimeException ignored) { }
+            }
             if (companion instanceof Wolf wolf) {
                 wolf.setTame(true, true);
                 wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0 && PartyGamesGameState.petSittingReaction);
@@ -710,13 +720,7 @@ public final class PartyGamesGameScreen extends Screen {
             }
         }
         String accessory = CosmeticProfile.equippedAccessory();
-        if (accessory.equals("accessory_crown") || pet.equals("crown")) {
-            // Render the unlockable crown using Minecraft's 3D golden-helmet item model.
-            graphics.fill(left + 39, top + 17, left + 69, top + 23, 0xFFFFD84D);
-            graphics.fill(left + 43, top + 10, left + 49, top + 19, 0xFFFFE45C);
-            graphics.fill(left + 52, top + 7, left + 58, top + 19, 0xFFFFE45C);
-            graphics.fill(left + 61, top + 10, left + 67, top + 19, 0xFFFFE45C);
-        } else if (accessory.equals("accessory_scarf")) {
+        if (accessory.equals("accessory_scarf")) {
             graphics.fill(left + 39, top + 66, left + 73, top + 74, 0xFF2D8DDB);
             graphics.fill(left + 62, top + 70, left + 70, top + 87, 0xFF2D8DDB);
         } else if (accessory.equals("accessory_wings")) {
