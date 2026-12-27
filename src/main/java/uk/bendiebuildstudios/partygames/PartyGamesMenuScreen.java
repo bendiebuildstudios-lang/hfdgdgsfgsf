@@ -64,12 +64,12 @@ public final class PartyGamesMenuScreen extends Screen {
         int navW = NAV_WIDTH - 42;
 
         addNavButton("HOME", Page.HOME, navX, navY, navW);
-        addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 84, navW);
-        addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 126, navW);
-        addNavButton("JOIN WITH CODE", Page.CODE, navX, navY + 168, navW);
-        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 210, navW);
-        addNavButton("MINIGAMES", Page.COMING_SOON, navX, navY + 252, navW);
-        addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 294, navW);
+        addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 46, navW);
+        addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 88, navW);
+        addNavButton("JOIN WITH CODE", Page.CODE, navX, navY + 130, navW);
+        addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 172, navW);
+        addNavButton("MINIGAMES", Page.COMING_SOON, navX, navY + 214, navW);
+        addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 256, navW);
 
         int x = contentLeft();
         int w = contentWidth();
@@ -96,9 +96,9 @@ public final class PartyGamesMenuScreen extends Screen {
                 } else {
                     addPrimaryButton("PLAY MINIGAMES", b ->
                         Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen()),
-                        x + 12, top + 164, w - 24, 38);
+                        x + 12, top + 132, w - 24, 38);
                     addSecondaryButton("BINGO MODES", b -> show(Page.MODES),
-                        x + 12, top + 210, w - 24, 32);
+                        x + 12, top + 178, w - 24, 32);
                 }
             }
             case MODES -> {
@@ -458,6 +458,28 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.centeredText(this.font, Component.literal(value), x, y, color);
     }
 
+    /** Draw readable, word-wrapped card copy within the available card width. */
+    private void wrappedLabel(GuiGraphicsExtractor graphics, String value, int x, int y,
+                              int maxWidth, int lineHeight, int maxLines, int color) {
+        StringBuilder line = new StringBuilder();
+        int drawn = 0;
+        for (String word : value.split("\\s+")) {
+            String candidate = line.isEmpty() ? word : line + " " + word;
+            if (!line.isEmpty() && this.font.width(candidate) > maxWidth) {
+                label(graphics, line.toString(), x, y + drawn * lineHeight, color);
+                drawn++;
+                line.setLength(0);
+                line.append(word);
+                if (drawn >= maxLines - 1) break;
+            } else {
+                if (!line.isEmpty()) line.append(' ');
+                line.append(word);
+            }
+        }
+        if (!line.isEmpty() && drawn < maxLines)
+            label(graphics, line.toString(), x, y + drawn * lineHeight, color);
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         int x = contentLeft();
@@ -478,12 +500,12 @@ public final class PartyGamesMenuScreen extends Screen {
         int navY = Math.max(42, this.height / 2 - 158);
         int activeY = switch (page) {
             case HOME, MODES, TUTORIAL -> navY;
-            case PARTY -> navY + 84;
-            case SHOP -> navY + 126;
-            case CODE -> navY + 168;
-            case INVENTORY -> navY + 210;
-            case COMING_SOON -> navY + 252;
-            case REDEEM -> navY + 294;
+            case PARTY -> navY + 46;
+            case SHOP -> navY + 88;
+            case CODE -> navY + 130;
+            case INVENTORY -> navY + 172;
+            case COMING_SOON -> navY + 214;
+            case REDEEM -> navY + 256;
         };
         graphics.fill(16, activeY, 20, activeY + 30, 0xFFFFD84D);
 
@@ -594,28 +616,48 @@ public final class PartyGamesMenuScreen extends Screen {
                 else label(graphics, count + " owned unlocks", x + 24, 142, 0xFFF1F3FF);
             }
             case COMING_SOON -> {
-                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
-                label(graphics, "PARTY MINIGAMES", x + 24, 76, 0xFFFFE45C);
-                label(graphics, "Start a minigame by yourself for practice, or invite friends for multiplayer.", x + 24, 96, 0xFFF1F3FF);
-                label(graphics, "ROCK PAPER SCISSORS  •  ONLINE CHALLENGES  •  BEST OF THREE", x + 24, 322, 0xFFFFE45C);
-                label(graphics, "Solo practice is available now — no lobby or invite code required.", x + 24, 456, 0xFFFFE45C);
-                int cardW = (w - 56) / 3;
-                int cardY = 112;
-                panel(graphics, x + 16, cardY, cardW, 190, 0xFF5263A8);
-                label(graphics, "HUNGER GAMES", x + 26, cardY + 18, 0xFFFFE45C);
-                label(graphics, "Join an arena, fight other players", x + 26, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "with lightsaber duels and", x + 26, cardY + 78, 0xFFE0E7FF);
-                label(graphics, "survive until the end.", x + 26, cardY + 100, 0xFFE0E7FF);
-                panel(graphics, x + 28 + cardW, cardY, cardW, 190, 0xFF5263A8);
-                label(graphics, "AMONG US", x + 38 + cardW, cardY + 18, 0xFFFFE45C);
-                label(graphics, "Complete tasks at generated", x + 38 + cardW, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "locations, then teleport everyone", x + 38 + cardW, cardY + 78, 0xFFE0E7FF);
-                label(graphics, "together for meetings.", x + 38 + cardW, cardY + 100, 0xFFE0E7FF);
-                panel(graphics, x + 40 + cardW * 2, cardY, cardW, 190, 0xFF5263A8);
-                label(graphics, "HIDE N SEEK", x + 50 + cardW * 2, cardY + 18, 0xFFFFE45C);
-                label(graphics, "Seeker hunts players; punches", x + 50 + cardW * 2, cardY + 54, 0xFFFFFFFF);
-                label(graphics, "eliminate them. Player heads", x + 50 + cardW * 2, cardY + 78, 0xFFE0E7FF);
-                label(graphics, "are marked out when found.", x + 50 + cardW * 2, cardY + 100, 0xFFE0E7FF);
+                int panelTop = 48;
+                int panelHeight = Math.max(150, this.height - 64);
+                panel(graphics, x + 8, panelTop, w - 16, panelHeight, 0xFF343B78);
+                label(graphics, "PARTY MINIGAMES", x + 24, 66, 0xFFFFE45C);
+                wrappedLabel(graphics,
+                    "Start a minigame by yourself for practice, or invite friends for multiplayer.",
+                    x + 24, 88, Math.max(120, w - 48), 14, 2, 0xFFF1F3FF);
+
+                // Three columns on wide screens, two on normal windowed sizes,
+                // and one compact column on very narrow windows.
+                int columns = w >= 720 ? 3 : w >= 390 ? 2 : 1;
+                int gap = 10;
+                int innerWidth = Math.max(100, w - 32);
+                int cardW = Math.max(90, (innerWidth - gap * (columns - 1)) / columns);
+                int cardH = columns == 3 ? 142 : columns == 2 ? 104 : 72;
+                int cardTop = 122;
+                String[] titles = {"HUNGER GAMES", "AMONG US", "HIDE N SEEK"};
+                String[] descriptions = {
+                    "Join an arena, fight other players with lightsaber duels and survive until the end.",
+                    "Complete tasks at generated locations, then teleport everyone together for meetings.",
+                    "Seeker hunts players; punches eliminate them. Player heads are marked out when found."
+                };
+                for (int i = 0; i < titles.length; i++) {
+                    int col = i % columns;
+                    int row = i / columns;
+                    int cardX = x + 16 + col * (cardW + gap);
+                    int cardY = cardTop + row * (cardH + gap);
+                    panel(graphics, cardX, cardY, cardW, cardH, 0xFF5263A8);
+                    label(graphics, titles[i], cardX + 10, cardY + 12, 0xFFFFE45C);
+                    wrappedLabel(graphics, descriptions[i], cardX + 10, cardY + 36,
+                        Math.max(64, cardW - 20), 13, columns == 1 ? 3 : 4, 0xFFFFFFFF);
+                }
+                int rows = (titles.length + columns - 1) / columns;
+                int footerY = cardTop + rows * cardH + (rows - 1) * gap + 12;
+                if (footerY < this.height - 38) {
+                    wrappedLabel(graphics,
+                        "ROCK PAPER SCISSORS  •  ONLINE CHALLENGES  •  BEST OF THREE",
+                        x + 24, footerY, Math.max(120, w - 48), 14, 2, 0xFFFFE45C);
+                } else {
+                    centered(graphics, "ROCK PAPER SCISSORS  •  BEST OF THREE",
+                        centre, this.height - 24, 0xFFFFE45C);
+                }
             }
         }
         PartyGamesGameScreen.drawPartyHeads(graphics, this.width, 48, PartyGamesRelayClient.players());
