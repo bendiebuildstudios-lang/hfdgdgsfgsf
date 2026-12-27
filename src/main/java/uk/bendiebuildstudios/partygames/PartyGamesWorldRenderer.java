@@ -39,9 +39,11 @@ public final class PartyGamesWorldRenderer {
             && PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO;
         boolean bingoCaller = PartyBingoNpc.visible();
         boolean disneySnowWoman = PartyDisneySnowWoman.visible();
+        boolean bingoHallRoute = BingoHallManager.waypointTracking();
         List<PartyMapEditor.Point> area = playingMap
             ? PartyMinigameState.mapArea() : PartyMapEditor.activeArea();
-        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller && !disneySnowWoman) || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !disneySnowWoman)) return;
+        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute)
+            || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute)) return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         // Use a private stack: other renderers (notably shader pipelines) may leave the event stack empty.
@@ -56,9 +58,35 @@ public final class PartyGamesWorldRenderer {
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoCaller) drawBingoCaller(context, poseStack);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
+        if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
         poseStack.popPose();
     }
 
+
+    /** Draw a stable glowing breadcrumb trail from the saved /warp landing to the hall. */
+    private static void drawBingoHallRoute(LevelRenderContext context, PoseStack poseStack, Minecraft client) {
+        BingoHallManager.Point start = BingoHallManager.activeWarpPoint();
+        BingoHallManager.Point end = BingoHallManager.activeWaypoint();
+        if (start == null || end == null || client.player == null) return;
+        double dx = end.x() - start.x(), dz = end.z() - start.z();
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        int steps = Math.max(1, (int)Math.ceil(distance / 1.5D));
+        context.submitNodeCollector().submitCustomGeometry(poseStack,
+            RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png")),
+            (pose, out) -> {
+                for (int i = 0; i <= steps; i++) {
+                    double t = i / (double)steps;
+                    double x = start.x() + dx * t + 0.5D;
+                    double z = start.z() + dz * t + 0.5D;
+                    double y = start.y() + (end.y() - start.y()) * t + 0.035D;
+                    floorQuad(out, pose, x - 0.28D, y, z - 0.28D, x + 0.28D, y, z + 0.28D,
+                        55, 245, 125, 210);
+                }
+                double x = end.x() + 0.5D, y = end.y() + 0.05D, z = end.z() + 0.5D;
+                floorQuad(out, pose, x - 0.48D, y, z - 0.48D, x + 0.48D, y, z + 0.48D,
+                    255, 220, 65, 245);
+            });
+    }
 
     /**
      * Submits the actual baked block model for each recorded floor position.
