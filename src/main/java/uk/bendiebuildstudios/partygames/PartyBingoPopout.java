@@ -11,24 +11,11 @@ import net.minecraft.network.chat.Component;
 /** Compact Bingo card and corner widgets. Card marking is enabled while chat is open. */
 public final class PartyBingoPopout {
     private static boolean enabled;
-    private static boolean popoutPlayersVisible = true, popoutPetsVisible = true, popoutSettingsOpen;
+    private static boolean popoutPlayersVisible = true, popoutPetsVisible = true;
     private static boolean mainPlayersVisible = true, mainPetsVisible = true, mainSettingsOpen;
     private static boolean mainCardVisible = true;
     public static boolean mainCardVisible() { return mainCardVisible; }
     public static void toggleMainCard() { mainCardVisible = !mainCardVisible; }
-    public static void drawMainCardToggle(GuiGraphicsExtractor g, Minecraft mc, int width, int height) {
-        String symbol = mainCardVisible ? "−" : "+";
-        g.fill(width - 28, 62, width - 8, 82, 0xDD101820);
-        g.centeredText(mc.font, Component.literal(symbol), width - 18, 66, 0xFFFFFFFF);
-        if (mainCardVisible) {
-            int cardRight = width / 2 + 126;
-            g.fill(cardRight - 18, 88, cardRight, 106, 0xDD101820);
-            g.centeredText(mc.font, Component.literal("−"), cardRight - 9, 91, 0xFFFFFFFF);
-        } else {
-            g.fill(width / 2 + 104, 88, width / 2 + 126, 110, 0xDD101820);
-            g.centeredText(mc.font, Component.literal("+"), width / 2 + 115, 92, 0xFF55E88A);
-        }
-    }
     public static boolean mainPlayersVisible() { return mainPlayersVisible; }
     public static boolean mainPetsVisible() { return mainPetsVisible; }
     public static void drawMainControls(GuiGraphicsExtractor g, Minecraft mc) {
@@ -71,13 +58,6 @@ public final class PartyBingoPopout {
         drawRecentCallsAndCaption(g, mc, w);
         g.fill(w - 31, 8, w - 8, 31, 0xDD101820);
         g.centeredText(mc.font, Component.literal("+"), w - 19, 14, 0xFF55E88A);
-        g.text(mc.font, Component.literal("⚙"), w - 43, 15, 0xFFFFD66B);
-        if (popoutSettingsOpen) {
-            int left=w-132;
-            g.fill(left,35,w-8,78,0xEE101820);
-            g.text(mc.font,Component.literal("Players: "+(popoutPlayersVisible?"ON":"OFF")),left+7,41,0xFFFFFFFF);
-            g.text(mc.font,Component.literal("Pets: "+(popoutPetsVisible?"ON":"OFF")),left+7,59,0xFFFFFFFF);
-        }
         drawCard(g, mc, w, h);
         drawBingoButton(g, mc, w, h);
     }
@@ -136,14 +116,15 @@ public final class PartyBingoPopout {
     private static void drawPlayers(GuiGraphicsExtractor g, Minecraft mc, int width) {
         if (!popoutPlayersVisible) return;
         List<PartyGamesRelayClient.Player> party = PartyGamesGameScreen.displayPlayers();
-        int count = Math.min(6, party.size());
+        int count = Math.min(5, Math.max(5, party.size()));
         int left = width - 132, top = 8;
         g.fill(left, top, width - 8, top + 23 + count * 13, 0xCC101820);
         g.fill(left, top, width - 8, top + 3, 0xFFE34B59);
         g.centeredText(mc.font, Component.literal("PLAYERS (" + party.size() + ")"),
             left + 62, top + 7, 0xFFFF7777);
+        String[] examples = {"Alex", "Sam", "Jordan", "Taylor", "Morgan"};
         for (int i = 0; i < count; i++) {
-            String name = party.get(i).name();
+            String name = i < party.size() ? party.get(i).name() : examples[i] + " (preview)";
             g.text(mc.font, Component.literal(name), left + 6, top + 21 + i * 13, 0xFFFFFFFF);
         }
     }
@@ -315,12 +296,6 @@ public final class PartyBingoPopout {
             Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
             return true;
         }
-        if (mx >= screen.width-48 && mx <= screen.width-28 && my >= 13 && my <= 31) { popoutSettingsOpen=!popoutSettingsOpen; return true; }
-        if (popoutSettingsOpen && mx >= screen.width-132 && mx <= screen.width-8 && my >= 35 && my <= 78) {
-            if (my < 56) popoutPlayersVisible=!popoutPlayersVisible; else popoutPetsVisible=!popoutPetsVisible;
-            return true;
-        }
-        if (popoutPlayersVisible && mx >= screen.width-30 && mx <= screen.width-8 && my >= 13 && my <= 31) { popoutPlayersVisible=false; return true; }
         if (popoutPetsVisible && !CosmeticProfile.equipped().isEmpty() && mx >= 8 && mx <= 116 && my >= 8 && my <= 142) {
             if (mx >= 82 && mx <= 98 && my >= 80 && my <= 96 && PartyGamesGameState.collectPetEmerald()) return true;
             PartyGamesGameState.interactWithPet(); return true;
