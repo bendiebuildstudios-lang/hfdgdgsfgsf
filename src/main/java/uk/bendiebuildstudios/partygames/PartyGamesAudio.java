@@ -173,6 +173,10 @@ public final class PartyGamesAudio {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 1.15F));
     }
 
+    public static void playEmeraldCollect() {
+        playMinecraftSound("entity.experience_orb.pickup", 1.25F);
+    }
+
     public static void playDailyReward() {
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "entity.player.levelup");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
