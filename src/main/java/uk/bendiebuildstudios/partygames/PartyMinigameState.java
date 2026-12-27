@@ -414,9 +414,6 @@ public final class PartyMinigameState {
         for(PlayerState participant:PLAYERS.values())if(participant.blindTicks>0)participant.blindTicks--;
         if (game == Game.HIDE_AND_SEEK) { tagNearbyPlayers(); checkWin(); }
         if (timer > 0) timer--;
-        if (game == Game.AMONG_US && lightsSabotaged && sabotageTicks > 0 && --sabotageTicks == 0) {
-            lightsSabotaged = false; note("The lights sabotage expired.");
-        }
         if (game == Game.HOT_POTATO && potatoTicks > 0) {
             potatoTicks--;
             if (potatoTicks == 0) {
@@ -468,7 +465,7 @@ public final class PartyMinigameState {
                 : PLAYERS.values().stream().filter(x -> "CREWMATE".equals(x.role)).allMatch(x -> x.tasksDone >= tasksRequired);
             if (allCrewTasksDone) end("CREWMATES WIN — all tasks completed!");
         } else if ("sabotage".equals(action) && "IMPOSTOR".equals(p.role) && !lightsSabotaged && !meetingActive) {
-            lightsSabotaged = true; sabotageTicks = 20 * 30;
+            lightsSabotaged = true; sabotageTicks = 0;
             note(p.name + " sabotaged the lights!");
             status = "LIGHTS SABOTAGED — crewmates must repair them.";
         } else if ("repair".equals(action) && ("CREWMATE".equals(p.role)||soloTest) && lightsSabotaged) {
@@ -519,10 +516,31 @@ public final class PartyMinigameState {
             if(soloTest&&target.id.startsWith("practice-bot")){
                 target.deadX=target.botX;target.deadY=target.botY;target.deadZ=target.botZ;
             }
-            target.alive=false;target.deadBody=true;p.eliminations++;note(target.name+" was killed by "+p.name+".");
+            target.alive=false;target.deadBody=true;p.eliminations++;playAmongUsSplat(target);note(target.name+" was killed by "+p.name+".");
         } else if ("blind".equals(action) && "IMPOSTOR".equals(p.role) && !meetingActive && data.has("target")) {
             PlayerState target=PLAYERS.get(data.get("target").getAsString());
             if(target!=null&&target.alive&&"CREWMATE".equals(target.role)){target.blindTicks=100;note(p.name+" blinded "+target.name+" for five seconds.");}
+        }
+    }
+
+    /** Short redstone-block particle burst at the exact kill location. */
+    private static void playAmongUsSplat(PlayerState eliminated) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) return;
+        var entity = client.level.players().stream()
+            .filter(player -> player.getName().getString().equals(eliminated.name))
+            .findFirst().orElse(null);
+        double x = entity == null ? eliminated.deadX : entity.getX();
+        double y = entity == null ? eliminated.deadY : entity.getY();
+        double z = entity == null ? eliminated.deadZ : entity.getZ();
+        var redstone = BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft", "redstone_block"));
+        var particles = new BlockParticleOption(ParticleTypes.BLOCK, redstone.defaultBlockState());
+        for (int i = 0; i < 28; i++) {
+            double angle = RANDOM.nextDouble() * Math.PI * 2.0;
+            double radius = 0.18 + RANDOM.nextDouble() * 0.65;
+            client.level.addParticle(particles, x + Math.cos(angle) * radius, y + 0.12 + RANDOM.nextDouble() * 0.42,
+                z + Math.sin(angle) * radius, (RANDOM.nextDouble() - 0.5) * 0.16, 0.08 + RANDOM.nextDouble() * 0.12,
+                (RANDOM.nextDouble() - 0.5) * 0.16);
         }
     }
 
@@ -1028,7 +1046,7 @@ public final class PartyMinigameState {
                 p.deadZ=item.has("deadZ")?item.get("deadZ").getAsDouble():0;
                 p.choice=item.has("choice")?item.get("choice").getAsString():"";
                 p.score=item.has("score")?item.get("score").getAsInt():0;
-                p.woolColour=item.has("woolColour")?Math.floorMod(item.get("woolColour").getAsInt(),16):0;
+                p.woolColour=item.has("woolColour")?Math.floorMod(item.get("woolColour").getAsInt(),16):Math.floorMod(PLAYERS.size(),16);
                 if(item.has("completedTasks")&&item.get("completedTasks").isJsonArray())
                     item.getAsJsonArray("completedTasks").forEach(v->p.completedTasks.add(v.getAsInt()));
                 PLAYERS.put(p.id,p);
