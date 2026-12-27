@@ -36,7 +36,7 @@ public final class PartyGamesGameState {
     public static boolean won = false;
     public static int winTicks = 0;
     public static int petActionTicks = 0;
-    private static int petEmeraldCooldownTicks = 20 * 8;
+    private static int petEmeraldCooldownTicks = 20 * 90;
     private static int petEmeraldVisibleTicks = 0;
     private static boolean petEmeraldVisible = false;
     public static boolean petSittingReaction = false;
@@ -84,7 +84,7 @@ public final class PartyGamesGameState {
         petSittingReaction = false;
         petEmeraldVisible = false;
         petEmeraldVisibleTicks = 0;
-        petEmeraldCooldownTicks = 20 * (8 + RANDOM.nextInt(13));
+        petEmeraldCooldownTicks = 20 * (120 + RANDOM.nextInt(121));
         special23Ticks = 0;
         roundStage = 0;
         transitionTicks = 0;
@@ -733,7 +733,7 @@ public final class PartyGamesGameState {
                 }
             } else if (--petEmeraldCooldownTicks <= 0) {
                 petEmeraldVisible = true;
-                petEmeraldVisibleTicks = 20 * 8;
+                petEmeraldVisibleTicks = 20 * 3;
             }
         } else {
             petEmeraldVisible = false;
