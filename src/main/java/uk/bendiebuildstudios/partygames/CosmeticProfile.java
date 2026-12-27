@@ -99,6 +99,18 @@ public final class CosmeticProfile {
         return DATA.getProperty("equipped", "");
     }
 
+    public static synchronized void setPetHatItem(String itemId) {
+        load();
+        if (itemId == null || itemId.isBlank()) DATA.remove("petHatItem");
+        else DATA.setProperty("petHatItem", itemId);
+        save();
+    }
+
+    public static synchronized String petHatItem() {
+        load();
+        return DATA.getProperty("petHatItem", "");
+    }
+
     public static synchronized String equippedAccessory() {
         load();
         return DATA.getProperty("equippedAccessory", "");
