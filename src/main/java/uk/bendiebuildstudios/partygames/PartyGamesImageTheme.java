@@ -166,7 +166,7 @@ public final class PartyGamesImageTheme {
             "runningboi",
             "scrooge",
             "snowqueen",
-            "spaceman",
+            "space",
             "storybook_girl",
             "strongman",
             "tapdancingrabbit",
