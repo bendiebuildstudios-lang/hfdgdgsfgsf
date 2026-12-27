@@ -52,7 +52,7 @@ public final class PartyGamesWorldRenderer {
         if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons()))
             drawNearbyFloorHolograms(context, poseStack, client, area);
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
-        if (amongUs || PartyMapEditor.beacons()) drawAmongUsMapProps(context, poseStack);
+        if (PartyMapEditor.beacons()) drawAmongUsMapProps(context, poseStack);
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoCaller) drawBingoCaller(context, poseStack);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
@@ -362,8 +362,9 @@ public final class PartyGamesWorldRenderer {
                 String wool = WOOL[Math.floorMod(player.woolColour >= 0 ? player.woolColour : colourIndex++, WOOL.length)];
 
                 poseStack.pushPose();
-                poseStack.translate(x, y, z);
+                poseStack.translate(x, y + (player.deadBody ? 0.28 : 0.0), z);
                 poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
+                if (player.deadBody) poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
                 Identifier bodyTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/" + wool + "_wool.png");
                 context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(bodyTexture),
                     (pose, out) -> {
