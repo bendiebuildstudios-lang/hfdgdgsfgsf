@@ -146,7 +146,7 @@ public final class PartyGamesImageTheme {
             "peter_pan",
             "pumba",
             "racehorse",
-            "space",
+            "spaceman",
             "simba",
             "slinky",
             "snow_white",
