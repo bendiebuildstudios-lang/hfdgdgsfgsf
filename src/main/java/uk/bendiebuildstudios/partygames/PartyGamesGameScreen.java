@@ -74,6 +74,12 @@ public final class PartyGamesGameScreen extends Screen {
         // This is the dedicated full-card screen, not a transparent overlay on
         // the world/chat popout. Paint an opaque backing so HUD/world elements vanish.
         graphics.fill(0, 0, this.width, this.height, 0xFF101522);
+        // Redraw the two controls after the opaque backing covers the world HUD.
+        graphics.fill(12, 8, 130, 30, 0xFF1679D2);
+        graphics.fill(14, 10, 128, 28, 0xFF258FEA);
+        graphics.centeredText(this.font, Component.literal("HOST END GAME"), 71, 14, 0xFFFFFFFF);
+        graphics.fill(this.width - 34, 8, this.width - 10, 30, 0xFF1679D2);
+        graphics.centeredText(this.font, Component.literal("X"), this.width - 22, 14, 0xFFFFFFFF);
         int centre = this.width / 2;
         List<PartyGamesGameState.WinnerCard> claimWinners = PartyGamesGameState.roundClaimed
             ? PartyGamesGameState.winnerCardsForStage(PartyGamesGameState.roundStage) : List.of();
