@@ -71,6 +71,9 @@ public final class PartyGamesGameScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        // This is the dedicated full-card screen, not a transparent overlay on
+        // the world/chat popout. Paint an opaque backing so HUD/world elements vanish.
+        graphics.fill(0, 0, this.width, this.height, 0xFF101522);
         int centre = this.width / 2;
         List<PartyGamesGameState.WinnerCard> claimWinners = PartyGamesGameState.roundClaimed
             ? PartyGamesGameState.winnerCardsForStage(PartyGamesGameState.roundStage) : List.of();
@@ -233,7 +236,11 @@ public final class PartyGamesGameScreen extends Screen {
                 int number = displayCards[0][r][c];
                 boolean marked = displayMarks[0][r][c];
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
-                int bg = marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFE45C : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8 : CosmeticProfile.cardColour();
+                int bg = marked ? CosmeticProfile.markColour()
+                    : called && (!PartyGamesGameState.recentCalls().contains(number)
+                        || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls()) ? 0xFFFFE45C
+                    : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8
+                    : cardColours[c];
                 graphics.fill(x, y, x + cellW - 3, y + cellH - 3, bg);
                 graphics.fill(x, y, x + cellW - 3, y + 2, 0xFFE2E8FF);
                 graphics.fill(x, y + cellH - 5, x + cellW - 3, y + cellH - 3, 0xFFE2E8FF);
@@ -259,7 +266,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int number = displayCards[0][r][c];
                 boolean marked = displayMarks[0][r][c];
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number);
-                int bg = number == 0 && !marked ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called && !PartyGamesGameState.recentCalls().contains(number) ? 0xFFFFE45C : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8 : CosmeticProfile.cardColour();
+                int bg = number == 0 && !marked ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called && (!PartyGamesGameState.recentCalls().contains(number) || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls()) ? 0xFFFFE45C : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8 : CosmeticProfile.cardColour();
                 graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
                 graphics.fill(x, y, x + cellW - 2, y + 2, 0xFFE2E8FF);
                 graphics.fill(x, y + cellH - 4, x + cellW - 2, y + cellH - 2, 0xFFE2E8FF);
@@ -271,13 +278,17 @@ public final class PartyGamesGameScreen extends Screen {
                     graphics.blit(PartyGamesGameState.imageTheme.textureFor(number),
                         x + 3, y + 3, x + cellW - 5, y + cellH - 5,
                         0.0F, 1.0F, 0.0F, 1.0F);
-                    if (!marked && called && !PartyGamesGameState.recentCalls().contains(number)) {
+                    if (!marked && called && (!PartyGamesGameState.recentCalls().contains(number) || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls())) {
                         graphics.fill(x, y, x + cellW - 2, y + 3, 0xFFFFD83D);
                         graphics.fill(x, y + cellH - 5, x + cellW - 2, y + cellH - 2, 0xFFFFD83D);
                         graphics.fill(x, y, x + 3, y + cellH - 2, 0xFFFFD83D);
                         graphics.fill(x + cellW - 5, y, x + cellW - 2, y + cellH - 2, 0xFFFFD83D);
                     }
                     if (claimWinner != null && blinkWinner && PartyBingoPopout.isWinningSquare(displayCards, displayMarks, 0, r, c)) PartyBingoPopout.drawRedOutline(graphics, x, y, cellW - 2, cellH - 2);
+                } else {
+                    // The free square is a permanent centre label, not an empty tile.
+                    graphics.centeredText(this.font, Component.literal("FREE"),
+                        x + (cellW - 2) / 2, y + cellH / 2 - 4, 0xFFFFFFFF);
                 }
             }
         } else {
@@ -341,7 +352,7 @@ public final class PartyGamesGameScreen extends Screen {
                 lines.set(5,last+"...");
             }
             int lineHeight=11;
-            int captionBase=this.height-42;
+            int captionBase=88;
             int captionY=captionBase-(lines.size()-1)*lineHeight;
             graphics.fill(centre-captionWidth/2-8,captionY-5,centre+captionWidth/2+8,
                 captionY+lines.size()*lineHeight+3,0xCC101827);
@@ -682,10 +693,6 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.fill(left + 43, top + 10, left + 49, top + 19, 0xFFFFE45C);
             graphics.fill(left + 52, top + 7, left + 58, top + 19, 0xFFFFE45C);
             graphics.fill(left + 61, top + 10, left + 67, top + 19, 0xFFFFE45C);
-        } else if (accessory.equals("accessory_hat")) {
-            // Use a real 3D block item rather than the old flat 2D hat drawing.
-            graphics.fill(left + 39, top + 15, left + 69, top + 22, 0xFF252B38);
-            graphics.fill(left + 45, top + 7, left + 63, top + 17, 0xFF303A70);
         } else if (accessory.equals("accessory_scarf")) {
             graphics.fill(left + 39, top + 66, left + 73, top + 74, 0xFF2D8DDB);
             graphics.fill(left + 62, top + 70, left + 70, top + 87, 0xFF2D8DDB);
@@ -734,9 +741,7 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.fill(x + 9, y + 23, x + 14, y + 30, 0xFF8494D8);
         graphics.fill(x + 25, y + 23, x + 30, y + 30, 0xFF8494D8);
         String accessory = CosmeticProfile.equippedAccessory();
-        if (accessory.equals("accessory_hat") || accessory.equals("accessory_crown")) {
-            graphics.fill(x + 22, y - 7, x + 40, y - 3, accessory.equals("accessory_crown") ? 0xFFFFE45C : 0xFF303A70);
-        } else if (accessory.equals("accessory_scarf")) {
+        if (accessory.equals("accessory_scarf")) {
             graphics.fill(x + 8, y + 17, x + 31, y + 21, 0xFFE34B59);
         } else if (accessory.equals("accessory_wings")) {
             graphics.fill(x + 1, y + 5, x + 8, y + 14, 0x99FFFFFF);
