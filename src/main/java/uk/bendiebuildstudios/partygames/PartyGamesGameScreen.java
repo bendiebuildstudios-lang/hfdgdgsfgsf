@@ -684,6 +684,8 @@ public final class PartyGamesGameScreen extends Screen {
                     if (hatItem != Items.AIR) companion.setItemSlot(EquipmentSlot.HEAD, new ItemStack(hatItem));
                 } catch (RuntimeException ignored) { }
             }
+            if (pet.equals("villager") && PartyGamesGameState.petEmeraldVisible())
+                companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.EMERALD));
             if (companion instanceof Wolf wolf) {
                 wolf.setTame(true, true);
                 wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0 && PartyGamesGameState.petSittingReaction);
@@ -703,10 +705,6 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.pose().scale(1.25F, 1.25F);
             drawCompanion(graphics, 0, 0);
             graphics.pose().popMatrix();
-        }
-        if (pet.equals("villager") && PartyGamesGameState.petEmeraldVisible()) {
-            graphics.blit(Identifier.fromNamespaceAndPath("minecraft", "textures/item/emerald.png"),
-                left + 74, top + 72, left + 90, top + 88, 0.0F, 1.0F, 0.0F, 1.0F);
         }
         // A few of the friendlier pets give off little floating hearts when petted.
         if (PartyGamesGameState.petActionTicks > 0 && !PartyGamesGameState.petSittingReaction
