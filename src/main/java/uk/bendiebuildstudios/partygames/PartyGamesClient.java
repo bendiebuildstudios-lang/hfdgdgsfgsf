@@ -140,8 +140,14 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("bingo")
                 .executes(context -> {
                     var client = net.minecraft.client.Minecraft.getInstance();
-                    client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));
-                    context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 11"));
+                    if (PartyGamesGameState.active && !PartyGamesGameState.won) {
+                        PartyBingoPopout.toggleMainCard();
+                        context.getSource().sendFeedback(Component.literal(PartyBingoPopout.mainCardVisible()
+                            ? "§aBingo card shown." : "§eBingo card hidden."));
+                    } else {
+                        client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));
+                        context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 11"));
+                    }
                     return 1;
                 })
                 .then(ClientCommands.literal("soundpreview")
