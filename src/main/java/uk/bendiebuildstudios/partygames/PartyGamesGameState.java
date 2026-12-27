@@ -769,7 +769,13 @@ public final class PartyGamesGameState {
             relaySyncTicks = 0;
             PartyGamesRelayClient.publishState();
         }
-        if (!active || won || called.size() >= maximumCalls()) return;
+        if (!active || won) return;
+        // A complete call cycle is a hard end condition. Without this guard the
+        // host simply stopped calling at 90/75/etc. and left the game active forever.
+        if (called.size() >= maximumCalls()) {
+            if (!roundClaimed) finishGame();
+            return;
+        }
         if (countdownTicks > 0) {
             int second = (countdownTicks + 19) / 20;
             if (second != lastCountdownSecond) {
