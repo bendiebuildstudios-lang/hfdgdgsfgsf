@@ -340,7 +340,6 @@ public final class PartyGamesGameScreen extends Screen {
 
         }
         }
-        PartyBingoPopout.drawMainCardToggle(graphics, Minecraft.getInstance(), this.width, this.height);
         if (PartyGamesGameState.active && !PartyGamesGameState.won && PartyBingoPopout.mainPetsVisible() && !CosmeticProfile.equipped().isEmpty()) drawPetPreview(graphics, this.font, 8, this.height - 146, mouseX, mouseY);
         if (claimWinner != null) drawClaimWinnerCard(graphics, claimWinner, blinkWinnerForClaim());
         else drawAnnouncer(graphics);
@@ -894,11 +893,6 @@ public final class PartyGamesGameScreen extends Screen {
                         : "§aGG! You congratulated the winners."));
                 return true;
             }
-        }
-        if (event.button() == 0 && ((mouseX >= this.width - 28 && mouseX <= this.width - 8 && mouseY >= 62 && mouseY <= 82)
-            || (mouseX >= this.width / 2 + 104 && mouseX <= this.width / 2 + 126 && mouseY >= 88 && mouseY <= 110))) {
-            PartyBingoPopout.toggleMainCard();
-            return true;
         }
         if (PartyBingoPopout.handleMainClick(event)) return true;
         int panelY = Math.max(24, this.height / 2 - 122);
