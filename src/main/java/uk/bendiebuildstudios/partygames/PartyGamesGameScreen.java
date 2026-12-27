@@ -211,7 +211,9 @@ public final class PartyGamesGameScreen extends Screen {
                     int y = gridY + r * cellH;
                     int number = displayCards[ticket][r][c];
                     boolean marked = displayMarks[ticket][r][c];
-                    boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
+                    boolean called = number > 0 && PartyGamesGameState.called.contains(number)
+                        && (!PartyGamesGameState.recentCalls().contains(number)
+                            || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls());
                     int bg = number == 0 ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called ? 0xFFFFE45C : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8 : CosmeticProfile.cardColour();
                     graphics.fill(x, y, x + cellW - 1, y + cellH - 1, bg);
                     graphics.fill(x, y, x + cellW - 1, y + 1, 0xFFE2E8FF);
@@ -219,6 +221,7 @@ public final class PartyGamesGameScreen extends Screen {
                     graphics.fill(x, y, x + 1, y + cellH - 1, 0xFFE2E8FF);
                     graphics.fill(x + cellW - 2, y, x + cellW - 1, y + cellH - 1, 0xFFE2E8FF);
                     if (number > 0) graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + cellW / 2, y + 2, 0xFFFFFFFF);
+                    if (!marked && called) drawCallOutline(graphics, x, y, cellW - 1, cellH - 1);
                     if (claimWinner != null && blinkWinner && PartyBingoPopout.isWinningSquare(displayCards, displayMarks, ticket, r, c)) PartyBingoPopout.drawRedOutline(graphics, x, y, cellW - 1, cellH - 1);
                     
                 }
@@ -241,7 +244,9 @@ public final class PartyGamesGameScreen extends Screen {
                 int x = startX + c * cellW, y = startY + r * cellH;
                 int number = displayCards[0][r][c];
                 boolean marked = displayMarks[0][r][c];
-                boolean called = number > 0 && PartyGamesGameState.called.contains(number) && !PartyGamesGameState.recentCalls().contains(number);
+                boolean called = number > 0 && PartyGamesGameState.called.contains(number)
+                    && (!PartyGamesGameState.recentCalls().contains(number)
+                        || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls());
                 int bg = marked ? CosmeticProfile.markColour()
                     : called && (!PartyGamesGameState.recentCalls().contains(number)
                         || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls()) ? 0xFFFFE45C
@@ -253,6 +258,7 @@ public final class PartyGamesGameScreen extends Screen {
                 graphics.fill(x, y, x + 2, y + cellH - 3, 0xFFE2E8FF);
                 graphics.fill(x + cellW - 5, y, x + cellW - 3, y + cellH - 3, 0xFFE2E8FF);
                 graphics.centeredText(this.font, Component.literal(Integer.toString(number)), x + (cellW - 3) / 2, y + 13, 0xFFFFFFFF);
+                if (!marked && called) drawCallOutline(graphics, x, y, cellW - 3, cellH - 3);
                 if (claimWinner != null && blinkWinner && PartyBingoPopout.isWinningSquare(displayCards, displayMarks, 0, r, c)) PartyBingoPopout.drawRedOutline(graphics, x, y, cellW - 3, cellH - 3);
                 
             }
@@ -272,6 +278,8 @@ public final class PartyGamesGameScreen extends Screen {
                 int number = displayCards[0][r][c];
                 boolean marked = displayMarks[0][r][c];
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number);
+                boolean calledOutsideRecent = called && (!PartyGamesGameState.recentCalls().contains(number)
+                    || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls());
                 int bg = number == 0 && !marked ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called && (!PartyGamesGameState.recentCalls().contains(number) || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls()) ? 0xFFFFE45C : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8 : CosmeticProfile.cardColour();
                 graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
                 graphics.fill(x, y, x + cellW - 2, y + 2, 0xFFE2E8FF);
@@ -314,7 +322,8 @@ public final class PartyGamesGameScreen extends Screen {
                 boolean marked = displayMarks[0][r][c];
                 boolean free = (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75 || PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) && r == 2 && c == 2;
                 boolean called = number > 0 && PartyGamesGameState.called.contains(number)
-                    && !PartyGamesGameState.recentCalls().contains(number);
+                    && (!PartyGamesGameState.recentCalls().contains(number)
+                        || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls());
                 int bg = free && marked ? CosmeticProfile.markColour() : free ? CosmeticProfile.cardColour() : marked ? CosmeticProfile.markColour() : called ? 0xFFFFE45C : PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c] ? 0xFF9C69E8 : CosmeticProfile.cardColour();
                 graphics.fill(x, y, x + cellW - 2, y + cellH - 2, bg);
                 graphics.fill(x, y, x + cellW - 2, y + 2, 0xFFE2E8FF);
@@ -323,6 +332,7 @@ public final class PartyGamesGameScreen extends Screen {
                 graphics.fill(x + cellW - 4, y, x + cellW - 2, y + cellH - 2, 0xFFE2E8FF);
                 String label = free ? "FREE" : Integer.toString(number);
                 graphics.centeredText(this.font, Component.literal(label), x + (cellW - 2) / 2, y + 8, 0xFFFFFFFF);
+                if (!marked && called && !free) drawCallOutline(graphics, x, y, cellW - 2, cellH - 2);
                 if (claimWinner != null && blinkWinner && PartyBingoPopout.isWinningSquare(displayCards, displayMarks, 0, r, c)) PartyBingoPopout.drawRedOutline(graphics, x, y, cellW - 2, cellH - 2);
                 
             }
@@ -425,6 +435,14 @@ public final class PartyGamesGameScreen extends Screen {
                     podiumX, podiumTop + 34, podiumColours[i]);
             }
         }
+    }
+
+    private static void drawCallOutline(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+        int colour = 0xFFFFD83D;
+        graphics.fill(x, y, x + w, y + 2, colour);
+        graphics.fill(x, y + h - 2, x + w, y + h, colour);
+        graphics.fill(x, y, x + 2, y + h, colour);
+        graphics.fill(x + w - 2, y, x + w, y + h, colour);
     }
 
     private static boolean blinkWinnerForClaim() {
