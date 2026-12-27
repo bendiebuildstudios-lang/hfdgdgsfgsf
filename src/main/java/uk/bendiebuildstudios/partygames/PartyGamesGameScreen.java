@@ -900,8 +900,9 @@ public final class PartyGamesGameScreen extends Screen {
         int panelY = Math.max(24, this.height / 2 - 122);
         if (event.button() == 0 && !CosmeticProfile.equipped().isEmpty() && mouseX >= 12 && mouseX <= 112
             && mouseY >= this.height - 142 && mouseY <= this.height - 18) {
-            if (mouseX >= 82 && mouseX <= 98 && mouseY >= this.height - 74 && mouseY <= this.height - 58
-                && PartyGamesGameState.collectPetEmerald()) return true;
+            // When the villager is holding its 3D emerald, clicking anywhere in
+            // the pet preview collects it; the item is rendered on the villager model.
+            if (PartyGamesGameState.petEmeraldVisible() && PartyGamesGameState.collectPetEmerald()) return true;
             PartyGamesGameState.interactWithPet();
             return true;
         }
