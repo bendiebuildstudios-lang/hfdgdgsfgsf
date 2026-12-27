@@ -68,7 +68,9 @@ public final class PartyBingoPopout {
         int w = g.guiWidth(), h = g.guiHeight();
         if (popoutPetsVisible && !CosmeticProfile.equipped().isEmpty()) PartyGamesGameScreen.drawPetPreview(g, mc.font, 8, 8, (int) mc.mouseHandler.xpos(), (int) mc.mouseHandler.ypos());
         drawPlayers(g, mc, w);
-        g.text(mc.font, Component.literal("X"), w - 27, 15, 0xFFFFFFFF);
+        drawRecentCallsAndCaption(g, mc, w);
+        g.fill(w - 31, 8, w - 8, 31, 0xDD101820);
+        g.centeredText(mc.font, Component.literal("+"), w - 19, 14, 0xFF55E88A);
         g.text(mc.font, Component.literal("⚙"), w - 43, 15, 0xFFFFD66B);
         if (popoutSettingsOpen) {
             int left=w-132;
@@ -78,6 +80,57 @@ public final class PartyBingoPopout {
         }
         drawCard(g, mc, w, h);
         drawBingoButton(g, mc, w, h);
+    }
+
+    private static void drawRecentCallsAndCaption(GuiGraphicsExtractor g, Minecraft mc, int width) {
+        List<Integer> recent = PartyGamesGameState.recentCalls();
+        int boxW = 30, gap = 4;
+        int stripW = 5 * boxW + 4 * gap;
+        int left = (width - stripW) / 2;
+        g.fill(left - 6, 5, left + stripW + 6, 32, 0xAA101820);
+        for (int i = 0; i < recent.size(); i++) {
+            int value = recent.get(i), x = left + i * (boxW + gap);
+            g.fill(x, 8, x + boxW, 29, 0xFF252B36);
+            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
+                g.blit(PartyGamesGameState.imageTheme.textureFor(value), x + 2, 9, x + boxW - 2, 28,
+                    0.0F, 1.0F, 0.0F, 1.0F);
+            } else {
+                String label = Integer.toString(value);
+                if (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75) {
+                    String letter = value <= 15 ? "B" : value <= 30 ? "I" : value <= 45 ? "N" : value <= 60 ? "G" : "O";
+                    label = letter + label;
+                }
+                int colour = 0xFFFFFFFF;
+                if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
+                    int band = Math.min(3, (value - 1) / 20);
+                    int[] colours = {0xFFFF5555, 0xFFFFFF55, 0xFF5599FF, 0xFFFFFFFF};
+                    colour = colours[band];
+                }
+                g.centeredText(mc.font, Component.literal(label), x + boxW / 2, 14, colour);
+            }
+        }
+        String caption = PartyGamesAudio.currentCaption();
+        if (!caption.isBlank()) {
+            int maxWidth = Math.min(520, width - 24);
+            StringBuilder line = new StringBuilder();
+            List<String> lines = new java.util.ArrayList<>();
+            for (String word : caption.split("\\s+")) {
+                String candidate = line.isEmpty() ? word : line + " " + word;
+                if (mc.font.width(candidate) > maxWidth && !line.isEmpty()) {
+                    lines.add(line.toString()); line.setLength(0); line.append(word);
+                } else {
+                    if (!line.isEmpty()) line.append(' ');
+                    line.append(word);
+                }
+            }
+            if (!line.isEmpty()) lines.add(line.toString());
+            if (lines.size() > 2) lines = lines.subList(0, 2);
+            int y = 36;
+            g.fill(width / 2 - maxWidth / 2 - 6, y - 3, width / 2 + maxWidth / 2 + 6,
+                y + lines.size() * 10 + 1, 0xBB101820);
+            for (int i = 0; i < lines.size(); i++)
+                g.centeredText(mc.font, Component.literal(lines.get(i)), width / 2, y + i * 10, 0xFFFFFFFF);
+        }
     }
 
     private static void drawPlayers(GuiGraphicsExtractor g, Minecraft mc, int width) {
@@ -146,8 +199,12 @@ public final class PartyBingoPopout {
                     int cx = x + c * cellW, cy = sy + r * cellH;
                     boolean marked = shownMarks[t][r][c];
                     int[] arcadeCardColours = {0xFF9B355B, 0xFF9A7A25, 0xFF285C9B, 0xFF626B9B};
-                int baseColour = CosmeticProfile.cardColour();
-                int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) && !PartyGamesGameState.recentCalls().contains(n) ? 0xFFFFD34E : baseColour;
+                int baseColour = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4
+                    ? arcadeCardColours[c] : CosmeticProfile.cardColour();
+                boolean calledOutsideRecent = n > 0 && PartyGamesGameState.called.contains(n)
+                    && (!PartyGamesGameState.recentCalls().contains(n)
+                        || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls());
+                int colour = marked ? CosmeticProfile.markColour() : calledOutsideRecent ? 0xFFFFD34E : baseColour;
                     g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
                     if (n > 0) g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 1, 0xFFFFFFFF);
                     if (winner != null && blink && isWinningSquare(shownCards, shownMarks, t, r, c)) drawRedOutline(g, cx, cy, cellW - 1, cellH - 1);
@@ -164,7 +221,10 @@ public final class PartyBingoPopout {
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 && n > 0) {
                     g.blit(PartyGamesGameState.imageTheme.textureFor(n), cx + 1, cy + 1, cx + cellW - 2, cy + cellH - 2,
                         0.0F, 1.0F, 0.0F, 1.0F);
-                    if (!marked && PartyGamesGameState.called.contains(n) && !PartyGamesGameState.recentCalls().contains(n)) drawCallOutline(g, cx, cy, cellW - 1, cellH - 1);
+                    if (!marked && PartyGamesGameState.called.contains(n)
+                        && (!PartyGamesGameState.recentCalls().contains(n)
+                            || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls()))
+                        drawCallOutline(g, cx, cy, cellW - 1, cellH - 1);
                 } else if (n > 0) {
                     g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 4, 0xFFFFFFFF);
                 } else {
@@ -244,6 +304,10 @@ public final class PartyBingoPopout {
         if (!enabled || !(screen instanceof ChatScreen) || event.button() != 0 || !PartyGamesGameState.active || PartyGamesGameState.won)
             return false;
         double mx = event.x(), my = event.y();
+        if (mx >= screen.width-31 && mx <= screen.width-8 && my >= 8 && my <= 31) {
+            Minecraft.getInstance().setScreen(new PartyGamesGameScreen());
+            return true;
+        }
         if (mx >= screen.width-48 && mx <= screen.width-28 && my >= 13 && my <= 31) { popoutSettingsOpen=!popoutSettingsOpen; return true; }
         if (popoutSettingsOpen && mx >= screen.width-132 && mx <= screen.width-8 && my >= 35 && my <= 78) {
             if (my < 56) popoutPlayersVisible=!popoutPlayersVisible; else popoutPetsVisible=!popoutPetsVisible;
