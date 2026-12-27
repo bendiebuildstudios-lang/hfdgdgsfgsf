@@ -705,7 +705,7 @@ public final class PartyGamesGameState {
         int balance = CosmeticProfile.addBingold(10);
         Minecraft client = Minecraft.getInstance();
         if (client.player != null) client.player.sendSystemMessage(Component.literal("§aVillager found an emerald! §6+10 Bingold §7• Balance: " + balance));
-        PartyGamesAudio.playDailyReward();
+        PartyGamesAudio.playEmeraldCollect();
         return true;
     }
 
