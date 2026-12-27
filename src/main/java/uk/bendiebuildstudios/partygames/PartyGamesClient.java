@@ -306,10 +306,27 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .then(ClientCommands.literal("use").then(ClientCommands.argument("name",StringArgumentType.word())
                         .executes(context->BingoHallManager.use(StringArgumentType.getString(context,"name"),context.getSource()))))
                     .then(ClientCommands.literal("list").executes(context->BingoHallManager.list(context.getSource())))
+                    .then(ClientCommands.literal("addwarp").executes(context->BingoHallManager.setWarpPoint(context.getSource())))
                     .then(ClientCommands.literal("waypoint").executes(context->BingoHallManager.setWaypoint(context.getSource())))
                     .then(ClientCommands.literal("track").executes(context->BingoHallManager.toggleWaypoint(context.getSource())))
                     .then(ClientCommands.literal("guide").executes(context->BingoHallManager.guide(context.getSource()))))
                 .then(ClientCommands.literal("guide").executes(context -> BingoHallManager.guide(context.getSource())))
+                .then(ClientCommands.literal("addhat").executes(context -> {
+                    Minecraft client = Minecraft.getInstance();
+                    if (client.player == null || client.player.getMainHandItem().isEmpty()) {
+                        context.getSource().sendFeedback(Component.literal("§cHold the item you want on the pet's head, then run /bmap addhat."));
+                        return 0;
+                    }
+                    String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(client.player.getMainHandItem().getItem()).toString();
+                    CosmeticProfile.setPetHatItem(itemId);
+                    context.getSource().sendFeedback(Component.literal("§aPet hat saved: " + itemId + "."));
+                    return 1;
+                }))
+                .then(ClientCommands.literal("removehat").executes(context -> {
+                    CosmeticProfile.setPetHatItem("");
+                    context.getSource().sendFeedback(Component.literal("§ePet hat removed."));
+                    return 1;
+                }))
                 .then(ClientCommands.literal("setupnpc").executes(context -> PartyBingoNpc.setup(context.getSource())))
                 .then(ClientCommands.literal("disney").then(ClientCommands.literal("snowwoman")
                     .then(ClientCommands.literal("set").executes(context -> PartyDisneySnowWoman.setTarget(context.getSource())))
