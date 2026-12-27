@@ -271,8 +271,10 @@ public final class PartyGamesMenuScreen extends Screen {
                 addSecondaryButton("BACK TO PARTY", b -> show(Page.PARTY), x + 12, this.height - 76, 160, 32);
             }        }
 
-        addRenderableWidget(Button.builder(Component.literal("✕"), b -> onClose())
-            .bounds(this.width - 38, 12, 26, 24).build());
+        if (secretModesOpen) {
+            addRenderableWidget(Button.builder(Component.literal("✕"), b -> onClose())
+                .bounds(this.width - 38, 12, 26, 24).build());
+        }
     }
 
     private void addNavButton(String label, Page target, int x, int y, int width) {
