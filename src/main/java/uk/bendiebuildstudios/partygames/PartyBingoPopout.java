@@ -198,13 +198,11 @@ public final class PartyBingoPopout {
                     int n = shownCards[t][r][c];
                     int cx = x + c * cellW, cy = sy + r * cellH;
                     boolean marked = shownMarks[t][r][c];
-                    int[] arcadeCardColours = {0xFF9B355B, 0xFF9A7A25, 0xFF285C9B, 0xFF626B9B};
-                int baseColour = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4
-                    ? arcadeCardColours[c] : CosmeticProfile.cardColour();
-                boolean calledOutsideRecent = n > 0 && PartyGamesGameState.called.contains(n)
-                    && (!PartyGamesGameState.recentCalls().contains(n)
-                        || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls());
-                int colour = marked ? CosmeticProfile.markColour() : calledOutsideRecent ? 0xFFFFD34E : baseColour;
+                    int baseColour = CosmeticProfile.cardColour();
+                    boolean calledOutsideRecent = n > 0 && PartyGamesGameState.called.contains(n)
+                        && (!PartyGamesGameState.recentCalls().contains(n)
+                            || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls());
+                    int colour = marked ? CosmeticProfile.markColour() : calledOutsideRecent ? 0xFFFFD34E : baseColour;
                     g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
                     if (n > 0) g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 1, 0xFFFFFFFF);
                     if (winner != null && blink && isWinningSquare(shownCards, shownMarks, t, r, c)) drawRedOutline(g, cx, cy, cellW - 1, cellH - 1);
@@ -215,7 +213,13 @@ public final class PartyBingoPopout {
                 int n = shownCards[0][r][c];
                 int cx = x + c * cellW, cy = y + 17 + r * cellH;
                 boolean marked = shownMarks[0][r][c];
-                int colour = marked ? CosmeticProfile.markColour() : n > 0 && PartyGamesGameState.called.contains(n) && !PartyGamesGameState.recentCalls().contains(n) ? 0xFF8A7334 : CosmeticProfile.cardColour();
+                int[] arcadeCardColours = {0xFF9B355B, 0xFF9A7A25, 0xFF285C9B, 0xFF626B9B};
+                int baseColour = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4
+                    ? arcadeCardColours[c] : CosmeticProfile.cardColour();
+                boolean calledOutsideRecent = n > 0 && PartyGamesGameState.called.contains(n)
+                    && (!PartyGamesGameState.recentCalls().contains(n)
+                        || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls());
+                int colour = marked ? CosmeticProfile.markColour() : calledOutsideRecent ? 0xFFFFD34E : baseColour;
                 if (winner == null && PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c]) colour = 0xFF9C69E8;
                 g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 && n > 0) {
@@ -305,7 +309,7 @@ public final class PartyBingoPopout {
             return false;
         double mx = event.x(), my = event.y();
         if (mx >= screen.width-31 && mx <= screen.width-8 && my >= 8 && my <= 31) {
-            Minecraft.getInstance().setScreen(new PartyGamesGameScreen());
+            Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
             return true;
         }
         if (mx >= screen.width-48 && mx <= screen.width-28 && my >= 13 && my <= 31) { popoutSettingsOpen=!popoutSettingsOpen; return true; }
