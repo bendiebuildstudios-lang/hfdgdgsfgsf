@@ -97,8 +97,8 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case MODES -> {
                 int compactGap = 8;
-                int cardY = Math.max(116, Math.min(150, this.height / 7));
-                int buttonH = this.height < 760 ? 22 : 25;
+                int cardY = Math.max(140, Math.min(174, this.height / 7 + 24));
+                int buttonH = this.height < 760 ? 20 : 22;
                 int rowStep = buttonH + compactGap;
                 addPrimaryButton("BRITISH BINGO  •  90 BALL", b -> start(PartyGamesGameState.Mode.BRITISH_90),
                     x + 12, cardY, half, buttonH);
@@ -600,7 +600,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 panel(graphics, x + 8, panelY, w - 16, panelH, 0xFF343B78);
                 label(graphics, "BINGO + PARTY MINIGAMES", x + 24, 66, 0xFFFFE45C);
                 label(graphics, "Choose a game below.", x + 24, 86, 0xFFE0E7FF);
-                int rowY = Math.max(108, Math.min(150, this.height / 7));
+                int rowY = Math.max(132, Math.min(174, this.height / 7 + 24));
                 int half = (w - 36) / 2;
                 panel(graphics, x + 12, rowY - 8, half, 2, 0xFF4859A5);
                 panel(graphics, x + 24 + half, rowY - 8, half, 2, 0xFF4859A5);
@@ -680,19 +680,48 @@ public final class PartyGamesMenuScreen extends Screen {
                 if (count == 0) label(graphics, "Your inventory is empty. Visit the Bingold Shop to unlock items.", x + 24, 96, 0xFFF1F3FF);
             }
             case COMING_SOON -> {
-                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
-                label(graphics, "COMING SOON", x + 24, 76, 0xFFFFE45C);
-                label(graphics, "Three new areas are being prepared for the club.", x + 24, 98, 0xFFE0E7FF);
-                int cardGap = 12;
-                int cardW = (w - 48) / 3;
-                int cardY = 132;
-                String[] titles = {"PARTY MINIGAMES", "NEW COSMETICS", "COMMUNITY EVENTS"};
-                String[] descriptions = {"More games and ways to play with your party.", "Fresh pets, packs and custom accessories.", "Seasonal challenges, rewards and club events."};
-                for (int i = 0; i < 3; i++) {
-                    int cardX = x + 12 + i * (cardW + cardGap);
-                    panel(graphics, cardX, cardY, cardW, 150, 0xFF4859A5);
-                    centered(graphics, titles[i], cardX + cardW / 2, cardY + 20, 0xFFFFE45C);
-                    wrappedLabel(graphics, descriptions[i], cardX + cardW / 2, cardY + 54, cardW - 24, 16, 4, 0xFFFFFFFF);
+                int panelTop = 48;
+                int panelHeight = Math.max(150, this.height - 64);
+                panel(graphics, x + 8, panelTop, w - 16, panelHeight, 0xFF343B78);
+                label(graphics, "PARTY MINIGAMES", x + 24, 66, 0xFFFFE45C);
+                wrappedLabel(graphics,
+                    "Start a minigame by yourself for practice, or invite friends for multiplayer.",
+                    x + 24, 88, Math.max(120, w - 48), 14, 2, 0xFFF1F3FF);
+                int columns = w >= 720 ? 3 : w >= 390 ? 2 : 1;
+                int gap = 10;
+                int innerWidth = Math.max(100, w - 32);
+                int cardW = Math.max(90, (innerWidth - gap * (columns - 1)) / columns);
+                int cardH = columns == 3 ? 142 : columns == 2 ? 104 : 72;
+                int cardTop = 122;
+                String[] titles = {"HUNGER GAMES / BR", "AMONG US", "HIDE AND SEEK",
+                    "HOT POTATO", "ROCK PAPER SCISSORS", "CHECKERS"};
+                String[] descriptions = {
+                    "Survive the arena, find loot, and be the last player standing.",
+                    "Complete tasks, identify the impostor, call meetings, and vote.",
+                    "Seekers hunt hiders. Stay hidden until the round ends.",
+                    "Pass the potato before its timer runs out to avoid elimination.",
+                    "Challenge another player to a best-of-three showdown.",
+                    "Play classic draughts against the bot or challenge a party member."
+                };
+                for (int i = 0; i < titles.length; i++) {
+                    int col = i % columns;
+                    int row = i / columns;
+                    int cardX = x + 16 + col * (cardW + gap);
+                    int cardY = cardTop + row * (cardH + gap);
+                    panel(graphics, cardX, cardY, cardW, cardH, 0xFF5263A8);
+                    label(graphics, titles[i], cardX + 10, cardY + 12, 0xFFFFE45C);
+                    wrappedLabel(graphics, descriptions[i], cardX + 10, cardY + 36,
+                        Math.max(64, cardW - 20), 13, columns == 1 ? 3 : 4, 0xFFFFFFFF);
+                }
+                int rows = (titles.length + columns - 1) / columns;
+                int footerY = cardTop + rows * cardH + (rows - 1) * gap + 12;
+                if (footerY < this.height - 38) {
+                    wrappedLabel(graphics,
+                        "ROCK PAPER SCISSORS  •  ONLINE CHALLENGES  •  BEST OF THREE",
+                        x + 24, footerY, Math.max(120, w - 48), 14, 2, 0xFFFFE45C);
+                } else {
+                    centered(graphics, "ROCK PAPER SCISSORS  •  BEST OF THREE",
+                        centre, this.height - 24, 0xFFFFE45C);
                 }
             }
         }
