@@ -86,7 +86,7 @@ public final class CosmeticProfile {
     public static synchronized boolean isOwned(String id) {
         load();
         if (developerUnlocks) return true;
-        if (id.equals("sound_default")) return true;
+        if (id.equals("sound_default") || id.equals("checker_piece_classic") || id.equals("checker_board_classic")) return true;
         if (id.startsWith("sound_"))
             return wins() >= soundPackWinsRequired(id) || Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
         if (id.equals("stamp_green") || id.equals("card_midnight")) return true;
@@ -116,6 +116,13 @@ public final class CosmeticProfile {
         return DATA.getProperty("equippedAccessory", "");
     }
 
+    public static synchronized String equippedCheckerPiece() {
+        load(); return DATA.getProperty("checkerPiece", "checker_piece_classic");
+    }
+    public static synchronized String equippedCheckerBoard() {
+        load(); return DATA.getProperty("checkerBoard", "checker_board_classic");
+    }
+
     /** Sound packs are selected independently of the cosmetic pet companion. */
     public static synchronized String equippedSoundPack() {
         load();
@@ -128,6 +135,8 @@ public final class CosmeticProfile {
         if (id.startsWith("card_")) return id.equals(DATA.getProperty("cardColour", "card_midnight"));
         if (id.startsWith("accessory_")) return id.equals(equippedAccessory());
         if (id.startsWith("sound_")) return id.equals(equippedSoundPack());
+        if (id.startsWith("checker_piece_")) return id.equals(equippedCheckerPiece());
+        if (id.startsWith("checker_board_")) return id.equals(equippedCheckerBoard());
         return id.equals(equipped());
     }
 
@@ -175,6 +184,15 @@ public final class CosmeticProfile {
         else if (id.startsWith("card_")) DATA.setProperty("cardColour", id);
         else if (id.startsWith("accessory_")) DATA.setProperty("equippedAccessory", id);
         else if (id.startsWith("sound_")) DATA.setProperty("equippedSoundPack", id);
+        else if (id.equals("checker_pack_candy")) {
+            DATA.setProperty("owned.checker_piece_gummy", "true");
+            DATA.setProperty("owned.checker_piece_lollipop", "true");
+            DATA.setProperty("owned.checker_piece_jellybean", "true");
+            DATA.setProperty("owned.checker_board_candy", "true");
+            DATA.setProperty("checkerPiece", "checker_piece_gummy");
+            DATA.setProperty("checkerBoard", "checker_board_candy");
+        } else if (id.startsWith("checker_piece_")) DATA.setProperty("checkerPiece", id);
+        else if (id.startsWith("checker_board_")) DATA.setProperty("checkerBoard", id);
         else if (id.equals("pet_pack_starter")) {
             DATA.setProperty("owned.toy_duck", "true");
             DATA.setProperty("owned.mini_bee", "true");
