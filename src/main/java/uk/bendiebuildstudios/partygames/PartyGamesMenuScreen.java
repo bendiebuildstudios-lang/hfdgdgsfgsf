@@ -465,7 +465,7 @@ public final class PartyGamesMenuScreen extends Screen {
         } else {
             PartyMinigameState.startSolo(game);
         }
-        client.setScreen(null);
+        client.gui.setScreen(null);
     }
 
     public static void startImageBingo(PartyGamesImageTheme.Theme theme) {
