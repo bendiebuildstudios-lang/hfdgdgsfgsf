@@ -6,9 +6,36 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 public final class PartyGamesHud implements HudElement {
+    private static void renderRockPaperScissors(GuiGraphicsExtractor graphics) {
+        Minecraft client=Minecraft.getInstance();
+        int width=graphics.guiWidth(),height=graphics.guiHeight(),centre=width/2;
+        graphics.centeredText(client.font,Component.literal("ROCK PAPER SCISSORS"),centre,16,0xFFFFFFFF);
+        if(PartyMinigameState.active()){
+            graphics.centeredText(client.font,Component.literal("TIME LEFT: "+(PartyMinigameState.timer()/20)+"s"),centre,34,0xFFFFD84D);
+            graphics.centeredText(client.font,Component.literal("Choose in chat: /rps rock  •  /rps paper  •  /rps scissors"),centre,54,0xFFFFFFFF);
+            int gap=10,boxW=Math.min(124,(width-48-2*gap)/3),boxH=58,total=boxW*3+gap*2,left=(width-total)/2,top=height-105;
+            String[] labels={"ROCK","PAPER","SCISSORS"};
+            int[] colours={0xFF7C8795,0xFF4A9A72,0xFF8D6AB4};
+            for(int i=0;i<3;i++){
+                int x=left+i*(boxW+gap);
+                graphics.fill(x,top,x+boxW,top+boxH,0xDD111827);
+                graphics.fill(x,top,x+boxW,top+4,colours[i]);
+                graphics.centeredText(client.font,Component.literal(labels[i]),x+boxW/2,top+23,0xFFFFFFFF);
+            }
+        }else{
+            graphics.fill(centre-145,height/2-34,centre+145,height/2+34,0xDD111827);
+            graphics.centeredText(client.font,Component.literal(PartyMinigameState.winner()),centre,height/2-5,0xFFFFD84D);
+        }
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         PartyPlunderHud.render(graphics);
+        if (PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS
+            && (PartyMinigameState.active() || !PartyMinigameState.winner().isEmpty())) {
+            renderRockPaperScissors(graphics);
+            return;
+        }
         if (!PartyGamesGameState.active) return;
         Minecraft client = Minecraft.getInstance();
         int width = graphics.guiWidth();

@@ -134,6 +134,10 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
+            dispatcher.register(ClientCommands.literal("rps")
+                .then(ClientCommands.literal("rock").executes(context -> { PartyMinigameState.requestChoice("ROCK"); context.getSource().sendFeedback(Component.literal("§aYou chose ROCK.")); return 1; }))
+                .then(ClientCommands.literal("paper").executes(context -> { PartyMinigameState.requestChoice("PAPER"); context.getSource().sendFeedback(Component.literal("§aYou chose PAPER.")); return 1; }))
+                .then(ClientCommands.literal("scissors").executes(context -> { PartyMinigameState.requestChoice("SCISSORS"); context.getSource().sendFeedback(Component.literal("§aYou chose SCISSORS.")); return 1; })));
             dispatcher.register(ClientCommands.literal("bingoversion").executes(context -> {
                 int installs = BingoInstallCounter.successfulInstalls();
                 context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games installed version: "

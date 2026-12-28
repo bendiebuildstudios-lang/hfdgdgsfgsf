@@ -481,7 +481,7 @@ public final class PartyGamesMenuScreen extends Screen {
         }
         if (!PartyMinigameState.active()) return;
         client.gui.setScreen(game == PartyMinigameState.Game.AMONG_US
-            ? null : new PartyMinigameScreen());
+            || game == PartyMinigameState.Game.ROCK_PAPER_SCISSORS ? null : new PartyMinigameScreen());
     }
 
     public static void startImageBingo(PartyGamesImageTheme.Theme theme) {
