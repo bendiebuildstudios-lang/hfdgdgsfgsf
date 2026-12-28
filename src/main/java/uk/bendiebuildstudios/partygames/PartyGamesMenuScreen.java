@@ -227,7 +227,9 @@ public final class PartyGamesMenuScreen extends Screen {
                     case PETS -> new String[][] {
                         {"wolf", "WOLF"}, {"toy_duck", "TOY DUCK"}, {"mini_bee", "MINI BEE"},
                         {"villager", "VILLAGER"}, {"enderman", "ENDERMAN"}, {"ender_dragon", "ENDER DRAGON"},
-                        {"slime", "SLIME"}, {"crown", "CROWN"}, {"paw_trail", "PAW TRAIL"}, {"deadpool_pet", "DEADPOOL PET"}
+                        {"slime", "SLIME"}, {"fox", "FOX"}, {"axolotl", "AXOLOTL"}, {"panda", "PANDA"},
+                        {"turtle", "TURTLE"}, {"parrot", "PARROT"}, {"crown", "CROWN"}, {"paw_trail", "PAW TRAIL"},
+                        {"deadpool_pet", "DEADPOOL PET"}
                     };
                     case PACKS -> new String[][] {
                         {"pet_pack_starter", "STARTER PET PACK"}, {"pet_pack_mythic", "MYTHIC PET PACK"}
