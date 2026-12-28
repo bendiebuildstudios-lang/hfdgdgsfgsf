@@ -758,7 +758,7 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.pose().pushMatrix();
             float idleBob = (float)Math.sin(System.currentTimeMillis() / (PartyGamesGameState.petActionTicks > 0 ? 75.0D : 420.0D)) * (PartyGamesGameState.petActionTicks > 0 ? 5.0F : 1.5F);
             graphics.pose().translate(left + 28.0F, top + 58.0F + idleBob);
-            graphics.pose().scale(1.25F, 1.25F);
+            graphics.pose().scale(1.15F, 1.15F);
             drawCompanion(graphics, 0, 0);
             graphics.pose().popMatrix();
         }
