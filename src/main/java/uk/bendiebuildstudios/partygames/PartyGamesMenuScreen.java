@@ -227,7 +227,7 @@ public final class PartyGamesMenuScreen extends Screen {
                     case PETS -> new String[][] {
                         {"wolf", "WOLF"}, {"toy_duck", "TOY DUCK"}, {"mini_bee", "MINI BEE"},
                         {"villager", "VILLAGER"}, {"enderman", "ENDERMAN"}, {"ender_dragon", "ENDER DRAGON"},
-                        {"slime", "SLIME"}, {"crown", "CROWN"}, {"paw_trail", "PAW TRAIL"}
+                        {"slime", "SLIME"}, {"crown", "CROWN"}, {"paw_trail", "PAW TRAIL"}, {"deadpool_pet", "DEADPOOL PET"}
                     };
                     case PACKS -> new String[][] {
                         {"pet_pack_starter", "STARTER PET PACK"}, {"pet_pack_mythic", "MYTHIC PET PACK"}
@@ -455,6 +455,7 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private String shopPreviewIcon(String id) {
+        if (id.startsWith("deadpool")) return "🦸";
         if (id.startsWith("wolf")) return "🐺";
         if (id.contains("duck")) return "🦆";
         if (id.contains("bee")) return "🐝";
@@ -646,7 +647,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF252D60);
                 centered(graphics, "BINGO CLUB • SEASON ONE", centre, 62, 0xFFFFE45C);
                 centered(graphics, "60 TIERS • WIN GAMES TO PROGRESS", centre, 82, 0xFFFFFFFF);
-                int tier = Math.min(60, CosmeticProfile.wins() + 1);
+                int tier = Math.min(60, CosmeticProfile.wins());
                 int cellW = Math.max(28, Math.min(48, (w - 70) / 10 - 4));
                 int startX = centre - (cellW * 10 + 36) / 2;
                 for (int i = 1; i <= 60; i++) {
