@@ -69,7 +69,7 @@ public final class PartyCharactersTracker {
         Minecraft client = Minecraft.getInstance();
         if (client.level != null) {
             for (Player player : client.level.players()) {
-                if (player.getName().getString().equalsIgnoreCase(previous)) {
+                if (player.getName().getString().equalsIgnoreCase(previous) || player.getGameProfile().name().equalsIgnoreCase(previous)) {
                     restoreLimeTeam(player);
                     if (!containsName(player.getName().getString())) restore(player);
                 }
@@ -134,6 +134,7 @@ public final class PartyCharactersTracker {
 
     private static boolean isTracked(Player player) {
         return player.getName().getString().equalsIgnoreCase(manualTargetName)
+            || player.getGameProfile().name().equalsIgnoreCase(manualTargetName)
             || containsName(player.getName().getString())
             || containsName(player.getGameProfile().name());
     }
@@ -146,7 +147,7 @@ public final class PartyCharactersTracker {
     private static void apply(Player player) {
         originals.computeIfAbsent(player.getUUID(), ignored ->
             new OriginalDisplay(player.getCustomName(), player.isCustomNameVisible(), player.hasGlowingTag()));
-        if (player.getName().getString().equalsIgnoreCase(manualTargetName)) {
+        if (player.getName().getString().equalsIgnoreCase(manualTargetName) || player.getGameProfile().name().equalsIgnoreCase(manualTargetName)) {
             // Reassert the client-side glow and team every tick so server scoreboard
             // refreshes cannot intermittently remove the lime outline.
             player.setGlowingTag(true);

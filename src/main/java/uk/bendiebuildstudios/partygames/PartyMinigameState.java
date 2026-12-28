@@ -49,6 +49,7 @@ public final class PartyMinigameState {
     private static final Random RANDOM = new Random();
     private static final Map<String, PlayerState> PLAYERS = new LinkedHashMap<>();
     private static final Map<String, String> POTATO_SELECTION = new LinkedHashMap<>();
+    private static final Map<String, String> HUNGER_GAMES_SELECTION = new LinkedHashMap<>();
     private static Game game;
     private static boolean active;
     private static String status = "Choose a minigame";
@@ -140,6 +141,48 @@ public final class PartyMinigameState {
     public static synchronized int listPotatoPlayers(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         String names = String.join(", ", POTATO_SELECTION.values());
         source.sendFeedback(Component.literal("§6Potato Tag extra players: " + (names.isEmpty() ? "none" : names)));
+        return 1;
+    } 
+    /** Explicit Hunger Games/Battle Royale roster; tab-list names are suggestions, not auto-added. */
+    public static synchronized int addHungerGamesPlayer(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        if (name == null || name.isBlank()) return 0;
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) { source.sendFeedback(Component.literal("§cJoin a server before adding Hunger Games players.")); return 0; }
+        var match = connection.getOnlinePlayers().stream()
+            .filter(info -> info.getProfile().name().equalsIgnoreCase(name.trim())).findFirst().orElse(null);
+        if (match == null) { source.sendFeedback(Component.literal("§cPlayer is not on the server tab list: " + name)); return 0; }
+        String uuid = match.getProfile().id().toString();
+        HUNGER_GAMES_SELECTION.put(uuid, match.getProfile().name());
+        if (active && game == Game.HUNGER_GAMES && (soloTest || PartyGamesRelayClient.isHost())) {
+            PartyGamesRelayClient.Player partyMember = PartyGamesRelayClient.players().stream()
+                .filter(player -> player.uuid().equals(uuid)).findFirst().orElse(null);
+            String playerId = partyMember == null ? "server:" + uuid : partyMember.id();
+            PLAYERS.putIfAbsent(playerId, new PlayerState(playerId, match.getProfile().name()));
+            if (PartyGamesRelayClient.isHost() && !soloTest) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+        }
+        source.sendFeedback(Component.literal("§aAdded " + match.getProfile().name() + " to the Hunger Games / BR roster."));
+        return 1;
+    }
+
+    public static synchronized int removeHungerGamesPlayer(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String key = HUNGER_GAMES_SELECTION.entrySet().stream()
+            .filter(e -> e.getValue().equalsIgnoreCase(name == null ? "" : name.trim()))
+            .map(Map.Entry::getKey).findFirst().orElse("");
+        if (key.isEmpty()) { source.sendFeedback(Component.literal("§cThat player is not in the Hunger Games / BR roster.")); return 0; }
+        String removed = HUNGER_GAMES_SELECTION.remove(key);
+        source.sendFeedback(Component.literal("§eRemoved " + removed + " from the Hunger Games / BR roster."));
+        return 1;
+    }
+
+    public static synchronized int clearHungerGamesPlayers(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        HUNGER_GAMES_SELECTION.clear();
+        source.sendFeedback(Component.literal("§eHunger Games / BR manual roster cleared. Party members will still be included."));
+        return 1;
+    }
+
+    public static synchronized int listHungerGamesPlayers(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String names = String.join(", ", HUNGER_GAMES_SELECTION.values());
+        source.sendFeedback(Component.literal("§6Hunger Games / BR selected players: " + (names.isEmpty() ? "none" : names)));
         return 1;
     }
 
@@ -264,15 +307,16 @@ public final class PartyMinigameState {
             if (selected != Game.HOT_POTATO || !solo || p.id().equals(localPlayerId()) || p.id().equals("practice-bot"))
                 PLAYERS.put(p.id(), new PlayerState(p.id(), p.name()));
         }
-        // Include everyone on the Minecraft server tab list, even players who
-        // are outside entity tracking range or have not joined the relay party.
+        // Only players explicitly selected from the server tab list are added.
+        // Suggestions use the tab list, but starting a game never imports everyone.
         var connection = Minecraft.getInstance().getConnection();
         if (connection != null && selected == Game.HUNGER_GAMES) {
-            for (var info : connection.getOnlinePlayers()) {
-                String externalId = "server:" + info.getProfile().id();
-                boolean alreadyInParty = party.stream().anyMatch(p -> p.uuid().equals(info.getProfile().id().toString()));
-                if (!alreadyInParty) PLAYERS.putIfAbsent(externalId,
-                    new PlayerState(externalId, info.getProfile().name()));
+            for (var selectedPlayer : HUNGER_GAMES_SELECTION.entrySet()) {
+                String uuid = selectedPlayer.getKey();
+                PartyGamesRelayClient.Player partyMember = party.stream()
+                    .filter(p -> p.uuid().equals(uuid)).findFirst().orElse(null);
+                String playerId = partyMember == null ? "server:" + uuid : partyMember.id();
+                PLAYERS.putIfAbsent(playerId, new PlayerState(playerId, selectedPlayer.getValue()));
             }
         }
         if (connection != null && selected == Game.HOT_POTATO) {
@@ -349,11 +393,11 @@ public final class PartyMinigameState {
                 note(PLAYERS.get(potatoHolder).name + " starts with the potato!");
             }
             case HUNGER_GAMES -> {
-                hungerCountdownTicks = 60;
-                status = "THE GAMES BEGIN IN 3...";
+                hungerCountdownTicks = 200;
+                status = "THE GAMES BEGIN IN 10...";
                 for (PlayerState p : PLAYERS.values()) { p.health=20; p.item="EMPTY"; }
                 note("The Hunger Games countdown has begun!");
-                playHungerCountdownDing(3);
+                playHungerCountdownDing(10);
             }
             case ROCK_PAPER_SCISSORS -> {
                 List<PartyGamesRelayClient.Player> members = party.stream().filter(p -> PLAYERS.containsKey(p.id())).toList();

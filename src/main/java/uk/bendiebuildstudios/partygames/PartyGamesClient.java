@@ -54,7 +54,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 23;
+    public static final int VARIANT = 24;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -106,6 +106,16 @@ public final class PartyGamesClient implements ClientModInitializer {
                 "§6🪙 Daily quest complete! You earned " + amount + " Bingold. New balance: " + balance + "."));
         }
         PartyGamesAudio.playDailyReward();
+    }
+
+    private static List<String> serverTabPlayerNames() {
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) return List.of();
+        return connection.getOnlinePlayers().stream()
+            .map(info -> info.getProfile().name())
+            .distinct()
+            .sorted(String.CASE_INSENSITIVE_ORDER)
+            .toList();
     }
 
     private static int startHungerGames(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
@@ -162,10 +172,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return 1;
                 }));
             registerCharacterLookup.accept("character");
-            dispatcher.register(ClientCommands.literal("rps")
-                .then(ClientCommands.literal("rock").executes(context -> { PartyMinigameState.requestChoice("ROCK"); context.getSource().sendFeedback(Component.literal("§aYou chose ROCK.")); return 1; }))
-                .then(ClientCommands.literal("paper").executes(context -> { PartyMinigameState.requestChoice("PAPER"); context.getSource().sendFeedback(Component.literal("§aYou chose PAPER.")); return 1; }))
-                .then(ClientCommands.literal("scissors").executes(context -> { PartyMinigameState.requestChoice("SCISSORS"); context.getSource().sendFeedback(Component.literal("§aYou chose SCISSORS.")); return 1; })));
+
             dispatcher.register(ClientCommands.literal("bingoversion").executes(context -> {
                 int installs = BingoInstallCounter.successfulInstalls();
                 context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games installed version: "
@@ -193,26 +200,18 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return 1;
                 }))
                 .then(ClientCommands.argument("player", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> {
                         String target = StringArgumentType.getString(context, "player").trim();
-                        Minecraft client = Minecraft.getInstance();
-                        var found = client.level == null ? null : client.level.players().stream()
-                            .filter(player -> player.getName().getString().equalsIgnoreCase(target))
-                            .findFirst().orElse(null);
-                        if (found == null) {
-                            PartyGamesWorldRenderer.setFindPlayerTarget("");
-                            context.getSource().sendFeedback(Component.literal("§cPlayer not found in your current world: " + target));
-                            return 0;
-                        }
-                        boolean enabled = PartyCharactersTracker.toggleManualTarget(found);
+                        boolean enabled = PartyCharactersTracker.toggleManualTarget(target);
                         if (enabled) {
-                            PartyGamesWorldRenderer.setFindPlayerTarget(found.getName().getString());
-                            context.getSource().sendFeedback(Component.literal("§aTracking " + found.getName().getString()
-                                + " — lime glow and line enabled. Use /findplayer toggleline to hide/show the line, or repeat /findplayer "
-                                + found.getName().getString() + " to turn everything off."));
+                            PartyGamesWorldRenderer.setFindPlayerTarget(target);
+                            context.getSource().sendFeedback(Component.literal("§aTracking " + target
+                                + " — persistent lime glow enabled. Use /findplayer toggleline to hide/show only the line, or repeat /findplayer "
+                                + target + " to turn tracking off."));
                         } else {
                             PartyGamesWorldRenderer.setFindPlayerTarget("");
-                            context.getSource().sendFeedback(Component.literal("§eTracking " + found.getName().getString() + " stopped."));
+                            context.getSource().sendFeedback(Component.literal("§eTracking " + target + " stopped."));
                         }
                         return 1;
                     }))
@@ -460,12 +459,14 @@ public final class PartyGamesClient implements ClientModInitializer {
                 })));
             dispatcher.register(ClientCommands.literal("potato")
                 .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.addPotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
                 .then(ClientCommands.literal("remove").then(ClientCommands.argument("player", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.removePotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
                 .then(ClientCommands.literal("list").executes(context -> PartyMinigameState.listPotatoPlayers(context.getSource())))
                 .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearPotatoPlayers(context.getSource()))));
-            dispatcher.register(ClientCommands.literal("hotepotato")
+            java.util.function.Consumer<String> registerHotPotatoCommand = root -> dispatcher.register(ClientCommands.literal(root)
                 .executes(context -> {
                     Minecraft.getInstance().execute(() -> {
                         if (PartyGamesRelayClient.isHost() && PartyGamesRelayClient.players().size() >= 2) {
@@ -484,11 +485,13 @@ public final class PartyGamesClient implements ClientModInitializer {
                         : "§cOnly the host can end an active Hot Potato game."));
                     return ended ? 1 : 0;
                 })));
-            dispatcher.register(ClientCommands.literal("testgame").then(ClientCommands.argument("game",StringArgumentType.word()).suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hotpotato","hungergames","rps"),builder)).executes(context -> {
+            registerHotPotatoCommand.accept("hotpotato");
+            registerHotPotatoCommand.accept("hotepotato");
+            dispatcher.register(ClientCommands.literal("testgame").then(ClientCommands.argument("game",StringArgumentType.word()).suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hotpotato","hungergames"),builder)).executes(context -> {
                 if(!developerMode){context.getSource().sendFeedback(Component.literal("§cDeveloper mode is disabled. Enable it with /amap devmode on."));return 0;}
                 String name=StringArgumentType.getString(context,"game").toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");
-                PartyMinigameState.Game selected=switch(name){case "amongus"->PartyMinigameState.Game.AMONG_US;case "hidenseek"->PartyMinigameState.Game.HIDE_AND_SEEK;case "hotpotato"->PartyMinigameState.Game.HOT_POTATO;case "hungergames"->PartyMinigameState.Game.HUNGER_GAMES;case "rockpaperscissors","rps"->PartyMinigameState.Game.ROCK_PAPER_SCISSORS;default->null;};
-                if(selected==null){context.getSource().sendFeedback(Component.literal("§cUnknown game. Use amongus, hidenseek, hotpotato, hungergames or rps."));return 0;}
+                PartyMinigameState.Game selected=switch(name){case "amongus"->PartyMinigameState.Game.AMONG_US;case "hidenseek"->PartyMinigameState.Game.HIDE_AND_SEEK;case "hotpotato"->PartyMinigameState.Game.HOT_POTATO;case "hungergames"->PartyMinigameState.Game.HUNGER_GAMES;default->null;};
+                if(selected==null){context.getSource().sendFeedback(Component.literal("§cUnknown game. Use amongus, hidenseek, hotpotato or hungergames."));return 0;}
                 Minecraft.getInstance().execute(()->{PartyMinigameState.startSolo(selected);if(selected==PartyMinigameState.Game.AMONG_US)Minecraft.getInstance().gui.setScreen(null);else Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());});
                 context.getSource().sendFeedback(Component.literal("§aStarting solo test: "+selected.name()+"."));return 1;
             })));
@@ -497,9 +500,19 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§aOpening the Party Games developer tutorials."));
                 return 1;
             }));
-            dispatcher.register(ClientCommands.literal("hg").executes(context -> startHungerGames(context.getSource())));
+            java.util.function.Consumer<String> registerHungerGamesCommands = root -> dispatcher.register(ClientCommands.literal(root)
+                .executes(context -> startHungerGames(context.getSource()))
+                .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
+                    .executes(context -> PartyMinigameState.addHungerGamesPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
+                .then(ClientCommands.literal("remove").then(ClientCommands.argument("player", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
+                    .executes(context -> PartyMinigameState.removeHungerGamesPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
+                .then(ClientCommands.literal("list").executes(context -> PartyMinigameState.listHungerGamesPlayers(context.getSource())))
+                .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearHungerGamesPlayers(context.getSource()))));
+            registerHungerGamesCommands.accept("hg");
+            registerHungerGamesCommands.accept("br");
             dispatcher.register(ClientCommands.literal("hungergames").executes(context -> startHungerGames(context.getSource())));
-            dispatcher.register(ClientCommands.literal("br").executes(context -> startHungerGames(context.getSource())));
             dispatcher.register(ClientCommands.literal("partyminigames").executes(context -> {
                 var client = Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new PartyMinigameScreen()));

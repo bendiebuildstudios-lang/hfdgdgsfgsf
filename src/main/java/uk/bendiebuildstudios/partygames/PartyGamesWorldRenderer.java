@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
 
 /** Draws map geometry, minigame visuals, and local player-finding markers in the world render pass. */
 public final class PartyGamesWorldRenderer {
@@ -32,7 +33,8 @@ public final class PartyGamesWorldRenderer {
         findPlayerLineEnabled = !findPlayerLineEnabled && !findPlayerTarget.isEmpty();
         return findPlayerLineEnabled;
     }
-    private static boolean hasFindPlayerTarget() { return !findPlayerTarget.isEmpty() && findPlayerLineEnabled; }
+    private static boolean hasFindPlayerTarget() { return !findPlayerTarget.isEmpty(); }
+    private static boolean hasFindPlayerLine() { return hasFindPlayerTarget() && findPlayerLineEnabled; }
 
     private PartyGamesWorldRenderer() {}
 
@@ -73,7 +75,8 @@ public final class PartyGamesWorldRenderer {
         if (bingoCaller) drawBingoCaller(context, poseStack);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
         if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
-        if (hasFindPlayerTarget()) drawFindPlayerLine(context, poseStack, client);
+        if (hasFindPlayerTarget()) drawFindPlayerGlow(context, poseStack, client);
+        if (hasFindPlayerLine()) drawFindPlayerLine(context, poseStack, client);
         poseStack.popPose();
     }
 
@@ -407,13 +410,58 @@ public final class PartyGamesWorldRenderer {
         }
     }
 
+    /** Find the loaded entity for a name retained from the server tab list. */
+    private static net.minecraft.world.entity.player.Player findTrackedPlayer(Minecraft client) {
+        if (client.level == null || findPlayerTarget.isEmpty()) return null;
+        return client.level.players().stream()
+            .filter(player -> player.getName().getString().equalsIgnoreCase(findPlayerTarget)
+                || player.getGameProfile().name().equalsIgnoreCase(findPlayerTarget))
+            .findFirst().orElse(null);
+    }
+
+    /** Render a thick, layered lime outline around the target even when the beam is disabled. */
+    private static void drawFindPlayerGlow(LevelRenderContext context, PoseStack poseStack, Minecraft client) {
+        var target = findTrackedPlayer(client);
+        if (target == null) return;
+        AABB box = target.getBoundingBox().inflate(0.10);
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
+            drawBoxEdges(out, pose, box, 90, 255, 0, 38, 9.0f);
+            drawBoxEdges(out, pose, box, 120, 255, 0, 105, 5.5f);
+            drawBoxEdges(out, pose, box, 155, 255, 20, 255, 2.5f);
+        });
+    }
+
+    private static void drawBoxEdges(VertexConsumer out, PoseStack.Pose pose, AABB b,
+                                     int red, int green, int blue, int alpha, float width) {
+        double x0=b.minX, x1=b.maxX, y0=b.minY, y1=b.maxY, z0=b.minZ, z1=b.maxZ;
+        drawGlowEdge(out,pose,x0,y0,z0,x1,y0,z0,red,green,blue,alpha,width);
+        drawGlowEdge(out,pose,x1,y0,z0,x1,y0,z1,red,green,blue,alpha,width);
+        drawGlowEdge(out,pose,x1,y0,z1,x0,y0,z1,red,green,blue,alpha,width);
+        drawGlowEdge(out,pose,x0,y0,z1,x0,y0,z0,red,green,blue,alpha,width);
+        drawGlowEdge(out,pose,x0,y1,z0,x1,y1,z0,red,green,blue,alpha,width);
+        drawGlowEdge(out,pose,x1,y1,z0,x1,y1,z1,red,green,blue,alpha,width);
+        drawGlowEdge(out,pose,x1,y1,z1,x0,y1,z1,red,green,blue,alpha,width);
+        drawGlowEdge(out,pose,x0,y1,z1,x0,y1,z0,red,green,blue,alpha,width);
+        drawGlowEdge(out,pose,x0,y0,z0,x0,y1,z0,red,green,blue,alpha,width);
+        drawGlowEdge(out,pose,x1,y0,z0,x1,y1,z0,red,green,blue,alpha,width);
+        drawGlowEdge(out,pose,x1,y0,z1,x1,y1,z1,red,green,blue,alpha,width);
+        drawGlowEdge(out,pose,x0,y0,z1,x0,y1,z1,red,green,blue,alpha,width);
+    }
+
+    private static void drawGlowEdge(VertexConsumer out, PoseStack.Pose pose,
+                                     double x1,double y1,double z1,double x2,double y2,double z2,
+                                     int red,int green,int blue,int alpha,float width) {
+        out.addVertex(pose,(float)x1,(float)y1,(float)z1)
+            .setColor(red,green,blue,alpha).setNormal(pose,0,1,0).setLineWidth(width);
+        out.addVertex(pose,(float)x2,(float)y2,(float)z2)
+            .setColor(red,green,blue,alpha).setNormal(pose,0,1,0).setLineWidth(width);
+    }
+
     /** Client-only green player-finding beam; this is rendered locally and never broadcast. */
     private static void drawFindPlayerLine(LevelRenderContext context, PoseStack poseStack, Minecraft client) {
-        if (client.player == null || client.level == null) return;
-        var target = client.level.players().stream()
-            .filter(player -> player.getName().getString().equalsIgnoreCase(findPlayerTarget))
-            .findFirst().orElse(null);
-        if (target == null) { findPlayerTarget = ""; return; }
+        if (client.player == null) return;
+        var target = findTrackedPlayer(client);
+        if (target == null) return;
         var from = client.player.position().add(0.0, client.player.getBbHeight() * 0.72, 0.0);
         var to = target.position().add(0.0, target.getBbHeight() * 0.72, 0.0);
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {

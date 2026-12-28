@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class PartyGamesMenuScreen extends Screen {
-    private enum Page { HOME, MODES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON, BATTLE_PASS }
+    private enum Page { HOME, MODES, MINIGAMES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON, BATTLE_PASS }
     private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS, CRATES }
     private enum InventoryCategory { PETS, PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS }
     private ShopCategory shopCategory = ShopCategory.PETS;
@@ -26,6 +26,8 @@ public final class PartyGamesMenuScreen extends Screen {
     private String selectedShopName = "";
     private int selectedShopPrice;
     private int shopPage = 0;
+    private int battlePassPage = 0;
+    private int minigamePage = 0;
     private boolean shopPopupOpen;
     private InventoryCategory inventoryCategory = InventoryCategory.PETS;
     private int secretHeadClicks;
@@ -38,6 +40,68 @@ public final class PartyGamesMenuScreen extends Screen {
     private static final Set<String> PENDING_SKINS = ConcurrentHashMap.newKeySet();
     private Page page = Page.HOME;
 
+    private static final String[] BATTLE_PASS_REWARDS = {
+        "250 BINGOLD",
+        "GREEN STAMP",
+        "MIDNIGHT CARD",
+        "FIREWORK TRAIL",
+        "MINI TOP HAT",
+        "350 BINGOLD",
+        "ROSE STAMP",
+        "OCEAN CARD",
+        "PAWPRINT PARTICLES",
+        "PET SCARF",
+        "450 BINGOLD",
+        "BLUE STAMP",
+        "GOLD STAMP",
+        "MINI BEE PET",
+        "WOLF SOUND",
+        "500 BINGOLD",
+        "PINK STAMP",
+        "ROSE CARD",
+        "SPARKLE PARTICLES",
+        "PET GLASSES",
+        "600 BINGOLD",
+        "GOLD STAMP FX",
+        "OCEAN CARD BACK",
+        "TOY DUCK PET",
+        "PARTY SOUND",
+        "650 BINGOLD",
+        "BLUE STAMP FX",
+        "MIDNIGHT CARD FRAME",
+        "PET BOW",
+        "HEART PARTICLES",
+        "750 BINGOLD",
+        "ROYAL CROWN",
+        "AXOLOTL PET",
+        "DRAGON SOUND",
+        "WING ACCESSORY",
+        "850 BINGOLD",
+        "GOLD CARD FRAME",
+        "FOX PET",
+        "ROBOT SOUND",
+        "CROWN ACCESSORY",
+        "1000 BINGOLD",
+        "RAINBOW STAMP",
+        "PANDA PET",
+        "STAR PARTICLES",
+        "PET BACKPACK",
+        "1250 BINGOLD",
+        "DIAMOND STAMP",
+        "TURTLE PET",
+        "MYTHIC CRATE",
+        "HALO ACCESSORY",
+        "1500 BINGOLD",
+        "GALAXY CARD",
+        "PARROT PET",
+        "AURORA PARTICLES",
+        "ENDER DRAGON PET",
+        "2000 BINGOLD",
+        "LEGENDARY CRATE",
+        "EXCLUSIVE PARTY EFFECT",
+        "DEADPOOL MASK",
+        "DEADPOOL COMPANION"
+    };
     private static final int NAV_WIDTH = 174;
     private static final Identifier HERO_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/food/cupcake.png");
     private static final Identifier FOOD_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/food/donut.png");
@@ -88,7 +152,48 @@ public final class PartyGamesMenuScreen extends Screen {
                 addPrimaryButton("✦  BATTLE PASS  ✦", button -> show(Page.BATTLE_PASS),
                     x + (w - passW) / 2, Math.min(this.height - 62, 390), passW, 34);
             }
-            case BATTLE_PASS -> addSecondaryButton("BACK HOME", b -> show(Page.HOME), x + 12, 52, 112, 24);
+            case BATTLE_PASS -> {
+                addSecondaryButton("BACK HOME", b -> show(Page.HOME), x + 12, 52, 112, 24);
+                Button previous = Button.builder(Component.literal("◀ PREVIOUS"), b -> {
+                    battlePassPage = Math.max(0, battlePassPage - 1);
+                    show(Page.BATTLE_PASS);
+                }).bounds(centre - 118, this.height - 52, 108, 28).build();
+                previous.active = battlePassPage > 0;
+                addRenderableWidget(previous);
+                Button next = Button.builder(Component.literal("NEXT ▶"), b -> {
+                    battlePassPage = Math.min(11, battlePassPage + 1);
+                    show(Page.BATTLE_PASS);
+                }).bounds(centre + 10, this.height - 52, 108, 28).build();
+                next.active = battlePassPage < 11;
+                addRenderableWidget(next);
+            }
+            case MINIGAMES -> {
+                addSecondaryButton("← BACK TO GAME MENU", b -> show(Page.MODES), x + 12, 52, 164, 26);
+                Button up = Button.builder(Component.literal("▲"), b -> {
+                    minigamePage = Math.max(0, minigamePage - 1);
+                    show(Page.MINIGAMES);
+                }).bounds(x + w - 54, 96, 38, 30).build();
+                up.active = minigamePage > 0;
+                addRenderableWidget(up);
+                Button down = Button.builder(Component.literal("▼"), b -> {
+                    minigamePage = Math.min(4, minigamePage + 1);
+                    show(Page.MINIGAMES);
+                }).bounds(x + w - 54, 392, 38, 30).build();
+                down.active = minigamePage < 4;
+                addRenderableWidget(down);
+                int buttonY = Math.max(230, Math.min(290, this.height / 2 - 10));
+                switch (minigamePage) {
+                    case 0 -> addPrimaryButton("OPEN CHECKERS", b -> PartyCheckersScreen.open(), centre - 110, buttonY, 220, 38);
+                    case 1 -> addPrimaryButton("START HUNGER GAMES / BATTLE ROYALE",
+                        b -> startMinigame(PartyMinigameState.Game.HUNGER_GAMES), centre - 150, buttonY, 300, 38);
+                    case 2 -> addPrimaryButton("START AMONG US",
+                        b -> startMinigame(PartyMinigameState.Game.AMONG_US), centre - 120, buttonY, 240, 38);
+                    case 3 -> addPrimaryButton("START HIDE AND SEEK",
+                        b -> startMinigame(PartyMinigameState.Game.HIDE_AND_SEEK), centre - 120, buttonY, 240, 38);
+                    case 4 -> addPrimaryButton("START HOT POTATO",
+                        b -> startMinigame(PartyMinigameState.Game.HOT_POTATO), centre - 120, buttonY, 240, 38);
+                }
+            }
             case MODES -> {
                 int compactGap = 8;
                 int cardY = Math.max(140, Math.min(174, this.height / 7 + 24));
@@ -102,26 +207,10 @@ public final class PartyGamesMenuScreen extends Screen {
                     x + 12, cardY + rowStep, half, buttonH);
                 addSecondaryButton("ARCADE BINGO  •  4 × 4", b -> start(PartyGamesGameState.Mode.ARCADE_4X4),
                     x + half + gap, cardY + rowStep, half, buttonH);
-                String[] gameLabels = {"HUNGER GAMES / BR", "AMONG US", "HIDE AND SEEK",
-                    "HOT POTATO", "ROCK PAPER SCISSORS", "CHECKERS"};
-                PartyMinigameState.Game[] games = {
-                    PartyMinigameState.Game.HUNGER_GAMES,
-                    PartyMinigameState.Game.AMONG_US,
-                    PartyMinigameState.Game.HIDE_AND_SEEK,
-                    PartyMinigameState.Game.HOT_POTATO,
-                    PartyMinigameState.Game.ROCK_PAPER_SCISSORS
-                };
                 int miniY = cardY + rowStep * 2 + 12;
-                int gameCount = Math.min(games.length, gameLabels.length - 1);
-                for (int i = 0; i < gameCount; i++) {
-                    final PartyMinigameState.Game game = games[i];
-                    int col = i % 2;
-                    int row = i / 2;
-                    addSecondaryButton(gameLabels[i], b -> startMinigame(game),
-                        x + 12 + col * (half + gap), miniY + row * rowStep, half, buttonH);
-                }
-                addSecondaryButton("CHECKERS  •  SINGLEPLAYER / MULTIPLAYER", b -> PartyCheckersScreen.open(),
-                    x + 12 + (half + gap), miniY + 2 * rowStep, half, buttonH);
+                addPrimaryButton("PARTY MINIGAMES  •  BROWSE GAME PAGES  ↓",
+                    b -> { minigamePage = 0; show(Page.MINIGAMES); },
+                    x + 12, miniY, w - 24, Math.max(28, buttonH + 8));
             }
             case TUTORIAL -> {
                 addPrimaryButton("START BINGO TUTORIAL", b ->
@@ -617,10 +706,11 @@ public final class PartyGamesMenuScreen extends Screen {
                 case REDEEM -> navY + 252;
                 case TUTORIAL -> navY;
                 case BATTLE_PASS -> navY + 10;
+                case MINIGAMES -> navY + 42;
             };
             graphics.fill(16, activeY, 20, activeY + 30, 0xFFFFD84D);
             String pageLabel = page == Page.COMING_SOON ? "COMING SOON"
-                : page == Page.MODES ? "BINGO + MINIGAMES" : page.name().replace('_', ' ');
+                : page == Page.MODES ? "BINGO MODES" : page == Page.MINIGAMES ? "PARTY MINIGAMES" : page.name().replace('_', ' ');
             label(graphics, "BINGO CLUB  /  " + pageLabel, x + 12, 18, 0xFFB8C8FF);
             graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
                 this.width - 125, 18, 0xFFFFE45C);
@@ -648,20 +738,48 @@ public final class PartyGamesMenuScreen extends Screen {
             case BATTLE_PASS -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF252D60);
                 centered(graphics, "BINGO CLUB • SEASON ONE", centre, 62, 0xFFFFE45C);
-                centered(graphics, "60 TIERS • WIN GAMES TO PROGRESS", centre, 82, 0xFFFFFFFF);
+                centered(graphics, "60 UNIQUE REWARDS • 5 TIERS PER PAGE", centre, 82, 0xFFFFFFFF);
                 int tier = Math.min(60, CosmeticProfile.wins());
-                int cellW = Math.max(28, Math.min(48, (w - 70) / 10 - 4));
-                int startX = centre - (cellW * 10 + 36) / 2;
-                for (int i = 1; i <= 60; i++) {
-                    int col = (i - 1) % 10, row = (i - 1) / 10;
-                    int bx = startX + col * (cellW + 3), by = 112 + row * 54;
-                    panel(graphics, bx, by, cellW, 46, i <= tier ? 0xFF4A7A58 : 0xFF343B78);
-                    centered(graphics, Integer.toString(i), bx + cellW / 2, by + 5, 0xFFFFFFFF);
-                    centered(graphics, i == 60 ? "DP" : switch (i % 5) {
-                        case 0 -> "FX"; case 1 -> "🪙"; case 2 -> "SFX"; case 3 -> "PET"; default -> "CARD";
-                    }, bx + cellW / 2, by + 25, 0xFFFFE45C);
+                int firstTier = battlePassPage * 5 + 1;
+                int cardGap = 10;
+                int cardW = Math.min(142, (w - 76 - cardGap * 4) / 5);
+                int totalW = cardW * 5 + cardGap * 4;
+                int startX = centre - totalW / 2;
+                int cardY = Math.max(132, this.height / 2 - 105);
+                for (int offset = 0; offset < 5; offset++) {
+                    int rewardTier = firstTier + offset;
+                    int bx = startX + offset * (cardW + cardGap);
+                    boolean unlocked = rewardTier <= tier;
+                    panel(graphics, bx, cardY, cardW, 204, unlocked ? 0xFF315D48 : 0xFF343B78);
+                    panel(graphics, bx + 8, cardY + 30, cardW - 16, 94, unlocked ? 0xFF426F55 : 0xFF20284F);
+                    centered(graphics, "TIER " + rewardTier, bx + cardW / 2, cardY + 10, 0xFFFFFFFF);
+                    String icon = rewardTier == 60 ? "🟥" : switch (rewardTier % 6) {
+                        case 0 -> "✨"; case 1 -> "🪙"; case 2 -> "🎨"; case 3 -> "🐾"; case 4 -> "🎵"; default -> "🎁";
+                    };
+                    centered(graphics, icon, bx + cardW / 2, cardY + 55, 0xFFFFE45C);
+                    String reward = BATTLE_PASS_REWARDS[rewardTier - 1];
+                    wrappedLabel(graphics, reward, bx + 7, cardY + 134, cardW - 14, 14, 3, 0xFFFFFFFF);
+                    centered(graphics, unlocked ? "UNLOCKED" : "LOCKED", bx + cardW / 2, cardY + 184,
+                        unlocked ? 0xFF9BFFB0 : 0xFFB9C9FF);
                 }
-                centered(graphics, "PROGRESS: TIER " + tier + " / 60 • " + CosmeticProfile.wins() + " WINS", centre, 448, 0xFFFFFFFF);
+                centered(graphics, "PAGE " + (battlePassPage + 1) + " / 12  •  PROGRESS: TIER " + tier + " / 60  •  " + CosmeticProfile.wins() + " WINS",
+                    centre, this.height - 76, 0xFFFFFFFF);
+                centered(graphics, "TIER 60 REWARD: DEADPOOL COMPANION", centre, this.height - 60, 0xFFFFE45C);
+            }
+            case MINIGAMES -> {
+                panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF343B78);
+                String[] names = {"FUN GAMES", "BATTLE ROYALE", "AMONG US", "HIDE AND SEEK", "HOT POTATO"};
+                String[] descriptions = {
+                    "Play Checkers as a quick party game.",
+                    "Hunger Games and Battle Royale are the same mode. Build your arena, add selected players, then start.",
+                    "Crewmates complete tasks while the impostor sabotages and eliminates players.",
+                    "Hiders find a place to hide before the seeker hunts them down.",
+                    "Pass the potato to another player before its timer runs out."
+                };
+                centered(graphics, names[minigamePage], centre, 94, 0xFFFFE45C);
+                centered(graphics, "GAME PAGE " + (minigamePage + 1) + " / 5", centre, 126, 0xFFB9C9FF);
+                wrappedLabel(graphics, descriptions[minigamePage], x + 48, 166, w - 96, 18, 4, 0xFFFFFFFF);
+                centered(graphics, "Use the up and down arrows to switch game pages.", centre, 350, 0xFFE0E7FF);
             }
             case MODES -> {
                 int panelY = 48;

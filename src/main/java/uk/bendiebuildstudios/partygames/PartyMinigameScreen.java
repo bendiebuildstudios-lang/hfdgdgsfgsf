@@ -24,15 +24,11 @@ public final class PartyMinigameScreen extends Screen {
             if (!PartyGamesRelayClient.isConnected() || PartyGamesRelayClient.lobbyCode().isEmpty())
                 add("CREATE PARTY", cx - 50, y + 42, () -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()));
             if (!PartyGamesRelayClient.isConnected() || PartyGamesRelayClient.isHost()) {
-                add("AMONG US", cx - 174, y, () -> start(PartyMinigameState.Game.AMONG_US));
-                add("HIDE & SEEK", cx - 87, y, () -> start(PartyMinigameState.Game.HIDE_AND_SEEK));
-                add("HOT POTATO", cx, y, () -> start(PartyMinigameState.Game.HOT_POTATO));
-                addWide("ROCK PAPER SCISSORS", cx - 82, y + 28, 164, () -> start(PartyMinigameState.Game.ROCK_PAPER_SCISSORS));
+                addWide("HUNGER GAMES / BR", cx - 92, y - 30, 184, () -> start(PartyMinigameState.Game.HUNGER_GAMES));
+                add("AMONG US", cx - 132, y + 2, () -> start(PartyMinigameState.Game.AMONG_US));
+                add("HIDE & SEEK", cx - 44, y + 2, () -> start(PartyMinigameState.Game.HIDE_AND_SEEK));
+                add("HOT POTATO", cx + 44, y + 2, () -> start(PartyMinigameState.Game.HOT_POTATO));
             }
-            if (!PartyMinigameState.winner().isEmpty()
-                && PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS
-                && PartyGamesRelayClient.isHost())
-                add("REMATCH", cx - 50, y + 62, () -> start(PartyMinigameState.Game.ROCK_PAPER_SCISSORS));
         } else {
             PartyMinigameState.Game game = PartyMinigameState.game();
             int row = 0;
