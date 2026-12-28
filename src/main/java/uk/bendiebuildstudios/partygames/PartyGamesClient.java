@@ -53,7 +53,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 13;
+    public static final int VARIANT = 14;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -134,6 +134,12 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
+            dispatcher.register(ClientCommands.literal("checkversion").executes(context -> {
+                context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games installed version: "
+                    + VERSION + "+" + VARIANT + " (build " + VARIANT + ")."));
+                context.getSource().sendFeedback(Component.literal("§7Check the latest release/build number before updating."));
+                return 1;
+            }));
             dispatcher.register(ClientCommands.literal("bingofind")
                 .then(ClientCommands.argument("player", StringArgumentType.word())
                     .executes(context -> {
@@ -173,7 +179,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                         });
                     } else {
                         client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));
-                        context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games 1.0.0 • Variant 11"));
+                        context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games " + VERSION + " • Build " + VARIANT));
                     }
                     return 1;
                 })
