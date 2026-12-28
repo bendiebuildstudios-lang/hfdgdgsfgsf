@@ -53,7 +53,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 14;
+    public static final int VARIANT = 15;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -135,7 +135,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
-            dispatcher.register(ClientCommands.literal("characters").executes(context -> {
+            dispatcher.register(ClientCommands.literal("character").executes(context -> {
                 Minecraft client = Minecraft.getInstance();
                 if (client.player == null || client.player.connection == null) {
                     context.getSource().sendFeedback(Component.literal("§cYou must be connected to a server."));
@@ -143,7 +143,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 }
                 PartyCharactersTracker.beginLookup();
                 client.player.connection.sendCommand("characters");
-                context.getSource().sendFeedback(Component.literal("§aReading /characters results and highlighting matching players locally."));
+                context.getSource().sendFeedback(Component.literal("§aRequesting the server character list and highlighting matching players locally."));
                 return 1;
             }));
             dispatcher.register(ClientCommands.literal("rps")
