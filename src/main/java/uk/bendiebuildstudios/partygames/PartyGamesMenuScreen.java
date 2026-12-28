@@ -179,12 +179,12 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case INVENTORY -> {
                 int tabW = (w - 36) / 3;
-                addSecondaryButton("PETS", b -> setInventoryCategory(InventoryCategory.PETS), x + 12, top + 24, tabW, 24);
-                addSecondaryButton("PACKS", b -> setInventoryCategory(InventoryCategory.PACKS), x + 18 + tabW, top + 24, tabW, 24);
-                addSecondaryButton("ACCESSORIES", b -> setInventoryCategory(InventoryCategory.ACCESSORIES), x + 24 + tabW * 2, top + 24, tabW, 24);
-                addSecondaryButton("SOUND PACKS", b -> setInventoryCategory(InventoryCategory.SOUND_PACKS), x + 12, top + 54, tabW, 24);
-                addSecondaryButton("STAMP COLOURS", b -> setInventoryCategory(InventoryCategory.STAMP_COLOURS), x + 18 + tabW, top + 54, tabW, 24);
-                addSecondaryButton("CARD COLOURS", b -> setInventoryCategory(InventoryCategory.CARD_COLOURS), x + 24 + tabW * 2, top + 54, tabW, 24);
+                addSecondaryButton("PETS", b -> setInventoryCategory(InventoryCategory.PETS), x + 12, 34, tabW, 22);
+                addSecondaryButton("PACKS", b -> setInventoryCategory(InventoryCategory.PACKS), x + 18 + tabW, 34, tabW, 22);
+                addSecondaryButton("ACCESSORIES", b -> setInventoryCategory(InventoryCategory.ACCESSORIES), x + 24 + tabW * 2, 34, tabW, 22);
+                addSecondaryButton("SOUND PACKS", b -> setInventoryCategory(InventoryCategory.SOUND_PACKS), x + 12, 60, tabW, 22);
+                addSecondaryButton("STAMP COLOURS", b -> setInventoryCategory(InventoryCategory.STAMP_COLOURS), x + 18 + tabW, 60, tabW, 22);
+                addSecondaryButton("CARD COLOURS", b -> setInventoryCategory(InventoryCategory.CARD_COLOURS), x + 24 + tabW * 2, 60, tabW, 22);
                 String[][] items = switch (inventoryCategory) {
                     case PETS -> new String[][] {
                         {"wolf", "WOLF"}, {"toy_duck", "TOY DUCK"}, {"mini_bee", "MINI BEE"},
@@ -228,9 +228,6 @@ public final class PartyGamesMenuScreen extends Screen {
                 int cardGap = 12;
                 int cardW = (w - 48) / 3;
                 int cardY = 132;
-                addSecondaryButton("PARTY MINIGAMES", b -> {}, x + 12, cardY + 112, cardW, 26);
-                addSecondaryButton("NEW COSMETICS", b -> {}, x + 24 + cardW, cardY + 112, cardW, 26);
-                addSecondaryButton("COMMUNITY EVENTS", b -> {}, x + 36 + cardW * 2, cardY + 112, cardW, 26);
             }
             case PARTY -> {
                 addSecondaryButton("JOIN PARTY", b -> show(Page.CODE), x + 194, this.height - 76,
@@ -640,9 +637,8 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case INVENTORY -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
-                label(graphics, "YOUR INVENTORY", x + 24, 76, 0xFFFFFFFF);
-                label(graphics, "Choose a section: Pets, Packs, Accessories or colours.", x + 24, 96, 0xFFE0E7FF);
-                label(graphics, "Select an owned item below to equip it.", x + 24, 116, 0xFFFFE45C);
+                label(graphics, "YOUR INVENTORY", x + 24, 14, 0xFFFFFFFF);
+                label(graphics, "Select an owned item to equip it.", x + 24, 28, 0xFFE0E7FF);
                 int count = 0;
                 for (String id : new String[]{"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","crown","slime","paw_trail",
                     "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
