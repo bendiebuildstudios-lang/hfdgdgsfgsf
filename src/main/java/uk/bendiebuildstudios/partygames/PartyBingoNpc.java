@@ -150,6 +150,9 @@ public final class PartyBingoNpc {
         source.sendFeedback(Component.literal("§aPlaying the recorded caller walk."));
         return 1;
     }
+    /** Short, built-in mouth/nod cue; never replays a user-recorded gesture. */
+    private static void startTalk() { talkTicks = 8; }
+
     private static int saveFeedback(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source,String message) {
         try { save(); source.sendFeedback(Component.literal("§a"+message)); return 1; }
         catch(IOException e){source.sendFeedback(Component.literal("§cCould not save Bingo caller: "+e.getMessage()));return 0;}
