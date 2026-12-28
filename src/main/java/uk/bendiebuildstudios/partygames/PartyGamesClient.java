@@ -20,6 +20,7 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import java.util.List;
 import net.minecraft.resources.Identifier;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -136,6 +137,17 @@ public final class PartyGamesClient implements ClientModInitializer {
         // Fabric delivers server system messages through GAME; this listener handles both
         // ordinary server chat and system-style command output.
 
+        // Observe the server's /characters command without registering a client command with
+        // the same name. Registering both causes sendCommand("characters") to be intercepted
+        // by the client command dispatcher again, recursively executing until StackOverflowError.
+        ClientSendMessageEvents.COMMAND.register(command -> {
+            String trimmed = command.stripLeading();
+            if (trimmed.equalsIgnoreCase("characters")
+                    || trimmed.regionMatches(true, 0, "characters ", 0, "characters ".length())) {
+                PartyCharactersTracker.beginLookup();
+            }
+        });
+
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
             java.util.function.Consumer<String> registerCharacterLookup = command -> dispatcher.register(
                 ClientCommands.literal(command).executes(context -> {
@@ -150,7 +162,6 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return 1;
                 }));
             registerCharacterLookup.accept("character");
-            registerCharacterLookup.accept("characters");
             dispatcher.register(ClientCommands.literal("rps")
                 .then(ClientCommands.literal("rock").executes(context -> { PartyMinigameState.requestChoice("ROCK"); context.getSource().sendFeedback(Component.literal("§aYou chose ROCK.")); return 1; }))
                 .then(ClientCommands.literal("paper").executes(context -> { PartyMinigameState.requestChoice("PAPER"); context.getSource().sendFeedback(Component.literal("§aYou chose PAPER.")); return 1; }))
