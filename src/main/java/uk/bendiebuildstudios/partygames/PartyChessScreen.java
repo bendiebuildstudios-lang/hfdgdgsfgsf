@@ -14,11 +14,13 @@ public final class PartyChessScreen extends Screen {
     private java.util.List<String> promotions=java.util.List.of();
     private EditBox code;
     private boolean boardAtInit;
+    private String lobbyAtInit = "";
     public PartyChessScreen(){super(Component.literal("Chess"));}
     public static void open(){Minecraft.getInstance().gui.setScreen(new PartyChessScreen());}
     @Override protected void init(){
         int cx=width/2;
         boardAtInit=PartyChessState.active();
+        lobbyAtInit=PartyGamesRelayClient.lobbyCode();
         if(!boardAtInit){
             if(!PartyGamesRelayClient.isConnected()){
                 add("SINGLEPLAYER",cx-110,height/2-35,220,30,()->{PartyChessState.startSolo();Minecraft.getInstance().gui.setScreen(new PartyChessScreen());});
@@ -41,7 +43,7 @@ public final class PartyChessScreen extends Screen {
         }
     }
     private void add(String label,int x,int y,int w,int h,Runnable run){addRenderableWidget(Button.builder(Component.literal(label),b->run.run()).bounds(x,y,w,h).build());}
-    @Override public void tick(){super.tick();if(!boardAtInit&&PartyChessState.active())Minecraft.getInstance().gui.setScreen(new PartyChessScreen());}
+    @Override public void tick(){super.tick();if(!boardAtInit&&(PartyChessState.active()||!lobbyAtInit.equals(PartyGamesRelayClient.lobbyCode())))Minecraft.getInstance().gui.setScreen(new PartyChessScreen());}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
         if(PartyChessState.active()&&promotions.isEmpty()){
             int size=Math.min(440,Math.min(width-32,height-112));int left=(width-size)/2,top=(height-size)/2-8;
@@ -55,6 +57,7 @@ public final class PartyChessScreen extends Screen {
                     promotions=PartyChessState.promotions(selected,sq);
                     if(promotions.isEmpty())PartyChessState.makeMove(squareName(selected)+squareName(sq));
                     selected=-1;
+                    if(!promotions.isEmpty())Minecraft.getInstance().gui.setScreen(new PartyChessScreen());
                 }else{selected=!piece.equals(".")?sq:-1;}
                 return true;
             }
