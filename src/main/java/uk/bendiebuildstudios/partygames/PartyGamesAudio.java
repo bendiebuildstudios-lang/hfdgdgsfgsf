@@ -144,8 +144,21 @@ public final class PartyGamesAudio {
     }
 
     public static void playBingo() {
+        // The Bingo call must take priority over every queued/active Bingo voice line.
+        pendingAmericanNumber = null;
+        pendingAmericanDelay = 0;
+        var manager = Minecraft.getInstance().getSoundManager();
+        if (currentNumberCall != null) manager.stop(currentNumberCall);
+        if (currentAnnouncement != null) manager.stop(currentAnnouncement);
+        currentNumberCall = null;
+        currentAnnouncement = null;
+        currentCaption = "";
         playAnnouncement("we-have-a-bingo");
-        playMinecraftSound("entity.player.levelup", 1.0F);
+    }
+
+    public static void playWinnerFireworks() {
+        playMinecraftSound("entity.firework_rocket.launch", 1.0F);
+        playMinecraftSound("entity.firework_rocket.twinkle", 1.1F);
     }
 
     public static void playHostEnded() {
