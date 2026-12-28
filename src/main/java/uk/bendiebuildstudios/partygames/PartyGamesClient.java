@@ -32,6 +32,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     public static void triggerBingoFireworks() {
         bingoFireworkTicks = 100;
         bingoFireworkFrame = 0;
+        PartyGamesAudio.playWinnerFireworks();
     }
 
     private static void tickBingoFireworks(Minecraft client) {
