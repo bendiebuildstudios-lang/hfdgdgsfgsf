@@ -20,10 +20,43 @@ public final class PartyCharactersTracker {
     private static final Set<String> characterNames = new HashSet<>();
     private static final Map<UUID, OriginalDisplay> originals = new HashMap<>();
     private static int lookupTicksRemaining;
+    private static String manualTargetName = "";
 
     private record OriginalDisplay(Component customName, boolean customNameVisible, boolean glowing) {}
 
     private PartyCharactersTracker() {}
+
+    /** Toggle a manually selected player; selection stays active until toggled again. */
+    public static boolean toggleManualTarget(Player player) {
+        if (player == null) return false;
+        String name = player.getName().getString();
+        if (manualTargetName.equalsIgnoreCase(name)) {
+            manualTargetName = "";
+            if (!containsName(name)) restore(player);
+            return false;
+        }
+        Minecraft client = Minecraft.getInstance();
+        if (!manualTargetName.isEmpty() && client.level != null) {
+            for (Player current : client.level.players()) {
+                if (current.getName().getString().equalsIgnoreCase(manualTargetName)
+                        && !containsName(current.getName().getString())) restore(current);
+            }
+        }
+        manualTargetName = name;
+        return true;
+    }
+
+    public static void clearManualTarget() {
+        String previous = manualTargetName;
+        manualTargetName = "";
+        Minecraft client = Minecraft.getInstance();
+        if (client.level != null) {
+            for (Player player : client.level.players()) {
+                if (player.getName().getString().equalsIgnoreCase(previous)
+                        && !containsName(player.getName().getString())) restore(player);
+            }
+        }
+    }
 
     public static void beginLookup() {
         characterNames.clear();
@@ -75,10 +108,15 @@ public final class PartyCharactersTracker {
             return;
         }
         for (Player player : client.level.players()) {
-            if (containsName(player.getName().getString())
-                    || containsName(player.getGameProfile().name())) apply(player);
+            if (isTracked(player)) apply(player);
             else restore(player);
         }
+    }
+
+    private static boolean isTracked(Player player) {
+        return player.getName().getString().equalsIgnoreCase(manualTargetName)
+            || containsName(player.getName().getString())
+            || containsName(player.getGameProfile().name());
     }
 
     private static boolean containsName(String name) {
