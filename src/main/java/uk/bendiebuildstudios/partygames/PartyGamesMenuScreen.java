@@ -19,7 +19,7 @@ import net.minecraft.resources.Identifier;
 
 public final class PartyGamesMenuScreen extends Screen {
     private enum Page { HOME, MODES, MINIGAMES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON, BATTLE_PASS }
-    private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS, CRATES }
+    private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, PET_SOUND_PACKS, SCRIBBLE_SOUNDS, BINGO_CALLS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS, CRATES }
     private enum InventoryCategory { PETS, PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS }
     private ShopCategory shopCategory = ShopCategory.PETS;
     private String selectedShopId = "";
@@ -227,13 +227,21 @@ public final class PartyGamesMenuScreen extends Screen {
                     addSecondaryButton("PETS", b -> setShopCategory(ShopCategory.PETS), x + 12, 34, catW, 22);
                     addSecondaryButton("PET PACKS", b -> setShopCategory(ShopCategory.PET_PACKS), x + 18 + catW, 34, catW, 22);
                     addSecondaryButton("ACCESSORIES", b -> setShopCategory(ShopCategory.ACCESSORIES), x + 24 + catW * 2, 34, catW, 22);
-                    addSecondaryButton("SOUND PACKS", b -> setShopCategory(ShopCategory.SOUND_PACKS), x + 12, 60, catW, 22);
+                    addSecondaryButton("SOUND EFFECTS", b -> setShopCategory(ShopCategory.SOUND_PACKS), x + 12, 60, catW, 22);
                     addSecondaryButton("STAMP COLOURS", b -> setShopCategory(ShopCategory.STAMP_COLOURS), x + 18 + catW, 60, catW, 22);
                     addSecondaryButton("CARD COLOURS", b -> setShopCategory(ShopCategory.CARD_COLOURS), x + 24 + catW * 2, 60, catW, 22);
                     addSecondaryButton("PARTICLE FX", b -> setShopCategory(ShopCategory.PARTICLE_EFFECTS), x + 12, 86, catW, 22);
                     addSecondaryButton("CRATES", b -> setShopCategory(ShopCategory.CRATES), x + 18 + catW, 86, catW, 22);
                 }
-                int itemY = 132;
+                if (!shopPopupOpen && (shopCategory == ShopCategory.SOUND_PACKS
+                    || shopCategory == ShopCategory.PET_SOUND_PACKS
+                    || shopCategory == ShopCategory.SCRIBBLE_SOUNDS
+                    || shopCategory == ShopCategory.BINGO_CALLS)) {
+                    addSecondaryButton("PET SOUNDS", b -> setShopCategory(ShopCategory.PET_SOUND_PACKS), x + 12, 112, catW, 22);
+                    addSecondaryButton("SCRIBBLE", b -> setShopCategory(ShopCategory.SCRIBBLE_SOUNDS), x + 18 + catW, 112, catW, 22);
+                    addSecondaryButton("BINGO CALLS", b -> setShopCategory(ShopCategory.BINGO_CALLS), x + 24 + catW * 2, 112, catW, 22);
+                }
+                int itemY = (shopCategory == ShopCategory.SOUND_PACKS || shopCategory == ShopCategory.PET_SOUND_PACKS || shopCategory == ShopCategory.SCRIBBLE_SOUNDS || shopCategory == ShopCategory.BINGO_CALLS) ? 156 : 132;
                 int row = 0;
                 String[][] items = switch (shopCategory) {
                     case PETS -> new String[][] {
@@ -253,10 +261,13 @@ public final class PartyGamesMenuScreen extends Screen {
                         {"accessory_glasses", "PET GLASSES", "3000"}, {"accessory_bow", "PET BOW", "2800"},
                         {"accessory_backpack", "PET BACKPACK", "5000"}, {"accessory_halo", "PET HALO", "8500"}
                     };
-                    case SOUND_PACKS -> new String[][] {
+                    case SOUND_PACKS, SCRIBBLE_SOUNDS, BINGO_CALLS -> new String[0][0];
+                    case PET_SOUND_PACKS -> new String[][] {
                         {"sound_default", "DEFAULT PET SOUNDS", "0"},
                         {"sound_wolf", "WOLF SOUND PACK", "0"},
-                        {"sound_dragon", "DRAGON SOUND PACK", "0"}, {"sound_party", "PARTY SOUND PACK", "0"}, {"sound_robot", "ROBOT SOUND PACK", "0"}
+                        {"sound_dragon", "DRAGON SOUND PACK", "0"},
+                        {"sound_party", "PARTY SOUND PACK", "0"},
+                        {"sound_robot", "ROBOT SOUND PACK", "0"}
                     };
                     case STAMP_COLOURS -> new String[][] {
                         {"stamp_green", "CLASSIC GREEN", "1000"}, {"stamp_red", "RUBY RED", "1500"},
@@ -308,7 +319,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 addSecondaryButton("PETS", b -> setInventoryCategory(InventoryCategory.PETS), x + 12, 48, tabW, 22);
                 addSecondaryButton("PACKS", b -> setInventoryCategory(InventoryCategory.PACKS), x + 18 + tabW, 48, tabW, 22);
                 addSecondaryButton("ACCESSORIES", b -> setInventoryCategory(InventoryCategory.ACCESSORIES), x + 24 + tabW * 2, 48, tabW, 22);
-                addSecondaryButton("SOUND PACKS", b -> setInventoryCategory(InventoryCategory.SOUND_PACKS), x + 12, 74, tabW, 22);
+                addSecondaryButton("SOUND EFFECTS", b -> setInventoryCategory(InventoryCategory.SOUND_PACKS), x + 12, 74, tabW, 22);
                 addSecondaryButton("STAMP COLOURS", b -> setInventoryCategory(InventoryCategory.STAMP_COLOURS), x + 18 + tabW, 74, tabW, 22);
                 addSecondaryButton("CARD COLOURS", b -> setInventoryCategory(InventoryCategory.CARD_COLOURS), x + 24 + tabW * 2, 74, tabW, 22);
                 addSecondaryButton("PARTICLE FX", b -> setInventoryCategory(InventoryCategory.PARTICLE_EFFECTS), x + 12, 100, tabW, 22);
