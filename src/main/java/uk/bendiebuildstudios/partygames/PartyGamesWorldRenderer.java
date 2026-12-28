@@ -396,7 +396,7 @@ public final class PartyGamesWorldRenderer {
         }
     }
 
-    /** Client-only red player-finding beam; this is rendered locally and never broadcast. */
+    /** Client-only green player-finding beam; this is rendered locally and never broadcast. */
     private static void drawFindPlayerLine(LevelRenderContext context, PoseStack poseStack, Minecraft client) {
         if (client.player == null || client.level == null) return;
         var target = client.level.players().stream()
@@ -407,9 +407,9 @@ public final class PartyGamesWorldRenderer {
         var to = target.position().add(0.0, target.getBbHeight() * 0.72, 0.0);
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
             out.addVertex(pose, (float)from.x, (float)from.y, (float)from.z)
-                .setColor(255, 35, 35, 255).setNormal(pose, 0, 1, 0).setLineWidth(5.0f);
+                .setColor(35, 255, 75, 255).setNormal(pose, 0, 1, 0).setLineWidth(5.0f);
             out.addVertex(pose, (float)to.x, (float)to.y, (float)to.z)
-                .setColor(255, 35, 35, 255).setNormal(pose, 0, 1, 0).setLineWidth(5.0f);
+                .setColor(35, 255, 75, 255).setNormal(pose, 0, 1, 0).setLineWidth(5.0f);
         });
     }
 
