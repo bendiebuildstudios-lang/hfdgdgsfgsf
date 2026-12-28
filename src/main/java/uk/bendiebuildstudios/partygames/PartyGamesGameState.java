@@ -240,12 +240,12 @@ public final class PartyGamesGameState {
         }
         if (changed) {
             PartyGamesAudio.playMarkSound();
-            if (!CosmeticProfile.equipped().isBlank()) PartyGamesAudio.playPetInteract();
+            if (!CosmeticProfile.equipped().isBlank()) { petMoodTicks = 24; petHappyReaction = true; }
         } else if (ticket >= 0 && ticket < ticketCount()
             && cards[ticket][row][col] > 0
             && !called.contains(cards[ticket][row][col])) {
             PartyGamesAudio.playInvalidBingo();
-            if (!CosmeticProfile.equipped().isBlank()) PartyGamesAudio.playPetAngry();
+            if (!CosmeticProfile.equipped().isBlank()) { petMoodTicks = 24; petHappyReaction = false; PartyGamesAudio.playPetAngry(); }
         }
     }
 
@@ -710,9 +710,9 @@ public final class PartyGamesGameState {
     }
 
     public static void interactWithPet() {
+        // Pet clicks only toggle a sit/stand pose; number marks control hearts and angry reactions.
         petActionTicks = 36;
-        // Alternate the wolf's response: sometimes it sits, other times it gets excited.
-        petSittingReaction = RANDOM.nextBoolean();
+        petSittingReaction = !petSittingReaction;
         PartyGamesAudio.playPetInteract();
     }
 
@@ -725,6 +725,7 @@ public final class PartyGamesGameState {
         }
         if (winTicks > 0) winTicks--;
         if (petActionTicks > 0) petActionTicks--;
+        if (petMoodTicks > 0) petMoodTicks--;
         if (CosmeticProfile.equipped().equals("villager")) {
             if (petEmeraldVisible) {
                 if (--petEmeraldVisibleTicks <= 0) {
