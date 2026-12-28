@@ -696,11 +696,13 @@ public final class PartyGamesMenuScreen extends Screen {
                 int cardW = Math.max(90, (innerWidth - gap * (columns - 1)) / columns);
                 int cardH = columns == 3 ? 142 : columns == 2 ? 104 : 72;
                 int cardTop = 122;
-                String[] titles = {"HUNGER GAMES", "AMONG US", "HIDE N SEEK"};
+                String[] titles = {"HUNGER GAMES / BR", "AMONG US", "HIDE AND SEEK", "HOT POTATO", "ROCK PAPER SCISSORS"};
                 String[] descriptions = {
-                    "Join an arena, fight other players with lightsaber duels and survive until the end.",
-                    "Complete tasks at generated locations, then teleport everyone together for meetings.",
-                    "Seeker hunts players; punches eliminate them. Player heads are marked out when found."
+                    "Survive the arena, find loot, and be the last player standing.",
+                    "Complete tasks, identify the impostor, call meetings, and vote.",
+                    "Seekers hunt hiders. Stay hidden until the round ends.",
+                    "Pass the potato before its timer runs out to avoid elimination.",
+                    "Challenge another player to a best-of-three showdown."
                 };
                 for (int i = 0; i < titles.length; i++) {
                     int col = i % columns;
