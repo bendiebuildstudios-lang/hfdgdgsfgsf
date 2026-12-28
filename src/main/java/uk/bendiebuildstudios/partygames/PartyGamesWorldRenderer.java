@@ -22,9 +22,15 @@ public final class PartyGamesWorldRenderer {
     private static final int FULL_BRIGHT = 15728880;
     private static volatile String findPlayerTarget = "";
     private static volatile boolean findPlayerLineEnabled = true;
+    private static volatile Vec3 cachedFindLineFrom;
+    private static volatile Vec3 cachedFindLineTo;
+    private static long nextFindLineRefreshMs;
     public static void setFindPlayerTarget(String name) {
         findPlayerTarget = name == null ? "" : name.trim();
         findPlayerLineEnabled = !findPlayerTarget.isEmpty();
+        cachedFindLineFrom = null;
+        cachedFindLineTo = null;
+        nextFindLineRefreshMs = 0L;
     }
     public static void setFindPlayerLineEnabled(boolean enabled) {
         findPlayerLineEnabled = enabled && !findPlayerTarget.isEmpty();
@@ -462,11 +468,17 @@ public final class PartyGamesWorldRenderer {
         if (client.player == null) return;
         var target = findTrackedPlayer(client);
         if (target == null) return;
-        var from = client.player.position().add(0.0, client.player.getBbHeight() * 0.72, 0.0);
-        var to = target.position().add(0.0, target.getBbHeight() * 0.72, 0.0);
+        long now = System.currentTimeMillis();
+        if (cachedFindLineFrom == null || cachedFindLineTo == null || now >= nextFindLineRefreshMs) {
+            cachedFindLineFrom = client.player.position().add(0.0, client.player.getBbHeight() * 0.72, 0.0);
+            cachedFindLineTo = target.position().add(0.0, target.getBbHeight() * 0.72, 0.0);
+            nextFindLineRefreshMs = now + 2000L;
+        }
+        var from = cachedFindLineFrom;
+        var to = cachedFindLineTo;
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
             out.addVertex(pose, (float)from.x, (float)from.y, (float)from.z)
-                .setColor(35, 255, 75, 255).setNormal(pose, 0, 1, 0).setLineWidth(5.0f);
+                .setColor(90, 190, 255, 255).setNormal(pose, 0, 1, 0).setLineWidth(5.0f);
             out.addVertex(pose, (float)to.x, (float)to.y, (float)to.z)
                 .setColor(35, 255, 75, 255).setNormal(pose, 0, 1, 0).setLineWidth(5.0f);
         });
