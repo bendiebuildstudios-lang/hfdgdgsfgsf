@@ -336,8 +336,9 @@ public final class PartyGamesGameScreen extends Screen {
                 if (number > 0) {
                     // GuiGraphicsExtractor uses destination end coordinates and
                     // normalized UV bounds (0..1) for a full texture.
+                    int imageInset = PartyGamesGameState.imageTheme == PartyGamesImageTheme.Theme.DISNEY ? 1 : 3;
                     graphics.blit(PartyGamesGameState.imageTheme.textureFor(number),
-                        x + 3, y + 3, x + cellW - 5, y + cellH - 5,
+                        x + imageInset, y + imageInset, x + cellW - imageInset - 2, y + cellH - imageInset - 2,
                         0.0F, 1.0F, 0.0F, 1.0F);
                     if (!marked && called && (!PartyGamesGameState.recentCalls().contains(number) || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls())) {
                         graphics.fill(x, y, x + cellW - 2, y + 3, 0xFFFFD83D);
@@ -540,8 +541,9 @@ public final class PartyGamesGameScreen extends Screen {
                 boolean marked = marks[0][row][col];
                 g.fill(x, y, x + cellW - 2, y + cellH - 2, marked ? CosmeticProfile.markColour() : CosmeticProfile.cardColour());
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 && value > 0) {
-                    g.blit(PartyGamesGameState.imageTheme.textureFor(value), x + 2, y + 2, x + cellW - 4, y + cellH - 4,
-                        0.0F, 1.0F, 0.0F, 1.0F);
+                    int imageInset = PartyGamesGameState.imageTheme == PartyGamesImageTheme.Theme.DISNEY ? 1 : 2;
+                    g.blit(PartyGamesGameState.imageTheme.textureFor(value), x + imageInset, y + imageInset,
+                        x + cellW - imageInset - 2, y + cellH - imageInset - 2, 0.0F, 1.0F, 0.0F, 1.0F);
                 } else {
                     String label = value == 0 ? "FREE" : Integer.toString(value);
                     g.centeredText(this.font, Component.literal(label), x + cellW / 2, y + cellH / 2 - 4, 0xFFFFFFFF);
