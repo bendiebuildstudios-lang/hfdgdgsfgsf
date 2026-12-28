@@ -24,7 +24,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private ShopCategory shopCategory = ShopCategory.PETS;
     private String selectedShopId = "";
     private String selectedShopName = "";
-    private int selectedShopPrice;
+    private int selectedShopPrice;\n    private boolean shopPopupOpen;
     private InventoryCategory inventoryCategory = InventoryCategory.PETS;
     private int secretHeadClicks;
     private boolean secretModesOpen;
@@ -135,7 +135,7 @@ public final class PartyGamesMenuScreen extends Screen {
                     case PETS -> new String[][] {
                         {"wolf", "WOLF", "3500"}, {"toy_duck", "TOY DUCK", "4000"},
                         {"mini_bee", "MINI BEE", "4500"}, {"villager", "VILLAGER", "8500"},
-                        {"enderman", "ENDERMAN", "12000"}, {"ender_dragon", "ENDER DRAGON", "35000"}
+                        {"enderman", "ENDERMAN", "12000"}, {"ender_dragon", "ENDER DRAGON", "35000"},\n                        {"slime", "SLIME", "6500"}, {"fox", "FOX", "7500"}, {"axolotl", "AXOLOTL", "9000"},\n                        {"panda", "PANDA", "10500"}, {"turtle", "TURTLE", "8000"}, {"parrot", "PARROT", "9500"}
                     };
                     case PET_PACKS -> new String[][] {
                         {"pet_pack_starter", "STARTER PET PACK", "12000"},
@@ -163,7 +163,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 for (String[] item : items) {
                     int col = row % 2;
                     int line = row / 2;
-                    addShopItem(x + 12 + col * (half + gap), itemY + line * 40, half, item[0], item[1], Integer.parseInt(item[2]));
+                    addShopItem(x + 12 + col * (half + gap), itemY + line * 31, half, item[0], item[1], Integer.parseInt(item[2]));
                     row++;
                 }
                 if (!selectedShopId.isEmpty()) {
@@ -381,8 +381,9 @@ public final class PartyGamesMenuScreen extends Screen {
             selectedShopId = id;
             selectedShopName = name;
             selectedShopPrice = price;
+            shopPopupOpen = true;
             show(Page.SHOP);
-        }, x, y, width, 34);
+        }, x, y, width, 26);
     }
 
     private String shopPreviewIcon(String id) {
@@ -565,18 +566,18 @@ public final class PartyGamesMenuScreen extends Screen {
                 panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
                 label(graphics, "THE BINGOLD SHOP", x + 24, 76, 0xFFFFFFFF);
                 label(graphics, "Your balance: " + CosmeticProfile.bingold() + " BINGOLD", x + 24, 96, 0xFFFFE45C);
-                label(graphics, "Select an item to see exactly what it unlocks before spending Bingold.", x + 24, 116, 0xFFE0E7FF);
+                label(graphics, "Choose any item to view its details, even if you cannot afford it.", x + 24, 116, 0xFFE0E7FF);
                 if (!selectedShopId.isEmpty()) {
                     panel(graphics, x + 12, 344, w - 24, 92, 0xFF252D60);
-                    label(graphics, shopPreviewIcon(selectedShopId), x + 30, 358, 0xFFFFFFFF);
-                    label(graphics, selectedShopName, x + 78, 352, 0xFFFFE45C);
-                    label(graphics, shopItemDescription(selectedShopId), x + 78, 374, 0xFFFFFFFF);
+                    label(graphics, shopPreviewIcon(selectedShopId), x + 24, this.height - 56, 0xFFFFFFFF);
+                    label(graphics, selectedShopName, x + 66, this.height - 60, 0xFFFFE45C);
+                    wrappedLabel(graphics, shopItemDescription(selectedShopId), x + 66, this.height - 40, w - 100, 12, 2, 0xFFFFFFFF);
                     String state = CosmeticProfile.isOwned(selectedShopId)
                         ? (CosmeticProfile.isEquipped(selectedShopId) ? "Already equipped" : "Owned — equip it below")
                         : (selectedShopId.startsWith("card_") ? "Unlock requirement: win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games"
                             : selectedShopId.startsWith("sound_") ? "Unlock requirement: win " + CosmeticProfile.soundPackWinsRequired(selectedShopId) + " games"
                             : "Price: " + selectedShopPrice + " Bingold");
-                    label(graphics, state, x + 78, 398, 0xFFB9C9FF);
+                    label(graphics, state, x + 66, this.height - 20, 0xFFB9C9FF);
                 } else {
                     panel(graphics, x + 12, 344, w - 24, 92, 0xFF252D60);
                     label(graphics, "SELECT AN ITEM", x + 30, 362, 0xFFFFE45C);
@@ -682,6 +683,21 @@ public final class PartyGamesMenuScreen extends Screen {
                         centre, this.height - 24, 0xFFFFE45C);
                 }
             }
+        }
+        if (page == Page.SHOP && shopPopupOpen && !selectedShopId.isEmpty()) {
+            int modalW = Math.min(430, this.width - 40);
+            int modalX = (this.width - modalW) / 2;
+            int modalY = Math.max(90, (this.height - 126) / 2);
+            graphics.fill(0, 0, this.width, this.height, 0x99000000);
+            panel(graphics, modalX, modalY, modalW, 132, 0xFF252D60);
+            centered(graphics, shopPreviewIcon(selectedShopId) + "  " + selectedShopName, this.width / 2, modalY + 14, 0xFFFFE45C);
+            wrappedLabel(graphics, shopItemDescription(selectedShopId), this.width / 2, modalY + 38, modalW - 44, 14, 2, 0xFFFFFFFF);
+            String requirement = CosmeticProfile.isOwned(selectedShopId)
+                ? (CosmeticProfile.isEquipped(selectedShopId) ? "Already equipped" : "Owned")
+                : selectedShopId.startsWith("card_") ? "Win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games"
+                : selectedShopId.startsWith("sound_") ? "Win " + CosmeticProfile.soundPackWinsRequired(selectedShopId) + " games"
+                : "Price: " + selectedShopPrice + " Bingold  •  Balance: " + CosmeticProfile.bingold();
+            centered(graphics, requirement, this.width / 2, modalY + 68, 0xFFB9C9FF);
         }
         PartyGamesGameScreen.drawPartyHeads(graphics, this.width, 48, PartyGamesRelayClient.players());
         // Render controls after page backgrounds so buttons remain visible and clickable.
