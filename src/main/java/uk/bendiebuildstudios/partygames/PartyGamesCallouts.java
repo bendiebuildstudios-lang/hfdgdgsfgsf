@@ -144,6 +144,7 @@ public final class PartyGamesCallouts {
     public static String announcement(PartyGamesImageTheme.Theme theme,String clip){
         if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) return switch(clip) {
             case "eyes-down" -> "Eyes Down";
+            case "good-luck" -> "Eyes Down, focus up, red.";
             case "red-school" -> "Red School";
             case "first-a-line" -> "First a line";
             case "two-lines" -> "Two lines";
@@ -174,7 +175,7 @@ public final class PartyGamesCallouts {
             case "first-a-line" -> "First a line! Assemble your winning row!";
             case "then-a-pattern" -> "Then a pattern! Follow the shape, heroes!";
             case "full-house" -> "Full House! Every hero has found their place!";
-            case "we-have-a-bingo" -> "We have a Bingo! A true superhero moment!";
+            case "we-have-a-bingo" -> "You have a Bingo! What are you waiting for?";
             case "bingo-called" -> "Bingo called! Assemble!";
             case "eyes-down" -> "Eyes down, heroes! The Marvel game is starting!";
             case "here-we-go" -> "Here we go! Avengers assemble!";
@@ -188,7 +189,7 @@ public final class PartyGamesCallouts {
             case "first-a-line" -> "First a line! Lock in that row!";
             case "then-a-pattern" -> "Then a pattern! Follow the storm!";
             case "full-house" -> "Full House! Victory Royale!";
-            case "we-have-a-bingo" -> "We have a Bingo! Victory Royale!";
+            case "we-have-a-bingo" -> "You have a Bingo! What are you waiting for?";
             case "bingo-called" -> "Bingo called! GG!";
             case "eyes-down" -> "Eyes down! The Fortnite game is starting!";
             case "here-we-go" -> "Here we go! Drop in!";
@@ -202,7 +203,7 @@ public final class PartyGamesCallouts {
             case "first-a-line" -> "First line! Every great story has to start somewhere.";
             case "then-a-pattern" -> "Pattern time! It's like finding the hidden Mickey...";
             case "full-house" -> "Full House! That's every square. A happily ever after!";
-            case "we-have-a-bingo" -> "Bingo! Someone just earned their happily ever after!";
+            case "we-have-a-bingo" -> "You have a Bingo! What are you waiting for?";
             case "bingo-called" -> "A magical Bingo has been called!";
             case "eyes-down" -> "Eyes down! Keep your eyes on the enchanted cards.";
             case "here-we-go" -> "Here we go! Let the magic begin!";
@@ -216,7 +217,7 @@ public final class PartyGamesCallouts {
             case "first-a-line" -> "First a line!";
             case "then-a-pattern" -> "Then a pattern!";
             case "full-house" -> "Then a full house!";
-            case "we-have-a-bingo" -> "We have a Bingo folks!";
+            case "we-have-a-bingo" -> "You have a Bingo! What are you waiting for?";
             case "bingo-called" -> "YEEEHAWW Bingo called!";
             case "eyes-down" -> "Eyes down, FORKS UP!";
             case "here-we-go" -> "Here we go!";
