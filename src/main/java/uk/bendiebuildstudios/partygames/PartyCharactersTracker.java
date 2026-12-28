@@ -158,6 +158,10 @@ public final class PartyCharactersTracker {
         return !manual && (containsName(visible) || containsName(profile));
     }
 
+    public static boolean hasCharacterGlowTargets() {
+        return !characterNames.isEmpty();
+    }
+
     private static void apply(Player player) {
         originals.computeIfAbsent(player.getUUID(), ignored ->
             new OriginalDisplay(player.getCustomName(), player.isCustomNameVisible(), player.hasGlowingTag()));
