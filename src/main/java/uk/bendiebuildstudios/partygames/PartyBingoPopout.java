@@ -18,7 +18,7 @@ public final class PartyBingoPopout {
     private static boolean enabled;
     private static boolean popoutPlayersVisible = true, popoutPetsVisible = true;
     private static boolean mainPlayersVisible = true, mainPetsVisible = true, mainSettingsOpen;
-    private static boolean popoutSettingsOpen, hidePopoutGui, hideRecentCalls, hideCountdown;
+    private static boolean popoutSettingsOpen, hidePopoutGui, hideRecentCalls, hideSubtitles, hideCountdown;
     private static int petX=-1,petY=-1,playersX=-1,playersY=-1,cardX=-1,cardY=-1;
     private static float petScale=1.0F,playersScale=1.0F,cardScale=1.0F;
     private static int draggingWidget=-1,resizingWidget=-1;
@@ -75,6 +75,7 @@ public final class PartyBingoPopout {
     public static boolean hideEntireGui() { return hidePopoutGui; }
     public static boolean hideCountdown() { return hideCountdown; }
     public static boolean hideRecentCalls() { return hideRecentCalls; }
+    public static boolean hideSubtitles() { return hideSubtitles; }
 
     public static void render(GuiGraphicsExtractor g) {
         if (!enabled || !PartyGamesGameState.active || PartyGamesGameState.won) return;
@@ -101,13 +102,14 @@ public final class PartyBingoPopout {
 
     private static void drawSettings(GuiGraphicsExtractor g,Minecraft mc,int width,int height){
         int left=Math.max(8,width-250),top=38;
-        g.fill(left,top,width-8,top+122,0xF0101828);g.fill(left,top,width-8,top+3,0xFFFFD84D);
+        g.fill(left,top,width-8,top+138,0xF0101828);g.fill(left,top,width-8,top+3,0xFFFFD84D);
         g.text(mc.font,Component.literal("POPOUT SETTINGS"),left+8,top+8,0xFFFFD84D);
         g.text(mc.font,Component.literal("Drag a widget's top bar to move it."),left+8,top+25,0xFFFFFFFF);
         g.text(mc.font,Component.literal("Drag its bottom-right corner to resize."),left+8,top+40,0xFFFFFFFF);
         g.text(mc.font,Component.literal("Hide entire GUI: "+onOff(hidePopoutGui)),left+8,top+61,0xFFFFFFFF);
         g.text(mc.font,Component.literal("Hide 5 recent calls: "+onOff(hideRecentCalls)),left+8,top+78,0xFFFFFFFF);
-        g.text(mc.font,Component.literal("Hide countdown: "+onOff(hideCountdown)),left+8,top+95,0xFFFFFFFF);
+        g.text(mc.font,Component.literal("Hide subtitles: "+onOff(hideSubtitles)),left+8,top+95,0xFFFFFFFF);
+        g.text(mc.font,Component.literal("Hide countdown: "+onOff(hideCountdown)),left+8,top+112,0xFFFFFFFF);
     }
     private static String onOff(boolean value){return value?"ON":"OFF";}
     private static boolean beginWidgetEdit(double x,double y,int width,int height){
@@ -120,9 +122,11 @@ public final class PartyBingoPopout {
     }
     private static boolean handleSettingsClick(double x,double y,int width){
         int left=Math.max(8,width-250),top=38;
-        if(x<left||x>width-8||y<top+55||y>top+122)return false;
+        if(x<left||x>width-8||y<top+55||y>top+138)return false;
         if(y<top+76)hidePopoutGui=!hidePopoutGui;
-        else if(y<top+93)hideRecentCalls=!hideRecentCalls;else hideCountdown=!hideCountdown;
+        else if(y<top+93)hideRecentCalls=!hideRecentCalls;
+        else if(y<top+110)hideSubtitles=!hideSubtitles;
+        else hideCountdown=!hideCountdown;
         return true;
     }
     public static boolean handleChatDrag(Screen screen,MouseButtonEvent event,double dx,double dy){
@@ -194,7 +198,7 @@ public final class PartyBingoPopout {
             }
         }
         String caption = PartyGamesAudio.currentCaption();
-        if (!caption.isBlank()) {
+        if (!hideSubtitles && !caption.isBlank()) {
             int maxWidth = Math.min(520, width - 24);
             StringBuilder line = new StringBuilder();
             List<String> lines = new java.util.ArrayList<>();

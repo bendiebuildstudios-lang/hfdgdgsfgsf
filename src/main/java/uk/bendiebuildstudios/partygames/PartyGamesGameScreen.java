@@ -390,7 +390,7 @@ public final class PartyGamesGameScreen extends Screen {
                 this.width / 2, this.height / 2 - 150, 0xFFFFE45C);
         } else if (PartyGamesGameState.active && !PartyGamesGameState.won) drawAnnouncer(graphics);
         String spokenCaption=PartyGamesAudio.currentCaption();
-        if(PartyGamesGameState.active && !PartyGamesGameState.won && !spokenCaption.isBlank()){
+        if(PartyGamesGameState.active && !PartyGamesGameState.won && !PartyBingoPopout.hideSubtitles() && !spokenCaption.isBlank()){
             int captionWidth=Math.min(680,this.width-180);
             java.util.List<String> lines=new java.util.ArrayList<>();
             StringBuilder line=new StringBuilder();
