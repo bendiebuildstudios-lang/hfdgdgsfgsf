@@ -103,9 +103,9 @@ public final class PartyGamesMenuScreen extends Screen {
         "DEADPOOL COMPANION"
     };
     private static final int NAV_WIDTH = 174;
-    private static final Identifier HERO_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/fortnite/battlebus.png");
-    private static final Identifier FOOD_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/disney/mickey_mosue.png");
-    private static final Identifier MARVEL_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/marvel/sm.png");
+    private static final Identifier HERO_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/fortnite/stormki.png");
+    private static final Identifier DISNEY_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/disney/stitch.png");
+    private static final Identifier MARVEL_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/marvel/dp.png");
 
     public PartyGamesMenuScreen() {
         super(Component.literal("Bingo"));
@@ -132,11 +132,11 @@ public final class PartyGamesMenuScreen extends Screen {
                 secretHeadClicks = 0;
                 show(Page.HOME);
             }).bounds(navX, navY + 10, navW, 28).build());
-            addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 300, navW);
+            addNavButton("RESUME CODE", Page.CODE, navX, navY + 58, navW);
             addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 96, navW);
-            addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 178, navW);
-            addNavButton("SHOP", Page.SHOP, navX, navY + 216, navW);
-            addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 58, navW);
+            addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 136, navW);
+            addNavButton("SHOP", Page.SHOP, navX, navY + 174, navW);
+            addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 212, navW);
         }
 
         int x = contentLeft();
@@ -169,30 +169,25 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case MINIGAMES -> {
                 addSecondaryButton("← BACK TO GAME MENU", b -> show(Page.MODES), x + 12, 52, 164, 26);
-                Button up = Button.builder(Component.literal("▲"), b -> {
-                    minigamePage = Math.max(0, minigamePage - 1);
-                    show(Page.MINIGAMES);
-                }).bounds(x + w - 54, 96, 38, 30).build();
-                up.active = minigamePage > 0;
-                addRenderableWidget(up);
-                Button down = Button.builder(Component.literal("▼"), b -> {
-                    minigamePage = Math.min(4, minigamePage + 1);
-                    show(Page.MINIGAMES);
-                }).bounds(x + w - 54, 392, 38, 30).build();
-                down.active = minigamePage < 4;
-                addRenderableWidget(down);
-                int buttonY = Math.max(230, Math.min(290, this.height / 2 - 10));
-                switch (minigamePage) {
-                    case 0 -> addPrimaryButton("OPEN CHECKERS", b -> PartyCheckersScreen.open(), centre - 110, buttonY, 220, 38);
-                    case 1 -> addPrimaryButton("START HUNGER GAMES / BATTLE ROYALE",
-                        b -> startMinigame(PartyMinigameState.Game.HUNGER_GAMES), centre - 150, buttonY, 300, 38);
-                    case 2 -> addPrimaryButton("START AMONG US",
-                        b -> startMinigame(PartyMinigameState.Game.AMONG_US), centre - 120, buttonY, 240, 38);
-                    case 3 -> addPrimaryButton("START HIDE AND SEEK",
-                        b -> startMinigame(PartyMinigameState.Game.HIDE_AND_SEEK), centre - 120, buttonY, 240, 38);
-                    case 4 -> addPrimaryButton("START HOT POTATO",
-                        b -> startMinigame(PartyMinigameState.Game.HOT_POTATO), centre - 120, buttonY, 240, 38);
-                }
+                int buttonGap = 14;
+                int buttonW = (w - 48 - buttonGap) / 2;
+                int buttonH = 42;
+                int startX = x + 24;
+                int startY = Math.max(174, this.height / 2 - 92);
+                addPrimaryButton("OPEN CHECKERS", b -> PartyCheckersScreen.open(),
+                    startX, startY, buttonW, buttonH);
+                addPrimaryButton("START HUNGER GAMES / BR",
+                    b -> startMinigame(PartyMinigameState.Game.HUNGER_GAMES),
+                    startX + buttonW + buttonGap, startY, buttonW, buttonH);
+                addPrimaryButton("START AMONG US",
+                    b -> startMinigame(PartyMinigameState.Game.AMONG_US),
+                    startX, startY + buttonH + 14, buttonW, buttonH);
+                addPrimaryButton("START HIDE AND SEEK",
+                    b -> startMinigame(PartyMinigameState.Game.HIDE_AND_SEEK),
+                    startX + buttonW + buttonGap, startY + buttonH + 14, buttonW, buttonH);
+                addPrimaryButton("START HOT POTATO",
+                    b -> startMinigame(PartyMinigameState.Game.HOT_POTATO),
+                    centre - buttonW / 2, startY + (buttonH + 14) * 2, buttonW, buttonH);
             }
             case MODES -> {
                 int compactGap = 8;
@@ -737,7 +732,7 @@ public final class PartyGamesMenuScreen extends Screen {
             int artW = Math.max(104, Math.min(190, heroW / 4));
             int artH = heroH - 26;
             drawImage(graphics, HERO_IMAGE, heroX + 13, heroY + 13, artW, artH);
-            drawImage(graphics, FOOD_IMAGE, heroX + heroW - artW * 2 - 26, heroY + 13, artW, artH);
+            drawImage(graphics, DISNEY_IMAGE, heroX + heroW - artW * 2 - 26, heroY + 13, artW, artH);
             drawImage(graphics, MARVEL_IMAGE, heroX + heroW - artW - 13, heroY + 13, artW, artH);
             centered(graphics, "BINGO CLUB", heroX + heroW / 2, heroY + 30, 0xFFFFE45C);
             centered(graphics, "YOUR PARTY. YOUR GAMES. YOUR MOMENT.", heroX + heroW / 2, heroY + 56, 0xFFFFFFFF);
@@ -779,18 +774,9 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case MINIGAMES -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF343B78);
-                String[] names = {"FUN GAMES", "BATTLE ROYALE", "AMONG US", "HIDE AND SEEK", "HOT POTATO"};
-                String[] descriptions = {
-                    "Play Checkers as a quick party game.",
-                    "Hunger Games and Battle Royale are the same mode. Build your arena, add selected players, then start.",
-                    "Crewmates complete tasks while the impostor sabotages and eliminates players.",
-                    "Hiders find a place to hide before the seeker hunts them down.",
-                    "Pass the potato to another player before its timer runs out."
-                };
-                centered(graphics, names[minigamePage], centre, 94, 0xFFFFE45C);
-                centered(graphics, "GAME PAGE " + (minigamePage + 1) + " / 5", centre, 126, 0xFFB9C9FF);
-                wrappedLabel(graphics, descriptions[minigamePage], x + 48, 166, w - 96, 18, 4, 0xFFFFFFFF);
-                centered(graphics, "Use the up and down arrows to switch game pages.", centre, 350, 0xFFE0E7FF);
+                centered(graphics, "CHOOSE A PARTY MINIGAME", centre, 94, 0xFFFFE45C);
+                centered(graphics, "All five games are shown here — choose one to open or start it.",
+                    centre, 126, 0xFFB9C9FF);
             }
             case MODES -> {
                 int panelY = 48;
@@ -976,7 +962,8 @@ public final class PartyGamesMenuScreen extends Screen {
                 if (secretHeadClicks >= 10) {
                     secretHeadClicks = 0;
                     secretModesOpen = true;
-                    show(Page.MODES);
+                    minigamePage = 0;
+                    show(Page.MINIGAMES);
                 }
             }
             return true;
