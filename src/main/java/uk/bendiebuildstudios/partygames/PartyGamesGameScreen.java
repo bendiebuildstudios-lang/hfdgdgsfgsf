@@ -97,18 +97,21 @@ public final class PartyGamesGameScreen extends Screen {
         if (PartyBingoPopout.mainPlayersVisible()) drawPartyHeads(graphics, this.width, 32);
 
         if (PartyGamesGameState.active && !PartyGamesGameState.won) {
-        // Countdown remains centred at the top; Menu is in the top-right corner.
-        int barWidth = 180;
-        int barLeft = centre - barWidth / 2;
-        graphics.fill(barLeft - 1, 19, barLeft + barWidth + 1, 29, 0xFF101010);
-        graphics.fill(barLeft, 20, barLeft + barWidth, 28, 0xFF353535);
-        int fill = Math.round(barWidth * PartyGamesGameState.callTimerProgress());
-        if (fill > 0) graphics.fill(barLeft, 20, barLeft + fill, 28, 0xFF36C96B);
-        int seconds = (PartyGamesGameState.ticksUntilNextCall() + 19) / 20;
-        graphics.centeredText(this.font, Component.literal(PartyGamesGameState.countdownActive()
-            ? PartyGamesGameState.countdownLabel()
-            : (PartyGamesGameState.called.isEmpty() ? "First call in " : "Next call in ") + seconds + "s"),
-            centre, 31, PartyGamesGameState.countdownActive() ? 0xFFFFE45C : 0xFFFFFFFF);
+        if (!PartyBingoPopout.hideCountdown()) {
+            // Countdown remains centred at the top; Menu is in the top-right corner.
+            int barWidth = 180;
+            int barLeft = centre - barWidth / 2;
+            graphics.fill(barLeft - 1, 19, barLeft + barWidth + 1, 29, 0xFF101010);
+            graphics.fill(barLeft, 20, barLeft + barWidth, 28, 0xFF353535);
+            int fill = Math.round(barWidth * PartyGamesGameState.callTimerProgress());
+            if (fill > 0) graphics.fill(barLeft, 20, barLeft + fill, 28, 0xFF36C96B);
+            int seconds = (PartyGamesGameState.ticksUntilNextCall() + 19) / 20;
+            graphics.centeredText(this.font, Component.literal(PartyGamesGameState.countdownActive()
+                ? PartyGamesGameState.countdownLabel()
+                : (PartyGamesGameState.called.isEmpty() ? "First call in " : "Next call in ") + seconds + "s"),
+                centre, 31, PartyGamesGameState.countdownActive() ? 0xFFFFE45C : 0xFFFFFFFF);
+    
+            }
 
         // Four recent calls sit centrally. The newest call occupies the
         // right-most slot, so each new call enters from the right and older
