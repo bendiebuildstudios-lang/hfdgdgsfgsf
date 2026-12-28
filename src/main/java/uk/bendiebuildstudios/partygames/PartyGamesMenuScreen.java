@@ -222,14 +222,14 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case COMING_SOON -> {
                 int gameY = top + 18;
-                String[] labels = {"AMONG US", "HIDE AND SEEK", "HOT POTATO", "HUNGER GAMES / BATTLE ROYALE", "ROCK PAPER SCISSORS"};
+                String[] labels = {"AMONG US", "HIDE AND SEEK", "HOT POTATO", "HUNGER GAMES / BR", "ROCK PAPER SCISSORS"};
                 PartyMinigameState.Game[] games = PartyMinigameState.Game.values();
                 for (int i = 0; i < games.length; i++) {
                     final PartyMinigameState.Game game = games[i];
                     int col = i % 2;
-                    int row = i / 2;
-                    int buttonW = i == 3 ? w - 24 : half;
-                    int buttonX = i == 3 ? x + 12 : x + 12 + col * (half + gap);
+                    int row = i == 4 ? 2 : i / 2;
+                    int buttonW = i == 4 ? w - 24 : half;
+                    int buttonX = i == 4 ? x + 12 : x + 12 + col * (half + gap);
                     addSecondaryButton(labels[i], b -> startMinigame(game), buttonX,
                         gameY + row * 48, buttonW, 36);
                 }
@@ -456,16 +456,18 @@ public final class PartyGamesMenuScreen extends Screen {
 
     private void startMinigame(PartyMinigameState.Game game) {
         Minecraft client = Minecraft.getInstance();
+        if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) {
+            if (client.player != null) client.player.sendSystemMessage(Component.literal("§cOnly the party host can start a minigame."));
+            return;
+        }
         if (PartyGamesRelayClient.isConnected()) {
-            if (PartyGamesRelayClient.isHost()) {
-                PartyMinigameState.start(game, PartyGamesRelayClient.players());
-            } else {
-                client.player.sendSystemMessage(Component.literal("§cOnly the party host can start a minigame."));
-            }
+            PartyMinigameState.start(game, PartyGamesRelayClient.players());
         } else {
             PartyMinigameState.startSolo(game);
         }
-        client.gui.setScreen(null);
+        if (!PartyMinigameState.active) return;
+        client.gui.setScreen(game == PartyMinigameState.Game.AMONG_US
+            ? null : new PartyMinigameScreen());
     }
 
     public static void startImageBingo(PartyGamesImageTheme.Theme theme) {
