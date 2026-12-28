@@ -149,6 +149,15 @@ public final class PartyCharactersTracker {
         return characterNames.stream().anyMatch(saved -> saved.equalsIgnoreCase(name));
     }
 
+    /** True for a player returned by /characters; manual /findplayer keeps its own lime outline. */
+    public static boolean isCharacterGlowTarget(Player player) {
+        if (player == null) return false;
+        String visible = player.getName().getString();
+        String profile = player.getGameProfile().name();
+        boolean manual = visible.equalsIgnoreCase(manualTargetName) || profile.equalsIgnoreCase(manualTargetName);
+        return !manual && (containsName(visible) || containsName(profile));
+    }
+
     private static void apply(Player player) {
         originals.computeIfAbsent(player.getUUID(), ignored ->
             new OriginalDisplay(player.getCustomName(), player.isCustomNameVisible(), player.hasGlowingTag()));
