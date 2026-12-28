@@ -53,7 +53,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 17;
+    public static final int VARIANT = 18;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -138,17 +138,20 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyCharactersTracker.acceptServerMessage(message.getString()));
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
-            dispatcher.register(ClientCommands.literal("character").executes(context -> {
-                Minecraft client = Minecraft.getInstance();
-                if (client.player == null || client.player.connection == null) {
-                    context.getSource().sendFeedback(Component.literal("§cYou must be connected to a server."));
-                    return 0;
-                }
-                PartyCharactersTracker.beginLookup();
-                client.player.connection.sendCommand("characters");
-                context.getSource().sendFeedback(Component.literal("§aRequesting the server character list and highlighting matching players locally."));
-                return 1;
-            }));
+            java.util.function.Consumer<String> registerCharacterLookup = command -> dispatcher.register(
+                ClientCommands.literal(command).executes(context -> {
+                    Minecraft client = Minecraft.getInstance();
+                    if (client.player == null || client.player.connection == null) {
+                        context.getSource().sendFeedback(Component.literal("§cYou must be connected to a server."));
+                        return 0;
+                    }
+                    PartyCharactersTracker.beginLookup();
+                    client.player.connection.sendCommand("characters");
+                    context.getSource().sendFeedback(Component.literal("§aRequesting the server character list and highlighting matching players locally."));
+                    return 1;
+                }));
+            registerCharacterLookup.accept("character");
+            registerCharacterLookup.accept("characters");
             dispatcher.register(ClientCommands.literal("rps")
                 .then(ClientCommands.literal("rock").executes(context -> { PartyMinigameState.requestChoice("ROCK"); context.getSource().sendFeedback(Component.literal("§aYou chose ROCK.")); return 1; }))
                 .then(ClientCommands.literal("paper").executes(context -> { PartyMinigameState.requestChoice("PAPER"); context.getSource().sendFeedback(Component.literal("§aYou chose PAPER.")); return 1; }))
