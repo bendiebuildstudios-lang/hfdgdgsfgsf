@@ -689,7 +689,7 @@ public final class PartyGamesMenuScreen extends Screen {
                         ? (CosmeticProfile.isEquipped(selectedShopId) ? "Already equipped" : "Owned — equip it below")
                         : (selectedShopId.startsWith("card_") ? "Unlock requirement: win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games"
                             : selectedShopId.startsWith("sound_") ? "Unlock requirement: win " + CosmeticProfile.soundPackWinsRequired(selectedShopId) + " games"
-                            : "Price: " + selectedShopPrice + " Bingold");
+                            : "Price: 🪙 " + selectedShopPrice);
                     label(graphics, state, x + 66, this.height - 20, 0xFFB9C9FF);
                 } else if (!shopPopupOpen) {
                     panel(graphics, x + 12, this.height - 72, w - 24, 56, 0xFF252D60);
