@@ -288,37 +288,37 @@ public final class PartyBingoPopout {
 
     public static boolean isWinningSquare(int[][][] cards, boolean[][][] marks, int ticket, int row, int col) {
         int stage = PartyGamesGameState.roundStage;
-        int number = cards[ticket][row][col];
-        if (number <= 0) return false;
+        if (cards[ticket][row][col] <= 0) return false;
         if (stage >= 2) return true;
         if (stage == 1 && PartyGamesGameState.mode != PartyGamesGameState.Mode.BRITISH_90)
             return PartyGamesGameState.winningPattern[row][col];
-        if (stage == 1 || stage == 0) {
-            boolean rowComplete = true;
-            for (int c = 0; c < PartyGamesGameState.columns(); c++) {
-                if (cards[ticket][row][c] > 0 && !marks[ticket][row][c]) rowComplete = false;
-            }
-            if (rowComplete) return true;
-            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) return false;
-            boolean colComplete = true;
+
+        // During the one-line round, pick exactly one completed line to blink.
+        // This prevents several completed rows/columns flashing simultaneously.
+        if (stage == 0) {
             for (int r = 0; r < PartyGamesGameState.rows(); r++) {
-                if (cards[ticket][r][col] > 0 && !marks[ticket][r][col]) colComplete = false;
+                boolean complete = true;
+                for (int x = 0; x < PartyGamesGameState.columns(); x++)
+                    if (cards[ticket][r][x] > 0 && !marks[ticket][r][x]) complete = false;
+                if (complete) return row == r;
             }
-            if (colComplete) return true;
-            if (row == col) {
-                boolean diagonal = true;
-                for (int i = 0; i < PartyGamesGameState.rows(); i++)
-                    if (cards[ticket][i][i] > 0 && !marks[ticket][i][i]) diagonal = false;
-                if (diagonal) return true;
+            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) return false;
+            for (int x = 0; x < PartyGamesGameState.columns(); x++) {
+                boolean complete = true;
+                for (int r = 0; r < PartyGamesGameState.rows(); r++)
+                    if (cards[ticket][r][x] > 0 && !marks[ticket][r][x]) complete = false;
+                if (complete) return col == x;
             }
-            if (row + col == PartyGamesGameState.columns() - 1) {
-                boolean diagonal = true;
-                for (int i = 0; i < PartyGamesGameState.rows(); i++) {
-                    int j = PartyGamesGameState.columns() - 1 - i;
-                    if (cards[ticket][i][j] > 0 && !marks[ticket][i][j]) diagonal = false;
-                }
-                if (diagonal) return true;
+            boolean diagonal = true;
+            for (int i = 0; i < PartyGamesGameState.rows(); i++)
+                if (cards[ticket][i][i] > 0 && !marks[ticket][i][i]) diagonal = false;
+            if (diagonal) return row == col;
+            diagonal = true;
+            for (int i = 0; i < PartyGamesGameState.rows(); i++) {
+                int j = PartyGamesGameState.columns() - 1 - i;
+                if (cards[ticket][i][j] > 0 && !marks[ticket][i][j]) diagonal = false;
             }
+            return diagonal && row + col == PartyGamesGameState.columns() - 1;
         }
         return false;
     }
