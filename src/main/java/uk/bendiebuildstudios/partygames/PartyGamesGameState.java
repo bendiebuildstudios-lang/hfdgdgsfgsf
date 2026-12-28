@@ -40,6 +40,8 @@ public final class PartyGamesGameState {
     private static int petEmeraldVisibleTicks = 0;
     private static boolean petEmeraldVisible = false;
     public static boolean petSittingReaction = false;
+    public static int petMoodTicks = 0;
+    public static boolean petHappyReaction = true;
     public static int special23Ticks = 0;
     public static int roundStage = 0;
     public static int transitionTicks = 0;
