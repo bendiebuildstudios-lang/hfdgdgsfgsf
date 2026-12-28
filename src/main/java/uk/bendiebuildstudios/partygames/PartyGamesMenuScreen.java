@@ -139,8 +139,6 @@ public final class PartyGamesMenuScreen extends Screen {
                         {"mini_bee", "MINI BEE", "4500"}, {"villager", "VILLAGER", "8500"},
                         {"enderman", "ENDERMAN", "12000"}, {"ender_dragon", "ENDER DRAGON", "35000"},
                         {"slime", "SLIME", "6500"}, {"fox", "FOX", "7500"}, {"axolotl", "AXOLOTL", "9000"},
-                        {"panda", "PANDA", "10500"}, {"turtle", "TURTLE", "8000"}, {"parrot", "PARROT", "9500"},
-                        {"slime", "SLIME", "6500"}, {"fox", "FOX", "7500"}, {"axolotl", "AXOLOTL", "9000"},
                         {"panda", "PANDA", "10500"}, {"turtle", "TURTLE", "8000"}, {"parrot", "PARROT", "9500"}
                     };
                     case PET_PACKS -> new String[][] {
@@ -173,12 +171,6 @@ public final class PartyGamesMenuScreen extends Screen {
                     int line = row / 2;
                     addShopItem(x + 12 + col * (half + gap), itemY + line * 31, half, item[0], item[1], Integer.parseInt(item[2]));
                     row++;
-                }
-                if (!selectedShopId.isEmpty()) {
-                    addPrimaryButton(CosmeticProfile.isOwned(selectedShopId) ? "EQUIP SELECTED ITEM" : "UNLOCK SELECTED ITEM", b -> {
-                        CosmeticProfile.buyOrEquip(selectedShopId, selectedShopPrice);
-                        show(Page.SHOP);
-                    }, x + 12, top + 340, w - 24, 32);
                 }
             }
             case INVENTORY -> {
@@ -721,21 +713,6 @@ public final class PartyGamesMenuScreen extends Screen {
                 : "Price: " + selectedShopPrice + " Bingold  •  Balance: " + CosmeticProfile.bingold();
             centered(graphics, requirement, this.width / 2, modalY + 68, 0xFFB9C9FF);
         }
-        if (page == Page.SHOP && shopPopupOpen && !selectedShopId.isEmpty()) {
-            int modalW = Math.min(430, this.width - 40);
-            int modalX = (this.width - modalW) / 2;
-            int modalY = Math.max(90, (this.height - 126) / 2);
-            graphics.fill(0, 0, this.width, this.height, 0x99000000);
-            panel(graphics, modalX, modalY, modalW, 132, 0xFF252D60);
-            centered(graphics, shopPreviewIcon(selectedShopId) + "  " + selectedShopName, this.width / 2, modalY + 14, 0xFFFFE45C);
-            wrappedLabel(graphics, shopItemDescription(selectedShopId), this.width / 2, modalY + 38, modalW - 44, 14, 2, 0xFFFFFFFF);
-            String requirement = CosmeticProfile.isOwned(selectedShopId)
-                ? (CosmeticProfile.isEquipped(selectedShopId) ? "Already equipped" : "Owned")
-                : selectedShopId.startsWith("card_") ? "Win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games"
-                : selectedShopId.startsWith("sound_") ? "Win " + CosmeticProfile.soundPackWinsRequired(selectedShopId) + " games"
-                : "Price: " + selectedShopPrice + " Bingold  •  Balance: " + CosmeticProfile.bingold();
-            centered(graphics, requirement, this.width / 2, modalY + 68, 0xFFB9C9FF);
-        }
         PartyGamesGameScreen.drawPartyHeads(graphics, this.width, 48, PartyGamesRelayClient.players());
         // Render controls after page backgrounds so buttons remain visible and clickable.
         super.extractRenderState(graphics, mouseX, mouseY, delta);
@@ -743,6 +720,17 @@ public final class PartyGamesMenuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (page == Page.SHOP && shopPopupOpen) {
+            int modalW = Math.min(430, this.width - 40);
+            int modalX = (this.width - modalW) / 2;
+            int modalY = Math.max(90, (this.height - 126) / 2);
+            int half = (modalW - 46) / 2;
+            boolean onBuy = event.x() >= modalX + 18 && event.x() <= modalX + 18 + half
+                && event.y() >= modalY + 88 && event.y() <= modalY + 116;
+            boolean onCancel = event.x() >= modalX + 28 + half && event.x() <= modalX + 28 + half * 2
+                && event.y() >= modalY + 88 && event.y() <= modalY + 116;
+            if (!onBuy && !onCancel) return true;
+        }
         if (event.button() == 0 && event.x() >= 8 && event.x() <= 42
             && event.y() >= 8 && event.y() <= 42) {
             if (!secretModesOpen) {
