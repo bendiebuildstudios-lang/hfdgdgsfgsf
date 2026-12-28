@@ -265,7 +265,7 @@ public final class PartyGamesWorldRenderer {
 
         // Both holograms billboard horizontally toward the active camera, readable from every side.
         Minecraft client = Minecraft.getInstance();
-        float facingYaw = client.gameRenderer.getMainCamera().yRot();
+        float facingYaw = client.player == null ? PartyBingoNpc.yaw() : client.player.getYRot();
         List<Integer> called = PartyGamesGameState.called;
         if (!called.isEmpty()) {
             BingoHologramManager.Position current = BingoHologramManager.currentPosition();
