@@ -24,7 +24,8 @@ public final class PartyGamesMenuScreen extends Screen {
     private ShopCategory shopCategory = ShopCategory.PETS;
     private String selectedShopId = "";
     private String selectedShopName = "";
-    private int selectedShopPrice;\n    private boolean shopPopupOpen;
+    private int selectedShopPrice;
+    private boolean shopPopupOpen;
     private InventoryCategory inventoryCategory = InventoryCategory.PETS;
     private int secretHeadClicks;
     private boolean secretModesOpen;
@@ -54,8 +55,8 @@ public final class PartyGamesMenuScreen extends Screen {
         this.init();
     }
 
-    private int contentLeft() { return NAV_WIDTH + 28; }
-    private int contentWidth() { return Math.max(220, this.width - contentLeft() - 28); }
+    private int contentLeft() { return page == Page.SHOP ? 18 : NAV_WIDTH + 28; }
+    private int contentWidth() { return Math.max(220, this.width - contentLeft() - (page == Page.SHOP ? 18 : 28)); }
 
     @Override
     protected void init() {
@@ -63,7 +64,7 @@ public final class PartyGamesMenuScreen extends Screen {
         int navY = Math.max(42, this.height / 2 - 158);
         int navW = NAV_WIDTH - 42;
 
-        if (secretModesOpen) {
+        if (secretModesOpen && page != Page.SHOP) {
             addRenderableWidget(Button.builder(Component.literal("HOME"), b -> {
                 secretModesOpen = false;
                 secretHeadClicks = 0;
@@ -122,6 +123,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 addPrimaryButton("FULL HOUSE", b -> PartyGamesAudio.playTutorialStep(3), centre - 95, top + 180, 190, 32);
             }
             case SHOP -> {
+                addSecondaryButton("HOME", b -> { shopPopupOpen = false; secretModesOpen = false; secretHeadClicks = 0; show(Page.HOME); }, x + 4, 10, 72, 24);
                 int catW = (w - 36) / 3;
                 addSecondaryButton("PETS", b -> setShopCategory(ShopCategory.PETS), x + 12, top + 24, catW, 24);
                 addSecondaryButton("PET PACKS", b -> setShopCategory(ShopCategory.PET_PACKS), x + 18 + catW, top + 24, catW, 24);
@@ -135,7 +137,11 @@ public final class PartyGamesMenuScreen extends Screen {
                     case PETS -> new String[][] {
                         {"wolf", "WOLF", "3500"}, {"toy_duck", "TOY DUCK", "4000"},
                         {"mini_bee", "MINI BEE", "4500"}, {"villager", "VILLAGER", "8500"},
-                        {"enderman", "ENDERMAN", "12000"}, {"ender_dragon", "ENDER DRAGON", "35000"},\n                        {"slime", "SLIME", "6500"}, {"fox", "FOX", "7500"}, {"axolotl", "AXOLOTL", "9000"},\n                        {"panda", "PANDA", "10500"}, {"turtle", "TURTLE", "8000"}, {"parrot", "PARROT", "9500"}
+                        {"enderman", "ENDERMAN", "12000"}, {"ender_dragon", "ENDER DRAGON", "35000"},
+                        {"slime", "SLIME", "6500"}, {"fox", "FOX", "7500"}, {"axolotl", "AXOLOTL", "9000"},
+                        {"panda", "PANDA", "10500"}, {"turtle", "TURTLE", "8000"}, {"parrot", "PARROT", "9500"},
+                        {"slime", "SLIME", "6500"}, {"fox", "FOX", "7500"}, {"axolotl", "AXOLOTL", "9000"},
+                        {"panda", "PANDA", "10500"}, {"turtle", "TURTLE", "8000"}, {"parrot", "PARROT", "9500"}
                     };
                     case PET_PACKS -> new String[][] {
                         {"pet_pack_starter", "STARTER PET PACK", "12000"},
@@ -143,21 +149,23 @@ public final class PartyGamesMenuScreen extends Screen {
                     };
                     case ACCESSORIES -> new String[][] {
                         {"accessory_hat", "MINI TOP HAT", "2500"}, {"accessory_scarf", "PET SCARF", "3500"},
-                        {"accessory_wings", "PET WINGS", "9000"}, {"accessory_crown", "ROYAL CROWN", "11000"}
+                        {"accessory_wings", "PET WINGS", "9000"}, {"accessory_crown", "ROYAL CROWN", "11000"},
+                        {"accessory_glasses", "PET GLASSES", "3000"}, {"accessory_bow", "PET BOW", "2800"},
+                        {"accessory_backpack", "PET BACKPACK", "5000"}, {"accessory_halo", "PET HALO", "8500"}
                     };
                     case SOUND_PACKS -> new String[][] {
                         {"sound_default", "DEFAULT PET SOUNDS", "0"},
                         {"sound_wolf", "WOLF SOUND PACK", "0"},
-                        {"sound_dragon", "DRAGON SOUND PACK", "0"}
+                        {"sound_dragon", "DRAGON SOUND PACK", "0"}, {"sound_party", "PARTY SOUND PACK", "0"}, {"sound_robot", "ROBOT SOUND PACK", "0"}
                     };
                     case STAMP_COLOURS -> new String[][] {
                         {"stamp_green", "CLASSIC GREEN", "1000"}, {"stamp_red", "RUBY RED", "1500"},
                         {"stamp_blue", "OCEAN BLUE", "1500"}, {"stamp_pink", "CANDY PINK", "2000"},
-                        {"stamp_gold", "GOLD", "3500"}
+                        {"stamp_gold", "GOLD", "3500"}, {"stamp_purple", "ROYAL PURPLE", "2200"}, {"stamp_cyan", "CYAN", "2200"}, {"stamp_rainbow", "RAINBOW", "5000"}
                     };
                     case CARD_COLOURS -> new String[][] {
                         {"card_midnight", "MIDNIGHT", "0"}, {"card_ocean", "OCEAN", "0"},
-                        {"card_rose", "ROSE", "0"}, {"card_gold", "GOLD", "0"}
+                        {"card_rose", "ROSE", "0"}, {"card_gold", "GOLD", "0"}, {"card_forest", "FOREST", "0"}, {"card_lavender", "LAVENDER", "0"}
                     };
                 };
                 for (String[] item : items) {
@@ -271,6 +279,20 @@ public final class PartyGamesMenuScreen extends Screen {
                 addSecondaryButton("BACK TO PARTY", b -> show(Page.PARTY), x + 12, this.height - 76, 160, 32);
             }        }
 
+        if (page == Page.SHOP && shopPopupOpen && !selectedShopId.isEmpty()) {
+            int modalW = Math.min(430, this.width - 40);
+            int modalX = (this.width - modalW) / 2;
+            int modalY = Math.max(90, (this.height - 126) / 2);
+            addPrimaryButton(CosmeticProfile.isOwned(selectedShopId) ? "EQUIP" : "BUY", b -> {
+                boolean success = CosmeticProfile.buyOrEquip(selectedShopId, selectedShopPrice);
+                if (!success && Minecraft.getInstance().player != null)
+                    Minecraft.getInstance().player.sendSystemMessage(Component.literal("§cNot enough Bingold or unlock requirement not met."));
+                else shopPopupOpen = false;
+                show(Page.SHOP);
+            }, modalX + 18, modalY + 88, (modalW - 46) / 2, 28);
+            addSecondaryButton("CANCEL", b -> { shopPopupOpen = false; show(Page.SHOP); },
+                modalX + 28 + (modalW - 46) / 2, modalY + 88, (modalW - 46) / 2, 28);
+        }
         if (secretModesOpen) {
             addRenderableWidget(Button.builder(Component.literal("✕"), b -> onClose())
                 .bounds(this.width - 38, 12, 26, 24).build());
@@ -492,7 +514,7 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.fill(0, 0, this.width, this.height, 0xFF11162F);
         graphics.fill(8, 8, 42, 42, 0xFFFFD84D);
         drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
-        if (secretModesOpen) {
+        if (secretModesOpen && page != Page.SHOP) {
             graphics.fill(0, 0, NAV_WIDTH, this.height, 0xFF292B5B);
             graphics.fill(NAV_WIDTH - 2, 0, NAV_WIDTH, this.height, 0xFFFFD84D);
             label(graphics,"BINGO CLUB",54,19,0xFFFFFFFF);
@@ -500,7 +522,7 @@ public final class PartyGamesMenuScreen extends Screen {
             label(graphics,"YOUR NIGHT. YOUR NUMBERS.",20,this.height-42,0xFFB6C8F5);
         }
 
-        if (secretModesOpen) {
+        if (secretModesOpen && page != Page.SHOP) {
             int navY = Math.max(42, this.height / 2 - 158);
             int activeY = switch (page) {
                 case HOME, MODES, TUTORIAL -> navY;
@@ -563,12 +585,12 @@ public final class PartyGamesMenuScreen extends Screen {
                 label(graphics, "ARCADE BINGO  •  FAST 4 × 4 CARDS", x + 24, rowY + 118, 0xFFFFE45C);
             }
             case SHOP -> {
-                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
+                panel(graphics, 8, 4, this.width - 16, this.height - 8, 0xFF343B78);
                 label(graphics, "THE BINGOLD SHOP", x + 24, 76, 0xFFFFFFFF);
                 label(graphics, "Your balance: " + CosmeticProfile.bingold() + " BINGOLD", x + 24, 96, 0xFFFFE45C);
                 label(graphics, "Choose any item to view its details, even if you cannot afford it.", x + 24, 116, 0xFFE0E7FF);
                 if (!selectedShopId.isEmpty()) {
-                    panel(graphics, x + 12, 344, w - 24, 92, 0xFF252D60);
+                    panel(graphics, x + 12, this.height - 72, w - 24, 56, 0xFF252D60);
                     label(graphics, shopPreviewIcon(selectedShopId), x + 24, this.height - 56, 0xFFFFFFFF);
                     label(graphics, selectedShopName, x + 66, this.height - 60, 0xFFFFE45C);
                     wrappedLabel(graphics, shopItemDescription(selectedShopId), x + 66, this.height - 40, w - 100, 12, 2, 0xFFFFFFFF);
@@ -580,8 +602,8 @@ public final class PartyGamesMenuScreen extends Screen {
                     label(graphics, state, x + 66, this.height - 20, 0xFFB9C9FF);
                 } else {
                     panel(graphics, x + 12, 344, w - 24, 92, 0xFF252D60);
-                    label(graphics, "SELECT AN ITEM", x + 30, 362, 0xFFFFE45C);
-                    label(graphics, "A preview and full unlock details will appear here.", x + 30, 388, 0xFFFFFFFF);
+                    label(graphics, "SELECT AN ITEM", x + 30, this.height - 56, 0xFFFFE45C);
+                    label(graphics, "A description and Buy / Cancel popup will appear when selected.", x + 30, this.height - 34, 0xFFFFFFFF);
                 }
             }
             case PARTY -> {
@@ -683,6 +705,21 @@ public final class PartyGamesMenuScreen extends Screen {
                         centre, this.height - 24, 0xFFFFE45C);
                 }
             }
+        }
+        if (page == Page.SHOP && shopPopupOpen && !selectedShopId.isEmpty()) {
+            int modalW = Math.min(430, this.width - 40);
+            int modalX = (this.width - modalW) / 2;
+            int modalY = Math.max(90, (this.height - 126) / 2);
+            graphics.fill(0, 0, this.width, this.height, 0x99000000);
+            panel(graphics, modalX, modalY, modalW, 132, 0xFF252D60);
+            centered(graphics, shopPreviewIcon(selectedShopId) + "  " + selectedShopName, this.width / 2, modalY + 14, 0xFFFFE45C);
+            wrappedLabel(graphics, shopItemDescription(selectedShopId), this.width / 2, modalY + 38, modalW - 44, 14, 2, 0xFFFFFFFF);
+            String requirement = CosmeticProfile.isOwned(selectedShopId)
+                ? (CosmeticProfile.isEquipped(selectedShopId) ? "Already equipped" : "Owned")
+                : selectedShopId.startsWith("card_") ? "Win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games"
+                : selectedShopId.startsWith("sound_") ? "Win " + CosmeticProfile.soundPackWinsRequired(selectedShopId) + " games"
+                : "Price: " + selectedShopPrice + " Bingold  •  Balance: " + CosmeticProfile.bingold();
+            centered(graphics, requirement, this.width / 2, modalY + 68, 0xFFB9C9FF);
         }
         if (page == Page.SHOP && shopPopupOpen && !selectedShopId.isEmpty()) {
             int modalW = Math.min(430, this.width - 40);
