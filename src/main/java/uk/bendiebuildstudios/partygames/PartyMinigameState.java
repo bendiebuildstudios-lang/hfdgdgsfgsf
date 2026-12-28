@@ -229,7 +229,7 @@ public final class PartyMinigameState {
         soloTest=solo;
         if (party == null) party = List.of();
         restoreHiddenPlayers();
-        game = selected; active = true; round++; timer = 20 * 180; winner = ""; hungerCountdownTicks = 0;
+        game = selected; active = true; round++; timer = selected == Game.ROCK_PAPER_SCISSORS ? 10 * 20 : 20 * 180; winner = ""; hungerCountdownTicks = 0;
         meetingActive = false;meetingFlashTicks=0;meetingTicks=0;lightsSabotaged = false; sabotageTicks = 0; votes.clear();
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;

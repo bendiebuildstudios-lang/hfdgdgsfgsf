@@ -27,7 +27,7 @@ public final class PartyMinigameScreen extends Screen {
                 add("AMONG US", cx - 174, y, () -> start(PartyMinigameState.Game.AMONG_US));
                 add("HIDE & SEEK", cx - 87, y, () -> start(PartyMinigameState.Game.HIDE_AND_SEEK));
                 add("HOT POTATO", cx, y, () -> start(PartyMinigameState.Game.HOT_POTATO));
-                addWide("ROCK PAPER SCISSORS • BEST OF 3", cx - 82, y + 28, 164, () -> start(PartyMinigameState.Game.ROCK_PAPER_SCISSORS));
+                addWide("ROCK PAPER SCISSORS", cx - 82, y + 28, 164, () -> start(PartyMinigameState.Game.ROCK_PAPER_SCISSORS));
             }
             if (!PartyMinigameState.winner().isEmpty()
                 && PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS
@@ -76,9 +76,11 @@ public final class PartyMinigameScreen extends Screen {
                     }
                 }
                 case ROCK_PAPER_SCISSORS -> {
-                    add("ROCK", cx - 150, y, () -> choose("ROCK"));
-                    add("PAPER", cx - 50, y, () -> choose("PAPER"));
-                    add("SCISSORS", cx + 50, y, () -> choose("SCISSORS"));
+                    int choiceWidth=Math.min(104,Math.max(68,(width-48)/3));
+                    int gap=10,total=choiceWidth*3+gap*2,left=(width-total)/2,choiceY=Math.max(92,height/2-20);
+                    addChoice("ROCK",left,choiceY,choiceWidth,()->choose("ROCK"));
+                    addChoice("PAPER",left+choiceWidth+gap,choiceY,choiceWidth,()->choose("PAPER"));
+                    addChoice("SCISSORS",left+(choiceWidth+gap)*2,choiceY,choiceWidth,()->choose("SCISSORS"));
                 }
             }
             for (PartyMinigameState.PlayerState p : PartyMinigameState.players()) {
@@ -109,6 +111,12 @@ public final class PartyMinigameScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal(label), b -> action.run())
             .bounds(safeX, safeY, 82, 18).build());
     }
+    private void addChoice(String label,int x,int y,int buttonWidth,Runnable action){
+        int safeX=Math.max(2,Math.min(this.width-buttonWidth-2,x));
+        int safeY=Math.max(2,Math.min(this.height-58,y));
+        addRenderableWidget(Button.builder(Component.literal(label),b->action.run()).bounds(safeX,safeY,buttonWidth,54).build());
+    }
+
     private void addWide(String label, int x, int y, int width, Runnable action) {
         if (this.width < 6 || this.height < 24) return;
         int safeWidth=Math.max(1,Math.min(width,this.width-4));
@@ -154,8 +162,17 @@ public final class PartyMinigameScreen extends Screen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, width, height, 0xF0101728);
         int cx = width / 2;
+        if (PartyMinigameState.active() && PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS) {
+            graphics.centeredText(font,Component.literal("ROCK PAPER SCISSORS"),cx,28,0xFFFFFFFF);
+            graphics.centeredText(font,Component.literal("TIME LEFT: "+(PartyMinigameState.timer()/20)+"s"),cx,54,0xFFFFD84D);
+            graphics.centeredText(font,Component.literal("MAKE YOUR CHOICE"),cx,76,0xFFFFFFFF);
+            if(!PartyMinigameState.winner().isEmpty())graphics.centeredText(font,Component.literal(PartyMinigameState.winner()),cx,height-42,0xFFFFD84D);
+            super.extractRenderState(graphics,mouseX,mouseY,delta);
+            return;
+        }
+        if (PartyMinigameState.game() != PartyMinigameState.Game.ROCK_PAPER_SCISSORS)
+            graphics.fill(0, 0, width, height, 0xF0101728);
         graphics.centeredText(font, Component.literal("MINECRAFT PARTY GAMES"), cx, 24, 0xFFFFD84D);
         if (!PartyMinigameState.active()) {
             String lobbyMessage = !PartyGamesRelayClient.isConnected()
@@ -208,8 +225,6 @@ public final class PartyMinigameScreen extends Screen {
                 graphics.centeredText(font, Component.literal(line), cx, y, p.alive ? 0xFFFFFFFF : 0xFF888888);
                 y += 16;
             }
-            if (PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS)
-                graphics.centeredText(font, Component.literal("BEST OF THREE • CHOOSE ROCK, PAPER OR SCISSORS"), cx, 132, 0xFFFFD84D);
             if (PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO) {
                 PartyMinigameState.PlayerState holderState = PartyMinigameState.player(PartyMinigameState.potatoHolder());
                 String holder = holderState == null ? PartyGamesRelayClient.playerName(PartyMinigameState.potatoHolder()) : holderState.name;

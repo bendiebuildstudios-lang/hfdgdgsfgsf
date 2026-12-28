@@ -110,7 +110,13 @@ public final class PartyGamesMenuScreen extends Screen {
                     x + half + gap, cardY + rowStep, half, buttonH);
                 String[] gameLabels = {"HUNGER GAMES / BR", "AMONG US", "HIDE AND SEEK",
                     "HOT POTATO", "ROCK PAPER SCISSORS", "CHECKERS"};
-                PartyMinigameState.Game[] games = PartyMinigameState.Game.values();
+                PartyMinigameState.Game[] games = {
+                    PartyMinigameState.Game.HUNGER_GAMES,
+                    PartyMinigameState.Game.AMONG_US,
+                    PartyMinigameState.Game.HIDE_AND_SEEK,
+                    PartyMinigameState.Game.HOT_POTATO,
+                    PartyMinigameState.Game.ROCK_PAPER_SCISSORS
+                };
                 int miniY = cardY + rowStep * 2 + 12;
                 int gameCount = Math.min(games.length, gameLabels.length - 1);
                 for (int i = 0; i < gameCount; i++) {
@@ -700,7 +706,7 @@ public final class PartyGamesMenuScreen extends Screen {
                     "Complete tasks, identify the impostor, call meetings, and vote.",
                     "Seekers hunt hiders. Stay hidden until the round ends.",
                     "Pass the potato before its timer runs out to avoid elimination.",
-                    "Challenge another player to a best-of-three showdown.",
+                    "Choose rock, paper or scissors before the countdown ends.",
                     "Play classic draughts against the bot or challenge a party member."
                 };
                 for (int i = 0; i < titles.length; i++) {
@@ -717,10 +723,10 @@ public final class PartyGamesMenuScreen extends Screen {
                 int footerY = cardTop + rows * cardH + (rows - 1) * gap + 12;
                 if (footerY < this.height - 38) {
                     wrappedLabel(graphics,
-                        "ROCK PAPER SCISSORS  •  ONLINE CHALLENGES  •  BEST OF THREE",
+                        "ROCK PAPER SCISSORS  •  ONLINE CHALLENGES",
                         x + 24, footerY, Math.max(120, w - 48), 14, 2, 0xFFFFE45C);
                 } else {
-                    centered(graphics, "ROCK PAPER SCISSORS  •  BEST OF THREE",
+                    centered(graphics, "ROCK PAPER SCISSORS",
                         centre, this.height - 24, 0xFFFFE45C);
                 }
             }

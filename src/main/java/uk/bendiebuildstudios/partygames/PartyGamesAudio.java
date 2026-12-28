@@ -257,14 +257,14 @@ public final class PartyGamesAudio {
                     case "male" -> 23;
                     case "beast" -> 24;
                     case "genie", "wishmaster" -> 25;
-                    case "beauty" -> 26;
+                    case "beauty" -> -1;
                     case "snowqueen" -> 28;
                     case "peter_pan" -> 29;
                     case "hook" -> 30;
                     case "pumba" -> 31;
                     case "moana" -> 34;
                     case "demigod" -> 35;
-                    case "snow_white" -> 36;
+                    case "snow_white" -> java.util.concurrent.ThreadLocalRandom.current().nextBoolean() ? 26 : 36;
                     case "aurora" -> 38;
                     case "storybook_girl" -> 39;
                     case "judy" -> 40;
@@ -294,6 +294,8 @@ public final class PartyGamesAudio {
     }
 
     private static String imageCaption(PartyGamesImageTheme.Theme theme, int number, String path) {
+        if (theme == PartyGamesImageTheme.Theme.DISNEY && theme.imageId(number).equals("snow_white"))
+            return path.endsWith("/26") ? "A tale as old as time! — Rose Princess / Snow White" : "Princess with seven mini men! — Snow Woman / Snow White";
         if (theme == PartyGamesImageTheme.Theme.MARVEL && theme.imageId(number).equals("to"))
             return path.endsWith("/31") ? "A pile of ash." : "Sorry Tony, too soon.";
         return PartyGamesCallouts.imageNumber(theme, number);

@@ -72,7 +72,7 @@ public final class PartyGamesCallouts {
                 case "migueel" -> 12; case "chefrat" -> 14; case "simba" -> 15; case "winnie" -> 17;
                 case "tigger" -> 18; case "lilo" -> 19; case "stitch" -> 20; case "tinkerbelle" -> 21;
                 case "slinky" -> 22; case "male" -> 23; case "beast" -> 24; case "genie", "wishmaster" -> 25;
-                case "beauty" -> 26; case "snowqueen" -> 28; case "peter_pan" -> 29; case "hook" -> 30;
+                case "beauty" -> -1; case "snowqueen" -> 28; case "peter_pan" -> 29; case "hook" -> 30;
                 case "pumba" -> 31; case "moana" -> 34; case "demigod" -> 35; case "snow_white" -> 36;
                 case "woody" -> 37; case "aurora" -> 38; case "storybook_girl" -> 39; case "judy" -> 40;
                 default -> -1;
