@@ -54,7 +54,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 22;
+    public static final int VARIANT = 23;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -181,6 +181,17 @@ public final class PartyGamesClient implements ClientModInitializer {
                 return 1;
             }));
             java.util.function.Consumer<String> registerFindPlayer = root -> dispatcher.register(ClientCommands.literal(root)
+                .then(ClientCommands.literal("toggleline").executes(context -> {
+                    if (!PartyCharactersTracker.hasManualTarget()) {
+                        context.getSource().sendFeedback(Component.literal("§cChoose a player first with /findplayer <player>."));
+                        return 0;
+                    }
+                    boolean lineEnabled = PartyGamesWorldRenderer.toggleFindPlayerLine();
+                    context.getSource().sendFeedback(Component.literal(lineEnabled
+                        ? "§aPlayer tracking line enabled. The glow remains on."
+                        : "§ePlayer tracking line hidden. The glow remains on."));
+                    return 1;
+                }))
                 .then(ClientCommands.argument("player", StringArgumentType.word())
                     .executes(context -> {
                         String target = StringArgumentType.getString(context, "player").trim();
@@ -197,7 +208,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                         if (enabled) {
                             PartyGamesWorldRenderer.setFindPlayerTarget(found.getName().getString());
                             context.getSource().sendFeedback(Component.literal("§aTracking " + found.getName().getString()
-                                + " — green name, glow and line enabled. Run /findplayer " + found.getName().getString() + " again to clear."));
+                                + " — lime glow and line enabled. Use /findplayer toggleline to hide/show the line, or repeat /findplayer "
+                                + found.getName().getString() + " to turn everything off."));
                         } else {
                             PartyGamesWorldRenderer.setFindPlayerTarget("");
                             context.getSource().sendFeedback(Component.literal("§eTracking " + found.getName().getString() + " stopped."));
@@ -207,7 +219,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .executes(context -> {
                     PartyCharactersTracker.clearManualTarget();
                     PartyGamesWorldRenderer.setFindPlayerTarget("");
-                    context.getSource().sendFeedback(Component.literal("§ePlayer tracking stopped."));
+                    context.getSource().sendFeedback(Component.literal("§ePlayer tracking stopped — glow and line disabled."));
                     return 1;
                 }));
             registerFindPlayer.accept("findplayer");
