@@ -48,7 +48,7 @@ public final class PartyGamesHud implements HudElement {
         int left = centre - barWidth / 2;
         int top = 12;
 
-        if(!PartyBingoPopout.hideEntireGui()&&!PartyBingoPopout.hideRecentCalls()){
+        if(!PartyBingoPopout.hideEntireGui()&&!PartyBingoPopout.hideRecentCalls()&&!PartyBingoPopout.enabled()){
             // Keep the five most recent calls visible when F8 hides the full board.
             var recent = PartyGamesGameState.recentCalls();
             int boxW = 28;

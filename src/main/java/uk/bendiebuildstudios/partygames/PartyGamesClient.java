@@ -195,6 +195,12 @@ public final class PartyGamesClient implements ClientModInitializer {
                     }
                     return 1;
                 })
+                .then(ClientCommands.literal("popout").executes(context -> {
+                    PartyBingoPopout.toggle();
+                    context.getSource().sendFeedback(Component.literal(PartyBingoPopout.enabled()
+                        ? "§aBingo popout enabled." : "§eBingo popout disabled."));
+                    return 1;
+                }))
                 .then(ClientCommands.literal("soundpreview")
                     .then(ClientCommands.argument("theme", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(

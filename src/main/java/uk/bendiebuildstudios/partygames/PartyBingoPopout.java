@@ -93,7 +93,8 @@ public final class PartyBingoPopout {
         g.fill(w - 58, 8, w - 35, 31, 0xDD101820);
         g.centeredText(mc.font, Component.literal("⚙"), w - 46, 14, 0xFFFFD66B);
         g.fill(w - 31, 8, w - 8, 31, 0xDD101820);
-        g.centeredText(mc.font, Component.literal("+"), w - 19, 14, 0xFF55E88A);
+        g.centeredText(mc.font, Component.literal(hidePopoutGui ? "+" : "X"), w - 19, 14,
+            hidePopoutGui ? 0xFF55E88A : 0xFFFF7777);
         if (popoutSettingsOpen) drawSettings(g, mc, w, h);
     }
 
@@ -395,7 +396,8 @@ public final class PartyBingoPopout {
         if (popoutSettingsOpen && beginWidgetEdit(mx,my,screen.width,screen.height)) return true;
         if (popoutSettingsOpen && handleSettingsClick(mx, my, screen.width)) return true;
         if (mx >= screen.width-31 && mx <= screen.width-8 && my >= 8 && my <= 31) {
-            Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
+            hidePopoutGui = !hidePopoutGui;
+            saveLayout();
             return true;
         }
         int[] petPos = position(screen.width, screen.height, 0, 108, 134);
