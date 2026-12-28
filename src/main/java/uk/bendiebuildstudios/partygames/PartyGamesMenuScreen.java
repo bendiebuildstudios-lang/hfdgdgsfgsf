@@ -64,18 +64,15 @@ public final class PartyGamesMenuScreen extends Screen {
         int navY = Math.max(42, this.height / 2 - 158);
         int navW = NAV_WIDTH - 42;
 
-        if (secretModesOpen && page != Page.SHOP) {
-            addRenderableWidget(Button.builder(Component.literal("HOME"), b -> {
-                secretModesOpen = false;
-                secretHeadClicks = 0;
-                show(Page.HOME);
-            }).bounds(navX, navY, navW, 30).build());
-            addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 46, navW);
-            addNavButton("BINGOLD SHOP", Page.SHOP, navX, navY + 88, navW);
-            addNavButton("JOIN WITH CODE", Page.CODE, navX, navY + 130, navW);
-            addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 172, navW);
-            addNavButton("MINIGAMES", Page.COMING_SOON, navX, navY + 214, navW);
-            addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 256, navW);
+        if (page != Page.SHOP) {
+            addNavButton("HOME", Page.HOME, navX, navY, navW);
+            addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 38, navW);
+            addNavButton("BINGO", Page.MODES, navX, navY + 76, navW);
+            addNavButton("SHOP", Page.SHOP, navX, navY + 114, navW);
+            addNavButton("JOIN WITH CODE", Page.CODE, navX, navY + 152, navW);
+            addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 190, navW);
+            addNavButton("MINIGAMES", Page.COMING_SOON, navX, navY + 228, navW);
+            addNavButton("REDEEM", Page.REDEEM, navX, navY + 266, navW);
         }
 
         int x = contentLeft();
@@ -87,20 +84,7 @@ public final class PartyGamesMenuScreen extends Screen {
 
         switch (page) {
             case HOME -> {
-                if (secretModesOpen) {
-                    // Hidden selector: only the four Bingo mode choices live here.
-                    // Minigames have their own page in this unlocked menu.
-                    int gameY = top + 54;
-                    addPrimaryButton("BRITISH BINGO  •  90 BALL", b -> start(PartyGamesGameState.Mode.BRITISH_90),
-                        x + 12, gameY, half, 36);
-                    addSecondaryButton("AMERICAN BINGO  •  75 BALL", b -> start(PartyGamesGameState.Mode.AMERICAN_75),
-                        x + half + gap, gameY, half, 36);
-                    addSecondaryButton("IMAGE GAME • THEME VOTE", b ->
-                        PartyGamesImageVoteScreen.openHostVote(),
-                        x + 12, gameY + 48, half, 36);
-                    addSecondaryButton("ARCADE BINGO  •  4 × 4", b -> start(PartyGamesGameState.Mode.ARCADE_4X4),
-                        x + half + gap, gameY + 48, half, 36);
-                }
+                // Intentionally blank landing area: navigation stays on the left.
             }
             case MODES -> {
                 int cardY = top + 72;
@@ -531,56 +515,35 @@ public final class PartyGamesMenuScreen extends Screen {
         int centre = x + w / 2;
 
         graphics.fill(0, 0, this.width, this.height, 0xFF11162F);
-        graphics.fill(8, 8, 42, 42, 0xFFFFD84D);
-        drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
         if (page != Page.SHOP) {
             graphics.fill(0, 0, NAV_WIDTH, this.height, 0xFF292B5B);
             graphics.fill(NAV_WIDTH - 2, 0, NAV_WIDTH, this.height, 0xFFFFD84D);
             label(graphics,"BINGO CLUB",54,19,0xFFFFFFFF);
             label(graphics,"PARTY GAMES",54,33,0xFFB9C9FF);
+            // Draw the profile head after the sidebar so it is never covered by the background.
+            graphics.fill(8, 8, 42, 42, 0xFFFFD84D);
+            drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
         }
 
         if (secretModesOpen && page != Page.SHOP) {
             int navY = Math.max(42, this.height / 2 - 158);
             int activeY = switch (page) {
-                case HOME, MODES, TUTORIAL -> navY;
-                case PARTY -> navY + 46;
-                case SHOP -> navY + 88;
-                case CODE -> navY + 130;
-                case INVENTORY -> navY + 172;
-                case COMING_SOON -> navY + 214;
-                case REDEEM -> navY + 256;
+                case HOME -> navY;
+                case PARTY -> navY + 38;
+                case MODES -> navY + 76;
+                case SHOP -> navY + 114;
+                case CODE -> navY + 152;
+                case INVENTORY -> navY + 190;
+                case COMING_SOON -> navY + 228;
+                case REDEEM -> navY + 266;
+                case TUTORIAL -> navY;
             };
             graphics.fill(16, activeY, 20, activeY + 30, 0xFFFFD84D);
-            String pageLabel = page == Page.COMING_SOON ? "MINIGAMES" : page.name().replace('_', ' ');
+            String pageLabel = page == Page.COMING_SOON ? "MINIGAMES"
+                : page == Page.MODES ? "BINGO" : page.name().replace('_', ' ');
             label(graphics, "BINGO CLUB  /  " + pageLabel, x + 12, 18, 0xFFB8C8FF);
             graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
                 this.width - 125, 18, 0xFFFFE45C);
-        } else {
-            // Decorative landing page only: no action buttons or navigation rail.
-            int margin = Math.max(18, this.width / 24);
-            int heroX = secretModesOpen ? contentLeft() + 8 : margin;
-            int heroY = Math.max(62, this.height / 8);
-            int heroW = Math.max(180, this.width - heroX - margin);
-            int heroH = Math.max(170, this.height - heroY - 54);
-            panel(graphics, heroX, heroY, heroW, heroH, 0xFF252F67);
-            label(graphics, "BINGO CLUB", heroX + 28, heroY + 26, 0xFFFFE45C);
-            wrappedLabel(graphics, "Classic Bingo, colourful cards and party games — all in one place.",
-                heroX + 28, heroY + 88, Math.max(120, heroW - 56), 16, 3, 0xFFE5EAFE);
-            int tileGap = 12;
-            int tileY = heroY + Math.min(150, Math.max(116, heroH / 2));
-            int tileW = Math.max(70, (heroW - 56 - tileGap * 2) / 3);
-            String[] tileTitles = {"CLASSIC BINGO", "PARTY LOBBIES", "MINIGAME FUN"};
-            String[] tileCopy = {"90-ball and 75-ball favourites", "Invite friends to play together", "A whole party of games awaits"};
-            int[] tileColours = {0xFF4859A5, 0xFF365E83, 0xFF76518F};
-            for (int i = 0; i < tileTitles.length; i++) {
-                int tx = heroX + 20 + i * (tileW + tileGap);
-                panel(graphics, tx, tileY, tileW, Math.max(58, heroY + heroH - tileY - 18), tileColours[i]);
-                label(graphics, tileTitles[i], tx + 9, tileY + 12, 0xFFFFE45C);
-                wrappedLabel(graphics, tileCopy[i], tx + 9, tileY + 34, Math.max(48, tileW - 18), 13, 3, 0xFFFFFFFF);
-            }
-            centered(graphics, "CLICK YOUR PLAYER HEAD 10 TIMES TO OPEN GAME SELECTOR",
-                heroX + heroW / 2, this.height - 26, 0xFFB9C9FF);
         }
         if (secretModesOpen) switch (page) {
             case HOME -> {
@@ -760,7 +723,7 @@ public final class PartyGamesMenuScreen extends Screen {
         }
         if (event.button() == 0 && event.x() >= 8 && event.x() <= 42
             && event.y() >= 8 && event.y() <= 42) {
-            if (!secretModesOpen) {
+            if (page == Page.HOME && !secretModesOpen) {
                 secretHeadClicks++;
                 if (secretHeadClicks >= 10) {
                     secretHeadClicks = 0;
