@@ -64,7 +64,7 @@ public final class PartyGamesMenuScreen extends Screen {
         int navY = Math.max(42, this.height / 2 - 158);
         int navW = NAV_WIDTH - 42;
 
-        if (page != Page.SHOP) {
+        if (secretModesOpen && page != Page.SHOP) {
             addRenderableWidget(Button.builder(Component.literal("HOME"), b -> {
                 secretModesOpen = false;
                 secretHeadClicks = 0;
@@ -559,13 +559,12 @@ public final class PartyGamesMenuScreen extends Screen {
         } else {
             // Decorative landing page only: no action buttons or navigation rail.
             int margin = Math.max(18, this.width / 24);
-            int heroX = contentLeft() + 8;
+            int heroX = secretModesOpen ? contentLeft() + 8 : margin;
             int heroY = Math.max(62, this.height / 8);
             int heroW = Math.max(180, this.width - heroX - margin);
             int heroH = Math.max(170, this.height - heroY - 54);
             panel(graphics, heroX, heroY, heroW, heroH, 0xFF252F67);
             label(graphics, "BINGO CLUB", heroX + 28, heroY + 26, 0xFFFFE45C);
-            label(graphics, "YOUR NIGHT. YOUR NUMBERS.", heroX + 28, heroY + 56, 0xFFFFFFFF);
             wrappedLabel(graphics, "Classic Bingo, colourful cards and party games — all in one place.",
                 heroX + 28, heroY + 88, Math.max(120, heroW - 56), 16, 3, 0xFFE5EAFE);
             int tileGap = 12;
