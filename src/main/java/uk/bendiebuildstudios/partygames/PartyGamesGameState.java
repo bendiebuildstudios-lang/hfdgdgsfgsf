@@ -766,7 +766,7 @@ public final class PartyGamesGameState {
             return;
         }
         // Let stage announcements finish before another number call or countdown sound can mask them.
-        if (PartyGamesAudio.isAnnouncementPlaying()) return;
+        if (PartyGamesAudio.isAnnouncementPlaying() && mode != Mode.AMERICAN_75) return;
         if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) return;
         if (PartyGamesRelayClient.isConnected() && PartyGamesRelayClient.isHost() && ++relaySyncTicks >= 20) {
             relaySyncTicks = 0;
@@ -788,7 +788,7 @@ public final class PartyGamesGameState {
             countdownTicks--;
             if (countdownTicks == 0) {
                 PartyGamesAudio.playGo();
-                autoCallTicks = FIRST_CALL_INTERVAL_TICKS;
+                autoCallTicks = mode == Mode.AMERICAN_75 ? 0 : FIRST_CALL_INTERVAL_TICKS;
             }
             return;
         }
@@ -845,7 +845,7 @@ public final class PartyGamesGameState {
     public static boolean countdownActive() { return countdownTicks > 0; }
     public static String countdownLabel() { return Integer.toString((countdownTicks + 19) / 20); }
 
-    public static int nextCallInterval() { return called.isEmpty() ? FIRST_CALL_INTERVAL_TICKS : AUTO_CALL_INTERVAL_TICKS; }
+    public static int nextCallInterval() { return mode == Mode.AMERICAN_75 ? 240 : called.isEmpty() ? FIRST_CALL_INTERVAL_TICKS : AUTO_CALL_INTERVAL_TICKS; }
     public static float callTimerProgress() { return Math.max(0.0F, 1.0F - autoCallTicks / (float) nextCallInterval()); }
     public static int ticksUntilNextCall() { return Math.max(0, nextCallInterval() - autoCallTicks); }
     public static int maximumCalls() { return mode == Mode.BRITISH_90 ? 90 : mode == Mode.AMERICAN_75 ? 75 : mode == Mode.IMAGE_5X5 ? imageTheme.imageCount() : 80; }

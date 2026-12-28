@@ -58,9 +58,9 @@ public final class PartyGamesTutorialScreen extends Screen {
         int stageDuration = mode == PartyGamesGameState.Mode.BRITISH_90
             ? (step == 1 ? 55 : step == 3 ? 55 : step == 4 ? 45 : 72)
             : mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme == PartyGamesImageTheme.Theme.FORTNITE && step == 1 ? 90
-            : mode == PartyGamesGameState.Mode.ARCADE_4X4 && step <= 3 ? 145
+            : mode == PartyGamesGameState.Mode.ARCADE_4X4 && step <= 3 ? 100
             : (mode == PartyGamesGameState.Mode.AMERICAN_75 || mode == PartyGamesGameState.Mode.IMAGE_5X5)
-                && (step == 1 || step == 3) ? 200
+                && (step == 1 || step == 3) ? 125
             : mode == PartyGamesGameState.Mode.AMERICAN_75 && step == 2 ? 180
             : step == 5 ? 145 : 90;
         stepTicksRemaining = Math.max(20, theme == PartyGamesImageTheme.Theme.MARVEL && step == 4 ? 165 : stageDuration);
@@ -200,12 +200,12 @@ public final class PartyGamesTutorialScreen extends Screen {
             case BRITISH_90 -> "BRITISH BINGO";
             case AMERICAN_75 -> "AMERICAN BINGO";
             case IMAGE_5X5 -> "IMAGE BINGO";
-            case ARCADE_4X4 -> "PUPPET BINGO";
+            case ARCADE_4X4 -> "ARCADE BINGO";
         };
     }
 
     private String explanation() {
-        if (step == 0) return "Watch the example card. Each winning stage is demonstrated automatically. Optional: if the host has set a hall warp, use /warp to travel straight to the Bingo hall.";
+        if (step == 0) return "Watch the example card as each winning pattern is shown. Hosts can use /warp to reach the Bingo hall.";
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             return switch (step) {
                 case 1 -> "Mark every number in one horizontal row on any of your three tickets.";

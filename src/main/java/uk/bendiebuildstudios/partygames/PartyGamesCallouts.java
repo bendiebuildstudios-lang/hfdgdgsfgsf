@@ -142,6 +142,32 @@ public final class PartyGamesCallouts {
     }
 
     public static String announcement(PartyGamesImageTheme.Theme theme,String clip){
+        if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) return switch(clip) {
+            case "eyes-down" -> "Eyes Down, focus up, red.";
+            case "red-school" -> "Red School";
+            case "first-a-line" -> "First a line";
+            case "two-lines" -> "Two lines";
+            case "full-house" -> "Full house";
+            case "we-have-a-bingo" -> "You have a Bingo! What are you waiting for?";
+            default -> "";
+        };
+        if (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75) return switch(clip) {
+            case "good-luck" -> "Welcome to American Bingo!";
+            case "eyes-down" -> "Eyes Down";
+            case "first-a-line" -> "First a line";
+            case "then-a-pattern" -> "Then a pattern";
+            case "full-house" -> "Full house";
+            case "we-have-a-bingo" -> "You have a Bingo! What are you waiting for?";
+            default -> "";
+        };
+        if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) return switch(clip) {
+            case "good-luck", "eyes-down" -> "Heads Down, Thumbs Up";
+            case "first-a-line" -> "First a line";
+            case "then-a-pattern" -> "Then a pattern";
+            case "full-house" -> "Full house";
+            case "we-have-a-bingo" -> "You have a Bingo! What are you waiting for?";
+            default -> "";
+        };
         if(theme==PartyGamesImageTheme.Theme.MARVEL)return switch(clip){
             case "good-luck" -> "Welcome to Image Bingo! Today's theme is MARVEL. Heroes, villains and legends — eyes down and match the pictures!";
             case "next-game-soon" -> "Another Marvel challenge is coming soon!";

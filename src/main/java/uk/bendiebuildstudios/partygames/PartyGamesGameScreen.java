@@ -106,6 +106,7 @@ public final class PartyGamesGameScreen extends Screen {
             int fill = Math.round(barWidth * PartyGamesGameState.callTimerProgress());
             if (fill > 0) graphics.fill(barLeft, 20, barLeft + fill, 28, 0xFF36C96B);
             int seconds = (PartyGamesGameState.ticksUntilNextCall() + 19) / 20;
+            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75) seconds = Math.min(10, seconds);
             graphics.centeredText(this.font, Component.literal(PartyGamesGameState.countdownActive()
                 ? PartyGamesGameState.countdownLabel()
                 : (PartyGamesGameState.called.isEmpty() ? "First call in " : "Next call in ") + seconds + "s"),
@@ -259,6 +260,7 @@ public final class PartyGamesGameScreen extends Screen {
             int cellH = ARCADE_CELL_HEIGHT;
             int startX = centre - (4 * cellW) / 2;
             int startY = Math.max(105, (this.height - 120 - 4 * cellH) / 2);
+            boardBottomForCaption = startY + 4 * cellH;
             graphics.fill(startX, startY, startX + 4 * cellW, startY + 4 * cellH, CosmeticProfile.cardColour());
             int[] colors = {0xFFFF6685, 0xFFFFD84D, 0xFF49B8FF, 0xFFE7E9EE};
             int[] cardColours = {0xFF9B355B, 0xFF9A7A25, 0xFF285C9B, 0xFF626B9B};
@@ -294,12 +296,22 @@ public final class PartyGamesGameScreen extends Screen {
             int cellW = Math.max(16, Math.round(Math.max(20, Math.min(IMAGE_CELL_WIDTH, (this.width - 150) / 5)) * 0.8F));
             int cellH = Math.max(12, Math.round(Math.max(14, Math.min(IMAGE_CELL_HEIGHT, (this.height - 100) / 5)) * 0.8F));
             int startX = centre-(5*cellW)/2;
-            int startY = Math.max(88, (this.height - 105 - 5 * cellH) / 2);
+            int startY = Math.max(96, (this.height - 105 - 5 * cellH) / 2) + 8;
+            boardBottomForCaption = startY + 5 * cellH;
             graphics.fill(startX, startY, startX + 5 * cellW, startY + 5 * cellH, CosmeticProfile.cardColour());
             graphics.fill(startX - 3, startY - 3, startX + 5 * cellW, startY, 0xFFE2E8FF);
             graphics.fill(startX - 3, startY + 5 * cellH - 3, startX + 5 * cellW, startY + 5 * cellH, 0xFFE2E8FF);
             graphics.fill(startX - 3, startY, startX, startY + 5 * cellH - 3, 0xFFE2E8FF);
             graphics.fill(startX + 5 * cellW - 3, startY, startX + 5 * cellW, startY + 5 * cellH - 3, 0xFFE2E8FF);
+            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75) {
+                String[] bingoLetters={"B","I","N","G","O"};
+                for(int c=0;c<5;c++){
+                    int lx=startX+c*cellW+2,ly=startY-18;
+                    graphics.fill(lx,ly,lx+cellW-6,ly+15,0xFF26354B);
+                    graphics.fill(lx,ly,lx+cellW-6,ly+2,0xFFFFD84D);
+                    graphics.centeredText(this.font,Component.literal(bingoLetters[c]),lx+(cellW-6)/2,ly+3,0xFFFFFFFF);
+                }
+            }
             for (int r = 0; r < 5; r++) for (int c = 0; c < 5; c++) {
                 int x = startX + c * cellW;
                 int y = startY + r * cellH;
@@ -337,7 +349,8 @@ public final class PartyGamesGameScreen extends Screen {
             int cellW = STANDARD_CELL_WIDTH;
             int cellH = STANDARD_CELL_HEIGHT;
             int startX = centre - (5 * cellW) / 2;
-            int startY = Math.max(105, (this.height - 120 - 5 * cellH) / 2);
+            int startY = Math.max(105, (this.height - 120 - 5 * cellH) / 2)
+                + (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75 ? 8 : 0);
             graphics.fill(startX, startY, startX + 5 * cellW, startY + 5 * cellH, CosmeticProfile.cardColour());
             graphics.fill(startX - 3, startY - 3, startX + 5 * cellW, startY, 0xFFE2E8FF);
             graphics.fill(startX - 3, startY + 5 * cellH - 3, startX + 5 * cellW, startY + 5 * cellH, 0xFFE2E8FF);
@@ -376,7 +389,7 @@ public final class PartyGamesGameScreen extends Screen {
                 this.width / 2, this.height / 2 - 150, 0xFFFFE45C);
         } else drawAnnouncer(graphics);
         String spokenCaption=PartyGamesAudio.currentCaption();
-        if(!spokenCaption.isBlank()){
+        if(PartyGamesGameState.active && !PartyGamesGameState.won && !spokenCaption.isBlank()){
             int captionWidth=Math.min(680,this.width-180);
             java.util.List<String> lines=new java.util.ArrayList<>();
             StringBuilder line=new StringBuilder();
@@ -399,7 +412,7 @@ public final class PartyGamesGameScreen extends Screen {
                 lines.set(5,last+"...");
             }
             int lineHeight=11;
-            int captionBase=88;
+            int captionBase=boardBottomForCaption>0?Math.min(this.height-58,boardBottomForCaption+18):88;
             int captionY=captionBase-(lines.size()-1)*lineHeight;
             graphics.fill(centre-captionWidth/2-8,captionY-5,centre+captionWidth/2+8,
                 captionY+lines.size()*lineHeight+3,0xCC101827);
