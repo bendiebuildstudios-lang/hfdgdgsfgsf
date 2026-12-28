@@ -95,7 +95,7 @@ public final class PartyGamesMenuScreen extends Screen {
                     addSecondaryButton("AMERICAN BINGO  •  75 BALL", b -> start(PartyGamesGameState.Mode.AMERICAN_75),
                         x + half + gap, gameY, half, 36);
                     addSecondaryButton("IMAGE BINGO  •  5 × 5", b ->
-                        Minecraft.getInstance().gui.setScreen(new PartyGamesThemeScreen()),
+                        PartyGamesImageVoteScreen.openHostVote(),
                         x + 12, gameY + 48, half, 36);
                     addSecondaryButton("ARCADE BINGO  •  4 × 4", b -> start(PartyGamesGameState.Mode.ARCADE_4X4),
                         x + half + gap, gameY + 48, half, 36);
@@ -108,7 +108,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 addSecondaryButton("AMERICAN BINGO  •  75 BALL", b -> start(PartyGamesGameState.Mode.AMERICAN_75),
                     x + half + gap, cardY, half, 34);
                 addSecondaryButton("IMAGE BINGO  •  5 × 5", b ->
-                    Minecraft.getInstance().gui.setScreen(new PartyGamesThemeScreen()),
+                    PartyGamesImageVoteScreen.openHostVote(),
                     x + 12, cardY + 52, half, 34);
                 addSecondaryButton("ARCADE BINGO  •  4 × 4", b -> start(PartyGamesGameState.Mode.ARCADE_4X4),
                     x + half + gap, cardY + 52, half, 34);
