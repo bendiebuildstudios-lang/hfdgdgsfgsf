@@ -86,6 +86,7 @@ public final class CosmeticProfile {
     public static synchronized boolean isOwned(String id) {
         load();
         if (developerUnlocks) return true;
+        if (id.equals("deadpool_pet")) return wins() >= 60 || Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
         if (id.equals("sound_default") || id.equals("checker_piece_classic") || id.equals("checker_board_classic") || id.equals("particle_hearts")) return true;
         if (id.startsWith("sound_"))
             return wins() >= soundPackWinsRequired(id) || Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
