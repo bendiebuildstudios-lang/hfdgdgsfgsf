@@ -134,6 +134,28 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
+            dispatcher.register(ClientCommands.literal("bingofind")
+                .then(ClientCommands.argument("player", StringArgumentType.word())
+                    .executes(context -> {
+                        String target = StringArgumentType.getString(context, "player");
+                        Minecraft client = Minecraft.getInstance();
+                        var found = client.level == null ? null : client.level.players().stream()
+                            .filter(player -> player.getName().getString().equalsIgnoreCase(target))
+                            .findFirst().orElse(null);
+                        if (found == null) {
+                            PartyGamesWorldRenderer.setBingoFindTarget("");
+                            context.getSource().sendFeedback(Component.literal("§cPlayer not found in this world: " + target));
+                            return 0;
+                        }
+                        PartyGamesWorldRenderer.setBingoFindTarget(found.getName().getString());
+                        context.getSource().sendFeedback(Component.literal("§cAmong Us line tracking " + found.getName().getString() + ". Use /bingofind to clear."));
+                        return 1;
+                    }))
+                .executes(context -> {
+                    PartyGamesWorldRenderer.setBingoFindTarget("");
+                    context.getSource().sendFeedback(Component.literal("§aPlayer tracking line cleared."));
+                    return 1;
+                }));
             dispatcher.register(ClientCommands.literal("brcheck")
                 .executes(context -> HungerGamesMapManager.check(context.getSource())));
             dispatcher.register(ClientCommands.literal("bingopopout").executes(context -> { PartyBingoPopout.toggle(); context.getSource().sendFeedback(Component.literal(PartyBingoPopout.enabled() ? "§aBingo popout enabled. Open chat to mark your compact card." : "§eBingo popout disabled.")); return 1; }));
