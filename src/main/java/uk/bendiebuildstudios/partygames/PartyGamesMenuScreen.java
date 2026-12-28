@@ -113,7 +113,7 @@ public final class PartyGamesMenuScreen extends Screen {
                     addSecondaryButton(gameLabels[i], b -> startMinigame(game),
                         buttonX, miniY + row * 38, buttonW, 30);
                 }
-                addSecondaryButton("CHESS  •  SINGLEPLAYER / MULTIPLAYER", b -> PartyChessScreen.open(),
+                addSecondaryButton("CHECKERS  •  SINGLEPLAYER / MULTIPLAYER", b -> PartyCheckersScreen.open(),
                     x + 12, miniY + 3 * 38, w - 24, 30);
             }
             case TUTORIAL -> {
@@ -571,7 +571,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 label(graphics, "IMAGE BINGO  •  FORTNITE / MARVEL / DISNEY / FOOD", x + 24, rowY + 82, 0xFFFFE45C);
                 label(graphics, "ARCADE BINGO  •  FAST 4 × 4 CARDS", x + 24, rowY + 100, 0xFFFFE45C);
                 label(graphics, "PARTY MINIGAMES", x + 24, rowY + 132, 0xFFFFE45C);
-                label(graphics, "HUNGER GAMES / BR  •  AMONG US  •  HIDE AND SEEK  •  HOT POTATO  •  ROCK PAPER SCISSORS  •  CHESS",
+                label(graphics, "HUNGER GAMES / BR  •  AMONG US  •  HIDE AND SEEK  •  HOT POTATO  •  ROCK PAPER SCISSORS  •  CHECKERS",
                     x + 24, rowY + 151, 0xFFFFFFFF);
             }
             case SHOP -> {
