@@ -110,8 +110,13 @@ public final class PartyGamesImageVoteScreen extends Screen {
             PartyGamesImageTheme.Theme theme = options.get(i);
             int imageX = cardX + i * (cardWidth + cardGap);
             graphics.fill(imageX - 2, imageY - 2, imageX + cardWidth + 2, imageY + cardHeight + 2, 0xFFFFD84D);
-            graphics.blit(theme.textureFor(1), imageX, imageY, imageX + cardWidth, imageY + cardHeight,
-                0.0F, 1.0F, 0.0F, 1.0F);
+            int thumbGap = 3;
+            int thumbWidth = (cardWidth - thumbGap * 2) / 3;
+            for (int picture = 1; picture <= 3; picture++) {
+                int thumbX = imageX + (picture - 1) * (thumbWidth + thumbGap);
+                graphics.blit(theme.textureFor(picture), thumbX, imageY, thumbX + thumbWidth, imageY + cardHeight,
+                    0.0F, 1.0F, 0.0F, 1.0F);
+            }
         }
         graphics.centeredText(font, Component.literal(hostScreen
             ? "Voting closes in " + ((ticksLeft + 19) / 20) + " seconds • Votes: " + votes.size()
