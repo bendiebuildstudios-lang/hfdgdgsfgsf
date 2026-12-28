@@ -63,7 +63,7 @@ public final class PartyBingoPopout {
     private static int[] position(int width,int height,int widget,int widgetWidth,int widgetHeight){
         float s=widgetScale(widget);
         int x=widget==0?petX:widget==1?playersX:cardX,y=widget==0?petY:widget==1?playersY:cardY;
-        if(x<0)x=widget==0?8:width-Math.round(widgetWidth*s)-8;
+        if(x<0)x=widget==0?8:width-Math.round(widgetWidth*s)-(widget==1?28:8);
         if(y<0)y=widget==2?height-Math.round(widgetHeight*s)-28:8;
         x=Math.max(4,Math.min(x,Math.max(4,width-Math.round(widgetWidth*s)-4)));
         y=Math.max(4,Math.min(y,Math.max(4,height-Math.round(widgetHeight*s)-4)));

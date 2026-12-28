@@ -143,7 +143,7 @@ public final class PartyGamesCallouts {
 
     public static String announcement(PartyGamesImageTheme.Theme theme,String clip){
         if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) return switch(clip) {
-            case "eyes-down" -> "Eyes Down, focus up, red.";
+            case "eyes-down" -> "Eyes Down";
             case "red-school" -> "Red School";
             case "first-a-line" -> "First a line";
             case "two-lines" -> "Two lines";
@@ -193,11 +193,11 @@ public final class PartyGamesCallouts {
             case "eyes-down" -> "Eyes down! The Fortnite game is starting!";
             case "here-we-go" -> "Here we go! Drop in!";
             case "anyone-else-have-a-bingo" -> "Anyone else got a Bingo?";
-            case "what-are-you-waiting-for" -> "What are you waiting for? Claim it!";
+            case "what-are-you-waiting-for" -> "You have a Bingo! What are you waiting for?";
             default -> "";
         };
         if(theme==PartyGamesImageTheme.Theme.DISNEY)return switch(clip){
-            case "good-luck" -> "Time for Image Bingo! Theme: Magic, adventure, talking animals, a magical lamp and a bouncing ball. Everything you see today is totally original. Any resemblance to magical kingdoms, animated toys, or singing princesses is purely... enchanted coincidence. Now then... I can't say anybody's actual names, so I'll describe them instead. Match the pictures. If you know, you know.";
+            case "good-luck" -> "Welcome to Disney Image Bingo! Match the characters and enjoy the magic.";
             case "next-game-soon" -> "Our next magical adventure will begin shortly. Hold onto your fairy dust!";
             case "first-a-line" -> "First line! Every great story has to start somewhere.";
             case "then-a-pattern" -> "Pattern time! It's like finding the hidden Mickey...";
@@ -207,7 +207,7 @@ public final class PartyGamesCallouts {
             case "eyes-down" -> "Eyes down! Keep your eyes on the enchanted cards.";
             case "here-we-go" -> "Here we go! Let the magic begin!";
             case "anyone-else-have-a-bingo" -> "Any other heroes, princesses, or talking animals with a Bingo?";
-            case "what-are-you-waiting-for" -> "What are you waiting for? Your fairy godmother isn't going to press the button for you!";
+            case "what-are-you-waiting-for" -> "You have a Bingo! What are you waiting for?";
             default -> "";
         };
         if(theme==PartyGamesImageTheme.Theme.FOOD)return switch(clip){

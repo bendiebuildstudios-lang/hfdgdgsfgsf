@@ -221,7 +221,7 @@ public final class PartyGamesGameScreen extends Screen {
             int cellW = BRITISH_CELL_WIDTH;
             int cellH = BRITISH_CELL_HEIGHT;
             int ticketHeight = 3 * cellH + 15;
-            int startY = Math.max(99, (this.height - 156 - 3 * ticketHeight) / 2);
+            int startY = Math.max(110, (this.height - 156 - 3 * ticketHeight) / 2);
             int startX = centre - (9 * cellW) / 2;
             for (int ticket = 0; ticket < 3; ticket++) {
                 int headerY = startY + ticket * (ticketHeight + BRITISH_TICKET_GAP);
@@ -387,7 +387,7 @@ public final class PartyGamesGameScreen extends Screen {
             String winnerId = claimWinner.playerId().isBlank() ? "LOCAL" : claimWinner.playerId();
             graphics.centeredText(this.font, Component.literal("WINNER ID • " + winnerId),
                 this.width / 2, this.height / 2 - 150, 0xFFFFE45C);
-        } else drawAnnouncer(graphics);
+        } else if (PartyGamesGameState.active && !PartyGamesGameState.won) drawAnnouncer(graphics);
         String spokenCaption=PartyGamesAudio.currentCaption();
         if(PartyGamesGameState.active && !PartyGamesGameState.won && !spokenCaption.isBlank()){
             int captionWidth=Math.min(680,this.width-180);
