@@ -31,21 +31,41 @@ public final class PartyCharactersTracker {
         restoreAll(Minecraft.getInstance());
     }
 
-    /** Called only for incoming server chat while a /characters response is expected. */
+    /**
+     * The server formats each result with a CHARACTER label and then the player's
+     * name, sometimes followed by a server label. Only inspect the text after
+     * CHARACTER so that the label/server metadata is never treated as a player.
+     */
     public static void acceptServerMessage(String message) {
         if (lookupTicksRemaining <= 0 || message == null || message.isBlank()) return;
+
+        int marker = message.toUpperCase(java.util.Locale.ROOT).indexOf("CHARACTER");
+        if (marker < 0) return;
+
+        String resultText = message.substring(marker + "CHARACTER".length())
+            .replaceFirst("^\\s*[:|\\-]?\\s*", "")
+            .replaceAll("(?i)\\bserver\\b", " ");
+
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
 
         for (Player player : client.level.players()) {
-            String name = player.getGameProfile().name();
-            if (name == null || name.isBlank()) continue;
-            String regex = "(?<![A-Za-z0-9_])" + Pattern.quote(name) + "(?![A-Za-z0-9_])";
-            if (Pattern.compile(regex, Pattern.CASE_INSENSITIVE).matcher(message).find()) {
-                characterNames.add(name);
+            // Use the same visible player name used by /findplayer, with the
+            // profile name as a fallback for servers that expose a different display name.
+            String visibleName = player.getName().getString();
+            String profileName = player.getGameProfile().name();
+            if (matchesName(resultText, visibleName) || matchesName(resultText, profileName)) {
+                characterNames.add(visibleName);
+                characterNames.add(profileName);
                 apply(player);
             }
         }
+    }
+
+    private static boolean matchesName(String text, String name) {
+        if (text == null || name == null || name.isBlank()) return false;
+        String regex = "(?<![A-Za-z0-9_])" + Pattern.quote(name) + "(?![A-Za-z0-9_])";
+        return Pattern.compile(regex, Pattern.CASE_INSENSITIVE).matcher(text).find();
     }
 
     public static void tick(Minecraft client) {
@@ -55,7 +75,8 @@ public final class PartyCharactersTracker {
             return;
         }
         for (Player player : client.level.players()) {
-            if (containsName(player.getGameProfile().name())) apply(player);
+            if (containsName(player.getName().getString())
+                    || containsName(player.getGameProfile().name())) apply(player);
             else restore(player);
         }
     }
@@ -69,7 +90,7 @@ public final class PartyCharactersTracker {
         originals.computeIfAbsent(player.getUUID(), ignored ->
             new OriginalDisplay(player.getCustomName(), player.isCustomNameVisible(), player.hasGlowingTag()));
         player.setGlowingTag(true);
-        player.setCustomName(Component.literal(player.getGameProfile().name()).withStyle(ChatFormatting.GREEN));
+        player.setCustomName(Component.literal(player.getName().getString()).withStyle(ChatFormatting.GREEN));
         player.setCustomNameVisible(true);
     }
 
