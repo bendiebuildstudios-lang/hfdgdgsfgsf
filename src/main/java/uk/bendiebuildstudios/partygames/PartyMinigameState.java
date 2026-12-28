@@ -19,6 +19,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 
 /**
  * Host-authoritative rules for the non-Bingo party games.
@@ -584,18 +585,36 @@ public final class PartyMinigameState {
                 status = "Choice locked. Waiting for the other player...";
                 return;
             }
-            if (a.choice.equals(b.choice)) note("Round " + rpsRound + " is a draw — both chose " + a.choice + ".");
-            else {
-                boolean aWins = (a.choice.equals("ROCK") && b.choice.equals("SCISSORS"))
-                    || (a.choice.equals("PAPER") && b.choice.equals("ROCK"))
-                    || (a.choice.equals("SCISSORS") && b.choice.equals("PAPER"));
-                PlayerState roundWinner = aWins ? a : b;
-                roundWinner.score++;
-                note(roundWinner.name + " wins round " + rpsRound + " (" + a.choice + " vs " + b.choice + ").");
+            if (a.choice.equals(b.choice)) {
+                note("DRAW — both chose " + a.choice + ". Choose again!");
+                a.choice = ""; b.choice = ""; rpsRound++; status = "DRAW — choose again!";
+                return;
             }
-            if (a.score >= 2 || b.score >= 2) end((a.score >= 2 ? a.name : b.name) + " WINS ROCK PAPER SCISSORS!");
-            else { a.choice = ""; b.choice = ""; rpsRound++; status = "Round " + rpsRound + " — choose again!"; }
+            boolean aWins = (a.choice.equals("ROCK") && b.choice.equals("SCISSORS"))
+                || (a.choice.equals("PAPER") && b.choice.equals("ROCK"))
+                || (a.choice.equals("SCISSORS") && b.choice.equals("PAPER"));
+            PlayerState roundWinner = aWins ? a : b;
+            note(roundWinner.name + " wins (" + a.choice + " vs " + b.choice + ").");
+            playRpsResult(roundWinner.id.equals(localPlayerId));
+            end(roundWinner.name + " WINS ROCK PAPER SCISSORS!");
         }
+    }
+
+    private static void playRpsResult(boolean won) {
+        Minecraft client=Minecraft.getInstance();
+        if(client.player==null)return;
+        if(won){
+            client.player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(),1.0F,1.5F);
+            client.player.playSound(SoundEvents.FIREWORK_ROCKET_BLAST.value(),0.8F,1.0F);
+            if(client.level!=null)for(int i=0;i<18;i++){
+                double angle=(Math.PI*2*i)/18.0;
+                client.level.addParticle(ParticleTypes.FIREWORK,
+                    client.player.getX()+Math.cos(angle)*1.2,
+                    client.player.getY()+1.0+(i%3)*0.35,
+                    client.player.getZ()+Math.sin(angle)*1.2,
+                    Math.cos(angle)*0.08,0.08,Math.sin(angle)*0.08);
+            }
+        }else client.player.playSound(SoundEvents.NOTE_BLOCK_BASS.value(),0.9F,0.8F);
     }
 
     private static void hungerAction(PlayerState p, String action, JsonObject data) {
