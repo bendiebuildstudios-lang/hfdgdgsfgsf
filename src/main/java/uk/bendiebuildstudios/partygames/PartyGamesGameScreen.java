@@ -709,15 +709,15 @@ public final class PartyGamesGameScreen extends Screen {
             drawCompanion(graphics, 0, 0);
             graphics.pose().popMatrix();
         }
-        // A few of the friendlier pets give off little floating hearts when petted.
-        if (PartyGamesGameState.petActionTicks > 0 && !PartyGamesGameState.petSittingReaction
-            && Set.of("wolf", "toy_duck", "mini_bee", "slime").contains(pet)) {
-            long now = System.currentTimeMillis();
-            for (int i = 0; i < 3; i++) {
-                float bob = (float)Math.sin(now / 115.0D + i * 2.1D) * 3.0F;
-                int heartX = left + 16 + i * 31;
-                int heartY = top + 23 - (int)((36 - PartyGamesGameState.petActionTicks) * 0.55F) - (int)bob - (i % 2) * 7;
-                drawPetHeart(graphics, heartX, heartY);
+        // Number marks, not pet clicks, trigger the companion's emotional effects.
+        if (PartyGamesGameState.petMoodTicks > 0) {
+            int rise = (24 - PartyGamesGameState.petMoodTicks) / 3;
+            if (PartyGamesGameState.petHappyReaction) {
+                for (int i = 0; i < 3; i++)
+                    drawPetHeart(graphics, left + 17 + i * 29, top + 22 - rise - (i % 2) * 7);
+            } else {
+                graphics.centeredText(font, Component.literal("!!"), left + 54, top + 19 - rise, 0xFFFF4545);
+                graphics.centeredText(font, Component.literal("GRR!"), left + 54, top + 31 - rise, 0xFFFF7777);
             }
         }
         String accessory = CosmeticProfile.equippedAccessory();
