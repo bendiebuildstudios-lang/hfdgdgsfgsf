@@ -133,6 +133,9 @@ public final class PartyGamesClient implements ClientModInitializer {
                 if (client.player != null) client.player.connection.sendCommand("tpaccept");
             }
         });
+        // /characters output is often delivered as a system message, not game chat.
+        ClientReceiveMessageEvents.SYSTEM.register((message, overlay) ->
+            PartyCharactersTracker.acceptServerMessage(message.getString()));
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
             dispatcher.register(ClientCommands.literal("character").executes(context -> {
