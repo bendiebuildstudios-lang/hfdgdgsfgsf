@@ -18,7 +18,10 @@ import net.minecraft.world.phys.Vec3;
 /** Draws continuous map geometry and solid Among Us wool avatars in the world render pass. */
 public final class PartyGamesWorldRenderer {
     private static final String[] WOOL = {"red","blue","green","yellow","purple","cyan","orange","pink","lime","magenta","light_blue","light_gray","gray","brown","black","white"};
-    private static final int FULL_BRIGHT = 15728880;\n    private static volatile String bingoFindTarget = "";\n    public static void setBingoFindTarget(String name) { bingoFindTarget = name == null ? "" : name.trim(); }\n    private static boolean hasBingoFindTarget() { return !bingoFindTarget.isEmpty(); }
+    private static final int FULL_BRIGHT = 15728880;
+    private static volatile String bingoFindTarget = "";
+    public static void setBingoFindTarget(String name) { bingoFindTarget = name == null ? "" : name.trim(); }
+    private static boolean hasBingoFindTarget() { return !bingoFindTarget.isEmpty(); }
 
     private PartyGamesWorldRenderer() {}
 
@@ -58,7 +61,8 @@ public final class PartyGamesWorldRenderer {
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoCaller) drawBingoCaller(context, poseStack);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
-        if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);\n        if (hasBingoFindTarget()) drawBingoFindLine(context, poseStack, client);
+        if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
+        if (hasBingoFindTarget()) drawBingoFindLine(context, poseStack, client);
         poseStack.popPose();
     }
 
