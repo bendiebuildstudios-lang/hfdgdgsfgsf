@@ -347,8 +347,12 @@ public final class PartyGamesGameScreen extends Screen {
         }
         }
         if (PartyGamesGameState.active && !PartyGamesGameState.won && PartyBingoPopout.mainPetsVisible() && !CosmeticProfile.equipped().isEmpty()) drawPetPreview(graphics, this.font, 8, this.height - 146, mouseX, mouseY);
-        if (claimWinner != null) drawClaimWinnerCard(graphics, claimWinner, blinkWinnerForClaim());
-        else drawAnnouncer(graphics);
+        if (claimWinner != null) {
+            drawClaimWinnerCard(graphics, claimWinner, blinkWinnerForClaim());
+            String winnerId = claimWinner.playerId().isBlank() ? "LOCAL" : claimWinner.playerId();
+            graphics.centeredText(this.font, Component.literal("WINNER ID • " + winnerId),
+                this.width / 2, this.height / 2 - 150, 0xFFFFE45C);
+        } else drawAnnouncer(graphics);
         String spokenCaption=PartyGamesAudio.currentCaption();
         if(!spokenCaption.isBlank()){
             int captionWidth=Math.min(680,this.width-180);
@@ -463,7 +467,7 @@ public final class PartyGamesGameScreen extends Screen {
         String name = displayPlayerName(winner.playerId());
         g.fill(left - 8, top - 8, left + 232, top + 232, 0xEE101820);
         g.fill(left - 8, top - 8, left + 232, top - 4, 0xFFFFD447);
-        g.centeredText(this.font, Component.literal("BINGO • " + name), left + 112, top + 2, 0xFFFFE45C);
+        g.centeredText(this.font, Component.literal("WINNER ID • " + winner.playerId()), left + 112, top + 2, 0xFFFFE45C);
         int bottom;
         if (PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90) {
             int cellW = 22, cellH = 15;
