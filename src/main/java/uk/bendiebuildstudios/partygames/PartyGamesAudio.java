@@ -231,8 +231,14 @@ public final class PartyGamesAudio {
                 yield track > 0 ? "bingo/image/bbq/" + track : null;
             }
             case FORTNITE -> {
-                if (theme.imageId(number).equals("burger")) yield "bingo/image/fortnite/durr-burger";
-                yield number <= 38 && number != 5 ? "bingo/image/fortnite/" + number : null;
+                String imageId = theme.imageId(number);
+                if (imageId.equals("burger")) yield "bingo/image/fortnite/durr-burger";
+                // Storm King fills picture slot 5; existing Fortnite call recordings
+                // remain aligned with their original picture IDs after that insertion.
+                if (imageId.equals("stormki")) yield null;
+                int recordingNumber = number > 5 ? number - 1 : number;
+                yield recordingNumber >= 1 && recordingNumber <= 38
+                    ? "bingo/image/fortnite/" + recordingNumber : null;
             }
             case DISNEY -> {
                 String id = theme.imageId(number);

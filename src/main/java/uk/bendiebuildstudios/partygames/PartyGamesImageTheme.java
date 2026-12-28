@@ -52,6 +52,7 @@ public final class PartyGamesImageTheme {
             "agent_jones",
             "battlebus",
             "battle_star_chapter_2_icon_fortnite",
+            "stormki",
             "bigpot",
             "boogie_bomb_item_fortnite",
             "bush_item_fortnite",
@@ -195,6 +196,7 @@ public final class PartyGamesImageTheme {
                 case "space" -> "Buzz Lightyear";
                 case "male" -> "Maleficent";
                 case "burger" -> "Durr Burger";
+                case "stormki" -> "Storm King";
                 case "mythic_goldfish_item_fortnite" -> "MYTHIC GOLDFISH!";
                 case "tomato_head" -> "B-O-O-O-O-O!";
                 case "am" -> "Ant-Man";
