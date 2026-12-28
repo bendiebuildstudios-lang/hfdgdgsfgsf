@@ -9,7 +9,7 @@ import net.minecraft.sounds.SoundEvent;
 public final class PartyGamesAudio {
     // Start at the midpoint so players can raise or lower announcement volume.
     private static float volume = 1.0F;
-    private static float sliderPosition = 1.0F;
+    private static float sliderPosition = 0.5F;
     private static SimpleSoundInstance currentNumberCall;
     private static SimpleSoundInstance currentAnnouncement;
     private static String currentCaption = "";
@@ -24,8 +24,9 @@ public final class PartyGamesAudio {
     public static float sliderPosition() { return sliderPosition; }
 
     public static void setVolume(float value) {
-        volume = Math.max(0.0F, Math.min(1.0F, value));
-        sliderPosition = volume;
+        sliderPosition = Math.max(0.0F, Math.min(1.0F, value));
+        // 50% is the original full-volume level; the upper half adds headroom.
+        volume = sliderPosition * 2.0F;
     }
 
     public static void tick() {
@@ -209,13 +210,34 @@ public final class PartyGamesAudio {
     private static String imageNumberSoundPath(PartyGamesImageTheme.Theme theme, int number) {
         if (theme == null || number < 1 || number > theme.imageCount()) return null;
         return switch (theme) {
-            case FOOD -> number <= 40 ? "bingo/image/bbq/" + number : null;
-            case FORTNITE -> number <= 38 && number != 5 ? "bingo/image/fortnite/" + number : null;
-            case DISNEY -> {
+            case FOOD -> {
                 int track = switch (theme.imageId(number)) {
-                    case "space", "spaceman" -> 1;
+                    case "pizzaa" -> 1; case "taco" -> 2; case "ramen" -> 3; case "avocado" -> 4;
+                    case "burger" -> 5; case "meatball" -> 6; case "donut" -> 7; case "bacon" -> 8;
+                    case "fries" -> 9; case "sushi" -> 10; case "pancakes" -> 11; case "banana" -> 12;
+                    case "oramge" -> 13; case "cheese" -> 14; case "nacho" -> 15; case "pasta" -> 16;
+                    case "corn" -> 17; case "cookie" -> 18; case "popcorn" -> 19; case "toast" -> 20;
+                    case "hotdog" -> 21; case "apple" -> 22; case "icecream" -> 23; case "cupcake" -> 24;
+                    case "melon" -> 25; case "strawberry" -> 26; case "grape" -> 27; case "carrot" -> 28;
+                    case "broccoli" -> 29; case "egg" -> 30; case "fried_chicken" -> 31; case "burrito" -> 32;
+                    case "dumpling" -> 33; case "pretzel" -> 34; case "crossiant" -> 35; case "muffin" -> 36;
+                    case "chocolate" -> 37; case "sandwich" -> 38; case "waffle" -> 39; case "cake" -> 40;
+                    default -> -1;
+                };
+                yield track > 0 ? "bingo/image/bbq/" + track : null;
+            }
+            case FORTNITE -> {
+                if (theme.imageId(number).equals("burger")) yield "bingo/image/fortnite/durr-burger";
+                yield number <= 38 && number != 5 ? "bingo/image/fortnite/" + number : null;
+            }
+            case DISNEY -> {
+                String id = theme.imageId(number);
+                if (id.equals("tigger")) yield "bingo/image/disney/tigger";
+                if (id.equals("slinky")) yield "bingo/image/disney/slinky";
+                int track = switch (id) {
+                    case "space", "longhair_princess" -> 1;
                     case "racehorse" -> 2;
-                    case "balloongrandpa" -> 3;
+                    case "baloo" -> 3;
                     case "strongman" -> 4;
                     case "jackjack" -> 5;
                     case "runningboi" -> 6;
@@ -227,13 +249,11 @@ public final class PartyGamesAudio {
                     case "migueel" -> 12;
                     case "chefrat" -> 14;
                     case "simba" -> 15;
-                    case "baloo" -> 16;
                     case "winnie" -> 17;
-                    case "tigger", "longhair_princess" -> 18;
                     case "lilo" -> 19;
-                    case "stitch", "slinky" -> 20;
+                    case "stitch" -> 20;
                     case "tinkerbelle" -> 21;
-                    case "woody" -> 22;
+                    case "woody" -> 37;
                     case "male" -> 23;
                     case "beast" -> 24;
                     case "genie", "wishmaster" -> 25;
@@ -245,21 +265,19 @@ public final class PartyGamesAudio {
                     case "moana" -> 34;
                     case "demigod" -> 35;
                     case "snow_white" -> 36;
-                    case "tapdancingrabbit" -> 37;
                     case "aurora" -> 38;
                     case "storybook_girl" -> 39;
                     case "judy" -> 40;
+                    case "mickey_mosue" -> 41;
+                    case "scrooge" -> 42;
                     default -> -1;
                 };
-                // These three numbered Disney recordings are not present in the
-                // packaged audio set yet, so never show them as playable.
-                yield track > 0 && track != 12 && track != 36 && track != 38
-                    ? "bingo/image/disney/" + track : null;
+                yield track > 0 ? "bingo/image/disney/" + track : null;
             }
             case MARVEL -> {
                 int track = switch (theme.imageId(number)) {
-                    case "am" -> 8; case "bp" -> 16; case "bw" -> 6; case "ca" -> 2;
-                    case "cm" -> 9; case "dd" -> 34; case "do" -> 22; case "dp", "dpg" -> 40;
+                    case "sm" -> 4; case "am" -> 8; case "bp" -> 16; case "bw" -> 6; case "ca" -> 2;
+                    case "cm" -> 9; case "dd" -> 34; case "do" -> 22; case "dp" -> 40; case "dpg" -> -2;
                     case "ds" -> 10; case "e" -> 26; case "gal" -> 30; case "gam" -> 29;
                     case "gamo" -> 14; case "gg" -> 21; case "gr" -> 28; case "gro" -> 12;
                     case "haw" -> 7; case "joh" -> 38; case "lok" -> 24; case "mag" -> 20;
@@ -270,9 +288,15 @@ public final class PartyGamesAudio {
                     case "to" -> java.util.concurrent.ThreadLocalRandom.current().nextBoolean() ? 3 : 31;
                     default -> -1;
                 };
-                yield track < 0 ? null : "bingo/image/marvel/" + track;
+                yield track == -2 ? "bingo/image/marvel/40-green" : track < 0 ? null : "bingo/image/marvel/" + track;
             }
         };
+    }
+
+    private static String imageCaption(PartyGamesImageTheme.Theme theme, int number, String path) {
+        if (theme == PartyGamesImageTheme.Theme.MARVEL && theme.imageId(number).equals("to"))
+            return path.endsWith("/31") ? "A pile of ash." : "Sorry Tony, too soon.";
+        return PartyGamesCallouts.imageNumber(theme, number);
     }
 
     public static boolean hasImagePreviewSound(PartyGamesImageTheme.Theme theme, int number) {
@@ -285,7 +309,7 @@ public final class PartyGamesAudio {
         stopNumberCall();
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, path);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        currentCaption = theme.imageName(number);
+        currentCaption = imageCaption(theme, number, path);
         currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.0F);
         Minecraft.getInstance().getSoundManager().play(currentNumberCall);
     }
@@ -317,7 +341,7 @@ public final class PartyGamesAudio {
             return;
         }
         currentCaption = mode == PartyGamesGameState.Mode.IMAGE_5X5
-            ? PartyGamesCallouts.imageNumber(PartyGamesGameState.imageTheme, number)
+            ? imageCaption(PartyGamesGameState.imageTheme, number, path)
             : "Number " + number;
         float numberPitch = mode == PartyGamesGameState.Mode.BRITISH_90 ? 1.08F : 1.0F;
         currentNumberCall = SimpleSoundInstance.forUI(sound, volume, numberPitch);

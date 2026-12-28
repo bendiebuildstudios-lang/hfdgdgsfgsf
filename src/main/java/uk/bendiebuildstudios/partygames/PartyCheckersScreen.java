@@ -68,7 +68,7 @@ public final class PartyCheckersScreen extends Screen {
                 int sq=row*8+col,x=left+col*cell,y=top+row*cell;
                 int color=((row+col)&1)==0?0xFFE9D2AE:0xFF79543D;
                 if(selected==sq)color=0xFFE6C84F;
-                else if(selected>=0&&PartyCheckersState.canMove(selected,sq))color=0xFF6EAA75;
+                
                 g.fill(x,y,x+cell,y+cell,color);
                 String piece=PartyCheckersState.pieceAt(sq);
                 if(!piece.equals("."))g.centeredText(font,Component.literal(piece.equals("r")?"●":piece.equals("R")?"♛":piece.equals("b")?"●":"♕"),x+cell/2,y+cell/2-8,piece.equals("r")||piece.equals("R")?0xFFCC3333:0xFF171717);

@@ -146,7 +146,6 @@ public final class PartyGamesImageTheme {
             "peter_pan",
             "pumba",
             "racehorse",
-            "spaceman",
             "simba",
             "slinky",
             "snow_white",
@@ -193,6 +192,9 @@ public final class PartyGamesImageTheme {
             if(number<1||number>images.size())return "Unknown picture";
             String id=images.get(number-1);
             return switch(id){
+                case "space" -> "Buzz Lightyear"; case "male" -> "Maleficent"; case "burger" -> "Durr Burger";
+                case "mythic_goldfish_item_fortnite" -> "MYTHIC GOLDFISH!";
+                case "tomato_head" -> "B-O-O-O-O-O!";
                 case "dp" -> "Deadpool"; case "dpg" -> "Deadpool (Green)"; case "ds" -> "Doctor Strange";
                 case "gamo" -> "Gamora"; case "moo" -> "Moon Knight"; case "tho" -> "Thor"; case "wand" -> "Wanda";
                 case "wolv" -> "Wolverine"; case "x" -> "Weapon XI"; case "to" -> "Tony Stark / Iron Man"; case "sm" -> "Spider-Man"; case "tinkerbelle" -> "Tinker Bell";
