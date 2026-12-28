@@ -385,6 +385,18 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("stopwalk").executes(context -> PartyBingoNpc.stopWalk(context.getSource())))
                 .then(ClientCommands.literal("playwalk").executes(context -> PartyBingoNpc.playWalk(context.getSource())))
                 .then(ClientCommands.literal("preview").executes(context -> PartyBingoNpc.preview(context.getSource()))));
+
+            dispatcher.register(ClientCommands.literal("party")
+                .then(ClientCommands.literal("cosmetics").executes(context -> {
+                    var source = context.getSource();
+                    source.sendFeedback(Component.literal("§6§lPARTY COSMETICS — HELD ITEM SETUP"));
+                    source.sendFeedback(Component.literal("§e/bmap addhat §7— Hold the item you want as your pet hat, then run this."));
+                    source.sendFeedback(Component.literal("§e/bmap removehat §7— Remove the saved pet hat."));
+                    source.sendFeedback(Component.literal("§7These are the held-item cosmetic commands currently implemented."));
+                    source.sendFeedback(Component.literal("§cNo held-item Hunger Games weapon registration command is currently implemented."));
+                    source.sendFeedback(Component.literal("§7Arena setup uses /hgmap chest to register chest locations, not held weapons."));
+                    return 1;
+                })));
             dispatcher.register(ClientCommands.literal("potato")
                 .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
                     .executes(context -> PartyMinigameState.addPotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
