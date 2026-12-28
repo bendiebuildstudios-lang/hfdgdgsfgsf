@@ -15,13 +15,13 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
-/** Draws continuous map geometry and solid Among Us wool avatars in the world render pass. */
+/** Draws map geometry, minigame visuals, and local player-finding markers in the world render pass. */
 public final class PartyGamesWorldRenderer {
     private static final String[] WOOL = {"red","blue","green","yellow","purple","cyan","orange","pink","lime","magenta","light_blue","light_gray","gray","brown","black","white"};
     private static final int FULL_BRIGHT = 15728880;
-    private static volatile String bingoFindTarget = "";
-    public static void setBingoFindTarget(String name) { bingoFindTarget = name == null ? "" : name.trim(); }
-    private static boolean hasBingoFindTarget() { return !bingoFindTarget.isEmpty(); }
+    private static volatile String findPlayerTarget = "";
+    public static void setFindPlayerTarget(String name) { findPlayerTarget = name == null ? "" : name.trim(); }
+    private static boolean hasFindPlayerTarget() { return !findPlayerTarget.isEmpty(); }
 
     private PartyGamesWorldRenderer() {}
 
@@ -45,8 +45,8 @@ public final class PartyGamesWorldRenderer {
         boolean bingoHallRoute = BingoHallManager.waypointTracking();
         List<PartyMapEditor.Point> area = playingMap
             ? PartyMinigameState.mapArea() : PartyMapEditor.activeArea();
-        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute)
-            || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute)) return;
+        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute && !hasFindPlayerTarget())
+            || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute && !hasFindPlayerTarget())) return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         // Use a private stack: other renderers (notably shader pipelines) may leave the event stack empty.
@@ -62,7 +62,7 @@ public final class PartyGamesWorldRenderer {
         if (bingoCaller) drawBingoCaller(context, poseStack);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
         if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
-        if (hasBingoFindTarget()) drawBingoFindLine(context, poseStack, client);
+        if (hasFindPlayerTarget()) drawFindPlayerLine(context, poseStack, client);
         poseStack.popPose();
     }
 
@@ -396,13 +396,13 @@ public final class PartyGamesWorldRenderer {
         }
     }
 
-    /** Client-only red tracking beam; this is rendered locally and never broadcast. */
-    private static void drawBingoFindLine(LevelRenderContext context, PoseStack poseStack, Minecraft client) {
+    /** Client-only red player-finding beam; this is rendered locally and never broadcast. */
+    private static void drawFindPlayerLine(LevelRenderContext context, PoseStack poseStack, Minecraft client) {
         if (client.player == null || client.level == null) return;
         var target = client.level.players().stream()
-            .filter(player -> player.getName().getString().equalsIgnoreCase(bingoFindTarget))
+            .filter(player -> player.getName().getString().equalsIgnoreCase(findPlayerTarget))
             .findFirst().orElse(null);
-        if (target == null) { bingoFindTarget = ""; return; }
+        if (target == null) { findPlayerTarget = ""; return; }
         var from = client.player.position().add(0.0, client.player.getBbHeight() * 0.72, 0.0);
         var to = target.position().add(0.0, target.getBbHeight() * 0.72, 0.0);
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
