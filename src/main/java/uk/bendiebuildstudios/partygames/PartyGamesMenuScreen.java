@@ -94,7 +94,7 @@ public final class PartyGamesMenuScreen extends Screen {
                         x + 12, gameY, half, 36);
                     addSecondaryButton("AMERICAN BINGO  •  75 BALL", b -> start(PartyGamesGameState.Mode.AMERICAN_75),
                         x + half + gap, gameY, half, 36);
-                    addSecondaryButton("IMAGE BINGO  •  5 × 5", b ->
+                    addSecondaryButton("IMAGE GAME • THEME VOTE", b ->
                         PartyGamesImageVoteScreen.openHostVote(),
                         x + 12, gameY + 48, half, 36);
                     addSecondaryButton("ARCADE BINGO  •  4 × 4", b -> start(PartyGamesGameState.Mode.ARCADE_4X4),
@@ -107,7 +107,7 @@ public final class PartyGamesMenuScreen extends Screen {
                     x + 12, cardY, half, 34);
                 addSecondaryButton("AMERICAN BINGO  •  75 BALL", b -> start(PartyGamesGameState.Mode.AMERICAN_75),
                     x + half + gap, cardY, half, 34);
-                addSecondaryButton("IMAGE BINGO  •  5 × 5", b ->
+                addSecondaryButton("IMAGE GAME • THEME VOTE", b ->
                     PartyGamesImageVoteScreen.openHostVote(),
                     x + 12, cardY + 52, half, 34);
                 addSecondaryButton("ARCADE BINGO  •  4 × 4", b -> start(PartyGamesGameState.Mode.ARCADE_4X4),
