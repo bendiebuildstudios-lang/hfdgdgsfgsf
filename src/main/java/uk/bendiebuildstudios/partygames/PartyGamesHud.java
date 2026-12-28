@@ -40,7 +40,7 @@ public final class PartyGamesHud implements HudElement {
         Minecraft client = Minecraft.getInstance();
         int width = graphics.guiWidth();
         int centre = width / 2;
-        if (!PartyBingoPopout.enabled() && PartyBingoPopout.mainPlayersVisible()) PartyGamesGameScreen.drawPartyHeads(graphics, width);
+        if (!PartyBingoPopout.hideEntireGui() && !PartyBingoPopout.enabled() && PartyBingoPopout.mainPlayersVisible()) PartyGamesGameScreen.drawPartyHeads(graphics, width);
         if (!(client.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) PartyBingoPopout.render(graphics);
         int max = PartyGamesGameState.maximumCalls();
         int calls = PartyGamesGameState.called.size();
@@ -48,50 +48,57 @@ public final class PartyGamesHud implements HudElement {
         int left = centre - barWidth / 2;
         int top = 12;
 
-        // Keep the five most recent calls visible when F8 hides the full board.
-        var recent = PartyGamesGameState.recentCalls();
-        int boxW = 28;
-        int gap = 5;
-        int stripW = boxW * 5 + gap * 4;
-        int stripLeft = centre - stripW / 2;
-        graphics.fill(stripLeft - 7, top + 24, stripLeft + stripW + 7, top + 55, 0xAA101318);
-        for (int i = 0; i < 5; i++) {
-            int x = stripLeft + i * (boxW + gap);
-            graphics.fill(x, top + 29, x + boxW, top + 50, 0xFF111318);
-        }
-        int firstSlot = 5 - recent.size();
-        for (int i = 0; i < recent.size(); i++) {
-            int x = stripLeft + (firstSlot + i) * (boxW + gap);
-            int recentValue = recent.get(i);
-            int recentColour = 0xFF3A414B;
-            int recentTextColour = 0xFFFFFFFF;
-            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
-                int colourIndex = Math.min(3, Math.max(0, (recentValue - 1) / 20));
-                int[] arcadeColours = {0xFFFF5555, 0xFFFFFF55, 0xFF5599FF, 0xFFFFFFFF};
-                recentColour = arcadeColours[colourIndex];
-                recentTextColour = colourIndex == 1 || colourIndex == 3 ? 0xFF17202A : 0xFFFFFFFF;
+        if(!PartyBingoPopout.hideEntireGui()&&!PartyBingoPopout.hideRecentCalls()){
+            // Keep the five most recent calls visible when F8 hides the full board.
+            var recent = PartyGamesGameState.recentCalls();
+            int boxW = 28;
+            int gap = 5;
+            int stripW = boxW * 5 + gap * 4;
+            int stripLeft = centre - stripW / 2;
+            graphics.fill(stripLeft - 7, top + 24, stripLeft + stripW + 7, top + 55, 0xAA101318);
+            for (int i = 0; i < 5; i++) {
+                int x = stripLeft + i * (boxW + gap);
+                graphics.fill(x, top + 29, x + boxW, top + 50, 0xFF111318);
             }
-            graphics.fill(x + 1, top + 30, x + boxW - 1, top + 49, recentColour);
-            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
-                graphics.blit(PartyGamesGameState.imageTheme.textureFor(recentValue),
-                    x + 2, top + 30, x + boxW - 2, top + 49, 0.0F, 1.0F, 0.0F, 1.0F);
-            } else {
-                graphics.centeredText(client.font, Component.literal(Integer.toString(recentValue)),
-                    x + boxW / 2, top + 35, recentTextColour);
+            int firstSlot = 5 - recent.size();
+            for (int i = 0; i < recent.size(); i++) {
+                int x = stripLeft + (firstSlot + i) * (boxW + gap);
+                int recentValue = recent.get(i);
+                int recentColour = 0xFF3A414B;
+                int recentTextColour = 0xFFFFFFFF;
+                if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
+                    int colourIndex = Math.min(3, Math.max(0, (recentValue - 1) / 20));
+                    int[] arcadeColours = {0xFFFF5555, 0xFFFFFF55, 0xFF5599FF, 0xFFFFFFFF};
+                    recentColour = arcadeColours[colourIndex];
+                    recentTextColour = colourIndex == 1 || colourIndex == 3 ? 0xFF17202A : 0xFFFFFFFF;
+                }
+                graphics.fill(x + 1, top + 30, x + boxW - 1, top + 49, recentColour);
+                if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
+                    graphics.blit(PartyGamesGameState.imageTheme.textureFor(recentValue),
+                        x + 2, top + 30, x + boxW - 2, top + 49, 0.0F, 1.0F, 0.0F, 1.0F);
+                } else {
+                    graphics.centeredText(client.font, Component.literal(Integer.toString(recentValue)),
+                        x + boxW / 2, top + 35, recentTextColour);
+                }
             }
+    
+    
         }
-
-        // Countdown bar drains from full to empty between automatic calls.
-        graphics.fill(left - 1, top - 1, left + barWidth + 1, top + 11, 0xFF202020);
-        graphics.fill(left, top, left + barWidth, top + 10, 0xFF353535);
-        float remaining = PartyGamesGameState.callTimerProgress();
-        int fillWidth = Math.round(barWidth * remaining);
-        if (fillWidth > 0) graphics.fill(left, top, left + fillWidth, top + 10, 0xFF36C96B);
-
-        String title = calls == 0 ? "BINGO • First call in " :
-            "BINGO • Next number in ";
-        int seconds = (PartyGamesGameState.ticksUntilNextCall() + 19) / 20;
-        graphics.centeredText(client.font, Component.literal(title + seconds + "s"), centre, top + 13, 0xFFFFFFFF);
+        if(!PartyBingoPopout.hideEntireGui()&&!PartyBingoPopout.hideCountdown()){
+            // Countdown bar drains from full to empty between automatic calls.
+            graphics.fill(left - 1, top - 1, left + barWidth + 1, top + 11, 0xFF202020);
+            graphics.fill(left, top, left + barWidth, top + 10, 0xFF353535);
+            float remaining = PartyGamesGameState.callTimerProgress();
+            int fillWidth = Math.round(barWidth * remaining);
+            if (fillWidth > 0) graphics.fill(left, top, left + fillWidth, top + 10, 0xFF36C96B);
+    
+            String title = calls == 0 ? "BINGO • First call in " :
+                "BINGO • Next number in ";
+            int seconds = (PartyGamesGameState.ticksUntilNextCall() + 19) / 20;
+            graphics.centeredText(client.font, Component.literal(title + seconds + "s"), centre, top + 13, 0xFFFFFFFF);
+    
+    
+        }
 
         if (PartyGamesGameState.winTicks > 0) {
             int height = graphics.guiHeight();

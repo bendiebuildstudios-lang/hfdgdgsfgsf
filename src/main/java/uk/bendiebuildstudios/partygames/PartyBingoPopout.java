@@ -71,6 +71,7 @@ public final class PartyBingoPopout {
         return new int[]{x,y};
     }
 
+    public static boolean hideEntireGui() { return hidePopoutGui; }
     public static boolean hideCountdown() { return hideCountdown; }
     public static boolean hideRecentCalls() { return hideRecentCalls; }
 
@@ -88,7 +89,7 @@ public final class PartyBingoPopout {
             drawBingoButton(g, mc, w, h);
             if(popoutSettingsOpen)drawResizeHandles(g,w,h);
         }
-        if (!hidePopoutGui && !hideRecentCalls) drawRecentCallsAndCaption(g, mc, w);
+        if (!hidePopoutGui) drawRecentCallsAndCaption(g, mc, w);
         g.fill(w - 58, 8, w - 35, 31, 0xDD101820);
         g.centeredText(mc.font, Component.literal("⚙"), w - 46, 14, 0xFFFFD66B);
         g.fill(w - 31, 8, w - 8, 31, 0xDD101820);
@@ -162,30 +163,32 @@ public final class PartyBingoPopout {
             g.fill(x,y,x+w,y+3,0xFF43C9E8);g.fill(x+w-9,y+h-9,x+w,y+h,0xFFFFD84D);}
     }
     private static void drawRecentCallsAndCaption(GuiGraphicsExtractor g, Minecraft mc, int width) {
-        List<Integer> recent = PartyGamesGameState.recentCalls();
-        int boxW = 30, gap = 4;
-        int stripW = 5 * boxW + 4 * gap;
-        int left = (width - stripW) / 2;
-        g.fill(left - 6, 5, left + stripW + 6, 32, 0xAA101820);
-        for (int i = 0; i < recent.size(); i++) {
-            int value = recent.get(i), x = left + i * (boxW + gap);
-            g.fill(x, 8, x + boxW, 29, 0xFF252B36);
-            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
-                g.blit(PartyGamesGameState.imageTheme.textureFor(value), x + 2, 9, x + boxW - 2, 28,
-                    0.0F, 1.0F, 0.0F, 1.0F);
-            } else {
-                String label = Integer.toString(value);
-                if (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75) {
-                    String letter = value <= 15 ? "B" : value <= 30 ? "I" : value <= 45 ? "N" : value <= 60 ? "G" : "O";
-                    label = letter + label;
+        if (!hideRecentCalls) {
+            List<Integer> recent = PartyGamesGameState.recentCalls();
+            int boxW = 30, gap = 4;
+            int stripW = 5 * boxW + 4 * gap;
+            int left = (width - stripW) / 2;
+            g.fill(left - 6, 5, left + stripW + 6, 32, 0xAA101820);
+            for (int i = 0; i < recent.size(); i++) {
+                int value = recent.get(i), x = left + i * (boxW + gap);
+                g.fill(x, 8, x + boxW, 29, 0xFF252B36);
+                if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
+                    g.blit(PartyGamesGameState.imageTheme.textureFor(value), x + 2, 9, x + boxW - 2, 28,
+                        0.0F, 1.0F, 0.0F, 1.0F);
+                } else {
+                    String label = Integer.toString(value);
+                    if (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75) {
+                        String letter = value <= 15 ? "B" : value <= 30 ? "I" : value <= 45 ? "N" : value <= 60 ? "G" : "O";
+                        label = letter + label;
+                    }
+                    int colour = 0xFFFFFFFF;
+                    if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
+                        int band = Math.min(3, (value - 1) / 20);
+                        int[] colours = {0xFFFF5555, 0xFFFFFF55, 0xFF5599FF, 0xFFFFFFFF};
+                        colour = colours[band];
+                    }
+                    g.centeredText(mc.font, Component.literal(label), x + boxW / 2, 14, colour);
                 }
-                int colour = 0xFFFFFFFF;
-                if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
-                    int band = Math.min(3, (value - 1) / 20);
-                    int[] colours = {0xFFFF5555, 0xFFFFFF55, 0xFF5599FF, 0xFFFFFFFF};
-                    colour = colours[band];
-                }
-                g.centeredText(mc.font, Component.literal(label), x + boxW / 2, 14, colour);
             }
         }
         String caption = PartyGamesAudio.currentCaption();

@@ -91,13 +91,14 @@ public final class PartyGamesGameScreen extends Screen {
         PartyGamesGameState.WinnerCard claimWinner = claimWinners.isEmpty() ? null : claimWinners.get(claimWinnerIndex);
         int[][][] displayCards = PartyGamesGameState.cards;
         boolean[][][] displayMarks = PartyGamesGameState.markedCards;
+        int boardBottomForCaption = -1;
         graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
             this.width - 68, 5, 0xFFFFE45C);
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFE45C);
-        if (PartyBingoPopout.mainPlayersVisible()) drawPartyHeads(graphics, this.width, 32);
+        if (!PartyBingoPopout.hideEntireGui() && PartyBingoPopout.mainPlayersVisible()) drawPartyHeads(graphics, this.width, 32);
 
         if (PartyGamesGameState.active && !PartyGamesGameState.won) {
-        if (!PartyBingoPopout.hideCountdown()) {
+        if (!PartyBingoPopout.hideCountdown() && !PartyBingoPopout.hideEntireGui()) {
             // Countdown remains centred at the top; Menu is in the top-right corner.
             int barWidth = 180;
             int barLeft = centre - barWidth / 2;
