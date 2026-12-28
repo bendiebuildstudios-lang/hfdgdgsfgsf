@@ -53,7 +53,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 15;
+    public static final int VARIANT = 16;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -164,28 +164,32 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§7Successful Bingo hot-updater installs: " + installs));
                 return 1;
             }));
-            dispatcher.register(ClientCommands.literal("bingofind")
+            java.util.function.Consumer<String> registerFindPlayer = root -> dispatcher.register(ClientCommands.literal(root)
                 .then(ClientCommands.argument("player", StringArgumentType.word())
                     .executes(context -> {
-                        String target = StringArgumentType.getString(context, "player");
+                        String target = StringArgumentType.getString(context, "player").trim();
                         Minecraft client = Minecraft.getInstance();
                         var found = client.level == null ? null : client.level.players().stream()
                             .filter(player -> player.getName().getString().equalsIgnoreCase(target))
                             .findFirst().orElse(null);
                         if (found == null) {
-                            PartyGamesWorldRenderer.setBingoFindTarget("");
-                            context.getSource().sendFeedback(Component.literal("§cPlayer not found in this world: " + target));
+                            PartyGamesWorldRenderer.setFindPlayerTarget("");
+                            context.getSource().sendFeedback(Component.literal("§cPlayer not found in your current world: " + target));
                             return 0;
                         }
-                        PartyGamesWorldRenderer.setBingoFindTarget(found.getName().getString());
-                        context.getSource().sendFeedback(Component.literal("§cAmong Us line tracking " + found.getName().getString() + ". Use /bingofind to clear."));
+                        PartyGamesWorldRenderer.setFindPlayerTarget(found.getName().getString());
+                        context.getSource().sendFeedback(Component.literal("§aNow tracking " + found.getName().getString()
+                            + ". A red line points to them. Use /findplayer with no name to stop."));
                         return 1;
                     }))
                 .executes(context -> {
-                    PartyGamesWorldRenderer.setBingoFindTarget("");
-                    context.getSource().sendFeedback(Component.literal("§aPlayer tracking line cleared."));
+                    PartyGamesWorldRenderer.setFindPlayerTarget("");
+                    context.getSource().sendFeedback(Component.literal("§ePlayer tracking stopped."));
                     return 1;
                 }));
+            registerFindPlayer.accept("findplayer");
+            // Keep the previous command as a compatibility alias.
+            registerFindPlayer.accept("bingofind");
             dispatcher.register(ClientCommands.literal("brcheck")
                 .executes(context -> HungerGamesMapManager.check(context.getSource())));
             dispatcher.register(ClientCommands.literal("bingopopout").executes(context -> { PartyBingoPopout.toggle(); context.getSource().sendFeedback(Component.literal(PartyBingoPopout.enabled() ? "§aBingo popout enabled. Open chat to mark your compact card." : "§eBingo popout disabled.")); return 1; }));
