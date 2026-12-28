@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
 /** Draws continuous map geometry and solid Among Us wool avatars in the world render pass. */
 public final class PartyGamesWorldRenderer {
     private static final String[] WOOL = {"red","blue","green","yellow","purple","cyan","orange","pink","lime","magenta","light_blue","light_gray","gray","brown","black","white"};
-    private static final int FULL_BRIGHT = 15728880;
+    private static final int FULL_BRIGHT = 15728880;\n    private static volatile String bingoFindTarget = "";\n    public static void setBingoFindTarget(String name) { bingoFindTarget = name == null ? "" : name.trim(); }\n    private static boolean hasBingoFindTarget() { return !bingoFindTarget.isEmpty(); }
 
     private PartyGamesWorldRenderer() {}
 
@@ -58,7 +58,7 @@ public final class PartyGamesWorldRenderer {
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoCaller) drawBingoCaller(context, poseStack);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
-        if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
+        if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);\n        if (hasBingoFindTarget()) drawBingoFindLine(context, poseStack, client);
         poseStack.popPose();
     }
 
@@ -343,6 +343,23 @@ public final class PartyGamesWorldRenderer {
                 client.level.addParticle(net.minecraft.core.particles.ParticleTypes.SNOWFLAKE, x, y + 0.55, z, 0, 0.025, 0);
             }
         }
+    }
+
+    /** Client-only red tracking beam; this is rendered locally and never broadcast. */
+    private static void drawBingoFindLine(LevelRenderContext context, PoseStack poseStack, Minecraft client) {
+        if (client.player == null || client.level == null) return;
+        var target = client.level.players().stream()
+            .filter(player -> player.getName().getString().equalsIgnoreCase(bingoFindTarget))
+            .findFirst().orElse(null);
+        if (target == null) { bingoFindTarget = ""; return; }
+        var from = client.player.position().add(0.0, client.player.getBbHeight() * 0.72, 0.0);
+        var to = target.position().add(0.0, target.getBbHeight() * 0.72, 0.0);
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
+            out.addVertex(pose, (float)from.x, (float)from.y, (float)from.z)
+                .setColor(255, 35, 35, 255).setNormal(pose, 0, 1, 0).setLineWidth(5.0f);
+            out.addVertex(pose, (float)to.x, (float)to.y, (float)to.z)
+                .setColor(255, 35, 35, 255).setNormal(pose, 0, 1, 0).setLineWidth(5.0f);
+        });
     }
 
     /** Stable, block-model-style map markers: no particle emitters or random jitter. */
