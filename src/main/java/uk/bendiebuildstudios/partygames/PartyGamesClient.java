@@ -54,7 +54,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 19;
+    public static final int VARIANT = 20;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -193,12 +193,19 @@ public final class PartyGamesClient implements ClientModInitializer {
                             context.getSource().sendFeedback(Component.literal("§cPlayer not found in your current world: " + target));
                             return 0;
                         }
-                        PartyGamesWorldRenderer.setFindPlayerTarget(found.getName().getString());
-                        context.getSource().sendFeedback(Component.literal("§aNow tracking " + found.getName().getString()
-                            + ". A red line points to them. Use /findplayer with no name to stop."));
+                        boolean enabled = PartyCharactersTracker.toggleManualTarget(found);
+                        if (enabled) {
+                            PartyGamesWorldRenderer.setFindPlayerTarget(found.getName().getString());
+                            context.getSource().sendFeedback(Component.literal("§aTracking " + found.getName().getString()
+                                + " — green name, glow and line enabled. Run /findplayer " + found.getName().getString() + " again to clear."));
+                        } else {
+                            PartyGamesWorldRenderer.setFindPlayerTarget("");
+                            context.getSource().sendFeedback(Component.literal("§eTracking " + found.getName().getString() + " stopped."));
+                        }
                         return 1;
                     }))
                 .executes(context -> {
+                    PartyCharactersTracker.clearManualTarget();
                     PartyGamesWorldRenderer.setFindPlayerTarget("");
                     context.getSource().sendFeedback(Component.literal("§ePlayer tracking stopped."));
                     return 1;
