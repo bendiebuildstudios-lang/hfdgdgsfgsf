@@ -398,7 +398,7 @@ public final class PartyGamesGameScreen extends Screen {
         } else if (PartyGamesGameState.active && !PartyGamesGameState.won) drawAnnouncer(graphics);
         String spokenCaption=PartyGamesAudio.currentCaption();
         if(PartyGamesGameState.active && !PartyGamesGameState.won && !PartyBingoPopout.hideSubtitles() && !spokenCaption.isBlank()){
-            int captionWidth=Math.min(680,this.width-180);
+            int captionWidth=Math.min(600,this.width-180);
             java.util.List<String> lines=new java.util.ArrayList<>();
             StringBuilder line=new StringBuilder();
             for(String word:spokenCaption.split("\\s+")){

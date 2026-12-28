@@ -199,7 +199,7 @@ public final class PartyBingoPopout {
         }
         String caption = PartyGamesAudio.currentCaption();
         if (!hideSubtitles && !caption.isBlank()) {
-            int maxWidth = Math.min(520, width - 24);
+            int maxWidth = Math.min(460, width - 24);
             StringBuilder line = new StringBuilder();
             List<String> lines = new java.util.ArrayList<>();
             for (String word : caption.split("\\s+")) {
