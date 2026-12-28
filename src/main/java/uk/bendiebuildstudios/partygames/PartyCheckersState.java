@@ -5,7 +5,7 @@ import java.util.*;
 /** American checkers with mandatory captures, kings, multi-jumps and party sync. */
 public final class PartyCheckersState {
     private PartyCheckersState() {}
-    private static final String START=".b.b.b.bb.b.b.b................. .r.r.r.rr.r.r.r.".replace(" ","");
+    private static final String START=".b.b.b.b"+"b.b.b.b."+".b.b.b.b"+"........"+"........"+".r.r.r.r"+"r.r.r.r."+".r.r.r.r";
     private static char[] board=START.toCharArray();
     private static boolean active,multiplayer,redTurn=true;
     private static int forcedFrom=-1;
@@ -32,7 +32,7 @@ public final class PartyCheckersState {
     private static boolean inside(int r,int c){return r>=0&&r<8&&c>=0&&c<8;}
     private static List<Move> allMoves(boolean red){
         List<Move> normal=new ArrayList<>(),captures=new ArrayList<>();
-        for(int s=0;s<64;s++)if(red?isRed(board[s]):isBlack(board[s]))
+        for(int s=0;s<64;s++)if((forcedFrom<0||s==forcedFrom)&&(red?isRed(board[s]):isBlack(board[s])))
             for(Move m:movesFromRaw(s))(m.captured()>=0?captures:normal).add(m);
         return captures.isEmpty()?normal:captures;
     }
