@@ -193,6 +193,12 @@ public final class PartyGamesGameScreen extends Screen {
                     callPanelX + 56, callPanelY + 35, callArgb[colourIndex]);
             } else if(PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5){
                 graphics.blit(PartyGamesGameState.imageTheme.textureFor(latest),callPanelX+28,callPanelY+22,callPanelX+84,callPanelY+80,0.0F,1.0F,0.0F,1.0F);
+                if (PartyGamesGameState.imageTheme == PartyGamesImageTheme.Theme.MARVEL
+                    && PartyGamesGameState.imageTheme.imageId(latest).equals("to")
+                    && (PartyGamesAudio.currentCaption().startsWith("A pile of ash")
+                        || PartyGamesAudio.currentCaption().startsWith("Sorry Tony"))) {
+                    drawTonyCoffin(graphics,callPanelX+84,callPanelY+35);
+                }
                 graphics.centeredText(this.font,Component.literal(PartyGamesGameState.imageTheme.imageName(latest)),callPanelX+56,callPanelY+85,0xFFFFFFFF);
             } else {
                 String callText=Integer.toString(latest);
@@ -849,6 +855,14 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.fill(x + 27, y + 8, x + 31, y + 10, 0xFFDA65FF);
             graphics.fill(x + 34, y + 8, x + 38, y + 10, 0xFFDA65FF);
         }
+    }
+
+    private static void drawTonyCoffin(GuiGraphicsExtractor g,int x,int y){
+        int wood=0xFF50372A,trim=0xFFB58A58,cross=0xFFF0DDAA,ash=0xFFB8BEC5;
+        g.fill(x+5,y+8,x+19,y+29,wood);g.fill(x+7,y+3,x+17,y+9,wood);
+        g.fill(x+5,y+8,x+19,y+10,trim);g.fill(x+8,y+10,x+16,y+12,trim);
+        g.fill(x+11,y+13,x+14,y+24,cross);g.fill(x+8,y+16,x+17,y+19,cross);
+        g.fill(x+1,y+1,x+5,y+4,ash);g.fill(x+17,y-1,x+21,y+3,ash);g.fill(x+9,y-3,x+13,y,ash);
     }
 
     private void drawAnnouncer(GuiGraphicsExtractor graphics) {
