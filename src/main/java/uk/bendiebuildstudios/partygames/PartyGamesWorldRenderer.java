@@ -62,10 +62,11 @@ public final class PartyGamesWorldRenderer {
         boolean bingoCaller = PartyBingoNpc.visible();
         boolean disneySnowWoman = PartyDisneySnowWoman.visible();
         boolean bingoHallRoute = BingoHallManager.waypointTracking();
+        boolean characterGlow = PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area = playingMap
             ? PartyMinigameState.mapArea() : PartyMapEditor.activeArea();
-        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute && !hasFindPlayerTarget())
-            || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute && !hasFindPlayerTarget())) return;
+        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute && !hasFindPlayerTarget() && !characterGlow)
+            || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute && !hasFindPlayerTarget() && !characterGlow)) return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         // Use a private stack: other renderers (notably shader pipelines) may leave the event stack empty.
