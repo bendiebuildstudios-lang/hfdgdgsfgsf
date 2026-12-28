@@ -30,7 +30,9 @@ public final class PartyCheckersScreen extends Screen {
                 addShop("CANDY BOARD • 150", "checker_board_candy", 150, cx+5, 132, 140, 24);
                 addShop("ROYAL BOARD • 150", "checker_board_royal", 150, cx-145, 164, 140, 24);
                 add("CLASSIC PIECES",cx+5,164,140,24,()->{CosmeticProfile.buyOrEquip("checker_piece_classic",0);shopMessage="Classic pieces equipped.";});
-                add("CLASSIC BOARD",cx-70,196,140,24,()->{CosmeticProfile.buyOrEquip("checker_board_classic",0);shopMessage="Classic board equipped.";});
+                addShop("STAR PIECES • 100","checker_piece_star",100,cx-145,196,140,24);
+                addShop("HEART PIECES • 100","checker_piece_heart",100,cx+5,196,140,24);
+                add("CLASSIC BOARD",cx-70,228,140,24,()->{CosmeticProfile.buyOrEquip("checker_board_classic",0);shopMessage="Classic board equipped.";});
                 return;
             }
             if(!PartyGamesRelayClient.isConnected()){
@@ -79,10 +81,10 @@ public final class PartyCheckersScreen extends Screen {
         g.centeredText(font,Component.literal("🔴  CHECKERS"),cx,18,0xFFFFD84D);
         if(!PartyCheckersState.active()){
             if(shopOpen){
-                g.fill(cx-170,42,cx+170,236,0xEE151B2A);g.fill(cx-170,42,cx+170,46,0xFFFFD84D);
+                g.fill(cx-170,42,cx+170,266,0xEE151B2A);g.fill(cx-170,42,cx+170,46,0xFFFFD84D);
                 g.centeredText(font,Component.literal("CHECKERS SHOP"),cx,52,0xFFFFD84D);
                 g.centeredText(font,Component.literal("BINGOLD: "+CosmeticProfile.bingold()),cx,68,0xFFFFFFFF);
-                g.centeredText(font,Component.literal(shopMessage),cx,218,0xFFB8C8FF);
+                g.centeredText(font,Component.literal(shopMessage),cx,248,0xFFB8C8FF);
             }else g.centeredText(font,Component.literal("SINGLEPLAYER OR MULTIPLAYER"),cx,height/2-82,0xFFFFFFFF);
             if(PartyGamesRelayClient.isConnected()){
                 g.centeredText(font,Component.literal("PARTY CODE: "+PartyGamesRelayClient.lobbyCode()),cx,height/2+104,0xFFFFE45C);
@@ -97,7 +99,7 @@ public final class PartyCheckersScreen extends Screen {
                 boolean localHalf=PartyCheckersState.localRed()?row>=4:row<4;
                 String boardStyle=localHalf?CosmeticProfile.equippedCheckerBoard():"checker_board_classic";
                 int light=boardStyle.equals("checker_board_candy")?0xFFFFC6E6:boardStyle.equals("checker_board_royal")?0xFFE8D18C:0xFFE9D2AE;
-                int dark=boardStyle.equals("checker_board_candy")?0xFF6F4AA5:boardStyle.equals("checker_board_royal")?0xFF263C72:0xFF79543D;
+                int dark=boardStyle.equals("checker_board_candy")?0xFF4A6BD9:boardStyle.equals("checker_board_royal")?0xFF263C72:0xFF79543D;
                 int color=((row+col)&1)==0?light:dark;
                 if(selected==sq)color=0xFFE6C84F;
                 
@@ -106,8 +108,9 @@ public final class PartyCheckersScreen extends Screen {
                 if(!piece.equals(".")){
                     boolean red=piece.equals("r")||piece.equals("R");
                     boolean localPiece=red==PartyCheckersState.localRed();
-                    String style=localPiece?CosmeticProfile.equippedCheckerPiece():switch(Math.floorMod(sq,3)){
-                        case 0->"checker_piece_gummy";case 1->"checker_piece_lollipop";default->"checker_piece_jellybean";};
+                    String style=localPiece?CosmeticProfile.equippedCheckerPiece():switch(Math.floorMod(sq,5)){
+                        case 0->"checker_piece_gummy";case 1->"checker_piece_lollipop";case 2->"checker_piece_jellybean";
+                        case 3->"checker_piece_star";default->"checker_piece_heart";};
                     drawCheckerPiece(g,x,y,cell,red,Character.isUpperCase(piece.charAt(0)),style);
                 }
             }
@@ -121,12 +124,23 @@ public final class PartyCheckersScreen extends Screen {
         int base=style.equals("checker_piece_gummy")?(red?0xFFFF6B9B:0xFF5CD6E8)
             :style.equals("checker_piece_lollipop")?(red?0xFFFFB347:0xFF7B8CFF)
             :style.equals("checker_piece_jellybean")?(red?0xFFFF4E5D:0xFF4A4A55)
+            :style.equals("checker_piece_star")?(red?0xFFB44DCE:0xFF3C78D8)
+            :style.equals("checker_piece_heart")?(red?0xFFE83E68:0xFF36A6B7)
             :(red?0xFFC83D45:0xFF20242B);
         int light=style.equals("checker_piece_gummy")?0xFFFFFFFF:style.equals("checker_piece_lollipop")?0xFFFFF0A8:(red?0xFFFF8585:0xFF858C98);
         for(int dy=-r;dy<=r;dy++){int half=(int)Math.sqrt(r*r-dy*dy);g.fill(cx-half,cy+dy,cx+half+1,cy+dy+1,edge);}
         int inner=r-2;
         for(int dy=-inner;dy<=inner;dy++){int half=(int)Math.sqrt(inner*inner-dy*dy);g.fill(cx-half,cy+dy,cx+half+1,cy+dy+1,base);}
         for(int dy=-inner+2;dy<=-inner/2;dy++){int half=(int)Math.sqrt(Math.max(0,inner*inner-dy*dy));g.fill(cx-half+2,cy+dy,cx+half-1,cy+dy+1,light);}
+        if(style.equals("checker_piece_lollipop"))g.fill(cx-1,cy+3,cx+2,cy+r+3,0xFFE7D8B1);
+        if(style.equals("checker_piece_star")){
+            int mark=0xFFFFE56B;g.fill(cx-2,cy-r/2,cx+3,cy+r/2+1,mark);g.fill(cx-r/2,cy-2,cx+r/2+1,cy+3,mark);
+            g.fill(cx-r/3,cy-r/3,cx+r/3+1,cy+r/3+1,mark);
+        }
+        if(style.equals("checker_piece_heart")){
+            int mark=0xFFFFD6E2;g.fill(cx-r/2,cy-r/3,cx,cy+2,mark);g.fill(cx,cy-r/3,cx+r/2+1,cy+2,mark);
+            g.fill(cx-r/3,cy+1,cx+r/3+1,cy+r/2,mark);g.fill(cx-2,cy+r/3,cx+3,cy+r-1,mark);
+        }
         if(king){int gold=0xFFFFD84D;g.fill(cx-r/2,cy,cx+r/2+1,cy+2,gold);g.fill(cx-r/2,cy-4,cx-r/2+2,cy+1,gold);g.fill(cx-1,cy-6,cx+2,cy+1,gold);g.fill(cx+r/2-1,cy-4,cx+r/2+2,cy+1,gold);}
     }
 
