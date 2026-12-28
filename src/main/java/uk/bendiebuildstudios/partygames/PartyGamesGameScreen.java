@@ -114,22 +114,32 @@ public final class PartyGamesGameScreen extends Screen {
             }
 
         if (!PartyBingoPopout.hideRecentCalls()) {
-            // Four recent calls sit centrally. The newest call occupies the
-            // right-most slot, so each new call enters from the right and older
-            // calls move left.
+            // Four previous calls stay compact; the newest/current call is larger
+            // and visually distinct in the fifth (right-most) slot.
             List<Integer> recent = PartyGamesGameState.recentCalls();
-            int boxW = PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 ? 32 : 32, gap = 4;
-            int stripW = boxW * 5 + gap * 4;
+            int smallW = 28, smallH = 22, currentW = 42, currentH = 34, gap = 5;
+            int stripW = smallW * 4 + currentW + gap * 4;
             int stripX = centre - stripW / 2;
-            graphics.fill(stripX - 8, 39, stripX + stripW + 8, 73, 0xAA101318);
-            for (int i = 0; i < 5; i++) {
-                int x = stripX + i * (boxW + gap);
-                graphics.fill(x, 43, x + boxW, 68, 0xFF111318);
+            graphics.fill(stripX - 8, 37, stripX + stripW + 8, 77, 0xAA101318);
+
+            for (int slot = 0; slot < 5; slot++) {
+                boolean currentSlot = slot == 4;
+                int boxW = currentSlot ? currentW : smallW;
+                int boxH = currentSlot ? currentH : smallH;
+                int x = stripX + slot * (smallW + gap);
+                int y = 57 - boxH / 2;
+                graphics.fill(x, y, x + boxW, y + boxH, 0xFF111318);
             }
+
             int firstSlot = 5 - recent.size();
             for (int i = 0; i < recent.size(); i++) {
-                int x = stripX + (firstSlot + i) * (boxW + gap);
-                int recentValue=recent.get(i);
+                int slot = firstSlot + i;
+                boolean isCurrent = slot == 4;
+                int boxW = isCurrent ? currentW : smallW;
+                int boxH = isCurrent ? currentH : smallH;
+                int x = stripX + slot * (smallW + gap);
+                int y = 57 - boxH / 2;
+                int recentValue = recent.get(i);
                 int recentBoxColour = 0xFF3A414B;
                 int recentTextColour = 0xFFFFFFFF;
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
@@ -138,18 +148,28 @@ public final class PartyGamesGameScreen extends Screen {
                     recentBoxColour = arcadeColours[colourIndex];
                     recentTextColour = colourIndex == 1 || colourIndex == 3 ? 0xFF17202A : 0xFFFFFFFF;
                 }
-                graphics.fill(x + 1, 44, x + boxW - 1, 67, recentBoxColour);
+                graphics.fill(x + 1, y + 1, x + boxW - 1, y + boxH - 1, recentBoxColour);
                 String recentNumber = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 && recentValue == 23 && PartyGamesGameState.special23Ticks > 0
                     ? "5000" : Integer.toString(recentValue);
-                if(PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75){
-                    String letter=recentValue<=15?"B":recentValue<=30?"I":recentValue<=45?"N":recentValue<=60?"G":"O";
-                    recentNumber=letter+recentNumber;
+                if (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75) {
+                    String letter = recentValue <= 15 ? "B" : recentValue <= 30 ? "I" : recentValue <= 45 ? "N" : recentValue <= 60 ? "G" : "O";
+                    recentNumber = letter + recentNumber;
                 }
-                if(PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5){
-                    graphics.blit(PartyGamesGameState.imageTheme.textureFor(recentValue),x+2,44,x+boxW-2,67,0.0F,1.0F,0.0F,1.0F);
-                }else graphics.centeredText(this.font, Component.literal(recentNumber), x + boxW / 2, 50, recentTextColour);
+                if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
+                    graphics.blit(PartyGamesGameState.imageTheme.textureFor(recentValue),
+                        x + 2, y + 2, x + boxW - 2, y + boxH - 2, 0.0F, 1.0F, 0.0F, 1.0F);
+                } else if (isCurrent) {
+                    graphics.pose().pushMatrix();
+                    graphics.pose().scale(1.45F, 1.45F);
+                    graphics.centeredText(this.font, Component.literal(recentNumber),
+                        Math.round((x + boxW / 2.0F) / 1.45F), Math.round((y + boxH / 2.0F - 5) / 1.45F), recentTextColour);
+                    graphics.pose().popMatrix();
+                } else {
+                    graphics.centeredText(this.font, Component.literal(recentNumber),
+                        x + boxW / 2, y + 5, recentTextColour);
+                }
             }
-            }
+        }
         // Stage label is drawn directly above the announcer so the active
         // milestone is visually associated with the host.\n
 
