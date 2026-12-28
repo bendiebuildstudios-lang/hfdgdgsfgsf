@@ -21,7 +21,7 @@ public final class BingoHologramManager {
     private static String key() {
         Minecraft client = Minecraft.getInstance();
         String hall = BingoHallManager.activeHallName();
-        String dimension = client.level == null ? "unknown" : client.level.dimension().location().toString();
+        String dimension = client.level == null ? "unknown" : client.level.dimension().toString();
         return (hall == null || hall.isBlank() ? "default" : hall) + "|" + dimension;
     }
 
