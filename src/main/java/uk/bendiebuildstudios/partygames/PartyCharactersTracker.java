@@ -34,26 +34,31 @@ public final class PartyCharactersTracker {
 
     private PartyCharactersTracker() {}
 
-    /** Toggle a manually selected player; selection stays active until toggled again. */
+    /** Toggle a manually selected player; the target may be selected from the server tab list. */
     public static boolean toggleManualTarget(Player player) {
-        if (player == null) return false;
-        String name = player.getName().getString();
-        if (manualTargetName.equalsIgnoreCase(name)) {
-            manualTargetName = "";
-            restoreLimeTeam(player);
-            if (!containsName(name)) restore(player);
+        return player != null && toggleManualTarget(player.getGameProfile().name());
+    }
+
+    public static boolean toggleManualTarget(String name) {
+        if (name == null || name.isBlank()) return false;
+        String normalized = name.trim();
+        if (manualTargetName.equalsIgnoreCase(normalized)) {
+            clearManualTarget();
             return false;
         }
         Minecraft client = Minecraft.getInstance();
         if (!manualTargetName.isEmpty() && client.level != null) {
+            String previous = manualTargetName;
             for (Player current : client.level.players()) {
-                if (current.getName().getString().equalsIgnoreCase(manualTargetName)) {
+                if (current.getName().getString().equalsIgnoreCase(previous)
+                    || current.getGameProfile().name().equalsIgnoreCase(previous)) {
                     restoreLimeTeam(current);
                     if (!containsName(current.getName().getString())) restore(current);
                 }
             }
         }
-        manualTargetName = name;
+        manualTargetName = normalized;
+        PartyGamesWorldRenderer.setFindPlayerTarget(normalized);
         PartyGamesWorldRenderer.setFindPlayerLineEnabled(true);
         return true;
     }
