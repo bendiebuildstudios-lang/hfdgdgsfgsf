@@ -53,7 +53,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 18;
+    public static final int VARIANT = 19;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -133,9 +133,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 if (client.player != null) client.player.connection.sendCommand("tpaccept");
             }
         });
-        // /characters output is often delivered as a system message, not game chat.
-        ClientReceiveMessageEvents.SYSTEM.register((message, overlay) ->
-            PartyCharactersTracker.acceptServerMessage(message.getString()));
+        // Fabric delivers server system messages through GAME; this listener handles both
+        // ordinary server chat and system-style command output.
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
             java.util.function.Consumer<String> registerCharacterLookup = command -> dispatcher.register(
