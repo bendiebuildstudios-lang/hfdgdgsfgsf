@@ -23,7 +23,7 @@ public final class PartyGamesWorldRenderer {
     private static volatile boolean findPlayerLineEnabled = true;
     public static void setFindPlayerTarget(String name) {
         findPlayerTarget = name == null ? "" : name.trim();
-        if (findPlayerTarget.isEmpty()) findPlayerLineEnabled = false;
+        findPlayerLineEnabled = !findPlayerTarget.isEmpty();
     }
     public static void setFindPlayerLineEnabled(boolean enabled) {
         findPlayerLineEnabled = enabled && !findPlayerTarget.isEmpty();
