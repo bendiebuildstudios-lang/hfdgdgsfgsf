@@ -236,10 +236,13 @@ public final class PartyGamesAudio {
             }
             case DISNEY -> {
                 String id = theme.imageId(number);
-                if (id.equals("tigger")) yield "bingo/image/disney/tigger";
-                if (id.equals("slinky")) yield "bingo/image/disney/slinky";
+                // The named clips are intentionally crossed where requested:
+                // Tigger uses Maleficent's clip; Maleficent uses Tigger's clip;
+                // Slinky uses Stitch's clip; Stitch uses Slinky's clip.
+                if (id.equals("male")) yield "bingo/image/disney/tigger";
+                if (id.equals("stitch")) yield "bingo/image/disney/slinky";
                 int track = switch (id) {
-                    case "space", "longhair_princess" -> 1;
+                    case "space" -> 1;
                     case "racehorse" -> 2;
                     case "baloo" -> 3;
                     case "strongman" -> 4;
@@ -253,15 +256,18 @@ public final class PartyGamesAudio {
                     case "migueel" -> 12;
                     case "chefrat" -> 14;
                     case "simba" -> 15;
+                    case "balloongrandpa" -> 16;
                     case "winnie" -> 17;
+                    case "longhair_princess" -> 18;
+                    case "male" -> 18;
                     case "lilo" -> 19;
-                    case "stitch" -> 20;
+                    case "tigger" -> 23;
+                    case "slinky" -> 20;
                     case "tinkerbelle" -> 21;
-                    case "woody" -> 37;
-                    case "male" -> 23;
+                    case "woody" -> 22;
                     case "beast" -> 24;
                     case "genie", "wishmaster" -> 25;
-                    case "beauty" -> -1;
+                    case "beauty" -> 26;
                     case "snowqueen" -> 28;
                     case "peter_pan" -> 29;
                     case "hook" -> 30;
@@ -269,10 +275,11 @@ public final class PartyGamesAudio {
                     case "moana" -> 34;
                     case "demigod" -> 35;
                     case "snow_white" -> java.util.concurrent.ThreadLocalRandom.current().nextBoolean() ? 26 : 36;
+                    case "tapdancingrabbit" -> 37;
                     case "aurora" -> 38;
                     case "storybook_girl" -> 39;
                     case "judy" -> 40;
-                    case "mickey_mosue" -> 41;
+                    case "mickey_mosue" -> -1;
                     case "scrooge" -> 42;
                     default -> -1;
                 };
@@ -327,7 +334,7 @@ public final class PartyGamesAudio {
             case BRITISH_90 -> number <= 90 ? "bingo/british/" + number : null;
             case AMERICAN_75 -> number <= 75 ? "bingo/american/" + number : null;
             case IMAGE_5X5 -> imageNumberSoundPath(PartyGamesGameState.imageTheme, number);
-            case ARCADE_4X4 -> number <= 80 ? "bingo/arcade/" + number : null;
+            case ARCADE_4X4 -> number <= 60 ? "bingo/arcade/" + number : null;
         };
         if (path == null) return;
 

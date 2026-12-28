@@ -798,6 +798,19 @@ public final class PartyGamesMenuScreen extends Screen {
                 panel(graphics, 8, 4, this.width - 16, this.height - 8, 0xFF343B78);
                 centered(graphics, "THE BINGOLD SHOP", centre, 12, 0xFFFFFFFF);
                 centered(graphics, "Your balance: 🪙 " + CosmeticProfile.bingold(), centre, 27, 0xFFFFE45C);
+                if (shopCategory == ShopCategory.SOUND_PACKS) {
+                    label(graphics, "SOUND EFFECTS", x + 24, 144, 0xFFFFE45C);
+                    wrappedLabel(graphics, "Choose Pet Sounds, Scribble Sounds, or Bingo Calls. The categories are ready for your new recordings.",
+                        x + 24, 166, w - 48, 14, 3, 0xFFFFFFFF);
+                } else if (shopCategory == ShopCategory.SCRIBBLE_SOUNDS) {
+                    label(graphics, "SCRIBBLE SOUND EFFECTS", x + 24, 144, 0xFFFFE45C);
+                    wrappedLabel(graphics, "Scribble sound-effect slots are ready. Recordings have not been supplied yet.",
+                        x + 24, 166, w - 48, 14, 3, 0xFFFFFFFF);
+                } else if (shopCategory == ShopCategory.BINGO_CALLS) {
+                    label(graphics, "BINGO CALL PACKS", x + 24, 144, 0xFFFFE45C);
+                    wrappedLabel(graphics, "British 90-ball • American 75-ball • Arcade calls • Themed announcers. The pack categories are ready for additional recordings.",
+                        x + 24, 166, w - 48, 14, 3, 0xFFFFFFFF);
+                }
                 if (!shopPopupOpen && !selectedShopId.isEmpty()) {
                     panel(graphics, x + 12, this.height - 72, w - 24, 56, 0xFF252D60);
                     label(graphics, shopPreviewIcon(selectedShopId), x + 24, this.height - 56, 0xFFFFFFFF);

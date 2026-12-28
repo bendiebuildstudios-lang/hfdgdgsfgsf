@@ -243,6 +243,9 @@ public final class PartyGamesImageTheme {
                 case "clownfish" -> "Nemo";
                 case "racecar" -> "Lightning McQueen";
                 case "balloongrandpa" -> "Carl Fredricksen";
+                case "tapdancingrabbit" -> "Thumper";
+                case "beauty" -> "Belle";
+                case "longhair_princess" -> "Rapunzel";
                 case "pizzaa" -> "Pizza";
                 case "oramge" -> "Orange";
                 case "crossiant" -> "Croissant";
