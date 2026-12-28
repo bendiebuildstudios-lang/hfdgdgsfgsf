@@ -168,16 +168,16 @@ public final class PartyGamesRelayClient {
                             Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
                     });
                 }
-                else if (event.equals("chess_action") && isHost() && message.has("data")) {
+                else if (event.equals("checkers_action") && isHost() && message.has("data")) {
                     String actor = message.has("from") ? message.get("from").getAsString() : "";
                     String move = message.getAsJsonObject("data").get("move").getAsString();
-                    Minecraft.getInstance().execute(() -> PartyChessState.receiveRemoteAction(actor, move));
-                } else if (event.equals("chess_snapshot") && message.has("data")) {
-                    String fen = message.getAsJsonObject("data").get("fen").getAsString();
+                    Minecraft.getInstance().execute(() -> PartyCheckersState.receiveRemoteAction(actor, move));
+                } else if (event.equals("checkers_snapshot") && message.has("data")) {
+                    String board = message.getAsJsonObject("data").get("board").getAsString();
                     Minecraft.getInstance().execute(() -> {
-                        PartyChessState.applyRemoteSnapshot(fen);
-                        if (!(Minecraft.getInstance().gui.screen() instanceof PartyChessScreen))
-                            Minecraft.getInstance().gui.setScreen(new PartyChessScreen());
+                        PartyCheckersState.applyRemoteSnapshot(board);
+                        if (!(Minecraft.getInstance().gui.screen() instanceof PartyCheckersScreen))
+                            Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
                     });
                 }
             }
@@ -405,15 +405,15 @@ public final class PartyGamesRelayClient {
     }
 
 
-    public static void sendChessAction(String move) {
+    public static void sendCheckersAction(String move) {
         WebSocket ws=socket;if(ws==null||ws.isOutputClosed())return;
-        JsonObject message=new JsonObject();message.addProperty("type","event");message.addProperty("event","chess_action");
+        JsonObject message=new JsonObject();message.addProperty("type","event");message.addProperty("event","checkers_action");
         JsonObject data=new JsonObject();data.addProperty("move",move);message.add("data",data);ws.sendText(message.toString(),true);
     }
-    public static void publishChessSnapshot(String fen) {
+    public static void publishCheckersSnapshot(String board) {
         WebSocket ws=socket;if(ws==null||!host||ws.isOutputClosed())return;
-        JsonObject message=new JsonObject();message.addProperty("type","event");message.addProperty("event","chess_snapshot");
-        JsonObject data=new JsonObject();data.addProperty("fen",fen);message.add("data",data);ws.sendText(message.toString(),true);
+        JsonObject message=new JsonObject();message.addProperty("type","event");message.addProperty("event","checkers_snapshot");
+        JsonObject data=new JsonObject();data.addProperty("board",board);message.add("data",data);ws.sendText(message.toString(),true);
     }
 
     public static void leave() {
