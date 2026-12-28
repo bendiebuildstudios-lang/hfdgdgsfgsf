@@ -137,6 +137,19 @@ public final class PartyGamesRelayClient {
                         if (Minecraft.getInstance().gui.screen() instanceof PartyGamesTutorialScreen tutorial)
                             tutorial.skipFromVote();
                     });
+                } else if (event.equals("image_vote_start") && !isHost() && message.has("data")) {
+                    JsonArray themes = message.getAsJsonObject("data").getAsJsonArray("themes");
+                    List<PartyGamesImageTheme.Theme> choices = new ArrayList<>();
+                    for (var item : themes) {
+                        try { choices.add(PartyGamesImageTheme.Theme.valueOf(item.getAsString())); }
+                        catch (IllegalArgumentException ignored) { }
+                    }
+                    if (choices.size() == 3) Minecraft.getInstance().execute(() ->
+                        Minecraft.getInstance().gui.setScreen(new PartyGamesImageVoteScreen(choices, false)));
+                } else if (event.equals("image_vote") && isHost() && message.has("data")) {
+                    String voterId = message.has("from") ? message.get("from").getAsString() : "";
+                    String theme = message.getAsJsonObject("data").get("theme").getAsString();
+                    Minecraft.getInstance().execute(() -> PartyGamesImageVoteScreen.receiveVote(voterId, theme));
                 } else if (event.equals("tutorial_start") && !isHost() && message.has("data")) {
                     JsonObject data = message.getAsJsonObject("data");
                     PartyGamesGameState.Mode tutorialMode = PartyGamesGameState.Mode.valueOf(data.get("mode").getAsString());
@@ -215,6 +228,32 @@ public final class PartyGamesRelayClient {
         JsonObject message = new JsonObject();
         message.addProperty("type", "state");
         message.add("state", PartyGamesGameState.relaySnapshot());
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void sendImageVoteStart(List<PartyGamesImageTheme.Theme> options) {
+        WebSocket ws = socket;
+        if (ws == null || !host || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "image_vote_start");
+        JsonObject data = new JsonObject();
+        JsonArray themes = new JsonArray();
+        options.forEach(theme -> themes.add(theme.name()));
+        data.add("themes", themes);
+        message.add("data", data);
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void sendImageVote(PartyGamesImageTheme.Theme theme) {
+        WebSocket ws = socket;
+        if (ws == null || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "image_vote");
+        JsonObject data = new JsonObject();
+        data.addProperty("theme", theme.name());
+        message.add("data", data);
         ws.sendText(message.toString(), true);
     }
 
