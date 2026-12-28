@@ -55,7 +55,6 @@ public final class PartyCheckersScreen extends Screen {
         g.centeredText(font,Component.literal("🔴  CHECKERS"),cx,18,0xFFFFD84D);
         if(!PartyCheckersState.active()){
             g.centeredText(font,Component.literal("SINGLEPLAYER OR MULTIPLAYER"),cx,height/2-82,0xFFFFFFFF);
-            g.centeredText(font,Component.literal(PartyGamesRelayClient.status()),cx,height/2+82,0xFFB8C8FF);
             if(PartyGamesRelayClient.isConnected()){
                 g.centeredText(font,Component.literal("PARTY CODE: "+PartyGamesRelayClient.lobbyCode()),cx,height/2+104,0xFFFFE45C);
                 g.centeredText(font,Component.literal(PartyGamesRelayClient.isHost()?"You are Red • host starts":"Waiting for host to start checkers"),cx,height/2+122,0xFFFFFFFF);
@@ -71,11 +70,21 @@ public final class PartyCheckersScreen extends Screen {
                 
                 g.fill(x,y,x+cell,y+cell,color);
                 String piece=PartyCheckersState.pieceAt(sq);
-                if(!piece.equals("."))g.centeredText(font,Component.literal(piece.equals("r")?"●":piece.equals("R")?"♛":piece.equals("b")?"●":"♕"),x+cell/2,y+cell/2-8,piece.equals("r")||piece.equals("R")?0xFFCC3333:0xFF171717);
+                if(!piece.equals("."))drawCheckerPiece(g,x,y,cell,piece.equals("r")||piece.equals("R"),Character.isUpperCase(piece.charAt(0)));
             }
             g.centeredText(font,Component.literal(PartyCheckersState.multiplayer()?(PartyCheckersState.localRed()?"You are Red":"You are Black"):"You are Red • Bot is Black"),cx,top+size+8,0xFFB8C8FF);
         }
         super.extractRenderState(g,mx,my,delta);
     }
+    private static void drawCheckerPiece(GuiGraphicsExtractor g,int x,int y,int cell,boolean red,boolean king){
+        int cx=x+cell/2,cy=y+cell/2+1,r=Math.max(5,cell/2-4);
+        int edge=0xFF171717,base=red?0xFFC83D45:0xFF20242B,light=red?0xFFFF8585:0xFF858C98;
+        for(int dy=-r;dy<=r;dy++){int half=(int)Math.sqrt(r*r-dy*dy);g.fill(cx-half,cy+dy,cx+half+1,cy+dy+1,edge);}
+        int inner=r-2;
+        for(int dy=-inner;dy<=inner;dy++){int half=(int)Math.sqrt(inner*inner-dy*dy);g.fill(cx-half,cy+dy,cx+half+1,cy+dy+1,base);}
+        for(int dy=-inner+2;dy<=-inner/2;dy++){int half=(int)Math.sqrt(Math.max(0,inner*inner-dy*dy));g.fill(cx-half+2,cy+dy,cx+half-1,cy+dy+1,light);}
+        if(king){int gold=0xFFFFD84D;g.fill(cx-r/2,cy,cx+r/2+1,cy+2,gold);g.fill(cx-r/2,cy-4,cx-r/2+2,cy+1,gold);g.fill(cx-1,cy-6,cx+2,cy+1,gold);g.fill(cx+r/2-1,cy-4,cx+r/2+2,cy+1,gold);}
+    }
+
     @Override public boolean isPauseScreen(){return false;}
 }

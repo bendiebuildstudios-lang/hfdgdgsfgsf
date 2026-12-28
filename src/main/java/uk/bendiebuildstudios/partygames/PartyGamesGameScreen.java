@@ -683,6 +683,13 @@ public final class PartyGamesGameScreen extends Screen {
             .get(Identifier.fromNamespaceAndPath("minecraft", id)).orElseThrow().value();
     }
 
+    public static void drawPetPreviewScaled(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font,
+        int left, int top, int mouseX, int mouseY, float scale) {
+        graphics.pose().pushMatrix();graphics.pose().translate(left,top);graphics.pose().scale(scale,scale);
+        drawPetPreview(graphics,font,0,0,(int)((mouseX-left)/scale),(int)((mouseY-top)/scale));
+        graphics.pose().popMatrix();
+    }
+
     public static void drawPetPreview(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, int left, int top, int mouseX, int mouseY) {
         var level = Minecraft.getInstance().level;
         String pet = CosmeticProfile.equipped();

@@ -1,6 +1,11 @@
 package uk.bendiebuildstudios.partygames;
 
 import java.util.List;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -14,8 +19,10 @@ public final class PartyBingoPopout {
     private static boolean popoutPlayersVisible = true, popoutPetsVisible = true;
     private static boolean mainPlayersVisible = true, mainPetsVisible = true, mainSettingsOpen;
     private static boolean popoutSettingsOpen, hidePopoutGui, hideRecentCalls, hideCountdown;
-    private static int petPosition, playersPosition, cardPosition;
-    private static String selectedPosition = "PET";
+    private static int petX=-1,petY=-1,playersX=-1,playersY=-1,cardX=-1,cardY=-1;
+    private static float petScale=1.0F,playersScale=1.0F,cardScale=1.0F;
+    private static int draggingWidget=-1,resizingWidget=-1;
+    static { loadLayout(); }
     private static boolean mainCardVisible = true;
     public static boolean mainCardVisible() { return mainCardVisible; }
     public static void toggleMainCard() { mainCardVisible = !mainCardVisible; }
@@ -52,16 +59,16 @@ public final class PartyBingoPopout {
     public static boolean enabled() { return enabled; }
     public static void toggle() { enabled = !enabled; }
 
-    private static int[] position(int width, int height, int widget, int widgetWidth, int widgetHeight) {
-        int choice = widget == 0 ? petPosition : widget == 1 ? playersPosition : cardPosition;
-        return switch (choice) {
-            case 1 -> new int[]{8, widget == 0 ? 8 : 42};
-            case 2 -> new int[]{Math.max(8, (width - widgetWidth) / 2), widget == 0 ? 8 : 42};
-            case 3 -> new int[]{8, Math.max(8, height - widgetHeight - 8)};
-            default -> widget == 0 ? new int[]{8, 8}
-                : widget == 1 ? new int[]{width - widgetWidth - 8, 8}
-                : new int[]{width - widgetWidth - 8, height - widgetHeight - 28};
-        };
+    private static float widgetScale(int widget){return widget==0?petScale:widget==1?playersScale:cardScale;}
+    private static int[] position(int width,int height,int widget,int widgetWidth,int widgetHeight){
+        float s=widgetScale(widget);
+        int x=widget==0?petX:widget==1?playersX:cardX,y=widget==0?petY:widget==1?playersY:cardY;
+        if(x<0)x=widget==0?8:width-Math.round(widgetWidth*s)-8;
+        if(y<0)y=widget==2?height-Math.round(widgetHeight*s)-28:8;
+        x=Math.max(4,Math.min(x,Math.max(4,width-Math.round(widgetWidth*s)-4)));
+        y=Math.max(4,Math.min(y,Math.max(4,height-Math.round(widgetHeight*s)-4)));
+        if(widget==0){petX=x;petY=y;}else if(widget==1){playersX=x;playersY=y;}else{cardX=x;cardY=y;}
+        return new int[]{x,y};
     }
 
     public static boolean hideCountdown() { return hideCountdown; }
@@ -74,11 +81,12 @@ public final class PartyBingoPopout {
         if (!hidePopoutGui) {
             if (popoutPetsVisible && !CosmeticProfile.equipped().isEmpty()) {
                 int[] pos = position(w, h, 0, 108, 134);
-                PartyGamesGameScreen.drawPetPreview(g, mc.font, pos[0], pos[1], (int) mc.mouseHandler.xpos(), (int) mc.mouseHandler.ypos());
+                PartyGamesGameScreen.drawPetPreviewScaled(g, mc.font, pos[0], pos[1], (int) mc.mouseHandler.xpos(), (int) mc.mouseHandler.ypos(), petScale);
             }
             drawPlayers(g, mc, w, h);
             drawCard(g, mc, w, h);
             drawBingoButton(g, mc, w, h);
+            if(popoutSettingsOpen)drawResizeHandles(g,w,h);
         }
         if (!hidePopoutGui && !hideRecentCalls) drawRecentCallsAndCaption(g, mc, w);
         g.fill(w - 58, 8, w - 35, 31, 0xDD101820);
@@ -88,38 +96,71 @@ public final class PartyBingoPopout {
         if (popoutSettingsOpen) drawSettings(g, mc, w, h);
     }
 
-    private static void drawSettings(GuiGraphicsExtractor g, Minecraft mc, int width, int height) {
-        int left = Math.max(8, width - 238), top = 38;
-        g.fill(left, top, width - 8, top + 142, 0xF0101828);
-        g.fill(left, top, width - 8, top + 3, 0xFFFFD84D);
-        g.text(mc.font, Component.literal("POPOUT SETTINGS"), left + 8, top + 8, 0xFFFFD84D);
-        g.text(mc.font, Component.literal("Move: " + selectedPosition + "  [click row]"), left + 8, top + 24, 0xFFFFFFFF);
-        g.text(mc.font, Component.literal("Pet location: " + locationName(petPosition)), left + 8, top + 42, 0xFFFFFFFF);
-        g.text(mc.font, Component.literal("Players location: " + locationName(playersPosition)), left + 8, top + 58, 0xFFFFFFFF);
-        g.text(mc.font, Component.literal("Card location: " + locationName(cardPosition)), left + 8, top + 74, 0xFFFFFFFF);
-        g.text(mc.font, Component.literal("Hide entire GUI: " + onOff(hidePopoutGui)), left + 8, top + 91, 0xFFFFFFFF);
-        g.text(mc.font, Component.literal("Hide 5 recent calls: " + onOff(hideRecentCalls)), left + 8, top + 107, 0xFFFFFFFF);
-        g.text(mc.font, Component.literal("Hide countdown: " + onOff(hideCountdown)), left + 8, top + 123, 0xFFFFFFFF);
+    private static void drawSettings(GuiGraphicsExtractor g,Minecraft mc,int width,int height){
+        int left=Math.max(8,width-250),top=38;
+        g.fill(left,top,width-8,top+122,0xF0101828);g.fill(left,top,width-8,top+3,0xFFFFD84D);
+        g.text(mc.font,Component.literal("POPOUT SETTINGS"),left+8,top+8,0xFFFFD84D);
+        g.text(mc.font,Component.literal("Drag a widget's top bar to move it."),left+8,top+25,0xFFFFFFFF);
+        g.text(mc.font,Component.literal("Drag its bottom-right corner to resize."),left+8,top+40,0xFFFFFFFF);
+        g.text(mc.font,Component.literal("Hide entire GUI: "+onOff(hidePopoutGui)),left+8,top+61,0xFFFFFFFF);
+        g.text(mc.font,Component.literal("Hide 5 recent calls: "+onOff(hideRecentCalls)),left+8,top+78,0xFFFFFFFF);
+        g.text(mc.font,Component.literal("Hide countdown: "+onOff(hideCountdown)),left+8,top+95,0xFFFFFFFF);
     }
-
-    private static String onOff(boolean value) { return value ? "ON" : "OFF"; }
-    private static String locationName(int value) {
-        return switch (value) { case 1 -> "TOP LEFT"; case 2 -> "TOP CENTRE"; case 3 -> "BOTTOM LEFT"; default -> "DEFAULT"; };
+    private static String onOff(boolean value){return value?"ON":"OFF";}
+    private static boolean beginWidgetEdit(double x,double y,int width,int height){
+        int[][] pos={position(width,height,0,108,134),position(width,height,1,124,88),position(width,height,2,britishCard()?134:118,176)};
+        int[] ws={108,124,britishCard()?134:118},hs={134,88,176};
+        for(int i=0;i<3;i++){float s=widgetScale(i);int left=pos[i][0],top=pos[i][1],w=Math.round(ws[i]*s),h=Math.round(hs[i]*s);
+            if(x>=left+w-12&&x<=left+w+2&&y>=top+h-12&&y<=top+h+2){resizingWidget=i;draggingWidget=-1;return true;}
+            if(x>=left&&x<=left+w&&y>=top&&y<=top+13){draggingWidget=i;resizingWidget=-1;return true;}
+        }return false;
     }
-
-    private static boolean handleSettingsClick(double x, double y, int width) {
-        int left = Math.max(8, width - 238), top = 38;
-        if (x < left || x > width - 8 || y < top || y > top + 142) return false;
-        if (y < top + 41) return true;
-        if (y < top + 57) { petPosition = (petPosition + 1) % 4; selectedPosition = "PET"; }
-        else if (y < top + 73) { playersPosition = (playersPosition + 1) % 4; selectedPosition = "PLAYERS"; }
-        else if (y < top + 89) { cardPosition = (cardPosition + 1) % 4; selectedPosition = "CARD"; }
-        else if (y < top + 105) hidePopoutGui = !hidePopoutGui;
-        else if (y < top + 121) hideRecentCalls = !hideRecentCalls;
-        else hideCountdown = !hideCountdown;
+    private static boolean handleSettingsClick(double x,double y,int width){
+        int left=Math.max(8,width-250),top=38;
+        if(x<left||x>width-8||y<top+55||y>top+122)return false;
+        if(y<top+76)hidePopoutGui=!hidePopoutGui;
+        else if(y<top+93)hideRecentCalls=!hideRecentCalls;else hideCountdown=!hideCountdown;
         return true;
     }
+    public static boolean handleChatDrag(Screen screen,MouseButtonEvent event,double dx,double dy){
+        if(!enabled||!(screen instanceof ChatScreen)||!popoutSettingsOpen||event.button()!=0)return false;
+        if(draggingWidget>=0){if(draggingWidget==0){petX+=Math.round(dx);petY+=Math.round(dy);}
+            else if(draggingWidget==1){playersX+=Math.round(dx);playersY+=Math.round(dy);}
+            else{cardX+=Math.round(dx);cardY+=Math.round(dy);}return true;}
+        if(resizingWidget>=0){float s=widgetScale(resizingWidget)+(float)((dx+dy)/180.0);
+            s=Math.max(0.65F,Math.min(1.8F,s));if(resizingWidget==0)petScale=s;else if(resizingWidget==1)playersScale=s;else cardScale=s;return true;}
+        return false;
+    }
+    public static boolean handleChatRelease(Screen screen,MouseButtonEvent event){
+        if(!(screen instanceof ChatScreen)||event.button()!=0)return false;
+        boolean changed=draggingWidget>=0||resizingWidget>=0;draggingWidget=-1;resizingWidget=-1;
+        if(changed)saveLayout();return changed;
+    }
+    private static void loadLayout(){
+        try{Path file=FabricLoader.getInstance().getConfigDir().resolve("party-games-popout.properties");if(!Files.exists(file))return;
+            Properties q=new Properties();try(var in=Files.newInputStream(file)){q.load(in);}
+            petX=Integer.parseInt(q.getProperty("petX","-1"));petY=Integer.parseInt(q.getProperty("petY","-1"));
+            playersX=Integer.parseInt(q.getProperty("playersX","-1"));playersY=Integer.parseInt(q.getProperty("playersY","-1"));
+            cardX=Integer.parseInt(q.getProperty("cardX","-1"));cardY=Integer.parseInt(q.getProperty("cardY","-1"));
+            petScale=Float.parseFloat(q.getProperty("petScale","1"));playersScale=Float.parseFloat(q.getProperty("playersScale","1"));cardScale=Float.parseFloat(q.getProperty("cardScale","1"));
+        }catch(Exception ignored){}
+    }
+    private static void saveLayout(){
+        try{Path file=FabricLoader.getInstance().getConfigDir().resolve("party-games-popout.properties");Properties q=new Properties();
+            q.setProperty("petX",Integer.toString(petX));q.setProperty("petY",Integer.toString(petY));
+            q.setProperty("playersX",Integer.toString(playersX));q.setProperty("playersY",Integer.toString(playersY));
+            q.setProperty("cardX",Integer.toString(cardX));q.setProperty("cardY",Integer.toString(cardY));
+            q.setProperty("petScale",Float.toString(petScale));q.setProperty("playersScale",Float.toString(playersScale));q.setProperty("cardScale",Float.toString(cardScale));
+            Files.createDirectories(file.getParent());try(OutputStream out=Files.newOutputStream(file)){q.store(out,"Minecraft Party Games popout layout");}
+        }catch(Exception ignored){}
+    }
 
+    private static void drawResizeHandles(GuiGraphicsExtractor g,int width,int height){
+        int[][] pos={position(width,height,0,108,134),position(width,height,1,124,88),position(width,height,2,britishCard()?134:118,176)};
+        int[] ws={108,124,britishCard()?134:118},hs={134,88,176};
+        for(int i=0;i<3;i++){float s=widgetScale(i);int x=pos[i][0],y=pos[i][1],w=Math.round(ws[i]*s),h=Math.round(hs[i]*s);
+            g.fill(x,y,x+w,y+3,0xFF43C9E8);g.fill(x+w-9,y+h-9,x+w,y+h,0xFFFFD84D);}
+    }
     private static void drawRecentCallsAndCaption(GuiGraphicsExtractor g, Minecraft mc, int width) {
         List<Integer> recent = PartyGamesGameState.recentCalls();
         int boxW = 30, gap = 4;
@@ -175,44 +216,35 @@ public final class PartyBingoPopout {
         if (!popoutPlayersVisible) return;
         List<PartyGamesRelayClient.Player> party = PartyGamesGameScreen.displayPlayers();
         int count = Math.min(5, Math.max(5, party.size()));
-        int[] pos = position(width, height, 1, 124, 23 + count * 13);
-        int left = pos[0], top = pos[1];
-        g.fill(left, top, width - 8, top + 23 + count * 13, 0xCC101820);
-        g.fill(left, top, width - 8, top + 3, 0xFFE34B59);
-        g.centeredText(mc.font, Component.literal("PLAYERS (" + party.size() + ")"),
-            left + 62, top + 7, 0xFFFF7777);
-        String[] examples = {"Alex", "Sam", "Jordan", "Taylor", "Morgan"};
-        for (int i = 0; i < count; i++) {
-            String name = i < party.size() ? party.get(i).name() : examples[i] + " (preview)";
-            g.text(mc.font, Component.literal(name), left + 6, top + 21 + i * 13, 0xFFFFFFFF);
-        }
+        int[] pos=position(width,height,1,124,23+count*13);
+        g.pose().pushMatrix();g.pose().translate(pos[0],pos[1]);g.pose().scale(playersScale,playersScale);
+        g.fill(0,0,124,23+count*13,0xCC101820);g.fill(0,0,124,3,0xFFE34B59);
+        g.centeredText(mc.font,Component.literal("PLAYERS ("+party.size()+")"),62,7,0xFFFF7777);
+        String[] examples={"Alex","Sam","Jordan","Taylor","Morgan"};
+        for(int i=0;i<count;i++){String name=i<party.size()?party.get(i).name():examples[i]+" (preview)";g.text(mc.font,Component.literal(name),6,21+i*13,0xFFFFFFFF);}
+        g.pose().popMatrix();
     }
 
     private static boolean britishCard() { return PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90; }
-    private static int cardX(int width) { return position(width, Minecraft.getInstance().getWindow().getGuiScaledHeight(), 2, britishCard() ? 144 : 132, 176)[0]; }
-    private static int cardY(int height) { return position(Minecraft.getInstance().getWindow().getGuiScaledWidth(), height, 2, britishCard() ? 144 : 132, 176)[1]; }
+    private static int cardX(int width) { return position(width, Minecraft.getInstance().getWindow().getGuiScaledHeight(), 2, britishCard() ? 134 : 118, 176)[0]; }
+    private static int cardY(int height) { return position(Minecraft.getInstance().getWindow().getGuiScaledWidth(), height, 2, britishCard() ? 134 : 118, 176)[1]; }
     private static int cardContentHeight() {
         return britishCard() ? 124
             : (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5) * (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 19 : 19) + 22;
     }
-    private static int bingoButtonX(int width) {
-        int cols = britishCard() ? 9 : (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5);
-        int cellW = britishCard() ? 14 : 22;
-        int cardLeft = cardX(width);
-        int cardWidth = cols * cellW;
-        return cardLeft + (cardWidth - 68) / 2;
-    }
-    private static int bingoButtonY(int height) { return cardY(height) + cardContentHeight() + 5; }
-
-    private static void drawBingoButton(GuiGraphicsExtractor g, Minecraft mc, int width, int height) {
-        int x = bingoButtonX(width), y = bingoButtonY(height);
-        g.fill(x, y, x + 68, y + 17, 0xFFFFD83D);
-        g.fill(x + 2, y + 2, x + 66, y + 15, 0xFFFFEE86);
-        g.centeredText(mc.font, Component.literal("BINGO!"), x + 34, y + 5, 0xFF17202A);
+    private static int bingoButtonX(int width){int cols=britishCard()?9:(PartyGamesGameState.mode==PartyGamesGameState.Mode.ARCADE_4X4?4:5);int cw=britishCard()?14:22;return cardX(width)+Math.round(((cols*cw-68)/2.0F)*cardScale);}
+    private static int bingoButtonY(int height){return cardY(height)+Math.round((cardContentHeight()+5)*cardScale);}
+    private static void drawBingoButton(GuiGraphicsExtractor g,Minecraft mc,int width,int height){
+        float s=cardScale;int x=bingoButtonX(width),y=bingoButtonY(height);
+        g.fill(x,y,x+Math.round(68*s),y+Math.round(17*s),0xFFFFD83D);
+        g.fill(x+Math.round(2*s),y+Math.round(2*s),x+Math.round(66*s),y+Math.round(15*s),0xFFFFEE86);
+        g.centeredText(mc.font,Component.literal("BINGO!"),x+Math.round(34*s),y+Math.round(5*s),0xFF17202A);
     }
 
-    private static void drawCard(GuiGraphicsExtractor g, Minecraft mc, int width, int height) {
-        int x = cardX(width), y = cardY(height);
+    private static void drawCard(GuiGraphicsExtractor g,Minecraft mc,int width,int height){
+        int[] pos=position(width,height,2,britishCard()?134:118,176);
+        g.pose().pushMatrix();g.pose().translate(pos[0],pos[1]);g.pose().scale(cardScale,cardScale);
+        int x=0,y=0;
         boolean british = britishCard();
         int rows = british ? 9 : (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5);
         int cols = british ? 9 : rows;
@@ -285,6 +317,7 @@ public final class PartyBingoPopout {
             g.centeredText(mc.font, Component.literal(PartyGamesGameState.stageName().replace("WIN: ", "") + " WINNING CARD"),
                 x + cols * cellW / 2, y + cardH - 10, 0xFFFF7777);
         }
+        g.pose().popMatrix();
     }
 
     public static boolean isWinningSquare(int[][][] cards, boolean[][][] marks, int ticket, int row, int col) {
@@ -356,6 +389,7 @@ public final class PartyBingoPopout {
             popoutSettingsOpen = !popoutSettingsOpen;
             return true;
         }
+        if (popoutSettingsOpen && beginWidgetEdit(mx,my,screen.width,screen.height)) return true;
         if (popoutSettingsOpen && handleSettingsClick(mx, my, screen.width)) return true;
         if (mx >= screen.width-31 && mx <= screen.width-8 && my >= 8 && my <= 31) {
             Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
@@ -363,19 +397,21 @@ public final class PartyBingoPopout {
         }
         int[] petPos = position(screen.width, screen.height, 0, 108, 134);
         if (!hidePopoutGui && popoutPetsVisible && !CosmeticProfile.equipped().isEmpty()
-            && mx >= petPos[0] && mx <= petPos[0] + 108 && my >= petPos[1] && my <= petPos[1] + 134) {
+            && mx >= petPos[0] && mx <= petPos[0] + 108*petScale && my >= petPos[1] && my <= petPos[1] + 134*petScale) {
             if (PartyGamesGameState.petEmeraldVisible() && PartyGamesGameState.collectPetEmerald()) return true;
             PartyGamesGameState.interactWithPet(); return true;
         }
         if (hidePopoutGui) return false;
         int buttonX = bingoButtonX(screen.width), buttonY = bingoButtonY(screen.height);
-        if (mx >= buttonX && mx < buttonX + 68 && my >= buttonY && my < buttonY + 17) {
+        if (mx >= buttonX && mx < buttonX + 68*cardScale && my >= buttonY && my < buttonY + 17*cardScale) {
             if (!PartyGamesGameState.claimBingo()) PartyGamesAudio.playInvalidBingo();
             return true;
         }
         // Let players mark called numbers directly on the compact card while chat is open.
         if (!PartyGamesGameState.roundClaimed) {
             int x = cardX(screen.width), y = cardY(screen.height);
+            double cardMx=(mx-x)/cardScale,cardMy=(my-y)/cardScale;
+            x=0;y=0;mx=cardMx;my=cardMy;
             if (britishCard()) {
                 int cellW = 14, cellH = 11;
                 for (int ticket = 0; ticket < 3; ticket++) {

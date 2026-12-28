@@ -494,6 +494,10 @@ public final class PartyGamesClient implements ClientModInitializer {
                 ScreenEvents.afterExtract(screen).register((currentScreen, graphics, mouseX, mouseY, tickProgress) -> PartyBingoPopout.render(graphics));
                 ScreenMouseEvents.afterMouseClick(screen).register((currentScreen, click, doubleClick) ->
                     PartyBingoPopout.handleChatClick(currentScreen, click));
+                ScreenMouseEvents.afterMouseDrag(screen).register((currentScreen, drag, dx, dy, consumed) ->
+                    PartyBingoPopout.handleChatDrag(currentScreen, drag, dx, dy));
+                ScreenMouseEvents.afterMouseRelease(screen).register((currentScreen, release, consumed) ->
+                    PartyBingoPopout.handleChatRelease(currentScreen, release));
             }
         });
 
