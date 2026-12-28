@@ -135,14 +135,17 @@ public final class PartyGamesClient implements ClientModInitializer {
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
             dispatcher.register(ClientCommands.literal("bingoversion").executes(context -> {
+                int installs = BingoInstallCounter.successfulInstalls();
                 context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games installed version: "
                     + VERSION + "+" + VARIANT + " (build " + VARIANT + ")."));
+                context.getSource().sendFeedback(Component.literal("§7Successful Bingo hot-updater installs: " + installs));
                 return 1;
             }));
             dispatcher.register(ClientCommands.literal("checkversion").executes(context -> {
+                int installs = BingoInstallCounter.successfulInstalls();
                 context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games installed version: "
                     + VERSION + "+" + VARIANT + " (build " + VARIANT + ")."));
-                context.getSource().sendFeedback(Component.literal("§7Check the latest release/build number before updating."));
+                context.getSource().sendFeedback(Component.literal("§7Successful Bingo hot-updater installs: " + installs));
                 return 1;
             }));
             dispatcher.register(ClientCommands.literal("bingofind")
@@ -372,8 +375,12 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .executes(context -> PartyBingoNpc.setNameConfig(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("setnpcskin").then(ClientCommands.argument("url", StringArgumentType.greedyString())
                     .executes(context -> PartyBingoNpc.setSkinConfig(StringArgumentType.getString(context, "url"), context.getSource()))))
-                .then(ClientCommands.literal("setbingonumber").then(ClientCommands.argument("number", IntegerArgumentType.integer(1, 90))
-                    .executes(context -> PartyBingoNpc.setNumber(IntegerArgumentType.getInteger(context, "number"), context.getSource()))))
+                .then(ClientCommands.literal("setbingonumber")
+                    .executes(context -> BingoHologramManager.setCurrentPosition(context.getSource()))
+                    .then(ClientCommands.argument("number", IntegerArgumentType.integer(1, 90))
+                        .executes(context -> PartyBingoNpc.setNumber(IntegerArgumentType.getInteger(context, "number"), context.getSource()))))
+                .then(ClientCommands.literal("setbingolastfive").executes(context -> BingoHologramManager.setHistoryPosition(context.getSource())))
+                .then(ClientCommands.literal("setbingohistory").executes(context -> BingoHologramManager.setHistoryPosition(context.getSource())))
                 .then(ClientCommands.literal("recordwalk").executes(context -> PartyBingoNpc.recordWalk(context.getSource())))
                 .then(ClientCommands.literal("stopwalk").executes(context -> PartyBingoNpc.stopWalk(context.getSource())))
                 .then(ClientCommands.literal("playwalk").executes(context -> PartyBingoNpc.playWalk(context.getSource())))

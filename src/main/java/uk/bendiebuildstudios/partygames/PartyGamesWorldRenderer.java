@@ -263,51 +263,98 @@ public final class PartyGamesWorldRenderer {
         poseStack.popPose();
         poseStack.popPose();
 
-        // The hologram shows only the latest call and faces the local player's current direction.
+        // Both holograms billboard horizontally toward the active camera, readable from every side.
+        Minecraft client = Minecraft.getInstance();
+        float facingYaw = client.gameRenderer.getMainCamera().yRot();
         List<Integer> called = PartyGamesGameState.called;
         if (!called.isEmpty()) {
-            Minecraft client = Minecraft.getInstance();
-            float facingYaw = client.player == null ? PartyBingoNpc.yaw() : client.player.getYRot();
-            int latestCall = called.get(called.size() - 1);
+            BingoHologramManager.Position current = BingoHologramManager.currentPosition();
             poseStack.pushPose();
-            poseStack.translate(x, y + 3.25, z);
+            poseStack.translate(current.x(), current.y(), current.z());
             poseStack.mulPose(Axis.YP.rotationDegrees(-facingYaw));
-            poseStack.translate(0.0, 0.0, 1.05);
             float digitWidth = 1.6f, digitHeight = 3.4f, digitGap = 0.35f;
             float numberWidth = digitWidth * 2 + digitGap;
-            float totalWidth = numberWidth;
-            poseStack.translate(-totalWidth / 2.0, 0, 0);
-            context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
-                boolean[][] map = {
-                    {true,true,true,true,true,true,false}, {false,true,true,false,false,false,false},
-                    {true,true,false,true,true,false,true}, {true,true,true,true,false,false,true},
-                    {false,true,true,false,false,true,true}, {true,false,true,true,false,true,true},
-                    {true,false,true,true,true,true,true}, {true,true,true,false,false,false,false},
-                    {true,true,true,true,true,true,true}, {true,true,true,true,false,true,true}
-                };
-                float[][] seg = {
-                    {0,digitHeight, digitWidth,digitHeight}, {digitWidth,digitHeight, digitWidth,digitHeight*0.52f},
-                    {digitWidth,digitHeight*0.52f, digitWidth,0}, {0,0, digitWidth,0},
-                    {0,digitHeight*0.52f, 0,0}, {0,digitHeight, 0,digitHeight*0.52f},
-                    {0,digitHeight*0.52f, digitWidth,digitHeight*0.52f}
-                };
-                {
-                    String digits = Integer.toString(latestCall);
-                    float dx = digits.length() == 1 ? digitWidth + digitGap : 0;
-                    for (int d = 0; d < digits.length(); d++) {
-                        int digit = digits.charAt(d) - '0';
-                        float ox = dx + d * (digitWidth + digitGap);
-                        for (int s = 0; s < 7; s++) if (map[digit][s]) {
-                            float x1 = ox + seg[s][0], y1 = seg[s][1];
-                            float x2 = ox + seg[s][2], y2 = seg[s][3];
-                            out.addVertex(pose, x1, y1, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(8.0f);
-                            out.addVertex(pose, x2, y2, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(2.4f);
-                        }
-                    }
-                }
-            });
+            poseStack.translate(-numberWidth / 2.0, 0, 0);
+            context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(),
+                (pose, out) -> drawSevenSegmentNumber(out, pose, called.get(called.size() - 1),
+                    digitWidth, digitHeight, digitGap, 8.0f, 45, 245, 255));
             poseStack.popPose();
+
+            BingoHologramManager.Position history = BingoHologramManager.historyPosition();
+            if (history != null) {
+                List<Integer> latest = called.subList(Math.max(0, called.size() - 5), called.size());
+                poseStack.pushPose();
+                poseStack.translate(history.x(), history.y(), history.z());
+                poseStack.mulPose(Axis.YP.rotationDegrees(-facingYaw));
+                float smallWidth = 0.52f, smallHeight = 1.12f, smallGap = 0.12f;
+                float oneNumberWidth = smallWidth * 2 + smallGap;
+                float slotGap = 0.24f;
+                float totalWidth = latest.size() * oneNumberWidth + Math.max(0, latest.size() - 1) * slotGap;
+                poseStack.translate(-totalWidth / 2.0, 0, 0);
+                context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
+                    for (int i = 0; i < latest.size(); i++) {
+                        float left = i * (oneNumberWidth + slotGap);
+                        float right = left + oneNumberWidth;
+                        float bottom = -0.08f, top = smallHeight + 0.08f;
+                        addHologramLine(out, pose, left, bottom, right, bottom, 3.0f, 255, 210, 75);
+                        addHologramLine(out, pose, right, bottom, right, top, 3.0f, 255, 210, 75);
+                        addHologramLine(out, pose, right, top, left, top, 3.0f, 255, 210, 75);
+                        addHologramLine(out, pose, left, top, left, bottom, 3.0f, 255, 210, 75);
+                        drawSevenSegmentNumber(out, pose, latest.get(i), smallWidth, smallHeight,
+                            smallGap, 3.5f, 255, 255, 255, left);
+                    }
+                });
+                poseStack.popPose();
+            }
         }
+    }
+
+    private static void drawSevenSegmentNumber(VertexConsumer out, PoseStack.Pose pose, int value,
+                                                float digitWidth, float digitHeight, float digitGap,
+                                                float lineWidth, int red, int green, int blue) {
+        drawSevenSegmentNumber(out, pose, value, digitWidth, digitHeight, digitGap,
+            lineWidth, red, green, blue, 0.0f);
+    }
+
+    private static void drawSevenSegmentNumber(VertexConsumer out, PoseStack.Pose pose, int value,
+                                                float digitWidth, float digitHeight, float digitGap,
+                                                float lineWidth, int red, int green, int blue, float xOffset) {
+        boolean[][] map = {
+            {true,true,true,true,true,true,false}, {false,true,true,false,false,false,false},
+            {true,true,false,true,true,false,true}, {true,true,true,true,false,false,true},
+            {false,true,true,false,false,true,true}, {true,false,true,true,false,true,true},
+            {true,false,true,true,true,true,true}, {true,true,true,false,false,false,false},
+            {true,true,true,true,true,true,true}, {true,true,true,true,false,true,true}
+        };
+        float[][] seg = {
+            {0,digitHeight, digitWidth,digitHeight}, {digitWidth,digitHeight, digitWidth,digitHeight*0.52f},
+            {digitWidth,digitHeight*0.52f, digitWidth,0}, {0,0, digitWidth,0},
+            {0,digitHeight*0.52f, 0,0}, {0,digitHeight, 0,digitHeight*0.52f},
+            {0,digitHeight*0.52f, digitWidth,digitHeight*0.52f}
+        };
+        String digits = Integer.toString(Math.max(0, value));
+        float start = xOffset + (digits.length() == 1 ? digitWidth + digitGap : 0.0f);
+        for (int d = 0; d < digits.length(); d++) {
+            int digit = digits.charAt(d) - '0';
+            float ox = start + d * (digitWidth + digitGap);
+            for (int s = 0; s < 7; s++) if (map[digit][s]) {
+                float x1 = ox + seg[s][0], y1 = seg[s][1];
+                float x2 = ox + seg[s][2], y2 = seg[s][3];
+                out.addVertex(pose, x1, y1, 0).setColor(red, green, blue, 255)
+                    .setNormal(pose, 0, 0, 1).setLineWidth(lineWidth);
+                out.addVertex(pose, x2, y2, 0).setColor(red, green, blue, 255)
+                    .setNormal(pose, 0, 0, 1).setLineWidth(lineWidth);
+            }
+        }
+    }
+
+    private static void addHologramLine(VertexConsumer out, PoseStack.Pose pose,
+                                        float x1, float y1, float x2, float y2,
+                                        float width, int red, int green, int blue) {
+        out.addVertex(pose, x1, y1, 0).setColor(red, green, blue, 255)
+            .setNormal(pose, 0, 0, 1).setLineWidth(width);
+        out.addVertex(pose, x2, y2, 0).setColor(red, green, blue, 255)
+            .setNormal(pose, 0, 0, 1).setLineWidth(width);
     }
 
     /** Disney-only assembly animation: seven saved ingredients fly into a block-built snow-woman. */
