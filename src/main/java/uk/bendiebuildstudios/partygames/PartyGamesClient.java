@@ -54,7 +54,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 21;
+    public static final int VARIANT = 22;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
