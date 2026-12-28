@@ -3,6 +3,7 @@ package uk.bendiebuildstudios.partygames;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -12,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.TeamColor;
 
 /**
  * Uses only the server response to the explicit /characters command.
@@ -162,7 +164,7 @@ public final class PartyCharactersTracker {
             limeTeamScoreboard = scoreboard;
             limeTeam = scoreboard.getPlayerTeam(LIME_TEAM_NAME);
             if (limeTeam == null) limeTeam = scoreboard.addPlayerTeam(LIME_TEAM_NAME);
-            limeTeam.setColor(ChatFormatting.GREEN);
+            limeTeam.setColor(Optional.of(TeamColor.GREEN));
         }
         String scoreboardName = player.getScoreboardName();
         originalTeams.computeIfAbsent(player.getUUID(), ignored -> scoreboard.getPlayersTeam(scoreboardName));
