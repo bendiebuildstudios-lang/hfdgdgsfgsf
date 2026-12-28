@@ -58,7 +58,7 @@ public final class PartyGamesImageVoteScreen extends Screen {
         int gap = 10;
         int total = options.size() * widthEach + (options.size() - 1) * gap;
         int x = (width - total) / 2;
-        int y = Math.max(92, height / 2 - 28);
+        int y = Math.max(92, height / 2 + 92);
         for (PartyGamesImageTheme.Theme theme : options) {
             addRenderableWidget(Button.builder(Component.literal(theme.displayName().toUpperCase(java.util.Locale.ROOT)),
                 button -> vote(theme)).bounds(x, y, widthEach, 36).build());
@@ -92,18 +92,31 @@ public final class PartyGamesImageVoteScreen extends Screen {
         int panelWidth = Math.min(660, width - 24);
         int left = (width - panelWidth) / 2;
         int top = Math.max(30, height / 2 - 112);
-        graphics.fill(left, top, left + panelWidth, top + 224, 0xFF343B78);
+        graphics.fill(left, top, left + panelWidth, top + 306, 0xFF343B78);
         graphics.fill(left, top, left + panelWidth / 4, top + 5, 0xFFFF5C8A);
         graphics.fill(left + panelWidth / 4, top, left + panelWidth / 2, top + 5, 0xFF42D9F5);
         graphics.fill(left + panelWidth / 2, top, left + panelWidth * 3 / 4, top + 5, 0xFFFFD84D);
         graphics.fill(left + panelWidth * 3 / 4, top, left + panelWidth, top + 5, 0xFF8BE36B);
         graphics.centeredText(font, Component.literal("IMAGE GAME • PARTY THEME VOTE"), width / 2, top + 22, 0xFFFFD84D);
-        graphics.centeredText(font, Component.literal(submitted ? "YOUR VOTE HAS BEEN CAST" : "VOTE FOR ONE OF THESE THREE RANDOM THEMES"),
+        graphics.centeredText(font, Component.literal(submitted ? "YOUR VOTE HAS BEEN CAST" : "PICK YOUR PARTY'S IMAGE THEME"),
             width / 2, top + 48, 0xFFFFFFFF);
+        int cardGap = 10;
+        int cardWidth = Math.min(184, (panelWidth - 48 - cardGap * 2) / 3);
+        int cardHeight = 112;
+        int cardsWidth = cardWidth * 3 + cardGap * 2;
+        int cardX = width / 2 - cardsWidth / 2;
+        int imageY = top + 72;
+        for (int i = 0; i < options.size() && i < 3; i++) {
+            PartyGamesImageTheme.Theme theme = options.get(i);
+            int imageX = cardX + i * (cardWidth + cardGap);
+            graphics.fill(imageX - 2, imageY - 2, imageX + cardWidth + 2, imageY + cardHeight + 2, 0xFFFFD84D);
+            graphics.blit(theme.textureFor(1), imageX, imageY, imageX + cardWidth, imageY + cardHeight,
+                0.0F, 1.0F, 0.0F, 1.0F);
+        }
         graphics.centeredText(font, Component.literal(hostScreen
             ? "Voting closes in " + ((ticksLeft + 19) / 20) + " seconds • Votes: " + votes.size()
             : "Waiting for the party host to reveal the winning theme..."),
-            width / 2, top + 154, 0xFFDDE7FF);
+            width / 2, top + 274, 0xFFDDE7FF);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
 
