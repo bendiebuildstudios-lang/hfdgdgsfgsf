@@ -82,6 +82,17 @@ public final class PartyGamesWorldRenderer {
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
         if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
         if (hasFindPlayerTarget()) drawFindPlayerGlow(context, poseStack, client);
+        // /characters highlights use a white outline independent of scoreboard/team colour.
+        for (var player : client.level.players()) {
+            if (PartyCharactersTracker.isCharacterGlowTarget(player)) {
+                AABB box = player.getBoundingBox().inflate(0.10);
+                context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
+                    drawBoxEdges(out, pose, box, 255, 255, 255, 34, 9.0f);
+                    drawBoxEdges(out, pose, box, 255, 255, 255, 105, 5.5f);
+                    drawBoxEdges(out, pose, box, 255, 255, 255, 255, 2.5f);
+                });
+            }
+        }
         if (hasFindPlayerLine()) drawFindPlayerLine(context, poseStack, client);
         poseStack.popPose();
     }
@@ -472,7 +483,7 @@ public final class PartyGamesWorldRenderer {
         if (cachedFindLineFrom == null || cachedFindLineTo == null || now >= nextFindLineRefreshMs) {
             cachedFindLineFrom = client.player.position().add(0.0, client.player.getBbHeight() * 0.72, 0.0);
             cachedFindLineTo = target.position().add(0.0, target.getBbHeight() * 0.72, 0.0);
-            nextFindLineRefreshMs = now + 2000L;
+            nextFindLineRefreshMs = now + 5000L;
         }
         var from = cachedFindLineFrom;
         var to = cachedFindLineTo;
