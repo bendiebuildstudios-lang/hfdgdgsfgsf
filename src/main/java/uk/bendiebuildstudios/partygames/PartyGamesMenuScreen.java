@@ -18,13 +18,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class PartyGamesMenuScreen extends Screen {
-    private enum Page { HOME, MODES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON }
-    private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS }
+    private enum Page { HOME, MODES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON, BATTLE_PASS }
+    private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS, CRATES }
     private enum InventoryCategory { PETS, PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS }
     private ShopCategory shopCategory = ShopCategory.PETS;
     private String selectedShopId = "";
     private String selectedShopName = "";
     private int selectedShopPrice;
+    private int shopPage = 0;
     private boolean shopPopupOpen;
     private InventoryCategory inventoryCategory = InventoryCategory.PETS;
     private int secretHeadClicks;
@@ -38,12 +39,9 @@ public final class PartyGamesMenuScreen extends Screen {
     private Page page = Page.HOME;
 
     private static final int NAV_WIDTH = 174;
-    private static final Identifier HERO_IMAGE =
-        Identifier.fromNamespaceAndPath("partygames", "textures/bingo/fortnite/victory_royale.png");
-    private static final Identifier FOOD_IMAGE =
-        Identifier.fromNamespaceAndPath("partygames", "textures/bingo/food/pizzaa.png");
-    private static final Identifier MARVEL_IMAGE =
-        Identifier.fromNamespaceAndPath("partygames", "textures/bingo/marvel/dp.png");
+    private static final Identifier HERO_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/food/cupcake.png");
+    private static final Identifier FOOD_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/food/donut.png");
+    private static final Identifier MARVEL_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/food/cookie.png");
 
     public PartyGamesMenuScreen() {
         super(Component.literal("Bingo"));
@@ -69,12 +67,12 @@ public final class PartyGamesMenuScreen extends Screen {
                 secretModesOpen = false;
                 secretHeadClicks = 0;
                 show(Page.HOME);
-            }).bounds(navX, navY, navW, 30).build());
-            addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 42, navW);
-            addNavButton("SHOP", Page.SHOP, navX, navY + 84, navW);
-            addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 126, navW);
-            addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 168, navW);
-            addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 210, navW);
+            }).bounds(navX, navY + 10, navW, 28).build());
+            addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 58, navW);
+            addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 96, navW);
+            addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 224, navW);
+            addNavButton("SHOP", Page.SHOP, navX, navY + 262, navW);
+            addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 300, navW);
         }
 
         int x = contentLeft();
@@ -86,15 +84,11 @@ public final class PartyGamesMenuScreen extends Screen {
 
         switch (page) {
             case HOME -> {
-                int heroW = w - 24;
-                int buttonY = 54 + Math.min(this.height - 142, 300) + 16;
-                int buttonW = Math.min(164, (heroW - 28) / 3);
-                int buttonGap = 10;
-                int buttonsX = x + 12 + (heroW - (buttonW * 3 + buttonGap * 2)) / 2;
-                addPrimaryButton("PLAY BINGO", button -> show(Page.MODES), buttonsX, buttonY, buttonW, 28);
-                addSecondaryButton("PARTY LOBBY", button -> show(Page.PARTY), buttonsX + buttonW + buttonGap, buttonY, buttonW, 28);
-                addSecondaryButton("VISIT THE SHOP", button -> show(Page.SHOP), buttonsX + (buttonW + buttonGap) * 2, buttonY, buttonW, 28);
+                int passW = Math.min(210, w - 48);
+                addPrimaryButton("✦  BATTLE PASS  ✦", button -> show(Page.BATTLE_PASS),
+                    x + (w - passW) / 2, Math.min(this.height - 62, 390), passW, 34);
             }
+            case BATTLE_PASS -> addSecondaryButton("BACK HOME", b -> show(Page.HOME), x + 12, 52, 112, 24);
             case MODES -> {
                 int compactGap = 8;
                 int cardY = Math.max(140, Math.min(174, this.height / 7 + 24));
@@ -148,6 +142,7 @@ public final class PartyGamesMenuScreen extends Screen {
                     addSecondaryButton("STAMP COLOURS", b -> setShopCategory(ShopCategory.STAMP_COLOURS), x + 18 + catW, 60, catW, 22);
                     addSecondaryButton("CARD COLOURS", b -> setShopCategory(ShopCategory.CARD_COLOURS), x + 24 + catW * 2, 60, catW, 22);
                     addSecondaryButton("PARTICLE FX", b -> setShopCategory(ShopCategory.PARTICLE_EFFECTS), x + 12, 86, catW, 22);
+                    addSecondaryButton("CRATES", b -> setShopCategory(ShopCategory.CRATES), x + 18 + catW, 86, catW, 22);
                 }
                 int itemY = 132;
                 int row = 0;
@@ -188,14 +183,35 @@ public final class PartyGamesMenuScreen extends Screen {
                         {"particle_stars", "STAR BURST", "1800"}, {"particle_notes", "MUSIC NOTES", "1800"},
                         {"particle_fireflies", "FIREFLIES", "2400"}
                     };
+                    case CRATES -> new String[][] {
+                        {"crate_companion", "COMPANION CRATE", "2500"},
+                        {"crate_rare", "RARE PET CRATE", "6500"},
+                        {"crate_mythic", "MYTHIC PET CRATE", "15000"}
+                    };
                 };
-                if (!shopPopupOpen) for (String[] item : items) {
-                    int col = row % 2;
-                    int line = row / 2;
-                    int itemWidth = Math.max(112, (half * 3) / 4);
-                    int itemX = x + 6 + col * (half + gap) + (half - itemWidth) / 2;
-                    addShopItem(itemX, itemY + line * 24, itemWidth, item[0], item[1], Integer.parseInt(item[2]));
-                    row++;
+                if (!shopPopupOpen) {
+                    java.util.List<String[]> available = new java.util.ArrayList<>();
+                    for (String[] item : items) if (item[0].startsWith("crate_") || !CosmeticProfile.isOwned(item[0])) available.add(item);
+                    int pages = Math.max(1, (available.size() + 9) / 10);
+                    shopPage = Math.max(0, Math.min(shopPage, pages - 1));
+                    for (int index = shopPage * 10; index < Math.min(available.size(), shopPage * 10 + 10); index++) {
+                        String[] item = available.get(index);
+                        int local = index - shopPage * 10;
+                        int col = local / 5;
+                        int line = local % 5;
+                        int itemWidth = Math.max(104, (half * 3) / 4);
+                        int itemX = x + 6 + col * (half + gap) + (half - itemWidth) / 2;
+                        addShopItem(itemX, itemY + line * 28, itemWidth, item[0], item[1], Integer.parseInt(item[2]));
+                    }
+                    int pageY = Math.min(this.height - 38, itemY + 142);
+                    Button prev = Button.builder(Component.literal("◀"), b -> { shopPage = Math.max(0, shopPage - 1); show(Page.SHOP); })
+                        .bounds(centre - 30, pageY, 24, 22).build();
+                    prev.active = shopPage > 0;
+                    addRenderableWidget(prev);
+                    Button next = Button.builder(Component.literal("▶"), b -> { shopPage = Math.min(pages - 1, shopPage + 1); show(Page.SHOP); })
+                        .bounds(centre + 6, pageY, 24, 22).build();
+                    next.active = shopPage < pages - 1;
+                    addRenderableWidget(next);
                 }
             }
             case INVENTORY -> {
@@ -312,7 +328,9 @@ public final class PartyGamesMenuScreen extends Screen {
             int modalX = (this.width - modalW) / 2;
             int modalY = Math.max(90, (this.height - 126) / 2);
             addPrimaryButton(CosmeticProfile.isOwned(selectedShopId) ? "EQUIP" : "BUY", b -> {
-                boolean success = CosmeticProfile.buyOrEquip(selectedShopId, selectedShopPrice);
+                boolean success = selectedShopId.startsWith("crate_")
+                    ? CosmeticProfile.openCrate(selectedShopId, selectedShopPrice)
+                    : CosmeticProfile.buyOrEquip(selectedShopId, selectedShopPrice);
                 if (!success && Minecraft.getInstance().player != null)
                     Minecraft.getInstance().player.sendSystemMessage(Component.literal("§cNot enough Bingold or unlock requirement not met."));
                 else shopPopupOpen = false;
@@ -423,7 +441,7 @@ public final class PartyGamesMenuScreen extends Screen {
         if (CosmeticProfile.isOwned(id)) return CosmeticProfile.isEquipped(id) ? "EQUIPPED  •  " + name : "EQUIP  •  " + name;
         if (id.startsWith("card_")) return name + "  •  WIN " + CosmeticProfile.cardColourWinsRequired(id) + " GAMES";
         if (id.startsWith("sound_")) return name + "  •  WIN " + CosmeticProfile.soundPackWinsRequired(id) + " GAMES";
-        return name + "  •  " + price + " BINGOLD";
+        return name + "  •  🪙 " + price;
     }
 
     private void addShopItem(int x, int y, int width, String id, String name, int price) {
@@ -459,6 +477,11 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private String shopItemDescription(String id) {
+        if (id.startsWith("crate_")) return switch (id) {
+            case "crate_companion" -> "Open a companion crate for a random pet. Every crate guarantees a new companion.";
+            case "crate_rare" -> "A rare pet crate with improved odds of finding an uncommon or rare companion.";
+            default -> "A mythic crate with a small chance of an ultra-rare legendary companion.";
+        };
         if (id.equals("wolf")) return "A loyal wolf companion that follows you around the lobby.";
         if (id.equals("toy_duck")) return "A little toy duck companion for your party adventures.";
         if (id.equals("mini_bee")) return "A tiny buzzing bee companion.";
@@ -590,6 +613,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 case COMING_SOON -> navY + 210;
                 case REDEEM -> navY + 252;
                 case TUTORIAL -> navY;
+                case BATTLE_PASS -> navY + 10;
             };
             graphics.fill(16, activeY, 20, activeY + 30, 0xFFFFD84D);
             String pageLabel = page == Page.COMING_SOON ? "COMING SOON"
@@ -614,14 +638,27 @@ public final class PartyGamesMenuScreen extends Screen {
             centered(graphics, "BINGO CLUB", heroX + heroW / 2, heroY + 30, 0xFFFFE45C);
             centered(graphics, "YOUR PARTY. YOUR GAMES. YOUR MOMENT.", heroX + heroW / 2, heroY + 56, 0xFFFFFFFF);
             centered(graphics, "Bingo nights • mini-games • prizes • friends", heroX + heroW / 2, heroY + 82, 0xFFB9C9FF);
-            centered(graphics, "WELCOME TO THE CLUB", heroX + heroW / 2, heroY + heroH + 64, 0xFFFFE45C);
-            centered(graphics, "Choose a game, invite your friends and collect Bingold rewards.", heroX + heroW / 2, heroY + heroH + 84, 0xFFE0E7FF);
+            
         }
         if (page != Page.HOME) switch (page) {
-            case HOME -> {
-                panel(graphics, x + 8, 48, w - 16, this.height - 116, 0xFF343B78);
-                label(graphics, "BINGO MODE SELECTOR", x + 24, 76, 0xFFFFE45C);
-                label(graphics, "Choose a Bingo game below, or open MINIGAMES from the menu.", x + 24, 100, 0xFFE0E7FF);
+            case HOME -> { }
+            case BATTLE_PASS -> {
+                panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF252D60);
+                centered(graphics, "BINGO CLUB • SEASON ONE", centre, 62, 0xFFFFE45C);
+                centered(graphics, "60 TIERS • WIN GAMES TO PROGRESS", centre, 82, 0xFFFFFFFF);
+                int tier = Math.min(60, CosmeticProfile.wins() + 1);
+                int cellW = Math.max(28, Math.min(48, (w - 70) / 10 - 4));
+                int startX = centre - (cellW * 10 + 36) / 2;
+                for (int i = 1; i <= 60; i++) {
+                    int col = (i - 1) % 10, row = (i - 1) / 10;
+                    int bx = startX + col * (cellW + 3), by = 112 + row * 54;
+                    panel(graphics, bx, by, cellW, 46, i <= tier ? 0xFF4A7A58 : 0xFF343B78);
+                    centered(graphics, Integer.toString(i), bx + cellW / 2, by + 5, 0xFFFFFFFF);
+                    centered(graphics, i == 60 ? "DP" : switch (i % 5) {
+                        case 0 -> "FX"; case 1 -> "🪙"; case 2 -> "SFX"; case 3 -> "PET"; default -> "CARD";
+                    }, bx + cellW / 2, by + 25, 0xFFFFE45C);
+                }
+                centered(graphics, "PROGRESS: TIER " + tier + " / 60 • " + CosmeticProfile.wins() + " WINS", centre, 448, 0xFFFFFFFF);
             }
             case MODES -> {
                 int panelY = 48;
@@ -639,12 +676,12 @@ public final class PartyGamesMenuScreen extends Screen {
             case SHOP -> {
                 panel(graphics, 8, 4, this.width - 16, this.height - 8, 0xFF343B78);
                 centered(graphics, "THE BINGOLD SHOP", centre, 12, 0xFFFFFFFF);
-                centered(graphics, "Your balance: " + CosmeticProfile.bingold() + " BINGOLD", centre, 27, 0xFFFFE45C);
+                centered(graphics, "Your balance: 🪙 " + CosmeticProfile.bingold(), centre, 27, 0xFFFFE45C);
                 if (!shopPopupOpen && !selectedShopId.isEmpty()) {
                     panel(graphics, x + 12, this.height - 72, w - 24, 56, 0xFF252D60);
                     label(graphics, shopPreviewIcon(selectedShopId), x + 24, this.height - 56, 0xFFFFFFFF);
                     label(graphics, selectedShopName, x + 66, this.height - 60, 0xFFFFE45C);
-                    wrappedLabel(graphics, shopItemDescription(selectedShopId), x + 66, this.height - 40, w - 100, 12, 2, 0xFFFFFFFF);
+                    wrappedLabel(graphics, shopItemDescription(selectedShopId), x + 28, this.height - 40, w - 52, 12, 2, 0xFFFFFFFF);
                     String state = CosmeticProfile.isOwned(selectedShopId)
                         ? (CosmeticProfile.isEquipped(selectedShopId) ? "Already equipped" : "Owned — equip it below")
                         : (selectedShopId.startsWith("card_") ? "Unlock requirement: win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games"
@@ -761,12 +798,12 @@ public final class PartyGamesMenuScreen extends Screen {
             graphics.fill(0, 0, this.width, this.height, 0x99000000);
             panel(graphics, modalX, modalY, modalW, 132, 0xFF252D60);
             centered(graphics, shopPreviewIcon(selectedShopId) + "  " + selectedShopName, this.width / 2, modalY + 14, 0xFFFFE45C);
-            wrappedLabel(graphics, shopItemDescription(selectedShopId), this.width / 2, modalY + 38, modalW - 44, 14, 2, 0xFFFFFFFF);
+            wrappedLabel(graphics, shopItemDescription(selectedShopId), modalX + 22, modalY + 38, modalW - 44, 14, 2, 0xFFFFFFFF);
             String requirement = CosmeticProfile.isOwned(selectedShopId)
                 ? (CosmeticProfile.isEquipped(selectedShopId) ? "Already equipped" : "Owned")
                 : selectedShopId.startsWith("card_") ? "Win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games"
                 : selectedShopId.startsWith("sound_") ? "Win " + CosmeticProfile.soundPackWinsRequired(selectedShopId) + " games"
-                : "Price: " + selectedShopPrice + " Bingold  •  Balance: " + CosmeticProfile.bingold();
+                : "Price: 🪙 " + selectedShopPrice + "  •  Balance: 🪙 " + CosmeticProfile.bingold();
             centered(graphics, requirement, this.width / 2, modalY + 68, 0xFFB9C9FF);
         }
         PartyGamesGameScreen.drawPartyHeads(graphics, this.width, 48, PartyGamesRelayClient.players());
