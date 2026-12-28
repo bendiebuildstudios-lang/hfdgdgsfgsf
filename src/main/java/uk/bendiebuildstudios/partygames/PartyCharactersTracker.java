@@ -156,7 +156,7 @@ public final class PartyCharactersTracker {
             // Reassert the client-side glow and team every tick so server scoreboard
             // refreshes cannot intermittently remove the lime outline.
             player.setGlowingTag(true);
-            applyLimeTeam(player);
+            // Preserve the player's existing team colour; only apply the client-side glow.
         } else if (containsName(player.getName().getString()) || containsName(player.getGameProfile().name())) {
             player.setGlowingTag(true);
         }
