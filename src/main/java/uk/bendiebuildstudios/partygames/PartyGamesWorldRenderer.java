@@ -20,8 +20,19 @@ public final class PartyGamesWorldRenderer {
     private static final String[] WOOL = {"red","blue","green","yellow","purple","cyan","orange","pink","lime","magenta","light_blue","light_gray","gray","brown","black","white"};
     private static final int FULL_BRIGHT = 15728880;
     private static volatile String findPlayerTarget = "";
-    public static void setFindPlayerTarget(String name) { findPlayerTarget = name == null ? "" : name.trim(); }
-    private static boolean hasFindPlayerTarget() { return !findPlayerTarget.isEmpty(); }
+    private static volatile boolean findPlayerLineEnabled = true;
+    public static void setFindPlayerTarget(String name) {
+        findPlayerTarget = name == null ? "" : name.trim();
+        if (findPlayerTarget.isEmpty()) findPlayerLineEnabled = false;
+    }
+    public static void setFindPlayerLineEnabled(boolean enabled) {
+        findPlayerLineEnabled = enabled && !findPlayerTarget.isEmpty();
+    }
+    public static boolean toggleFindPlayerLine() {
+        findPlayerLineEnabled = !findPlayerLineEnabled && !findPlayerTarget.isEmpty();
+        return findPlayerLineEnabled;
+    }
+    private static boolean hasFindPlayerTarget() { return !findPlayerTarget.isEmpty() && findPlayerLineEnabled; }
 
     private PartyGamesWorldRenderer() {}
 
