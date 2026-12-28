@@ -95,6 +95,7 @@ public final class PartyGamesHud implements HudElement {
             String title = calls == 0 ? "BINGO • First call in " :
                 "BINGO • Next number in ";
             int seconds = (PartyGamesGameState.ticksUntilNextCall() + 19) / 20;
+            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75) seconds = Math.min(10, seconds);
             graphics.centeredText(client.font, Component.literal(title + seconds + "s"), centre, top + 13, 0xFFFFFFFF);
     
     
