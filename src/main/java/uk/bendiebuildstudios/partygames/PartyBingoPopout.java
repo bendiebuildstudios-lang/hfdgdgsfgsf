@@ -65,6 +65,7 @@ public final class PartyBingoPopout {
     }
 
     public static boolean hideCountdown() { return hideCountdown; }
+    public static boolean hideRecentCalls() { return hideRecentCalls; }
 
     public static void render(GuiGraphicsExtractor g) {
         if (!enabled || !PartyGamesGameState.active || PartyGamesGameState.won) return;
