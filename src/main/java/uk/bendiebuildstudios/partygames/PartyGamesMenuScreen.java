@@ -103,9 +103,9 @@ public final class PartyGamesMenuScreen extends Screen {
         "DEADPOOL COMPANION"
     };
     private static final int NAV_WIDTH = 174;
-    private static final Identifier HERO_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/food/cupcake.png");
-    private static final Identifier FOOD_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/food/donut.png");
-    private static final Identifier MARVEL_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/food/cookie.png");
+    private static final Identifier HERO_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/fortnite/battlebus.png");
+    private static final Identifier FOOD_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/disney/mickey_mosue.png");
+    private static final Identifier MARVEL_IMAGE = Identifier.fromNamespaceAndPath("partygames", "textures/bingo/marvel/sm.png");
 
     public PartyGamesMenuScreen() {
         super(Component.literal("Bingo"));
@@ -132,11 +132,11 @@ public final class PartyGamesMenuScreen extends Screen {
                 secretHeadClicks = 0;
                 show(Page.HOME);
             }).bounds(navX, navY + 10, navW, 28).build());
-            addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 58, navW);
+            addNavButton("REDEEM CODE", Page.REDEEM, navX, navY + 300, navW);
             addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 96, navW);
-            addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 224, navW);
-            addNavButton("SHOP", Page.SHOP, navX, navY + 262, navW);
-            addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 300, navW);
+            addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 178, navW);
+            addNavButton("SHOP", Page.SHOP, navX, navY + 216, navW);
+            addNavButton("PARTY LOBBY", Page.PARTY, navX, navY + 58, navW);
         }
 
         int x = contentLeft();
