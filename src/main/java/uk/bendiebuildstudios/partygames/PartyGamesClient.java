@@ -127,6 +127,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             String text = message.getString();
             handleDailyQuestMessage(text);
+            PartyCharactersTracker.acceptServerMessage(text);
             if (PartyMinigameState.shouldAutoAcceptTeleport(text)) {
                 var client = Minecraft.getInstance();
                 if (client.player != null) client.player.connection.sendCommand("tpaccept");
@@ -134,6 +135,17 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
+            dispatcher.register(ClientCommands.literal("characters").executes(context -> {
+                Minecraft client = Minecraft.getInstance();
+                if (client.player == null || client.player.connection == null) {
+                    context.getSource().sendFeedback(Component.literal("§cYou must be connected to a server."));
+                    return 0;
+                }
+                PartyCharactersTracker.beginLookup();
+                client.player.connection.sendCommand("characters");
+                context.getSource().sendFeedback(Component.literal("§aReading /characters results and highlighting matching players locally."));
+                return 1;
+            }));
             dispatcher.register(ClientCommands.literal("rps")
                 .then(ClientCommands.literal("rock").executes(context -> { PartyMinigameState.requestChoice("ROCK"); context.getSource().sendFeedback(Component.literal("§aYou chose ROCK.")); return 1; }))
                 .then(ClientCommands.literal("paper").executes(context -> { PartyMinigameState.requestChoice("PAPER"); context.getSource().sendFeedback(Component.literal("§aYou chose PAPER.")); return 1; }))
@@ -523,6 +535,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             }
             tickBingoFireworks(client);
             PartyGamesAudio.tick();
+            PartyCharactersTracker.tick(client);
             PartyGamesGameState.tick();
             PartyMinigameState.tick();
             PartyMapEditor.tick();
