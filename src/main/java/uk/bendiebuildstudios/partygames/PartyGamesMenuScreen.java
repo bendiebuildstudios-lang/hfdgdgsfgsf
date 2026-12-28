@@ -19,8 +19,8 @@ import net.minecraft.resources.Identifier;
 
 public final class PartyGamesMenuScreen extends Screen {
     private enum Page { HOME, MODES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON }
-    private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS }
-    private enum InventoryCategory { PETS, PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS }
+    private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS }
+    private enum InventoryCategory { PETS, PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS }
     private ShopCategory shopCategory = ShopCategory.PETS;
     private String selectedShopId = "";
     private String selectedShopName = "";
@@ -147,8 +147,9 @@ public final class PartyGamesMenuScreen extends Screen {
                     addSecondaryButton("SOUND PACKS", b -> setShopCategory(ShopCategory.SOUND_PACKS), x + 12, 60, catW, 22);
                     addSecondaryButton("STAMP COLOURS", b -> setShopCategory(ShopCategory.STAMP_COLOURS), x + 18 + catW, 60, catW, 22);
                     addSecondaryButton("CARD COLOURS", b -> setShopCategory(ShopCategory.CARD_COLOURS), x + 24 + catW * 2, 60, catW, 22);
+                    addSecondaryButton("PARTICLE FX", b -> setShopCategory(ShopCategory.PARTICLE_EFFECTS), x + 12, 86, catW, 22);
                 }
-                int itemY = 108;
+                int itemY = 132;
                 int row = 0;
                 String[][] items = switch (shopCategory) {
                     case PETS -> new String[][] {
@@ -182,6 +183,11 @@ public final class PartyGamesMenuScreen extends Screen {
                         {"card_midnight", "MIDNIGHT", "0"}, {"card_ocean", "OCEAN", "0"},
                         {"card_rose", "ROSE", "0"}, {"card_gold", "GOLD", "0"}, {"card_forest", "FOREST", "0"}, {"card_lavender", "LAVENDER", "0"}
                     };
+                    case PARTICLE_EFFECTS -> new String[][] {
+                        {"particle_hearts", "CLASSIC HEARTS", "0"}, {"particle_sparkles", "MAGIC SPARKLES", "1200"},
+                        {"particle_stars", "STAR BURST", "1800"}, {"particle_notes", "MUSIC NOTES", "1800"},
+                        {"particle_fireflies", "FIREFLIES", "2400"}
+                    };
                 };
                 if (!shopPopupOpen) for (String[] item : items) {
                     int col = row % 2;
@@ -200,6 +206,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 addSecondaryButton("SOUND PACKS", b -> setInventoryCategory(InventoryCategory.SOUND_PACKS), x + 12, 74, tabW, 22);
                 addSecondaryButton("STAMP COLOURS", b -> setInventoryCategory(InventoryCategory.STAMP_COLOURS), x + 18 + tabW, 74, tabW, 22);
                 addSecondaryButton("CARD COLOURS", b -> setInventoryCategory(InventoryCategory.CARD_COLOURS), x + 24 + tabW * 2, 74, tabW, 22);
+                addSecondaryButton("PARTICLE FX", b -> setInventoryCategory(InventoryCategory.PARTICLE_EFFECTS), x + 12, 100, tabW, 22);
                 String[][] items = switch (inventoryCategory) {
                     case PETS -> new String[][] {
                         {"wolf", "WOLF"}, {"toy_duck", "TOY DUCK"}, {"mini_bee", "MINI BEE"},
@@ -226,6 +233,10 @@ public final class PartyGamesMenuScreen extends Screen {
                         {"card_midnight", "MIDNIGHT"}, {"card_ocean", "OCEAN"},
                         {"card_rose", "ROSE"}, {"card_gold", "GOLD"}
                     };
+                    case PARTICLE_EFFECTS -> new String[][] {
+                        {"particle_hearts", "CLASSIC HEARTS"}, {"particle_sparkles", "MAGIC SPARKLES"},
+                        {"particle_stars", "STAR BURST"}, {"particle_notes", "MUSIC NOTES"}, {"particle_fireflies", "FIREFLIES"}
+                    };
                 };
                 int count = 0;
                 for (String[] item : items) {
@@ -237,7 +248,7 @@ public final class PartyGamesMenuScreen extends Screen {
                     addSecondaryButton(shopItemLabel(item[0], item[1], 0), b -> {
                         CosmeticProfile.buyOrEquip(item[0], 0);
                         show(Page.INVENTORY);
-                    }, itemX, 112 + line * 26, itemWidth, 20);
+                    }, itemX, 138 + line * 26, itemWidth, 20);
                     count++;
                 }
             }
@@ -438,6 +449,11 @@ public final class PartyGamesMenuScreen extends Screen {
         if (id.contains("wings")) return "🪽";
         if (id.contains("crown")) return "👑";
         if (id.startsWith("sound_")) return "🔊";
+        if (id.equals("particle_hearts")) return "💗";
+        if (id.equals("particle_sparkles")) return "✨";
+        if (id.equals("particle_stars")) return "⭐";
+        if (id.equals("particle_notes")) return "🎵";
+        if (id.equals("particle_fireflies")) return "🟡";
         if (id.startsWith("stamp_") || id.startsWith("card_")) return "🎨";
         return "✨";
     }
@@ -457,6 +473,13 @@ public final class PartyGamesMenuScreen extends Screen {
         if (id.startsWith("accessory_crown")) return "A royal crown cosmetic for your pet.";
         if (id.startsWith("sound_")) return id.equals("sound_default") ? "The standard companion sound set."
             : "Earn this sound pack for free by winning " + CosmeticProfile.soundPackWinsRequired(id) + " Bingo games.";
+        if (id.startsWith("particle_")) return switch(id) {
+            case "particle_hearts" -> "Keep the original heart particles when numbers are marked.";
+            case "particle_sparkles" -> "Make your pet sparkle with magical particles.";
+            case "particle_stars" -> "A burst of bright star particles around your pet.";
+            case "particle_notes" -> "Musical notes float around your pet when you mark a number.";
+            default -> "Tiny fireflies glow around your pet when you mark a number.";
+        };
         if (id.startsWith("stamp_")) return "Changes the colour of your Bingo number stamps.";
         if (id.startsWith("card_")) return "A custom Bingo card colour. Earn it by winning the required games.";
         return "A cosmetic unlock for your Bingo Club profile.";

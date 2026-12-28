@@ -86,7 +86,7 @@ public final class CosmeticProfile {
     public static synchronized boolean isOwned(String id) {
         load();
         if (developerUnlocks) return true;
-        if (id.equals("sound_default") || id.equals("checker_piece_classic") || id.equals("checker_board_classic")) return true;
+        if (id.equals("sound_default") || id.equals("checker_piece_classic") || id.equals("checker_board_classic") || id.equals("particle_hearts")) return true;
         if (id.startsWith("sound_"))
             return wins() >= soundPackWinsRequired(id) || Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
         if (id.equals("stamp_green") || id.equals("card_midnight")) return true;
@@ -122,6 +122,9 @@ public final class CosmeticProfile {
     public static synchronized String equippedCheckerBoard() {
         load(); return DATA.getProperty("checkerBoard", "checker_board_classic");
     }
+    public static synchronized String equippedParticleEffect() {
+        load(); return DATA.getProperty("particleEffect", "particle_hearts");
+    }
 
     /** Sound packs are selected independently of the cosmetic pet companion. */
     public static synchronized String equippedSoundPack() {
@@ -137,6 +140,7 @@ public final class CosmeticProfile {
         if (id.startsWith("sound_")) return id.equals(equippedSoundPack());
         if (id.startsWith("checker_piece_")) return id.equals(equippedCheckerPiece());
         if (id.startsWith("checker_board_")) return id.equals(equippedCheckerBoard());
+        if (id.startsWith("particle_")) return id.equals(equippedParticleEffect());
         return id.equals(equipped());
     }
 
@@ -172,6 +176,16 @@ public final class CosmeticProfile {
         if (id.startsWith("sound_")) {
             if (!isOwned(id)) return false;
             DATA.setProperty("equippedSoundPack", id);
+            save();
+            return true;
+        }
+        if (id.startsWith("particle_")) {
+            if (!isOwned(id)) {
+                if (bingold() < price) return false;
+                DATA.setProperty("bingold", Integer.toString(bingold() - price));
+                DATA.setProperty("owned." + id, "true");
+            }
+            DATA.setProperty("particleEffect", id);
             save();
             return true;
         }

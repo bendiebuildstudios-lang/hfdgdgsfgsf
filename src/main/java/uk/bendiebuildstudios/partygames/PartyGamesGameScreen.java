@@ -766,8 +766,16 @@ public final class PartyGamesGameScreen extends Screen {
         if (PartyGamesGameState.petMoodTicks > 0) {
             int rise = (24 - PartyGamesGameState.petMoodTicks) / 3;
             if (PartyGamesGameState.petHappyReaction) {
-                for (int i = 0; i < 3; i++)
-                    drawPetHeart(graphics, left + 17 + i * 29, top + 22 - rise - (i % 2) * 7);
+                for (int i = 0; i < 3; i++) {
+                    int px=left+17+i*29,py=top+22-rise-(i%2)*7;
+                    switch(CosmeticProfile.equippedParticleEffect()) {
+                        case "particle_sparkles" -> drawPetSparkle(graphics,px,py);
+                        case "particle_stars" -> drawPetStar(graphics,px,py);
+                        case "particle_notes" -> drawPetNote(graphics,px,py);
+                        case "particle_fireflies" -> drawPetFirefly(graphics,px,py);
+                        default -> drawPetHeart(graphics,px,py);
+                    }
+                }
             } else {
                 graphics.centeredText(font, Component.literal("!!"), left + 54, top + 19 - rise, 0xFFFF4545);
                 graphics.centeredText(font, Component.literal("GRR!"), left + 54, top + 31 - rise, 0xFFFF7777);
@@ -785,6 +793,23 @@ public final class PartyGamesGameScreen extends Screen {
         }
         graphics.centeredText(font, Component.literal(pet.replace('_', ' ').toUpperCase(java.util.Locale.ROOT)),
             left + 54, top + 119, 0xFFFFFFFF);
+    }
+
+    private static void drawPetSparkle(GuiGraphicsExtractor g,int x,int y){
+        int c=0xFF9CEBFF;g.fill(x+4,y,x+6,y+10,c);g.fill(x,y+4,x+10,y+6,c);
+        g.fill(x+2,y+2,x+4,y+4,0xFFFFFFFF);g.fill(x+7,y+7,x+9,y+9,0xFFFFFFFF);
+    }
+    private static void drawPetStar(GuiGraphicsExtractor g,int x,int y){
+        int c=0xFFFFE45C;g.fill(x+4,y,x+7,y+10,c);g.fill(x,y+4,x+11,y+7,c);
+        g.fill(x+2,y+2,x+9,y+9,c);g.fill(x+1,y+1,x+3,y+3,0xFFFFFFFF);
+    }
+    private static void drawPetNote(GuiGraphicsExtractor g,int x,int y){
+        int c=0xFFB68CFF;g.fill(x+5,y,x+8,y+8,c);g.fill(x+2,y+6,x+7,y+9,c);
+        g.fill(x+5,y+1,x+12,y+3,c);g.fill(x+10,y-1,x+12,y+2,c);
+    }
+    private static void drawPetFirefly(GuiGraphicsExtractor g,int x,int y){
+        g.fill(x+3,y+3,x+8,y+8,0xFFFFFF88);g.fill(x+1,y+1,x+3,y+3,0xFFB8F57A);
+        g.fill(x+8,y,x+10,y+2,0xFFB8F57A);g.fill(x+7,y+8,x+10,y+10,0xFFFFFFB0);
     }
 
     private static void drawPetHeart(GuiGraphicsExtractor graphics, int x, int y) {
