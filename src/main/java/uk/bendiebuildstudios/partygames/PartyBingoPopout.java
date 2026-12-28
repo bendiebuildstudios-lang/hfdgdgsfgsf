@@ -71,6 +71,7 @@ public final class PartyBingoPopout {
         return new int[]{x,y};
     }
 
+    public static void toggleMinimized() { hidePopoutGui = !hidePopoutGui; saveLayout(); }
     public static boolean hideEntireGui() { return hidePopoutGui; }
     public static boolean hideCountdown() { return hideCountdown; }
     public static boolean hideRecentCalls() { return hideRecentCalls; }

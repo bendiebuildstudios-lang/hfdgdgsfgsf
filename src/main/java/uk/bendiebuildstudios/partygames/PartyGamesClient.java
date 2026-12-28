@@ -513,7 +513,9 @@ public final class PartyGamesClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (TOGGLE_BOARD.consumeClick()) {
-                if (client.gui.screen() instanceof PartyGamesGameScreen) {
+                if (PartyBingoPopout.enabled() && PartyGamesGameState.active) {
+                    PartyBingoPopout.toggleMinimized();
+                } else if (client.gui.screen() instanceof PartyGamesGameScreen) {
                     client.gui.setScreen(null);
                 } else if (client.gui.screen() == null && PartyGamesGameState.active) {
                     client.gui.setScreen(new PartyGamesGameScreen());
