@@ -595,7 +595,7 @@ public final class PartyMinigameState {
                 || (a.choice.equals("SCISSORS") && b.choice.equals("PAPER"));
             PlayerState roundWinner = aWins ? a : b;
             note(roundWinner.name + " wins (" + a.choice + " vs " + b.choice + ").");
-            playRpsResult(roundWinner.id.equals(localPlayerId));
+            playRpsResult(roundWinner.id.equals(soloTest ? soloPlayerId : PartyGamesRelayClient.playerId()));
             end(roundWinner.name + " WINS ROCK PAPER SCISSORS!");
         }
     }
@@ -605,7 +605,7 @@ public final class PartyMinigameState {
         if(client.player==null)return;
         if(won){
             client.player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(),1.0F,1.5F);
-            client.player.playSound(SoundEvents.FIREWORK_ROCKET_BLAST.value(),0.8F,1.0F);
+            client.player.playSound(SoundEvents.FIREWORK_ROCKET_BLAST,0.8F,1.0F);
             if(client.level!=null)for(int i=0;i<18;i++){
                 double angle=(Math.PI*2*i)/18.0;
                 client.level.addParticle(ParticleTypes.FIREWORK,
