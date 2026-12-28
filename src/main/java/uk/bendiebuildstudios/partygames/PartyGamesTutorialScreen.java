@@ -205,7 +205,7 @@ public final class PartyGamesTutorialScreen extends Screen {
     }
 
     private String explanation() {
-        if (step == 0) return "Watch the example card. Each winning stage is demonstrated automatically.";
+        if (step == 0) return "Watch the example card. Each winning stage is demonstrated automatically. Optional: if the host has set a hall warp, use /warp to travel straight to the Bingo hall.";
         if (mode == PartyGamesGameState.Mode.BRITISH_90) {
             return switch (step) {
                 case 1 -> "Mark every number in one horizontal row on any of your three tickets.";
