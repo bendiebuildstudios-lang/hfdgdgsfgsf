@@ -64,7 +64,7 @@ public final class PartyGamesMenuScreen extends Screen {
         int navY = Math.max(42, this.height / 2 - 158);
         int navW = NAV_WIDTH - 42;
 
-        if (secretModesOpen && page != Page.SHOP) {
+        if (page != Page.SHOP) {
             addRenderableWidget(Button.builder(Component.literal("HOME"), b -> {
                 secretModesOpen = false;
                 secretHeadClicks = 0;
@@ -506,12 +506,11 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.fill(0, 0, this.width, this.height, 0xFF11162F);
         graphics.fill(8, 8, 42, 42, 0xFFFFD84D);
         drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
-        if (secretModesOpen && page != Page.SHOP) {
+        if (page != Page.SHOP) {
             graphics.fill(0, 0, NAV_WIDTH, this.height, 0xFF292B5B);
             graphics.fill(NAV_WIDTH - 2, 0, NAV_WIDTH, this.height, 0xFFFFD84D);
             label(graphics,"BINGO CLUB",54,19,0xFFFFFFFF);
             label(graphics,"PARTY GAMES",54,33,0xFFB9C9FF);
-            label(graphics,"YOUR NIGHT. YOUR NUMBERS.",20,this.height-42,0xFFB6C8F5);
         }
 
         if (secretModesOpen && page != Page.SHOP) {
@@ -533,9 +532,9 @@ public final class PartyGamesMenuScreen extends Screen {
         } else {
             // Decorative landing page only: no action buttons or navigation rail.
             int margin = Math.max(18, this.width / 24);
-            int heroX = margin;
+            int heroX = contentLeft() + 8;
             int heroY = Math.max(62, this.height / 8);
-            int heroW = Math.max(180, this.width - margin * 2);
+            int heroW = Math.max(180, this.width - heroX - margin);
             int heroH = Math.max(170, this.height - heroY - 54);
             panel(graphics, heroX, heroY, heroW, heroH, 0xFF252F67);
             label(graphics, "BINGO CLUB", heroX + 28, heroY + 26, 0xFFFFE45C);
@@ -554,8 +553,8 @@ public final class PartyGamesMenuScreen extends Screen {
                 label(graphics, tileTitles[i], tx + 9, tileY + 12, 0xFFFFE45C);
                 wrappedLabel(graphics, tileCopy[i], tx + 9, tileY + 34, Math.max(48, tileW - 18), 13, 3, 0xFFFFFFFF);
             }
-            centered(graphics, "CLICK YOUR PLAYER HEAD 10 TIMES TO ENTER THE CLUB MENU",
-                this.width / 2, this.height - 26, 0xFFB9C9FF);
+            centered(graphics, "CLICK YOUR PLAYER HEAD 10 TIMES TO OPEN GAME SELECTOR",
+                heroX + heroW / 2, this.height - 26, 0xFFB9C9FF);
         }
         if (secretModesOpen) switch (page) {
             case HOME -> {
@@ -738,7 +737,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 if (secretHeadClicks >= 10) {
                     secretHeadClicks = 0;
                     secretModesOpen = true;
-                    show(Page.HOME);
+                    show(Page.MODES);
                 }
             }
             return true;

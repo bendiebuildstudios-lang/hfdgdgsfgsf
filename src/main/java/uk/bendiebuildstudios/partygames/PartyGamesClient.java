@@ -134,6 +134,11 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
+            dispatcher.register(ClientCommands.literal("bingoversion").executes(context -> {
+                context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games installed version: "
+                    + VERSION + "+" + VARIANT + " (build " + VARIANT + ")."));
+                return 1;
+            }));
             dispatcher.register(ClientCommands.literal("checkversion").executes(context -> {
                 context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games installed version: "
                     + VERSION + "+" + VARIANT + " (build " + VARIANT + ")."));

@@ -273,7 +273,7 @@ public final class PartyGamesWorldRenderer {
             poseStack.translate(x, y + 3.25, z);
             poseStack.mulPose(Axis.YP.rotationDegrees(-facingYaw));
             poseStack.translate(0.0, 0.0, 1.05);
-            float digitWidth = 0.16f, digitHeight = 0.34f, digitGap = 0.035f;
+            float digitWidth = 1.6f, digitHeight = 3.4f, digitGap = 0.35f;
             float numberWidth = digitWidth * 2 + digitGap;
             float totalWidth = numberWidth;
             poseStack.translate(-totalWidth / 2.0, 0, 0);
@@ -300,7 +300,7 @@ public final class PartyGamesWorldRenderer {
                         for (int s = 0; s < 7; s++) if (map[digit][s]) {
                             float x1 = ox + seg[s][0], y1 = seg[s][1];
                             float x2 = ox + seg[s][2], y2 = seg[s][3];
-                            out.addVertex(pose, x1, y1, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(2.4f);
+                            out.addVertex(pose, x1, y1, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(8.0f);
                             out.addVertex(pose, x2, y2, 0).setColor(45, 245, 255, 255).setNormal(pose, 0, 0, 1).setLineWidth(2.4f);
                         }
                     }
