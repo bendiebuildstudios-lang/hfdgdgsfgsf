@@ -154,14 +154,14 @@ public final class BingoHallManager {
             "§e11. Place the independent latest-five display above you: §f/bmap setbingolastfive",
             "§7Both holograms face viewers horizontally and update as calls are made. Reposition either one by running its command again.",
             "§dDISNEY IMAGE BINGO ONLY — SNOW-WOMAN ASSEMBLY",
-            "§e10. Build/place the seven ingredients: 2 wool, 2 sticks, 1 carrot and 2 buttons.",
-            "§e11. Look directly at each ingredient block and run its matching command:",
+            "§e12. Build/place the seven ingredients: 2 wool, 2 sticks, 1 carrot and 2 buttons.",
+            "§e13. Look directly at each ingredient block and run its matching command:",
             "§f/bmap disney snowwoman wool1   /bmap disney snowwoman wool2",
             "§f/bmap disney snowwoman stick1  /bmap disney snowwoman stick2",
             "§f/bmap disney snowwoman carrot  /bmap disney snowwoman button1",
             "§f/bmap disney snowwoman button2",
-            "§e12. Stand where the snow-woman should assemble, face the direction she should look, then run §f/bmap disney snowwoman set",
-            "§e13. Check all saved positions with §f/bmap disney snowwoman status",
+            "§e14. Stand where the snow-woman should assemble, face the direction she should look, then run §f/bmap disney snowwoman set",
+            "§e15. Check all saved positions with §f/bmap disney snowwoman status",
             "§aWhen Disney Image Bingo starts, the saved ingredients fly in and assemble. Other Bingo themes are unaffected.",
             "§7Hall list: /bmap hall list  •  Warp-to-hall trail: /bmap hall track"
         };
