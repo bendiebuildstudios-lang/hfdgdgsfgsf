@@ -86,31 +86,14 @@ public final class PartyGamesMenuScreen extends Screen {
 
         switch (page) {
             case HOME -> {
-                // The landing page is a compact collage built from textures already bundled with the mod.
-                int heroX = x + 12;
-                int heroY = 54;
                 int heroW = w - 24;
-                int heroH = Math.min(this.height - 142, 300);
-                panel(graphics, heroX, heroY, heroW, heroH, 0xFF202B59);
-                graphics.fill(heroX + 3, heroY + 3, heroX + heroW - 3, heroY + heroH - 3, 0xFF17213F);
-                int artW = Math.max(104, Math.min(190, heroW / 4));
-                int artH = heroH - 26;
-                drawImage(graphics, HERO_IMAGE, heroX + 13, heroY + 13, artW, artH);
-                drawImage(graphics, FOOD_IMAGE, heroX + heroW - artW * 2 - 26, heroY + 13, artW, artH);
-                drawImage(graphics, MARVEL_IMAGE, heroX + heroW - artW - 13, heroY + 13, artW, artH);
-                centered(graphics, "BINGO CLUB", heroX + heroW / 2, heroY + 30, 0xFFFFE45C);
-                centered(graphics, "YOUR PARTY. YOUR GAMES. YOUR MOMENT.", heroX + heroW / 2, heroY + 56, 0xFFFFFFFF);
-                centered(graphics, "Bingo nights • mini-games • prizes • friends", heroX + heroW / 2, heroY + 82, 0xFFB9C9FF);
-                int buttonY = heroY + heroH + 16;
+                int buttonY = 54 + Math.min(this.height - 142, 300) + 16;
                 int buttonW = Math.min(164, (heroW - 28) / 3);
                 int buttonGap = 10;
-                int buttonsX = heroX + (heroW - (buttonW * 3 + buttonGap * 2)) / 2;
-                addPrimaryButton("PLAY BINGO", b -> show(Page.MODES), buttonsX, buttonY, buttonW, 28);
-                addSecondaryButton("PARTY LOBBY", b -> show(Page.PARTY), buttonsX + buttonW + buttonGap, buttonY, buttonW, 28);
-                addSecondaryButton("VISIT THE SHOP", b -> show(Page.SHOP), buttonsX + (buttonW + buttonGap) * 2, buttonY, buttonW, 28);
-                int infoY = buttonY + 48;
-                centered(graphics, "WELCOME TO THE CLUB", heroX + heroW / 2, infoY, 0xFFFFE45C);
-                centered(graphics, "Choose a game, invite your friends and collect Bingold rewards.", heroX + heroW / 2, infoY + 20, 0xFFE0E7FF);
+                int buttonsX = x + 12 + (heroW - (buttonW * 3 + buttonGap * 2)) / 2;
+                addPrimaryButton("PLAY BINGO", button -> show(Page.MODES), buttonsX, buttonY, buttonW, 28);
+                addSecondaryButton("PARTY LOBBY", button -> show(Page.PARTY), buttonsX + buttonW + buttonGap, buttonY, buttonW, 28);
+                addSecondaryButton("VISIT THE SHOP", button -> show(Page.SHOP), buttonsX + (buttonW + buttonGap) * 2, buttonY, buttonW, 28);
             }
             case MODES -> {
                 int compactGap = 8;
