@@ -54,12 +54,18 @@ public final class PartyCharactersTracker {
             }
         }
         manualTargetName = name;
+        PartyGamesWorldRenderer.setFindPlayerLineEnabled(true);
         return true;
+    }
+
+    public static boolean hasManualTarget() {
+        return !manualTargetName.isEmpty();
     }
 
     public static void clearManualTarget() {
         String previous = manualTargetName;
         manualTargetName = "";
+        PartyGamesWorldRenderer.setFindPlayerLineEnabled(false);
         Minecraft client = Minecraft.getInstance();
         if (client.level != null) {
             for (Player player : client.level.players()) {
@@ -140,8 +146,14 @@ public final class PartyCharactersTracker {
     private static void apply(Player player) {
         originals.computeIfAbsent(player.getUUID(), ignored ->
             new OriginalDisplay(player.getCustomName(), player.isCustomNameVisible(), player.hasGlowingTag()));
-        player.setGlowingTag(true);
-        if (player.getName().getString().equalsIgnoreCase(manualTargetName)) applyLimeTeam(player);
+        if (player.getName().getString().equalsIgnoreCase(manualTargetName)) {
+            // Reassert the client-side glow and team every tick so server scoreboard
+            // refreshes cannot intermittently remove the lime outline.
+            player.setGlowingTag(true);
+            applyLimeTeam(player);
+        } else if (containsName(player.getName().getString()) || containsName(player.getGameProfile().name())) {
+            player.setGlowingTag(true);
+        }
         player.setCustomName(Component.literal(player.getName().getString()).withStyle(ChatFormatting.GREEN));
         player.setCustomNameVisible(true);
     }
