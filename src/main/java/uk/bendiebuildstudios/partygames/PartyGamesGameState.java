@@ -86,7 +86,7 @@ public final class PartyGamesGameState {
         petSittingReaction = false;
         petEmeraldVisible = false;
         petEmeraldVisibleTicks = 0;
-        petEmeraldCooldownTicks = 20 * (120 + RANDOM.nextInt(121));
+        petEmeraldCooldownTicks = 20 * (90 + RANDOM.nextInt(91));
         special23Ticks = 0;
         roundStage = 0;
         transitionTicks = 0;
@@ -243,6 +243,8 @@ public final class PartyGamesGameState {
         if (changed) {
             PartyGamesAudio.playMarkSound();
             if (!CosmeticProfile.equipped().isBlank()) { petMoodTicks = 24; petHappyReaction = true; }
+            if (CosmeticProfile.equipped().equals("villager") && RANDOM.nextInt(5) == 0)
+                PartyGamesAudio.playVillagerTrade();
         } else if (ticket >= 0 && ticket < ticketCount()
             && cards[ticket][row][col] > 0
             && !called.contains(cards[ticket][row][col])) {

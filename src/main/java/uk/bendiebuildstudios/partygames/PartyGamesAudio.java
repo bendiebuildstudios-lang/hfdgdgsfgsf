@@ -79,6 +79,10 @@ public final class PartyGamesAudio {
             || (currentNumberCall != null && soundManager.isActive(currentNumberCall));
     }
 
+    public static void playVillagerTrade() {
+        playMinecraftSound("entity.villager.trade", 1.0F);
+    }
+
     public static void playMarkSound() {
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, "bingo/scribble");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
