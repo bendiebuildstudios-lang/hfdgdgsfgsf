@@ -221,7 +221,18 @@ public final class PartyGamesMenuScreen extends Screen {
                 }
             }
             case COMING_SOON -> {
-                // This legacy page no longer duplicates the secret minigame selector.
+                int gameY = top + 18;
+                String[] labels = {"AMONG US", "HIDE AND SEEK", "HOT POTATO", "HUNGER GAMES / BATTLE ROYALE", "ROCK PAPER SCISSORS"};
+                PartyMinigameState.Game[] games = PartyMinigameState.Game.values();
+                for (int i = 0; i < games.length; i++) {
+                    final PartyMinigameState.Game game = games[i];
+                    int col = i % 2;
+                    int row = i / 2;
+                    int buttonW = i == 3 ? w - 24 : half;
+                    int buttonX = i == 3 ? x + 12 : x + 12 + col * (half + gap);
+                    addSecondaryButton(labels[i], b -> startMinigame(game), buttonX,
+                        gameY + row * 48, buttonW, 36);
+                }
             }
             case PARTY -> {
                 addSecondaryButton("JOIN PARTY", b -> show(Page.CODE), x + 194, this.height - 76,
@@ -441,6 +452,20 @@ public final class PartyGamesMenuScreen extends Screen {
         PartyGamesGameState.mode = mode;
         PartyGamesRelayClient.sendTutorialStart(mode, null);
         Minecraft.getInstance().gui.setScreen(new PartyGamesTutorialScreen(mode, null));
+    }
+
+    private void startMinigame(PartyMinigameState.Game game) {
+        Minecraft client = Minecraft.getInstance();
+        if (PartyGamesRelayClient.isConnected()) {
+            if (PartyGamesRelayClient.isHost()) {
+                PartyMinigameState.start(game, PartyGamesRelayClient.players());
+            } else {
+                client.player.sendSystemMessage(Component.literal("§cOnly the party host can start a minigame."));
+            }
+        } else {
+            PartyMinigameState.startSolo(game);
+        }
+        client.setScreen(null);
     }
 
     public static void startImageBingo(PartyGamesImageTheme.Theme theme) {
