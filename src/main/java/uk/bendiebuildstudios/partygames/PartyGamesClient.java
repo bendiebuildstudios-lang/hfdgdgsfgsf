@@ -438,7 +438,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                             .executes(context -> registerCustomHat(context.getSource(),
                                 StringArgumentType.getString(context, "name"),
                                 StringArgumentType.getString(context, "availability"),
-                                IntegerArgumentType.getInteger(context, "value"))))))
+                                IntegerArgumentType.getInteger(context, "value")))))))
                 .then(ClientCommands.literal("sethat").then(ClientCommands.argument("name", StringArgumentType.word())
                     .then(ClientCommands.argument("availability", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(List.of("shop", "battlepass"), builder))
@@ -446,7 +446,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                             .executes(context -> registerCustomHat(context.getSource(),
                                 StringArgumentType.getString(context, "name"),
                                 StringArgumentType.getString(context, "availability"),
-                                IntegerArgumentType.getInteger(context, "value"))))))
+                                IntegerArgumentType.getInteger(context, "value")))))))
                 .then(ClientCommands.literal("createhat").then(ClientCommands.argument("name", StringArgumentType.word())
                     .then(ClientCommands.argument("availability", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(List.of("shop", "battlepass"), builder))
@@ -454,7 +454,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                             .executes(context -> registerCustomHat(context.getSource(),
                                 StringArgumentType.getString(context, "name"),
                                 StringArgumentType.getString(context, "availability"),
-                                IntegerArgumentType.getInteger(context, "value"))))))
+                                IntegerArgumentType.getInteger(context, "value")))))))
                 .then(ClientCommands.literal("removehat").executes(context -> {
                     CosmeticProfile.setPetHatItem("");
                     context.getSource().sendFeedback(Component.literal("§ePet hat removed."));
@@ -549,7 +549,12 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearHungerGamesPlayers(context.getSource()))));
             registerHungerGamesCommands.accept("hg");
             registerHungerGamesCommands.accept("br");
-            dispatcher.register(ClientCommands.literal("hungergames").executes(context -> startHungerGames(context.getSource())));
+            dispatcher.register(ClientCommands.literal("hungergames")
+                .executes(context -> startHungerGames(context.getSource()))
+                .then(ClientCommands.literal("addplayer").then(ClientCommands.argument("player", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
+                    .executes(context -> PartyMinigameState.addHungerGamesPlayer(
+                        StringArgumentType.getString(context, "player"), context.getSource())))));
             dispatcher.register(ClientCommands.literal("partyminigames").executes(context -> {
                 var client = Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new PartyMinigameScreen()));
