@@ -98,7 +98,7 @@ public final class PartyMapEditor {
  /** Creates a mode-specific map from the in-game Create Map screen. */
  public static synchronized boolean createForMenu(String requestedName,String requestedMode){
   String safe=safeName(requestedName),gameMode=normaliseGameMode(requestedMode);
-  if(safe.isBlank()||!List.of("amongus","hidenseek").contains(gameMode)||Files.exists(file(safe)))return false;
+  if(safe.isBlank()||!List.of("amongus","hidenseek").contains(gameMode)||Files.exists(file(safe))||PartyMapNameRegistry.takenAnywhere(safe))return false;
   mapName=safe;activeMap=safe;warpCommand="";mapTheme="";mapGameMode=gameMode;mapGameModes.clear();mapGameModes.add(gameMode);
   recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();rooms.clear();
   meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;lastPoint=null;mode=Mode.PAINT;recording=true;beacons=false;
@@ -124,7 +124,9 @@ public final class PartyMapEditor {
     modes.add(normaliseGameMode(root.get("gameMode").getAsString()));
     root.add("gameModes",modes);
    }
-   String safe=safeName(name);root.addProperty("name",safe);
+   String safe=safeName(name);
+   if(!Files.exists(file(safe))&&PartyMapNameRegistry.takenAnywhere(safe))return false;
+   root.addProperty("name",safe);
    Files.createDirectories(directory());Files.writeString(file(safe),root.toString(),StandardCharsets.UTF_8);
    return true;
   }catch(RuntimeException|IOException ex){return false;}
@@ -365,6 +367,7 @@ public final class PartyMapEditor {
   String value=normaliseGameMode(gameMode);
   if(!List.of("amongus","hidenseek","hungergames","hotpotato").contains(value)){source.sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
   if(Files.exists(file(name))){source.sendFeedback(Component.literal("§cThat map already exists. Use /amap convert "+safeName(name)+" "+value+" to add another game mode without deleting the existing one."));return 0;}
+  if(PartyMapNameRegistry.takenAnywhere(name)){source.sendFeedback(Component.literal("§c"+PartyMapNameRegistry.conflictMessage(name)));return 0;}
   guideStep=-1;
   create(name,source);
   mapGameMode=value;mapGameModes.add(value);
@@ -427,6 +430,7 @@ public final class PartyMapEditor {
   source.sendFeedback(Component.literal(waypointTracking?"§aMinigame map waypoint guidance enabled. Follow the arrow and beacon.":"§eWaypoint route guidance hidden."));
   return 1;
  }
+ public static void completeExternalGuideStep(int step,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){completeGuide(step,source);}
  public static int save(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()||area.isEmpty()){source.sendFeedback(Component.literal("§cNo map area to save."));return 0;}
   try{saveToDisk();recording=false;activeMap=mapName;source.sendFeedback(Component.literal("§aSaved "+mapName+" • "+area.size()+" floor tiles • "+tasks.size()+" tasks. Use /amap edit "+mapName+" to add more later."));completeGuide(8,source);return 1;}

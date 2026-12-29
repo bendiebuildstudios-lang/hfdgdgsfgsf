@@ -49,6 +49,9 @@ public final class BingoHallManager {
             Files.createDirectories(directory());
             Path target = file(name);
             if (Files.exists(target)) { source.sendFeedback(Component.literal("§cBingo hall already exists: " + name + ". Use /bmap hall edit " + name + " or /bmap hall use " + name + ".")); return 0; }
+            if (PartyMapNameRegistry.takenAnywhere(name)) {
+                source.sendFeedback(Component.literal("§c" + PartyMapNameRegistry.conflictMessage(name))); return 0;
+            }
             JsonObject data = new JsonObject();
             data.addProperty("name", name);
             Files.writeString(target, data.toString(), StandardCharsets.UTF_8);

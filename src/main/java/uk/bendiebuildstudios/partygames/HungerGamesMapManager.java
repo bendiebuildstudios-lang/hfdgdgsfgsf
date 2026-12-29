@@ -18,6 +18,7 @@ public final class HungerGamesMapManager {
     private static final Map<String, Arena> MAPS = new LinkedHashMap<>();
     private static String active = "default";
     private static int guidePage;
+    private static boolean guideActive;
     private static boolean loaded;
     private HungerGamesMapManager() {}
 
@@ -68,10 +69,12 @@ public final class HungerGamesMapManager {
 
     public static int create(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         load();String n=name.toLowerCase(Locale.ROOT);if(!n.matches("[a-z0-9_-]{1,32}"))return fail(s,"Use a map name with letters, numbers, _ or -.");
-        if(DATA.containsKey(n))return fail(s,"That arena already exists.");DATA.put(n,new MutableArena(n));active=n;save();return ok(s,"Created and selected HG arena '"+n+"'.");
+        if(DATA.containsKey(n))return fail(s,"That arena already exists.");
+        if(PartyMapNameRegistry.takenAnywhere(n))return fail(s,PartyMapNameRegistry.conflictMessage(n));
+        DATA.put(n,new MutableArena(n));active=n;save();int r=ok(s,"Created and selected HG arena '"+n+"'.");advanceGuide(0,s);return r;
     }
     public static int use(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
-        load();String n=name.toLowerCase(Locale.ROOT);if(!DATA.containsKey(n))return fail(s,"Unknown arena. Use /hgmap list.");active=n;save();return ok(s,"Selected shared HG/BR arena '"+n+"'.");
+        load();String n=name.toLowerCase(Locale.ROOT);if(!DATA.containsKey(n))return fail(s,"Unknown arena. Use /hgmap list.");active=n;save();int r=ok(s,"Selected shared HG/BR arena '"+n+"'.");advanceGuide(0,s);return r;
     }
     public static int list(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         load();
@@ -119,6 +122,7 @@ public final class HungerGamesMapManager {
         load();
         String selected = name == null ? "" : name.toLowerCase(Locale.ROOT);
         if (!selected.matches("[a-z0-9_-]{1,32}") || json == null || json.isBlank()) return false;
+        if (!DATA.containsKey(selected) && PartyMapNameRegistry.takenAnywhere(selected)) return false;
         try {
             JsonObject source = JsonParser.parseString(json).getAsJsonObject();
             MutableArena arena = new MutableArena(selected);
@@ -136,11 +140,11 @@ public final class HungerGamesMapManager {
         }
     }
     public static boolean contains(String name){load();return DATA.containsKey(name == null ? "" : name.toLowerCase(Locale.ROOT));}
-    public static int spawn(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().spawns.add(p);save();return ok(s,"Added player spawn #"+current().spawns.size()+" at "+fmt(p));}
-    public static int chest(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().chests.add(p);save();return ok(s,"Registered chest #"+current().chests.size()+" at "+fmt(p));}
-    public static int podium(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().podium=p;save();return ok(s,"Podium location saved at "+fmt(p));}
-    public static int pos1(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().min=p;save();return ok(s,"Arena corner 1 saved at "+fmt(p));}
-    public static int pos2(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().max=p;save();return ok(s,"Arena corner 2 saved at "+fmt(p));}
+    public static int spawn(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().spawns.add(p);save();int r=ok(s,"Added player spawn #"+current().spawns.size()+" at "+fmt(p));advanceGuide(1,s);PartyMapEditor.completeExternalGuideStep(2,s);return r;}
+    public static int chest(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().chests.add(p);save();int r=ok(s,"Registered chest #"+current().chests.size()+" at "+fmt(p));advanceGuide(2,s);PartyMapEditor.completeExternalGuideStep(3,s);return r;}
+    public static int podium(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().podium=p;save();int r=ok(s,"Podium location saved at "+fmt(p));advanceGuide(5,s);PartyMapEditor.completeExternalGuideStep(6,s);return r;}
+    public static int pos1(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().min=p;save();int r=ok(s,"Arena corner 1 saved at "+fmt(p));advanceGuide(3,s);PartyMapEditor.completeExternalGuideStep(4,s);return r;}
+    public static int pos2(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().max=p;save();int r=ok(s,"Arena corner 2 saved at "+fmt(p));advanceGuide(4,s);PartyMapEditor.completeExternalGuideStep(5,s);return r;}
     public static int clear(String what,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         MutableArena a=current();switch(what.toLowerCase(Locale.ROOT)){
             case "spawns"->a.spawns.clear();case "chests"->a.chests.clear();case "podium"->a.podium=null;case "bounds"->{a.min=null;a.max=null;}case "all"->{a.spawns.clear();a.chests.clear();a.podium=null;a.min=null;a.max=null;}default->{return fail(s,"Choose spawns, chests, podium, bounds or all.");}}
@@ -168,18 +172,27 @@ public final class HungerGamesMapManager {
         s.sendFeedback(Component.literal("§6HG/BR arena: §f"+active+"\n§eSpawns: §f"+a.spawns.size()+"\n§eChests: §f"+a.chests.size()+"\n§ePodium: §f"+(a.podium==null?"not set":fmt(a.podium))+"\n§eBounds: §f"+bounds));
         return 1;
     }
-    public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){guidePage=0;return nextGuide(s);}
+    private static final String[] GUIDE = {
+        "§6HG/BR MAP GUIDE 1/7\n§fCreate an arena with /hgmap create <name>, or select one with /hgmap use <name>.",
+        "§6HG/BR MAP GUIDE 2/7\n§fRegister a player start with /hgmap spawn. Add as many spawn points as needed; the first advances this guide.",
+        "§6HG/BR MAP GUIDE 3/7\n§fRegister a loot chest with /hgmap chest. You can keep registering extra chests after the guide advances.",
+        "§6HG/BR MAP GUIDE 4/7\n§fStand at one arena corner and run /hgmap pos1.",
+        "§6HG/BR MAP GUIDE 5/7\n§fStand at the opposite arena corner and run /hgmap pos2.",
+        "§6HG/BR MAP GUIDE 6/7\n§fOptional: set the winner location with /hgmap podium.",
+        "§6HG/BR MAP GUIDE 7/7\n§fRun /hgmap info to check setup. /hgmap list shows saved arenas; /hgmap clear resets sections."
+    };
+    public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){guidePage=0;guideActive=true;showGuide(s);return 1;}
     public static int nextGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
-        String[] pages={
-            "§6HG/BR MAP GUIDE 1/5\n§fBoth /hgmap and /brmap edit the SAME arena data. Start with /hgmap create <name>, then /hgmap use <name>.",
-            "§6HG/BR MAP GUIDE 2/5\n§fWalk to each player start point and run /hgmap spawn. Add several spawn points so players are spread around the arena.",
-            "§6HG/BR MAP GUIDE 3/5\n§fStand at each chest location and run /hgmap chest. This records chest coordinates for the arena layout.",
-            "§6HG/BR MAP GUIDE 4/5\n§fSet arena corners with /hgmap pos1 and /hgmap pos2. Stand where the winners should appear and run /hgmap podium.",
-            "§6HG/BR MAP GUIDE 5/5\n§fUse /hgmap info to check setup, /hgmap list to see arenas, /hgmap clear <spawns|chests|podium|bounds|all> to reset sections. /hgmap next repeats the guide."
-        };
-        String page=pages[guidePage%pages.length];guidePage=(guidePage+1)%pages.length;
+        if(!guideActive){guideActive=true;guidePage=0;}else guidePage++;
+        showGuide(s);return 1;
+    }
+    private static void showGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        if(guidePage>=GUIDE.length){guideActive=false;s.sendFeedback(Component.literal("§aHG/BR MAP GUIDE COMPLETE."));return;}
         Component next=Component.literal(" §a§l[NEXT]").withStyle(Style.EMPTY.withClickEvent(new ClickEvent.RunCommand("/hgmap next")));
-        s.sendFeedback(Component.literal(page).append(next));return 1;
+        s.sendFeedback(Component.literal(GUIDE[guidePage]).append(next));
+    }
+    private static void advanceGuide(int completedPage,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        if(guideActive&&guidePage==completedPage){guidePage++;showGuide(s);}
     }
     private static String fmt(BlockPos p){return p.getX()+", "+p.getY()+", "+p.getZ();}
     public static String activeName(){load();return active;}
