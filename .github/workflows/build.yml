@@ -12,20 +12,22 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Pin to the stable LTS image instead of following ubuntu-latest during
+    # the Ubuntu 26.04 runner rollout.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '25'
           cache: gradle
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '9.7.1'
 
@@ -45,6 +47,7 @@ jobs:
           exit 1
 
       - name: Verify playable mod JAR
+        id: verify
         shell: bash
         run: |
           shopt -s nullglob
@@ -57,34 +60,48 @@ jobs:
           done
           if [[ ${#playable[@]} -ne 1 ]]; then
             echo "Expected exactly one playable mod JAR, found ${#playable[@]}"
-            printf '%s\n' "${playable[@]}"
+            printf '%s\\n' "${playable[@]}"
             exit 1
           fi
+          echo "jar=${playable[0]}" >> "$GITHUB_OUTPUT"
           echo "Packaging: ${playable[0]}"
           ls -lh "${playable[0]}"
 
-      # Publish the playable JAR as a persistent GitHub Release asset.
-      # The fixed tag is updated on each successful main-branch build.
+      # Upload only the playable JAR. Avoid the previous broad glob, which
+      # also uploaded the sources JAR and caused release-asset delete races.
       - name: Publish playable JAR to GitHub Releases
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest-build
-          name: Latest Minecraft Party Games build
-          make_latest: true
-          files: build/libs/minecraft-party-games-*.jar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLAYABLE_JAR: ${{ steps.verify.outputs.jar }}
+        shell: bash
+        run: |
+          if ! gh release view latest-build >/dev/null 2>&1; then
+            gh release create latest-build --title "Latest Minecraft Party Games build" --notes "Latest verified Minecraft Party Games build." --latest
+          else
+            gh release edit latest-build --title "Latest Minecraft Party Games build" --latest
+          fi
 
-      # Try to attach the playable JAR as a short-lived workflow artifact as well.
-      # If GitHub storage is still at quota, keep the release build successful.
+          for attempt in 1 2 3; do
+            echo "Release upload attempt $attempt/3"
+            if gh release upload latest-build "$PLAYABLE_JAR" --clobber; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              sleep 15
+            fi
+          done
+          echo "::error::Could not publish the playable JAR after three attempts."
+          exit 1
+
+      # Keep a separate artifact even if GitHub Release publishing has a
+      # transient problem, so a successfully built JAR is still recoverable.
       - name: Upload playable mod JAR only
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.verify.outputs.jar != ''
+        uses: actions/upload-artifact@v5
         with:
           name: minecraft-party-games
-          path: |
-            build/libs/minecraft-party-games-*.jar
-            !build/libs/*-sources.jar
+          path: ${{ steps.verify.outputs.jar }}
           if-no-files-found: error
           compression-level: 0
-          retention-days: 1
+          retention-days: 7
