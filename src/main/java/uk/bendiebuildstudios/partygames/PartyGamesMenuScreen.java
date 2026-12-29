@@ -29,6 +29,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private int battlePassPage = 0;
     private int minigamePage = 0;
     private boolean shopPopupOpen;
+    private String selectedCratePreview = "";
     private InventoryCategory inventoryCategory = InventoryCategory.PETS;
     private static int secretHeadClicks;
     private boolean secretModesOpen;
@@ -394,14 +395,8 @@ public final class PartyGamesMenuScreen extends Screen {
                             : crateId.equals("crate_rare") ? "RARE" : "MYTHIC";
                         int itemWidth = Math.max(112, (half * 3) / 4);
                         int itemX = x + 6 + (half - itemWidth) / 2;
-                        addSecondaryButton("OPEN " + crateName + " ×" + ownedCrates, b -> {
-                            if (CosmeticProfile.openCrate(crateId)) {
-                                Minecraft.getInstance().player.sendSystemMessage(Component.literal(
-                                    "§aCrate opened! You won " + CosmeticProfile.lastCrateReward().replace('_', ' ') + "."));
-                            } else {
-                                Minecraft.getInstance().player.sendSystemMessage(Component.literal(
-                                    "§cYou need a crate key to open this crate. Buy keys in the Shop."));
-                            }
+                        addSecondaryButton("PREVIEW / OPEN " + crateName + " ×" + ownedCrates, b -> {
+                            selectedCratePreview = crateId;
                             show(Page.INVENTORY);
                         }, itemX, 138 + line * 26, itemWidth, 20);
                         line++;
@@ -480,7 +475,7 @@ public final class PartyGamesMenuScreen extends Screen {
         if (page == Page.SHOP && shopPopupOpen && !selectedShopId.isEmpty()) {
             int modalW = Math.min(430, this.width - 40);
             int modalX = (this.width - modalW) / 2;
-            int modalY = Math.max(90, (this.height - 126) / 2);
+            int modalY = Math.max(70, (this.height - 184) / 2);
             addPrimaryButton(CosmeticProfile.isOwned(selectedShopId) ? "EQUIP" : "BUY", b -> {
                 boolean success = selectedShopId.equals("crate_key")
                     ? CosmeticProfile.buyCrateKey(selectedShopPrice)
@@ -491,9 +486,28 @@ public final class PartyGamesMenuScreen extends Screen {
                     Minecraft.getInstance().player.sendSystemMessage(Component.literal("§cNot enough Bingold or unlock requirement not met."));
                 else shopPopupOpen = false;
                 show(Page.SHOP);
-            }, modalX + 18, modalY + 88, (modalW - 46) / 2, 28);
+            }, modalX + 18, modalY + 136, (modalW - 46) / 2, 28);
             addSecondaryButton("CANCEL", b -> { shopPopupOpen = false; show(Page.SHOP); },
-                modalX + 28 + (modalW - 46) / 2, modalY + 88, (modalW - 46) / 2, 28);
+                modalX + 28 + (modalW - 46) / 2, modalY + 136, (modalW - 46) / 2, 28);
+        }
+        if (page == Page.INVENTORY && !selectedCratePreview.isEmpty()) {
+            int modalW = Math.min(430, this.width - 40);
+            int modalX = (this.width - modalW) / 2;
+            int modalY = Math.max(70, (this.height - 184) / 2);
+            int half = (modalW - 46) / 2;
+            addPrimaryButton("OPEN CRATE", b -> {
+                String crateId = selectedCratePreview;
+                boolean opened = CosmeticProfile.openCrate(crateId);
+                if (Minecraft.getInstance().player != null) {
+                    Minecraft.getInstance().player.sendSystemMessage(Component.literal(opened
+                        ? "§aCrate opened! You won " + CosmeticProfile.lastCrateReward().replace('_', ' ') + "."
+                        : "§cYou need a crate key or an unowned reward to open this crate."));
+                }
+                selectedCratePreview = "";
+                show(Page.INVENTORY);
+            }, modalX + 18, modalY + 136, half, 28);
+            addSecondaryButton("CANCEL", b -> { selectedCratePreview = ""; show(Page.INVENTORY); },
+                modalX + 28 + half, modalY + 136, half, 28);
         }
         if (secretModesOpen) {
             addRenderableWidget(Button.builder(Component.literal("✕"), b -> onClose())
@@ -1013,17 +1027,30 @@ public final class PartyGamesMenuScreen extends Screen {
         if (page == Page.SHOP && shopPopupOpen && !selectedShopId.isEmpty()) {
             int modalW = Math.min(430, this.width - 40);
             int modalX = (this.width - modalW) / 2;
-            int modalY = Math.max(90, (this.height - 126) / 2);
+            int modalY = Math.max(70, (this.height - 184) / 2);
             graphics.fill(0, 0, this.width, this.height, 0x99000000);
-            panel(graphics, modalX, modalY, modalW, 132, 0xFF252D60);
+            panel(graphics, modalX, modalY, modalW, 184, 0xFF252D60);
             centered(graphics, shopPreviewIcon(selectedShopId) + "  " + selectedShopName, this.width / 2, modalY + 14, 0xFFFFE45C);
-            wrappedLabel(graphics, shopItemDescription(selectedShopId), modalX + 22, modalY + 38, modalW - 44, 14, 2, 0xFFFFFFFF);
+            wrappedLabel(graphics, shopItemDescription(selectedShopId), modalX + 22, modalY + 38, modalW - 44, 14, 4, 0xFFFFFFFF);
             String requirement = CosmeticProfile.isOwned(selectedShopId)
                 ? (CosmeticProfile.isEquipped(selectedShopId) ? "Already equipped" : "Owned")
                 : selectedShopId.startsWith("card_") ? "Win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games"
                 : selectedShopId.startsWith("sound_") ? "Win " + CosmeticProfile.soundPackWinsRequired(selectedShopId) + " games"
                 : "Price: 🪙 " + selectedShopPrice + "  •  Balance: 🪙 " + CosmeticProfile.bingold();
-            centered(graphics, requirement, this.width / 2, modalY + 68, 0xFFB9C9FF);
+            centered(graphics, requirement, this.width / 2, modalY + 112, 0xFFB9C9FF);
+        }
+        if (page == Page.INVENTORY && !selectedCratePreview.isEmpty()) {
+            int modalW = Math.min(430, this.width - 40);
+            int modalX = (this.width - modalW) / 2;
+            int modalY = Math.max(70, (this.height - 184) / 2);
+            graphics.fill(0, 0, this.width, this.height, 0x99000000);
+            panel(graphics, modalX, modalY, modalW, 184, 0xFF252D60);
+            String crateName = selectedCratePreview.replace("crate_", "").replace('_', ' ').toUpperCase(java.util.Locale.ROOT);
+            centered(graphics, "CRATE PREVIEW • " + crateName, this.width / 2, modalY + 14, 0xFFFFE45C);
+            wrappedLabel(graphics, shopItemDescription(selectedCratePreview), modalX + 22, modalY + 38, modalW - 44, 14, 4, 0xFFFFFFFF);
+            centered(graphics, "OWNED: " + CosmeticProfile.crateCount(selectedCratePreview)
+                + "  •  KEYS: " + CosmeticProfile.crateKeyCount() + "  •  REWARDS ARE PERMANENT",
+                this.width / 2, modalY + 112, 0xFFB9C9FF);
         }
         PartyGamesGameScreen.drawPartyHeads(graphics, this.width, 48, PartyGamesRelayClient.players());
         // Render controls after page backgrounds so buttons remain visible and clickable.
@@ -1035,13 +1062,24 @@ public final class PartyGamesMenuScreen extends Screen {
         if (page == Page.SHOP && shopPopupOpen) {
             int modalW = Math.min(430, this.width - 40);
             int modalX = (this.width - modalW) / 2;
-            int modalY = Math.max(90, (this.height - 126) / 2);
+            int modalY = Math.max(70, (this.height - 184) / 2);
             int half = (modalW - 46) / 2;
             boolean onBuy = event.x() >= modalX + 18 && event.x() <= modalX + 18 + half
-                && event.y() >= modalY + 88 && event.y() <= modalY + 116;
+                && event.y() >= modalY + 136 && event.y() <= modalY + 164;
             boolean onCancel = event.x() >= modalX + 28 + half && event.x() <= modalX + 28 + half * 2
-                && event.y() >= modalY + 88 && event.y() <= modalY + 116;
+                && event.y() >= modalY + 136 && event.y() <= modalY + 164;
             if (!onBuy && !onCancel) return true;
+        }
+        if (page == Page.INVENTORY && !selectedCratePreview.isEmpty()) {
+            int modalW = Math.min(430, this.width - 40);
+            int modalX = (this.width - modalW) / 2;
+            int modalY = Math.max(70, (this.height - 184) / 2);
+            int half = (modalW - 46) / 2;
+            boolean onOpen = event.x() >= modalX + 18 && event.x() <= modalX + 18 + half
+                && event.y() >= modalY + 136 && event.y() <= modalY + 164;
+            boolean onCancel = event.x() >= modalX + 28 + half && event.x() <= modalX + 28 + half * 2
+                && event.y() >= modalY + 136 && event.y() <= modalY + 164;
+            if (!onOpen && !onCancel) return true;
         }
         if (event.button() == 0 && event.x() >= 8 && event.x() <= 42
             && event.y() >= 8 && event.y() <= 42) {
