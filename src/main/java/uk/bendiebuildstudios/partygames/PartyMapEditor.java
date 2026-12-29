@@ -446,6 +446,12 @@ public final class PartyMapEditor {
   Component next=Component.literal("§a§l[NEXT]").withStyle(Style.EMPTY.withColor(0x55FF55).withClickEvent(new ClickEvent.RunCommand("/amap next")));
   source.sendFeedback(line.append(next));
  }
+ public static int guide(String mode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String selected=mode.toLowerCase(Locale.ROOT);
+  if(selected.equals("br")||selected.equals("hungergames"))return HungerGamesMapManager.guide(source);
+  if(!List.of("amongus","hidenseek","hotpotato").contains(selected)){source.sendFeedback(Component.literal("§cUnknown game mode."));return 0;}
+  String previous=mapGameMode;mapGameMode=selected;guideStep=0;showGuide(source);mapGameMode=previous;return 1;
+ }
  public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   guideStep=!mapName.isBlank()&&Files.exists(file(mapName))?1:0;showGuide(source);return 1;
  }
