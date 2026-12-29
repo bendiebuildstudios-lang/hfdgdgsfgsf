@@ -308,6 +308,7 @@ public final class PartyMapEditor {
   String safe=safeName(name),mode=normaliseGameMode(gameMode);
   if(!List.of("amongus","hidenseek","hungergames","hotpotato").contains(mode)||!Files.exists(file(safe))||!load(safe)){source.sendFeedback(Component.literal("§cMap or game mode not found."));return 0;}
   if(!mapGameModes.remove(mode)){source.sendFeedback(Component.literal("§c"+safe+" is not registered for "+displayGameMode(mode)+"."));return 0;}
+  if(mode.equals("hungergames") && HungerGamesMapManager.contains(safe)) HungerGamesMapManager.delete(safe,source);
   if(mapGameModes.isEmpty()){
    try{Files.deleteIfExists(file(safe));source.sendFeedback(Component.literal("§aDeleted "+safe+" completely; it had no other game modes."));}
    catch(IOException ex){source.sendFeedback(Component.literal("§cCould not delete map: "+ex.getMessage()));return 0;}
