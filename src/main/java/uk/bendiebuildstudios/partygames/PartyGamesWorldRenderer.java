@@ -21,10 +21,10 @@ public final class PartyGamesWorldRenderer {
     private static final String[] WOOL = {"red","blue","green","yellow","purple","cyan","orange","pink","lime","magenta","light_blue","light_gray","gray","brown","black","white"};
     private static final int FULL_BRIGHT = 15728880;
     private static volatile String findPlayerTarget = "";
-    private static volatile boolean findPlayerLineEnabled = true;
+    private static volatile boolean findPlayerLineEnabled = false;
     public static void setFindPlayerTarget(String name) {
         findPlayerTarget = name == null ? "" : name.trim();
-        findPlayerLineEnabled = !findPlayerTarget.isEmpty();
+        findPlayerLineEnabled = false;
     }
     public static void setFindPlayerLineEnabled(boolean enabled) {
         findPlayerLineEnabled = enabled && !findPlayerTarget.isEmpty();

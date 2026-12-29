@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class PartyGamesMenuScreen extends Screen {
-    private enum Page { HOME, MODES, MINIGAMES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON, BATTLE_PASS }
+    private enum Page { HOME, PROFILE, MODES, MINIGAMES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON, BATTLE_PASS }
     private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, PET_SOUND_PACKS, SCRIBBLE_SOUNDS, BINGO_CALLS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS, CRATES }
     private enum InventoryCategory { PETS, PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS, CRATES }
     private ShopCategory shopCategory = ShopCategory.PETS;
@@ -150,6 +150,10 @@ public final class PartyGamesMenuScreen extends Screen {
                 int passW = Math.min(210, w - 48);
                 addPrimaryButton("✦  BATTLE PASS  ✦", button -> show(Page.BATTLE_PASS),
                     x + (w - passW) / 2, Math.min(this.height - 62, 390), passW, 34);
+            }
+            case PROFILE -> {
+                addSecondaryButton("BACK HOME", b -> show(Page.HOME), x + 12, 52, 112, 24);
+                addPrimaryButton("OPEN INVENTORY", b -> show(Page.INVENTORY), x + 142, 52, 160, 24);
             }
             case BATTLE_PASS -> {
                 addSecondaryButton("BACK HOME", b -> show(Page.HOME), x + 12, 52, 112, 24);
@@ -284,6 +288,13 @@ public final class PartyGamesMenuScreen extends Screen {
                         {"crate_key", "CRATE KEY", "750"}
                     };
                 };
+                if (shopCategory == ShopCategory.ACCESSORIES && !CosmeticProfile.petHatItem().isBlank()
+                        && "shop".equalsIgnoreCase(CosmeticProfile.petHatAvailability())) {
+                    String[][] expanded = java.util.Arrays.copyOf(items, items.length + 1);
+                    expanded[items.length] = new String[] {"custom_pet_hat", "CUSTOM PET HAT • " + CosmeticProfile.petHatName(),
+                        Integer.toString(CosmeticProfile.petHatValue())};
+                    items = expanded;
+                }
                 if (!shopPopupOpen) {
                     java.util.List<String[]> available = new java.util.ArrayList<>();
                     for (String[] item : items) if (item[0].startsWith("crate_") || !CosmeticProfile.isOwned(item[0])) available.add(item);
@@ -355,6 +366,12 @@ public final class PartyGamesMenuScreen extends Screen {
                     };
                     case CRATES -> new String[0][0];
                 };
+                if (inventoryCategory == InventoryCategory.ACCESSORIES && !CosmeticProfile.petHatItem().isBlank()
+                        && CosmeticProfile.isOwned("custom_pet_hat")) {
+                    String[][] expanded = java.util.Arrays.copyOf(items, items.length + 1);
+                    expanded[items.length] = new String[] {"custom_pet_hat", "CUSTOM PET HAT • " + CosmeticProfile.petHatName()};
+                    items = expanded;
+                }
                 int count = 0;
                 for (String[] item : items) {
                     if (!CosmeticProfile.isOwned(item[0])) continue;
@@ -393,17 +410,6 @@ public final class PartyGamesMenuScreen extends Screen {
                         shopCategory = ShopCategory.CRATES;
                         show(Page.SHOP);
                     }, x + 6, 138 + line * 26, Math.max(112, (half * 3) / 4), 20);
-                }
-                if (inventoryCategory == InventoryCategory.ACCESSORIES && !CosmeticProfile.petHatItem().isBlank()) {
-                    String customHatName = CosmeticProfile.petHatName();
-                    int line = count / 2;
-                    int col = count % 2;
-                    int itemWidth = Math.max(112, (half * 3) / 4);
-                    int itemX = x + 6 + col * (half + gap) + (half - itemWidth) / 2;
-                    addSecondaryButton("CUSTOM HAT: " + customHatName, b -> {
-                        CosmeticProfile.setPetHatItem("");
-                        show(Page.INVENTORY);
-                    }, itemX, 138 + line * 26, itemWidth, 20);
                 }
             }
             case COMING_SOON -> {
@@ -649,6 +655,7 @@ public final class PartyGamesMenuScreen extends Screen {
         if (id.startsWith("accessory_scarf")) return "A cosy scarf cosmetic for your pet.";
         if (id.startsWith("accessory_wings")) return "Decorative wings for your pet companion.";
         if (id.startsWith("accessory_crown")) return "A royal crown cosmetic for your pet.";
+        if (id.equals("custom_pet_hat")) return "Custom pet hat: " + CosmeticProfile.petHatName() + ". This costume is attached to the pet you currently have equipped.";
         if (id.startsWith("sound_")) return id.equals("sound_default") ? "The standard companion sound set."
             : "Earn this sound pack for free by winning " + CosmeticProfile.soundPackWinsRequired(id) + " Bingo games.";
         if (id.startsWith("particle_")) return switch(id) {
@@ -772,10 +779,10 @@ public final class PartyGamesMenuScreen extends Screen {
         graphics.fill(8, 8, 42, 42, 0xFFFFD84D);
         drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
 
-        if (secretModesOpen && page != Page.SHOP) {
+        if (page != Page.SHOP && page != Page.PROFILE) {
             int navY = Math.max(42, this.height / 2 - 158);
             int activeY = switch (page) {
-                case HOME, MODES, TUTORIAL, BATTLE_PASS -> navY + 10;
+                case HOME, PROFILE, MODES, TUTORIAL, BATTLE_PASS -> navY + 10;
                 case PARTY, MINIGAMES -> navY + 58;
                 case COMING_SOON -> navY + 96;
                 case INVENTORY -> navY + 136;
@@ -783,6 +790,9 @@ public final class PartyGamesMenuScreen extends Screen {
                 case CODE, REDEEM -> navY + 212;
             };
             graphics.fill(16, activeY, 20, activeY + 30, 0xFFFFD84D);
+        }
+        if (secretModesOpen && page != Page.SHOP) {
+            int navY = Math.max(42, this.height / 2 - 158);
             String pageLabel = page == Page.COMING_SOON ? "COMING SOON"
                 : page == Page.MODES ? "BINGO MODES" : page == Page.MINIGAMES ? "PARTY MINIGAMES" : page.name().replace('_', ' ');
             label(graphics, "BINGO CLUB  /  " + pageLabel, x + 12, 18, 0xFFB8C8FF);
@@ -805,6 +815,18 @@ public final class PartyGamesMenuScreen extends Screen {
         }
         if (page != Page.HOME) switch (page) {
             case HOME -> { }
+            case PROFILE -> {
+                panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF343B78);
+                centered(graphics, "PLAYER PROFILE", centre, 76, 0xFFFFE45C);
+                PartyGamesGameScreen.drawPetPreview(graphics, this.font, x + 24, 112, mouseX, mouseY);
+                label(graphics, Minecraft.getInstance().getUser().getName(), x + 154, 124, 0xFFFFFFFF);
+                label(graphics, "BINGOLD: " + CosmeticProfile.bingold(), x + 154, 150, 0xFFFFE45C);
+                label(graphics, "BINGO WINS: " + CosmeticProfile.wins(), x + 154, 176, 0xFFFFFFFF);
+                label(graphics, "PET: " + (CosmeticProfile.equipped().isBlank() ? "NONE" : CosmeticProfile.equipped().replace('_', ' ').toUpperCase(java.util.Locale.ROOT)), x + 154, 202, 0xFFFFFFFF);
+                label(graphics, "COSTUME: " + (CosmeticProfile.equippedAccessory().isBlank() ? "NONE" : CosmeticProfile.equippedAccessory().replace('_', ' ').toUpperCase(java.util.Locale.ROOT)), x + 154, 228, 0xFFFFFFFF);
+                wrappedLabel(graphics, "Your pet's costume is saved separately for each companion. Change pets in Inventory and equip a different costume for each one.",
+                    x + 154, 258, Math.max(120, w - 180), 14, 4, 0xFFE0E7FF);
+            }
             case BATTLE_PASS -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF252D60);
                 centered(graphics, "BINGO CLUB • SEASON ONE", centre, 62, 0xFFFFE45C);
@@ -935,7 +957,7 @@ public final class PartyGamesMenuScreen extends Screen {
                     : "Select an owned item to equip it.", x + 12, 27, 0xFFE0E7FF);
                 int count = 0;
                 for (String id : new String[]{"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","crown","slime","paw_trail",
-                    "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
+                    "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown","custom_pet_hat",
                     "stamp_green","stamp_red","stamp_blue","stamp_pink","stamp_gold","card_midnight","card_ocean","card_rose","card_gold",
                     "sound_default","sound_wolf","sound_dragon"}) {
                     if (CosmeticProfile.isOwned(id)) count++;
@@ -1023,14 +1045,14 @@ public final class PartyGamesMenuScreen extends Screen {
         }
         if (event.button() == 0 && event.x() >= 8 && event.x() <= 42
             && event.y() >= 8 && event.y() <= 42) {
-            if (!secretModesOpen) {
-                secretHeadClicks++;
-                if (secretHeadClicks >= 10) {
-                    secretHeadClicks = 0;
-                    secretModesOpen = true;
-                    minigamePage = 0;
-                    show(Page.MINIGAMES);
-                }
+            secretHeadClicks++;
+            if (secretHeadClicks >= 10) {
+                secretHeadClicks = 0;
+                secretModesOpen = true;
+                minigamePage = 0;
+                show(Page.MINIGAMES);
+            } else {
+                show(Page.PROFILE);
             }
             return true;
         }

@@ -80,6 +80,10 @@ public final class CosmeticProfile {
         String card = DATA.getProperty("cardColour", "");
         if (PLUNDER_OWNED.contains(pet)) DATA.setProperty("equipped", "wolf");
         if (PLUNDER_OWNED.contains(accessory)) DATA.setProperty("equippedAccessory", "");
+        for (String key : new java.util.ArrayList<>(DATA.stringPropertyNames())) {
+            if (key.startsWith("equippedAccessory.") && PLUNDER_OWNED.contains(DATA.getProperty(key, "")))
+                DATA.remove(key);
+        }
         if (PLUNDER_OWNED.contains(sound)) DATA.setProperty("equippedSoundPack", "sound_default");
         if (PLUNDER_OWNED.contains(piece)) DATA.setProperty("checkerPiece", "checker_piece_classic");
         if (PLUNDER_OWNED.contains(board)) DATA.setProperty("checkerBoard", "checker_board_classic");
@@ -217,7 +221,8 @@ public final class CosmeticProfile {
         developerUnlocks = enabled;
         if (!enabled) {
             if (!isOwned(equipped())) DATA.setProperty("equipped", "wolf");
-            if (!isOwned(equippedAccessory())) DATA.setProperty("equippedAccessory", "");
+            if (!isOwned(equippedAccessory())) DATA.remove("equippedAccessory." + equipped().replaceAll("[^A-Za-z0-9_-]", "_"));
+            DATA.remove("equippedAccessory");
             if (!isOwned(equippedSoundPack())) DATA.setProperty("equippedSoundPack", "sound_default");
             save();
         }
@@ -258,11 +263,19 @@ public final class CosmeticProfile {
             DATA.remove("petHatName");
             DATA.remove("petHatAvailability");
             DATA.remove("petHatValue");
+            DATA.remove("cosmeticPrice.custom_pet_hat");
+            DATA.remove("cosmeticTier.custom_pet_hat");
         } else {
             DATA.setProperty("petHatItem", itemId);
             DATA.setProperty("petHatName", displayName == null || displayName.isBlank() ? itemId : displayName);
             DATA.setProperty("petHatAvailability", availability == null ? "shop" : availability);
             DATA.setProperty("petHatValue", Integer.toString(Math.max(0, value)));
+            if ("battlepass".equalsIgnoreCase(availability)) {
+                DATA.setProperty("cosmeticTier.custom_pet_hat", Integer.toString(Math.max(1, Math.min(60, value))));
+            } else {
+                DATA.setProperty("cosmeticPrice.custom_pet_hat", Integer.toString(Math.max(0, value)));
+                DATA.setProperty("cosmeticTier.custom_pet_hat", "0");
+            }
         }
         save();
     }
@@ -289,8 +302,14 @@ public final class CosmeticProfile {
     }
 
     public static synchronized String equippedAccessory() {
+        return equippedAccessoryForPet(equipped());
+    }
+
+    /** Each companion keeps its own costume selection when the active pet changes. */
+    public static synchronized String equippedAccessoryForPet(String petId) {
         load();
-        return DATA.getProperty("equippedAccessory", "");
+        String safePet = petId == null ? "" : petId.replaceAll("[^A-Za-z0-9_-]", "_");
+        return DATA.getProperty("equippedAccessory." + safePet, DATA.getProperty("equippedAccessory", ""));
     }
 
     public static synchronized String equippedCheckerPiece() {
@@ -313,7 +332,7 @@ public final class CosmeticProfile {
         load();
         if (id.startsWith("stamp_")) return id.equals(DATA.getProperty("stampColour", "stamp_green"));
         if (id.startsWith("card_")) return id.equals(DATA.getProperty("cardColour", "card_midnight"));
-        if (id.startsWith("accessory_")) return id.equals(equippedAccessory());
+        if (id.startsWith("accessory_") || id.equals("custom_pet_hat")) return id.equals(equippedAccessory());
         if (id.startsWith("sound_")) return id.equals(equippedSoundPack());
         if (id.startsWith("checker_piece_")) return id.equals(equippedCheckerPiece());
         if (id.startsWith("checker_board_")) return id.equals(equippedCheckerBoard());
@@ -373,7 +392,11 @@ public final class CosmeticProfile {
         }
         if (id.startsWith("stamp_")) DATA.setProperty("stampColour", id);
         else if (id.startsWith("card_")) DATA.setProperty("cardColour", id);
-        else if (id.startsWith("accessory_")) DATA.setProperty("equippedAccessory", id);
+        else if (id.startsWith("accessory_") || id.equals("custom_pet_hat")) {
+            String petId = equipped().replaceAll("[^A-Za-z0-9_-]", "_");
+            DATA.setProperty("equippedAccessory." + petId, id);
+            DATA.remove("equippedAccessory");
+        }
         else if (id.startsWith("sound_")) DATA.setProperty("equippedSoundPack", id);
         else if (id.equals("checker_pack_candy")) {
             grantOwnership("checker_piece_gummy");

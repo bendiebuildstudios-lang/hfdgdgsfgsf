@@ -734,7 +734,7 @@ public final class PartyGamesGameScreen extends Screen {
 
         if (companion != null) {
             companion.setId(-1000 - Math.floorMod(pet.hashCode(), 1000));
-            String hatId = CosmeticProfile.petHatItem();
+            String hatId = CosmeticProfile.equippedAccessoryForPet(pet).equals("custom_pet_hat") ? CosmeticProfile.petHatItem() : "";
             if (!hatId.isBlank()) {
                 try {
                     var hatItem = BuiltInRegistries.ITEM.get(Identifier.parse(hatId)).orElseThrow().value();
@@ -782,7 +782,7 @@ public final class PartyGamesGameScreen extends Screen {
                 graphics.centeredText(font, Component.literal("GRR!"), left + 54, top + 31 - rise, 0xFFFF7777);
             }
         }
-        String accessory = CosmeticProfile.equippedAccessory();
+        String accessory = CosmeticProfile.equippedAccessoryForPet(pet);
         if (accessory.equals("accessory_scarf")) {
             graphics.fill(left + 39, top + 66, left + 73, top + 74, 0xFF2D8DDB);
             graphics.fill(left + 62, top + 70, left + 70, top + 87, 0xFF2D8DDB);
@@ -791,6 +791,33 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.fill(left + 72, top + 57, left + 92, top + 82, 0xFFEAF4FF);
             graphics.fill(left + 24, top + 63, left + 36, top + 76, 0xFFB8D9F5);
             graphics.fill(left + 75, top + 63, left + 87, top + 76, 0xFFB8D9F5);
+        } else if (accessory.equals("accessory_hat")) {
+            graphics.fill(left + 37, top + 42, left + 71, top + 47, 0xFF171923);
+            graphics.fill(left + 43, top + 27, left + 65, top + 43, 0xFF242735);
+            graphics.fill(left + 46, top + 30, left + 62, top + 35, 0xFF41465C);
+        } else if (accessory.equals("accessory_crown")) {
+            graphics.fill(left + 38, top + 43, left + 70, top + 49, 0xFFFFD84D);
+            graphics.fill(left + 40, top + 35, left + 46, top + 44, 0xFFFFD84D);
+            graphics.fill(left + 51, top + 29, left + 57, top + 44, 0xFFFFD84D);
+            graphics.fill(left + 63, top + 35, left + 69, top + 44, 0xFFFFD84D);
+        } else if (accessory.equals("accessory_glasses")) {
+            graphics.fill(left + 34, top + 60, left + 49, top + 69, 0xFF202535);
+            graphics.fill(left + 59, top + 60, left + 74, top + 69, 0xFF202535);
+            graphics.fill(left + 48, top + 63, left + 60, top + 66, 0xFF202535);
+            graphics.fill(left + 37, top + 62, left + 46, top + 66, 0xFF8BD7F5);
+            graphics.fill(left + 62, top + 62, left + 71, top + 66, 0xFF8BD7F5);
+        } else if (accessory.equals("accessory_bow")) {
+            graphics.fill(left + 48, top + 45, left + 58, top + 55, 0xFFFF5C9B);
+            graphics.fill(left + 38, top + 41, left + 49, top + 53, 0xFFFF82B2);
+            graphics.fill(left + 58, top + 41, left + 69, top + 53, 0xFFFF82B2);
+        } else if (accessory.equals("accessory_backpack")) {
+            graphics.fill(left + 17, top + 68, left + 34, top + 94, 0xFF8C573D);
+            graphics.fill(left + 20, top + 72, left + 31, top + 78, 0xFFC68B55);
+            graphics.fill(left + 22, top + 83, left + 30, top + 89, 0xFF5B382D);
+        } else if (accessory.equals("accessory_halo")) {
+            graphics.fill(left + 39, top + 26, left + 69, top + 30, 0xFFFFE45C);
+            graphics.fill(left + 35, top + 29, left + 40, top + 33, 0xFFFFE45C);
+            graphics.fill(left + 68, top + 29, left + 73, top + 33, 0xFFFFE45C);
         }
         graphics.centeredText(font, Component.literal(pet.replace('_', ' ').toUpperCase(java.util.Locale.ROOT)),
             left + 54, top + 119, 0xFFFFFFFF);
@@ -847,13 +874,7 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.fill(x + 36, y + 15, x + 41, y + 18, 0xFF303A70);
         graphics.fill(x + 9, y + 23, x + 14, y + 30, 0xFF8494D8);
         graphics.fill(x + 25, y + 23, x + 30, y + 30, 0xFF8494D8);
-        String accessory = CosmeticProfile.equippedAccessory();
-        if (accessory.equals("accessory_scarf")) {
-            graphics.fill(x + 8, y + 17, x + 31, y + 21, 0xFFE34B59);
-        } else if (accessory.equals("accessory_wings")) {
-            graphics.fill(x + 1, y + 5, x + 8, y + 14, 0x99FFFFFF);
-            graphics.fill(x + 28, y + 2, x + 35, y + 10, 0x99FFFFFF);
-        }
+        // Costume overlays are drawn once in the scaled preview above this fallback model.
         if (pet.equals("mini_bee")) {
             graphics.fill(x + 7, y + 13, x + 30, y + 17, 0xFF303A70);
             graphics.fill(x + 5, y + 4, x + 14, y + 10, 0x99FFFFFF);

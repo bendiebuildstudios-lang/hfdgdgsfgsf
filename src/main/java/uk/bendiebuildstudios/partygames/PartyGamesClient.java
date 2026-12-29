@@ -232,7 +232,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                         if (enabled) {
                             PartyGamesWorldRenderer.setFindPlayerTarget(target);
                             context.getSource().sendFeedback(Component.literal("§aTracking " + target
-                                + " — persistent lime glow enabled. Use /findplayer toggleline to hide/show only the line, or repeat /findplayer "
+                                + " — persistent lime glow enabled; the line is off by default. Use /findplayer toggleline to show/hide it, or repeat /findplayer "
                                 + target + " to turn tracking off."));
                         } else {
                             PartyGamesWorldRenderer.setFindPlayerTarget("");
