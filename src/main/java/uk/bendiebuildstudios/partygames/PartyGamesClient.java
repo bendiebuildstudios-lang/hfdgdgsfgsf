@@ -599,6 +599,15 @@ public final class PartyGamesClient implements ClientModInitializer {
                             return ok ? 1 : 0;
                         })))));
             dispatcher.register(ClientCommands.literal("potato")
+                .executes(context -> {
+                    Minecraft.getInstance().execute(() -> {
+                        if (PartyGamesRelayClient.isHost() && PartyGamesRelayClient.players().size() >= 2)
+                            PartyMinigameState.start(PartyMinigameState.Game.HOT_POTATO, PartyGamesRelayClient.players());
+                        else PartyMinigameState.startSolo(PartyMinigameState.Game.HOT_POTATO);
+                    });
+                    context.getSource().sendFeedback(Component.literal("§aStarting Hot Potato."));
+                    return 1;
+                })
                 .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.addPotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))

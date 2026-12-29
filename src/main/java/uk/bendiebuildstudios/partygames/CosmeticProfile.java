@@ -445,8 +445,8 @@ public final class CosmeticProfile {
 
     public static synchronized boolean buyCrate(String crateId, int price) {
         load();
-        if (crateId == null || !crateId.startsWith("crate_") || price < 0 || bingold() < price) return false;
-        DATA.setProperty("bingold", Integer.toString(bingold() - price));
+        if (crateId == null || !crateId.startsWith("crate_") || price < 0 || (!plunderActive() && bingold() < price)) return false;
+        if (!plunderActive()) DATA.setProperty("bingold", Integer.toString(bingold() - price));
         if (plunderActive()) {
             int count = PLUNDER_CRATES.getOrDefault(crateId, 0) + 1;
             PLUNDER_CRATES.put(crateId, count);
@@ -458,8 +458,8 @@ public final class CosmeticProfile {
 
     public static synchronized boolean buyCrateKey(int price) {
         load();
-        if (price < 0 || bingold() < price) return false;
-        DATA.setProperty("bingold", Integer.toString(bingold() - price));
+        if (price < 0 || (!plunderActive() && bingold() < price)) return false;
+        if (!plunderActive()) DATA.setProperty("bingold", Integer.toString(bingold() - price));
         if (plunderActive()) {
             PLUNDER_KEYS++;
             DATA.setProperty("plunderKeys", Integer.toString(PLUNDER_KEYS));
