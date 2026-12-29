@@ -301,7 +301,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(c -> HungerGamesMapManager.create(StringArgumentType.getString(c,"name"),c.getSource()))))
                 .then(ClientCommands.literal("use").then(ClientCommands.argument("name", StringArgumentType.word())
-                    .suggests((c,b)->SharedSuggestionProvider.suggest(java.util.List.of(HungerGamesMapManager.activeName()),b))
+                    .suggests((c,b)->SharedSuggestionProvider.suggest(HungerGamesMapManager.mapNames(),b))
                     .executes(c -> HungerGamesMapManager.use(StringArgumentType.getString(c,"name"),c.getSource()))))
                 .then(ClientCommands.literal("spawn").executes(c->HungerGamesMapManager.spawn(c.getSource())))
                 .then(ClientCommands.literal("chest").executes(c->HungerGamesMapManager.chest(c.getSource())))
@@ -334,7 +334,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                         .executes(context->PartyMapEditor.preview(StringArgumentType.getString(context,"name"),context.getSource()))))
                 .then(ClientCommands.literal("gamemode").then(ClientCommands.argument("mode",StringArgumentType.word())
-                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek"),builder))
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames"),builder))
                     .executes(context->PartyMapEditor.setGameMode("",StringArgumentType.getString(context,"mode"),context.getSource()))))
                 .then(ClientCommands.literal("testlights").executes(context->PartyMapEditor.testLights(context.getSource())))
                 .then(ClientCommands.literal("role").then(ClientCommands.argument("role",StringArgumentType.word())
@@ -554,7 +554,15 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("addplayer").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.addHungerGamesPlayer(
-                        StringArgumentType.getString(context, "player"), context.getSource())))));
+                        StringArgumentType.getString(context, "player"), context.getSource()))))
+                .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .executes(context -> HungerGamesMapManager.create(
+                        StringArgumentType.getString(context, "name"), context.getSource()))))
+                .then(ClientCommands.literal("map").executes(context -> HungerGamesMapManager.list(context.getSource()))
+                    .then(ClientCommands.argument("name", StringArgumentType.word())
+                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(HungerGamesMapManager.mapNames(), builder))
+                        .executes(context -> HungerGamesMapManager.use(
+                            StringArgumentType.getString(context, "name"), context.getSource())))));
             dispatcher.register(ClientCommands.literal("partyminigames").executes(context -> {
                 var client = Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new PartyMinigameScreen()));
