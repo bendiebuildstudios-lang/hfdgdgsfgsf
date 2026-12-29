@@ -23,53 +23,84 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Local preview-only render layer. It follows the animated head, never spawns a pet as a hat. */
+/** Preview-only render layer: exact 3D held item attached to a model's animated head. */
 public final class PartyPetHats {
-    private static final Map<Entity,ItemStack> HATS=Collections.synchronizedMap(new WeakHashMap<>());
-    private static final Map<EntityRenderState,ItemStackRenderState> MODELS=Collections.synchronizedMap(new WeakHashMap<>());
+    private record BoundHat(String id,String fingerprint,ItemStack stack,CosmeticProfile.HatFit fit){}
+    private record ExtractedHat(ItemStackRenderState model,CosmeticProfile.HatFit fit,String id){}
+    private static final Map<Entity,BoundHat> HATS=Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<EntityRenderState,ExtractedHat> MODELS=Collections.synchronizedMap(new WeakHashMap<>());
+    private static final java.util.Set<String> WARNED=java.util.concurrent.ConcurrentHashMap.newKeySet();
     private PartyPetHats(){}
     @SuppressWarnings({"rawtypes","unchecked"})
     public static void register(){
         LivingEntityRenderLayerRegistrationCallback.EVENT.register((type,renderer,helper,context)->helper.register(new HatLayer((RenderLayerParent)renderer)));
     }
-    public static void setHat(LivingEntity entity,String accessory){
-        HATS.remove(entity);
-        if(accessory==null||accessory.isBlank())return;
-        ItemStack hat;
-        if("custom_pet_hat".equals(accessory))hat=CosmeticProfile.petHatStack();
-        else if(accessory.startsWith("accessory_")){
-            hat=new ItemStack(Items.PAPER);
-            hat.set(DataComponents.ITEM_MODEL,Identifier.fromNamespaceAndPath("partygames",accessory));
-        }else return;
-        if(!hat.isEmpty())HATS.put(entity,hat);
+    public static void setHat(LivingEntity entity,String accessory,String pet){
+        if(accessory==null||accessory.isBlank()){HATS.remove(entity);return;}
+        try{
+            String fingerprint=accessory;
+            CosmeticProfile.HatFit fit=new CosmeticProfile.HatFit(.31,.62);
+            CosmeticProfile.CustomHat custom=null;
+            if(CosmeticProfile.isCustomHat(accessory)){
+                custom=CosmeticProfile.customHat(accessory);
+                if(custom==null){HATS.remove(entity);return;}
+                fingerprint=custom.itemId()+"|"+custom.model();fit=CosmeticProfile.hatFit(pet,accessory);
+            }else if(!accessory.startsWith("accessory_")){HATS.remove(entity);return;}
+            var old=HATS.get(entity);
+            if(old!=null&&old.id().equals(accessory)&&old.fingerprint().equals(fingerprint)&&old.fit().equals(fit))return;
+            ItemStack hat;
+            if(custom!=null)hat=HeldModel.decode(custom.model(),custom.itemId());
+            else{
+                hat=new ItemStack(Items.PAPER);
+                hat.set(DataComponents.ITEM_MODEL,Identifier.fromNamespaceAndPath("partygames",accessory));
+            }
+            if(hat.isEmpty())HATS.remove(entity);
+            else HATS.put(entity,new BoundHat(accessory,fingerprint,hat,fit));
+        }catch(RuntimeException ex){HATS.remove(entity);warn(accessory,ex);}
+    }
+    private static void warn(String id,RuntimeException ex){
+        if(WARNED.add(id))System.err.println("[Party Games] Hat preview skipped: "+id+" ("+ex+")");
     }
     public static void extract(Entity entity,EntityRenderState state){
-        ItemStack hat=HATS.get(entity);
-        if(hat==null){MODELS.remove(state);return;}
-        if(Minecraft.getInstance().level==null){MODELS.remove(state);return;}
-        var model=new ItemStackRenderState();
-        Minecraft.getInstance().getItemModelResolver().updateForTopItem(model,hat,ItemDisplayContext.HEAD,Minecraft.getInstance().level,null,0);
-        MODELS.put(state,model);
+        if(state==null)return;
+        BoundHat hat=HATS.get(entity);
+        if(hat==null||Minecraft.getInstance().level==null){MODELS.remove(state);return;}
+        try{
+            var model=new ItemStackRenderState();
+            Minecraft.getInstance().getItemModelResolver().updateForTopItem(model,hat.stack(),ItemDisplayContext.HEAD,Minecraft.getInstance().level,null,0);
+            MODELS.put(state,new ExtractedHat(model,hat.fit(),hat.id()));
+        }catch(RuntimeException ex){MODELS.remove(state);warn(hat.id(),ex);}
+    }
+    /** Vanilla animals group their heads differently. Only attach to an actual head (or slime cube). */
+    private static final String[][] HEAD_PATHS={
+        {"head","real_head"},{"head"},{"bone","head"},{"body","head"},{"upper_body","head"},
+        {"body","neck","head"},{"body","bone","head"},{"root","head"},{"cube"}
+    };
+    private static String[] findHead(ModelPart root){
+        for(String[] path:HEAD_PATHS){
+            ModelPart part=root;boolean found=true;
+            for(String segment:path){if(!part.hasChild(segment)){found=false;break;}part=part.getChild(segment);}
+            if(found)return path;
+        }
+        return null;
     }
     private static final class HatLayer<S extends EntityRenderState,M extends EntityModel<S>> extends RenderLayer<S,M>{
         HatLayer(RenderLayerParent<S,M> parent){super(parent);}
         @Override public void submit(PoseStack pose,SubmitNodeCollector collector,int light,S state,float yRot,float xRot){
-            var hat=MODELS.get(state);if(hat==null||hat.isEmpty())return;
+            var hat=MODELS.get(state);if(hat==null||hat.model().isEmpty())return;
             ModelPart root=getParentModel().root();
+            String[] path=findHead(root);if(path==null)return;
             pose.pushPose();
-            root.translateAndRotate(pose);
-            if(root.hasChild("head")){
-                root.getChild("head").translateAndRotate(pose);
-                pose.translate(0,-0.31,0);
-            }else if(root.hasChild("bone")){
-                var bone=root.getChild("bone");bone.translateAndRotate(pose);
-                if(bone.hasChild("head")){bone.getChild("head").translateAndRotate(pose);pose.translate(0,-0.31,0);}
-                else pose.translate(0,-0.3,-0.17);
-            }else {pose.popPose();return;}
-            pose.mulPose(Axis.ZP.rotationDegrees(180));
-            pose.scale(0.62f,0.62f,0.62f);
-            hat.submit(pose,collector,light,OverlayTexture.NO_OVERLAY,0);
-            pose.popPose();
+            try{
+                root.translateAndRotate(pose);
+                ModelPart part=root;
+                for(String segment:path){part=part.getChild(segment);part.translateAndRotate(pose);}
+                pose.translate(0,-hat.fit().height(),0);
+                pose.mulPose(Axis.ZP.rotationDegrees(180));
+                float scale=(float)hat.fit().scale();pose.scale(scale,scale,scale);
+                hat.model().submit(pose,collector,light,OverlayTexture.NO_OVERLAY,0);
+            }catch(RuntimeException ex){warn(hat.id(),ex);}
+            finally{pose.popPose();}
         }
     }
 }

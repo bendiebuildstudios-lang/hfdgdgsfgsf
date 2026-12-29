@@ -84,7 +84,8 @@ public final class PartyBingoPopout {
         if (!hidePopoutGui) {
             if (popoutPetsVisible && !CosmeticProfile.equipped().isEmpty()) {
                 int[] pos = position(w, h, 0, 108, 134);
-                PartyGamesGameScreen.drawPetPreviewScaled(g, mc.font, pos[0], pos[1], (int) mc.mouseHandler.xpos(), (int) mc.mouseHandler.ypos(), petScale);
+                int mx=pos[0]+Math.round(54*petScale),my=pos[1]+Math.round(45*petScale);
+                PartyGamesGameScreen.drawPetPreviewScaled(g,mc.font,pos[0],pos[1],mx,my,petScale);
             }
             drawPlayers(g, mc, w, h);
             drawCard(g, mc, w, h);
@@ -143,13 +144,14 @@ public final class PartyBingoPopout {
         boolean changed=draggingWidget>=0||resizingWidget>=0;draggingWidget=-1;resizingWidget=-1;
         if(changed)saveLayout();return changed;
     }
+    private static float safeScale(String value){try{float s=Float.parseFloat(value);return Float.isFinite(s)?Math.max(.65f,Math.min(1.8f,s)):1f;}catch(RuntimeException ex){return 1f;}}
     private static void loadLayout(){
         try{Path file=FabricLoader.getInstance().getConfigDir().resolve("party-games-popout.properties");if(!Files.exists(file))return;
             Properties q=new Properties();try(var in=Files.newInputStream(file)){q.load(in);}
             petX=Integer.parseInt(q.getProperty("petX","-1"));petY=Integer.parseInt(q.getProperty("petY","-1"));
             playersX=Integer.parseInt(q.getProperty("playersX","-1"));playersY=Integer.parseInt(q.getProperty("playersY","-1"));
             cardX=Integer.parseInt(q.getProperty("cardX","-1"));cardY=Integer.parseInt(q.getProperty("cardY","-1"));
-            petScale=Float.parseFloat(q.getProperty("petScale","1"));playersScale=Float.parseFloat(q.getProperty("playersScale","1"));cardScale=Float.parseFloat(q.getProperty("cardScale","1"));
+            petScale=safeScale(q.getProperty("petScale","1"));playersScale=safeScale(q.getProperty("playersScale","1"));cardScale=safeScale(q.getProperty("cardScale","1"));
         }catch(Exception ignored){}
     }
     private static void saveLayout(){

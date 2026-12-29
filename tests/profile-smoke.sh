@@ -5,7 +5,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 p="$tmp/src/uk/bendiebuildstudios/partygames"
 mkdir -p "$p" "$tmp/src/net/fabricmc/loader/api" "$tmp/src/net/minecraft/world/item" "$tmp/config"
-cp src/main/java/uk/bendiebuildstudios/partygames/CosmeticProfile.java "$p/"
+cp src/main/java/uk/bendiebuildstudios/partygames/{CosmeticProfile,CrateAnimationPlan}.java "$p/"
 cat > "$tmp/src/net/fabricmc/loader/api/FabricLoader.java" <<'STUB'
 package net.fabricmc.loader.api;
 public final class FabricLoader {
@@ -71,7 +71,51 @@ public final class ProfileSmoke {
     check(!CosmeticProfile.isOwned("animation_portal"),"dev ownership isolated");
     check(CosmeticProfile.battlePassColour().equals("light_blue"),"regular palette restored");
     check(CosmeticProfile.claimBattlePass(2,0),"unclaimed slot retained");
-    System.out.println("PASS: legacy save, XP, claims, receipts, reusable keys, Plunder, palette, isolated developer save");
+    CosmeticProfile.setPetHatItem("minecraft:paper","Legacy","shop",0);
+    CosmeticProfile.setPetHatModel("legacy-model");
+    check(CosmeticProfile.buyOrEquip("custom_pet_hat",0),"legacy hat still equippable");
+    String a=CosmeticProfile.registerCustomHat("TopHat","minecraft:stick","model-a","shop",0);
+    String b=CosmeticProfile.registerCustomHat("Crown","minecraft:gold_ingot","model-b","shop",0);
+    check(!a.isBlank()&&!b.isBlank()&&!a.equals(b),"different hats have unique IDs");
+    check(CosmeticProfile.customHat("custom_pet_hat").model().equals("legacy-model"),"legacy model preserved");
+    check(CosmeticProfile.customHat(a).model().equals("model-a"),"first model preserved");
+    check(CosmeticProfile.registerCustomHat("TopHat","minecraft:paper","model-a2","shop",0).equals(a),"same name updates only its model");
+    check(CosmeticProfile.customHat(b).model().equals("model-b"),"unrelated model preserved");
+    check(CosmeticProfile.buyOrEquip("wolf",0)&&CosmeticProfile.buyOrEquip(a,0),"first pet equipped");
+    check(CosmeticProfile.grantPermanentReward("mini_bee"),"second pet granted");
+    check(CosmeticProfile.buyOrEquip("mini_bee",0)&&CosmeticProfile.buyOrEquip(b,0),"second pet equipped");
+    check(CosmeticProfile.equippedAccessoryForPet("wolf").equals(a),"wolf kept hat");
+    check(CosmeticProfile.equippedAccessoryForPet("mini_bee").equals(b),"bee kept hat");
+    check(CosmeticProfile.setHatFit("wolf",a,.42,.7),"per-species fit");
+    check(CosmeticProfile.hatFit("wolf",a).height()==.42&&CosmeticProfile.hatFit("mini_bee",a).height()==.31,"fit isolated");
+    var catalogLoaded=CosmeticProfile.class.getDeclaredField("catalogLoaded");catalogLoaded.setAccessible(true);catalogLoaded.setBoolean(null,false);
+    var catalog=CosmeticProfile.class.getDeclaredField("CATALOG");catalog.setAccessible(true);((Properties)catalog.get(null)).clear();
+    check(CosmeticProfile.customHat(a).model().equals("model-a2"),"catalog reload preserved first model");
+    check(CosmeticProfile.hatFit("wolf",a).height()==.42,"fit persisted");
+    String c=CosmeticProfile.registerCustomHat("PassHat1","minecraft:paper","model-c","battlepass",3);
+    String d=CosmeticProfile.registerCustomHat("PassHat2","minecraft:paper","model-d","battlepass",3);
+    check(CosmeticProfile.battlePassBonusRemaining(3)==2,"two new bonus hats, prior crate still claimed");
+    check(CosmeticProfile.claimBattlePass(3,1)&&CosmeticProfile.claimBattlePass(3,1)&&!CosmeticProfile.claimBattlePass(3,1),"two manual bonus claims");
+    check(CosmeticProfile.isOwned(c)&&CosmeticProfile.isOwned(d),"both battle pass hats granted");
+    check(CosmeticProfile.removeCustomHat("TopHat")&&CosmeticProfile.customHat(b)!=null,"remove only selected hat");
+    check(CosmeticProfile.buyCrate("crate_rare",0),"buy another crate");
+    Path block=path.resolveSibling(path.getFileName()+".tmp");
+    Files.createDirectory(block);
+    int crates=CosmeticProfile.crateCount("crate_rare"),keys=CosmeticProfile.crateKeyCount();
+    List<String> before=CosmeticProfile.cratePool("crate_rare").stream().map(r->r[0]).toList();
+    check(!CosmeticProfile.openCrate("crate_rare"),"failed save cancels reward");
+    check(CosmeticProfile.crateCount("crate_rare")==crates&&CosmeticProfile.crateKeyCount()==keys,"failed save preserves crate and key");
+    check(CosmeticProfile.cratePool("crate_rare").stream().map(r->r[0]).toList().equals(before),"failed save preserves ownership");
+    Files.delete(block);
+    check(CosmeticProfile.openCrate("crate_rare"),"opening works after save recovers");
+    check(CosmeticProfile.crateKeyCount()==keys&&!CosmeticProfile.openCrate("invalid"),"reusable key and invalid crate guard");
+    for(String animation:CosmeticProfile.CRATE_ANIMATIONS)check(CrateAnimationPlan.usesCrate(animation)==animation.equals("animation_chest"),"only chest animation uses chest");
+    check(CrateAnimationPlan.progress(-1)==0&&CrateAnimationPlan.progress(99999)==1,"animation progress bounds");
+    check(CrateAnimationPlan.rollPosition(0)==0&&CrateAnimationPlan.rollPosition(.5)<CrateAnimationPlan.rollPosition(1),"roll settles");
+    check(CrateAnimationPlan.rollPosition(1)==CrateAnimationPlan.WINNING_TILE,"roll aligns winning tile");
+    check(CrateAnimationPlan.rollReward(List.of("other"),"winner",CrateAnimationPlan.WINNING_TILE).equals("winner"),"roll lands on exact outcome");
+    check(CrateAnimationPlan.rollReward(List.of(),"winner",-4).equals("winner"),"empty pool safe");
+    System.out.println("PASS: legacy saves, claims, Plunder, reusable keys, multi-hat catalogue, per-pet fits, crate rollback, reveal plans");
   }
 }
 TEST

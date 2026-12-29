@@ -154,7 +154,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             source.sendFeedback(Component.literal("§cChoose shop or battlepass."));
             return 0;
         }
-        if (destination.equals("battlepass") && value > 60) {
+        if (destination.equals("battlepass") && (value < 1 || value > 60)) {
             source.sendFeedback(Component.literal("§cBattle Pass tier must be between 1 and 60."));
             return 0;
         }
@@ -166,13 +166,25 @@ public final class PartyGamesClient implements ClientModInitializer {
         String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(client.player.getMainHandItem().getItem()).toString();
         String model=HeldModel.encode(client.player.getMainHandItem());
         if(model.isBlank()){source.sendFeedback(Component.literal("§cCould not save held item metadata."));return 0;}
-        CosmeticProfile.setPetHatItem(itemId, name, destination, value);
-        CosmeticProfile.setPetHatModel(model);
+        String id=CosmeticProfile.registerCustomHat(name,itemId,model,destination,value);
+        if(id.isBlank()){source.sendFeedback(Component.literal("§cCould not save named hat. Use a unique name of up to 48 characters."));return 0;}
         String detail = destination.equals("shop") ? "price: " + value + " Bingold" : "Battle Pass tier: " + value;
-        source.sendFeedback(Component.literal("§aHat registered: " + name + " (" + itemId + ") — " + detail + "."));
+        source.sendFeedback(Component.literal("§aHat registered: " + name + " (" + itemId + ") — " + detail + ". Catalog ID: "+id));
         return 1;
     }
 
+    private static int removeCustomHat(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(!authorizedDeveloper())return 0;
+        if(name.isBlank()){
+            var hats=CosmeticProfile.customHats();if(hats.size()!=1){source.sendFeedback(Component.literal("§eUse /bmap removehat <name> to remove one hat."));return 0;}
+            name=hats.get(0).id();
+        }
+        if(!CosmeticProfile.removeCustomHat(name)){source.sendFeedback(Component.literal("§cHat not found or could not save."));return 0;}
+        source.sendFeedback(Component.literal("§eRemoved that hat only."));return 1;
+    }
+    private static List<String> cosmeticIdsWithHats(List<String> base){
+        var ids=new java.util.ArrayList<>(base);ids.addAll(CosmeticProfile.customHatIds());return ids;
+    }
     @Override
     public void onInitializeClient() {
         PartyGamesWorldRenderer.register();
@@ -564,7 +576,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("addhat").then(ClientCommands.argument("name", StringArgumentType.word())
                     .then(ClientCommands.argument("availability", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(List.of("shop", "battlepass"), builder))
-                        .then(ClientCommands.argument("value", IntegerArgumentType.integer(1))
+                        .then(ClientCommands.argument("value", IntegerArgumentType.integer(0,1000000))
                             .executes(context -> registerCustomHat(context.getSource(),
                                 StringArgumentType.getString(context, "name"),
                                 StringArgumentType.getString(context, "availability"),
@@ -572,7 +584,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("sethat").then(ClientCommands.argument("name", StringArgumentType.word())
                     .then(ClientCommands.argument("availability", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(List.of("shop", "battlepass"), builder))
-                        .then(ClientCommands.argument("value", IntegerArgumentType.integer(1))
+                        .then(ClientCommands.argument("value", IntegerArgumentType.integer(0,1000000))
                             .executes(context -> registerCustomHat(context.getSource(),
                                 StringArgumentType.getString(context, "name"),
                                 StringArgumentType.getString(context, "availability"),
@@ -580,17 +592,31 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("createhat").then(ClientCommands.argument("name", StringArgumentType.word())
                     .then(ClientCommands.argument("availability", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(List.of("shop", "battlepass"), builder))
-                        .then(ClientCommands.argument("value", IntegerArgumentType.integer(1))
+                        .then(ClientCommands.argument("value", IntegerArgumentType.integer(0,1000000))
                             .executes(context -> registerCustomHat(context.getSource(),
                                 StringArgumentType.getString(context, "name"),
                                 StringArgumentType.getString(context, "availability"),
                                 IntegerArgumentType.getInteger(context, "value")))))))
-                .then(ClientCommands.literal("removehat").executes(context -> {
-                    if(!authorizedDeveloper()){context.getSource().sendFeedback(Component.literal("§cDeveloper access is restricted."));return 0;}
-                    CosmeticProfile.setPetHatItem("");
-                    context.getSource().sendFeedback(Component.literal("§ePet hat removed."));
+                .then(ClientCommands.literal("removehat").requires(src->authorizedDeveloper()).executes(c->removeCustomHat("",c.getSource()))
+                    .then(ClientCommands.argument("name",StringArgumentType.word())
+                        .suggests((c,b)->SharedSuggestionProvider.suggest(CosmeticProfile.customHats().stream().map(CosmeticProfile.CustomHat::name).toList(),b))
+                        .executes(c->removeCustomHat(StringArgumentType.getString(c,"name"),c.getSource()))))
+                .then(ClientCommands.literal("hats").requires(src->authorizedDeveloper()).executes(c->{
+                    for(var hat:CosmeticProfile.customHats())c.getSource().sendFeedback(Component.literal("§e"+hat.name()+" — "+hat.id()+" — "+hat.availability()));
                     return 1;
                 }))
+                .then(ClientCommands.literal("hatfit").requires(src->authorizedDeveloper())
+                    .then(ClientCommands.argument("name",StringArgumentType.word())
+                        .suggests((c,b)->SharedSuggestionProvider.suggest(CosmeticProfile.customHats().stream().map(CosmeticProfile.CustomHat::name).toList(),b))
+                        .then(ClientCommands.argument("pet",StringArgumentType.word())
+                            .then(ClientCommands.argument("height",com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(-1,2))
+                                .then(ClientCommands.argument("scale",com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(.1,2))
+                                    .executes(c->{
+                                        var hat=CosmeticProfile.findCustomHat(StringArgumentType.getString(c,"name"));
+                                        boolean ok=hat!=null&&CosmeticProfile.setHatFit(StringArgumentType.getString(c,"pet"),hat.id(),com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c,"height"),com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(c,"scale"));
+                                        c.getSource().sendFeedback(Component.literal(ok?"§aSaved per-pet hat position and size.":"§cUnknown hat or invalid fit."));
+                                        return ok?1:0;
+                                    }))))))
                 .then(ClientCommands.literal("setupnpc").executes(context -> PartyBingoNpc.setup(context.getSource())))
                 .then(ClientCommands.literal("disney").then(ClientCommands.literal("snowwoman")
                     .then(ClientCommands.literal("set").executes(context -> PartyDisneySnowWoman.setTarget(context.getSource())))
@@ -616,7 +642,8 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("partycosmetics").executes(context -> {
                 var source=context.getSource();
                 source.sendFeedback(Component.literal("§6§lPARTY COSMETICS — HELD ITEM SETUP"));
-                source.sendFeedback(Component.literal("§e/bmap sethat <name> <shop|battlepass> <price|tier> §7— Save held hat (addhat/createhat aliases)."));
+                source.sendFeedback(Component.literal("§e/bmap sethat <name> <shop|battlepass> <price|tier> §7— Save a separate named held model (addhat/createhat aliases)."));
+                source.sendFeedback(Component.literal("§e/bmap hats §7— List hats. /bmap hatfit <name> <pet> <height> <scale> — fit a custom hat to one pet."));
                 source.sendFeedback(Component.literal("§e/bmap removehat §7— Remove hat."));
                 source.sendFeedback(Component.literal("§e/bmap setcrate [companion|rare|mythic] §7— Save held crate model."));
                 source.sendFeedback(Component.literal("§e/bmap resetcrate §7— Reset crate models."));
@@ -635,7 +662,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("bcosmetics").requires(source->authorizedDeveloper())
                 .executes(context -> {
                     context.getSource().sendFeedback(Component.literal("§6§lCOSMETIC CATALOG — click an item to edit its shop settings:"));
-                    for (String id : cosmeticIds) {
+                    for (String id : cosmeticIdsWithHats(cosmeticIds)) {
                         Component line = Component.literal("§e• " + id.replace('_',' '))
                             .withStyle(Style.EMPTY.withClickEvent(new ClickEvent.RunCommand("/bcosmetics edit " + id)));
                         context.getSource().sendFeedback(line);
@@ -643,7 +670,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return 1;
                 })
                 .then(ClientCommands.literal("edit").then(ClientCommands.argument("id", StringArgumentType.word())
-                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIds, builder))
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIdsWithHats(cosmeticIds), builder))
                     .executes(context -> {
                         String id = StringArgumentType.getString(context, "id");
                         var source = context.getSource();
@@ -659,7 +686,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                         return 1;
                     })))
                 .then(ClientCommands.literal("price").then(ClientCommands.argument("id", StringArgumentType.word())
-                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIds, builder))
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIdsWithHats(cosmeticIds), builder))
                     .then(ClientCommands.argument("amount", IntegerArgumentType.integer(0, 1000000))
                         .executes(context -> {
                             String id = StringArgumentType.getString(context, "id");
@@ -671,7 +698,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                             return ok ? 1 : 0;
                         }))))
                 .then(ClientCommands.literal("tier").then(ClientCommands.argument("id", StringArgumentType.word())
-                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIds, builder))
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIdsWithHats(cosmeticIds), builder))
                     .then(ClientCommands.argument("tier", IntegerArgumentType.integer(0, 60))
                         .executes(context -> {
                             String id = StringArgumentType.getString(context, "id");
@@ -683,7 +710,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                             return ok ? 1 : 0;
                         }))))
                 .then(ClientCommands.literal("crate").then(ClientCommands.argument("id", StringArgumentType.word())
-                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIds, builder))
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIdsWithHats(cosmeticIds), builder))
                     .then(ClientCommands.argument("crate", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(
                             List.of("none","crate_companion","crate_rare","crate_mythic"), builder))
@@ -856,6 +883,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);
             while (TOGGLE_BOARD.consumeClick()) {
                 if(PartyMinigameState.active() || (PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&!PartyMinigameState.winner().isBlank())){
                     if(client.gui.screen() instanceof PartyMinigameScreen)client.gui.setScreen(null);

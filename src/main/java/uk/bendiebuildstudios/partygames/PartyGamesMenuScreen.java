@@ -25,10 +25,12 @@ public final class PartyGamesMenuScreen extends Screen {
     private String selectedShopId = "";
     private String selectedShopName = "";
     private int selectedShopPrice;
-    private int shopPage = 0;
+    private int shopPage = 0, inventoryPage=0;
     private int battlePassPage = 0, selectedPassTier=1, selectedPassSlot=0;
     private boolean passColourPicker;
-    private String crateRoomId="crate_companion",crateReveal="",crateStatus="";
+    private String crateRoomId="crate_companion",crateReveal="",crateStatus="",crateRevealAnimation="animation_chest";
+    private final java.util.Map<String,net.minecraft.world.item.ItemStack> crateRevealIcons=new java.util.HashMap<>();
+    private boolean itemPreviewWarning;
     private java.util.List<String> crateRollPool=java.util.List.of();
     private long crateRevealStart;
     private static final String[] CRATES={"crate_companion","crate_rare","crate_mythic"};
@@ -283,12 +285,10 @@ public final class PartyGamesMenuScreen extends Screen {
                         {"crate_key", "CRATE KEY", "750"}
                     };
                 };
-                if (shopCategory == ShopCategory.ACCESSORIES && !CosmeticProfile.petHatItem().isBlank()
-                        && "shop".equalsIgnoreCase(CosmeticProfile.petHatAvailability())) {
-                    String[][] expanded = java.util.Arrays.copyOf(items, items.length + 1);
-                    expanded[items.length] = new String[] {"custom_pet_hat", "CUSTOM PET HAT • " + CosmeticProfile.petHatName(),
-                        Integer.toString(CosmeticProfile.petHatValue())};
-                    items = expanded;
+                if (shopCategory == ShopCategory.ACCESSORIES) {
+                    var expanded=new java.util.ArrayList<String[]>(java.util.Arrays.asList(items));
+                    for(var hat:CosmeticProfile.customHats())if("shop".equals(hat.availability()))expanded.add(new String[]{hat.id(),hat.name(),Integer.toString(hat.price())});
+                    items=expanded.toArray(new String[0][]);
                 }
                 if (!shopPopupOpen) {
                     java.util.List<String[]> available = new java.util.ArrayList<>();
@@ -366,20 +366,23 @@ public final class PartyGamesMenuScreen extends Screen {
                     };
                     case CRATES -> new String[0][0];
                 };
-                if (inventoryCategory == InventoryCategory.ACCESSORIES && !CosmeticProfile.petHatItem().isBlank()
-                        && CosmeticProfile.isOwned("custom_pet_hat")) {
-                    String[][] expanded = java.util.Arrays.copyOf(items, items.length + 1);
-                    expanded[items.length] = new String[] {"custom_pet_hat", "CUSTOM PET HAT • " + CosmeticProfile.petHatName()};
-                    items = expanded;
+                if (inventoryCategory == InventoryCategory.ACCESSORIES) {
+                    var expanded=new java.util.ArrayList<String[]>(java.util.Arrays.asList(items));
+                    for(var hat:CosmeticProfile.customHats())expanded.add(new String[]{hat.id(),hat.name()});
+                    items=expanded.toArray(new String[0][]);
                 }
                 if(inventoryCategory==InventoryCategory.PETS){
                     java.util.ArrayList<String[]> extended=new java.util.ArrayList<>(java.util.Arrays.asList(items));
                     for(String pet:CosmeticProfile.npcPets())if(extended.stream().noneMatch(row->row[0].equals(pet)))extended.add(new String[]{pet,pet.replace('_',' ').toUpperCase(java.util.Locale.ROOT)});
                     items=extended.toArray(new String[0][]);
                 }
-                int count = 0;
-                for (String[] item : items) {
-                    if (!CosmeticProfile.isOwned(item[0])) continue;
+                var ownedItems=java.util.Arrays.stream(items).filter(item->CosmeticProfile.isOwned(item[0])).toList();
+                int perPage=Math.max(2,Math.min(12,2*Math.max(1,(height-176)/26)));
+                int invPages=Math.max(1,(ownedItems.size()+perPage-1)/perPage);
+                inventoryPage=Math.max(0,Math.min(invPages-1,inventoryPage));
+                int count=0;
+                for(int i=inventoryPage*perPage;i<Math.min(ownedItems.size(),(inventoryPage+1)*perPage);i++){
+                    String[] item=ownedItems.get(i);
                     int col = count % 2;
                     int line = count / 2;
                     int itemWidth = Math.max(112, (half * 3) / 4);
@@ -389,6 +392,12 @@ public final class PartyGamesMenuScreen extends Screen {
                         show(Page.INVENTORY);
                     }, itemX, 138 + line * 26, itemWidth, 20);
                     count++;
+                }
+                if(invPages>1){
+                    int py=height-29;
+                    addSecondaryButton("◀",b->{inventoryPage=Math.max(0,inventoryPage-1);show(Page.INVENTORY);},centre-60,py,28,20);
+                    addSecondaryButton((inventoryPage+1)+"/"+invPages,b->{},centre-27,py,54,20);
+                    addSecondaryButton("▶",b->{inventoryPage=Math.min(invPages-1,inventoryPage+1);show(Page.INVENTORY);},centre+32,py,28,20);
                 }
                 if (inventoryCategory == InventoryCategory.CRATES) {
                     int line = 0;
@@ -502,15 +511,10 @@ public final class PartyGamesMenuScreen extends Screen {
             int modalY = Math.max(70, (this.height - 184) / 2);
             int modalHalf = (modalW - 46) / 2;
             addPrimaryButton("OPEN CRATE", b -> {
-                String crateId = selectedCratePreview;
-                boolean opened = CosmeticProfile.openCrate(crateId);
-                if (Minecraft.getInstance().player != null) {
-                    Minecraft.getInstance().player.sendSystemMessage(Component.literal(opened
-                        ? "§aCrate opened! You won " + CosmeticProfile.lastCrateReward().replace('_', ' ') + "."
-                        : "§cYou need a crate key or an unowned reward to open this crate."));
-                }
-                selectedCratePreview = "";
-                show(Page.INVENTORY);
+                crateRoomId=selectedCratePreview;
+                selectedCratePreview="";
+                show(Page.CRATE_ROOM);
+                beginCrateOpening();
             }, modalX + 18, modalY + 136, modalHalf, 28);
             addSecondaryButton("CANCEL", b -> { selectedCratePreview = ""; show(Page.INVENTORY); },
                 modalX + 28 + modalHalf, modalY + 136, modalHalf, 28);
@@ -610,7 +614,7 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private void setInventoryCategory(InventoryCategory category) {
-        inventoryCategory = category;
+        inventoryCategory = category;inventoryPage=0;
         show(Page.INVENTORY);
     }
 
@@ -660,7 +664,7 @@ public final class PartyGamesMenuScreen extends Screen {
         if (id.equals("crate_key")) return "A reusable key opens crates of any type. Crates show their full item list and drop odds before you buy.";
         if (id.startsWith("crate_")) {
             var pool=CosmeticProfile.cratePool(id);
-            int total=pool.stream().mapToInt(item->Integer.parseInt(item[1])).sum();
+            long total=pool.stream().mapToLong(item->Long.parseLong(item[1])).sum();
             if(total==0)return "Every available reward is already owned.";
             return "DROP ODDS: "+pool.stream().map(item->rewardName(item[0])+" "+String.format(java.util.Locale.ROOT,"%.1f%%",Integer.parseInt(item[1])*100.0/total)).collect(java.util.stream.Collectors.joining(" • "))+". One reusable key. Crate drops are permanent.";
         }
@@ -676,7 +680,7 @@ public final class PartyGamesMenuScreen extends Screen {
         if (id.startsWith("accessory_scarf")) return "A cosy scarf cosmetic for your pet.";
         if (id.startsWith("accessory_wings")) return "Decorative wings for your pet companion.";
         if (id.startsWith("accessory_crown")) return "A royal crown cosmetic for your pet.";
-        if (id.equals("custom_pet_hat")) return "Custom pet hat: " + CosmeticProfile.petHatName() + ". This costume is attached to the pet you currently have equipped.";
+        if(CosmeticProfile.isCustomHat(id)){var hat=CosmeticProfile.customHat(id);return hat==null?"This hat is no longer available.":hat.name()+" — 3D costume for the currently equipped pet.";}
         if (id.startsWith("sound_")) return id.equals("sound_default") ? "The standard companion sound set."
             : "Earn this sound pack for free by winning " + CosmeticProfile.soundPackWinsRequired(id) + " Bingo games.";
         if (id.startsWith("particle_")) return switch(id) {
@@ -1017,8 +1021,8 @@ public final class PartyGamesMenuScreen extends Screen {
                 PartyGamesGameScreen.drawPetPreview(graphics,font,modalX+12,modalY+12,mouseX,mouseY,selectedShopId,"","particle_hearts",false);
                 wrappedLabel(graphics,shopItemDescription(selectedShopId),modalX+124,modalY+38,modalW-144,12,4,0xFFFFFFFF);
                 centered(graphics,"Move mouse to rotate",modalX+66,modalY+108,0xFFFFFFFF);
-            }else if(selectedShopId.equals("custom_pet_hat")){
-                largeItem(graphics,CosmeticProfile.petHatStack(),modalX+22,modalY+44,48);
+            }else if(CosmeticProfile.isCustomHat(selectedShopId)){
+                largeItem(graphics,CosmeticProfile.petHatStack(selectedShopId),modalX+22,modalY+44,48);
                 wrappedLabel(graphics,shopItemDescription(selectedShopId),modalX+82,modalY+38,modalW-104,14,4,0xFFFFFFFF);
             }else wrappedLabel(graphics, shopItemDescription(selectedShopId), modalX + 22, modalY + 38, modalW - 44, 14, 4, 0xFFFFFFFF);
             String requirement = CosmeticProfile.isOwned(selectedShopId)
@@ -1054,7 +1058,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private static String rewardName(String reward){
         if(reward.startsWith("bingold:"))return reward.substring(8)+" BINGOLD";
         if(reward.startsWith("crate:"))return reward.substring(12).replace('_',' ').toUpperCase(java.util.Locale.ROOT)+" CRATE";
-        if(reward.equals("custom_pet_hat"))return CosmeticProfile.petHatName().toUpperCase(java.util.Locale.ROOT);
+        if(CosmeticProfile.isCustomHat(reward)){var hat=CosmeticProfile.customHat(reward);if(hat!=null)return hat.name().toUpperCase(java.util.Locale.ROOT);}
         return reward.replace('_',' ').toUpperCase(java.util.Locale.ROOT);
     }
     private static boolean petReward(String id){
@@ -1063,14 +1067,14 @@ public final class PartyGamesMenuScreen extends Screen {
     private static net.minecraft.world.item.ItemStack rewardStack(String id){
         var item=net.minecraft.world.item.Items.PAPER;
         if(id.startsWith("bingold:"))item=net.minecraft.world.item.Items.GOLD_INGOT;
-        else if(id.startsWith("crate:"))return CosmeticProfile.crateModel(id.substring(6));
+        else if(id.startsWith("crate:"))return crateDisplayStack(id.substring(6));
         else if(id.equals("crate_key"))item=net.minecraft.world.item.Items.TRIPWIRE_HOOK;
         else if(id.startsWith("stamp_"))item=net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("minecraft","green_dye"));
         else if(id.startsWith("card_"))item=net.minecraft.world.item.Items.FILLED_MAP;
         else if(id.startsWith("particle_"))item=net.minecraft.world.item.Items.FIREWORK_STAR;
         else if(id.startsWith("sound_"))item=net.minecraft.world.item.Items.NOTE_BLOCK;
         else if(id.startsWith("animation_"))item=net.minecraft.world.item.Items.FIREWORK_ROCKET;
-        else if(id.equals("custom_pet_hat"))return CosmeticProfile.petHatStack();
+        else if(CosmeticProfile.isCustomHat(id))return CosmeticProfile.petHatStack(id);
         else if(id.startsWith("accessory_")){
             var stack=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.PAPER);
             stack.set(net.minecraft.core.component.DataComponents.ITEM_MODEL,Identifier.fromNamespaceAndPath("partygames",id));return stack;
@@ -1083,9 +1087,11 @@ public final class PartyGamesMenuScreen extends Screen {
         return new net.minecraft.world.item.ItemStack(item);
     }
     private void largeItem(GuiGraphicsExtractor g,net.minecraft.world.item.ItemStack stack,int x,int y,float size){
-        if(stack.isEmpty())return;
+        if(stack==null||stack.isEmpty()||!Float.isFinite(size)||size<=0)return;
         g.pose().pushMatrix();g.pose().translate(x,y);g.pose().scale(size/16f,size/16f);
-        try{g.item(stack,0,0);}finally{g.pose().popMatrix();}
+        try{g.item(stack,0,0);}
+        catch(RuntimeException ex){if(!itemPreviewWarning){itemPreviewWarning=true;System.err.println("[Party Games] Item preview skipped: "+ex);}}
+        finally{g.pose().popMatrix();}
     }
     private void drawBattlePass(GuiGraphicsExtractor g,int mouseX,int mouseY){
         g.fill(0,0,width,height,0xFF0D071A);
@@ -1134,16 +1140,19 @@ public final class PartyGamesMenuScreen extends Screen {
         centered(g,ready?"CLAIM REWARD":CosmeticProfile.battlePassClaimed(selectedPassTier,selectedPassSlot)?"CLAIMED":"LOCKED",103,433,ready?0xFF22102B:0xFFD6C8ED);
         label(g,rewardName(reward),207,424,0xFFFFFFFF);
         label(g,"Tier "+selectedPassTier+(CosmeticProfile.battlePassClaimed(selectedPassTier,selectedPassSlot)?" • Claimed":""),207,437,0xFFDCCAF9);
+        int bonus=CosmeticProfile.battlePassBonusRemaining(selectedPassTier);
+        if(selectedPassSlot==1&&bonus>1)label(g,bonus+" bonus rewards available",207,449,0xFFFFD84D);
         // Real player on the stage; smaller companion always accompanies them.
         if(mc.player!=null){
-            net.minecraft.client.gui.screens.inventory.InventoryScreen.extractEntityInInventoryFollowsMouse(g,595,84,751,368,114,0f,mx,my,mc.player);
             String pet=petReward(reward)?reward:CosmeticProfile.equipped();
-            String accessory=reward.startsWith("accessory_")||reward.equals("custom_pet_hat")?reward:CosmeticProfile.equippedAccessoryForPet(pet);
+            String accessory=reward.startsWith("accessory_")||CosmeticProfile.isCustomHat(reward)?reward:CosmeticProfile.equippedAccessoryForPet(pet);
             String particle=reward.startsWith("particle_")?reward:CosmeticProfile.equippedParticleEffect();
-            g.pose().pushMatrix();g.pose().translate(730,239);g.pose().scale(.88f,.88f);
-            PartyGamesGameScreen.drawPetPreview(g,font,0,0,(int)((mx-730)/.88f),(int)((my-239)/.88f),pet,accessory,particle,false);
             g.pose().popMatrix();
-            if(CosmeticProfile.isNpcPet(pet)&&CosmeticProfile.npcSkin(pet).isBlank())centered(g,"Skin not configured",772,367,0xFFFFD84D);
+            // Entity extraction uses screen-space bounds, not the baked 836×470 canvas matrix.
+            PartyGamesGameScreen.drawPlayerPreviewSafe(g,left+Math.round(586*scale),top+Math.round(91*scale),left+Math.round(746*scale),top+Math.round(370*scale),Math.max(1,Math.round(103*scale)),mouseX,mouseY,mc.player);
+            PartyGamesGameScreen.drawPetPreviewAt(g,font,left+Math.round(728*scale),top+Math.round(245*scale),mouseX,mouseY,.90f*scale,pet,accessory,particle,false);
+            g.pose().pushMatrix();g.pose().translate(left,top);g.pose().scale(scale,scale);
+            if(CosmeticProfile.isNpcPet(pet)&&CosmeticProfile.npcSkin(pet).isBlank())centered(g,"Skin not configured",772,379,0xFFFFD84D);
         }
         if(passColourPicker){
             g.fill(558,40,829,132,0xF01B102C);centered(g,"BATTLE PASS COLOUR",694,47,0xFFFFFFFF);
@@ -1192,13 +1201,13 @@ public final class PartyGamesMenuScreen extends Screen {
     private int crateColour(){return crateRoomId.equals("crate_mythic")?0xFFFFCF59:crateRoomId.equals("crate_rare")?0xFFB36EFF:0xFF59BDFF;}
     private void drawCrateRoom(GuiGraphicsExtractor g,int mx,int my){
         int cx=width/2,cy=height/2,col=crateColour();
+        if(!crateReveal.isBlank()){drawCrateReveal(g,mx,my);return;}
         g.fill(0,0,width,height,0xFF111326);
         centered(g,"CRATES",cx,15,0xFFFFFFFF);
         centered(g,"Bingold "+CosmeticProfile.bingold()+"   •   Keys "+CosmeticProfile.crateKeyCount(),cx,31,col);
         g.fill(12,12,82,34,0xFF312A48);centered(g,"INVENTORY",47,19,0xFFFFFFFF);
         centered(g,crateRoomId.substring(6).toUpperCase(java.util.Locale.ROOT)+" CRATE",cx,54,col);
-        var chosen=CosmeticProfile.crateModel(crateRoomId);
-        if(crateReveal.isBlank())largeItem(g,chosen,cx-44,cy-55,88);
+        largeItem(g,crateDisplayStack(crateRoomId),cx-44,cy-55,88);
         wrappedLabel(g,shopItemDescription(crateRoomId),Math.max(12,cx-135),cy+40,270,12,3,0xFFD9D6E9);
         int y=height-44,cardW=Math.max(42,Math.min(87,(width-136)/3-5));
         for(int i=0;i<3;i++){
@@ -1209,60 +1218,100 @@ public final class PartyGamesMenuScreen extends Screen {
         }
         int openX=width-110;g.fill(openX,y,width-12,y+32,col);centered(g,"OPEN CRATE",openX+49,y+11,0xFF1C1329);
         if(!crateStatus.isBlank())centered(g,crateStatus,cx,height-59,0xFFFFD84D);
-        if(crateReveal.isBlank())return;
-        g.fill(0,0,width,height,0xFF301E45);
-        float t=(System.currentTimeMillis()-crateRevealStart)/1000f;
-        String animation=CosmeticProfile.crateAnimation();
-        if(t<3.0f){
-            if(animation.equals("animation_roll")){
-                for(int i=-4;i<=4;i++){
-                    int x=cx+i*47-(int)(Math.sin(t*0.5)*48*t)%47;
-                    g.fill(x-21,cy-28,x+21,cy+28,col);g.fill(x-19,cy-26,x+19,cy+26,0xFF24233E);
-                    String id=crateRollPool.isEmpty()?crateReveal:crateRollPool.get(Math.floorMod(i+(int)(t*13),crateRollPool.size()));
-                    if(i==0&&t>2.5f)id=crateReveal;
-                    largeItem(g,rewardStack(id),x-13,cy-13,26);
+    }
+    private static net.minecraft.world.item.ItemStack crateDisplayStack(String id){
+        var stack=CosmeticProfile.crateModel(id);
+        return stack.isEmpty()?new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CHEST):stack;
+    }
+    private net.minecraft.world.item.ItemStack revealIcon(String id){
+        return crateRevealIcons.computeIfAbsent(id,PartyGamesMenuScreen::rewardStack);
+    }
+    private int revealClaimY(){return Math.min(height-30,height/2+55);}
+    private void drawCrateReveal(GuiGraphicsExtractor g,int mx,int my){
+        int cx=width/2,cy=height/2,col=crateColour();
+        g.fill(0,0,width,height,0xFF241832);
+        long elapsed=Math.max(0,System.currentTimeMillis()-crateRevealStart);
+        double p=CrateAnimationPlan.progress(elapsed),t=elapsed/1000.0;
+        if(p<1){
+            String animation=crateRevealAnimation;
+            if(CrateAnimationPlan.usesCrate(animation)){
+                largeItem(g,crateRevealIcons.computeIfAbsent("opening_crate",k->crateDisplayStack(crateRoomId)),cx-48+(int)(Math.sin(t*22)*9*p),cy-48,96);
+            }else if(animation.equals("animation_roll")){
+                double position=CrateAnimationPlan.rollPosition(p);
+                int start=(int)Math.floor(position);
+                for(int i=start-4;i<=start+4;i++){
+                    int x=cx+(int)Math.round((i-position)*48);
+                    if(x+22<0||x-22>width)continue;
+                    g.fill(x-22,cy-30,x+22,cy+30,col);g.fill(x-20,cy-28,x+20,cy+28,0xFF24233E);
+                    largeItem(g,revealIcon(CrateAnimationPlan.rollReward(crateRollPool,crateReveal,i)),x-14,cy-14,28);
                 }
-                g.fill(cx-2,cy-35,cx+2,cy+35,0xFFFFFFFF);
-            }else if(animation.equals("animation_chest")){
-                largeItem(g,chosen,cx-50+(int)(Math.sin(t*20)*9),cy-50,100);
-            }else{
-                // Four different original timings and movements, each on the same rarity theme.
-                for(int i=0;i<24;i++){
-                    double a=i*Math.PI/12+t*(animation.equals("animation_portal")?4:1.5);
-                    double r=animation.equals("animation_comet")?t*45+i*2:animation.equals("animation_vault")?Math.max(4,90-t*30):45+12*Math.sin(t*5+i);
-                    int px=cx+(int)(Math.cos(a)*r),py=cy+(int)(Math.sin(a)*r);
-                    if(animation.equals("animation_rain")){px=cx-90+i*8;py=cy-78+(int)((t*70+i*13)%155);}
-                    g.fill(px-2,py-2,px+3,py+3,col);
+                g.fill(cx-2,cy-39,cx+2,cy-30,0xFFFFFFFF);g.fill(cx-2,cy+30,cx+2,cy+39,0xFFFFFFFF);
+            }else if(animation.equals("animation_comet")){
+                double q=Math.min(1,p*1.25);int x=cx+(int)((1-q)*Math.min(150,width/2)),y=cy-(int)((1-q)*Math.min(95,height/3));
+                for(int i=1;i<=20;i++){int dx=x+i*5,dy=y-i*3;g.fill(dx-2,dy-2,dx+3,dy+3,i%3==0?0xFFFFFFFF:col);}
+                largeItem(g,revealIcon(crateReveal),x-26,y-26,52);
+            }else if(animation.equals("animation_portal")){
+                for(int i=0;i<42;i++){
+                    double angle=i*Math.PI/21+t*3.5,r=44+5*Math.sin(i*1.7+t*7);
+                    int px=cx+(int)(Math.cos(angle)*r),py=cy+(int)(Math.sin(angle)*r);
+                    g.fill(px-3,py-3,px+3,py+3,i%5==0?0xFFFFFFFF:col);
                 }
-                int offset=animation.equals("animation_comet")?(int)(Math.max(0,1.5-t)*-90):animation.equals("animation_rain")?(int)(Math.max(0,1-t)*-70):0;
-                largeItem(g,chosen,cx-44+offset,cy-44,88);
+                float size=(float)(60*Math.max(0,Math.min(1,(p-.25)*2)));
+                largeItem(g,revealIcon(crateReveal),cx-Math.round(size/2),cy-Math.round(size/2),size);
+            }else if(animation.equals("animation_rain")){
+                for(int i=0;i<32;i++){
+                    int x=cx-100+i*23%201,y=cy-85+(int)((t*90+i*37)%165);
+                    g.fill(x-1,y-3,x+2,y+5,col);g.fill(x-4,y,x+5,y+2,0xFFFFFFFF);
+                }
+                int y=cy-(int)(Math.max(0,1-p*1.6)*80);
+                largeItem(g,revealIcon(crateReveal),cx-27,y-27,54);
+            }else if(animation.equals("animation_vault")){
+                int spread=(int)(Math.max(0,Math.min(1,(p-.20)*1.6))*72);
+                largeItem(g,revealIcon(crateReveal),cx-28,cy-28,56);
+                for(int side:new int[]{-1,1}){
+                    int l=side<0?cx-69-spread:cx+spread;
+                    g.fill(l,cy-52,l+69,cy+52,0xFF69728B);
+                    g.fill(l+4,cy-48,l+65,cy+48,0xFF333C52);
+                    for(int row=0;row<4;row++)g.fill(l+7,cy-39+row*24,l+62,cy-36+row*24,0xFF69728B);
+                    g.fill(l+(side<0?56:8),cy-8,l+(side<0?61:13),cy+8,col);
+                }
             }
-            centered(g,"OPENING...",cx,cy+75,0xFFFFFFFF);
-        }else{
-            for(int i=0;i<40;i++){
-                double a=i*Math.PI/20+t;int r=58+(int)(12*Math.sin(t*3+i));
-                int px=cx+(int)(Math.cos(a)*r),py=cy+(int)(Math.sin(a)*r);
-                g.fill(px,py,px+3,py+3,col);
-            }
-            largeItem(g,rewardStack(crateReveal),cx-32,cy-48,64);
-            centered(g,"YOU GOT",cx,cy-73,col);centered(g,rewardName(crateReveal),cx,cy+29,0xFFFFFFFF);
-            g.fill(cx-60,cy+46,cx+60,cy+74,col);centered(g,"CLAIM",cx,cy+56,0xFF1C1329);
+            centered(g,"OPENING...",cx,Math.min(height-13,cy+75),0xFFFFFFFF);
+            return;
         }
+        for(int i=0;i<36;i++){
+            double a=i*Math.PI/18+t;int r=58+(int)(10*Math.sin(t*3+i));
+            int x=cx+(int)(Math.cos(a)*r),y=cy+(int)(Math.sin(a)*r);
+            g.fill(x,y,x+3,y+3,col);
+        }
+        centered(g,"YOU GOT",cx,Math.max(4,cy-76),col);
+        if(petReward(crateReveal)&&Minecraft.getInstance().level!=null){
+            PartyGamesGameScreen.drawPetPreviewAt(g,font,cx-54,cy-84,mx,my,1,crateReveal,CosmeticProfile.equippedAccessoryForPet(crateReveal),"",false);
+        }else largeItem(g,revealIcon(crateReveal),cx-32,cy-49,64);
+        centered(g,rewardName(crateReveal),cx,Math.min(revealClaimY()-12,cy+34),0xFFFFFFFF);
+        int y=revealClaimY();
+        g.fill(cx-60,y,cx+60,y+25,col);centered(g,"CLAIM",cx,y+8,0xFF1C1329);
+    }
+    private void beginCrateOpening(){
+        crateRollPool=CosmeticProfile.cratePool(crateRoomId).stream().map(item->item[0]).toList();
+        if(CosmeticProfile.openCrate(crateRoomId)){
+            crateReveal=CosmeticProfile.lastCrateReward();
+            crateRevealAnimation=CosmeticProfile.crateAnimation();
+            crateRevealIcons.clear();crateRevealStart=System.currentTimeMillis();crateStatus="";playRedeemSound(true);
+        }else{crateStatus="Crate could not be opened. Check your crate, key and remaining rewards.";playRedeemSound(false);}
     }
     private boolean clickCrateRoom(MouseButtonEvent e){
         if(e.button()!=0)return false;
         double x=e.x(),y=e.y();int cx=width/2,cy=height/2;
         if(!crateReveal.isBlank()){
-            if(System.currentTimeMillis()-crateRevealStart>=3000&&hit(x,y,cx-60,cy+46,cx+60,cy+74)){crateReveal="";crateStatus="";}
+            if(System.currentTimeMillis()-crateRevealStart>=CrateAnimationPlan.DURATION_MS&&hit(x,y,cx-60,revealClaimY(),cx+60,revealClaimY()+25)){crateReveal="";crateStatus="";crateRevealIcons.clear();}
             return true;
         }
         if(hit(x,y,12,12,82,34)){show(Page.INVENTORY);return true;}
         int cardW=Math.max(42,Math.min(87,(width-136)/3-5));
         for(int i=0;i<3;i++)if(hit(x,y,12+i*(cardW+5),height-44,12+i*(cardW+5)+cardW,height-12)){crateRoomId=CRATES[i];crateStatus="";return true;}
         if(hit(x,y,width-110,height-44,width-12,height-12)){
-            crateRollPool=CosmeticProfile.cratePool(crateRoomId).stream().map(item->item[0]).toList();
-            if(CosmeticProfile.openCrate(crateRoomId)){crateReveal=CosmeticProfile.lastCrateReward();crateRevealStart=System.currentTimeMillis();playRedeemSound(true);}
-            else{crateStatus="You need an owned crate, key and an unowned reward.";playRedeemSound(false);}
+            beginCrateOpening();
             return true;
         }
         return true;

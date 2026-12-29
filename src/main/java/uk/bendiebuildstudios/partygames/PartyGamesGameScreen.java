@@ -711,82 +711,120 @@ public final class PartyGamesGameScreen extends Screen {
             .get(Identifier.fromNamespaceAndPath("minecraft", id)).orElseThrow().value();
     }
 
-    public static void drawPetPreviewScaled(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font,
-        int left, int top, int mouseX, int mouseY, float scale) {
-        graphics.pose().pushMatrix();graphics.pose().translate(left,top);graphics.pose().scale(scale,scale);
-        drawPetPreview(graphics,font,0,0,(int)((mouseX-left)/scale),(int)((mouseY-top)/scale));
-        graphics.pose().popMatrix();
+    // Preview entities are never added to the world. Reuse them within a world
+    // instead of constructing mobs, tracking data and skin objects each frame.
+    private static net.minecraft.client.multiplayer.ClientLevel previewLevel;
+    private static final java.util.LinkedHashMap<String,LivingEntity> PREVIEW_MOBS=new java.util.LinkedHashMap<>(16,.75f,true);
+    private static final java.util.Set<String> FAILED_PREVIEWS=new java.util.HashSet<>();
+    public static void clearPreviewIfWorldChanged(net.minecraft.client.multiplayer.ClientLevel level){
+        if(previewLevel!=level){PREVIEW_MOBS.clear();FAILED_PREVIEWS.clear();previewLevel=level;}
     }
-
-    public static void drawPetPreview(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, int left, int top, int mouseX, int mouseY) {
-        drawPetPreview(graphics,font,left,top,mouseX,mouseY,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),CosmeticProfile.equippedParticleEffect(),true);
+    private static LivingEntity previewMob(String pet,String accessory){
+        var level=Minecraft.getInstance().level;if(level==null||pet==null||pet.isBlank())return null;
+        clearPreviewIfWorldChanged(level);
+        String key=pet+"|"+accessory;
+        if(FAILED_PREVIEWS.contains(key))return null;
+        var cached=PREVIEW_MOBS.get(key);if(cached!=null)return cached;
+        try{
+            LivingEntity mob=CosmeticProfile.isNpcPet(pet)?new PartyNpcPet(level,pet):switch(pet){
+                case "wolf" -> new Wolf(petEntityType("wolf"),level);
+                case "toy_duck" -> new Chicken(petEntityType("chicken"),level);
+                case "mini_bee" -> new Bee(petEntityType("bee"),level);
+                case "slime" -> new Slime(petEntityType("slime"),level);
+                case "villager" -> new Villager(petEntityType("villager"),level);
+                case "enderman" -> new EnderMan(petEntityType("enderman"),level);
+                case "ender_dragon" -> new EnderDragon(petEntityType("ender_dragon"),level);
+                case "fox","axolotl","panda","turtle","parrot" -> createOtherCompanion(pet,level);
+                default -> null;
+            };
+            if(mob==null)return null;
+            mob.setId(-1000-Math.floorMod(key.hashCode(),10000));
+            if(mob instanceof Wolf wolf)wolf.setTame(true,true);
+            PREVIEW_MOBS.put(key,mob);
+            while(PREVIEW_MOBS.size()>24)PREVIEW_MOBS.remove(PREVIEW_MOBS.keySet().iterator().next());
+            return mob;
+        }catch(RuntimeException ex){
+            if(FAILED_PREVIEWS.add(key))System.err.println("[Party Games] Pet preview unavailable: "+pet+" ("+ex+")");
+            return null;
+        }
+    }
+    /** Vanilla inventory extraction gets absolute screen coordinates. */
+    public static boolean drawPlayerPreviewSafe(GuiGraphicsExtractor graphics,int x1,int y1,int x2,int y2,int size,int mouseX,int mouseY,LivingEntity entity){
+        if(entity==null||x2<=x1||y2<=y1||size<=0)return false;
+        try{
+            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics,x1,y1,x2,y2,size,0f,mouseX,mouseY,entity);
+            return true;
+        }catch(RuntimeException ex){
+            // A malformed model or renderer should not close the whole menu.
+            String key="render:"+entity.getType();
+            if(FAILED_PREVIEWS.add(key))System.err.println("[Party Games] Entity preview failed: "+key+" ("+ex+")");
+            try{graphics.disableScissor();}catch(RuntimeException ignored){}
+            return false;
+        }
+    }
+    public static void drawPetPreviewScaled(GuiGraphicsExtractor graphics,net.minecraft.client.gui.Font font,
+        int left,int top,int mouseX,int mouseY,float scale){
+        drawPetPreviewAt(graphics,font,left,top,mouseX,mouseY,scale,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),CosmeticProfile.equippedParticleEffect(),true);
+    }
+    public static void drawPetPreview(GuiGraphicsExtractor graphics,net.minecraft.client.gui.Font font,int left,int top,int mouseX,int mouseY){
+        drawPetPreviewScaled(graphics,font,left,top,mouseX,mouseY,1);
     }
     public static void drawPetPreview(GuiGraphicsExtractor graphics,net.minecraft.client.gui.Font font,int left,int top,int mouseX,int mouseY,String pet,String accessory,String particle,boolean card){
-        var level=Minecraft.getInstance().level;
-        if(level==null||pet.isBlank())return;
-
-        // Use the real vanilla entity and renderer for every animal/creature pet.
-        // This preserves each mob's actual model, texture, proportions and animation.
-        LivingEntity companion = CosmeticProfile.isNpcPet(pet)?new PartyNpcPet(level,pet):switch (pet) {
-            case "wolf" -> new Wolf(petEntityType("wolf"), level);
-            case "toy_duck" -> new Chicken(petEntityType("chicken"), level);
-            case "mini_bee" -> new Bee(petEntityType("bee"), level);
-            case "slime" -> new Slime(petEntityType("slime"), level);
-            case "villager" -> new Villager(petEntityType("villager"), level);
-            case "enderman" -> new EnderMan(petEntityType("enderman"), level);
-            case "ender_dragon" -> new EnderDragon(petEntityType("ender_dragon"), level);
-            case "fox","axolotl","panda","turtle","parrot" -> createOtherCompanion(pet,level);
-            default -> null;
-        };
-
-        if(card){graphics.fill(left, top, left + 108, top + 134, 0xDD111820);
-        graphics.fill(left, top, left + 108, top + 3, 0xFFFFD84D);}
-
-        if (companion != null) {
-            companion.setId(-1000 - Math.floorMod(pet.hashCode(), 1000));
-            PartyPetHats.setHat(companion,accessory);
-            if (pet.equals("villager") && PartyGamesGameState.petEmeraldVisible())
-                companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.EMERALD));
-            if (companion instanceof Wolf wolf) {
-                wolf.setTame(true, true);
-                wolf.setInSittingPose(PartyGamesGameState.petActionTicks > 0 && PartyGamesGameState.petSittingReaction);
-            }
-            if (companion instanceof Slime slime) slime.setSize(PartyGamesGameState.petActionTicks > 0 ? 2 : 1, true);
-            boolean reacting = PartyGamesGameState.petActionTicks > 0;
-            animateCompanion(companion, 1.0F, reacting, pet);
-            int scale = pet.equals("ender_dragon") ? 12 : pet.equals("enderman")||CosmeticProfile.isNpcPet(pet) ? 39 : pet.equals("mini_bee") ? 48 : 55;
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, left + 4, top + 22,
-                left + 104, top + 116, scale, 0.0F, mouseX, mouseY, companion);
-        } else {
-            // Non-animal cosmetics (for example the crown and paw-trail effects)
-            // remain graphic cosmetics; all actual pets above are rendered as 3D mobs.
-            graphics.pose().pushMatrix();
-            float idleBob = (float)Math.sin(System.currentTimeMillis() / (PartyGamesGameState.petActionTicks > 0 ? 75.0D : 420.0D)) * (PartyGamesGameState.petActionTicks > 0 ? 5.0F : 1.5F);
-            graphics.pose().translate(left + 28.0F, top + 58.0F + idleBob);
-            graphics.pose().scale(1.15F, 1.15F);
-            drawCompanion(graphics, 0, 0);
-            graphics.pose().popMatrix();
+        drawPetPreviewAt(graphics,font,left,top,mouseX,mouseY,1,pet,accessory,particle,card);
+    }
+    public static void drawPetPreviewAt(GuiGraphicsExtractor graphics,net.minecraft.client.gui.Font font,int left,int top,int mouseX,int mouseY,float scale,String pet,String accessory,String particle,boolean card){
+        if(pet==null||pet.isBlank()||!Float.isFinite(scale)||scale<=0)return;
+        scale=Math.max(.10f,Math.min(3f,scale));
+        if(card){
+            graphics.fill(left,top,left+Math.round(108*scale),top+Math.round(134*scale),0xDD111820);
+            graphics.fill(left,top,left+Math.round(108*scale),top+Math.max(1,Math.round(3*scale)),0xFFFFD84D);
         }
-        // Number marks, not pet clicks, trigger the companion's emotional effects.
-        if (!card || PartyGamesGameState.petMoodTicks > 0) {
-            int rise = card ? (24 - PartyGamesGameState.petMoodTicks) / 3 : (int)((System.currentTimeMillis()/110)%12);
-            if (!card || PartyGamesGameState.petHappyReaction) {
-                for (int i = 0; i < 3; i++) {
-                    int px=left+17+i*29,py=top+22-rise-(i%2)*7;
-                    switch(particle) {
-                        case "particle_sparkles" -> drawPetSparkle(graphics,px,py);
-                        case "particle_stars" -> drawPetStar(graphics,px,py);
-                        case "particle_notes" -> drawPetNote(graphics,px,py);
-                        case "particle_fireflies" -> drawPetFirefly(graphics,px,py);
-                        default -> drawPetHeart(graphics,px,py);
+        String key=pet+"|"+accessory;
+        LivingEntity companion=previewMob(pet,accessory);
+        boolean rendered=false;
+        if(companion!=null&&!FAILED_PREVIEWS.contains("render:"+companion.getType())){
+            try{
+                PartyPetHats.setHat(companion,accessory,pet);
+                if(companion instanceof Villager)companion.setItemSlot(EquipmentSlot.MAINHAND,
+                    PartyGamesGameState.petEmeraldVisible()?new ItemStack(Items.EMERALD):ItemStack.EMPTY);
+                if(companion instanceof Wolf wolf)wolf.setInSittingPose(PartyGamesGameState.petActionTicks>0&&PartyGamesGameState.petSittingReaction);
+                if(companion instanceof Slime slime)slime.setSize(PartyGamesGameState.petActionTicks>0?2:1,true);
+                animateCompanion(companion,1f,PartyGamesGameState.petActionTicks>0,pet);
+                int size=switch(pet){case "ender_dragon"->8;case "enderman"->28;case "villager"->35;
+                    case "panda"->30;case "wolf","fox","turtle"->42;case "mini_bee"->49;case "toy_duck","parrot"->48;
+                    case "axolotl"->43;case "slime"->36;default->35;};
+                int x1=left+Math.round(5*scale),y1=top+Math.round(10*scale),x2=left+Math.round(103*scale),y2=top+Math.round(116*scale);
+                // Small animals sit lower on the stage, while tall models are fitted to its bounds.
+                if(!card){y1+=Math.round(9*scale);y2+=Math.round(7*scale);}
+                rendered=drawPlayerPreviewSafe(graphics,x1,y1,x2,y2,Math.max(1,Math.round(size*scale)),mouseX,mouseY,companion);
+            }catch(RuntimeException ex){
+                if(FAILED_PREVIEWS.add(key))System.err.println("[Party Games] Pet setup failed: "+pet+" ("+ex+")");
+            }
+        }
+        graphics.pose().pushMatrix();graphics.pose().translate(left,top);graphics.pose().scale(scale,scale);
+        try{
+            if(!rendered)graphics.centeredText(font,Component.literal("Preview unavailable"),54,65,0xFFD0D7EE);
+            // Number marks, not pet clicks, trigger the companion's emotional effects.
+            if ((!card||PartyGamesGameState.petMoodTicks>0)&&rendered) {
+                int rise=card?(24-PartyGamesGameState.petMoodTicks)/3:(int)((System.currentTimeMillis()/110)%12);
+                if(!card||PartyGamesGameState.petHappyReaction){
+                    for(int i=0;i<3;i++){
+                        int px=17+i*29,py=22-rise-(i%2)*7;
+                        switch(particle){
+                            case "particle_sparkles" -> drawPetSparkle(graphics,px,py);
+                            case "particle_stars" -> drawPetStar(graphics,px,py);
+                            case "particle_notes" -> drawPetNote(graphics,px,py);
+                            case "particle_fireflies" -> drawPetFirefly(graphics,px,py);
+                            default -> drawPetHeart(graphics,px,py);
+                        }
                     }
+                }else{
+                    graphics.centeredText(font,Component.literal("!!"),54,19-rise,0xFFFF4545);
+                    graphics.centeredText(font,Component.literal("GRR!"),54,31-rise,0xFFFF7777);
                 }
-            } else {
-                graphics.centeredText(font, Component.literal("!!"), left + 54, top + 19 - rise, 0xFFFF4545);
-                graphics.centeredText(font, Component.literal("GRR!"), left + 54, top + 31 - rise, 0xFFFF7777);
             }
-        }
-        if(card)graphics.centeredText(font,Component.literal(pet.replace('_',' ').toUpperCase(java.util.Locale.ROOT)),left+54,top+119,0xFFFFFFFF);
+            if(card)graphics.centeredText(font,Component.literal(pet.replace('_',' ').toUpperCase(java.util.Locale.ROOT)),54,119,0xFFFFFFFF);
+        }finally{graphics.pose().popMatrix();}
     }
     private static LivingEntity createOtherCompanion(String id,net.minecraft.client.multiplayer.ClientLevel level){
         // Explicit vanilla models, no custom substitute entity.
@@ -986,8 +1024,8 @@ public final class PartyGamesGameScreen extends Screen {
         }
         if (PartyBingoPopout.handleMainClick(event)) return true;
         int panelY = Math.max(24, this.height / 2 - 122);
-        if (event.button() == 0 && !CosmeticProfile.equipped().isEmpty() && mouseX >= 12 && mouseX <= 112
-            && mouseY >= this.height - 142 && mouseY <= this.height - 18) {
+        if (event.button() == 0 && PartyGamesGameState.active&&!PartyGamesGameState.won&&PartyBingoPopout.mainPetsVisible()&&!CosmeticProfile.equipped().isEmpty() && mouseX >= 8 && mouseX < 116
+            && mouseY >= this.height - 146 && mouseY < this.height - 12) {
             // When the villager is holding its 3D emerald, clicking anywhere in
             // the pet preview collects it; the item is rendered on the villager model.
             if (PartyGamesGameState.petEmeraldVisible() && PartyGamesGameState.collectPetEmerald()) return true;

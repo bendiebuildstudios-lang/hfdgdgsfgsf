@@ -45,6 +45,7 @@ public final class CosmeticProfile {
             String reward=battlePassReward(tier,slot);
             if(reward.matches("[a-z0-9_]{1,64}")&&!reward.equals("crate_key")&&!permanentOwned(reward))PLUNDER_OWNED.add(reward);
         }
+        for(var hat:customHats())if("battlepass".equals(hat.availability())&&!permanentOwned(hat.id()))PLUNDER_OWNED.add(hat.id());
         if (PLUNDER_OWNED.isEmpty()) DATA.remove("plunderOwned");
         else DATA.setProperty("plunderOwned", String.join(",", PLUNDER_OWNED));
         if (PLUNDER_KEYS <= 0) DATA.remove("plunderKeys");
@@ -158,8 +159,8 @@ public final class CosmeticProfile {
                 DATA.setProperty("equipped", "wolf");
                 save();
             }
-        } catch (IOException ignored) {
-            DATA.setProperty("bingold", "300");
+        } catch (IOException | IllegalArgumentException ignored) {
+            DATA.putIfAbsent("bingold", "300");
             DATA.setProperty("owned.wolf", "true");
             DATA.setProperty("equipped", "wolf");
         }
@@ -178,24 +179,31 @@ public final class CosmeticProfile {
 
     public static synchronized int shopPrice(String id, int defaultPrice) {
         load();
-        try { return Math.max(0, Integer.parseInt((id.equals("custom_pet_hat")?hatProperty("cosmeticPrice."+id,Integer.toString(defaultPrice)):DATA.getProperty("cosmeticPrice." + id, Integer.toString(defaultPrice))))); }
+        if(isCustomHat(id)){var hat=customHat(id);if(hat!=null)return hat.price();}
+        try { return Math.max(0, Integer.parseInt(DATA.getProperty("cosmeticPrice." + id, Integer.toString(defaultPrice)))); }
         catch (NumberFormatException ignored) { return defaultPrice; }
     }
 
     public static synchronized int cosmeticTier(String id) {
         load();
-        try { return Math.max(0, Integer.parseInt((id.equals("custom_pet_hat")?hatProperty("cosmeticTier."+id,"0"):DATA.getProperty("cosmeticTier." + id, "0")))); }
+        if(isCustomHat(id)){var hat=customHat(id);return hat==null?0:hat.tier();}
+        try { return Math.max(0, Integer.parseInt(DATA.getProperty("cosmeticTier." + id, "0"))); }
         catch (NumberFormatException ignored) { return 0; }
     }
 
     public static synchronized String cosmeticCrate(String id) {
         load();
+        if(isCustomHat(id)){readCatalog();return CATALOG.getProperty("cosmeticCrate."+id,DATA.getProperty("cosmeticCrate."+id,"none"));}
         return DATA.getProperty("cosmeticCrate." + id, "none");
     }
 
     public static synchronized boolean setCosmeticPrice(String id, int price) {
         load();
         if (id == null || id.isBlank() || price < 0 || price > 1_000_000) return false;
+        if(isCustomHat(id)){
+            var hat=customHat(id);if(hat==null)return false;
+            return writeCustomHat(hat.id(),hat.name(),hat.itemId(),hat.model(),"shop",price,0);
+        }
         DATA.setProperty("cosmeticPrice." + id, Integer.toString(price));
         save();
         return true;
@@ -204,6 +212,10 @@ public final class CosmeticProfile {
     public static synchronized boolean setCosmeticTier(String id, int tier) {
         load();
         if (id == null || id.isBlank() || tier < 0 || tier > 60) return false;
+        if(isCustomHat(id)){
+            var hat=customHat(id);if(hat==null)return false;
+            return writeCustomHat(hat.id(),hat.name(),hat.itemId(),hat.model(),tier>0?"battlepass":"shop",hat.price(),tier);
+        }
         DATA.setProperty("cosmeticTier." + id, Integer.toString(tier));
         save();
         return true;
@@ -213,6 +225,11 @@ public final class CosmeticProfile {
         load();
         if (id == null || id.isBlank() || crateId == null
                 || !List.of("none", "crate_companion", "crate_rare", "crate_mythic").contains(crateId)) return false;
+        if(isCustomHat(id)){
+            if(customHat(id)==null)return false;
+            readCatalog();CATALOG.setProperty("cosmeticCrate."+id,crateId);CATALOG.setProperty("cosmeticCrateWeight."+id,"1");
+            return saveCatalog();
+        }
         DATA.setProperty("cosmeticCrate." + id, crateId);
         DATA.setProperty("cosmeticCrateWeight." + id, "1");
         save();
@@ -221,7 +238,8 @@ public final class CosmeticProfile {
 
     public static synchronized int bingold() {
         load();
-        return developerUnlocks ? 999_999_999 : Integer.parseInt(DATA.getProperty("bingold", "300"));
+        if(developerUnlocks)return 999_999_999;
+        try{return Math.max(0,Integer.parseInt(DATA.getProperty("bingold","300")));}catch(NumberFormatException ignored){return 300;}
     }
 
     public static synchronized int wins() {
@@ -279,7 +297,7 @@ public final class CosmeticProfile {
     }
     public static synchronized boolean isOwned(String id) {
         load();expirePlunderTokenIfNeeded();migrateLegacyPass();
-        if(id==null||id.isBlank())return false;
+        if(id==null||id.isBlank()||(isCustomHat(id)&&customHat(id)==null))return false;
         return developerUnlocks || PLUNDER_OWNED.contains(id)||permanentOwned(id);
     }
 
@@ -329,8 +347,14 @@ public final class CosmeticProfile {
     }
 
     private static String hatProperty(String key,String fallback){readCatalog();return CATALOG.getProperty(key,DATA.getProperty(key,fallback));}
-    private static void saveCatalog(){
-        try{Files.createDirectories(CATALOG_FILE.getParent());try(var out=Files.newOutputStream(CATALOG_FILE)){CATALOG.store(out,"Party Games model catalog");}}catch(IOException ignored){}
+    private static boolean saveCatalog(){
+        try{
+            Files.createDirectories(CATALOG_FILE.getParent());Path temp=CATALOG_FILE.resolveSibling(CATALOG_FILE.getFileName()+".tmp");
+            try(var out=Files.newOutputStream(temp)){CATALOG.store(out,"Party Games model catalog");}
+            try{Files.move(temp,CATALOG_FILE,java.nio.file.StandardCopyOption.REPLACE_EXISTING,java.nio.file.StandardCopyOption.ATOMIC_MOVE);}
+            catch(java.nio.file.AtomicMoveNotSupportedException e){Files.move(temp,CATALOG_FILE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+            return true;
+        }catch(IOException ignored){return false;}
     }
     public static synchronized String petHatAvailability() {
         load();
@@ -351,9 +375,11 @@ public final class CosmeticProfile {
     public static synchronized boolean setCrateModel(String type, String model){
         load();readCatalog();
         if(!List.of("all","companion","rare","mythic").contains(type)||model.isBlank())return false;
+        Properties before=new Properties();before.putAll(CATALOG);
         if(type.equals("all"))for(String id:List.of("companion","rare","mythic"))CATALOG.setProperty("crateModel."+id,model);
         else CATALOG.setProperty("crateModel."+type,model);
-        saveCatalog();return true;
+        if(saveCatalog())return true;
+        CATALOG.clear();CATALOG.putAll(before);return false;
     }
     public static synchronized void resetCrateModels(){
         load();readCatalog();for(String id:List.of("companion","rare","mythic"))CATALOG.remove("crateModel."+id);saveCatalog();
@@ -369,6 +395,84 @@ public final class CosmeticProfile {
         return hatProperty("petHatName", petHatItem());
     }
 
+    /** Each named hat has a stable ID and its own held-item snapshot and availability. */
+    public record CustomHat(String id,String name,String itemId,String model,String availability,int price,int tier){}
+    public record HatFit(double height,double scale){}
+    public static boolean isCustomHat(String id){return id!=null&&(id.equals("custom_pet_hat")||id.startsWith("custom_pet_hat_"));}
+    private static int catalogInt(String key,int fallback){try{return Integer.parseInt(CATALOG.getProperty(key,Integer.toString(fallback)));}catch(NumberFormatException ex){return fallback;}}
+    public static synchronized CustomHat customHat(String id){
+        load();readCatalog();if(!isCustomHat(id))return null;
+        String key="hat."+id+".";
+        if(CATALOG.containsKey(key+"name")){
+            if(Boolean.parseBoolean(CATALOG.getProperty(key+"deleted","false")))return null;
+            String item=CATALOG.getProperty(key+"item","");
+            if(item.isBlank())return null;
+            return new CustomHat(id,CATALOG.getProperty(key+"name",id),item,CATALOG.getProperty(key+"model",""),CATALOG.getProperty(key+"availability","shop"),
+                Math.max(0,catalogInt(key+"price",0)),Math.max(0,Math.min(60,catalogInt(key+"tier",0))));
+        }
+        if(id.equals("custom_pet_hat")&&!Boolean.parseBoolean(CATALOG.getProperty("legacyHatRemoved","false"))&&!petHatItem().isBlank())
+            return new CustomHat(id,petHatName(),petHatItem(),hatProperty("petHatModel",""),petHatAvailability(),
+                "shop".equals(petHatAvailability())?petHatValue():0,"battlepass".equals(petHatAvailability())?Math.max(1,Math.min(60,petHatValue())):0);
+        return null;
+    }
+    public static synchronized List<CustomHat> customHats(){
+        load();readCatalog();var ids=new java.util.TreeSet<String>();ids.add("custom_pet_hat");
+        for(String key:CATALOG.stringPropertyNames())if(key.startsWith("hat.")&&key.endsWith(".name"))ids.add(key.substring(4,key.length()-5));
+        return ids.stream().map(CosmeticProfile::customHat).filter(java.util.Objects::nonNull).toList();
+    }
+    public static synchronized List<String> customHatIds(){return customHats().stream().map(CustomHat::id).toList();}
+    public static synchronized CustomHat findCustomHat(String name){
+        return customHats().stream().filter(h->h.id().equalsIgnoreCase(name)||h.name().equalsIgnoreCase(name)).findFirst().orElse(null);
+    }
+    private static boolean writeCustomHat(String id,String name,String item,String model,String availability,int price,int tier){
+        readCatalog();Properties previous=new Properties();previous.putAll(CATALOG);
+        String key="hat."+id+".";
+        CATALOG.setProperty(key+"name",name);CATALOG.setProperty(key+"item",item);CATALOG.setProperty(key+"model",model);
+        CATALOG.setProperty(key+"availability",availability);CATALOG.setProperty(key+"price",Integer.toString(price));CATALOG.setProperty(key+"tier",Integer.toString(tier));
+        CATALOG.remove(key+"deleted");
+        if(saveCatalog())return true;
+        CATALOG.clear();CATALOG.putAll(previous);return false;
+    }
+    public static synchronized String registerCustomHat(String name,String item,String model,String destination,int value){
+        load();if(name==null||name.isBlank()||name.length()>48||item==null||item.isBlank()||model==null||model.isBlank()
+            ||!List.of("shop","battlepass").contains(destination)||value<0||("battlepass".equals(destination)&&(value<1||value>60))||value>1_000_000)return "";
+        var old=findCustomHat(name);String id;
+        if(old!=null)id=old.id();
+        else{
+            String safe=name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]+","_").replaceAll("^_+|_+$","");
+            if(safe.isBlank())safe="hat";if(safe.length()>32)safe=safe.substring(0,32);
+            id="custom_pet_hat_"+safe+"_"+java.util.UUID.nameUUIDFromBytes(name.toLowerCase(java.util.Locale.ROOT).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString().substring(0,8);
+        }
+        int price="shop".equals(destination)?value:old==null?0:old.price(),tier="battlepass".equals(destination)?value:0;
+        return writeCustomHat(id,name,item,model,destination,price,tier)?id:"";
+    }
+    public static synchronized boolean removeCustomHat(String name){
+        var hat=findCustomHat(name);if(hat==null)return false;
+        // Keep a tombstone and the ownership receipt; never silently delete another hat.
+        String key="hat."+hat.id()+".";Properties previous=new Properties();previous.putAll(CATALOG);
+        CATALOG.setProperty(key+"name",hat.name());CATALOG.setProperty(key+"deleted","true");
+        if(!saveCatalog()){CATALOG.clear();CATALOG.putAll(previous);return false;}
+        for(String k:new java.util.ArrayList<>(DATA.stringPropertyNames()))if((k.equals("equippedAccessory")||k.startsWith("equippedAccessory."))&&hat.id().equals(DATA.getProperty(k)))DATA.remove(k);
+        save();return true;
+    }
+    public static synchronized net.minecraft.world.item.ItemStack petHatStack(String id){
+        var hat=customHat(id);return hat==null?HeldModel.decode("","minecraft:air"):HeldModel.decode(hat.model(),hat.itemId());
+    }
+    public static synchronized HatFit hatFit(String pet,String id){
+        readCatalog();String key="hatFit."+id+"."+pet;
+        try{
+            String[] values=CATALOG.getProperty(key,"").split(",");
+            double h=Double.parseDouble(values[0]),scale=Double.parseDouble(values[1]);
+            if(Double.isFinite(h)&&Double.isFinite(scale)&&h>=-1&&h<=2&&scale>=.1&&scale<=2)return new HatFit(h,scale);
+        }catch(RuntimeException ignored){}
+        return new HatFit(.31,.62);
+    }
+    public static synchronized boolean setHatFit(String pet,String id,double height,double scale){
+        if(pet==null||!pet.matches("[a-z0-9_]{1,48}")||customHat(id)==null||!Double.isFinite(height)||height< -1||height>2||!Double.isFinite(scale)||scale<.1||scale>2)return false;
+        String key="hatFit."+id+"."+pet;String previous=CATALOG.getProperty(key);CATALOG.setProperty(key,height+","+scale);
+        if(saveCatalog())return true;
+        if(previous==null)CATALOG.remove(key);else CATALOG.setProperty(key,previous);return false;
+    }
     public static synchronized String equippedAccessory() {
         return equippedAccessoryForPet(equipped());
     }
@@ -377,7 +481,14 @@ public final class CosmeticProfile {
     public static synchronized String equippedAccessoryForPet(String petId) {
         load();
         String safePet = petId == null ? "" : petId.replaceAll("[^A-Za-z0-9_-]", "_");
-        return DATA.getProperty("equippedAccessory." + safePet, DATA.getProperty("equippedAccessory", ""));
+        // Migrate the pre-per-pet costume onto the pet that actually wore it.
+        if(DATA.containsKey("equippedAccessory")){
+            String old=DATA.getProperty("equippedAccessory","");String active=equipped().replaceAll("[^A-Za-z0-9_-]","_");
+            if(!old.isBlank()&&!DATA.containsKey("equippedAccessory."+active))DATA.setProperty("equippedAccessory."+active,old);
+            DATA.remove("equippedAccessory");save();
+        }
+        String id=DATA.getProperty("equippedAccessory."+safePet,"");
+        return isCustomHat(id)&&customHat(id)==null?"":id;
     }
 
     public static synchronized String equippedCheckerPiece() {
@@ -400,7 +511,7 @@ public final class CosmeticProfile {
         load();
         if (id.startsWith("stamp_")) return id.equals(DATA.getProperty("stampColour", "stamp_green"));
         if (id.startsWith("card_")) return id.equals(DATA.getProperty("cardColour", "card_midnight"));
-        if (id.startsWith("accessory_") || id.equals("custom_pet_hat")) return id.equals(equippedAccessory());
+        if (id.startsWith("accessory_") || isCustomHat(id)) return id.equals(equippedAccessory());
         if (id.startsWith("sound_")) return id.equals(equippedSoundPack());
         if (id.startsWith("checker_piece_")) return id.equals(equippedCheckerPiece());
         if (id.startsWith("checker_board_")) return id.equals(equippedCheckerBoard());
@@ -432,6 +543,11 @@ public final class CosmeticProfile {
 
     public static synchronized boolean buyOrEquip(String id, int price) {
         load();
+        if(id==null||id.isBlank()||price<0)return false;
+        if(isCustomHat(id)){
+            var hat=customHat(id);if(hat==null)return false;
+            if(!isOwned(id)){if(!"shop".equals(hat.availability()))return false;price=hat.price();}
+        }
         if (id.startsWith("card_")) {
             if (!isOwned(id)) {
                 if (!plunderActive()) {
@@ -480,7 +596,7 @@ public final class CosmeticProfile {
         if (id.startsWith("animation_")) DATA.setProperty("crateAnimation",id);
         else if (id.startsWith("stamp_")) DATA.setProperty("stampColour", id);
         else if (id.startsWith("card_")) DATA.setProperty("cardColour", id);
-        else if (id.startsWith("accessory_") || id.equals("custom_pet_hat")) {
+        else if (id.startsWith("accessory_") || isCustomHat(id)) {
             String petId = equipped().replaceAll("[^A-Za-z0-9_-]", "_");
             DATA.setProperty("equippedAccessory." + petId, id);
             DATA.remove("equippedAccessory");
@@ -514,7 +630,7 @@ public final class CosmeticProfile {
         int permanent;
         try { permanent = Math.max(0, Integer.parseInt(DATA.getProperty("crateCount." + crateId, "0"))); }
         catch (NumberFormatException ignored) { permanent = 0; }
-        return permanent + Math.max(0, PLUNDER_CRATES.getOrDefault(crateId, 0));
+        return (int)Math.min(Integer.MAX_VALUE,(long)permanent + Math.max(0, PLUNDER_CRATES.getOrDefault(crateId, 0)));
     }
 
     public static synchronized int crateKeyCount() {
@@ -522,12 +638,12 @@ public final class CosmeticProfile {
         int permanent;
         try { permanent = Math.max(0, Integer.parseInt(DATA.getProperty("crateKeys", "0"))); }
         catch (NumberFormatException ignored) { permanent = 0; }
-        return permanent + Math.max(0, PLUNDER_KEYS);
+        return (int)Math.min(Integer.MAX_VALUE,(long)permanent + Math.max(0, PLUNDER_KEYS));
     }
 
     public static synchronized boolean buyCrate(String crateId, int price) {
         load();
-        if (crateId == null || !crateId.startsWith("crate_") || price < 0 || (!plunderActive() && bingold() < price)) return false;
+        if (!validCrate(crateId) || crateCount(crateId)==Integer.MAX_VALUE || price < 0 || (!plunderActive() && bingold() < price)) return false;
         if (!plunderActive()) DATA.setProperty("bingold", Integer.toString(bingold() - price));
         if (plunderActive()) {
             int count = PLUNDER_CRATES.getOrDefault(crateId, 0) + 1;
@@ -540,7 +656,7 @@ public final class CosmeticProfile {
 
     public static synchronized boolean buyCrateKey(int price) {
         load();
-        if (price < 0 || (!plunderActive() && bingold() < price)) return false;
+        if (crateKeyCount()==Integer.MAX_VALUE || price < 0 || (!plunderActive() && bingold() < price)) return false;
         if (!plunderActive()) DATA.setProperty("bingold", Integer.toString(bingold() - price));
         if (plunderActive()) {
             PLUNDER_KEYS++;
@@ -552,9 +668,10 @@ public final class CosmeticProfile {
 
     public static synchronized String lastCrateReward() { return lastCrateReward; }
 
+    private static boolean validCrate(String id){return "crate_companion".equals(id)||"crate_rare".equals(id)||"crate_mythic".equals(id);}
     public static synchronized java.util.List<String[]> cratePool(String crateId){
         load();expirePlunderTokenIfNeeded();
-        if(!List.of("crate_companion","crate_rare","crate_mythic").contains(crateId))return List.of();
+        if(!validCrate(crateId))return List.of();
         String[][] pool = switch (crateId) {
             case "crate_companion" -> new String[][] {{"toy_duck","45"},{"mini_bee","35"},{"fox","15"},{"panda","5"}};
             case "crate_rare" -> new String[][] {{"fox","40"},{"panda","30"},{"axolotl","20"},{"turtle","9"},{"ender_dragon","1"}};
@@ -564,12 +681,14 @@ public final class CosmeticProfile {
         for (String key : DATA.stringPropertyNames()) {
             if (!key.startsWith("cosmeticCrate." ) || !crateId.equals(DATA.getProperty(key))) continue;
             String extraId = key.substring("cosmeticCrate.".length());
-            if (expandedPool.stream().anyMatch(entry -> entry[0].equals(extraId))) continue;
+            if (isCustomHat(extraId)||expandedPool.stream().anyMatch(entry -> entry[0].equals(extraId))) continue;
             int weight = 1;
-            try { weight = Math.max(1, Integer.parseInt(DATA.getProperty("cosmeticCrateWeight." + extraId, "1"))); }
+            try { weight = Math.max(1,Math.min(100_000,Integer.parseInt(DATA.getProperty("cosmeticCrateWeight." + extraId, "1")))); }
             catch (NumberFormatException ignored) { }
             expandedPool.add(new String[]{extraId, Integer.toString(weight)});
         }
+        for(var hat:customHats())if(crateId.equals(cosmeticCrate(hat.id()))&&expandedPool.stream().noneMatch(entry->entry[0].equals(hat.id())))
+            expandedPool.add(new String[]{hat.id(),Integer.toString(Math.max(1,Math.min(100_000,catalogInt("cosmeticCrateWeight."+hat.id(),1))))});
         pool = expandedPool.toArray(new String[0][]);
         java.util.List<String[]> eligible = new java.util.ArrayList<>();
         for (String[] reward : pool) if (developerUnlocks||!permanentOwned(reward[0])) {
@@ -580,17 +699,17 @@ public final class CosmeticProfile {
     /** A key is reusable. As in the original Plunder behavior, opened crate rewards are permanent. */
     public static synchronized boolean openCrate(String crateId) {
         load();
-        if (crateId == null || !crateId.startsWith("crate_")
-                || crateCount(crateId) <= 0 || crateKeyCount() <= 0) return false;
+        if (!validCrate(crateId)||crateCount(crateId)<=0||crateKeyCount()<=0)return false;
         var eligible=cratePool(crateId);
-        int total=eligible.stream().mapToInt(reward->Integer.parseInt(reward[1])).sum();
+        long total=eligible.stream().mapToLong(reward->Long.parseLong(reward[1])).sum();
         if (eligible.isEmpty() || total <= 0) return false;
-        int roll = java.util.concurrent.ThreadLocalRandom.current().nextInt(total);
+        long roll = java.util.concurrent.ThreadLocalRandom.current().nextLong(total);
         String rewardId = eligible.get(eligible.size() - 1)[0];
         for (String[] reward : eligible) {
             roll -= Integer.parseInt(reward[1]);
             if (roll < 0) { rewardId = reward[0]; break; }
         }
+        Properties previous=new Properties();previous.putAll(DATA);var oldTemp=new HashMap<>(PLUNDER_CRATES);var oldOwned=new HashSet<>(PLUNDER_OWNED);
         int temporaryCrates = PLUNDER_CRATES.getOrDefault(crateId, 0);
         if (temporaryCrates > 0) {
             temporaryCrates--;
@@ -602,8 +721,10 @@ public final class CosmeticProfile {
         DATA.setProperty("owned." + rewardId, "true");
         PLUNDER_OWNED.remove(rewardId);
         DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));
+        if(!save()){
+            DATA.clear();DATA.putAll(previous);PLUNDER_CRATES.clear();PLUNDER_CRATES.putAll(oldTemp);PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(oldOwned);return false;
+        }
         lastCrateReward = rewardId;
-        save();
         return true;
     }
 
@@ -644,8 +765,17 @@ public final class CosmeticProfile {
         load();
         if(tier<1||tier>60||slot<0||slot>1)return "";
         if(slot==0)return BATTLE_PASS_REWARD_IDS[tier-1];
-        if(cosmeticTier("custom_pet_hat")==tier&&!petHatItem().isBlank())return "custom_pet_hat";
-        return switch(tier){
+        var rewards=battlePassBonusRewards(tier);
+        for(String id:rewards)if(!hasPassClaim(tier,slot,id))return id;
+        return rewards.isEmpty()?"":rewards.get(rewards.size()-1);
+    }
+    private static boolean hasPassClaim(int tier,int slot,String id){
+        return Boolean.parseBoolean(DATA.getProperty("passClaim."+tier+"."+slot+"."+id,"false"));
+    }
+    private static List<String> battlePassBonusRewards(int tier){
+        var rewards=new java.util.ArrayList<String>();
+        for(CustomHat hat:customHats())if("battlepass".equals(hat.availability())&&hat.tier()==tier)rewards.add(hat.id());
+        String base=switch(tier){
             case 3, 13, 23, 33, 43, 53 -> "crate:crate_companion";
             case 5, 20, 35, 50 -> "crate_key";
             case 10, 30, 45 -> "bingold:150";
@@ -654,6 +784,11 @@ public final class CosmeticProfile {
             case 55 -> "crate:crate_mythic";
             default -> "";
         };
+        if(!base.isBlank())rewards.add(base);
+        return rewards;
+    }
+    public static synchronized int battlePassBonusRemaining(int tier){
+        load();return (int)battlePassBonusRewards(tier).stream().filter(id->!hasPassClaim(tier,1,id)).count();
     }
     private static int legitimateBattlePassXP(){
         load();int xp;
@@ -667,7 +802,7 @@ public final class CosmeticProfile {
         load();String id=battlePassReward(tier,slot);
         if(id.isBlank())return false;
         int legacy=0;try{legacy=Integer.parseInt(DATA.getProperty("battlePassClaimedTier","0"));}catch(NumberFormatException ignored){}
-        return (slot==0&&tier<=legacy)||Boolean.parseBoolean(DATA.getProperty("passClaim."+tier+"."+slot+"."+id,"false"));
+        return (slot==0&&tier<=legacy)||hasPassClaim(tier,slot,id);
     }
     public static synchronized boolean claimBattlePass(int tier,int slot){
         load();migrateLegacyPass();
@@ -690,6 +825,11 @@ public final class CosmeticProfile {
     public static synchronized boolean grantPermanentReward(String id){
         load();if(!grantReward(id))return false;save();return true;
     }
+    private static boolean incrementRewardCount(String key){
+        int count=0;try{count=Math.max(0,Integer.parseInt(DATA.getProperty(key,"0")));}catch(NumberFormatException ignored){}
+        if(count==Integer.MAX_VALUE)return false;
+        DATA.setProperty(key,Integer.toString(count+1));return true;
+    }
     private static boolean grantReward(String id){
         if(id==null||id.isBlank()||id.length()>90)return false;
         if(id.startsWith("bingold:")){
@@ -700,9 +840,9 @@ public final class CosmeticProfile {
             String crate=id.substring(6);
             if(!List.of("crate_companion","crate_rare","crate_mythic").contains(crate))return false;
             String key="crateCount."+crate;
-            DATA.setProperty(key,Integer.toString(Integer.parseInt(DATA.getProperty(key,"0"))+1));
+            if(!incrementRewardCount(key))return false;
         }else if(id.equals("crate_key")){
-            DATA.setProperty("crateKeys",Integer.toString(Integer.parseInt(DATA.getProperty("crateKeys","0"))+1));
+            if(!incrementRewardCount("crateKeys"))return false;
         }else if(id.matches("[a-z0-9_]{1,64}")){
             DATA.setProperty("owned."+id,"true");
             PLUNDER_OWNED.remove(id);DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));
@@ -739,7 +879,7 @@ public final class CosmeticProfile {
     private static boolean catalogLoaded;
     private static void readCatalog(){
         if(catalogLoaded)return;catalogLoaded=true;
-        try{if(Files.exists(CATALOG_FILE))try(var in=Files.newInputStream(CATALOG_FILE)){CATALOG.load(in);}}catch(IOException ignored){}
+        try{if(Files.exists(CATALOG_FILE))try(var in=Files.newInputStream(CATALOG_FILE)){CATALOG.load(in);}}catch(IOException | IllegalArgumentException ignored){}
     }
     public static synchronized boolean setNpcSkin(String id,String url){
         if(id==null||!id.matches("[a-z0-9_]{1,48}")||url==null||url.length()>2048)return false;
@@ -757,5 +897,5 @@ public final class CosmeticProfile {
     public static synchronized String battlePassColour(){load();String c=DATA.getProperty("battlePassColour","purple");return PASS_COLOURS.contains(c)?c:"purple";}
     public static synchronized void setBattlePassColour(String value){load();if(PASS_COLOURS.contains(value)){DATA.setProperty("battlePassColour",value);save();}}
     public static final List<String> CRATE_ANIMATIONS=List.of("animation_chest","animation_roll","animation_comet","animation_portal","animation_rain","animation_vault");
-    public static synchronized String crateAnimation(){load();return DATA.getProperty("crateAnimation","animation_chest");}
+    public static synchronized String crateAnimation(){load();String id=DATA.getProperty("crateAnimation","animation_chest");return CRATE_ANIMATIONS.contains(id)?id:"animation_chest";}
 }
