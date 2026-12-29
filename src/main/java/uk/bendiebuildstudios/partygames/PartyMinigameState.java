@@ -493,7 +493,7 @@ public final class PartyMinigameState {
             for(PlayerState p:PLAYERS.values())if(p.damageFlashTicks>0)p.damageFlashTicks--;
             if(winnerCelebrationTicks>0){winnerCelebrationTicks--;celebrateHungerWinner();}
         }
-        if(pendingHungerWarp){pendingHungerWarp=false;sendServerCommand(HungerGamesMapManager.warpCommand());}
+        if(pendingHungerWarp){pendingHungerWarp=false;String warp=HungerGamesMapManager.warpCommand();if(!warp.isBlank())sendServerCommand(warp);}
         if(meetingFlashTicks>0)meetingFlashTicks--;
         if(meetingActive&&meetingTicks>0)meetingTicks--;
         if (!active) return;
@@ -848,6 +848,7 @@ public final class PartyMinigameState {
                     }
                 }else if(victim!=null)hungerDamage(owner,victim,model.damage());
                 checkWin();
+                if(!active)return;
                 if(!soloTest&&PartyGamesRelayClient.isHost())PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
             }else{
                 var velocity=model.type()==HungerArsenal.Type.GUN?shot.velocity():shot.velocity().add(0,-0.035,0);
@@ -897,7 +898,8 @@ public final class PartyMinigameState {
     }
     public static synchronized boolean useHungerItem(){
         var c=Minecraft.getInstance();
-        if(!active||game!=Game.HUNGER_GAMES||hungerCountdownTicks>0||c.player==null||worldActionCooldown>0)return false;
+        if(!active||game!=Game.HUNGER_GAMES||c.player==null)return false;
+        if(hungerCountdownTicks>0||worldActionCooldown>0)return true;
         var me=PLAYERS.get(localPlayerId());if(me==null||!me.alive)return true;
         var eye=c.player.getEyePosition(1f);var ray=c.player.getLookAngle();
         int nearest=-1;double best=6.0;

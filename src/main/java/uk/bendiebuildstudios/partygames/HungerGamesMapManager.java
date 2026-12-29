@@ -180,6 +180,7 @@ public final class HungerGamesMapManager {
     public static int podium(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().podium=p;save();int r=ok(s,"Winner display location saved at "+fmt(p));advanceGuide(5,s);PartyMapEditor.completeExternalGuideStep(6,s);return r;}
     public static int rareChest(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().rareChests.add(p);save();return ok(s,"Registered rare chest #"+current().rareChests.size()+" at "+fmt(p));}
     public static int setChestItem(boolean rare,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        if(!PartyGamesClient.authorizedDeveloper())return fail(s,"Developer access required.");
         Minecraft c=Minecraft.getInstance();if(c.player==null||c.player.getMainHandItem().isEmpty())return fail(s,"Hold the item you want displayed for this chest, then run this command.");
         String id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(c.player.getMainHandItem().getItem()).toString();
         String model=HeldModel.encode(c.player.getMainHandItem());
@@ -192,11 +193,12 @@ public final class HungerGamesMapManager {
         Arena a=activeArena();return HeldModel.decode(rare?a.rareChestModel():a.chestModel(),rare?a.rareChestItemId():a.chestItemId());
     }
     public static int setRareChance(int chance,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(!PartyGamesClient.authorizedDeveloper())return fail(source,"Developer access required.");
         current().rareChance=Math.max(0,Math.min(100,chance));save();return ok(source,"Rare chest chance: "+current().rareChance+"%");
     }
     public static int setWarpCommand(String command,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
-        if(command==null||command.isBlank())return fail(s,"Usage: /hgmap warp <warp-command>.");
-        current().warpCommand=command.trim();save();return ok(s,"End-of-game warp saved: "+command.trim());
+        String safe=safeWarp(command);if(safe.isBlank())return fail(s,"Usage: /hgmap warp warp <warp-name>.");
+        current().warpCommand=safe;save();return ok(s,"End-of-game warp saved: "+safe);
     }
     public static int setWarpPoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().warpPoint=p;save();return ok(s,"Warp landing position saved.");
@@ -280,7 +282,12 @@ public final class HungerGamesMapManager {
     public static boolean isRareChest(int index){return index>=activeArena().chests().size()||PartyMinigameState.randomRareChest(index);}
     public static BlockPos chestAt(int index){Arena a=activeArena();return index<a.chests().size()?a.chests().get(index):a.rareChests().get(index-a.chests().size());}
     public static int totalChestCount(){Arena a=activeArena();return a.chests().size()+a.rareChests().size();}
-    public static String warpCommand(){Arena a=activeArena();return a.warpCommand().isBlank()?"warp "+a.name():a.warpCommand();}
+    private static String safeWarp(String command){
+        if(command==null)return "";
+        String value=command.strip();if(value.startsWith("/"))value=value.substring(1);
+        return value.matches("warp [A-Za-z0-9_-]{1,48}")?value:"";
+    }
+    public static String warpCommand(){Arena a=activeArena();return safeWarp(a.warpCommand().isBlank()?"warp "+a.name():a.warpCommand());}
     public static boolean routeEnabled(){return hgRoute;}
     public static boolean markersVisible(){return totalChestCount()>0;}
     public static boolean hasArenaSetup(){MutableArena a=current();return !a.spawns.isEmpty()&&(!a.chests.isEmpty()||!a.rareChests.isEmpty())&&a.min!=null&&a.max!=null;}

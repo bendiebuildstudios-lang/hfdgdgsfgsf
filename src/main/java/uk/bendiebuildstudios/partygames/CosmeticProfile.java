@@ -55,6 +55,13 @@ public final class CosmeticProfile {
         return (int)Math.max(0L, (plunderExpiresAt - System.currentTimeMillis() + 999L) / 1000L);
     }
 
+    public static synchronized boolean anyPlunderActive(){
+        if(plunderSecondsRemaining()>0)return true;
+        if(!developerUnlocks||!Files.exists(FILE))return false;
+        try(var in=Files.newInputStream(FILE)){Properties regular=new Properties();regular.load(in);
+            return Long.parseLong(regular.getProperty("plunderExpiresAt","0"))>System.currentTimeMillis();}
+        catch(Exception e){return true;}
+    }
     public static synchronized void tick() {
         load();
         expirePlunderTokenIfNeeded();
@@ -67,6 +74,7 @@ public final class CosmeticProfile {
 
     private static void grantOwnership(String id) {
         if (Boolean.parseBoolean(DATA.getProperty("owned."+id,"false")))return;
+        if (permanentOwned(id)) return;
         if (plunderActive()) {
             PLUNDER_OWNED.add(id);
             DATA.setProperty("plunderOwned", String.join(",", PLUNDER_OWNED));
@@ -97,12 +105,12 @@ public final class CosmeticProfile {
         if (PLUNDER_OWNED.contains(particles)) DATA.setProperty("particleEffect", DATA.getProperty("plunderBefore.particleEffect", "particle_hearts"));
         if (PLUNDER_OWNED.contains(stamp)) DATA.setProperty("stampColour", DATA.getProperty("plunderBefore.stampColour", "stamp_green"));
         if (PLUNDER_OWNED.contains(card)) DATA.setProperty("cardColour", DATA.getProperty("plunderBefore.cardColour", "card_midnight"));
+        if(PLUNDER_OWNED.contains(DATA.getProperty("crateAnimation","")))DATA.setProperty("crateAnimation",DATA.getProperty("plunderBefore.crateAnimation","animation_chest"));
         for(String key:new java.util.ArrayList<>(DATA.stringPropertyNames())){
             if(!key.startsWith("plunderBefore."))continue;
             String original=key.substring("plunderBefore.".length());
             DATA.remove(key);
         }
-        if(PLUNDER_OWNED.contains(DATA.getProperty("crateAnimation","")))DATA.setProperty("crateAnimation","animation_chest");
         PLUNDER_OWNED.clear();
         PLUNDER_CRATES.clear();
         PLUNDER_KEYS = 0;
@@ -152,14 +160,15 @@ public final class CosmeticProfile {
         }
     }
 
-    private static synchronized void save() {
+    private static synchronized boolean save() {
         try {
             Path file=profileFile();Files.createDirectories(file.getParent());
             Path temp=file.resolveSibling(file.getFileName()+".tmp");
             try (var output = Files.newOutputStream(temp)) { DATA.store(output, "Minecraft Party Games cosmetics"); }
             try{Files.move(temp,file,java.nio.file.StandardCopyOption.REPLACE_EXISTING,java.nio.file.StandardCopyOption.ATOMIC_MOVE);}
             catch(java.nio.file.AtomicMoveNotSupportedException e){Files.move(temp,file,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
-        } catch (IOException ignored) {}
+            return true;
+        } catch (IOException ignored) {return false;}
     }
 
     public static synchronized int shopPrice(String id, int defaultPrice) {
@@ -523,7 +532,7 @@ public final class CosmeticProfile {
 
     public static synchronized String lastCrateReward() { return lastCrateReward; }
 
-    /** A key is reusable. Rewards from borrowed Plunder crates are also borrowed. */
+    /** A key is reusable. As in the original Plunder behavior, opened crate rewards are permanent. */
     public static synchronized boolean openCrate(String crateId) {
         load();
         if (crateId == null || !crateId.startsWith("crate_")
@@ -564,8 +573,9 @@ public final class CosmeticProfile {
             DATA.setProperty("plunderCrateCount." + crateId, Integer.toString(temporaryCrates));
             if (temporaryCrates == 0) DATA.remove("plunderCrateCount." + crateId);
         } else DATA.setProperty("crateCount." + crateId, Integer.toString(crateCount(crateId) - 1));
-        if(plunderActive())grantOwnership(rewardId);
-        else DATA.setProperty("owned." + rewardId, "true");
+        DATA.setProperty("owned." + rewardId, "true");
+        PLUNDER_OWNED.remove(rewardId);
+        DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));
         lastCrateReward = rewardId;
         save();
         return true;
@@ -636,16 +646,22 @@ public final class CosmeticProfile {
         load();migrateLegacyPass();
         String id=battlePassReward(tier,slot);
         if(id.isBlank()||tier>battlePassTier()||battlePassClaimed(tier,slot))return false;
-        grantPermanentReward(id);
+        Properties before=new Properties();before.putAll(DATA);
+        Set<String> temp=new HashSet<>(PLUNDER_OWNED);
+        if(!grantReward(id))return false;
         DATA.setProperty("passClaim."+tier+"."+slot+"."+id,"true");
-        save();return true;
+        if(save())return true;
+        DATA.clear();DATA.putAll(before);PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(temp);return false;
     }
     /** Validated reward identifiers from the pass, gifts and redemption service. */
     public static synchronized boolean grantPermanentReward(String id){
-        load();if(id==null||id.isBlank()||id.length()>90)return false;
+        load();if(!grantReward(id))return false;save();return true;
+    }
+    private static boolean grantReward(String id){
+        if(id==null||id.isBlank()||id.length()>90)return false;
         if(id.startsWith("bingold:")){
             try{int amount=Integer.parseInt(id.substring(8));if(amount<1||amount>1_000_000)return false;
-                DATA.setProperty("bingold",Integer.toString((int)Math.min(Integer.MAX_VALUE,(long)bingold()+amount)));}
+                DATA.setProperty("bingold",Integer.toString((int)Math.min(Integer.MAX_VALUE,(long)Integer.parseInt(DATA.getProperty("bingold","300"))+amount)));}
             catch(NumberFormatException e){return false;}
         }else if(id.startsWith("crate:")){
             String crate=id.substring(6);
@@ -658,7 +674,22 @@ public final class CosmeticProfile {
             DATA.setProperty("owned."+id,"true");
             PLUNDER_OWNED.remove(id);DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));
         }else return false;
-        save();return true;
+        return true;
+    }
+    /** Store the reward and receipt together, so retries do not duplicate rewards. */
+    public static synchronized boolean hasRewardReceipt(String receipt){
+        load();return DATA.containsKey("rewardReceipt."+receipt);
+    }
+    public static synchronized boolean applyRewardReceipt(String receipt,String id){
+        load();if(developerUnlocks||receipt==null||!receipt.matches("[a-zA-Z0-9-]{1,80}"))return false;
+        if(hasRewardReceipt(receipt))return save();
+        Properties before=new Properties();before.putAll(DATA);
+        Set<String> ownedBefore=new HashSet<>(PLUNDER_OWNED);
+        if(!grantReward(id))return false;
+        DATA.setProperty("rewardReceipt."+receipt,"true");
+        if(save())return true;
+        DATA.clear();DATA.putAll(before);PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(ownedBefore);
+        return false;
     }
     public static synchronized void addBattlePassXP(int xp){
         load();if(xp<=0)return;

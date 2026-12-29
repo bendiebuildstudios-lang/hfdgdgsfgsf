@@ -73,6 +73,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     private static int setDevMode(String setting,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
         if(!authorizedDeveloper()){source.sendFeedback(Component.literal("§cDeveloper access is restricted."));return 0;}
         if(!List.of("on","off").contains(setting.toLowerCase(java.util.Locale.ROOT))){source.sendFeedback(Component.literal("§eUse /amap devmode on or off."));return 0;}
+        if(PartyRewardService.busy()){source.sendFeedback(Component.literal("§eWait for the current redemption to finish."));return 0;}
         developerMode="on".equalsIgnoreCase(setting);CosmeticProfile.setDeveloperUnlocks(developerMode);
         source.sendFeedback(Component.literal(developerMode?"§aDeveloper sandbox enabled. Your regular player save is unchanged.":"§eRegular player save restored."));
         return 1;
@@ -264,6 +265,13 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("brcheck")
                 .executes(context -> HungerGamesMapManager.check(context.getSource())));
             dispatcher.register(ClientCommands.literal("bingopopout").executes(context -> { PartyBingoPopout.toggle(); context.getSource().sendFeedback(Component.literal(PartyBingoPopout.enabled() ? "§aBingo popout enabled. Open chat to mark your compact card." : "§eBingo popout disabled.")); return 1; }));
+            dispatcher.register(ClientCommands.literal("bingocodecreate").requires(source->authorizedDeveloper())
+                .then(ClientCommands.argument("reward",StringArgumentType.string())
+                    .executes(c->{PartyRewardService.createCode(StringArgumentType.getString(c,"reward"),"",r->c.getSource().sendFeedback(Component.literal(r.text())));return 1;})
+                    .then(ClientCommands.argument("code",StringArgumentType.word()).executes(c->{PartyRewardService.createCode(StringArgumentType.getString(c,"reward"),StringArgumentType.getString(c,"code"),r->c.getSource().sendFeedback(Component.literal(r.text())));return 1;}))));
+            dispatcher.register(ClientCommands.literal("bingogift").requires(source->authorizedDeveloper())
+                .then(ClientCommands.argument("player",StringArgumentType.word()).suggests((c,builder)->SharedSuggestionProvider.suggest(serverTabPlayerNames(),builder))
+                    .then(ClientCommands.argument("reward",StringArgumentType.string()).executes(c->{PartyRewardService.gift(StringArgumentType.getString(c,"player"),StringArgumentType.getString(c,"reward"),r->c.getSource().sendFeedback(Component.literal(r.text())));return 1;}))));
             dispatcher.register(ClientCommands.literal("plunder").executes(context -> {
                 if(!authorizedDeveloper()){context.getSource().sendFeedback(Component.literal("§cDeveloper access is restricted."));return 0;}
                 CosmeticProfile.activatePlunderToken();PartyPlunderHud.show();
@@ -595,7 +603,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 "card_midnight","card_ocean","card_rose","card_gold","card_forest","card_lavender",
                 "particle_hearts","particle_sparkles","particle_stars","particle_notes","particle_fireflies",
                 "sound_default","sound_wolf","sound_dragon","sound_party","sound_robot");
-            dispatcher.register(ClientCommands.literal("bcosmetics")
+            dispatcher.register(ClientCommands.literal("bcosmetics").requires(source->authorizedDeveloper())
                 .executes(context -> {
                     context.getSource().sendFeedback(Component.literal("§6§lCOSMETIC CATALOG — click an item to edit its shop settings:"));
                     for (String id : cosmeticIds) {
@@ -834,6 +842,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyDisneySnowWoman.tick();
             PartyPlunderHud.tick();
             CosmeticProfile.tick();
+            PartyRewardService.tick();
         });
     }
 }

@@ -1,5 +1,6 @@
 export interface Env {
   BINGO_LOBBIES: DurableObjectNamespace;
+  ADMIN_TOKEN?: string;
 }
 
 const json = (value: unknown, status = 200) =>
@@ -65,6 +66,25 @@ const REDEEM_REWARDS: Record<string, number> = {
   "92225": 500,
 };
 
+type RewardReceipt = { receipt: string; reward: string; gift: boolean };
+const validUuid = (uuid: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(uuid);
+const validReward = (reward: string) => /^(?:bingold:[1-9][0-9]{0,5}|bingold:1000000|crate:crate_(?:companion|rare|mythic)|[a-z0-9_]{1,64})$/.test(reward);
+
+// Only the admin secret may create codes or send gifts. Player session
+// verification uses Mojang's session service, not an access token sent here.
+async function authenticatePlayer(payload: Record<string, unknown>): Promise<boolean> {
+  const uuid = String(payload.uuid ?? "").toLowerCase();
+  const username = String(payload.username ?? "");
+  const proof = String(payload.proof ?? "");
+  if (!validUuid(uuid) || !/^[A-Za-z0-9_]{3,16}$/.test(username) || !/^[a-f0-9]{40}$/.test(proof)) return false;
+  try {
+    const res = await fetch("https://sessionserver.mojang.com/session/minecraft/hasJoined?username=" + encodeURIComponent(username) + "&serverId=" + proof);
+    if (!res.ok) return false;
+    const profile = await res.json() as { id?: string };
+    return profile.id?.toLowerCase() === uuid.replace(/-/g, "");
+  } catch { return false; }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -72,12 +92,26 @@ export default {
       return json({ ok: true, service: "minecraft-party-games-relay", protocol: 1 });
     }
 
-    if (request.method === "POST" && url.pathname === "/api/redeem") {
+    const rewardRoutes: Record<string, string> = {
+      "/api/redeem": "/redeem", "/api/rewards": "/rewards",
+      "/api/rewards/ack": "/rewards/ack", "/api/admin/code": "/admin/code", "/api/admin/gift": "/admin/gift"
+    };
+    if (request.method === "POST" && rewardRoutes[url.pathname]) {
+      let payload: Record<string, unknown>;
+      try { payload = await request.json() as Record<string, unknown>; } catch { return json({ error: "Invalid request" }, 400); }
+      if (!payload || typeof payload !== "object") return json({ error: "Invalid request" }, 400);
+      const admin = url.pathname.startsWith("/api/admin/");
+      if (admin && (!env.ADMIN_TOKEN || request.headers.get("Authorization") !== "Bearer " + env.ADMIN_TOKEN))
+        return json({ error: "Admin authorization required" }, 403);
+      // Keep legacy static codes usable from old clients, but never expose
+      // dynamic rewards/gifts to an unverified player.
+      const verified = !admin && await authenticatePlayer(payload);
+      if (!admin && !verified && (url.pathname !== "/api/redeem" || !REDEEM_REWARDS[String(payload.code)]))
+        return json({ error: "Minecraft session verification required" }, 403);
+      payload.verified = verified;
       const id = env.BINGO_LOBBIES.idFromName("GLOBAL_REDEEM_CODES");
-      return env.BINGO_LOBBIES.get(id).fetch("https://lobby.internal/redeem", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: await request.text(),
+      return env.BINGO_LOBBIES.get(id).fetch("https://lobby.internal" + rewardRoutes[url.pathname], {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload)
       });
     }
 
@@ -148,20 +182,71 @@ export class BingoLobby {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === "/redeem" && request.method === "POST") {
-      let payload: { code?: unknown; uuid?: unknown };
-      try { payload = await request.json() as { code?: unknown; uuid?: unknown }; }
+    if (request.method === "POST" && ["/redeem", "/rewards", "/rewards/ack", "/admin/code", "/admin/gift"].includes(url.pathname)) {
+      let payload: Record<string, unknown>;
+      try { payload = await request.json() as Record<string, unknown>; }
       catch { return json({ error: "Invalid request" }, 400); }
-      const code = typeof payload.code === "string" ? payload.code.trim() : "";
-      const uuid = typeof payload.uuid === "string" ? payload.uuid.toLowerCase() : "";
-      const amount = REDEEM_REWARDS[code];
-      if (!amount || !/^[0-9a-f-]{36}$/.test(uuid)) return json({ error: "Invalid code" }, 400);
-      const storageKey = "redeemed:" + code;
-      const redeemed = await this.state.storage.get<string[]>(storageKey) ?? [];
-      if (redeemed.includes(uuid)) return json({ error: "Already redeemed" }, 409);
-      redeemed.push(uuid);
-      await this.state.storage.put(storageKey, redeemed);
-      return json({ ok: true, amount });
+      const uuid = String(payload.uuid ?? "").toLowerCase();
+      const reward = String(payload.reward ?? "").trim();
+      const code = String(payload.code ?? "").trim();
+      if (url.pathname === "/admin/code") {
+        if (!validReward(reward) || (code && !/^[0-9]{5}$/.test(code))) return json({ error: "Invalid reward or code" }, 400);
+        return this.state.storage.transaction(async txn => {
+          let proposed = code;
+          for (let i = 0; i < 100; i++) {
+            if (!proposed) proposed = String(crypto.getRandomValues(new Uint32Array(1))[0] % 100000).padStart(5, "0");
+            if (!REDEEM_REWARDS[proposed] && !(await txn.get("code:" + proposed))) {
+              await txn.put("code:" + proposed, reward);
+              return json({ ok: true, code: proposed, reward }, 201);
+            }
+            if (code) return json({ error: "Code already exists" }, 409);
+            proposed = "";
+          }
+          return json({ error: "Could not allocate a code" }, 503);
+        });
+      }
+      if (!validUuid(uuid)) return json({ error: "Invalid player UUID" }, 400);
+      const pendingKey = "pending:" + uuid;
+      if (url.pathname === "/admin/gift") {
+        if (!validReward(reward)) return json({ error: "Invalid reward" }, 400);
+        const receipt = crypto.randomUUID();
+        return this.state.storage.transaction(async txn => {
+          const pending = await txn.get<RewardReceipt[]>(pendingKey) ?? [];
+          if (pending.length >= 100) return json({ error: "Recipient gift inbox full" }, 409);
+          pending.push({ receipt, reward, gift: true });
+          await txn.put(pendingKey, pending);
+          return json({ ok: true, receipt }, 201);
+        });
+      }
+      if (url.pathname === "/rewards" || url.pathname === "/rewards/ack") {
+        if (payload.verified !== true) return json({ error: "Verification required" }, 403);
+        if (url.pathname === "/rewards") return json({ rewards: await this.state.storage.get<RewardReceipt[]>(pendingKey) ?? [] });
+        const receipt = String(payload.receipt ?? "");
+        return this.state.storage.transaction(async txn => {
+          const pending = await txn.get<RewardReceipt[]>(pendingKey) ?? [];
+          await txn.put(pendingKey, pending.filter(item => item.receipt !== receipt));
+          return json({ ok: true });
+        });
+      }
+      if (!/^[0-9]{5}$/.test(code)) return json({ error: "Invalid code" }, 400);
+      return this.state.storage.transaction(async txn => {
+        const oldAmount = REDEEM_REWARDS[code];
+        const codeReward = oldAmount ? "bingold:" + oldAmount : await txn.get<string>("code:" + code);
+        if (!codeReward) return json({ error: "Invalid code" }, 400);
+        if (!oldAmount && payload.verified !== true) return json({ error: "Verification required" }, 403);
+        const marker = "redeemed:" + code + ":" + uuid;
+        const legacy = await txn.get<string[]>("redeemed:" + code) ?? [];
+        if (legacy.includes(uuid) || await txn.get(marker)) return json({ error: "Already redeemed" }, 409);
+        const receipt = "code-" + code;
+        if (payload.verified === true) {
+          const pending = await txn.get<RewardReceipt[]>(pendingKey) ?? [];
+          if (pending.length >= 100) return json({ error: "Reward inbox full" }, 409);
+          pending.push({ receipt, reward: codeReward, gift: false });
+          await txn.put(pendingKey, pending);
+        }
+        await txn.put(marker, true);
+        return json({ ok: true, amount: oldAmount ?? 0, reward: codeReward, receipt: payload.verified === true ? receipt : undefined });
+      });
     }
 
     if (url.pathname === "/create" && request.method === "POST") {

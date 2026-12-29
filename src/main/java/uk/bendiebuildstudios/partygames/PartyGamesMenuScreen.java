@@ -43,7 +43,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private boolean secretModesOpen;
     private EditBox inviteCodeInput;
     private String redeemCodeValue = "";
-    private String redeemStatus = "Enter a five-digit code to claim Bingold.";
+    private String redeemStatus = "Enter a five-digit code to claim a reward.";
     private boolean redeemPending;
     private static final Map<String, PlayerSkin> PARTY_SKINS = new ConcurrentHashMap<>();
     private static final Set<String> PENDING_SKINS = ConcurrentHashMap.newKeySet();
@@ -423,6 +423,7 @@ public final class PartyGamesMenuScreen extends Screen {
             case PARTY -> {
                 int actionGap = 10;
                 int actionY = this.height - 52;
+                if(PartyGamesClient.authorizedDeveloper())addSecondaryButton("SEND GIFT", b->Minecraft.getInstance().gui.setScreen(new PartyGiftScreen(this)),x+12,actionY-28,Math.min(130,w-24),23);
                 if (!PartyGamesRelayClient.isConnected()) {
                     int actionW = Math.min(190, (w - 44) / 2);
                     int actionX = x + (w - (actionW * 2 + actionGap)) / 2;
@@ -465,7 +466,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 addSecondaryButton("⌫", b -> {
                     if (!redeemCodeValue.isEmpty())
                         redeemCodeValue = redeemCodeValue.substring(0, redeemCodeValue.length() - 1);
-                    redeemStatus = "Enter a five-digit code to claim Bingold.";
+                    redeemStatus = "Enter a five-digit code to claim a reward.";
                     show(Page.REDEEM);
                 }, startX + 2 * (keyW + keyGap), startY + 3 * (keyH + 7), keyW, keyH);
                 addPrimaryButton(redeemPending ? "CHECKING..." : "REDEEM",
@@ -581,7 +582,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private void appendRedeemDigit(int digit) {
         if (redeemPending || redeemCodeValue.length() >= 5) return;
         redeemCodeValue += digit;
-        redeemStatus = "Enter a five-digit code to claim Bingold.";
+        redeemStatus = "Enter a five-digit code to claim a reward.";
         show(Page.REDEEM);
     }
 
@@ -596,23 +597,11 @@ public final class PartyGamesMenuScreen extends Screen {
         redeemPending = true;
         redeemStatus = "Checking code...";
         show(Page.REDEEM);
-        PartyGamesRelayClient.redeemCode(redeemCodeValue, result -> {
+        PartyRewardService.redeem(redeemCodeValue, result -> {
             redeemPending = false;
-            if (result > 0) {
-                int balance = CosmeticProfile.addBingold(result);
-                redeemCodeValue = "";
-                redeemStatus = "Success! +" + result + " Bingold. Balance: " + balance + ".";
-                playRedeemSound(true);
-            } else if (result == -2) {
-                redeemStatus = "You have already redeemed this code.";
-                playRedeemSound(false);
-            } else if (result == -1) {
-                redeemStatus = "That code is invalid. Check the five digits.";
-                playRedeemSound(false);
-            } else {
-                redeemStatus = "Could not reach the code service. Try again.";
-                playRedeemSound(false);
-            }
+            redeemStatus = result.text();
+            if(result.status()==200)redeemCodeValue="";
+            playRedeemSound(result.status()==200);
             if (Minecraft.getInstance().gui.screen() == this && page == Page.REDEEM)
                 show(Page.REDEEM);
         });
@@ -673,9 +662,9 @@ public final class PartyGamesMenuScreen extends Screen {
     private String shopItemDescription(String id) {
         if (id.equals("crate_key")) return "A reusable key opens crates of any type. Crates show their full item list and drop odds before you buy.";
         if (id.startsWith("crate_")) return switch (id) {
-            case "crate_companion" -> "DROP ODDS: Toy Duck 45% • Mini Bee 35% • Fox 15% • Panda 5%. Base odds; owned rewards are excluded. Crates stack; a reusable key unlocks them. Plunder rewards are temporary.";
-            case "crate_rare" -> "DROP ODDS: Fox 40% • Panda 30% • Axolotl 20% • Turtle 9% • Ender Dragon 1%. Base odds; owned rewards are excluded. Crates stack; a reusable key unlocks them. Plunder rewards are temporary.";
-            default -> "DROP ODDS: Axolotl 45% • Turtle 30% • Ender Dragon 20% • Deadpool Pet 5%. Base odds; owned rewards are excluded. Crates stack; a reusable key unlocks them. Plunder rewards are temporary.";
+            case "crate_companion" -> "DROP ODDS: Toy Duck 45% • Mini Bee 35% • Fox 15% • Panda 5%. Base odds; owned rewards are excluded. Crates stack; a reusable key unlocks them. Crate drops are permanent, including Plunder drops.";
+            case "crate_rare" -> "DROP ODDS: Fox 40% • Panda 30% • Axolotl 20% • Turtle 9% • Ender Dragon 1%. Base odds; owned rewards are excluded. Crates stack; a reusable key unlocks them. Crate drops are permanent, including Plunder drops.";
+            default -> "DROP ODDS: Axolotl 45% • Turtle 30% • Ender Dragon 20% • Deadpool Pet 5%. Base odds; owned rewards are excluded. Crates stack; a reusable key unlocks them. Crate drops are permanent, including Plunder drops.";
         };
         if (id.equals("wolf")) return "A loyal wolf companion that follows you around the lobby.";
         if (id.equals("toy_duck")) return "A little toy duck companion for your party adventures.";
@@ -969,7 +958,7 @@ public final class PartyGamesMenuScreen extends Screen {
             case INVENTORY -> {
                 label(graphics, "YOUR INVENTORY", x + 12, 12, 0xFFFFFFFF);
                 label(graphics, inventoryCategory == InventoryCategory.CRATES
-                    ? "Crates stack in your inventory. One key opens one crate; rewards are permanent."
+                    ? "Crates stack in your inventory. One reusable key opens any crate; rewards are permanent."
                     : "Select an owned item to equip it.", x + 12, 27, 0xFFE0E7FF);
                 int count = 0;
                 for (String id : new String[]{"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","crown","slime","paw_trail",
