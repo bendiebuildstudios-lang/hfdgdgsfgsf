@@ -408,17 +408,19 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .then(ClientCommands.literal("track").executes(context->BingoHallManager.toggleWaypoint(context.getSource())))
                     .then(ClientCommands.literal("guide").executes(context->BingoHallManager.guide(context.getSource()))))
                 .then(ClientCommands.literal("guide").executes(context -> BingoHallManager.guide(context.getSource())))
-                .then(ClientCommands.literal("addhat").executes(context -> {
-                    Minecraft client = Minecraft.getInstance();
-                    if (client.player == null || client.player.getMainHandItem().isEmpty()) {
-                        context.getSource().sendFeedback(Component.literal("§cHold the item you want on the pet's head, then run /bmap addhat."));
-                        return 0;
-                    }
-                    String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(client.player.getMainHandItem().getItem()).toString();
-                    CosmeticProfile.setPetHatItem(itemId);
-                    context.getSource().sendFeedback(Component.literal("§aPet hat saved: " + itemId + "."));
-                    return 1;
-                }))
+                .then(ClientCommands.literal("addhat").then(ClientCommands.argument("name", StringArgumentType.greedyString())
+                    .executes(context -> {
+                        Minecraft client = Minecraft.getInstance();
+                        if (client.player == null || client.player.getMainHandItem().isEmpty()) {
+                            context.getSource().sendFeedback(Component.literal("§cHold the hat item, then run /bmap addhat <name>."));
+                            return 0;
+                        }
+                        String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(client.player.getMainHandItem().getItem()).toString();
+                        String name = StringArgumentType.getString(context, "name").trim();
+                        CosmeticProfile.setPetHatItem(itemId, name);
+                        context.getSource().sendFeedback(Component.literal("§aPet hat saved as " + name + " (" + itemId + ")."));
+                        return 1;
+                    })))
                 .then(ClientCommands.literal("removehat").executes(context -> {
                     CosmeticProfile.setPetHatItem("");
                     context.getSource().sendFeedback(Component.literal("§ePet hat removed."));
@@ -446,11 +448,11 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("playwalk").executes(context -> PartyBingoNpc.playWalk(context.getSource())))
                 .then(ClientCommands.literal("preview").executes(context -> PartyBingoNpc.preview(context.getSource()))));
 
-            dispatcher.register(ClientCommands.literal("party")
+            dispatcher.register(ClientCommands.literal("bparty")
                 .then(ClientCommands.literal("cosmetics").executes(context -> {
                     var source = context.getSource();
                     source.sendFeedback(Component.literal("§6§lPARTY COSMETICS — HELD ITEM SETUP"));
-                    source.sendFeedback(Component.literal("§e/bmap addhat §7— Hold the item you want as your pet hat, then run this."));
+                    source.sendFeedback(Component.literal("§e/bmap addhat <name> §7— Hold the hat item and give it a display name."));
                     source.sendFeedback(Component.literal("§e/bmap removehat §7— Remove the saved pet hat."));
                     source.sendFeedback(Component.literal("§7These are the held-item cosmetic commands currently implemented."));
                     source.sendFeedback(Component.literal("§cNo held-item Hunger Games weapon registration command is currently implemented."));

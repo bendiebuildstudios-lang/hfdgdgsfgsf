@@ -43,7 +43,7 @@ public final class PartyGamesTutorialScreen extends Screen {
         PartyGamesAudio.playAnnouncement(mode == PartyGamesGameState.Mode.BRITISH_90 ? "eyes-down" : "good-luck");
     }
 
-    private int finalStep() { return mode == PartyGamesGameState.Mode.BRITISH_90 ? 4 : 6; }
+    private int finalStep() { return mode == PartyGamesGameState.Mode.BRITISH_90 ? 4 : 5; }
 
     @Override
     protected void init() {
@@ -57,10 +57,10 @@ public final class PartyGamesTutorialScreen extends Screen {
         step++;
         int stageDuration = mode == PartyGamesGameState.Mode.BRITISH_90
             ? (step == 1 ? 55 : step == 3 ? 55 : step == 4 ? 45 : 72)
-            : mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme == PartyGamesImageTheme.Theme.FORTNITE && step == 1 ? 90
+            : step == 1 ? 200
             : mode == PartyGamesGameState.Mode.ARCADE_4X4 && step <= 3 ? 100
             : (mode == PartyGamesGameState.Mode.AMERICAN_75 || mode == PartyGamesGameState.Mode.IMAGE_5X5)
-                && (step == 1 || step == 3) ? 125
+                && step == 3 ? 125
             : mode == PartyGamesGameState.Mode.AMERICAN_75 && step == 2 ? 180
             : step == 5 ? 145 : 90;
         stepTicksRemaining = Math.max(20, theme == PartyGamesImageTheme.Theme.MARVEL && step == 4 ? 165 : stageDuration);
@@ -247,7 +247,7 @@ public final class PartyGamesTutorialScreen extends Screen {
             return true;
         }
         if (step == 1) {
-            int duration = mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme == PartyGamesImageTheme.Theme.FORTNITE ? 90 : 200;
+            int duration = 200;
             int interval = Math.max(1, duration / grid);
             return row == Math.min(grid-1,Math.max(0,(duration-stepTicksRemaining)/interval));
         }

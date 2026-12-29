@@ -101,15 +101,29 @@ public final class CosmeticProfile {
     }
 
     public static synchronized void setPetHatItem(String itemId) {
+        setPetHatItem(itemId, itemId);
+    }
+
+    public static synchronized void setPetHatItem(String itemId, String displayName) {
         load();
-        if (itemId == null || itemId.isBlank()) DATA.remove("petHatItem");
-        else DATA.setProperty("petHatItem", itemId);
+        if (itemId == null || itemId.isBlank()) {
+            DATA.remove("petHatItem");
+            DATA.remove("petHatName");
+        } else {
+            DATA.setProperty("petHatItem", itemId);
+            DATA.setProperty("petHatName", displayName == null || displayName.isBlank() ? itemId : displayName);
+        }
         save();
     }
 
     public static synchronized String petHatItem() {
         load();
         return DATA.getProperty("petHatItem", "");
+    }
+
+    public static synchronized String petHatName() {
+        load();
+        return DATA.getProperty("petHatName", petHatItem());
     }
 
     public static synchronized String equippedAccessory() {

@@ -330,7 +330,9 @@ public final class PartyGamesMenuScreen extends Screen {
                     };
                     case ACCESSORIES -> new String[][] {
                         {"accessory_hat", "MINI TOP HAT"}, {"accessory_scarf", "PET SCARF"},
-                        {"accessory_wings", "PET WINGS"}, {"accessory_crown", "ROYAL CROWN"}
+                        {"accessory_wings", "PET WINGS"}, {"accessory_crown", "ROYAL CROWN"},
+                        {"accessory_glasses", "PET GLASSES"}, {"accessory_bow", "PET BOW"},
+                        {"accessory_backpack", "PET BACKPACK"}, {"accessory_halo", "PET HALO"}
                     };
                     case SOUND_PACKS -> new String[][] {
                         {"sound_default", "DEFAULT PET SOUNDS"},
@@ -362,6 +364,17 @@ public final class PartyGamesMenuScreen extends Screen {
                         show(Page.INVENTORY);
                     }, itemX, 138 + line * 26, itemWidth, 20);
                     count++;
+                }
+                if (inventoryCategory == InventoryCategory.ACCESSORIES && !CosmeticProfile.petHatItem().isBlank()) {
+                    String customHatName = CosmeticProfile.petHatName();
+                    int line = count / 2;
+                    int col = count % 2;
+                    int itemWidth = Math.max(112, (half * 3) / 4);
+                    int itemX = x + 6 + col * (half + gap) + (half - itemWidth) / 2;
+                    addSecondaryButton("CUSTOM HAT: " + customHatName, b -> {
+                        CosmeticProfile.setPetHatItem("");
+                        show(Page.INVENTORY);
+                    }, itemX, 138 + line * 26, itemWidth, 20);
                 }
             }
             case COMING_SOON -> {

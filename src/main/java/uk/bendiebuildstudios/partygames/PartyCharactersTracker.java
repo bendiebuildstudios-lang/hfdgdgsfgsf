@@ -11,6 +11,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.TeamColor;
@@ -24,6 +26,7 @@ public final class PartyCharactersTracker {
     private static final Set<String> characterNames = new HashSet<>();
     private static final Map<UUID, OriginalDisplay> originals = new HashMap<>();
     private static final Map<UUID, PlayerTeam> originalTeams = new HashMap<>();
+    private static final Set<UUID> clientAppliedGlowing = new HashSet<>();
     private static final String LIME_TEAM_NAME = "pg_find_lime";
     private static Scoreboard limeTeamScoreboard;
     private static PlayerTeam limeTeam;
@@ -168,21 +171,35 @@ public final class PartyCharactersTracker {
         if (player.getName().getString().equalsIgnoreCase(manualTargetName) || player.getGameProfile().name().equalsIgnoreCase(manualTargetName)) {
             // Reassert the client-side glow and team every tick so server scoreboard
             // refreshes cannot intermittently remove the lime outline.
+            applyClientGlowingEffect(player);
             player.setGlowingTag(true);
             // Give the vanilla entity glow its own client-local lime team colour.
             // The original scoreboard team is saved and restored when tracking ends.
             applyLimeTeam(player);
         } else if (containsName(player.getName().getString()) || containsName(player.getGameProfile().name())) {
+            applyClientGlowingEffect(player);
             player.setGlowingTag(true);
         }
         player.setCustomName(Component.literal(player.getName().getString()).withStyle(ChatFormatting.GREEN));
         player.setCustomNameVisible(true);
     }
 
+    /** Apply the real vanilla GLOWING status effect to this client-side entity only. */
+    private static void applyClientGlowingEffect(Player player) {
+        MobEffectInstance current = player.getEffect(MobEffects.GLOWING);
+        if (current == null) {
+            player.addEffect(new MobEffectInstance(MobEffects.GLOWING, 40, 0, true, false, false));
+            clientAppliedGlowing.add(player.getUUID());
+        } else if (clientAppliedGlowing.contains(player.getUUID()) && current.getDuration() < 10) {
+            player.addEffect(new MobEffectInstance(MobEffects.GLOWING, 40, 0, true, false, false));
+        }
+    }
+
     private static void restore(Player player) {
         restoreLimeTeam(player);
         OriginalDisplay original = originals.remove(player.getUUID());
         if (original == null) return;
+        if (clientAppliedGlowing.remove(player.getUUID())) player.removeEffect(MobEffects.GLOWING);
         player.setGlowingTag(original.glowing());
         player.setCustomName(original.customName());
         player.setCustomNameVisible(original.customNameVisible());
