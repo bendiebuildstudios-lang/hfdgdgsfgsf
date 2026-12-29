@@ -29,6 +29,7 @@ public final class PartyGamesImageVoteScreen extends Screen {
     }
 
     public static void openHostVote() {
+        if(PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost()){if(Minecraft.getInstance().player!=null)Minecraft.getInstance().player.sendSystemMessage(Component.literal("§eWaiting for the party host to start the theme vote."));return;}
         List<PartyGamesImageTheme.Theme> all = new ArrayList<>(List.of(PartyGamesImageTheme.Theme.values()));
         java.util.Collections.shuffle(all, RANDOM);
         List<PartyGamesImageTheme.Theme> choices = List.copyOf(all.subList(0, Math.min(3, all.size())));
