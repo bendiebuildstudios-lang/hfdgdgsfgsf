@@ -322,6 +322,7 @@ public final class PartyMapEditor {
  public static int create(String name,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String value=normaliseGameMode(gameMode);
   if(!List.of("amongus","hidenseek","hungergames","hotpotato").contains(value)){source.sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
+  if(Files.exists(file(name))){source.sendFeedback(Component.literal("§cThat map already exists. Use /amap convert "+safeName(name)+" "+value+" to add another game mode without deleting the existing one."));return 0;}
   guideStep=-1;
   create(name,source);
   mapGameMode=value;mapGameModes.add(value);
