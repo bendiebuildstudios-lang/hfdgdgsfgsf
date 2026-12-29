@@ -215,7 +215,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 addPrimaryButton("FULL HOUSE", b -> PartyGamesAudio.playTutorialStep(3), centre - 95, top + 180, 190, 32);
             }
             case SHOP -> {
-                addSecondaryButton("HOME", b -> { shopPopupOpen = false; secretModesOpen = false; show(Page.HOME); }, x + 4, 10, 72, 22);
+                addSecondaryButton("HOME", b -> { shopPopupOpen = false; secretModesOpen = false; show(Page.HOME); }, x + 48, 10, 72, 22);
                 int catW = (w - 36) / 3;
                 if (!shopPopupOpen) {
                     addSecondaryButton("PETS", b -> setShopCategory(ShopCategory.PETS), x + 12, 34, catW, 22);
@@ -716,25 +716,20 @@ public final class PartyGamesMenuScreen extends Screen {
             graphics.fill(NAV_WIDTH - 2, 0, NAV_WIDTH, this.height, 0xFFFFD84D);
             label(graphics,"BINGO CLUB",54,19,0xFFFFFFFF);
             label(graphics,"PARTY GAMES",54,33,0xFFB9C9FF);
-            // Draw the profile head after the sidebar so it is never covered by the background.
-            graphics.fill(8, 8, 42, 42, 0xFFFFD84D);
-            drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
         }
+        // Keep the clickable profile head available on every menu, including the full-width shop.
+        graphics.fill(8, 8, 42, 42, 0xFFFFD84D);
+        drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
 
         if (secretModesOpen && page != Page.SHOP) {
             int navY = Math.max(42, this.height / 2 - 158);
             int activeY = switch (page) {
-                case HOME -> navY;
-                case PARTY -> navY + 42;
-                case MODES -> navY;
-                case SHOP -> navY + 84;
-                case CODE -> navY + 126;
-                case INVENTORY -> navY + 168;
-                case COMING_SOON -> navY + 210;
-                case REDEEM -> navY + 252;
-                case TUTORIAL -> navY;
-                case BATTLE_PASS -> navY + 10;
-                case MINIGAMES -> navY + 42;
+                case HOME, MODES, TUTORIAL, BATTLE_PASS -> navY + 10;
+                case PARTY, MINIGAMES -> navY + 58;
+                case COMING_SOON -> navY + 96;
+                case INVENTORY -> navY + 136;
+                case SHOP -> navY + 174;
+                case CODE, REDEEM -> navY + 212;
             };
             graphics.fill(16, activeY, 20, activeY + 30, 0xFFFFD84D);
             String pageLabel = page == Page.COMING_SOON ? "COMING SOON"
@@ -975,7 +970,7 @@ public final class PartyGamesMenuScreen extends Screen {
         }
         if (event.button() == 0 && event.x() >= 8 && event.x() <= 42
             && event.y() >= 8 && event.y() <= 42) {
-            if (page == Page.HOME && !secretModesOpen) {
+            if (!secretModesOpen) {
                 secretHeadClicks++;
                 if (secretHeadClicks >= 10) {
                     secretHeadClicks = 0;
