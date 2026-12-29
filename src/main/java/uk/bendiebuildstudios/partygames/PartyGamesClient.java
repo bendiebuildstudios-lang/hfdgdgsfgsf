@@ -14,6 +14,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.ParticleTypes;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Style;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -495,6 +497,78 @@ public final class PartyGamesClient implements ClientModInitializer {
                     source.sendFeedback(Component.literal("§7Arena setup uses /hgmap chest to register chest locations, not held weapons."));
                     return 1;
                 })));
+            List<String> cosmeticIds = List.of(
+                "wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","slime","fox","axolotl","panda","turtle","parrot",
+                "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
+                "accessory_glasses","accessory_bow","accessory_backpack","accessory_halo",
+                "stamp_green","stamp_red","stamp_blue","stamp_pink","stamp_gold","stamp_purple","stamp_cyan","stamp_rainbow",
+                "card_midnight","card_ocean","card_rose","card_gold","card_forest","card_lavender",
+                "particle_hearts","particle_sparkles","particle_stars","particle_notes","particle_fireflies",
+                "sound_default","sound_wolf","sound_dragon","sound_party","sound_robot");
+            dispatcher.register(ClientCommands.literal("bcosmetics")
+                .executes(context -> {
+                    context.getSource().sendFeedback(Component.literal("§6§lCOSMETIC CATALOG — click an item to edit its shop settings:"));
+                    for (String id : cosmeticIds) {
+                        Component line = Component.literal("§e• " + id.replace('_',' '))
+                            .withStyle(Style.EMPTY.withClickEvent(new ClickEvent.RunCommand("/bcosmetics edit " + id)));
+                        context.getSource().sendFeedback(line);
+                    }
+                    return 1;
+                })
+                .then(ClientCommands.literal("edit").then(ClientCommands.argument("id", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIds, builder))
+                    .executes(context -> {
+                        String id = StringArgumentType.getString(context, "id");
+                        var source = context.getSource();
+                        source.sendFeedback(Component.literal("§6Editing §e" + id + " §6— price override: "
+                            + CosmeticProfile.shopPrice(id, -1) + ", tier: " + CosmeticProfile.cosmeticTier(id)
+                            + ", crate: " + CosmeticProfile.cosmeticCrate(id)));
+                        source.sendFeedback(Component.literal("§a[SET PRICE]").withStyle(Style.EMPTY.withClickEvent(
+                            new ClickEvent.SuggestCommand("/bcosmetics price " + id + " "))));
+                        source.sendFeedback(Component.literal("§b[SET TIER]").withStyle(Style.EMPTY.withClickEvent(
+                            new ClickEvent.SuggestCommand("/bcosmetics tier " + id + " "))));
+                        source.sendFeedback(Component.literal("§d[ADD TO CRATE]").withStyle(Style.EMPTY.withClickEvent(
+                            new ClickEvent.SuggestCommand("/bcosmetics crate " + id + " "))));
+                        return 1;
+                    }))))
+                .then(ClientCommands.literal("price").then(ClientCommands.argument("id", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIds, builder))
+                    .then(ClientCommands.argument("amount", IntegerArgumentType.integer(0, 1000000))
+                        .executes(context -> {
+                            String id = StringArgumentType.getString(context, "id");
+                            int price = IntegerArgumentType.getInteger(context, "amount");
+                            boolean ok = CosmeticProfile.setCosmeticPrice(id, price);
+                            context.getSource().sendFeedback(Component.literal(ok
+                                ? "§aShop price for " + id + " set to " + price + " Bingold."
+                                : "§cInvalid cosmetic or price."));
+                            return ok ? 1 : 0;
+                        }))))
+                .then(ClientCommands.literal("tier").then(ClientCommands.argument("id", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIds, builder))
+                    .then(ClientCommands.argument("tier", IntegerArgumentType.integer(0, 60))
+                        .executes(context -> {
+                            String id = StringArgumentType.getString(context, "id");
+                            int tier = IntegerArgumentType.getInteger(context, "tier");
+                            boolean ok = CosmeticProfile.setCosmeticTier(id, tier);
+                            context.getSource().sendFeedback(Component.literal(ok
+                                ? "§aBattle Pass tier metadata for " + id + " set to " + tier + "."
+                                : "§cInvalid cosmetic or tier."));
+                            return ok ? 1 : 0;
+                        }))))
+                .then(ClientCommands.literal("crate").then(ClientCommands.argument("id", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIds, builder))
+                    .then(ClientCommands.argument("crate", StringArgumentType.word())
+                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                            List.of("none","crate_companion","crate_rare","crate_mythic"), builder))
+                        .executes(context -> {
+                            String id = StringArgumentType.getString(context, "id");
+                            String crate = StringArgumentType.getString(context, "crate");
+                            boolean ok = CosmeticProfile.setCosmeticCrate(id, crate);
+                            context.getSource().sendFeedback(Component.literal(ok
+                                ? "§a" + id + (crate.equals("none") ? " removed from crates." : " added to " + crate + ".")
+                                : "§cChoose none, crate_companion, crate_rare or crate_mythic."));
+                            return ok ? 1 : 0;
+                        })))));
             dispatcher.register(ClientCommands.literal("potato")
                 .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
