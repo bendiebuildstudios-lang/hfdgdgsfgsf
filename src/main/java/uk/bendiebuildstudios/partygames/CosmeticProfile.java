@@ -364,13 +364,25 @@ public final class CosmeticProfile {
     public static synchronized boolean buyOrEquip(String id, int price) {
         load();
         if (id.startsWith("card_")) {
-            if (!isOwned(id)) return false;
+            if (!isOwned(id)) {
+                if (!plunderActive()) {
+                    if (bingold() < price) return false;
+                    DATA.setProperty("bingold", Integer.toString(bingold() - price));
+                }
+                grantOwnership(id);
+            }
             DATA.setProperty("cardColour", id);
             save();
             return true;
         }
         if (id.startsWith("sound_")) {
-            if (!isOwned(id)) return false;
+            if (!isOwned(id)) {
+                if (!plunderActive()) {
+                    if (bingold() < price) return false;
+                    DATA.setProperty("bingold", Integer.toString(bingold() - price));
+                }
+                grantOwnership(id);
+            }
             DATA.setProperty("equippedSoundPack", id);
             save();
             return true;
