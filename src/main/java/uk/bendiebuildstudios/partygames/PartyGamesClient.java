@@ -152,6 +152,10 @@ public final class PartyGamesClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         PartyGamesWorldRenderer.register();
+        net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player,world,hand,entity,hit)->{
+            PartyMinigameState.onPlayerPunch(player,entity);
+            return net.minecraft.world.InteractionResult.PASS;
+        });
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             String text = message.getString();
             handleDailyQuestMessage(text);
@@ -305,6 +309,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("rarechest").executes(c->HungerGamesMapManager.rareChest(c.getSource())))
                 .then(ClientCommands.literal("chestitem").executes(c->HungerGamesMapManager.setChestItem(false,c.getSource())))
                 .then(ClientCommands.literal("rarechestitem").executes(c->HungerGamesMapManager.setChestItem(true,c.getSource())))
+                .then(ClientCommands.literal("rarechance").then(ClientCommands.argument("percent",IntegerArgumentType.integer(0,100)).executes(c->HungerGamesMapManager.setRareChance(IntegerArgumentType.getInteger(c,"percent"),c.getSource()))))
                 .then(ClientCommands.literal("warp").then(ClientCommands.argument("command",StringArgumentType.greedyString()).executes(c->HungerGamesMapManager.setWarpCommand(StringArgumentType.getString(c,"command"),c.getSource()))))
                 .then(ClientCommands.literal("warppoint").executes(c->HungerGamesMapManager.setWarpPoint(c.getSource())))
                 .then(ClientCommands.literal("startpoint").executes(c->HungerGamesMapManager.setStartPoint(c.getSource())))

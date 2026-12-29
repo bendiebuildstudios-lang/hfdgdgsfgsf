@@ -71,6 +71,20 @@ public final class PartyMinigameHud implements HudElement {
         } else if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
             PartyGamesGameScreen.drawPartyHeadsCentered(graphics,graphics.guiWidth(),8,visibleMembers);
         else PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
+        if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES){
+            var me=PartyMinigameState.player(localMemberId);
+            if(me!=null){
+                int x=12,y=graphics.guiHeight()-75,w=114;
+                graphics.fill(x-3,y-4,x+w+38,y+32,0xCC141721);
+                graphics.fill(x,y,x+w,y+10,0xFF26362B);
+                graphics.fill(x,y,x+(int)(w*Math.max(0,me.health)/20.0),y+10,0xFF52D66B);
+                graphics.centeredText(client.font,Component.literal(""+me.health),x+w+17,y+1,0xFFFFFFFF);
+                graphics.fill(x,y+15,x+w,y+25,0xFF26304C);
+                graphics.fill(x,y+15,x+(int)(w*Math.max(0,me.shield)/20.0),y+25,0xFF51A9FE);
+                graphics.centeredText(client.font,Component.literal(""+me.shield),x+w+17,y+16,0xFFFFFFFF);
+                if(!me.alive)graphics.centeredText(client.font,Component.literal("SPECTATING"),graphics.guiWidth()/2,66,0xFFFFFFFF);
+            }
+        }
         if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
             && PartyMinigameState.hungerCountdownSeconds() > 0) {
             int centre = graphics.guiWidth() / 2;
@@ -81,13 +95,13 @@ public final class PartyMinigameHud implements HudElement {
             graphics.fill(centre - 118, middle + 78, centre + 118, middle + 82, 0xFFFF3B3B);
             graphics.pose().pushMatrix();
             graphics.pose().scale(5.0F, 5.0F);
-            graphics.centeredText(client.font, Component.literal(Integer.toString(seconds)),
+            graphics.centeredText(client.font, Component.literal(PartyMinigameState.status().startsWith("Waiting")?"—":Integer.toString(seconds)),
                 Math.round(centre / 5.0F), Math.round((middle - 43) / 5.0F),
                 seconds == 1 ? 0xFFFF5555 : 0xFFFFFFFF);
             graphics.pose().popMatrix();
             graphics.centeredText(client.font, Component.literal("THE HUNGER GAMES"),
                 centre, middle + 28, 0xFFFFD84D);
-            graphics.centeredText(client.font, Component.literal("GET READY"),
+            graphics.centeredText(client.font, Component.literal(PartyMinigameState.status().startsWith("Waiting")?"STAND ON YOUR PODIUM":"GET READY"),
                 centre, middle + 46, 0xFFFFFFFF);
             return;
         }
@@ -111,7 +125,7 @@ public final class PartyMinigameHud implements HudElement {
                 graphics.centeredText(client.font, Component.literal("YOU HAVE THE POTATO — PASS IT!"),
                     centre, 58, 0xFFFFD65A);
             } else {
-                graphics.centeredText(client.font, Component.literal("Stay close to pass range • /hotpotato end"),
+                graphics.centeredText(client.font, Component.literal("The holder must punch another player • /hotpotato end"),
                     centre, 58, 0xFFE8E8E8);
             }
             return;

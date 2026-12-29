@@ -64,7 +64,7 @@ public final class PartyCharactersTracker {
     public static void clearManualTarget() {
         String previous = manualTargetName;
         manualTargetName = "";
-        PartyGamesWorldRenderer.setFindPlayerLineEnabled(false);
+        PartyGamesWorldRenderer.setFindPlayerTarget("");
         Minecraft client = Minecraft.getInstance();
         if (client.level != null) {
             for (Player player : client.level.players()) {
@@ -99,6 +99,10 @@ public final class PartyCharactersTracker {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
 
+        if(client.getConnection()!=null)for(var info:client.getConnection().getOnlinePlayers()){
+            String name=info.getProfile().name();
+            if(matchesName(resultText,name))characterNames.add(name);
+        }
         for (Player player : client.level.players()) {
             // Use the same visible player name used by /findplayer, with the
             // profile name as a fallback for servers that expose a different display name.
@@ -130,7 +134,7 @@ public final class PartyCharactersTracker {
         }
     }
 
-    private static boolean isTracked(Player player) {
+    public static boolean isTracked(Player player) {
         return player.getName().getString().equalsIgnoreCase(manualTargetName)
             || player.getGameProfile().name().equalsIgnoreCase(manualTargetName)
             || containsName(player.getName().getString())
@@ -156,12 +160,8 @@ public final class PartyCharactersTracker {
     }
 
     private static void apply(Player player) {
-        originals.computeIfAbsent(player.getUUID(), ignored ->
-            new OriginalDisplay(player.getCustomName(), player.isCustomNameVisible(), player.hasGlowingTag()));
-        // Use only Minecraft's native glowing flag/effect on the actual player entity.
-        // No custom bounding-box ESP, scoreboard-team tint, or renamed nametag.
-        applyClientGlowingEffect(player);
-        player.setGlowingTag(true);
+        // Render-state mixins provide the vanilla outline and green name without
+        // touching the server-owned effect or scoreboard information.
     }
 
     /** Apply the real vanilla GLOWING status effect to this client-side entity only. */

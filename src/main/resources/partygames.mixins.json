@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "uk.bendiebuildstudios.partygames.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "MinecraftGlowMixin",
+    "PlayerOutlineMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

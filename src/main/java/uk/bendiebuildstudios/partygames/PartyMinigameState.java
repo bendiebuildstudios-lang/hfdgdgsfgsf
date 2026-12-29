@@ -37,7 +37,7 @@ public final class PartyMinigameState {
         public double deadX, deadY, deadZ;
         public double botX, botY, botZ;
         public boolean botPositionSet;
-        public int tasksDone, health = 20, eliminations;
+        public int tasksDone, health = 20, shield, eliminations;
         public String item = "NONE";
         public String choice = "";
         public int score;
@@ -86,6 +86,7 @@ public final class PartyMinigameState {
     private static final List<PartyMapEditor.Point> mapArea = new ArrayList<>();
     private static int taskWorldCooldown;
     private static final Map<String,Integer> outOfBoundsTicks = new LinkedHashMap<>();
+    private static final Set<Integer> randomRareChests = new LinkedHashSet<>();
     private static final Set<Integer> lootedHungerChests = new LinkedHashSet<>();
     private static int taskTrailCooldown;
     private static boolean pendingHungerWarp;
@@ -98,10 +99,25 @@ public final class PartyMinigameState {
     public static synchronized int timer() { return timer; }
     public static synchronized int hungerCountdownSeconds() { return (hungerCountdownTicks + 19) / 20; }
     public static synchronized String winner() { return winner; }
+    public static synchronized boolean isHungerChestLooted(int index){return game==Game.HUNGER_GAMES&&active&&lootedHungerChests.contains(index);}
+    public static synchronized boolean randomRareChest(int index){return game==Game.HUNGER_GAMES&&active&&randomRareChests.contains(index);}
+    private static boolean allOnHungerPodiums(){
+        var client=Minecraft.getInstance(); if(client.level==null)return false;
+        Set<BlockPos> occupied=new LinkedHashSet<>();
+        List<BlockPos> spawns=HungerGamesMapManager.activeArena().spawns();
+        for(PlayerState p:PLAYERS.values()){
+            if(p.id.startsWith("practice-bot"))continue;
+            var entity=client.level.players().stream().filter(e->e.getName().getString().equalsIgnoreCase(p.name)).findFirst().orElse(null);
+            if(entity==null)return false;
+            var pos=entity.blockPosition();
+            if(!spawns.contains(pos)||!occupied.add(pos))return false;
+        }
+        return !occupied.isEmpty();
+    }
     public static synchronized String winnerDetails(){
         PlayerState champ=PLAYERS.values().stream().filter(p->!p.name.isBlank()&&winner.startsWith(p.name+" WINS")).findFirst().orElse(null);
         if(champ==null)return winner;
-        return champ.name+"  •  KILLS: "+champ.eliminations+"  •  HEALTH: "+champ.health+"  •  LAST ITEM: "+champ.item;
+        return champ.name+"  •  KILLS: "+champ.eliminations;
     }
     public static synchronized boolean meetingActive() { return meetingActive; }
     public static synchronized int meetingSeconds() { return Math.max(0,(meetingTicks+19)/20); }
@@ -284,7 +300,7 @@ public final class PartyMinigameState {
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
-        log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear(); mapArea.clear(); mapLightsSwitch=null; lootedHungerChests.clear();
+        log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear(); mapArea.clear(); mapLightsSwitch=null; lootedHungerChests.clear();randomRareChests.clear();
         activeMapName=PartyMapEditor.activeMapName();mapMeetingButton=PartyMapEditor.activeMeetingButton();
         if ((PartyGamesRelayClient.isHost()||soloTest) && (selected == Game.AMONG_US || selected == Game.HIDE_AND_SEEK)) {
             if (selected == Game.AMONG_US) {
@@ -355,15 +371,11 @@ public final class PartyMinigameState {
                 if(client.player!=null)client.player.sendSystemMessage(Component.literal("§cHunger Games cannot start: add a podium/start position with /hgmap spawn first."));
                 return;
             }
-            for(PlayerState participant:PLAYERS.values()){
-                if(participant.id.startsWith("practice-bot"))continue;
-                var entity=client.level.players().stream().filter(p->p.getName().getString().equalsIgnoreCase(participant.name)).findFirst().orElse(null);
-                boolean onPodium=entity!=null&&arena.spawns().stream().anyMatch(pos->entity.distanceToSqr(pos.getX()+0.5,pos.getY()+0.5,pos.getZ()+0.5)<=4.0);
-                if(!onPodium){
-                    active=false;status="Every selected player must stand on a registered Hunger Games podium before the countdown.";
-                    if(client.player!=null)client.player.sendSystemMessage(Component.literal("§cHunger Games has not started. Every selected player must stand on a registered /hgmap spawn podium."));
-                    return;
-                }
+            // Stay in the waiting phase until each real participant occupies a distinct spawn.
+            for(int i=0;i<arena.chests().size();i++)if(RANDOM.nextInt(100)<arena.rareChance())randomRareChests.add(i);
+            for(PlayerState bot:PLAYERS.values())if(bot.id.startsWith("practice-bot")){
+                BlockPos pos=arena.spawns().get(Math.min(1,arena.spawns().size()-1));
+                bot.botX=pos.getX()+1.5;bot.botY=pos.getY();bot.botZ=pos.getZ()+0.5;bot.botPositionSet=true;
             }
         }
         if (selected == Game.AMONG_US) {
@@ -444,7 +456,7 @@ public final class PartyMinigameState {
             case HUNGER_GAMES -> {
                 hungerCountdownTicks = 200;
                 status = "THE GAMES BEGIN IN 10...";
-                for (PlayerState p : PLAYERS.values()) { p.health=20; p.item="EMPTY"; }
+                for (PlayerState p : PLAYERS.values()) { p.health=20; p.shield=0; p.item="EMPTY"; }
                 note("The Hunger Games countdown has begun!");
                 playHungerCountdownDing(10);
             }
@@ -469,6 +481,14 @@ public final class PartyMinigameState {
         if (!active) return;
         if (game == Game.HUNGER_GAMES && hungerCountdownTicks > 0) {
             if (PartyGamesRelayClient.isHost() || soloTest) {
+                if(!allOnHungerPodiums()){
+                    if(!status.equals("Waiting for every player to stand on their podium.")){
+                        status="Waiting for every player to stand on their podium.";
+                        hungerCountdownTicks=200;
+                        if(!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+                    }
+                    return;
+                }
                 int previousSecond = (hungerCountdownTicks + 19) / 20;
                 hungerCountdownTicks--;
                 int currentSecond = (hungerCountdownTicks + 19) / 20;
@@ -654,10 +674,15 @@ public final class PartyMinigameState {
         if (!"hitpass".equals(action) || !p.id.equals(potatoHolder) || !data.has("target")) return;
         PlayerState attacker = PLAYERS.get(data.get("target").getAsString());
         if (attacker == null || !attacker.alive || attacker.id.equals(p.id)) return;
+        var client=Minecraft.getInstance();
+        if(client.level==null)return;
+        var a=client.level.players().stream().filter(v->v.getName().getString().equalsIgnoreCase(p.name)).findFirst().orElse(null);
+        var b=client.level.players().stream().filter(v->v.getName().getString().equalsIgnoreCase(attacker.name)).findFirst().orElse(null);
+        if(a==null||b==null||a.distanceToSqr(b)>36)return;
         potatoPreviousHolder = p.id;
         potatoHolder = attacker.id;
         potatoTicks = 20 * 20;
-        note(p.name + " was hit by " + attacker.name + " and passed the potato!");
+        note(p.name + " punched " + attacker.name + " and passed the potato!");
     }
 
     private static void rpsAction(PlayerState player, String action, JsonObject data) {
@@ -735,8 +760,9 @@ public final class PartyMinigameState {
                 note(target.name + " blocked " + p.name + "'s attack with a shield!");
                 return;
             }
-            int damage = "STONE_SWORD".equals(p.item) ? 7 : "WOODEN_SWORD".equals(p.item) ? 5 : 2;
-            target.health = Math.max(0, target.health - damage);
+            int damage = "DIAMOND_SWORD".equals(p.item) ? 9 : "STONE_SWORD".equals(p.item) ? 7 : "WOODEN_SWORD".equals(p.item) ? 5 : 2;
+            int absorbed=Math.min(target.shield,damage);target.shield-=absorbed;
+            target.health = Math.max(0, target.health - (damage-absorbed));
             note(p.name + " hit " + target.name + " for " + damage + " damage.");
             if (target.health == 0) { playHungerCannon(target); target.alive=false; p.eliminations++; note(target.name + " was eliminated."); }
         } else if ("heal".equals(action) && "GOLDEN_APPLE".equals(p.item)) {
@@ -769,23 +795,6 @@ public final class PartyMinigameState {
             &&client.hitResult instanceof net.minecraft.world.phys.BlockHitResult hgBlock){
             int chestIndex=HungerGamesMapManager.chestIndex(hgBlock.getBlockPos());
             if(chestIndex>=0){requestAction("loot",Integer.toString(chestIndex));worldActionCooldown=12;return;}
-        }
-        if(game==Game.HUNGER_GAMES&&active&&client.options.keyAttack.consumeClick()&&worldActionCooldown==0
-            &&client.hitResult instanceof EntityHitResult hit
-            &&hit.getEntity() instanceof net.minecraft.world.entity.player.Player victim){
-            String targetId=playerIdForName(victim.getName().getString());
-            if(!targetId.isBlank()&&!targetId.equals(local)){
-                requestAction("attack",targetId);worldActionCooldown=10;return;
-            }
-        }
-        if(game==Game.HOT_POTATO&&active&&local.equals(potatoHolder)
-            &&client.options.keyAttack.consumeClick()&&worldActionCooldown==0
-            &&client.hitResult instanceof EntityHitResult hit
-            &&hit.getEntity() instanceof net.minecraft.world.entity.player.Player victim){
-            String targetId=playerIdForName(victim.getName().getString());
-            if(!targetId.isBlank()&&!targetId.equals(local)){
-                requestAction("hitpass",targetId);worldActionCooldown=10;return;
-            }
         }
         if(game==Game.AMONG_US&&active&&(client.options.keyAttack.isDown()||client.options.keyUse.isDown())&&worldActionCooldown==0){
             PlayerState me=PLAYERS.get(local);
@@ -826,6 +835,19 @@ public final class PartyMinigameState {
         // Hot Potato passes on a direct punch input, even when the server has PvP damage disabled.
     }
 
+
+    /** Fabric's actual entity attack callback, not walking or standing nearby. */
+    public static synchronized void onPlayerPunch(net.minecraft.world.entity.player.Player attacker,net.minecraft.world.entity.Entity target){
+        var client=Minecraft.getInstance();
+        if(!active||attacker!=client.player||!(target instanceof net.minecraft.world.entity.player.Player victim)||worldActionCooldown>0)return;
+        String id=playerIdForName(victim.getName().getString());
+        if(id.isBlank()||id.equals(localPlayerId()))return;
+        if(game==Game.HOT_POTATO&&localPlayerId().equals(potatoHolder)){
+            worldActionCooldown=6;requestAction("hitpass",id);
+        }else if(game==Game.HUNGER_GAMES&&hungerCountdownTicks==0){
+            worldActionCooldown=10;requestAction("attack",id);
+        }
+    }
 
     private static void applyPotatoGlow() {
         Minecraft client = Minecraft.getInstance();
@@ -915,7 +937,7 @@ public final class PartyMinigameState {
             if (entity == null) continue;
             if (game == Game.HIDE_AND_SEEK && "HIDER".equals(player.role) && !player.ready) {
                 originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
-            } else if ((game == Game.AMONG_US || game == Game.HUNGER_GAMES) && !player.alive) {
+            } else if ((game == Game.AMONG_US || (game == Game.HUNGER_GAMES && PLAYERS.get(localPlayerId())!=null && PLAYERS.get(localPlayerId()).alive)) && !player.alive) {
                 originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
             } else {
                 Boolean original = originalInvisibility.remove(player.name); if (original != null) entity.setInvisible(original);
@@ -970,7 +992,11 @@ public final class PartyMinigameState {
         var entity = client.level.players().stream()
             .filter(player -> player.getName().getString().equals(eliminated.name))
             .findFirst().orElse(null);
-        if (entity == null) return;
+        if (entity == null) {
+            var sound=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft","entity.generic.explode"));
+            client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound,1.0F,0.65F));
+            return;
+        }
         double x = entity.getX(), y = entity.getY() + 1.0, z = entity.getZ();
         client.level.addParticle(ParticleTypes.EXPLOSION_EMITTER, x, y, z, 0, 0, 0);
         for (int i = 0; i < 18; i++) {
@@ -1063,7 +1089,7 @@ public final class PartyMinigameState {
     }
     private static void end(String result) {
         active = false; winner = result; status = result; note(result);
-        if(game==Game.HUNGER_GAMES)pendingHungerWarp=true;
+        if(game==Game.HUNGER_GAMES){restoreHiddenPlayers();pendingHungerWarp=true;}
         if (PartyGamesRelayClient.isHost() && !soloTest) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
     }
     public static synchronized void endByHost(){
@@ -1107,7 +1133,7 @@ public final class PartyMinigameState {
             JsonObject item = new JsonObject();
             item.addProperty("id",p.id); item.addProperty("name",p.name); item.addProperty("role",p.role);
             item.addProperty("alive",p.alive); item.addProperty("ready",p.ready); item.addProperty("tasksDone",p.tasksDone);
-            item.addProperty("health",p.health); item.addProperty("item",p.item); item.addProperty("eliminations",p.eliminations);
+            item.addProperty("health",p.health);item.addProperty("shield",p.shield); item.addProperty("item",p.item); item.addProperty("eliminations",p.eliminations);
             item.addProperty("blindTicks",p.blindTicks);item.addProperty("deadBody",p.deadBody);item.addProperty("votedOut",p.votedOut);
             item.addProperty("deadX",p.deadX);item.addProperty("deadY",p.deadY);item.addProperty("deadZ",p.deadZ);
             item.addProperty("choice",p.choice); item.addProperty("score",p.score); item.addProperty("woolColour",p.woolColour);
@@ -1115,6 +1141,8 @@ public final class PartyMinigameState {
             people.add(item);
         }
         out.add("players",people);
+        JsonArray looted=new JsonArray();lootedHungerChests.forEach(looted::add);out.add("lootedHungerChests",looted);
+        JsonArray rare=new JsonArray();randomRareChests.forEach(rare::add);out.add("randomRareChests",rare);
         JsonArray areaPositions=new JsonArray();
         for(PartyMapEditor.Point point:mapArea){JsonArray coords=new JsonArray();coords.add(point.x());coords.add(point.y());coords.add(point.z());areaPositions.add(coords);}
         out.add("mapArea",areaPositions);
@@ -1163,13 +1191,17 @@ public final class PartyMinigameState {
             rpsRound=in.has("rpsRound")?in.get("rpsRound").getAsInt():1;
             votes.clear(); if(in.has("votes") && in.get("votes").isJsonObject())
                 in.getAsJsonObject("votes").entrySet().forEach(e -> votes.put(e.getKey(),e.getValue().getAsString()));
+            Set<String> oldAlive=new LinkedHashSet<>();
+            if(round==previousRound)for(PlayerState old:PLAYERS.values())if(old.alive)oldAlive.add(old.id);
             PLAYERS.clear();
+            lootedHungerChests.clear();if(in.has("lootedHungerChests"))in.getAsJsonArray("lootedHungerChests").forEach(e->lootedHungerChests.add(e.getAsInt()));
+            randomRareChests.clear();if(in.has("randomRareChests"))in.getAsJsonArray("randomRareChests").forEach(e->randomRareChests.add(e.getAsInt()));
             for (var value : in.getAsJsonArray("players")) {
                 JsonObject item=value.getAsJsonObject();
                 PlayerState p=new PlayerState(item.get("id").getAsString(),item.get("name").getAsString());
                 p.role=item.get("role").getAsString(); p.alive=item.get("alive").getAsBoolean();
                 p.ready=!item.has("ready") || item.get("ready").getAsBoolean();
-                p.tasksDone=item.get("tasksDone").getAsInt(); p.health=item.get("health").getAsInt();
+                p.tasksDone=item.get("tasksDone").getAsInt(); p.health=item.get("health").getAsInt();p.shield=item.has("shield")?item.get("shield").getAsInt():0;
                 p.item=item.get("item").getAsString(); p.eliminations=item.get("eliminations").getAsInt();
                 p.blindTicks=item.has("blindTicks")?item.get("blindTicks").getAsInt():0;
                 p.deadBody=item.has("deadBody")&&item.get("deadBody").getAsBoolean();
@@ -1183,6 +1215,7 @@ public final class PartyMinigameState {
                 if(item.has("completedTasks")&&item.get("completedTasks").isJsonArray())
                     item.getAsJsonArray("completedTasks").forEach(v->p.completedTasks.add(v.getAsInt()));
                 PLAYERS.put(p.id,p);
+                if(game==Game.HUNGER_GAMES && oldAlive.contains(p.id) && !p.alive)playHungerCannon(p);
             }
             mapArea.clear();
             if(in.has("mapArea")&&in.get("mapArea").isJsonArray()) for(var value:in.getAsJsonArray("mapArea")){
