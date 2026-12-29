@@ -226,6 +226,8 @@ public final class CosmeticProfile {
     public static synchronized boolean isOwned(String id) {
         load();
         if (developerUnlocks || PLUNDER_OWNED.contains(id)) return true;
+        int configuredTier = cosmeticTier(id);
+        if (configuredTier > 0 && wins() >= configuredTier) return true;
         if (id.equals("deadpool_pet")) return wins() >= 60 || Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
         if (id.equals("sound_default") || id.equals("checker_piece_classic") || id.equals("checker_board_classic") || id.equals("particle_hearts")) return true;
         if (id.startsWith("sound_"))
@@ -510,10 +512,54 @@ public final class CosmeticProfile {
         return updated;
     }
 
+    private static final String[] BATTLE_PASS_REWARD_IDS = {
+        "bingold:250","stamp_green","card_midnight","particle_stars","accessory_hat",
+        "bingold:350","stamp_pink","card_ocean","particle_fireflies","accessory_scarf",
+        "bingold:450","stamp_blue","stamp_gold","mini_bee","sound_wolf",
+        "bingold:500","stamp_purple","card_rose","particle_sparkles","accessory_glasses",
+        "bingold:600","stamp_cyan","card_lavender","toy_duck","sound_party",
+        "bingold:650","stamp_rainbow","card_forest","accessory_bow","particle_notes",
+        "bingold:750","accessory_crown","axolotl","sound_dragon","accessory_wings",
+        "bingold:850","card_gold","fox","sound_robot","accessory_backpack",
+        "bingold:1000","stamp_rainbow","panda","particle_stars","accessory_backpack",
+        "bingold:1250","stamp_cyan","turtle","crate:crate_mythic","accessory_halo",
+        "bingold:1500","card_forest","parrot","particle_fireflies","ender_dragon",
+        "bingold:2000","crate:crate_rare","particle_notes","accessory_halo","deadpool_pet"
+    };
+
+    /** Permanently grants every Battle Pass reward reached by the saved win-based tier. */
+    public static synchronized void claimBattlePassRewards() {
+        load();
+        int currentTier = Math.max(0, Math.min(60, Integer.parseInt(DATA.getProperty("wins", "0"))));
+        int claimedTier;
+        try { claimedTier = Math.max(0, Integer.parseInt(DATA.getProperty("battlePassClaimedTier", "0"))); }
+        catch (NumberFormatException ignored) { claimedTier = 0; }
+        if (currentTier <= claimedTier) return;
+        for (int tier = claimedTier + 1; tier <= currentTier; tier++) {
+            String reward = BATTLE_PASS_REWARD_IDS[tier - 1];
+            if (reward.startsWith("bingold:")) {
+                int amount = Integer.parseInt(reward.substring("bingold:".length()));
+                DATA.setProperty("bingold", Integer.toString(bingold() + amount));
+            } else if (reward.startsWith("crate:")) {
+                String crate = reward.substring("crate:".length());
+                DATA.setProperty("crateCount." + crate, Integer.toString(crateCount(crate) + 1));
+            } else DATA.setProperty("owned." + reward, "true");
+            DATA.setProperty("battlePassClaimedTier", Integer.toString(tier));
+        }
+        save();
+    }
+
+    public static synchronized int battlePassTier() {
+        load();
+        claimBattlePassRewards();
+        return Math.max(0, Math.min(60, Integer.parseInt(DATA.getProperty("wins", "0"))));
+    }
+
     public static synchronized void awardWinBingold() {
         load();
         DATA.setProperty("bingold", Integer.toString(bingold() + 35));
         DATA.setProperty("wins", Integer.toString(wins() + 1));
+        claimBattlePassRewards();
         save();
     }
 }

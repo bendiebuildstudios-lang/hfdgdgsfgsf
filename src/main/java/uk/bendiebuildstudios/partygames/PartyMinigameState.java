@@ -394,8 +394,7 @@ public final class PartyMinigameState {
                 for(PlayerState member:PLAYERS.values())if(!soloTest||!member.id.equals(soloPlayerId))
                     member.woolColour=colourOrder.get(colourCursor++%colourOrder.size());
                 tasksRequired = mapTasks.isEmpty() ? 3 : mapTasks.size();
-                note(mapTasks.isEmpty() ? "Among Us started. Use the task button to complete practice tasks." :
-                    "Among Us started with " + mapTasks.size() + " real-world tasks on " + PartyMapEditor.activeMap() + ".");
+                // Among Us starts quietly; its role and task guidance are shown in the HUD.
             }
             case HIDE_AND_SEEK -> {
                 status = "Hiders: hide! The seeker must find everyone.";

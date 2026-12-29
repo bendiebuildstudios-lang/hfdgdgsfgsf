@@ -164,10 +164,27 @@ public final class PartyGamesRelayClient {
                     JsonObject data = message.getAsJsonObject("data");
                     Minecraft.getInstance().execute(() -> {
                         PartyMinigameState.applySnapshot(data);
-                        if (Minecraft.getInstance().gui.screen() == null && PartyMinigameState.active())
+                        if (Minecraft.getInstance().gui.screen() == null && PartyMinigameState.active()
+                            && PartyMinigameState.game() != PartyMinigameState.Game.AMONG_US)
                             Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
                     });
                 }
+                } else if (event.equals("minigame_map_vote_start") && !isHost() && message.has("data")) {
+                    JsonObject data = message.getAsJsonObject("data");
+                    PartyMinigameState.Game game = PartyMinigameState.Game.valueOf(data.get("game").getAsString());
+                    List<String> maps = new ArrayList<>();
+                    data.getAsJsonArray("maps").forEach(item -> maps.add(item.getAsString()));
+                    Minecraft.getInstance().execute(() -> PartyMinigameMapScreen.openVote(game, maps, false));
+                } else if (event.equals("minigame_map_vote") && isHost() && message.has("data")) {
+                    String voter = message.has("from") ? message.get("from").getAsString() : "";
+                    String map = message.getAsJsonObject("data").get("map").getAsString();
+                    Minecraft.getInstance().execute(() -> PartyMinigameMapScreen.receiveVote(voter, map));
+                } else if (event.equals("minigame_map_vote_result") && !isHost() && message.has("data")) {
+                    JsonObject data = message.getAsJsonObject("data");
+                    String game = data.get("game").getAsString();
+                    String map = data.get("map").getAsString();
+                    String mapJson = data.has("mapJson") ? data.get("mapJson").getAsString() : "";
+                    Minecraft.getInstance().execute(() -> PartyMinigameMapScreen.receiveResult(game, map, mapJson));
                 else if (event.equals("checkers_action") && isHost() && message.has("data")) {
                     String actor = message.has("from") ? message.get("from").getAsString() : "";
                     String move = message.getAsJsonObject("data").get("move").getAsString();
@@ -307,6 +324,47 @@ public final class PartyGamesRelayClient {
         message.addProperty("type", "event");
         message.addProperty("event", "minigame_snapshot");
         message.add("data", snapshot);
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void sendMinigameMapVoteStart(PartyMinigameState.Game game, List<String> maps) {
+        WebSocket ws = socket;
+        if (ws == null || !host || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "minigame_map_vote_start");
+        JsonObject data = new JsonObject();
+        data.addProperty("game", game.name());
+        JsonArray options = new JsonArray();
+        maps.forEach(options::add);
+        data.add("maps", options);
+        message.add("data", data);
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void sendMinigameMapVote(String map) {
+        WebSocket ws = socket;
+        if (ws == null || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "minigame_map_vote");
+        JsonObject data = new JsonObject();
+        data.addProperty("map", map);
+        message.add("data", data);
+        ws.sendText(message.toString(), true);
+    }
+
+    public static void sendMinigameMapVoteResult(PartyMinigameState.Game game, String map, String mapJson) {
+        WebSocket ws = socket;
+        if (ws == null || !host || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject();
+        message.addProperty("type", "event");
+        message.addProperty("event", "minigame_map_vote_result");
+        JsonObject data = new JsonObject();
+        data.addProperty("game", game.name());
+        data.addProperty("map", map);
+        data.addProperty("mapJson", mapJson == null ? "" : mapJson);
+        message.add("data", data);
         ws.sendText(message.toString(), true);
     }
 

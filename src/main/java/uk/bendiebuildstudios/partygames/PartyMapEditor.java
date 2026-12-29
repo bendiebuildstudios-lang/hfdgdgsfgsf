@@ -88,6 +88,42 @@ public final class PartyMapEditor {
  public static boolean beacons(){return beacons;}
  public static boolean recording(){return recording;}
 
+ /** Selects a saved map from the in-game Play Map screen without requiring a command source. */
+ public static synchronized boolean selectForMenu(String name,String requestedMode){
+  String safe=safeName(name),gameMode=normaliseGameMode(requestedMode);
+  if(!mapHasGameMode(safe,gameMode)||!load(safe))return false;
+  mapName=safe;activeMap=safe;recording=false;beacons=true;mapGameMode=gameMode;
+  return true;
+ }
+ /** Creates a mode-specific map from the in-game Create Map screen. */
+ public static synchronized boolean createForMenu(String requestedName,String requestedMode){
+  String safe=safeName(requestedName),gameMode=normaliseGameMode(requestedMode);
+  if(safe.isBlank()||!List.of("amongus","hidenseek").contains(gameMode)||Files.exists(file(safe)))return false;
+  mapName=safe;activeMap=safe;warpCommand="";mapTheme="";mapGameMode=gameMode;mapGameModes.clear();mapGameModes.add(gameMode);
+  recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();rooms.clear();
+  meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;lastPoint=null;mode=Mode.PAINT;recording=true;beacons=false;
+  try{
+   saveToDisk();
+   Minecraft client=Minecraft.getInstance();
+   if(client.player!=null)client.player.displayClientMessage(Component.literal("§aCreated "+safe+" for "+displayGameMode(gameMode)+". Walk the playable perimeter, then use /amap fillinside and /amap save. "+(gameMode.equals("amongus")?"Add tasks, a meeting button and a lights panel.":"Hide and Seek needs no tasks, meeting button or lights panel.")),false);
+   return true;
+  }catch(IOException ex){return false;}
+ }
+ /** Map JSON is included in the party's winning-map event so every member uses identical geometry. */
+ public static synchronized String exportMapJson(String name){
+  try{return Files.readString(file(name),StandardCharsets.UTF_8);}catch(IOException ex){return "";}
+ }
+ public static synchronized boolean importMapJson(String name,String json){
+  try{
+   if(name==null||name.isBlank()||json==null||json.isBlank())return false;
+   JsonObject root=JsonParser.parseString(json).getAsJsonObject();
+   if(!root.has("name")||!root.has("gameModes"))return false;
+   String safe=safeName(name);root.addProperty("name",safe);
+   Files.createDirectories(directory());Files.writeString(file(safe),root.toString(),StandardCharsets.UTF_8);
+   return true;
+  }catch(RuntimeException|IOException ex){return false;}
+ }
+
  public static int create(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   mapName=safeName(name);activeMap=mapName;warpCommand="";mapTheme="";mapGameMode="";mapGameModes.clear();recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;lastPoint=null;mode=Mode.PAINT;recording=true;
   source.sendFeedback(Component.literal("§aNew layout "+mapName+". Walk around to record the playable floor. Nothing is built or changed on the server."));completeGuide(0,source);

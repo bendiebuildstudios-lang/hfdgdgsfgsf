@@ -1,0 +1,173 @@
+package uk.bendiebuildstudios.partygames;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+/** Play/Create map flow and host-resolved party map voting for Among Us and Hide and Seek. */
+public final class PartyMinigameMapScreen extends Screen {
+    private enum View { PLAY, CREATE, VOTE }
+    private static final Random RANDOM = new Random();
+    private static PartyMinigameMapScreen current;
+    private final PartyMinigameState.Game game;
+    private final View view;
+    private final boolean hostVote;
+    private final List<String> maps;
+    private final Map<String, String> votes = new LinkedHashMap<>();
+    private EditBox mapNameInput;
+    private int ticksLeft = 20 * 15;
+    private boolean submitted;
+
+    private PartyMinigameMapScreen(PartyMinigameState.Game game, View view, List<String> maps, boolean hostVote) {
+        super(Component.literal(game == PartyMinigameState.Game.AMONG_US ? "Among Us Maps" : "Hide and Seek Maps"));
+        this.game = game; this.view = view; this.maps = List.copyOf(maps); this.hostVote = hostVote; current = this;
+    }
+    private static String mode(PartyMinigameState.Game game) {
+        return game == PartyMinigameState.Game.AMONG_US ? "amongus" : "hidenseek";
+    }
+    public static void openPlay(PartyMinigameState.Game game) {
+        Minecraft.getInstance().gui.setScreen(new PartyMinigameMapScreen(game, View.PLAY, PartyMapEditor.savedMapNames(mode(game)), false));
+    }
+    public static void openVote(PartyMinigameState.Game game, List<String> maps, boolean host) {
+        Minecraft.getInstance().gui.setScreen(new PartyMinigameMapScreen(game, View.VOTE, maps, host));
+    }
+    public static void receiveVote(String voterId, String map) {
+        if (current != null && current.view == View.VOTE && current.hostVote && current.maps.contains(map))
+            current.votes.put(voterId, map);
+    }
+    public static void receiveResult(String gameName, String map, String mapJson) {
+        try {
+            PartyMinigameState.Game game = PartyMinigameState.Game.valueOf(gameName);
+            if (!mapJson.isBlank()) PartyMapEditor.importMapJson(map, mapJson);
+            PartyMapEditor.selectForMenu(map, mode(game));
+            if (current != null && current.view == View.VOTE) current = null;
+        } catch (RuntimeException ignored) { }
+    }
+    private void show(View next, List<String> options, boolean isHost) {
+        Minecraft.getInstance().gui.setScreen(new PartyMinigameMapScreen(game, next, options, isHost));
+    }
+    @Override protected void init() {
+        int panelWidth = Math.min(650, width - 32), left = (width - panelWidth) / 2;
+        addRenderableWidget(Button.builder(Component.literal("← BACK"), b -> {
+            if (view == View.CREATE) show(View.PLAY, PartyMapEditor.savedMapNames(mode(game)), false);
+            else Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());
+        }).bounds(left + 10, 18, 88, 24).build());
+        if (view == View.PLAY) {
+            addRenderableWidget(Button.builder(Component.literal("+ CREATE MAP"), b -> show(View.CREATE, List.of(), false))
+                .bounds(left + panelWidth - 132, 18, 122, 24).build());
+            int y = 100;
+            if (PartyGamesRelayClient.isConnected() && PartyGamesRelayClient.isHost() && !maps.isEmpty()) {
+                addRenderableWidget(Button.builder(Component.literal("START PARTY MAP VOTE"), b -> startVote())
+                    .bounds(left + 14, 56, panelWidth - 28, 28).build());
+                y = 102;
+            }
+            if (!PartyGamesRelayClient.isConnected()) {
+                for (String map : maps) {
+                    final String selected = map;
+                    addRenderableWidget(Button.builder(Component.literal("PLAY  •  " + map),
+                        b -> PartyGamesMenuScreen.startMinigameWithMap(game, selected))
+                        .bounds(left + 14, y, panelWidth - 28, 27).build());
+                    y += 32;
+                }
+            }
+        } else if (view == View.CREATE) {
+            mapNameInput = new EditBox(font, left + 24, 112, panelWidth - 48, 28, Component.literal("Map name"));
+            mapNameInput.setMaxLength(32); addRenderableWidget(mapNameInput);
+            addRenderableWidget(Button.builder(Component.literal("CREATE " + mode(game).toUpperCase(java.util.Locale.ROOT) + " MAP"),
+                b -> createMap()).bounds(left + 24, 154, panelWidth - 48, 32).build());
+        } else {
+            int y = 104, buttonWidth = Math.min(390, panelWidth - 40);
+            for (String map : maps) {
+                final String selected = map;
+                addRenderableWidget(Button.builder(Component.literal("VOTE  •  " + map), b -> castVote(selected))
+                    .bounds((width - buttonWidth) / 2, y, buttonWidth, 28).build());
+                y += 34;
+            }
+        }
+    }
+    private void createMap() {
+        String name = mapNameInput == null ? "" : mapNameInput.getValue().trim();
+        if (!name.matches("[A-Za-z0-9_-]{1,32}")) {
+            if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.displayClientMessage(
+                Component.literal("§cUse 1–32 letters, numbers, underscores or hyphens for the map name."), false);
+            return;
+        }
+        if (!PartyMapEditor.createForMenu(name, mode(game))) {
+            if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.displayClientMessage(
+                Component.literal("§cThat map already exists or could not be created."), false);
+            return;
+        }
+        Minecraft.getInstance().gui.setScreen(null);
+    }
+    private void startVote() {
+        if (!PartyGamesRelayClient.isHost() || maps.isEmpty()) return;
+        PartyGamesRelayClient.sendMinigameMapVoteStart(game, maps);
+        openVote(game, maps, true);
+    }
+    private void castVote(String map) {
+        if (submitted) return;
+        submitted = true;
+        if (hostVote) votes.put(PartyGamesRelayClient.playerId().isBlank() ? "HOST" : PartyGamesRelayClient.playerId(), map);
+        else PartyGamesRelayClient.sendMinigameMapVote(map);
+        if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.displayClientMessage(
+            Component.literal("§aVote submitted for " + map + ". Waiting for the host to start the game."), false);
+    }
+    @Override public void tick() {
+        if (view != View.VOTE || !hostVote || Minecraft.getInstance().gui.screen() != this) return;
+        if (--ticksLeft <= 0) resolveVote();
+    }
+    private void resolveVote() {
+        if (!hostVote || Minecraft.getInstance().gui.screen() != this || maps.isEmpty()) return;
+        Map<String, Integer> totals = new LinkedHashMap<>();
+        for (String map : maps) totals.put(map, 0);
+        for (String map : votes.values()) totals.computeIfPresent(map, (key, value) -> value + 1);
+        int high = totals.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+        List<String> tied = totals.entrySet().stream().filter(e -> e.getValue() == high).map(Map.Entry::getKey).toList();
+        String winner = tied.isEmpty() ? maps.get(0) : tied.get(RANDOM.nextInt(tied.size()));
+        PartyGamesRelayClient.sendMinigameMapVoteResult(game, winner, PartyMapEditor.exportMapJson(winner));
+        current = null;
+        PartyGamesMenuScreen.startMinigameWithMap(game, winner);
+    }
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        graphics.fill(0, 0, width, height, 0xFF111A35);
+        int panelWidth = Math.min(650, width - 32), left = (width - panelWidth) / 2, top = 48;
+        int panelHeight = Math.max(220, height - 96);
+        graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xFF28345F);
+        graphics.fill(left, top, left + panelWidth / 4, top + 5, 0xFFFF5C8A);
+        graphics.fill(left + panelWidth / 4, top, left + panelWidth / 2, top + 5, 0xFF42D9F5);
+        graphics.fill(left + panelWidth / 2, top, left + panelWidth * 3 / 4, top + 5, 0xFFFFD84D);
+        graphics.fill(left + panelWidth * 3 / 4, top, left + panelWidth, top + 5, 0xFF8BE36B);
+        String title = game == PartyMinigameState.Game.AMONG_US ? "AMONG US" : "HIDE AND SEEK";
+        graphics.centeredText(font, Component.literal(title + (view == View.PLAY ? " • PLAY MAP" : view == View.CREATE ? " • CREATE MAP" : " • PARTY MAP VOTE")),
+            width / 2, 64, 0xFFFFD84D);
+        if (view == View.PLAY) {
+            graphics.centeredText(font, Component.literal(PartyGamesRelayClient.isConnected()
+                ? (PartyGamesRelayClient.isHost() ? "Choose a party vote, then everyone picks the map." : "Waiting for the party host to start a map vote.")
+                : "Choose a saved map or create a new one."), width / 2, 82, 0xFFFFFFFF);
+            if (maps.isEmpty()) graphics.centeredText(font, Component.literal("NO SAVED MAPS YET • CREATE ONE TO GET STARTED"),
+                width / 2, 138, 0xFFFFC56B);
+        } else if (view == View.CREATE) {
+            graphics.centeredText(font, Component.literal("Give your map a name. You'll then record its layout in-world."),
+                width / 2, 84, 0xFFFFFFFF);
+            graphics.centeredText(font, Component.literal(game == PartyMinigameState.Game.AMONG_US
+                ? "Among Us setup requires tasks, a meeting button and a lights panel."
+                : "Hide and Seek requires a play area only — no tasks, meetings, lights or chests."),
+                width / 2, 198, 0xFFB9C9FF);
+        } else {
+            graphics.centeredText(font, Component.literal(hostVote
+                ? "Voting closes in " + ((ticksLeft + 19) / 20) + "s • votes received: " + votes.size()
+                : (submitted ? "YOUR VOTE IS IN • WAITING FOR THE RESULT" : "PICK THE MAP FOR THIS ROUND")),
+                width / 2, 82, 0xFFFFFFFF);
+        }
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    }
+    @Override public boolean isPauseScreen() { return false; }
+}

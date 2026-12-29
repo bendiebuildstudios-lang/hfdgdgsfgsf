@@ -178,11 +178,11 @@ public final class PartyGamesMenuScreen extends Screen {
                 addPrimaryButton("START HUNGER GAMES / BR",
                     b -> startMinigame(PartyMinigameState.Game.HUNGER_GAMES),
                     startX + buttonW + buttonGap, startY, buttonW, buttonH);
-                addPrimaryButton("START AMONG US",
-                    b -> startMinigame(PartyMinigameState.Game.AMONG_US),
+                addPrimaryButton("AMONG US • PLAY / CREATE MAP",
+                    b -> PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.AMONG_US),
                     startX, startY + buttonH + 14, buttonW, buttonH);
-                addPrimaryButton("START HIDE AND SEEK",
-                    b -> startMinigame(PartyMinigameState.Game.HIDE_AND_SEEK),
+                addPrimaryButton("HIDE AND SEEK • PLAY / CREATE MAP",
+                    b -> PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HIDE_AND_SEEK),
                     startX + buttonW + buttonGap, startY + buttonH + 14, buttonW, buttonH);
                 addPrimaryButton("START HOT POTATO",
                     b -> startMinigame(PartyMinigameState.Game.HOT_POTATO),
@@ -670,16 +670,32 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private void startMinigame(PartyMinigameState.Game game) {
+        if (game == PartyMinigameState.Game.AMONG_US || game == PartyMinigameState.Game.HIDE_AND_SEEK) {
+            PartyMinigameMapScreen.openPlay(game);
+            return;
+        }
+        startMinigameNow(game);
+    }
+
+    public static void startMinigameWithMap(PartyMinigameState.Game game, String mapName) {
+        String mode = game == PartyMinigameState.Game.AMONG_US ? "amongus" : "hidenseek";
+        if (!PartyMapEditor.selectForMenu(mapName, mode)) {
+            Minecraft client = Minecraft.getInstance();
+            if (client.player != null) client.player.displayClientMessage(
+                Component.literal("§cCould not load " + mapName + " for " + mode + ". Make sure the map is saved and registered for that mode."), false);
+            return;
+        }
+        startMinigameNow(game);
+    }
+
+    private static void startMinigameNow(PartyMinigameState.Game game) {
         Minecraft client = Minecraft.getInstance();
         if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) {
             if (client.player != null) client.player.sendSystemMessage(Component.literal("§cOnly the party host can start a minigame."));
             return;
         }
-        if (PartyGamesRelayClient.isConnected()) {
-            PartyMinigameState.start(game, PartyGamesRelayClient.players());
-        } else {
-            PartyMinigameState.startSolo(game);
-        }
+        if (PartyGamesRelayClient.isConnected()) PartyMinigameState.start(game, PartyGamesRelayClient.players());
+        else PartyMinigameState.startSolo(game);
         if (!PartyMinigameState.active()) return;
         client.gui.setScreen(game == PartyMinigameState.Game.AMONG_US
             || game == PartyMinigameState.Game.ROCK_PAPER_SCISSORS ? null : new PartyMinigameScreen());
@@ -793,7 +809,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF252D60);
                 centered(graphics, "BINGO CLUB • SEASON ONE", centre, 62, 0xFFFFE45C);
                 centered(graphics, "60 UNIQUE REWARDS • 5 TIERS PER PAGE", centre, 82, 0xFFFFFFFF);
-                int tier = Math.min(60, CosmeticProfile.wins());
+                int tier = CosmeticProfile.battlePassTier();
                 int firstTier = battlePassPage * 5 + 1;
                 int cardGap = 10;
                 int cardW = Math.min(142, (w - 76 - cardGap * 4) / 5);
