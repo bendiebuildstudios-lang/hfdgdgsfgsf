@@ -44,7 +44,10 @@ public final class PartyGamesWorldRenderer {
 
     public static void register() {
         LevelRenderEvents.AFTER_SOLID_FEATURES.register(PartyGamesWorldRenderer::render);
-        LevelExtractionEvents.END_EXTRACTION.register(context -> extractWinner(context.levelState()));
+        LevelExtractionEvents.END_EXTRACTION.register(context -> {
+            extractWinner(context.levelState());
+            extractHungerBots(context.levelState());
+        });
     }
 
     private static void render(LevelRenderContext context) {
@@ -86,6 +89,7 @@ public final class PartyGamesWorldRenderer {
         if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
         if (hungerGamesRoute) drawHungerGamesRoute(context,poseStack,client);
         if (hungerChests) drawHungerGamesChests(context,poseStack,client);
+        if(PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES)drawHungerProjectiles(context,poseStack,client);
         // Player finding is rendered by Minecraft's native entity glow on the
         // actual player model; do not draw a separate wireframe ESP box.
         if (hasFindPlayerLine()) drawFindPlayerLine(context, poseStack, client);
@@ -238,6 +242,29 @@ public final class PartyGamesWorldRenderer {
         levelState.entityRenderStates.add(state);
     }
 
+    private static void extractHungerBots(net.minecraft.client.renderer.state.level.LevelRenderState state){
+        var c=Minecraft.getInstance();
+        if(c.level==null||!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES)return;
+        for(var p:PartyMinigameState.players())if(p.alive&&p.botPositionSet){
+            var npc=new net.minecraft.client.player.RemotePlayer(c.level,new com.mojang.authlib.GameProfile(
+                java.util.UUID.nameUUIDFromBytes(p.id.getBytes(java.nio.charset.StandardCharsets.UTF_8)),p.name.replace(" ","_")));
+            npc.setPos(p.botX,p.botY,p.botZ);npc.setId(-78000-Math.abs(p.id.hashCode()%1000));
+            var render=c.getEntityRenderDispatcher().extractEntity(npc,1f);
+            render.x=p.botX;render.y=p.botY;render.z=p.botZ;render.lightCoords=FULL_BRIGHT;
+            render.nameTag=net.minecraft.network.chat.Component.literal(p.name+(p.damageFlashTicks>0?" -"+p.lastDamage:""));
+            render.nameTagAttachment=new Vec3(0,2.3,0);state.entityRenderStates.add(render);
+        }
+    }
+    private static void drawHungerProjectiles(LevelRenderContext context,PoseStack pose,Minecraft c){
+        for(var shot:PartyMinigameState.hungerProjectiles()){
+            var model=HungerArsenal.roundModel(shot.model());if(model==null)continue;
+            var item=new ItemStackRenderState();
+            c.getItemModelResolver().updateForTopItem(item,model.preview(),ItemDisplayContext.FIXED,c.level,null,0);
+            pose.pushPose();pose.translate(shot.pos().x,shot.pos().y,shot.pos().z);
+            pose.mulPose(Axis.YP.rotationDegrees(shot.age()*24));pose.scale(.5f,.5f,.5f);
+            item.submit(pose,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);pose.popPose();
+        }
+    }
     /** Resolve the complete held stack through the modern item model pipeline. */
     private static void drawHungerGamesChests(LevelRenderContext context,PoseStack poseStack,Minecraft client){
         if(client.player==null||client.level==null)return;

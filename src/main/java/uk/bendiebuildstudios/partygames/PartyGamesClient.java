@@ -341,8 +341,26 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("clear").then(ClientCommands.argument("section",StringArgumentType.word())
                     .suggests((c,b)->SharedSuggestionProvider.suggest(java.util.List.of("spawns","chests","podium","bounds","all"),b))
                     .executes(c->HungerGamesMapManager.clear(StringArgumentType.getString(c,"section"),c.getSource())))));
+            java.util.function.Consumer<String> arsenalCommands=root->{
+                var branch=ClientCommands.literal(root);
+                branch.then(ClientCommands.literal("models").requires(src->authorizedDeveloper()).executes(c->{
+                    Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new HungerArsenalScreen()));return 1;
+                }));
+                java.util.Map<String,HungerArsenal.Type> types=java.util.Map.of(
+                    "createmodel",HungerArsenal.Type.SWING,"createweapon",HungerArsenal.Type.SWING,
+                    "creategrenade",HungerArsenal.Type.GRENADE,"createfood",HungerArsenal.Type.FOOD,
+                    "createdrink",HungerArsenal.Type.FOOD,"createshield",HungerArsenal.Type.SHIELD,
+                    "creategun",HungerArsenal.Type.GUN,"createfrisbee",HungerArsenal.Type.THROW);
+                for(var entry:types.entrySet())branch.then(ClientCommands.literal(entry.getKey()).requires(src->authorizedDeveloper())
+                    .executes(c->HungerArsenal.capture(Minecraft.getInstance().player==null?"Model":Minecraft.getInstance().player.getMainHandItem().getHoverName().getString(),entry.getValue(),c.getSource()))
+                    .then(ClientCommands.argument("name",StringArgumentType.greedyString()).executes(c->HungerArsenal.capture(StringArgumentType.getString(c,"name"),entry.getValue(),c.getSource()))));
+                dispatcher.register(branch);
+            };
+            arsenalCommands.accept("hgmap");arsenalCommands.accept("brmap");
+            arsenalCommands.accept("HGmap");arsenalCommands.accept("BRmap");
             registerHgMap.accept("hgmap");
             registerHgMap.accept("brmap");
+            registerHgMap.accept("HGmap");registerHgMap.accept("BRmap");
 
             dispatcher.register(ClientCommands.literal("amap")
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
@@ -708,12 +726,16 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("remove").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.removeHungerGamesPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
+                .then(ClientCommands.literal("kill").requires(src->authorizedDeveloper()).then(ClientCommands.argument("player",StringArgumentType.greedyString())
+                    .executes(c->PartyMinigameState.killHungerTestSubject(StringArgumentType.getString(c,"player"),c.getSource()))))
                 .then(ClientCommands.literal("list").executes(context -> PartyMinigameState.listHungerGamesPlayers(context.getSource())))
                 .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearHungerGamesPlayers(context.getSource()))));
             registerHungerGamesCommands.accept("hg");
             registerHungerGamesCommands.accept("br");
             dispatcher.register(ClientCommands.literal("hungergames")
                 .executes(context -> startHungerGames(context.getSource()))
+                .then(ClientCommands.literal("kill").requires(src->authorizedDeveloper()).then(ClientCommands.argument("player",StringArgumentType.greedyString())
+                    .executes(c->PartyMinigameState.killHungerTestSubject(StringArgumentType.getString(c,"player"),c.getSource()))))
                 .then(ClientCommands.literal("addplayer").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.addHungerGamesPlayer(

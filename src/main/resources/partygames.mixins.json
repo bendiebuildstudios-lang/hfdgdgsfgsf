@@ -4,7 +4,9 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "MinecraftGlowMixin",
-    "PlayerOutlineMixin"
+    "PlayerOutlineMixin",
+    "PotatoDamageMixin",
+    "HungerHandMixin"
   ],
   "injectors": {
     "defaultRequire": 1

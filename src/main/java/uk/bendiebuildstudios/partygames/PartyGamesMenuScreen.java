@@ -1071,7 +1071,7 @@ public final class PartyGamesMenuScreen extends Screen {
         if(id.startsWith("bingold:"))item=net.minecraft.world.item.Items.GOLD_INGOT;
         else if(id.startsWith("crate:"))item=id.contains("mythic")?net.minecraft.world.item.Items.ENDER_CHEST:net.minecraft.world.item.Items.CHEST;
         else if(id.equals("crate_key"))item=net.minecraft.world.item.Items.TRIPWIRE_HOOK;
-        else if(id.startsWith("stamp_"))item=net.minecraft.world.item.Items.GREEN_DYE;
+        else if(id.startsWith("stamp_"))item=net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("minecraft","green_dye"));
         else if(id.startsWith("card_"))item=net.minecraft.world.item.Items.FILLED_MAP;
         else if(id.startsWith("particle_"))item=net.minecraft.world.item.Items.FIREWORK_STAR;
         else if(id.startsWith("sound_"))item=net.minecraft.world.item.Items.NOTE_BLOCK;

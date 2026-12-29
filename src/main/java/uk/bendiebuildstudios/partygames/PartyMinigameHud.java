@@ -74,7 +74,7 @@ public final class PartyMinigameHud implements HudElement {
         if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES){
             var me=PartyMinigameState.player(localMemberId);
             if(me!=null){
-                int x=12,y=graphics.guiHeight()-75,w=114;
+                int x=12,y=graphics.guiHeight()-111,w=Math.min(114,Math.max(50,graphics.guiWidth()/4));
                 graphics.fill(x-3,y-4,x+w+38,y+32,0xCC141721);
                 graphics.fill(x,y,x+w,y+10,0xFF26362B);
                 graphics.fill(x,y,x+(int)(w*Math.max(0,me.health)/20.0),y+10,0xFF52D66B);
@@ -82,6 +82,15 @@ public final class PartyMinigameHud implements HudElement {
                 graphics.fill(x,y+15,x+w,y+25,0xFF26304C);
                 graphics.fill(x,y+15,x+(int)(w*Math.max(0,me.shield)/20.0),y+25,0xFF51A9FE);
                 graphics.centeredText(client.font,Component.literal(""+me.shield),x+w+17,y+16,0xFFFFFFFF);
+                int cell=20, barX=graphics.guiWidth()/2-90,barY=graphics.guiHeight()-72;
+                for(int i=0;i<9;i++){
+                    int bx=barX+i*cell;graphics.fill(bx,barY,bx+19,barY+24,i==me.selectedSlot?0xFFFFD84D:0xFF39435A);
+                    graphics.fill(bx+1,barY+1,bx+18,barY+20,0xDE151923);
+                    var model=HungerArsenal.roundModel(me.hotbar[i]);if(model!=null)graphics.item(model.preview(),bx+1,barY+2);
+                    graphics.centeredText(client.font,Component.literal(""+(i+1)),bx+9,barY+17,0xFFFFFFFF);
+                }
+                var selected=HungerArsenal.roundModel(me.item);
+                if(selected!=null)graphics.centeredText(client.font,Component.literal(selected.name()+" • "+selected.rarity()),graphics.guiWidth()/2,barY-13,0xFFFFFFFF);
                 if(!me.alive)graphics.centeredText(client.font,Component.literal("SPECTATING"),graphics.guiWidth()/2,66,0xFFFFFFFF);
             }
         }

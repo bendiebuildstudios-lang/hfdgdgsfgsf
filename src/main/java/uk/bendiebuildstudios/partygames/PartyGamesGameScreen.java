@@ -678,6 +678,13 @@ public final class PartyGamesGameScreen extends Screen {
                 String initial = "P";
                 graphics.centeredText(Minecraft.getInstance().font, Component.literal(initial), x + headSize / 2, y + Math.max(0, headSize / 4), 0xFFFFFFFF);
             }
+            if(PartyMinigameState.active()){
+                var participant=PartyMinigameState.player(player.id());
+                if(participant!=null&&!participant.alive){
+                    graphics.fill(x,y,x+headSize,y+headSize,0x99000000);
+                    graphics.centeredText(Minecraft.getInstance().font,Component.literal("×"),x+headSize/2,y+Math.max(0,(headSize-8)/2),0xFFFF4B4B);
+                }
+            }
             x += headSize + gap;
         }
     }

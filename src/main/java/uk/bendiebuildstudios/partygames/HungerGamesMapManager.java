@@ -21,6 +21,7 @@ public final class HungerGamesMapManager {
     private static boolean guideActive;
     private static boolean loaded;
     private static boolean hgRoute;
+    private static Arena matchArena;
     private HungerGamesMapManager() {}
 
     public record Arena(String name, List<BlockPos> spawns, List<BlockPos> chests, List<BlockPos> rareChests,
@@ -126,6 +127,7 @@ public final class HungerGamesMapManager {
         String selected = name == null ? "" : name.toLowerCase(Locale.ROOT);
         if (!DATA.containsKey(selected)) return false;
         active = selected;
+        clearMatch();
         save();
         return true;
     }
@@ -259,14 +261,27 @@ public final class HungerGamesMapManager {
     }
     private static String fmt(BlockPos p){return p.getX()+", "+p.getY()+", "+p.getZ();}
     public static String activeName(){load();return active;}
-    public static Arena activeArena(){return current().freeze();}
-    public static int chestIndex(BlockPos pos){MutableArena a=current();for(int i=0;i<a.chests.size();i++)if(a.chests.get(i).equals(pos))return i;for(int i=0;i<a.rareChests.size();i++)if(a.rareChests.get(i).equals(pos))return a.chests.size()+i;return -1;}
+    public static Arena activeArena(){return matchArena==null?current().freeze():matchArena;}
+    public static void beginMatch(){matchArena=current().freeze();}
+    public static void clearMatch(){matchArena=null;}
+    public static void applyMatchArena(String name,String data){
+        try{
+            JsonObject j=JsonParser.parseString(data).getAsJsonObject();MutableArena a=new MutableArena(name);
+            readPositions(j.getAsJsonArray("spawns"),a.spawns);readPositions(j.getAsJsonArray("chests"),a.chests);readPositions(j.getAsJsonArray("rareChests"),a.rareChests);
+            a.podium=readPos(j.get("podium"));a.min=readPos(j.get("min"));a.max=readPos(j.get("max"));a.warpPoint=readPos(j.get("warpPoint"));a.startPoint=readPos(j.get("startPoint"));
+            a.warpCommand=j.has("warpCommand")?j.get("warpCommand").getAsString():"";
+            a.chestItemId=j.has("chestItemId")?j.get("chestItemId").getAsString():"minecraft:chest";a.rareChestItemId=j.has("rareChestItemId")?j.get("rareChestItemId").getAsString():"minecraft:ender_chest";
+            a.chestModel=j.has("chestModel")?j.get("chestModel").getAsString():"";a.rareChestModel=j.has("rareChestModel")?j.get("rareChestModel").getAsString():"";
+            a.rareChance=j.has("rareChance")?j.get("rareChance").getAsInt():20;matchArena=a.freeze();
+        }catch(RuntimeException ignored){}
+    }
+    public static int chestIndex(BlockPos pos){Arena a=activeArena();for(int i=0;i<a.chests().size();i++)if(a.chests().get(i).equals(pos))return i;for(int i=0;i<a.rareChests().size();i++)if(a.rareChests().get(i).equals(pos))return a.chests().size()+i;return -1;}
     public static int rareChestIndex(BlockPos pos){List<BlockPos> points=current().rareChests;for(int i=0;i<points.size();i++)if(points.get(i).equals(pos))return i;return -1;}
-    public static boolean isRareChest(int index){return index>=current().chests.size()||PartyMinigameState.randomRareChest(index);}
-    public static BlockPos chestAt(int index){MutableArena a=current();return index<a.chests.size()?a.chests.get(index):a.rareChests.get(index-a.chests.size());}
-    public static int totalChestCount(){MutableArena a=current();return a.chests.size()+a.rareChests.size();}
-    public static String warpCommand(){String c=current().warpCommand;return c.isBlank()?"warp "+active:c;}
+    public static boolean isRareChest(int index){return index>=activeArena().chests().size()||PartyMinigameState.randomRareChest(index);}
+    public static BlockPos chestAt(int index){Arena a=activeArena();return index<a.chests().size()?a.chests().get(index):a.rareChests().get(index-a.chests().size());}
+    public static int totalChestCount(){Arena a=activeArena();return a.chests().size()+a.rareChests().size();}
+    public static String warpCommand(){Arena a=activeArena();return a.warpCommand().isBlank()?"warp "+a.name():a.warpCommand();}
     public static boolean routeEnabled(){return hgRoute;}
-    public static boolean markersVisible(){return !current().chests.isEmpty()||!current().rareChests.isEmpty();}
+    public static boolean markersVisible(){return totalChestCount()>0;}
     public static boolean hasArenaSetup(){MutableArena a=current();return !a.spawns.isEmpty()&&(!a.chests.isEmpty()||!a.rareChests.isEmpty())&&a.min!=null&&a.max!=null;}
 }
