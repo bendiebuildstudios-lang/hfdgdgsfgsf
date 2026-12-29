@@ -59,7 +59,7 @@ public final class PartyGamesWorldRenderer {
         boolean characterGlow = PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area = playingMap
             ? PartyMinigameState.mapArea() : PartyMapEditor.activeArea();
-        if ((!playingMap && !PartyMapEditor.beacons() && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute && !hasFindPlayerTarget() && !characterGlow)
+        if ((!playingMap && !PartyMapEditor.beacons() && !PartyMapEditor.recording() && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute && !hasFindPlayerTarget() && !characterGlow)
             || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute && !hasFindPlayerTarget() && !characterGlow)) return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
@@ -68,7 +68,7 @@ public final class PartyGamesWorldRenderer {
         PoseStack poseStack = new PoseStack();
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
-        if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons()))
+        if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons() || PartyMapEditor.recording()))
             drawNearbyFloorHolograms(context, poseStack, client, area);
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
         if (PartyMapEditor.beacons()) drawAmongUsMapProps(context, poseStack);
