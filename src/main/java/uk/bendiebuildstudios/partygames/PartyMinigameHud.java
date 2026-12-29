@@ -94,6 +94,9 @@ public final class PartyMinigameHud implements HudElement {
                 if(!me.alive)graphics.centeredText(client.font,Component.literal("SPECTATING"),graphics.guiWidth()/2,66,0xFFFFFFFF);
             }
         }
+        if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&PartyMinigameState.status().startsWith("Waiting")){
+            graphics.centeredText(client.font,Component.literal("STAND ON YOUR STARTING PODIUM"),graphics.guiWidth()/2,38,0xFFFFD84D);
+        }
         if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
             && PartyMinigameState.hungerCountdownSeconds() > 0 && !PartyMinigameState.status().startsWith("Waiting")) {
             int centre = graphics.guiWidth() / 2;

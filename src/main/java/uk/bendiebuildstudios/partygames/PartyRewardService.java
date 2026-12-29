@@ -6,14 +6,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -95,18 +93,14 @@ public final class PartyRewardService {
         }));
     }
     private static String label(String reward){return reward.startsWith("bingold:")?"+"+reward.substring(8)+" Bingold":reward.replace("crate:","").replace('_',' ');}
-    private static String token(){
-        try{return Files.readString(FabricLoader.getInstance().getConfigDir().resolve("partygames-admin-token.txt")).trim();}catch(Exception e){return "";}
-    }
     private static boolean allowed(Consumer<Result> callback){
         if(!PartyGamesClient.authorizedDeveloper()){callback.accept(new Result(403,"Developer access required."));return false;}
         if(CosmeticProfile.anyPlunderActive()){callback.accept(new Result(403,"Wait until Plunder expires before creating codes or gifting."));return false;}
-        if(token().isBlank()){callback.accept(new Result(403,"Configure partygames-admin-token.txt and the relay ADMIN_TOKEN secret."));return false;}
         return true;
     }
     private static void adminRequest(String endpoint,JsonObject body,Consumer<Result> callback){
         if(!allowed(callback))return;
-        HTTP.sendAsync(post(BASE+endpoint,body,token()),HttpResponse.BodyHandlers.ofString()).whenComplete((response,error)->Minecraft.getInstance().execute(()->{
+        authorizedRequest(endpoint,body).whenComplete((response,error)->Minecraft.getInstance().execute(()->{
             if(error!=null||response==null){callback.accept(new Result(503,"Reward service unavailable."));return;}
             try{
                 var json=JsonParser.parseString(response.body()).getAsJsonObject();
@@ -125,7 +119,7 @@ public final class PartyRewardService {
         try{uuid=UUID.fromString(player);}catch(IllegalArgumentException ignored){}
         if(uuid==null&&connection!=null)uuid=connection.getOnlinePlayers().stream().map(info->info.getProfile()).filter(profile->profile.name().equalsIgnoreCase(player)).map(profile->profile.id()).findFirst().orElse(null);
         if(uuid==null){callback.accept(new Result(400,"Choose an online player name or their Minecraft UUID."));return;}
-        JsonObject body=new JsonObject();body.addProperty("reward",reward);body.addProperty("uuid",uuid.toString());
+        JsonObject body=new JsonObject();body.addProperty("reward",reward);body.addProperty("recipientUuid",uuid.toString());
         adminRequest("/api/admin/gift",body,callback);
     }
     public static void render(GuiGraphicsExtractor g){

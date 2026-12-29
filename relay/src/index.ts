@@ -70,7 +70,7 @@ type RewardReceipt = { receipt: string; reward: string; gift: boolean };
 const validUuid = (uuid: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(uuid);
 const validReward = (reward: string) => /^(?:bingold:[1-9][0-9]{0,5}|bingold:1000000|crate:crate_(?:companion|rare|mythic)|[a-z0-9_]{1,64})$/.test(reward);
 
-// Only the admin secret may create codes or send gifts. Player session
+// Only the verified developer account (or an optionally configured administrative secret) may create codes or send gifts. Player session
 // verification uses Mojang's session service, not an access token sent here.
 async function authenticatePlayer(payload: Record<string, unknown>): Promise<boolean> {
   const uuid = String(payload.uuid ?? "").toLowerCase();
@@ -80,8 +80,8 @@ async function authenticatePlayer(payload: Record<string, unknown>): Promise<boo
   try {
     const res = await fetch("https://sessionserver.mojang.com/session/minecraft/hasJoined?username=" + encodeURIComponent(username) + "&serverId=" + proof);
     if (!res.ok) return false;
-    const profile = await res.json() as { id?: string };
-    return profile.id?.toLowerCase() === uuid.replace(/-/g, "");
+    const profile = await res.json() as { id?: string; name?: string };
+    return profile.id?.toLowerCase() === uuid.replace(/-/g, "") && profile.name?.toLowerCase() === username.toLowerCase();
   } catch { return false; }
 }
 
@@ -101,11 +101,13 @@ export default {
       try { payload = await request.json() as Record<string, unknown>; } catch { return json({ error: "Invalid request" }, 400); }
       if (!payload || typeof payload !== "object") return json({ error: "Invalid request" }, 400);
       const admin = url.pathname.startsWith("/api/admin/");
-      if (admin && (!env.ADMIN_TOKEN || request.headers.get("Authorization") !== "Bearer " + env.ADMIN_TOKEN))
-        return json({ error: "Admin authorization required" }, 403);
+      const verified = await authenticatePlayer(payload);
+      const developerAccount = verified && String(payload.username).toLowerCase() === "codebendie";
+      const tokenFallback = !!env.ADMIN_TOKEN && request.headers.get("Authorization") === "Bearer " + env.ADMIN_TOKEN;
+      if (admin && !developerAccount && !tokenFallback)
+        return json({ error: "Verified CodeBendie account required" }, 403);
       // Keep legacy static codes usable from old clients, but never expose
       // dynamic rewards/gifts to an unverified player.
-      const verified = !admin && await authenticatePlayer(payload);
       if (!admin && !verified && (url.pathname !== "/api/redeem" || !REDEEM_REWARDS[String(payload.code)]))
         return json({ error: "Minecraft session verification required" }, 403);
       payload.verified = verified;
@@ -186,7 +188,7 @@ export class BingoLobby {
       let payload: Record<string, unknown>;
       try { payload = await request.json() as Record<string, unknown>; }
       catch { return json({ error: "Invalid request" }, 400); }
-      const uuid = String(payload.uuid ?? "").toLowerCase();
+      const uuid = String(url.pathname === "/admin/gift" ? (payload.recipientUuid ?? payload.uuid ?? "") : (payload.uuid ?? "")).toLowerCase();
       const reward = String(payload.reward ?? "").trim();
       const code = String(payload.code ?? "").trim();
       if (url.pathname === "/admin/code") {

@@ -37,5 +37,5 @@ jobs:
           if [[ -n "$REWARD_ADMIN_TOKEN" ]]; then
             printf '%s' "$REWARD_ADMIN_TOKEN" | npx wrangler secret put ADMIN_TOKEN
           else
-            echo "::warning::REWARD_ADMIN_TOKEN not supplied; keep existing Worker admin secret or configure it separately."
+            echo "Optional administrative integration token not supplied; verified CodeBendie account authorization is active."
           fi

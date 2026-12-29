@@ -20,9 +20,9 @@ Protocol messages are JSON. Clients send `hello`, `ping`, host-authored `state`,
 The repository workflow cannot create or authorise a Cloudflare account on your behalf. Do not put the API token in source code or commit it.
 
 ## Developer codes and gifts
-The updated relay supports generated or selected five-digit codes, once per Minecraft account, and a persistent gift inbox. Existing static codes and their redeemed-account history are retained. New rewards use verified Minecraft session proofs; the access token goes only to Mojang's session service. The mod never contains the admin secret.
+The updated relay supports generated or selected five-digit codes, once per Minecraft account, and a persistent gift inbox. Existing static codes and their redeemed-account history are retained. New rewards use verified Minecraft session proofs; the access token goes only to Mojang's session service. The mod never contains a shared administrative secret.
 
-Set a long random Worker secret using `npx wrangler secret put ADMIN_TOKEN` from this directory, or configure the repository Actions secret `REWARD_ADMIN_TOKEN` in addition to the two Cloudflare credentials. On the developer's own Minecraft install only, place the identical value in `config/partygames-admin-token.txt`. Never commit or share this file.
+The authenticated Minecraft username **CodeBendie** is authorized to create codes and send gifts. The relay verifies a fresh Mojang session proof for the developer, rather than trusting the username asserted by the client. No extra token needs to be set up. An optional Worker `ADMIN_TOKEN` is retained for external administrative integrations; never commit a secret.
 
 - `/bingocodecreate "bingold:500"` generates a code.
 - `/bingocodecreate "crate:crate_rare" 12345` selects a code, if unused.
