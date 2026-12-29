@@ -23,6 +23,9 @@ public final class CosmeticProfile {
         load();
         plunderExpiresAt = System.currentTimeMillis() + 120_000L;
         PLUNDER_OWNED.clear();
+        DATA.setProperty("plunderExpiresAt", Long.toString(plunderExpiresAt));
+        DATA.remove("plunderOwned");
+        save();
     }
 
     public static synchronized int plunderSecondsRemaining() {
@@ -42,8 +45,11 @@ public final class CosmeticProfile {
     }
 
     private static void grantOwnership(String id) {
-        if (plunderActive()) PLUNDER_OWNED.add(id);
-        else DATA.setProperty("owned." + id, "true");
+        if (plunderActive()) {
+            PLUNDER_OWNED.add(id);
+            DATA.setProperty("plunderOwned", String.join(",", PLUNDER_OWNED));
+            save();
+        } else DATA.setProperty("owned." + id, "true");
     }
 
     private static void expirePlunderTokenIfNeeded() {
@@ -62,6 +68,8 @@ public final class CosmeticProfile {
         if (PLUNDER_OWNED.contains(particles)) DATA.setProperty("particleEffect", "particle_hearts");
         PLUNDER_OWNED.clear();
         plunderExpiresAt = 0L;
+        DATA.remove("plunderOwned");
+        DATA.remove("plunderExpiresAt");
         save();
     }
 
@@ -71,6 +79,10 @@ public final class CosmeticProfile {
         try {
             if (Files.exists(FILE)) {
                 try (var input = Files.newInputStream(FILE)) { DATA.load(input); }
+                try { plunderExpiresAt = Long.parseLong(DATA.getProperty("plunderExpiresAt", "0")); }
+                catch (NumberFormatException ignored) { plunderExpiresAt = 0L; }
+                String temporary = DATA.getProperty("plunderOwned", "");
+                if (!temporary.isBlank()) PLUNDER_OWNED.addAll(java.util.Arrays.asList(temporary.split(",")));
             } else {
                 DATA.setProperty("bingold", "300");
                 save();
