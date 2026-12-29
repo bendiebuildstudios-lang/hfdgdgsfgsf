@@ -168,9 +168,9 @@ public final class PartyGamesMenuScreen extends Screen {
                 addSecondaryButton("← BACK TO GAME MENU", b -> show(Page.MODES), x + 12, 52, 164, 26);
                 int buttonGap = 14;
                 int buttonW = (w - 48 - buttonGap) / 2;
-                int buttonH = 42;
+                int buttonH = Math.max(18, Math.min(32, (this.height - 120) / 5 - 8));
                 int startX = x + 24;
-                int startY = Math.max(174, this.height / 2 - 92);
+                int startY = 90;
                 addPrimaryButton("OPEN CHECKERS", b -> PartyCheckersScreen.open(),
                     startX, startY, buttonW, buttonH);
                 addPrimaryButton("START HUNGER GAMES / BR",
@@ -178,13 +178,17 @@ public final class PartyGamesMenuScreen extends Screen {
                     startX + buttonW + buttonGap, startY, buttonW, buttonH);
                 addPrimaryButton("AMONG US • PLAY / CREATE MAP",
                     b -> PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.AMONG_US),
-                    startX, startY + buttonH + 14, buttonW, buttonH);
+                    startX, startY + buttonH + 8, buttonW, buttonH);
                 addPrimaryButton("HIDE AND SEEK • PLAY / CREATE MAP",
                     b -> PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HIDE_AND_SEEK),
                     startX + buttonW + buttonGap, startY + buttonH + 14, buttonW, buttonH);
                 addPrimaryButton("START HOT POTATO",
                     b -> startMinigame(PartyMinigameState.Game.HOT_POTATO),
-                    centre - buttonW / 2, startY + (buttonH + 14) * 2, buttonW, buttonH);
+                    startX, startY + (buttonH + 8) * 2, buttonW, buttonH);
+                addPrimaryButton("BRITISH BINGO", b -> start(PartyGamesGameState.Mode.BRITISH_90), startX + buttonW + buttonGap, startY + (buttonH + 8) * 2, buttonW, buttonH);
+                addSecondaryButton("AMERICAN BINGO", b -> start(PartyGamesGameState.Mode.AMERICAN_75), startX, startY + (buttonH + 8) * 3, buttonW, buttonH);
+                addSecondaryButton("ARCADE BINGO", b -> start(PartyGamesGameState.Mode.ARCADE_4X4), startX + buttonW + buttonGap, startY + (buttonH + 8) * 3, buttonW, buttonH);
+                addSecondaryButton("IMAGE BINGO • THEME VOTE", b -> PartyGamesImageVoteScreen.openHostVote(), startX, startY + (buttonH + 8) * 4, buttonW, buttonH);
             }
             case MODES -> {
                 int compactGap = 8;
