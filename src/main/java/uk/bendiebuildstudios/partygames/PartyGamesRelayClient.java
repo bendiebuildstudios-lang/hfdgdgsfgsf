@@ -57,7 +57,7 @@ public final class PartyGamesRelayClient {
                 socket = ws;
                 JsonObject hello = new JsonObject();
                 hello.addProperty("type", "hello");
-                hello.addProperty("name", name == null || name.isBlank() ? "Player" : name);
+                hello.addProperty("name", "Player");
                 hello.addProperty("uuid", Minecraft.getInstance().getUser().getProfileId().toString());
                 ws.sendText(hello.toString(), true);
                 status = "Connected";
@@ -207,7 +207,7 @@ public final class PartyGamesRelayClient {
             if (!element.isJsonObject()) return;
             JsonObject item = element.getAsJsonObject();
             parsed.add(new Player(item.has("id") ? item.get("id").getAsString() : "",
-                item.has("name") ? item.get("name").getAsString() : "Player",
+                "Player",
                 item.has("host") && item.get("host").getAsBoolean(),
                 item.has("uuid") ? item.get("uuid").getAsString() : ""));
         });
@@ -488,7 +488,7 @@ public final class PartyGamesRelayClient {
     public static boolean isHost() { return isConnected() && host; }
     public static String playerId() { return playerId; }
     public static String playerName(String id) {
-        return players.stream().filter(player -> player.id().equals(id)).map(Player::name).findFirst().orElse(id);
+        return players.stream().anyMatch(player -> player.id().equals(id)) ? "Player" : "Player";
     }
     public static String lobbyCode() { return lobbyCode; }
     public static String status() { return status; }
