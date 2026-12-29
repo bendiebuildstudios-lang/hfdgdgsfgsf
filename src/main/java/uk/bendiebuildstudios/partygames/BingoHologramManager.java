@@ -70,7 +70,8 @@ public final class BingoHologramManager {
             return 0;
         }
         load();
-        Position position = new Position(client.player.getX(), client.player.getY() + 2.0, client.player.getZ());
+        // Anchor the display to the floor block instead of floating above the player's head.
+        Position position = new Position(client.player.getX(), client.player.blockPosition().getY() + 0.08, client.player.getZ());
         if (currentDisplay) current = position;
         else history = position;
         try {
