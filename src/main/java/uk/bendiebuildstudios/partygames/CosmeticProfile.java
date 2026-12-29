@@ -377,8 +377,10 @@ public final class CosmeticProfile {
         }
         if (id.startsWith("particle_")) {
             if (!isOwned(id)) {
-                if (bingold() < price) return false;
-                DATA.setProperty("bingold", Integer.toString(bingold() - price));
+                if (!plunderActive()) {
+                    if (bingold() < price) return false;
+                    DATA.setProperty("bingold", Integer.toString(bingold() - price));
+                }
                 grantOwnership(id);
             }
             DATA.setProperty("particleEffect", id);
@@ -386,8 +388,12 @@ public final class CosmeticProfile {
             return true;
         }
         if (!isOwned(id)) {
-            if (bingold() < price) return false;
-            DATA.setProperty("bingold", Integer.toString(bingold() - price));
+            // Plunder makes ordinary shop cosmetics free for its two-minute window.
+            // grantOwnership records these as temporary and expiry removes them.
+            if (!plunderActive()) {
+                if (bingold() < price) return false;
+                DATA.setProperty("bingold", Integer.toString(bingold() - price));
+            }
             grantOwnership(id);
         }
         if (id.startsWith("stamp_")) DATA.setProperty("stampColour", id);

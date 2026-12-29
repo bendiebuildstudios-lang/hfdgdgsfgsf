@@ -152,10 +152,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 addPrimaryButton("✦  BATTLE PASS  ✦", button -> show(Page.BATTLE_PASS),
                     x + (w - passW) / 2, Math.min(this.height - 62, 390), passW, 34);
             }
-            case PROFILE -> {
-                addSecondaryButton("BACK HOME", b -> show(Page.HOME), x + 12, 52, 112, 24);
-                addPrimaryButton("OPEN INVENTORY", b -> show(Page.INVENTORY), x + 142, 52, 160, 24);
-            }
+            case PROFILE -> { }
             case BATTLE_PASS -> {
                 addSecondaryButton("BACK HOME", b -> show(Page.HOME), x + 12, 52, 112, 24);
                 Button previous = Button.builder(Component.literal("◀ PREVIOUS"), b -> {
@@ -562,6 +559,14 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
 
+    private void playRedeemSound(boolean success) {
+        String soundName = success ? "ui.toast.challenge_complete" : "block.note_block.bass";
+        var id = Identifier.fromNamespaceAndPath("minecraft", soundName);
+        var sound = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id);
+        Minecraft.getInstance().getSoundManager().play(
+            net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 1.0F, success ? 1.0F : 0.75F));
+    }
+
     private void appendRedeemDigit(int digit) {
         if (redeemPending || redeemCodeValue.length() >= 5) return;
         redeemCodeValue += digit;
@@ -573,6 +578,7 @@ public final class PartyGamesMenuScreen extends Screen {
         if (redeemPending) return;
         if (redeemCodeValue.length() != 5) {
             redeemStatus = "Please enter all five digits.";
+            playRedeemSound(false);
             show(Page.REDEEM);
             return;
         }
@@ -585,12 +591,16 @@ public final class PartyGamesMenuScreen extends Screen {
                 int balance = CosmeticProfile.addBingold(result);
                 redeemCodeValue = "";
                 redeemStatus = "Success! +" + result + " Bingold. Balance: " + balance + ".";
+                playRedeemSound(true);
             } else if (result == -2) {
                 redeemStatus = "You have already redeemed this code.";
+                playRedeemSound(false);
             } else if (result == -1) {
                 redeemStatus = "That code is invalid. Check the five digits.";
+                playRedeemSound(false);
             } else {
                 redeemStatus = "Could not reach the code service. Try again.";
+                playRedeemSound(false);
             }
             if (Minecraft.getInstance().gui.screen() == this && page == Page.REDEEM)
                 show(Page.REDEEM);
@@ -802,6 +812,10 @@ public final class PartyGamesMenuScreen extends Screen {
         // Keep the clickable profile head available on every menu, including the full-width shop.
         graphics.fill(8, 8, 42, 42, 0xFFFFD84D);
         drawPlayerHead(graphics,new PartyGamesRelayClient.Player("local",Minecraft.getInstance().getUser().getName(),true,Minecraft.getInstance().getUser().getProfileId().toString()),12,12);
+        if (page != Page.SHOP) {
+            graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
+                this.width - 125, 18, 0xFFFFE45C);
+        }
 
         if (page != Page.SHOP && page != Page.PROFILE) {
             int navY = Math.max(42, this.height / 2 - 158);
@@ -820,8 +834,6 @@ public final class PartyGamesMenuScreen extends Screen {
             String pageLabel = page == Page.COMING_SOON ? "COMING SOON"
                 : page == Page.MODES ? "BINGO MODES" : page == Page.MINIGAMES ? "PARTY MINIGAMES" : page.name().replace('_', ' ');
             label(graphics, "BINGO CLUB  /  " + pageLabel, x + 12, 18, 0xFFB8C8FF);
-            graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
-                this.width - 125, 18, 0xFFFFE45C);
         }
         if (page == Page.HOME) {
             // Home art and title are drawn after the common background/sidebar.
@@ -841,15 +853,13 @@ public final class PartyGamesMenuScreen extends Screen {
             case HOME -> { }
             case PROFILE -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF343B78);
-                centered(graphics, "PLAYER PROFILE", centre, 76, 0xFFFFE45C);
-                PartyGamesGameScreen.drawPetPreview(graphics, this.font, x + 24, 112, mouseX, mouseY);
-                label(graphics, Minecraft.getInstance().getUser().getName(), x + 154, 124, 0xFFFFFFFF);
-                label(graphics, "BINGOLD: " + CosmeticProfile.bingold(), x + 154, 150, 0xFFFFE45C);
-                label(graphics, "BINGO WINS: " + CosmeticProfile.wins(), x + 154, 176, 0xFFFFFFFF);
-                label(graphics, "PET: " + (CosmeticProfile.equipped().isBlank() ? "NONE" : CosmeticProfile.equipped().replace('_', ' ').toUpperCase(java.util.Locale.ROOT)), x + 154, 202, 0xFFFFFFFF);
-                label(graphics, "COSTUME: " + (CosmeticProfile.equippedAccessory().isBlank() ? "NONE" : CosmeticProfile.equippedAccessory().replace('_', ' ').toUpperCase(java.util.Locale.ROOT)), x + 154, 228, 0xFFFFFFFF);
-                wrappedLabel(graphics, "Your pet's costume is saved separately for each companion. Change pets in Inventory and equip a different costume for each one.",
-                    x + 154, 258, Math.max(120, w - 180), 14, 4, 0xFFE0E7FF);
+                centered(graphics, "PLAYER PROFILE", centre, 58, 0xFFFFE45C);
+                PartyGamesGameScreen.drawPetPreview(graphics, this.font, x + 24, 90, mouseX, mouseY);
+                label(graphics, Minecraft.getInstance().getUser().getName(), x + 154, 102, 0xFFFFFFFF);
+                label(graphics, "BINGOLD: " + CosmeticProfile.bingold(), x + 154, 128, 0xFFFFE45C);
+                label(graphics, "BINGO WINS: " + CosmeticProfile.wins(), x + 154, 154, 0xFFFFFFFF);
+                label(graphics, "PET: " + (CosmeticProfile.equipped().isBlank() ? "NONE" : CosmeticProfile.equipped().replace('_', ' ').toUpperCase(java.util.Locale.ROOT)), x + 154, 180, 0xFFFFFFFF);
+                label(graphics, "COSTUME: " + (CosmeticProfile.equippedAccessory().isBlank() ? "NONE" : CosmeticProfile.equippedAccessory().replace('_', ' ').toUpperCase(java.util.Locale.ROOT)), x + 154, 206, 0xFFFFFFFF);
             }
             case BATTLE_PASS -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF252D60);
