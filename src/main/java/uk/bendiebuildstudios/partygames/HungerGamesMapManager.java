@@ -94,6 +94,47 @@ public final class HungerGamesMapManager {
         return ok(s,"Deleted HG/BR arena '"+n+"'.");
     }
     public static List<String> mapNames(){load();return List.copyOf(DATA.keySet());}
+    public static boolean selectForMenu(String name) {
+        load();
+        String selected = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        if (!DATA.containsKey(selected)) return false;
+        active = selected;
+        save();
+        return true;
+    }
+    public static String exportArenaJson(String name) {
+        load();
+        String selected = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        MutableArena arena = DATA.get(selected);
+        if (arena == null) return "";
+        JsonObject json = new JsonObject();
+        json.add("spawns", positions(arena.spawns));
+        json.add("chests", positions(arena.chests));
+        if (arena.podium != null) json.add("podium", position(arena.podium));
+        if (arena.min != null) json.add("min", position(arena.min));
+        if (arena.max != null) json.add("max", position(arena.max));
+        return json.toString();
+    }
+    public static boolean importArenaJson(String name, String json) {
+        load();
+        String selected = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        if (!selected.matches("[a-z0-9_-]{1,32}") || json == null || json.isBlank()) return false;
+        try {
+            JsonObject source = JsonParser.parseString(json).getAsJsonObject();
+            MutableArena arena = new MutableArena(selected);
+            readPositions(source.getAsJsonArray("spawns"), arena.spawns);
+            readPositions(source.getAsJsonArray("chests"), arena.chests);
+            arena.podium = readPos(source.get("podium"));
+            arena.min = readPos(source.get("min"));
+            arena.max = readPos(source.get("max"));
+            DATA.put(selected, arena);
+            active = selected;
+            save();
+            return true;
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
     public static boolean contains(String name){load();return DATA.containsKey(name == null ? "" : name.toLowerCase(Locale.ROOT));}
     public static int spawn(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().spawns.add(p);save();return ok(s,"Added player spawn #"+current().spawns.size()+" at "+fmt(p));}
     public static int chest(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().chests.add(p);save();return ok(s,"Registered chest #"+current().chests.size()+" at "+fmt(p));}

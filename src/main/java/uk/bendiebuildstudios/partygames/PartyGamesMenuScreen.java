@@ -699,6 +699,16 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     public static void startMinigameWithMap(PartyMinigameState.Game game, String mapName) {
+        if (game == PartyMinigameState.Game.HUNGER_GAMES) {
+            if (!HungerGamesMapManager.selectForMenu(mapName)) {
+                Minecraft client = Minecraft.getInstance();
+                if (client.player != null) client.player.sendSystemMessage(
+                    Component.literal("§cCould not load Hunger Games / BR arena " + mapName + ". Create it with /amap create " + mapName + " hungergames."));
+                return;
+            }
+            startMinigameNow(game);
+            return;
+        }
         String mode = game == PartyMinigameState.Game.AMONG_US ? "amongus" : "hidenseek";
         if (!PartyMapEditor.selectForMenu(mapName, mode)) {
             Minecraft client = Minecraft.getInstance();

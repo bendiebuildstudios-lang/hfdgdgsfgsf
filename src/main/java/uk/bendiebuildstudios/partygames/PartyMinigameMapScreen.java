@@ -48,8 +48,13 @@ public final class PartyMinigameMapScreen extends Screen {
     public static void receiveResult(String gameName, String map, String mapJson) {
         try {
             PartyMinigameState.Game game = PartyMinigameState.Game.valueOf(gameName);
-            if (!mapJson.isBlank()) PartyMapEditor.importMapJson(map, mapJson);
-            PartyMapEditor.selectForMenu(map, mode(game));
+            if (game == PartyMinigameState.Game.HUNGER_GAMES) {
+                if (!mapJson.isBlank()) HungerGamesMapManager.importArenaJson(map, mapJson);
+                HungerGamesMapManager.selectForMenu(map);
+            } else {
+                if (!mapJson.isBlank()) PartyMapEditor.importMapJson(map, mapJson);
+                PartyMapEditor.selectForMenu(map, mode(game));
+            }
             if (current != null && current.view == View.VOTE) current = null;
             Minecraft.getInstance().gui.setScreen(null);
         } catch (RuntimeException ignored) { }

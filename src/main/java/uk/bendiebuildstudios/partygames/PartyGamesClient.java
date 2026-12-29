@@ -121,16 +121,8 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
 
     private static int startHungerGames(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        Minecraft client = Minecraft.getInstance();
-        client.execute(() -> {
-            if (PartyGamesRelayClient.isHost() && PartyGamesRelayClient.players().size() >= 2) {
-                PartyMinigameState.start(PartyMinigameState.Game.HUNGER_GAMES, PartyGamesRelayClient.players());
-            } else {
-                PartyMinigameState.startSolo(PartyMinigameState.Game.HUNGER_GAMES);
-            }
-            client.gui.setScreen(null);
-        });
-        source.sendFeedback(Component.literal("§aStarting Hunger Games / Battle Royale."));
+        Minecraft.getInstance().execute(HungerGamesMapScreen::open);
+        source.sendFeedback(Component.literal("§eChoose a saved Hunger Games / Battle Royale arena before starting."));
         return 1;
     }
 
