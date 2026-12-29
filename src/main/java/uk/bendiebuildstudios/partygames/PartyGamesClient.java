@@ -568,7 +568,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                                 ? "§a" + id + (crate.equals("none") ? " removed from crates." : " added to " + crate + ".")
                                 : "§cChoose none, crate_companion, crate_rare or crate_mythic."));
                             return ok ? 1 : 0;
-                        })))));
+                        }))));
             dispatcher.register(ClientCommands.literal("potato")
                 .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
