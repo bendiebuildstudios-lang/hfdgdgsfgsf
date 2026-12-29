@@ -6,6 +6,8 @@ import java.nio.file.Path;
 import java.util.Properties;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 import net.fabricmc.loader.api.FabricLoader;
 
 /** Local saved wallet and cosmetic ownership. Currency is called Bingold. */
@@ -16,14 +18,21 @@ public final class CosmeticProfile {
     private static boolean developerUnlocks;
     private static long plunderExpiresAt;
     private static final Set<String> PLUNDER_OWNED = new HashSet<>();
+    private static final Map<String, Integer> PLUNDER_CRATES = new HashMap<>();
+    private static int PLUNDER_KEYS;
     private static String lastCrateReward = "";
     private CosmeticProfile() {}
 
     /** Starts a two-minute shop token. Purchases made during it are temporary; crate rewards are not. */
     public static synchronized void activatePlunderToken() {
         load();
+        expirePlunderTokenIfNeeded();
+        if (plunderExpiresAt <= System.currentTimeMillis()) {
+            PLUNDER_OWNED.clear();
+            PLUNDER_CRATES.clear();
+            PLUNDER_KEYS = 0;
+        }
         plunderExpiresAt = System.currentTimeMillis() + 120_000L;
-        PLUNDER_OWNED.clear();
         DATA.setProperty("plunderExpiresAt", Long.toString(plunderExpiresAt));
         DATA.remove("plunderOwned");
         save();
@@ -61,16 +70,25 @@ public final class CosmeticProfile {
         String piece = DATA.getProperty("checkerPiece", "");
         String board = DATA.getProperty("checkerBoard", "");
         String particles = DATA.getProperty("particleEffect", "");
+        String stamp = DATA.getProperty("stampColour", "");
+        String card = DATA.getProperty("cardColour", "");
         if (PLUNDER_OWNED.contains(pet)) DATA.setProperty("equipped", "wolf");
         if (PLUNDER_OWNED.contains(accessory)) DATA.setProperty("equippedAccessory", "");
         if (PLUNDER_OWNED.contains(sound)) DATA.setProperty("equippedSoundPack", "sound_default");
         if (PLUNDER_OWNED.contains(piece)) DATA.setProperty("checkerPiece", "checker_piece_classic");
         if (PLUNDER_OWNED.contains(board)) DATA.setProperty("checkerBoard", "checker_board_classic");
         if (PLUNDER_OWNED.contains(particles)) DATA.setProperty("particleEffect", "particle_hearts");
+        if (PLUNDER_OWNED.contains(stamp)) DATA.setProperty("stampColour", "stamp_green");
+        if (PLUNDER_OWNED.contains(card)) DATA.setProperty("cardColour", "card_midnight");
         PLUNDER_OWNED.clear();
+        PLUNDER_CRATES.clear();
+        PLUNDER_KEYS = 0;
         plunderExpiresAt = 0L;
         DATA.remove("plunderOwned");
         DATA.remove("plunderExpiresAt");
+        DATA.remove("plunderKeys");
+        for (String key : new java.util.ArrayList<>(DATA.stringPropertyNames()))
+            if (key.startsWith("plunderCrateCount.")) DATA.remove(key);
         save();
     }
 
@@ -322,21 +340,29 @@ public final class CosmeticProfile {
 
     public static synchronized int crateCount(String crateId) {
         load();
-        try { return Math.max(0, Integer.parseInt(DATA.getProperty("crateCount." + crateId, "0"))); }
-        catch (NumberFormatException ignored) { return 0; }
+        int permanent;
+        try { permanent = Math.max(0, Integer.parseInt(DATA.getProperty("crateCount." + crateId, "0"))); }
+        catch (NumberFormatException ignored) { permanent = 0; }
+        return permanent + Math.max(0, PLUNDER_CRATES.getOrDefault(crateId, 0));
     }
 
     public static synchronized int crateKeyCount() {
         load();
-        try { return Math.max(0, Integer.parseInt(DATA.getProperty("crateKeys", "0"))); }
-        catch (NumberFormatException ignored) { return 0; }
+        int permanent;
+        try { permanent = Math.max(0, Integer.parseInt(DATA.getProperty("crateKeys", "0"))); }
+        catch (NumberFormatException ignored) { permanent = 0; }
+        return permanent + Math.max(0, PLUNDER_KEYS);
     }
 
     public static synchronized boolean buyCrate(String crateId, int price) {
         load();
         if (crateId == null || !crateId.startsWith("crate_") || price < 0 || bingold() < price) return false;
         DATA.setProperty("bingold", Integer.toString(bingold() - price));
-        DATA.setProperty("crateCount." + crateId, Integer.toString(crateCount(crateId) + 1));
+        if (plunderActive()) {
+            int count = PLUNDER_CRATES.getOrDefault(crateId, 0) + 1;
+            PLUNDER_CRATES.put(crateId, count);
+            DATA.setProperty("plunderCrateCount." + crateId, Integer.toString(count));
+        } else DATA.setProperty("crateCount." + crateId, Integer.toString(crateCount(crateId) + 1));
         save();
         return true;
     }
@@ -345,7 +371,10 @@ public final class CosmeticProfile {
         load();
         if (price < 0 || bingold() < price) return false;
         DATA.setProperty("bingold", Integer.toString(bingold() - price));
-        DATA.setProperty("crateKeys", Integer.toString(crateKeyCount() + 1));
+        if (plunderActive()) {
+            PLUNDER_KEYS++;
+            DATA.setProperty("plunderKeys", Integer.toString(PLUNDER_KEYS));
+        } else DATA.setProperty("crateKeys", Integer.toString(crateKeyCount() + 1));
         save();
         return true;
     }
@@ -374,8 +403,19 @@ public final class CosmeticProfile {
             roll -= Integer.parseInt(reward[1]);
             if (roll < 0) { rewardId = reward[0]; break; }
         }
-        DATA.setProperty("crateCount." + crateId, Integer.toString(crateCount(crateId) - 1));
-        DATA.setProperty("crateKeys", Integer.toString(crateKeyCount() - 1));
+        int temporaryCrates = PLUNDER_CRATES.getOrDefault(crateId, 0);
+        if (temporaryCrates > 0) {
+            temporaryCrates--;
+            if (temporaryCrates == 0) PLUNDER_CRATES.remove(crateId);
+            else PLUNDER_CRATES.put(crateId, temporaryCrates);
+            DATA.setProperty("plunderCrateCount." + crateId, Integer.toString(temporaryCrates));
+            if (temporaryCrates == 0) DATA.remove("plunderCrateCount." + crateId);
+        } else DATA.setProperty("crateCount." + crateId, Integer.toString(crateCount(crateId) - 1));
+        if (PLUNDER_KEYS > 0) {
+            PLUNDER_KEYS--;
+            DATA.setProperty("plunderKeys", Integer.toString(PLUNDER_KEYS));
+            if (PLUNDER_KEYS == 0) DATA.remove("plunderKeys");
+        } else DATA.setProperty("crateKeys", Integer.toString(crateKeyCount() - 1));
         DATA.setProperty("owned." + rewardId, "true");
         lastCrateReward = rewardId;
         save();
