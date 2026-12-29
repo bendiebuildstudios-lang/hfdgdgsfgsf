@@ -322,6 +322,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.create(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("edit").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(), builder))
                     .executes(context -> PartyMapEditor.edit(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("use").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.use(StringArgumentType.getString(context, "name"), context.getSource()))))
