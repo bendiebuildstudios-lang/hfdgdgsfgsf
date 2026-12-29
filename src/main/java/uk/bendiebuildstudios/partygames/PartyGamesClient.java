@@ -348,12 +348,10 @@ public final class PartyGamesClient implements ClientModInitializer {
                         .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato"),builder))
                         .executes(context->PartyMapEditor.convert(StringArgumentType.getString(context,"name"),StringArgumentType.getString(context,"gamemode"),context.getSource())))))
                 .then(ClientCommands.literal("delete").then(ClientCommands.argument("name",StringArgumentType.word())
-                    .suggests((context,builder)->{
-                        String mode=context.getArgument("gamemode",String.class);
-                        return SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(mode),builder);
-                    })
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                     .then(ClientCommands.argument("gamemode",StringArgumentType.word())
-                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato"),builder))
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(
+                            PartyMapEditor.availableGameModes(StringArgumentType.getString(context,"name")),builder))
                         .executes(context->PartyMapEditor.deleteMode(StringArgumentType.getString(context,"name"),StringArgumentType.getString(context,"gamemode"),context.getSource())))))
                 .then(ClientCommands.literal("gamemode").then(ClientCommands.argument("mode",StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato"),builder))
