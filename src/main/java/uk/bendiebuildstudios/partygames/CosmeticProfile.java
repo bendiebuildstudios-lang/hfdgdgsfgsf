@@ -342,6 +342,20 @@ public final class CosmeticProfile {
         return hatProperty("petHatItem", "");
     }
 
+    public static synchronized boolean setCrateModel(String type, String model){
+        load();readCatalog();
+        if(!List.of("all","companion","rare","mythic").contains(type)||model.isBlank())return false;
+        if(type.equals("all"))for(String id:List.of("companion","rare","mythic"))CATALOG.setProperty("crateModel."+id,model);
+        else CATALOG.setProperty("crateModel."+type,model);
+        saveCatalog();return true;
+    }
+    public static synchronized void resetCrateModels(){
+        load();readCatalog();for(String id:List.of("companion","rare","mythic"))CATALOG.remove("crateModel."+id);saveCatalog();
+    }
+    public static synchronized net.minecraft.world.item.ItemStack crateModel(String id){
+        load();readCatalog();String type=id.replace("crate_","");
+        return HeldModel.decode(CATALOG.getProperty("crateModel."+type,""),"minecraft:air");
+    }
     public static synchronized void setPetHatModel(String model){load();readCatalog();CATALOG.setProperty("petHatModel",model);saveCatalog();}
     public static synchronized net.minecraft.world.item.ItemStack petHatStack(){load();return HeldModel.decode(hatProperty("petHatModel",""),petHatItem());}
     public static synchronized String petHatName() {
@@ -564,7 +578,7 @@ public final class CosmeticProfile {
                 || crateCount(crateId) <= 0 || crateKeyCount() <= 0) return false;
         var eligible=cratePool(crateId);
         int total=eligible.stream().mapToInt(reward->Integer.parseInt(reward[1])).sum();
-        if (eligible.isEmpty()) return false;
+        if (eligible.isEmpty() || total <= 0) return false;
         int roll = java.util.concurrent.ThreadLocalRandom.current().nextInt(total);
         String rewardId = eligible.get(eligible.size() - 1)[0];
         for (String[] reward : eligible) {
