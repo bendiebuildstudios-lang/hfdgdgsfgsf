@@ -726,7 +726,7 @@ public final class CosmeticProfile {
     }
     public static synchronized void addBattlePassXP(int xp){
         load();if(xp<=0)return;
-        DATA.setProperty("battlePassXP",Integer.toString(Math.min(60000,(long)legitimateBattlePassXP()+xp)));save();
+        DATA.setProperty("battlePassXP",Integer.toString((int)Math.min(60000L,(long)legitimateBattlePassXP()+xp)));save();
     }
     public static synchronized void awardWinBingold() {
         load();int xp=legitimateBattlePassXP();
