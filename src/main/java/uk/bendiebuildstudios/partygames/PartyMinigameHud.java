@@ -92,19 +92,36 @@ public final class PartyMinigameHud implements HudElement {
                 graphics.fill(x-3,y-4,x+w+38,y+32,0xCC141721);
                 graphics.fill(x,y,x+w,y+10,0xFF26362B);
                 graphics.fill(x,y,x+(int)(w*Math.max(0,me.health)/20.0),y+10,0xFF52D66B);
-                graphics.centeredText(client.font,Component.literal(""+me.health),x+w+17,y+1,0xFFFFFFFF);
+                graphics.centeredText(client.font,Component.literal(me.health+"/20"),x+w+17,y+1,0xFFFFFFFF);
                 graphics.fill(x,y+15,x+w,y+25,0xFF26304C);
                 graphics.fill(x,y+15,x+(int)(w*Math.max(0,me.shield)/20.0),y+25,0xFF51A9FE);
-                graphics.centeredText(client.font,Component.literal(""+me.shield),x+w+17,y+16,0xFFFFFFFF);
+                graphics.centeredText(client.font,Component.literal(me.shield+"/20"),x+w+17,y+16,0xFFFFFFFF);
                 int cell=20, barX=graphics.guiWidth()/2-90,barY=graphics.guiHeight()-72;
                 for(int i=0;i<9;i++){
-                    int bx=barX+i*cell;graphics.fill(bx,barY,bx+19,barY+24,i==me.selectedSlot?0xFFFFD84D:0xFF39435A);
+                    int bx=barX+i*cell;graphics.fill(bx,barY,bx+19,barY+27,i==me.selectedSlot?0xFFFFD84D:0xFF39435A);
                     graphics.fill(bx+1,barY+1,bx+18,barY+20,0xDE151923);
                     var model=HungerArsenal.roundModel(me.hotbar[i]);if(model!=null)graphics.item(model.preview(),bx+1,barY+2);
-                    graphics.centeredText(client.font,Component.literal(""+(i+1)),bx+9,barY+17,0xFFFFFFFF);
+                    if(me.hotbarCounts[i]>1){
+                        String count=""+me.hotbarCounts[i];int cw=client.font.width(count);
+                        graphics.fill(bx+18-cw-1,barY+10,bx+18,barY+20,0xDA10141F);
+                        graphics.centeredText(client.font,Component.literal(count),bx+17-cw/2,barY+11,0xFFFFFFFF);
+                    }
+                    graphics.centeredText(client.font,Component.literal(""+(i+1)),bx+9,barY+20,0xFFB8C1D4);
                 }
                 var selected=HungerArsenal.roundModel(me.item);
                 if(selected!=null)graphics.centeredText(client.font,Component.literal(selected.name()+" • "+selected.rarity()),graphics.guiWidth()/2,barY-13,0xFFFFFFFF);
+                if(me.consumeRemaining>0&&me.consumeTotal>0){
+                    int centre=graphics.guiWidth()/2,cy=barY-30;
+                    graphics.fill(centre-65,cy,centre+65,cy+7,0xDD222A3A);
+                    int progress=(int)(130*(1-me.consumeRemaining/(double)me.consumeTotal));
+                    if(progress>0)graphics.fill(centre-65,cy,centre-65+progress,cy+7,0xFF64EAA5);
+                    graphics.centeredText(client.font,Component.literal("Using item • "+String.format(java.util.Locale.ROOT,"%.1fs",me.consumeRemaining/20.0)),centre,cy-12,0xFFFFFFFF);
+                }else if(me.weaponCooldown>0&&me.weaponCooldownTotal>0){
+                    int centre=graphics.guiWidth()/2,cy=barY-23;
+                    graphics.fill(centre-40,cy,centre+40,cy+4,0xDD222A3A);
+                    int progress=(int)(80*(1-me.weaponCooldown/(double)me.weaponCooldownTotal));
+                    if(progress>0)graphics.fill(centre-40,cy,centre-40+progress,cy+4,0xFFFFD84D);
+                }
                 if(!me.alive)graphics.centeredText(client.font,Component.literal("SPECTATING"),graphics.guiWidth()/2,66,0xFFFFFFFF);
             }
         }
@@ -112,7 +129,7 @@ public final class PartyMinigameHud implements HudElement {
             graphics.centeredText(client.font,Component.literal("TRAINING MANNEQUIN"),graphics.guiWidth()/2,12,0xFFFFD84D);
             graphics.centeredText(client.font,Component.literal("/hgmap mannequin remove to exit"),graphics.guiWidth()/2,25,0xFFFFFFFF);
             var dummy=PartyMinigameState.players().stream().filter(p->p.botPositionSet).findFirst().orElse(null);
-            if(dummy!=null&&dummy.damageFlashTicks>0)graphics.centeredText(client.font,Component.literal("Hit: "+dummy.lastDamage),graphics.guiWidth()/2,38,0xFFFF7777);
+            if(dummy!=null)graphics.centeredText(client.font,Component.literal("Health "+dummy.health+"/20  •  Shield "+dummy.shield+"/20"),graphics.guiWidth()/2,38,0xFFFFFFFF);
         }
         if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&PartyMinigameState.status().startsWith("Waiting")){
             graphics.centeredText(client.font,Component.literal("STAND ON YOUR STARTING PODIUM"),graphics.guiWidth()/2,38,0xFFFFD84D);

@@ -40,9 +40,19 @@ public final class PartyMinigameState {
         public int tasksDone, health = 20, shield, eliminations;
         public String item = "NONE";
         public final String[] hotbar=new String[]{"EMPTY","EMPTY","EMPTY","EMPTY","EMPTY","EMPTY","EMPTY","EMPTY","EMPTY"};
-        public int selectedSlot,damageFlashTicks,lastDamage;
-        public void select(int slot){selectedSlot=Math.max(0,Math.min(8,slot));item=hotbar[selectedSlot];}
-        public void consume(){hotbar[selectedSlot]="EMPTY";select(selectedSlot);}
+        public final int[] hotbarCounts=new int[9];
+        public int selectedSlot,damageFlashTicks,lastDamage,lastHealthDamage,lastShieldDamage,hitSerial;
+        public int weaponCooldown,weaponCooldownTotal,consumeRemaining,consumeTotal,consumeSlot=-1,trainingResetTicks;
+        public String consumingModel="";
+        public double hitX,hitY,hitZ,knockbackX,knockbackZ;
+        public void select(int slot){
+            int next=Math.max(0,Math.min(8,slot));if(next!=selectedSlot)cancelConsumption();
+            selectedSlot=next;item=hotbar[selectedSlot];
+        }
+        public void put(int slot,String id,int amount){hotbar[slot]=id;hotbarCounts[slot]=amount;if(slot==selectedSlot){cancelConsumption();select(slot);}}
+        public void consume(){if(hotbarCounts[selectedSlot]>1)hotbarCounts[selectedSlot]--;else{hotbarCounts[selectedSlot]=0;hotbar[selectedSlot]="EMPTY";}select(selectedSlot);}
+        public void cancelConsumption(){consumeRemaining=0;consumeTotal=0;consumeSlot=-1;consumingModel="";}
+        public void cooldown(int ticks){weaponCooldown=Math.max(1,ticks);weaponCooldownTotal=weaponCooldown;}
         public String choice = "";
         public int score;
         public int woolColour;
@@ -100,8 +110,9 @@ public final class PartyMinigameState {
     private static int taskTrailCooldown;
     private static boolean pendingHungerWarp;
     private static int winnerCelebrationTicks, localSelectedSlot=-1;
+    private static int hungerInputCooldown;
     private static String hungerArenaSnapshot="";
-    public record Projectile(String owner,String model,net.minecraft.world.phys.Vec3 pos,net.minecraft.world.phys.Vec3 velocity,int age) {}
+    public record Projectile(String owner,String model,net.minecraft.world.phys.Vec3 pos,net.minecraft.world.phys.Vec3 velocity,int age,double traveled) {}
     private static final List<Projectile> projectiles=new ArrayList<>();
     public static synchronized List<Projectile> hungerProjectiles(){return List.copyOf(projectiles);}
     private static final List<double[]> explosions=new ArrayList<>();
@@ -284,7 +295,7 @@ public final class PartyMinigameState {
         return lower.contains("teleport")&&(lower.contains("request")||lower.contains("wants")||lower.contains("asked"));
     }
     public static synchronized void requestAction(String action,String target) {
-        if(soloTest){JsonObject data=new JsonObject();data.addProperty("action",action);if(target!=null)data.addProperty("target",target);receiveAction(localPlayerId(),data);}
+        if(soloTest||(game==Game.HUNGER_GAMES&&PartyGamesRelayClient.isHost())){JsonObject data=new JsonObject();data.addProperty("action",action);if(target!=null)data.addProperty("target",target);receiveAction(localPlayerId(),data);}
         else PartyGamesRelayClient.sendMinigameAction(action,target);
     }
     public static synchronized void requestChoice(String choice) {
@@ -339,7 +350,7 @@ public final class PartyMinigameState {
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
         log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear();mapTaskModels.clear(); mapArea.clear(); mapLightsSwitch=null; lootedHungerChests.clear();randomRareChests.clear();
-        HungerGamesMapManager.clearMatch();projectiles.clear();explosions.clear();localSelectedSlot=-1;winnerCelebrationTicks=0;
+        HungerGamesMapManager.clearMatch();projectiles.clear();explosions.clear();localSelectedSlot=-1;hungerInputCooldown=0;winnerCelebrationTicks=0;
         if(selected==Game.HUNGER_GAMES){HungerGamesMapManager.beginMatch();HungerArsenal.startRound();hungerArenaSnapshot=HungerGamesMapManager.exportArenaJson(HungerGamesMapManager.activeName());}
         activeMapName=selected==Game.HUNGER_GAMES?HungerGamesMapManager.activeName():PartyMapEditor.activeMapName();mapMeetingButton=PartyMapEditor.activeMeetingButton();
         if ((PartyGamesRelayClient.isHost()||soloTest) && (selected == Game.AMONG_US || selected == Game.HIDE_AND_SEEK)) {
@@ -521,7 +532,13 @@ public final class PartyMinigameState {
         applyPotatoGlow();
         if(amongUsGoTicks>0)amongUsGoTicks--;
         if(game==Game.HUNGER_GAMES){
-            for(PlayerState p:PLAYERS.values())if(p.damageFlashTicks>0)p.damageFlashTicks--;
+            if(hungerInputCooldown>0)hungerInputCooldown--;
+            for(PlayerState p:PLAYERS.values()){
+                if(p.damageFlashTicks>0)p.damageFlashTicks--;
+                if(p.weaponCooldown>0)p.weaponCooldown--;
+                if(p.trainingResetTicks>0&&--p.trainingResetTicks==0&&hungerTraining){p.health=20;p.shield=0;}
+                if(!soloTest&&!PartyGamesRelayClient.isHost()&&p.consumeRemaining>1)p.consumeRemaining--;
+            }
             if(winnerCelebrationTicks>0){winnerCelebrationTicks--;celebrateHungerWinner();}
         }
         if(pendingHungerWarp){pendingHungerWarp=false;String warp=HungerGamesMapManager.warpCommand();if(!warp.isBlank())sendServerCommand(warp);}
@@ -576,8 +593,7 @@ public final class PartyMinigameState {
         if(game==Game.HUNGER_GAMES){
             var client=Minecraft.getInstance();
             if(client.player!=null){
-                int slot=client.player.getInventory().getSelectedSlot();
-                if(slot!=localSelectedSlot){localSelectedSlot=slot;requestAction("select",Integer.toString(slot));}
+                syncHungerSelection(client);
             }
         }
         if (game == Game.AMONG_US && Minecraft.getInstance().level != null) {
@@ -598,7 +614,7 @@ public final class PartyMinigameState {
         }
         if(game==Game.AMONG_US)drawTaskTrail();
         if (!PartyGamesRelayClient.isHost()&&!soloTest) return;
-        if(game==Game.HUNGER_GAMES)tickHungerProjectiles();
+        if(game==Game.HUNGER_GAMES){tickHungerConsumptions();tickHungerProjectiles();}
         if(hungerTraining)return;
         enforceMapBoundary();
         removeDisconnectedPlayers();
@@ -622,7 +638,7 @@ public final class PartyMinigameState {
         if (!active || (!PartyGamesRelayClient.isHost()&&!soloTest) || data == null || (hungerTraining&&!from.equals(soloPlayerId))) return;
         if((game==Game.HUNGER_GAMES&&hungerCountdownTicks>0)||(game==Game.AMONG_US&&amongUsCountdownTicks>0))return;
         PlayerState actor = PLAYERS.get(from);
-        if (actor == null || !actor.alive) return;
+        if (actor == null || !actor.alive || (game==Game.HUNGER_GAMES&&actor.health<=0)) return;
         String action = data.has("action") ? data.get("action").getAsString() : "";
         switch (game) {
             case AMONG_US -> amongUsAction(actor, action, data);
@@ -829,28 +845,33 @@ public final class PartyMinigameState {
             if(index<0||index>=HungerGamesMapManager.totalChestCount()||lootedHungerChests.contains(index))return;
             BlockPos chest=HungerGamesMapManager.chestAt(index);
             var pos=hungerPosition(p);if(pos==null||pos.distanceToSqr(new net.minecraft.world.phys.Vec3(chest.getX()+.5,chest.getY()+.5,chest.getZ()+.5))>36)return;
-            int free=-1;for(int i=0;i<9;i++)if("EMPTY".equals(p.hotbar[i])){free=i;break;}
-            if(free<0)return;
             boolean rare=HungerGamesMapManager.isRareChest(index);
             var loot=HungerArsenal.loot(rare,RANDOM);if(loot==null)return;
-            lootedHungerChests.add(index);p.hotbar[free]=loot.id();p.select(p.selectedSlot);
+            int free=HungerRules.stackSlot(p.hotbar,p.hotbarCounts,loot.id(),loot.maxStack());if(free<0)return;
+            int count=loot.id().equals(p.hotbar[free])?p.hotbarCounts[free]+1:1;
+            lootedHungerChests.add(index);
+            // Merging into the selected stack must not reset an active consumption timer.
+            if(loot.id().equals(p.hotbar[free]))p.hotbarCounts[free]=count;else p.put(free,loot.id(),count);
+            p.select(p.selectedSlot);
             note(p.name+" found "+loot.name()+" in a "+(rare?"rare":"regular")+" chest.");return;
         }
         var model=HungerArsenal.roundModel(p.item);
+        if(p.weaponCooldown>0||p.consumeRemaining>0)return;
         if("attack".equals(action)&&data.has("target")){
             var target=PLAYERS.get(data.get("target").getAsString());if(target==null||!target.alive||target==p)return;
-            var from=hungerPosition(p);var to=hungerPosition(target);
-            if(from==null||to==null||from.distanceToSqr(to)>36)return;
-            if(model!=null&&model.type()!=HungerArsenal.Type.SWING&&model.type()!=HungerArsenal.Type.GUN)return;
-            hungerDamage(p,target,model==null?2:model.damage());return;
+            if(model!=null&&model.type()!=HungerArsenal.Type.SWING)return;
+            var from=hungerPosition(p);var to=hungerPosition(target);double range=model==null?6:model.range();
+            if(from==null||to==null||from.distanceToSqr(to)>range*range||blockedHungerRay(from,to))return;
+            p.cooldown(model==null?10:model.cooldownTicks());
+            hungerDamage(p,target,model==null?2:model.damage(),model==null?0:model.knockback(),from);return;
         }
         if("heal".equals(action)||"use".equals(action)){
-            if(model==null)return;
+            if(model==null||p.hotbarCounts[p.selectedSlot]<=0)return;
             switch(model.type()){
                 case FOOD,SHIELD -> {
                     if((model.health()>0&&p.health<20)||(model.shield()>0&&p.shield<20)){
-                        var vitals=HungerRules.heal(p.health,p.shield,model.health(),model.shield());p.health=vitals.health();p.shield=vitals.shield();p.consume();
-                        note(p.name+" used "+model.name()+".");
+                        p.consumeSlot=p.selectedSlot;p.consumingModel=model.id();p.consumeTotal=model.consumeTicks();p.consumeRemaining=p.consumeTotal;
+                        if(p.consumeRemaining==0)finishHungerConsumption(p);
                     }
                 }
                 case THROW,GRENADE,GUN,THROWABLE_SHIELD -> {
@@ -859,19 +880,70 @@ public final class PartyMinigameState {
                     if(entity==null||projectiles.size()>=40)return;
                     var origin=entity.getEyePosition(1f);
                     var velocity=entity.getLookAngle().scale(model.type()==HungerArsenal.Type.GUN?1.6:.72);
-                    projectiles.add(new Projectile(p.id,model.id(),origin,velocity,0));
-                    if(model.type()!=HungerArsenal.Type.GUN&&!hungerTraining)p.consume();
+                    p.cooldown(model.cooldownTicks());
+                    projectiles.add(new Projectile(p.id,model.id(),origin,velocity,0,0));
+                    if(model.type()!=HungerArsenal.Type.GUN)p.consume();
                 }
                 default -> {}
             }
         }
     }
+    private static boolean blockedHungerRay(net.minecraft.world.phys.Vec3 from,net.minecraft.world.phys.Vec3 to){
+        var c=Minecraft.getInstance();if(c.level==null||c.player==null)return true;
+        return c.level.clip(new net.minecraft.world.level.ClipContext(from,to,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,c.player)).getType()!=net.minecraft.world.phys.HitResult.Type.MISS;
+    }
+    private static void finishHungerConsumption(PlayerState p){
+        var model=HungerArsenal.roundModel(p.consumingModel);
+        if(p.alive&&model!=null&&model.consumable()&&p.consumeSlot==p.selectedSlot&&model.id().equals(p.item)&&p.hotbarCounts[p.selectedSlot]>0){
+            var vitals=HungerRules.heal(p.health,p.shield,model.health(),model.shield());
+            if(vitals.health()!=p.health||vitals.shield()!=p.shield){
+                p.health=vitals.health();p.shield=vitals.shield();p.consume();
+                note(p.name+" used "+model.name()+".");
+                if(p.id.equals(localPlayerId())&&Minecraft.getInstance().player!=null)
+                    Minecraft.getInstance().player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(),.65f,1.3f);
+            }
+        }
+        p.cancelConsumption();
+    }
+    private static void tickHungerConsumptions(){
+        boolean changed=false;
+        for(PlayerState p:PLAYERS.values())if(p.consumeRemaining>0){
+            if(!p.alive||p.selectedSlot!=p.consumeSlot||!p.item.equals(p.consumingModel)){p.cancelConsumption();changed=true;}
+            else if(--p.consumeRemaining==0){finishHungerConsumption(p);changed=true;}
+        }
+        if(changed&&!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+    }
+    private static void applyLocalKnockback(PlayerState target){
+        var c=Minecraft.getInstance();if(c.player==null||!target.id.equals(localPlayerId())||!target.alive)return;
+        if(Math.abs(target.knockbackX)+Math.abs(target.knockbackZ)<.0001)return;
+        c.player.setDeltaMovement(c.player.getDeltaMovement().add(target.knockbackX,.10,target.knockbackZ));
+    }
     private static void hungerDamage(PlayerState attacker,PlayerState target,int amount){
-        if(!target.alive||amount<=0)return;
-        var vitals=HungerRules.damage(target.health,target.shield,amount);target.health=vitals.health();target.shield=vitals.shield();target.lastDamage=amount;target.damageFlashTicks=24;
-        note(attacker.name+" hit "+target.name+" for "+amount+".");
+        hungerDamage(attacker,target,amount,0,hungerPosition(attacker));
+    }
+    private static void hungerDamage(PlayerState attacker,PlayerState target,int amount,double knockback,net.minecraft.world.phys.Vec3 source){
+        if(!target.alive||target.health<=0||amount<=0)return;
+        int oldHealth=target.health,oldShield=target.shield;
+        var vitals=HungerRules.damage(oldHealth,oldShield,amount);target.health=vitals.health();target.shield=vitals.shield();
+        target.lastHealthDamage=oldHealth-target.health;target.lastShieldDamage=oldShield-target.shield;
+        target.lastDamage=target.lastHealthDamage+target.lastShieldDamage;target.damageFlashTicks=24;target.hitSerial++;
+        var pos=hungerPosition(target);if(pos!=null){target.hitX=pos.x;target.hitY=pos.y;target.hitZ=pos.z;}
+        target.knockbackX=0;target.knockbackZ=0;
+        if(source!=null&&pos!=null&&knockback>0){
+            double dx=pos.x-source.x,dz=pos.z-source.z,length=Math.hypot(dx,dz);
+            if(length>.001){
+                target.knockbackX=dx/length*knockback;target.knockbackZ=dz/length*knockback;
+                if(target.botPositionSet){
+                    // Training targets and bots use local visual displacement only.
+                    var dest=pos.add(target.knockbackX,0,target.knockbackZ);
+                    if(!blockedHungerRay(pos,dest)){target.botX+=target.knockbackX;target.botZ+=target.knockbackZ;}
+                }else if(target.health>0)applyLocalKnockback(target);
+            }
+        }
+        note(attacker.name+" hit "+target.name+" for "+target.lastDamage+".");
         if(target.health==0){
-            if(hungerTraining){target.health=20;target.shield=0;return;}
+            target.cancelConsumption();
+            if(hungerTraining){target.trainingResetTicks=24;return;}
             target.alive=false;if(target!=attacker)attacker.eliminations++;playHungerCannon(target);note(target.name+" was eliminated.");
         }
     }
@@ -881,33 +953,39 @@ public final class PartyMinigameState {
         for(int i=projectiles.size()-1;i>=0;i--){
             Projectile shot=projectiles.get(i);var model=HungerArsenal.roundModel(shot.model());var owner=PLAYERS.get(shot.owner());
             if(model==null||owner==null){projectiles.remove(i);continue;}
-            var next=shot.pos().add(shot.velocity());
+            double speed=Math.sqrt(shot.velocity().lengthSqr());
+            double step=HungerRules.stepDistance(model.range()-shot.traveled(),speed);
+            var next=speed>.0001?shot.pos().add(shot.velocity().scale(step/speed)):shot.pos();
             int age=shot.age()+1;
             var clip=c.level.clip(new net.minecraft.world.level.ClipContext(shot.pos(),next,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,c.player));
             boolean wall=clip.getType()!=net.minecraft.world.phys.HitResult.Type.MISS;
             if(wall)next=clip.getLocation();
-            var impact=next;
-            PlayerState victim=PLAYERS.values().stream().filter(p->p.alive&&!p.id.equals(owner.id)).filter(p->{
-                var point=hungerPosition(p);if(point==null)return false;
-                if(!hungerTraining)return point.distanceToSqr(impact)<=1.2;
-                var segment=impact.subtract(shot.pos());double length=segment.lengthSqr();
-                double t=length<=0?0:Math.max(0,Math.min(1,point.subtract(shot.pos()).dot(segment)/length));
-                return point.distanceToSqr(shot.pos().add(segment.scale(t)))<=1.2;
-            }).findFirst().orElse(null);
-            if(wall||victim!=null||age>=40){
+            var segment=next.subtract(shot.pos());double length=segment.lengthSqr();
+            PlayerState victim=null;double first=2;
+            for(PlayerState candidate:PLAYERS.values()){
+                if(!candidate.alive||candidate.health<=0||candidate==owner)continue;
+                var point=hungerPosition(candidate);if(point==null)continue;
+                double projection=length<=.00001?0:point.subtract(shot.pos()).dot(segment)/length;
+                if(wall&&projection>1)continue;
+                double t=Math.max(0,Math.min(1,projection));
+                if(t<first&&point.distanceToSqr(shot.pos().add(segment.scale(t)))<=.60){victim=candidate;first=t;}
+            }
+            if(victim!=null)next=shot.pos().add(segment.scale(first));
+            double traveled=shot.traveled()+Math.sqrt(shot.pos().distanceToSqr(next));
+            if(wall||victim!=null||traveled>=model.range()-.001||age>=240||step<=.0001){
                 projectiles.remove(i);
                 if(model.type()==HungerArsenal.Type.GRENADE){
                     grenadeEventId++;grenadeX=next.x;grenadeY=next.y;grenadeZ=next.z;showGrenadeEffect(next);
                     for(PlayerState p:PLAYERS.values()){
-                        var pos=hungerPosition(p);if(p.alive&&pos!=null&&pos.distanceToSqr(next)<=25)hungerDamage(owner,p,model.damage());
+                        var pos=hungerPosition(p);if(p.alive&&pos!=null&&pos.distanceToSqr(next)<=25)hungerDamage(owner,p,model.damage(),model.knockback(),next);
                     }
-                }else if(victim!=null)hungerDamage(owner,victim,model.damage());
+                }else if(victim!=null)hungerDamage(owner,victim,model.damage(),model.knockback(),shot.pos());
                 checkWin();
                 if(!active)return;
                 if(!soloTest&&PartyGamesRelayClient.isHost())PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
             }else{
                 var velocity=model.type()==HungerArsenal.Type.GUN?shot.velocity():shot.velocity().add(0,-0.035,0);
-                projectiles.set(i,new Projectile(shot.owner(),shot.model(),next,velocity,age));
+                projectiles.set(i,new Projectile(shot.owner(),shot.model(),next,velocity,age,traveled));
             }
         }
         if(!soloTest&&PartyGamesRelayClient.isHost()&&timer%3==0)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
@@ -935,30 +1013,33 @@ public final class PartyMinigameState {
     }
     public static synchronized boolean attackHunger(){
         if(!active||game!=Game.HUNGER_GAMES)return false;
-        if(hungerCountdownTicks>0||worldActionCooldown>0)return true;
+        if(hungerCountdownTicks>0||hungerInputCooldown>0)return true;
         var c=Minecraft.getInstance();var me=PLAYERS.get(localPlayerId());
-        if(c.player==null||me==null||!me.alive)return true;
+        if(c.player==null||c.level==null||me==null||!me.alive||me.health<=0)return true;
+        syncHungerSelection(c);
+        if(me.weaponCooldown>0||me.consumeRemaining>0)return true;
         var model=HungerArsenal.roundModel(me.item);
-        if(model!=null&&model.type()==HungerArsenal.Type.GUN){worldActionCooldown=8;requestAction("use",null);return true;}
-        if(!hungerTraining&&c.hitResult instanceof EntityHitResult hit&&hit.getEntity() instanceof net.minecraft.world.entity.player.Player victim){
-            onPlayerPunch(c.player,victim);return true;
-        }
+        if(model!=null&&model.type()==HungerArsenal.Type.GUN){hungerInputCooldown=1;requestAction("use",null);return true;}
+        if(model!=null&&model.type()!=HungerArsenal.Type.SWING)return true;
         var eye=c.player.getEyePosition(1f);var ray=c.player.getLookAngle();
-        for(PlayerState p:PLAYERS.values())if(p.alive&&p.botPositionSet){
-            var offset=hungerPosition(p).subtract(eye);
-            double distance=offset.dot(ray);
-            double max=6.0;
-            if(hungerTraining&&c.hitResult!=null&&c.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK)
-                max=Math.min(max,Math.sqrt(eye.distanceToSqr(c.hitResult.getLocation()))+.2);
-            if(distance>0&&distance<max&&offset.subtract(ray.scale(distance)).lengthSqr()<1.0){worldActionCooldown=10;requestAction("attack",p.id);break;}
+        double max=model==null?6:model.range();
+        var wall=c.level.clip(new net.minecraft.world.level.ClipContext(eye,eye.add(ray.scale(max)),net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,c.player));
+        if(wall.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)max=Math.min(max,Math.sqrt(eye.distanceToSqr(wall.getLocation())));
+        PlayerState nearest=null;
+        for(PlayerState p:PLAYERS.values())if(p.alive&&p.health>0&&!p.id.equals(me.id)){
+            var point=hungerPosition(p);if(point==null)continue;
+            var offset=point.subtract(eye);double distance=offset.dot(ray);
+            if(distance>0&&distance<=max&&offset.subtract(ray.scale(distance)).lengthSqr()<.8){nearest=p;max=distance;}
         }
+        if(nearest!=null){hungerInputCooldown=1;requestAction("attack",nearest.id);}
         return true;
     }
     public static synchronized boolean useHungerItem(){
         var c=Minecraft.getInstance();
-        if(!active||game!=Game.HUNGER_GAMES||c.player==null)return false;
-        if(hungerCountdownTicks>0||worldActionCooldown>0)return true;
-        var me=PLAYERS.get(localPlayerId());if(me==null||!me.alive)return true;
+        if(!active||game!=Game.HUNGER_GAMES||c.player==null||c.level==null)return false;
+        if(hungerCountdownTicks>0||hungerInputCooldown>0)return true;
+        var me=PLAYERS.get(localPlayerId());if(me==null||!me.alive||me.health<=0)return true;
+        syncHungerSelection(c);
         var eye=c.player.getEyePosition(1f);var ray=c.player.getLookAngle();
         int nearest=-1;double best=6.0;
         for(int i=0;!hungerTraining&&i<HungerGamesMapManager.totalChestCount();i++){
@@ -968,10 +1049,17 @@ public final class PartyMinigameState {
             double distance=offset.dot(ray);
             if(distance>0&&distance<best&&offset.subtract(ray.scale(distance)).lengthSqr()<.75){nearest=i;best=distance;}
         }
-        worldActionCooldown=8;
-        if(nearest>=0)requestAction("loot",Integer.toString(nearest));
-        else requestAction("use",null);
+        if(nearest>=0){hungerInputCooldown=5;requestAction("loot",Integer.toString(nearest));}
+        else if(me.weaponCooldown<=0&&me.consumeRemaining<=0){hungerInputCooldown=1;requestAction("use",null);}
         return true;
+    }
+    private static void syncHungerSelection(Minecraft client){
+        int slot=client.player.getInventory().getSelectedSlot();
+        if(slot!=localSelectedSlot){
+            localSelectedSlot=slot;
+            if(!soloTest&&!PartyGamesRelayClient.isHost()){var me=PLAYERS.get(localPlayerId());if(me!=null)me.select(slot);}
+            requestAction("select",Integer.toString(slot));
+        }
     }
     /** A separate local practice session, without podiums, warps or real opponents. */
     public static synchronized int placeHungerMannequin(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -987,12 +1075,12 @@ public final class PartyMinigameState {
             game=Game.HUNGER_GAMES;active=true;hungerTraining=true;trainingLevel=c.level;round++;
             timer=0;winner="";status="TRAINING — test your arsenal";log.clear();PLAYERS.clear();
             hungerCountdownTicks=0;amongUsCountdownTicks=0;amongUsGoTicks=0;
-            pendingHungerWarp=false;winnerCelebrationTicks=0;worldActionCooldown=0;localSelectedSlot=-1;
+            pendingHungerWarp=false;winnerCelebrationTicks=0;worldActionCooldown=0;localSelectedSlot=-1;hungerInputCooldown=0;
             projectiles.clear();explosions.clear();lootedHungerChests.clear();randomRareChests.clear();
             HungerGamesMapManager.clearMatch();HungerArsenal.startRound();
             PlayerState me=new PlayerState(soloPlayerId,c.player.getGameProfile().name());
             var models=HungerArsenal.roundModels();
-            for(int i=0;i<Math.min(9,models.size());i++)me.hotbar[i]=models.get(i).id();
+            for(int i=0;i<Math.min(9,models.size());i++)me.put(i,models.get(i).id(),models.get(i).maxStack());
             me.select(c.player.getInventory().getSelectedSlot());PLAYERS.put(me.id,me);
         }
         PlayerState target=new PlayerState(TRAINING_TARGET,"Training Mannequin");
@@ -1006,8 +1094,15 @@ public final class PartyMinigameState {
         var model=HungerArsenal.roundModels().stream().filter(m->m.name().equalsIgnoreCase(name)||m.id().equalsIgnoreCase(name)).findFirst().orElse(null);
         var me=PLAYERS.get(localPlayerId());
         if(model==null||me==null){source.sendFeedback(Component.literal("§cUnknown arsenal model. Check /hgmap models."));return 0;}
-        me.hotbar[me.selectedSlot]=model.id();me.select(me.selectedSlot);
+        me.put(me.selectedSlot,model.id(),model.maxStack());me.select(me.selectedSlot);
         source.sendFeedback(Component.literal("§aEquipped "+model.name()+" in training slot "+(me.selectedSlot+1)+"."));return 1;
+    }
+    public static synchronized int setTrainingVitals(boolean mannequin,int health,int shield,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(!hungerTraining()||!PartyGamesClient.authorizedDeveloper())return 0;
+        var p=PLAYERS.get(mannequin?TRAINING_TARGET:localPlayerId());if(p==null)return 0;
+        p.health=Math.max(1,Math.min(20,health));p.shield=Math.max(0,Math.min(20,shield));p.trainingResetTicks=0;p.cancelConsumption();
+        source.sendFeedback(Component.literal("§a"+(mannequin?"Mannequin":"Your training")+" vitals: "+p.health+" health, "+p.shield+" shield."));
+        return 1;
     }
     private static void stopTraining(){
         active=false;hungerTraining=false;trainingLevel=null;projectiles.clear();explosions.clear();PLAYERS.clear();
@@ -1117,8 +1212,6 @@ public final class PartyMinigameState {
         if(id.isBlank()||id.equals(localPlayerId()))return;
         if(game==Game.HOT_POTATO&&localPlayerId().equals(potatoHolder)){
             worldActionCooldown=6;requestAction("hitpass",id);
-        }else if(game==Game.HUNGER_GAMES&&hungerCountdownTicks==0){
-            worldActionCooldown=10;requestAction("attack",id);
         }
     }
 
@@ -1421,7 +1514,14 @@ public final class PartyMinigameState {
             item.addProperty("alive",p.alive); item.addProperty("ready",p.ready); item.addProperty("tasksDone",p.tasksDone);
             item.addProperty("health",p.health);item.addProperty("shield",p.shield);
             JsonArray slots=new JsonArray();for(String slot:p.hotbar)slots.add(slot);item.add("hotbar",slots);item.addProperty("selectedSlot",p.selectedSlot);
+            JsonArray counts=new JsonArray();for(int count:p.hotbarCounts)counts.add(count);item.add("hotbarCounts",counts);
             item.addProperty("damageFlashTicks",p.damageFlashTicks);item.addProperty("lastDamage",p.lastDamage);
+            item.addProperty("lastHealthDamage",p.lastHealthDamage);item.addProperty("lastShieldDamage",p.lastShieldDamage);item.addProperty("hitSerial",p.hitSerial);
+            item.addProperty("hitX",p.hitX);item.addProperty("hitY",p.hitY);item.addProperty("hitZ",p.hitZ);
+            item.addProperty("knockbackX",p.knockbackX);item.addProperty("knockbackZ",p.knockbackZ);
+            item.addProperty("weaponCooldown",p.weaponCooldown);item.addProperty("weaponCooldownTotal",p.weaponCooldownTotal);
+            item.addProperty("consumeRemaining",p.consumeRemaining);item.addProperty("consumeTotal",p.consumeTotal);
+            item.addProperty("consumeSlot",p.consumeSlot);item.addProperty("consumingModel",p.consumingModel);
             item.addProperty("botPositionSet",p.botPositionSet);item.addProperty("botX",p.botX);item.addProperty("botY",p.botY);item.addProperty("botZ",p.botZ); item.addProperty("item",p.item); item.addProperty("eliminations",p.eliminations);
             item.addProperty("blindTicks",p.blindTicks);item.addProperty("deadBody",p.deadBody);item.addProperty("votedOut",p.votedOut);
             item.addProperty("deadX",p.deadX);item.addProperty("deadY",p.deadY);item.addProperty("deadZ",p.deadZ);
@@ -1433,7 +1533,7 @@ public final class PartyMinigameState {
         if(game==Game.HUNGER_GAMES){
             out.addProperty("hungerArena",hungerArenaSnapshot);out.add("arsenal",HungerArsenal.snapshot());
             JsonArray shots=new JsonArray();
-            for(Projectile p:projectiles){JsonObject shot=new JsonObject();shot.addProperty("owner",p.owner());shot.addProperty("model",p.model());shot.addProperty("x",p.pos().x);shot.addProperty("y",p.pos().y);shot.addProperty("z",p.pos().z);shot.addProperty("age",p.age());shots.add(shot);}
+            for(Projectile p:projectiles){JsonObject shot=new JsonObject();shot.addProperty("owner",p.owner());shot.addProperty("model",p.model());shot.addProperty("x",p.pos().x);shot.addProperty("y",p.pos().y);shot.addProperty("z",p.pos().z);shot.addProperty("age",p.age());shot.addProperty("traveled",p.traveled());shots.add(shot);}
             out.add("projectiles",shots);out.addProperty("grenadeEventId",grenadeEventId);out.addProperty("grenadeX",grenadeX);out.addProperty("grenadeY",grenadeY);out.addProperty("grenadeZ",grenadeZ);
         }
         JsonArray looted=new JsonArray();lootedHungerChests.forEach(looted::add);out.add("lootedHungerChests",looted);
@@ -1453,7 +1553,7 @@ public final class PartyMinigameState {
     }
 
     public static synchronized void applySnapshot(JsonObject in) {
-        if (in == null||hungerTraining) return;
+        if (in == null||hungerTraining||(PartyGamesRelayClient.isHost()&&!soloTest&&in.has("game")&&"HUNGER_GAMES".equals(in.get("game").getAsString()))) return;
         try {
             boolean wasMeeting=meetingActive;int previousRound=round;
             game = Game.valueOf(in.get("game").getAsString());
@@ -1488,7 +1588,7 @@ public final class PartyMinigameState {
                 if(in.has("arsenal"))HungerArsenal.applySnapshot(in.getAsJsonArray("arsenal"));
                 projectiles.clear();
                 if(in.has("projectiles"))for(var v:in.getAsJsonArray("projectiles")){
-                    JsonObject shot=v.getAsJsonObject();projectiles.add(new Projectile(shot.get("owner").getAsString(),shot.get("model").getAsString(),new net.minecraft.world.phys.Vec3(shot.get("x").getAsDouble(),shot.get("y").getAsDouble(),shot.get("z").getAsDouble()),net.minecraft.world.phys.Vec3.ZERO,shot.get("age").getAsInt()));
+                    JsonObject shot=v.getAsJsonObject();projectiles.add(new Projectile(shot.get("owner").getAsString(),shot.get("model").getAsString(),new net.minecraft.world.phys.Vec3(shot.get("x").getAsDouble(),shot.get("y").getAsDouble(),shot.get("z").getAsDouble()),net.minecraft.world.phys.Vec3.ZERO,shot.get("age").getAsInt(),shot.has("traveled")?shot.get("traveled").getAsDouble():0));
                 }
                 if(in.has("grenadeEventId")){
                     int event=in.get("grenadeEventId").getAsInt();
@@ -1509,6 +1609,7 @@ public final class PartyMinigameState {
             votes.clear(); if(in.has("votes") && in.get("votes").isJsonObject())
                 in.getAsJsonObject("votes").entrySet().forEach(e -> votes.put(e.getKey(),e.getValue().getAsString()));
             Set<String> oldAlive=new LinkedHashSet<>();
+            Map<String,PlayerState> oldStates=round==previousRound?new LinkedHashMap<>(PLAYERS):Map.of();
             if(round==previousRound)for(PlayerState old:PLAYERS.values())if(old.alive)oldAlive.add(old.id);
             PLAYERS.clear();
             lootedHungerChests.clear();if(in.has("lootedHungerChests"))in.getAsJsonArray("lootedHungerChests").forEach(e->lootedHungerChests.add(e.getAsInt()));
@@ -1520,8 +1621,28 @@ public final class PartyMinigameState {
                 p.ready=!item.has("ready") || item.get("ready").getAsBoolean();
                 p.tasksDone=item.get("tasksDone").getAsInt(); p.health=item.get("health").getAsInt();p.shield=item.has("shield")?item.get("shield").getAsInt():0;
                 p.item=item.get("item").getAsString();
-                if(item.has("hotbar")){var slots=item.getAsJsonArray("hotbar");for(int i=0;i<Math.min(9,slots.size());i++)p.hotbar[i]=slots.get(i).getAsString();p.select(item.has("selectedSlot")?item.get("selectedSlot").getAsInt():0);}
+                if(item.has("hotbar")){
+                    var slots=item.getAsJsonArray("hotbar");var counts=item.has("hotbarCounts")?item.getAsJsonArray("hotbarCounts"):null;
+                    for(int i=0;i<Math.min(9,slots.size());i++){
+                        p.hotbar[i]=slots.get(i).getAsString();p.hotbarCounts[i]="EMPTY".equals(p.hotbar[i])?0:counts!=null&&i<counts.size()?Math.max(1,Math.min(64,counts.get(i).getAsInt())):1;
+                    }
+                    p.select(item.has("selectedSlot")?item.get("selectedSlot").getAsInt():0);
+                }
                 p.damageFlashTicks=item.has("damageFlashTicks")?item.get("damageFlashTicks").getAsInt():0;p.lastDamage=item.has("lastDamage")?item.get("lastDamage").getAsInt():0;
+                p.lastHealthDamage=item.has("lastHealthDamage")?item.get("lastHealthDamage").getAsInt():p.lastDamage;
+                p.lastShieldDamage=item.has("lastShieldDamage")?item.get("lastShieldDamage").getAsInt():0;
+                p.hitSerial=item.has("hitSerial")?item.get("hitSerial").getAsInt():0;
+                p.hitX=item.has("hitX")?item.get("hitX").getAsDouble():0;p.hitY=item.has("hitY")?item.get("hitY").getAsDouble():0;p.hitZ=item.has("hitZ")?item.get("hitZ").getAsDouble():0;
+                p.knockbackX=item.has("knockbackX")?item.get("knockbackX").getAsDouble():0;p.knockbackZ=item.has("knockbackZ")?item.get("knockbackZ").getAsDouble():0;
+                p.weaponCooldown=item.has("weaponCooldown")?item.get("weaponCooldown").getAsInt():0;
+                p.weaponCooldownTotal=item.has("weaponCooldownTotal")?item.get("weaponCooldownTotal").getAsInt():0;
+                p.consumeRemaining=item.has("consumeRemaining")?item.get("consumeRemaining").getAsInt():0;
+                p.consumeTotal=item.has("consumeTotal")?item.get("consumeTotal").getAsInt():0;
+                p.consumeSlot=item.has("consumeSlot")?item.get("consumeSlot").getAsInt():-1;
+                p.consumingModel=item.has("consumingModel")?item.get("consumingModel").getAsString():"";
+                var previous=oldStates.get(p.id);
+                if(previous!=null&&p.hitSerial==previous.hitSerial)p.damageFlashTicks=Math.min(previous.damageFlashTicks,p.damageFlashTicks);
+                if(game==Game.HUNGER_GAMES&&active&&previous!=null&&p.hitSerial>previous.hitSerial&&!PartyGamesRelayClient.isHost())applyLocalKnockback(p);
                 p.botPositionSet=item.has("botPositionSet")&&item.get("botPositionSet").getAsBoolean();
                 if(p.botPositionSet){p.botX=item.get("botX").getAsDouble();p.botY=item.get("botY").getAsDouble();p.botZ=item.get("botZ").getAsDouble();}
                 p.eliminations=item.get("eliminations").getAsInt();

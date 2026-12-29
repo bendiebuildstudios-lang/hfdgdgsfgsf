@@ -22,13 +22,28 @@ import net.minecraft.world.item.ItemStack;
 public final class HungerArsenal {
     public enum Type { SWING, THROW, GRENADE, FOOD, SHIELD, GUN, THROWABLE_SHIELD }
     public enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC }
-    public record Model(String id,String name,String itemId,String stack,Type type,Rarity rarity,int damage,int health,int shield) {
+    public record Model(String id,String name,String itemId,String stack,Type type,Rarity rarity,int damage,int health,int shield,
+                        Integer cooldownTicks,Double knockback,Double range,Integer consumeTicks,Integer stackSize) {
+        // Null fields migrate older saved models and older party snapshots.
+        public Model(String id,String name,String itemId,String stack,Type type,Rarity rarity,int damage,int health,int shield){
+            this(id,name,itemId,stack,type,rarity,damage,health,shield,null,null,null,null,null);
+        }
+        public boolean consumable(){return type==Type.FOOD||type==Type.SHIELD;}
+        public boolean expendable(){return consumable()||type==Type.THROW||type==Type.GRENADE||type==Type.THROWABLE_SHIELD;}
+        public int maxStack(){return expendable()?stackSize:1;}
+        public static int defaultCooldown(Type type){return type==Type.SWING?10:8;}
+        public static double defaultRange(Type type){return type==Type.SWING?6:type==Type.GUN?64:28;}
         public ItemStack preview(){return HeldModel.decode(stack,itemId);}
         public Model {
             damage=Math.max(0,Math.min(100,damage));
             health=Math.max(0,Math.min(20,health));shield=Math.max(0,Math.min(20,shield));
             if(type==Type.FOOD){damage=0;shield=0;}else if(type==Type.SHIELD){damage=0;health=0;}else{health=0;shield=0;}
             if(name==null||name.isBlank())name=id;
+            cooldownTicks=cooldownTicks==null?defaultCooldown(type):Math.max(1,Math.min(600,cooldownTicks));
+            knockback=knockback==null||!Double.isFinite(knockback)?0:Math.max(0,Math.min(3,knockback));
+            range=range==null||!Double.isFinite(range)?defaultRange(type):Math.max(.5,Math.min(64,range));
+            consumeTicks=consumeTicks==null?32:Math.max(0,Math.min(600,consumeTicks));
+            stackSize=stackSize==null?1:Math.max(1,Math.min(64,stackSize));
         }
     }
     private static final Gson GSON=new Gson();

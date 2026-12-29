@@ -15,6 +15,17 @@ final class HungerRules {
     static Vitals heal(int health,int shield,int hp,int sp){
         return new Vitals(Math.min(20,Math.max(0,health+Math.max(0,hp))),Math.min(20,Math.max(0,shield+Math.max(0,sp))));
     }
+    /** Prefer merging into a partial stack over spending an empty hotbar slot. */
+    static int stackSlot(String[] slots,int[] counts,String id,int limit){
+        for(int i=0;i<slots.length;i++)if(id.equals(slots[i])&&counts[i]>0&&counts[i]<limit)return i;
+        for(int i=0;i<slots.length;i++)if("EMPTY".equals(slots[i])||counts[i]<=0)return i;
+        return -1;
+    }
+    static int secondsToTicks(double seconds){
+        if(!Double.isFinite(seconds)||seconds<0||seconds>30)throw new IllegalArgumentException("Seconds must be 0–30");
+        return (int)Math.round(seconds*20);
+    }
+    static double stepDistance(double remaining,double speed){return Math.max(0,Math.min(remaining,speed));}
     static <T> boolean allOnDistinctPads(List<T> participantPads,List<T> registered){
         return !participantPads.isEmpty() && participantPads.stream().noneMatch(java.util.Objects::isNull)
             && registered.containsAll(participantPads) && new HashSet<>(participantPads).size()==participantPads.size();

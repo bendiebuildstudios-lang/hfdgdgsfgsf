@@ -24,6 +24,14 @@ public class HungerRulesSmoke {
     for(int i=0;i<20000;i++){if(HungerRules.chooseRarity(false,all,a)>=2)normal++;if(HungerRules.chooseRarity(true,all,b)>=2)rare++;}
     check(rare>normal*2,"rare chest has substantially better odds");
     check(HungerRules.chooseRarity(false,new boolean[]{false,false,false,false,false,true},a)==5,"only available rarity selected");
+    String[] slots={"APPLE","EMPTY","APPLE"};int[] counts={2,0,4};
+    check(HungerRules.stackSlot(slots,counts,"APPLE",4)==0,"merge into partial stack first");
+    counts[0]=4;check(HungerRules.stackSlot(slots,counts,"APPLE",4)==1,"full stack uses empty slot");
+    slots[1]="SWORD";counts[1]=1;check(HungerRules.stackSlot(slots,counts,"APPLE",4)==-1,"full hotbar rejects overflow");
+    check(HungerRules.secondsToTicks(1.6)==32&&HungerRules.secondsToTicks(.5)==10,"seconds converted to game ticks");
+    try{HungerRules.secondsToTicks(-1);throw new AssertionError("negative duration accepted");}catch(IllegalArgumentException expected){}
+    try{HungerRules.secondsToTicks(Double.NaN);throw new AssertionError("non-finite duration accepted");}catch(IllegalArgumentException expected){}
+    check(HungerRules.stepDistance(.3,1.6)==.3&&HungerRules.stepDistance(6,1.6)==1.6&&HungerRules.stepDistance(-.1,1.6)==0,"projectiles stop at configured range");
     System.out.println("PASS: shield, healing, lethal damage, distinct podiums and weighted rare loot");
   }
 }

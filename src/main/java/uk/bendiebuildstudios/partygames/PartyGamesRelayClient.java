@@ -166,7 +166,8 @@ public final class PartyGamesRelayClient {
                         if(PartyMinigameState.hungerTraining())return;
                         PartyMinigameState.applySnapshot(data);
                         if (Minecraft.getInstance().gui.screen() == null && PartyMinigameState.active()
-                            && PartyMinigameState.game() != PartyMinigameState.Game.AMONG_US)
+                            && PartyMinigameState.game() != PartyMinigameState.Game.AMONG_US
+                            && PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES)
                             Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
                     });
                 } else if (event.equals("minigame_map_vote_start") && !isHost() && message.has("data")) {

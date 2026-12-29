@@ -86,7 +86,10 @@ public final class PartyGamesWorldRenderer {
         if (hungerGamesRoute) drawHungerGamesRoute(context,poseStack,client);
         if (hungerChests) drawHungerGamesChests(context,poseStack,client);
         if(PartyMinigameState.hungerTraining())drawTrainingMannequin(context,poseStack);
-        if(PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES)drawHungerProjectiles(context,poseStack,client);
+        if(PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES){
+            drawHungerProjectiles(context,poseStack,client);
+            drawHungerVitals(context,poseStack,client,camera);
+        }
         // Player finding is rendered by Minecraft's native entity glow on the
         // actual player model; do not draw a separate wireframe ESP box.
         if (hasFindPlayerLine()) drawFindPlayerLine(context, poseStack, client);
@@ -249,7 +252,7 @@ public final class PartyGamesWorldRenderer {
             npc.setPos(p.botX,p.botY,p.botZ);npc.setId(-78000-Math.abs(p.id.hashCode()%1000));
             var render=c.getEntityRenderDispatcher().extractEntity(npc,1f);
             render.x=p.botX;render.y=p.botY;render.z=p.botZ;render.lightCoords=FULL_BRIGHT;
-            render.nameTag=net.minecraft.network.chat.Component.literal(p.name+(p.damageFlashTicks>0?" -"+p.lastDamage:""));
+            render.nameTag=net.minecraft.network.chat.Component.literal(p.name);
             render.nameTagAttachment=new Vec3(0,2.3,0);state.entityRenderStates.add(render);
         }
     }
@@ -270,6 +273,70 @@ public final class PartyGamesWorldRenderer {
                 box(out,pose,-.18f,.96f,-.201f,.18f,1.29f,.201f);
             });
             poseStack.popPose();
+        }
+    }
+    /** Depth-tested, camera-facing health/shield bars and floating damage digits. */
+    private static void drawHungerVitals(LevelRenderContext context,PoseStack stack,Minecraft client,Vec3 camera){
+        if(client.player==null)return;
+        String local=PartyMinigameState.localPlayerId();
+        for(var p:PartyMinigameState.players()){
+            if(p.id.equals(local))continue;
+            Vec3 pos=null;
+            if(p.botPositionSet)pos=new Vec3(p.botX,p.botY,p.botZ);
+            else{
+                var entity=client.level.players().stream().filter(e->e.getName().getString().equalsIgnoreCase(p.name)).findFirst().orElse(null);
+                if(entity!=null)pos=entity.position();
+            }
+            if(p.alive&&pos!=null&&pos.distanceToSqr(camera)<4096){
+                int health=Math.max(0,Math.min(20,p.health)),shield=Math.max(0,Math.min(20,p.shield));
+                Vec3 anchor=pos.add(0,2.50,0);
+                faceCamera(stack,anchor,camera);
+                context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{
+                    vitalsRect(out,pose,-.52f,-.13f,.52f,.13f,15,20,30,225);
+                    vitalsRect(out,pose,-.48f,-.10f,.48f,-.015f,35,55,45,255);
+                    vitalsRect(out,pose,-.48f,.015f,.48f,.10f,30,45,75,255);
+                    if(health>0)vitalsRect(out,pose,-.48f,-.10f,-.48f+.96f*health/20f,-.015f,72,225,108,255);
+                    if(shield>0)vitalsRect(out,pose,-.48f,.015f,-.48f+.96f*shield/20f,.10f,65,166,255,255);
+                });
+                stack.popPose();
+            }
+            if(p.hitSerial>0&&p.damageFlashTicks>0&&p.lastDamage>0){
+                Vec3 anchor=new Vec3(p.hitX,p.hitY+1.75+(24-p.damageFlashTicks)*.035,p.hitZ);
+                if(anchor.distanceToSqr(camera)>4096)continue;
+                int hp=p.lastHealthDamage,sp=p.lastShieldDamage,alpha=Math.min(255,Math.max(0,p.damageFlashTicks*36));
+                faceCamera(stack,anchor,camera);
+                context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{
+                    if(sp>0)damageDigits(out,pose,Integer.toString(sp),hp>0?-.25f:0,75,183,255,alpha);
+                    if(hp>0)damageDigits(out,pose,Integer.toString(hp),sp>0?.25f:0,255,249,239,alpha);
+                });
+                stack.popPose();
+            }
+        }
+    }
+    private static void faceCamera(PoseStack stack,Vec3 anchor,Vec3 camera){
+        double dx=camera.x-anchor.x,dy=camera.y-anchor.y,dz=camera.z-anchor.z;
+        stack.pushPose();stack.translate(anchor.x,anchor.y,anchor.z);
+        stack.mulPose(Axis.YP.rotationDegrees((float)Math.toDegrees(Math.atan2(dx,dz))));
+        stack.mulPose(Axis.XP.rotationDegrees((float)-Math.toDegrees(Math.atan2(dy,Math.hypot(dx,dz)))));
+        float scale=(float)Math.max(1,Math.min(2.5,Math.sqrt(anchor.distanceToSqr(camera))/13));
+        stack.scale(scale,scale,scale);
+    }
+    private static void vitalsRect(VertexConsumer out,PoseStack.Pose pose,float x1,float y1,float x2,float y2,int r,int g,int b,int a){
+        float z=.002f;
+        out.addVertex(pose,x1,y1,z).setColor(r,g,b,a).setUv(0,0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
+        out.addVertex(pose,x2,y1,z).setColor(r,g,b,a).setUv(1,0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
+        out.addVertex(pose,x2,y2,z).setColor(r,g,b,a).setUv(1,1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
+        out.addVertex(pose,x1,y2,z).setColor(r,g,b,a).setUv(0,1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
+    }
+    private static final int[] DIGITS={63,6,91,79,102,109,125,7,127,111};
+    private static void damageDigits(VertexConsumer out,PoseStack.Pose pose,String digits,float centre,int r,int g,int b,int a){
+        float width=.15f,height=.25f,thick=.027f,gap=.035f;
+        float left=centre-(digits.length()*width+(digits.length()-1)*gap)/2;
+        for(int i=0;i<digits.length();i++){
+            int mask=DIGITS[digits.charAt(i)-'0'];float x=left+i*(width+gap),y=-height/2;
+            float[][] seg={{x+thick,y+height-thick,x+width-thick,y+height},{x+width-thick,y+height/2+thick/2,x+width,y+height-thick},{x+width-thick,y+thick,x+width,y+height/2-thick/2},{x+thick,y,x+width-thick,y+thick},{x,y+thick,x+thick,y+height/2-thick/2},{x,y+height/2+thick/2,x+thick,y+height-thick},{x+thick,y+height/2-thick/2,x+width-thick,y+height/2+thick/2}};
+            for(int bit=0;bit<7;bit++)if((mask&(1<<bit))!=0){var q=seg[bit];vitalsRect(out,pose,q[0]-.008f,q[1]-.008f,q[2]+.008f,q[3]+.008f,20,24,30,a);}
+            for(int bit=0;bit<7;bit++)if((mask&(1<<bit))!=0){var q=seg[bit];vitalsRect(out,pose,q[0],q[1],q[2],q[3],r,g,b,a);}
         }
     }
     private static void drawHungerProjectiles(LevelRenderContext context,PoseStack pose,Minecraft c){
