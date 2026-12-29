@@ -598,9 +598,9 @@ public final class PartyGamesMenuScreen extends Screen {
 
     private String shopItemDescription(String id) {
         if (id.startsWith("crate_")) return switch (id) {
-            case "crate_companion" -> "Open a companion crate for a random pet. Every crate guarantees a new companion.";
-            case "crate_rare" -> "A rare pet crate with improved odds of finding an uncommon or rare companion.";
-            default -> "A mythic crate with a small chance of an ultra-rare legendary companion.";
+            case "crate_companion" -> "CONTENTS & BASE ODDS (before owned-reward exclusions): Toy Duck 45%, Mini Bee 35%, Fox 15%, Panda 5%. Each reward is added permanently to your collection.";
+            case "crate_rare" -> "CONTENTS & BASE ODDS (before owned-reward exclusions): Fox 40%, Panda 30%, Axolotl 20%, Turtle 9%, Ender Dragon 1%. Each reward is added permanently to your collection.";
+            default -> "CONTENTS & BASE ODDS (before owned-reward exclusions): Axolotl 45%, Turtle 30%, Ender Dragon 20%, Deadpool Pet 5%. Each reward is added permanently to your collection.";
         };
         if (id.equals("wolf")) return "A loyal wolf companion that follows you around the lobby.";
         if (id.equals("toy_duck")) return "A little toy duck companion for your party adventures.";
