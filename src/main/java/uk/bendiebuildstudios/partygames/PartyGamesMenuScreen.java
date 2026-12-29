@@ -864,9 +864,9 @@ public final class PartyGamesMenuScreen extends Screen {
                 label(graphics, "COSTUME: " + (CosmeticProfile.equippedAccessory().isBlank() ? "NONE" : CosmeticProfile.equippedAccessory().replace('_', ' ').toUpperCase(java.util.Locale.ROOT)), x + 154, 206, 0xFFFFFFFF);
             }
             case BATTLE_PASS -> {
-                panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF252D60);
-                centered(graphics, "BINGO CLUB • SEASON ONE", centre, 62, 0xFFFFE45C);
-                centered(graphics, "60 UNIQUE REWARDS • 5 TIERS PER PAGE", centre, 82, 0xFFFFFFFF);
+                panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF172747);
+                centered(graphics, "BATTLE PASS • SEASON ONE", centre, 60, 0xFFFFD84D);
+                centered(graphics, "60 REWARDS • MOVE LEFT OR RIGHT THROUGH THE REWARD TRACK", centre, 80, 0xFFE4ECFF);
                 int tier = CosmeticProfile.battlePassTier();
                 int firstTier = battlePassPage * 5 + 1;
                 int cardGap = 10;
@@ -874,25 +874,40 @@ public final class PartyGamesMenuScreen extends Screen {
                 int totalW = cardW * 5 + cardGap * 4;
                 int startX = centre - totalW / 2;
                 int cardY = Math.max(132, this.height / 2 - 105);
+                int trackY = cardY + 103;
+                graphics.fill(startX + cardW / 2, trackY - 2, startX + totalW - cardW / 2, trackY + 2, 0xFF657DA8);
+                int progressEnd = Math.max(startX + cardW / 2,
+                    Math.min(startX + totalW - cardW / 2, startX + cardW / 2 + Math.max(0, tier - firstTier) * (cardW + cardGap)));
+                if (tier >= firstTier) graphics.fill(startX + cardW / 2, trackY - 2, progressEnd, trackY + 2, 0xFFFFD84D);
                 for (int offset = 0; offset < 5; offset++) {
                     int rewardTier = firstTier + offset;
                     int bx = startX + offset * (cardW + cardGap);
                     boolean unlocked = rewardTier <= tier;
-                    panel(graphics, bx, cardY, cardW, 204, unlocked ? 0xFF315D48 : 0xFF343B78);
-                    panel(graphics, bx + 8, cardY + 30, cardW - 16, 94, unlocked ? 0xFF426F55 : 0xFF20284F);
+                    int cardColor = unlocked ? 0xFF244D70 : 0xFF1B2E4E;
+                    graphics.fill(bx, cardY, bx + cardW, cardY + 204, cardColor);
+                    graphics.fill(bx, cardY, bx + cardW, cardY + 3, unlocked ? 0xFFFFD84D : 0xFF7185A8);
+                    graphics.fill(bx + 2, cardY + 2, bx + cardW - 2, cardY + 28, 0xFF0D1B35);
                     centered(graphics, "TIER " + rewardTier, bx + cardW / 2, cardY + 10, 0xFFFFFFFF);
-                    String icon = rewardTier == 60 ? "🟥" : switch (rewardTier % 6) {
-                        case 0 -> "✨"; case 1 -> "🪙"; case 2 -> "🎨"; case 3 -> "🐾"; case 4 -> "🎵"; default -> "🎁";
-                    };
-                    centered(graphics, icon, bx + cardW / 2, cardY + 55, 0xFFFFE45C);
                     String reward = BATTLE_PASS_REWARDS[rewardTier - 1];
-                    wrappedLabel(graphics, reward, bx + 7, cardY + 134, cardW - 14, 14, 3, 0xFFFFFFFF);
-                    centered(graphics, unlocked ? "UNLOCKED" : "LOCKED", bx + cardW / 2, cardY + 184,
-                        unlocked ? 0xFF9BFFB0 : 0xFFB9C9FF);
+                    String upper = reward.toUpperCase(java.util.Locale.ROOT);
+                    String icon = upper.contains("CRATE") ? "📦" : upper.contains("BINGOLD") ? "🪙"
+                        : upper.contains("STAMP") || upper.contains("CARD") ? "🎨"
+                        : upper.contains("PET") || upper.contains("COMPANION") ? "🐾"
+                        : upper.contains("SOUND") ? "🎵"
+                        : upper.contains("ACCESSORY") || upper.contains("HAT") || upper.contains("MASK") ? "👑"
+                        : upper.contains("PARTICLE") || upper.contains("TRAIL") ? "✨" : "🎁";
+                    graphics.fill(bx + 7, cardY + 34, bx + cardW - 7, cardY + 126, 0xFF10213E);
+                    centered(graphics, icon, bx + cardW / 2, cardY + 62, 0xFFFFE45C);
+                    graphics.fill(bx + cardW / 2 - 6, trackY - 6, bx + cardW / 2 + 6, trackY + 6,
+                        unlocked ? 0xFFFFD84D : 0xFF91A4C4);
+                    wrappedLabel(graphics, reward, bx + 7, cardY + 136, cardW - 14, 14, 3, 0xFFFFFFFF);
+                    graphics.fill(bx + 8, cardY + 181, bx + cardW - 8, cardY + 198, unlocked ? 0xFF1F805E : 0xFF263B5F);
+                    centered(graphics, unlocked ? "UNLOCKED" : "LOCKED", bx + cardW / 2, cardY + 185,
+                        unlocked ? 0xFFB5FFD0 : 0xFFC3D2ED);
                 }
-                centered(graphics, "PAGE " + (battlePassPage + 1) + " / 12  •  PROGRESS: TIER " + tier + " / 60  •  " + CosmeticProfile.wins() + " WINS",
+                centered(graphics, "PAGE " + (battlePassPage + 1) + " / 12  •  TIER " + tier + " / 60  •  " + CosmeticProfile.wins() + " WINS",
                     centre, this.height - 76, 0xFFFFFFFF);
-                centered(graphics, "TIER 60 REWARD: DEADPOOL COMPANION", centre, this.height - 60, 0xFFFFE45C);
+                centered(graphics, "TIER 60 BONUS: DEADPOOL COMPANION", centre, this.height - 60, 0xFFFFD84D);
             }
             case MINIGAMES -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF343B78);
