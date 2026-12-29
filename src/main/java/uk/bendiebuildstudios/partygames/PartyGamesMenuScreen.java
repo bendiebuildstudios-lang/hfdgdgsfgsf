@@ -494,7 +494,7 @@ public final class PartyGamesMenuScreen extends Screen {
             int modalW = Math.min(430, this.width - 40);
             int modalX = (this.width - modalW) / 2;
             int modalY = Math.max(70, (this.height - 184) / 2);
-            int half = (modalW - 46) / 2;
+            int modalHalf = (modalW - 46) / 2;
             addPrimaryButton("OPEN CRATE", b -> {
                 String crateId = selectedCratePreview;
                 boolean opened = CosmeticProfile.openCrate(crateId);
@@ -505,9 +505,9 @@ public final class PartyGamesMenuScreen extends Screen {
                 }
                 selectedCratePreview = "";
                 show(Page.INVENTORY);
-            }, modalX + 18, modalY + 136, half, 28);
+            }, modalX + 18, modalY + 136, modalHalf, 28);
             addSecondaryButton("CANCEL", b -> { selectedCratePreview = ""; show(Page.INVENTORY); },
-                modalX + 28 + half, modalY + 136, half, 28);
+                modalX + 28 + modalHalf, modalY + 136, modalHalf, 28);
         }
         if (secretModesOpen) {
             addRenderableWidget(Button.builder(Component.literal("✕"), b -> onClose())
