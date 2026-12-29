@@ -250,7 +250,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("brcheck")
                 .executes(context -> HungerGamesMapManager.check(context.getSource())));
             dispatcher.register(ClientCommands.literal("bingopopout").executes(context -> { PartyBingoPopout.toggle(); context.getSource().sendFeedback(Component.literal(PartyBingoPopout.enabled() ? "§aBingo popout enabled. Open chat to mark your compact card." : "§eBingo popout disabled.")); return 1; }));
-            dispatcher.register(ClientCommands.literal("plunder").executes(context -> { CosmeticProfile.setDeveloperUnlocks(true); PartyPlunderHud.show(); context.getSource().sendFeedback(Component.literal("§6You found the pirate token! All Party Games shop items are temporarily unlocked for free.")); return 1; }));
+            dispatcher.register(ClientCommands.literal("plunder").executes(context -> { CosmeticProfile.activatePlunderToken(); PartyPlunderHud.show(); context.getSource().sendFeedback(Component.literal("§6Pirate Token activated for 2 minutes! Buy shop items with Bingold; purchased items expire when the token ends. Crate rewards stay yours.")); return 1; }));
             dispatcher.register(ClientCommands.literal("bingo")
                 .executes(context -> {
                     var client = net.minecraft.client.Minecraft.getInstance();
@@ -636,6 +636,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyBingoNpc.tick();
             PartyDisneySnowWoman.tick();
             PartyPlunderHud.tick();
+            CosmeticProfile.tick();
         });
     }
 }
