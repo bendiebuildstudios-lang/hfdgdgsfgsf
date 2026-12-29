@@ -357,8 +357,6 @@ public final class CosmeticProfile {
         load();
         if (crateId == null || !crateId.startsWith("crate_")
                 || crateCount(crateId) <= 0 || crateKeyCount() <= 0) return false;
-        load();
-        if (!crateId.startsWith("crate_") || bingold() < price) return false;
         String[][] pool = switch (crateId) {
             case "crate_companion" -> new String[][] {{"toy_duck","45"},{"mini_bee","35"},{"fox","15"},{"panda","5"}};
             case "crate_rare" -> new String[][] {{"fox","40"},{"panda","30"},{"axolotl","20"},{"turtle","9"},{"ender_dragon","1"}};
