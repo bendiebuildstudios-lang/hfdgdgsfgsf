@@ -20,7 +20,7 @@ import net.minecraft.resources.Identifier;
 public final class PartyGamesMenuScreen extends Screen {
     private enum Page { HOME, MODES, MINIGAMES, SHOP, PARTY, CODE, REDEEM, TUTORIAL, INVENTORY, COMING_SOON, BATTLE_PASS }
     private enum ShopCategory { PETS, PET_PACKS, ACCESSORIES, SOUND_PACKS, PET_SOUND_PACKS, SCRIBBLE_SOUNDS, BINGO_CALLS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS, CRATES }
-    private enum InventoryCategory { PETS, PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS }
+    private enum InventoryCategory { PETS, PACKS, ACCESSORIES, SOUND_PACKS, STAMP_COLOURS, CARD_COLOURS, PARTICLE_EFFECTS, CRATES }
     private ShopCategory shopCategory = ShopCategory.PETS;
     private String selectedShopId = "";
     private String selectedShopName = "";
@@ -280,7 +280,8 @@ public final class PartyGamesMenuScreen extends Screen {
                     case CRATES -> new String[][] {
                         {"crate_companion", "COMPANION CRATE", "2500"},
                         {"crate_rare", "RARE PET CRATE", "6500"},
-                        {"crate_mythic", "MYTHIC PET CRATE", "15000"}
+                        {"crate_mythic", "MYTHIC PET CRATE", "15000"},
+                        {"crate_key", "CRATE KEY", "750"}
                     };
                 };
                 if (!shopPopupOpen) {
@@ -317,6 +318,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 addSecondaryButton("STAMP COLOURS", b -> setInventoryCategory(InventoryCategory.STAMP_COLOURS), x + 18 + tabW, 74, tabW, 22);
                 addSecondaryButton("CARD COLOURS", b -> setInventoryCategory(InventoryCategory.CARD_COLOURS), x + 24 + tabW * 2, 74, tabW, 22);
                 addSecondaryButton("PARTICLE FX", b -> setInventoryCategory(InventoryCategory.PARTICLE_EFFECTS), x + 12, 100, tabW, 22);
+                addSecondaryButton("CRATES", b -> setInventoryCategory(InventoryCategory.CRATES), x + 18 + tabW, 100, tabW, 22);
                 String[][] items = switch (inventoryCategory) {
                     case PETS -> new String[][] {
                         {"wolf", "WOLF"}, {"toy_duck", "TOY DUCK"}, {"mini_bee", "MINI BEE"},
@@ -351,6 +353,7 @@ public final class PartyGamesMenuScreen extends Screen {
                         {"particle_hearts", "CLASSIC HEARTS"}, {"particle_sparkles", "MAGIC SPARKLES"},
                         {"particle_stars", "STAR BURST"}, {"particle_notes", "MUSIC NOTES"}, {"particle_fireflies", "FIREFLIES"}
                     };
+                    case CRATES -> new String[0][0];
                 };
                 int count = 0;
                 for (String[] item : items) {
@@ -364,6 +367,34 @@ public final class PartyGamesMenuScreen extends Screen {
                         show(Page.INVENTORY);
                     }, itemX, 138 + line * 26, itemWidth, 20);
                     count++;
+                }
+                if (inventoryCategory == InventoryCategory.CRATES) {
+                    int line = 0;
+                    for (String crateId : new String[]{"crate_companion", "crate_rare", "crate_mythic"}) {
+                        int ownedCrates = CosmeticProfile.crateCount(crateId);
+                        if (ownedCrates <= 0) continue;
+                        String crateName = crateId.equals("crate_companion") ? "COMPANION"
+                            : crateId.equals("crate_rare") ? "RARE" : "MYTHIC";
+                        int itemWidth = Math.max(112, (half * 3) / 4);
+                        int itemX = x + 6 + (half - itemWidth) / 2;
+                        addSecondaryButton("OPEN " + crateName + " ×" + ownedCrates, b -> {
+                            if (CosmeticProfile.openCrate(crateId)) {
+                                Minecraft.getInstance().player.sendSystemMessage(Component.literal(
+                                    "§aCrate opened! You won " + CosmeticProfile.lastCrateReward().replace('_', ' ') + "."));
+                            } else {
+                                Minecraft.getInstance().player.sendSystemMessage(Component.literal(
+                                    "§cYou need a crate key to open this crate. Buy keys in the Shop."));
+                            }
+                            show(Page.INVENTORY);
+                        }, itemX, 138 + line * 26, itemWidth, 20);
+                        line++;
+                    }
+                    addSecondaryButton("CRATE KEYS ×" + CosmeticProfile.crateKeyCount(), b -> {
+                        shopCategory = ShopCategory.CRATES;
+                        show(Page.SHOP);
+                    }, x + 6, 138 + line * 26, Math.max(112, (half * 3) / 4), 20);
+                    if (line == 0 && CosmeticProfile.crateKeyCount() == 0)
+                        label(graphics, "No crates or keys yet — visit the Shop to buy them.", x + 24, 138, 0xFFFFFFFF);
                 }
                 if (inventoryCategory == InventoryCategory.ACCESSORIES && !CosmeticProfile.petHatItem().isBlank()) {
                     String customHatName = CosmeticProfile.petHatName();
@@ -447,9 +478,11 @@ public final class PartyGamesMenuScreen extends Screen {
             int modalX = (this.width - modalW) / 2;
             int modalY = Math.max(90, (this.height - 126) / 2);
             addPrimaryButton(CosmeticProfile.isOwned(selectedShopId) ? "EQUIP" : "BUY", b -> {
-                boolean success = selectedShopId.startsWith("crate_")
-                    ? CosmeticProfile.openCrate(selectedShopId, selectedShopPrice)
-                    : CosmeticProfile.buyOrEquip(selectedShopId, selectedShopPrice);
+                boolean success = selectedShopId.equals("crate_key")
+                    ? CosmeticProfile.buyCrateKey(selectedShopPrice)
+                    : selectedShopId.startsWith("crate_")
+                        ? CosmeticProfile.buyCrate(selectedShopId, selectedShopPrice)
+                        : CosmeticProfile.buyOrEquip(selectedShopId, selectedShopPrice);
                 if (!success && Minecraft.getInstance().player != null)
                     Minecraft.getInstance().player.sendSystemMessage(Component.literal("§cNot enough Bingold or unlock requirement not met."));
                 else shopPopupOpen = false;
@@ -581,6 +614,8 @@ public final class PartyGamesMenuScreen extends Screen {
         if (id.contains("villager")) return "🧑";
         if (id.contains("enderman")) return "👾";
         if (id.contains("dragon")) return "🐉";
+        if (id.equals("crate_key")) return "🗝";
+        if (id.startsWith("crate_")) return "🎁";
         if (id.startsWith("pet_pack")) return "🎁";
         if (id.contains("hat")) return "🎩";
         if (id.contains("scarf")) return "🧣";
@@ -597,10 +632,11 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private String shopItemDescription(String id) {
+        if (id.equals("crate_key")) return "A reusable purchase? No — each key opens one crate. Buy several keys to save them in your inventory.";
         if (id.startsWith("crate_")) return switch (id) {
-            case "crate_companion" -> "CONTENTS & BASE ODDS (before owned-reward exclusions): Toy Duck 45%, Mini Bee 35%, Fox 15%, Panda 5%. Each reward is added permanently to your collection.";
-            case "crate_rare" -> "CONTENTS & BASE ODDS (before owned-reward exclusions): Fox 40%, Panda 30%, Axolotl 20%, Turtle 9%, Ender Dragon 1%. Each reward is added permanently to your collection.";
-            default -> "CONTENTS & BASE ODDS (before owned-reward exclusions): Axolotl 45%, Turtle 30%, Ender Dragon 20%, Deadpool Pet 5%. Each reward is added permanently to your collection.";
+            case "crate_companion" -> "CONTENTS & BASE ODDS (before owned-reward exclusions): Toy Duck 45%, Mini Bee 35%, Fox 15%, Panda 5%. Buy crates to stack them; use one key to open each crate. Rewards are permanent.";
+            case "crate_rare" -> "CONTENTS & BASE ODDS (before owned-reward exclusions): Fox 40%, Panda 30%, Axolotl 20%, Turtle 9%, Ender Dragon 1%. Buy crates to stack them; use one key to open each crate. Rewards are permanent.";
+            default -> "CONTENTS & BASE ODDS (before owned-reward exclusions): Axolotl 45%, Turtle 30%, Ender Dragon 20%, Deadpool Pet 5%. Buy crates to stack them; use one key to open each crate. Rewards are permanent.";
         };
         if (id.equals("wolf")) return "A loyal wolf companion that follows you around the lobby.";
         if (id.equals("toy_duck")) return "A little toy duck companion for your party adventures.";
@@ -879,7 +915,9 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             case INVENTORY -> {
                 label(graphics, "YOUR INVENTORY", x + 12, 12, 0xFFFFFFFF);
-                label(graphics, "Select an owned item to equip it.", x + 12, 27, 0xFFE0E7FF);
+                label(graphics, inventoryCategory == InventoryCategory.CRATES
+                    ? "Crates stack in your inventory. One key opens one crate; rewards are permanent."
+                    : "Select an owned item to equip it.", x + 12, 27, 0xFFE0E7FF);
                 int count = 0;
                 for (String id : new String[]{"wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","crown","slime","paw_trail",
                     "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
