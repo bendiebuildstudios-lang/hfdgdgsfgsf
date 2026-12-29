@@ -27,6 +27,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private int selectedShopPrice;
     private int shopPage = 0;
     private int battlePassPage = 0;
+    private int comingSoonPage = 0;
     private int minigamePage = 0;
     private boolean shopPopupOpen;
     private String selectedCratePreview = "";
@@ -405,9 +406,10 @@ public final class PartyGamesMenuScreen extends Screen {
                 }
             }
             case COMING_SOON -> {
-                int cardGap = 12;
-                int cardW = (w - 48) / 3;
-                int cardY = 132;
+                addSecondaryButton("▲", b -> { comingSoonPage = Math.max(0, comingSoonPage - 1); show(Page.COMING_SOON); },
+                    x + w - 94, 82, 36, 22);
+                addSecondaryButton("▼", b -> { comingSoonPage = Math.min(1, comingSoonPage + 1); show(Page.COMING_SOON); },
+                    x + w - 52, 82, 36, 22);
             }
             case PARTY -> {
                 int actionGap = 10;
@@ -1005,13 +1007,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 label(graphics, "PARTY MINIGAMES", x + 24, 66, 0xFFFFE45C);
                 wrappedLabel(graphics,
                     "Start a minigame by yourself for practice, or invite friends for multiplayer.",
-                    x + 24, 88, Math.max(120, w - 48), 14, 2, 0xFFF1F3FF);
-                int columns = w >= 720 ? 3 : w >= 390 ? 2 : 1;
-                int gap = 10;
-                int innerWidth = Math.max(100, w - 32);
-                int cardW = Math.max(90, (innerWidth - gap * (columns - 1)) / columns);
-                int cardH = columns == 3 ? 142 : columns == 2 ? 104 : 72;
-                int cardTop = 122;
+                    x + 24, 88, Math.max(120, w - 150), 14, 2, 0xFFF1F3FF);
                 String[] titles = {"HUNGER GAMES / BR", "AMONG US", "HIDE AND SEEK",
                     "HOT POTATO", "ROCK PAPER SCISSORS", "CHECKERS"};
                 String[] descriptions = {
@@ -1022,26 +1018,26 @@ public final class PartyGamesMenuScreen extends Screen {
                     "Choose rock, paper or scissors before the countdown ends.",
                     "Play classic draughts against the bot or challenge a party member."
                 };
-                for (int i = 0; i < titles.length; i++) {
-                    int col = i % columns;
-                    int row = i / columns;
+                int gap = 12;
+                int innerWidth = Math.max(100, w - 44);
+                int cardW = Math.max(100, (innerWidth - gap) / 2);
+                int cardH = Math.max(76, Math.min(136, (panelHeight - 104 - gap) / 2));
+                int cardTop = 126;
+                int first = Math.min(comingSoonPage * 4, titles.length);
+                int last = Math.min(first + 4, titles.length);
+                for (int i = first; i < last; i++) {
+                    int local = i - first;
+                    int col = local % 2;
+                    int row = local / 2;
                     int cardX = x + 16 + col * (cardW + gap);
                     int cardY = cardTop + row * (cardH + gap);
                     panel(graphics, cardX, cardY, cardW, cardH, 0xFF5263A8);
                     label(graphics, titles[i], cardX + 10, cardY + 12, 0xFFFFE45C);
                     wrappedLabel(graphics, descriptions[i], cardX + 10, cardY + 36,
-                        Math.max(64, cardW - 20), 13, columns == 1 ? 3 : 4, 0xFFFFFFFF);
+                        Math.max(64, cardW - 20), 13, 4, 0xFFFFFFFF);
                 }
-                int rows = (titles.length + columns - 1) / columns;
-                int footerY = cardTop + rows * cardH + (rows - 1) * gap + 12;
-                if (footerY < this.height - 38) {
-                    wrappedLabel(graphics,
-                        "ROCK PAPER SCISSORS  •  ONLINE CHALLENGES",
-                        x + 24, footerY, Math.max(120, w - 48), 14, 2, 0xFFFFE45C);
-                } else {
-                    centered(graphics, "ROCK PAPER SCISSORS",
-                        centre, this.height - 24, 0xFFFFE45C);
-                }
+                centered(graphics, "PAGE " + (comingSoonPage + 1) + " / 2",
+                    centre, this.height - 28, 0xFFFFE45C);
             }
         }
         if (page == Page.SHOP && shopPopupOpen && !selectedShopId.isEmpty()) {

@@ -111,7 +111,7 @@ public final class PartyMinigameHud implements HudElement {
                 graphics.centeredText(client.font, Component.literal("YOU HAVE THE POTATO — PASS IT!"),
                     centre, 58, 0xFFFFD65A);
             } else {
-                graphics.centeredText(client.font, Component.literal("Stay close to pass range • /hotepotato end"),
+                graphics.centeredText(client.font, Component.literal("Stay close to pass range • /hotpotato end"),
                     centre, 58, 0xFFE8E8E8);
             }
             return;

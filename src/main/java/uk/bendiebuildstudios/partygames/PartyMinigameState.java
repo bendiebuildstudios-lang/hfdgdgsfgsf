@@ -741,6 +741,23 @@ public final class PartyMinigameState {
             int chestIndex=HungerGamesMapManager.chestIndex(hgBlock.getBlockPos());
             if(chestIndex>=0){requestAction("loot",Integer.toString(chestIndex));worldActionCooldown=12;return;}
         }
+        if(game==Game.HUNGER_GAMES&&active&&client.options.keyAttack.consumeClick()&&worldActionCooldown==0
+            &&client.hitResult instanceof EntityHitResult hit
+            &&hit.getEntity() instanceof net.minecraft.world.entity.player.Player victim){
+            String targetId=playerIdForName(victim.getName().getString());
+            if(!targetId.isBlank()&&!targetId.equals(local)){
+                requestAction("attack",targetId);worldActionCooldown=10;return;
+            }
+        }
+        if(game==Game.HOT_POTATO&&active&&local.equals(potatoHolder)
+            &&client.options.keyAttack.consumeClick()&&worldActionCooldown==0
+            &&client.hitResult instanceof EntityHitResult hit
+            &&hit.getEntity() instanceof net.minecraft.world.entity.player.Player victim){
+            String targetId=playerIdForName(victim.getName().getString());
+            if(!targetId.isBlank()&&!targetId.equals(local)){
+                requestAction("hitpass",targetId);worldActionCooldown=10;return;
+            }
+        }
         if(game==Game.AMONG_US&&active&&(client.options.keyAttack.isDown()||client.options.keyUse.isDown())&&worldActionCooldown==0){
             PlayerState me=PLAYERS.get(local);
             if(client.hitResult instanceof net.minecraft.world.phys.BlockHitResult block){
@@ -777,19 +794,7 @@ public final class PartyMinigameState {
                 if(!target.isBlank()){requestAction("kill",target);worldActionCooldown=15;}
             }
         }
-        if (game != Game.HOT_POTATO) return;
-        float health = client.player.getHealth();
-        if (previousHealth >= 0.0F && health < previousHealth
-            && localPlayerId().equals(potatoHolder)) {
-            var damage = client.player.getLastDamageSource();
-            if (damage != null && damage.getEntity() instanceof net.minecraft.world.entity.player.Player attacker) {
-                String attackerId = playerIdForName(attacker.getName().getString());
-                if (!attackerId.isBlank() && !attackerId.equals(localPlayerId())) {
-                    requestAction("hitpass", attackerId);
-                }
-            }
-        }
-        previousHealth = health;
+        // Hot Potato passes on a direct punch input, even when the server has PvP damage disabled.
     }
 
 
