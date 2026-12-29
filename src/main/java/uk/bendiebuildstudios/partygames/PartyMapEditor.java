@@ -195,7 +195,7 @@ public final class PartyMapEditor {
   int index=tasks.indexOf(p);if(index<0){tasks.add(p);index=tasks.size()-1;taskRooms.add("");}
   while(taskRooms.size()<tasks.size())taskRooms.add("");
   if(room!=null&&!room.isBlank())taskRooms.set(index,room.trim());
-  try{saveToDisk();String label=taskRooms.get(index).isBlank()?"":" in room "+taskRooms.get(index);source.sendFeedback(Component.literal("§aTask "+(index+1)+label+" added at "+p.x()+", "+p.y()+", "+p.z()+"."));completeGuide(4,source);return 1;}
+  try{saveToDisk();String label=taskRooms.get(index).isBlank()?"":" in room "+taskRooms.get(index);source.sendFeedback(Component.literal("§aTask "+(index+1)+label+" added at "+p.x()+", "+p.y()+", "+p.z()+"."));completeGuide(2,source);return 1;}
   catch(IOException e){source.sendFeedback(Component.literal("§cCould not save task: "+e.getMessage()));return 0;}
  }
  public static int setRoom(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -228,7 +228,7 @@ public final class PartyMapEditor {
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
   Minecraft client=Minecraft.getInstance();if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook at the lights repair block first."));return 0;}
   mapName=name;activeMap=name;BlockPos b=hit.getBlockPos();lightsSwitch=new Point(b.getX(),b.getY(),b.getZ());
-  try{saveToDisk();source.sendFeedback(Component.literal("§aLights repair location saved."));completeGuide(5,source);return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save lights location: "+ex.getMessage()));return 0;}
+  try{saveToDisk();source.sendFeedback(Component.literal("§aLights repair location saved."));completeGuide(4,source);return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save lights location: "+ex.getMessage()));return 0;}
  }
  public static int setButton(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
@@ -238,7 +238,7 @@ public final class PartyMapEditor {
   Minecraft client=Minecraft.getInstance();
   if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook directly at a block first."));return 0;}
   BlockPos b=hit.getBlockPos();meetingButton=new Point(b.getX(),b.getY(),b.getZ());
-  try{saveToDisk();source.sendFeedback(Component.literal("§aMeeting button saved as a client-only beacon."));completeGuide(6,source);return 1;}
+  try{saveToDisk();source.sendFeedback(Component.literal("§aMeeting button saved as a client-only beacon."));completeGuide(3,source);return 1;}
   catch(IOException e){source.sendFeedback(Component.literal("§cCould not save meeting button: "+e.getMessage()));return 0;}
  }
  public static int removeTask(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -326,7 +326,7 @@ public final class PartyMapEditor {
   if(name.isBlank()||!List.of("disney","arcade","marvel","british","fortnite","food").contains(value)){source.sendFeedback(Component.literal("§cChoose a map and theme: disney, arcade, marvel, british, fortnite or food."));return 0;}
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
   mapName=name;activeMap=name;mapTheme=value;
-  try{saveToDisk();source.sendFeedback(Component.literal("§a"+name+" theme saved as "+value+"."));completeGuide(2,source);return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save theme: "+ex.getMessage()));return 0;}
+  try{saveToDisk();source.sendFeedback(Component.literal("§a"+name+" theme saved as "+value+"."));return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save theme: "+ex.getMessage()));return 0;}
  }
  private static String normaliseGameMode(String raw){
   String value=raw==null?"":raw.trim().toLowerCase(Locale.ROOT).replace("_","").replace("-","");
@@ -343,7 +343,7 @@ public final class PartyMapEditor {
    if(HungerGamesMapManager.contains(name)) HungerGamesMapManager.use(name,source);
    else HungerGamesMapManager.create(name,source);
   }
-  try{saveToDisk();source.sendFeedback(Component.literal("§aAdded "+displayGameMode(value)+" to "+name+". Existing game modes are kept: "+String.join(", ",mapGameModes)+"."));guideStep=0;showGuide(source);return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save game mode: "+ex.getMessage()));return 0;}
+  try{saveToDisk();source.sendFeedback(Component.literal("§aAdded "+displayGameMode(value)+" to "+name+". Existing game modes are kept: "+String.join(", ",mapGameModes)+"."));guideStep=1;showGuide(source);return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save game mode: "+ex.getMessage()));return 0;}
  }
  public static int convert(String name,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   return setGameMode(name,gameMode,source);
@@ -411,7 +411,9 @@ public final class PartyMapEditor {
   Component next=Component.literal("§a§l[NEXT]").withStyle(Style.EMPTY.withColor(0x55FF55).withClickEvent(new ClickEvent.RunCommand("/amap next")));
   source.sendFeedback(line.append(next));
  }
- public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){guideStep=0;showGuide(source);return 1;}
+ public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  guideStep=!mapName.isBlank()&&Files.exists(file(mapName))?1:0;showGuide(source);return 1;
+ }
  public static int nextGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if(guideStep<0)guideStep=0;else guideStep++;showGuide(source);return 1;}
  private static void completeGuide(int step,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if(guideStep==step){guideStep++;showGuide(source);}}
  public static int setBotSpawn(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -419,13 +421,13 @@ public final class PartyMapEditor {
   if(id<1||id>3||mapName.isBlank()){source.sendFeedback(Component.literal("§cUse /amap setbot 1, 2 or 3 while editing a map."));return 0;}
   Minecraft client=Minecraft.getInstance();if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook at the floor block where the bot should stand."));return 0;}
   BlockPos p=hit.getBlockPos().relative(hit.getDirection());botSpawns.put(id,new Point(p.getX(),p.getY(),p.getZ()));
-  try{saveToDisk();source.sendFeedback(Component.literal("§aPractice Bot "+id+" spawn saved. It will only appear in solo tests."));return 1;}
+  try{saveToDisk();source.sendFeedback(Component.literal("§aPractice Bot "+id+" spawn saved. It will only appear in solo tests."));completeGuide(mapGameMode.equals("hidenseek")?3:5,source);return 1;}
   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save bot spawn: "+ex.getMessage()));return 0;}
  }
  public static int setWaypoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()||Minecraft.getInstance().player==null){source.sendFeedback(Component.literal("§cLoad or edit an Among Us/Hide and Seek map first, then use /amap waypoint."));return 0;}
   BlockPos pos=Minecraft.getInstance().player.blockPosition();waypoint=new Point(pos.getX(),pos.getY()-1,pos.getZ());
-  try{saveToDisk();source.sendFeedback(Component.literal("§aMinigame map waypoint saved for "+mapName+" at "+waypoint.x()+", "+waypoint.y()+", "+waypoint.z()+"."));return 1;}
+  try{saveToDisk();source.sendFeedback(Component.literal("§aMinigame map waypoint saved for "+mapName+" at "+waypoint.x()+", "+waypoint.y()+", "+waypoint.z()+"."));if(mapGameMode.equals("hidenseek"))completeGuide(2,source);return 1;}
   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save waypoint: "+ex.getMessage()));return 0;}
  }
  public static int toggleWaypoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -437,7 +439,7 @@ public final class PartyMapEditor {
  public static void completeExternalGuideStep(int step,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){completeGuide(step,source);}
  public static int save(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()||area.isEmpty()){source.sendFeedback(Component.literal("§cNo map area to save."));return 0;}
-  try{saveToDisk();recording=false;activeMap=mapName;source.sendFeedback(Component.literal("§aSaved "+mapName+" • "+area.size()+" floor tiles • "+tasks.size()+" tasks. Use /amap edit "+mapName+" to add more later."));completeGuide(mapGameMode.equals("hungergames")?7:8,source);return 1;}
+  try{saveToDisk();recording=false;activeMap=mapName;source.sendFeedback(Component.literal("§aSaved "+mapName+" • "+area.size()+" floor tiles • "+tasks.size()+" tasks. Use /amap edit "+mapName+" to add more later."));completeGuide(switch(mapGameMode){case "amongus"->6;case "hidenseek"->4;case "hungergames"->7;case "hotpotato"->3;default->2;},source);return 1;}
   catch(IOException e){source.sendFeedback(Component.literal("§cMap save failed: "+e.getMessage()));return 0;}
  }
  public static int stop(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){recording=false;source.sendFeedback(Component.literal("§eMap recording stopped."));return 1;}
