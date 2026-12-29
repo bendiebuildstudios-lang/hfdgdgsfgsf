@@ -662,8 +662,8 @@ public final class PartyMinigameState {
         } else if ("kill".equals(action) && "IMPOSTOR".equals(p.role) && !meetingActive && data.has("target")) {
             PlayerState target=PLAYERS.get(data.get("target").getAsString());
             if(target==null||!target.alive||!"CREWMATE".equals(target.role))return;
-            boolean inRange=soloTest&&target.id.startsWith("practice-bot");
             Minecraft client=Minecraft.getInstance();
+            boolean inRange=soloTest&&target.id.startsWith("practice-bot")&&target.botPositionSet&&client.player!=null&&client.player.distanceToSqr(target.botX,target.botY,target.botZ)<=16.0;
             if(!soloTest&&client.level!=null){
                 var actor=client.level.players().stream().filter(e->e.getName().getString().equals(p.name)).findFirst().orElse(null);
                 var victim=client.level.players().stream().filter(e->e.getName().getString().equals(target.name)).findFirst().orElse(null);
@@ -960,9 +960,9 @@ public final class PartyMinigameState {
                 targetId = playerIdForName(victim.getName().getString());
             } else if (soloTest) {
                 PlayerState nearest = PLAYERS.values().stream()
-                    .filter(p -> p.id.startsWith("practice-bot-") && p.alive && "CREWMATE".equals(p.role))
+                    .filter(p -> p.id.startsWith("practice-bot") && p.botPositionSet && p.alive && "CREWMATE".equals(p.role))
                     .min(java.util.Comparator.comparingDouble(p -> client.player.distanceToSqr(p.botX, p.botY, p.botZ))).orElse(null);
-                if (nearest != null && client.player.distanceToSqr(nearest.botX, nearest.botY, nearest.botZ) <= 64.0)
+                if (nearest != null && client.player.distanceToSqr(nearest.botX, nearest.botY, nearest.botZ) <= 16.0)
                     targetId = nearest.id;
             }
             if (!targetId.isBlank()) { requestAction("kill", targetId); worldActionCooldown = 12; }
@@ -1108,7 +1108,7 @@ public final class PartyMinigameState {
             if (entity == null) continue;
             if (game == Game.HIDE_AND_SEEK && "HIDER".equals(player.role) && !player.ready) {
                 originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
-            } else if (game == Game.AMONG_US && !player.alive) {
+            } else if (game == Game.AMONG_US && (!player.alive || entity != client.player)) {
                 originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
             } else {
                 Boolean original = originalInvisibility.remove(player.name); if (original != null) entity.setInvisible(original);
