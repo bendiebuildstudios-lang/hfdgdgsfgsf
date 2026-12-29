@@ -392,7 +392,10 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .executes(context -> PartyMapEditor.edit(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("use").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.use(StringArgumentType.getString(context, "name"), context.getSource()))))
-                .then(ClientCommands.literal("guide").executes(context->PartyMapEditor.guide(context.getSource())))
+                .then(ClientCommands.literal("guide").executes(context->PartyMapEditor.guide(context.getSource()))
+                    .then(ClientCommands.argument("gamemode",StringArgumentType.word())
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato"),builder))
+                        .executes(context->PartyMapEditor.guide(StringArgumentType.getString(context,"gamemode"),context.getSource()))))
                 .then(ClientCommands.literal("next").executes(context->PartyMapEditor.nextGuide(context.getSource())))
                 .then(ClientCommands.literal("setbot").then(ClientCommands.argument("id",StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("1","2","3"),builder))
@@ -427,7 +430,6 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("warppoint").executes(context->HungerGamesMapManager.setWarpPoint(context.getSource())))
                 .then(ClientCommands.literal("startpoint").executes(context->HungerGamesMapManager.setStartPoint(context.getSource())))
                 .then(ClientCommands.literal("track").executes(context->HungerGamesMapManager.toggleRoute(context.getSource())))
-                .then(ClientCommands.literal("arenaguide").executes(context->HungerGamesMapManager.guide(context.getSource())))
                 .then(ClientCommands.literal("arenanext").executes(context->HungerGamesMapManager.nextGuide(context.getSource())))
                 .then(ClientCommands.literal("arenaclear").then(ClientCommands.argument("section",StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("spawns","chests","podium","bounds","all"),builder))
@@ -501,7 +503,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                             Minecraft.getInstance().player.connection.sendCommand(warp.startsWith("/")?warp.substring(1):warp);
                         return 1;
                     })))
-                .then(ClientCommands.literal("setmeetingbutton").then(ClientCommands.argument("name", StringArgumentType.word())
+                .then(ClientCommands.literal("setmeetingbutton").executes(context->PartyMapEditor.setButton("",context.getSource())).then(ClientCommands.argument("name", StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                     .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("setmeeting").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
@@ -517,7 +520,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("placebot").then(ClientCommands.argument("bot", StringArgumentType.word())
-                    .executes(context -> PartyMinigameState.beginBotPlacement(StringArgumentType.getString(context, "bot"), context.getSource()))))
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("1","2","3"),builder))
+                    .executes(context -> PartyMinigameState.isActive()?PartyMinigameState.beginBotPlacement(StringArgumentType.getString(context, "bot"), context.getSource()):PartyMapEditor.setBotSpawn(StringArgumentType.getString(context,"bot"),context.getSource()))))
                 .then(ClientCommands.literal("beacon").executes(context -> PartyMapEditor.toggleBeacons("", context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.toggleBeacons(StringArgumentType.getString(context, "name"), context.getSource()))))
@@ -597,18 +601,17 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("playwalk").executes(context -> PartyBingoNpc.playWalk(context.getSource())))
                 .then(ClientCommands.literal("preview").executes(context -> PartyBingoNpc.preview(context.getSource()))));
 
-            dispatcher.register(ClientCommands.literal("bparty")
-                .then(ClientCommands.literal("cosmetics").executes(context -> {
-                    var source = context.getSource();
-                    source.sendFeedback(Component.literal("§6§lPARTY COSMETICS — HELD ITEM SETUP"));
-                    source.sendFeedback(Component.literal("§e/bmap addhat <name> <shop|battlepass> <price|tier> §7— Register the held hat for the shop or Battle Pass."));
-                    source.sendFeedback(Component.literal("§e/bmap sethat / createhat §7— Aliases for addhat with the same arguments."));
-                    source.sendFeedback(Component.literal("§e/bmap removehat §7— Remove the saved pet hat."));
-                    source.sendFeedback(Component.literal("§7These are the held-item cosmetic commands currently implemented."));
-                    source.sendFeedback(Component.literal("§cNo held-item Hunger Games weapon registration command is currently implemented."));
-                    source.sendFeedback(Component.literal("§7Arena setup uses /hgmap chest to register chest locations, not held weapons."));
-                    return 1;
-                })));
+            dispatcher.register(ClientCommands.literal("partycosmetics").executes(context -> {
+                var source=context.getSource();
+                source.sendFeedback(Component.literal("§6§lPARTY COSMETICS — HELD ITEM SETUP"));
+                source.sendFeedback(Component.literal("§e/bmap sethat <name> <shop|battlepass> <price|tier> §7— Save held hat (addhat/createhat aliases)."));
+                source.sendFeedback(Component.literal("§e/bmap removehat §7— Remove hat."));
+                source.sendFeedback(Component.literal("§e/bmap setcrate [companion|rare|mythic] §7— Save held crate model."));
+                source.sendFeedback(Component.literal("§e/bmap resetcrate §7— Reset crate models."));
+                source.sendFeedback(Component.literal("§e/bcosmetics §7— Edit cosmetic catalog."));
+                source.sendFeedback(Component.literal("§e/hgmap models §7— Separate HG/BR arsenal editor."));
+                return 1;
+            }));
             List<String> cosmeticIds = List.of(
                 "wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","slime","fox","axolotl","panda","turtle","parrot",
                 "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
