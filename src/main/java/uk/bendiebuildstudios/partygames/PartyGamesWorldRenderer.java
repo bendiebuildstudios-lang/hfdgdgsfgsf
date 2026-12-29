@@ -133,11 +133,14 @@ public final class PartyGamesWorldRenderer {
         context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(texture), (pose, out) -> {
             for (PartyMapEditor.Point point : area) {
                 if (Math.abs(point.x() - px) > 50 || Math.abs(point.z() - pz) > 50) continue;
-                double x=point.x(), y=point.y()+0.025, z=point.z();
+                // Map points store the floor block position (one block below the player's feet).
+                // Put the translucent paint just above that block's top face, not inside the player's body.
+                double x=point.x(), y=point.y()+1.015, z=point.z();
                 floorQuad(out,pose,x,y,z,x+1,y,z+1,35,255,75,115);
             }
             if (!occupied.contains(column(px,pz))) {
-                double x=px,y=client.player.getY()-0.96,z=pz;
+                // The warning tile is also a floor overlay: align it with the player's foot plane.
+                double x=px,y=client.player.getY()+0.015,z=pz;
                 floorQuad(out,pose,x,y,z,x+1,y,z+1,255,45,45,165);
             }
         });
