@@ -203,9 +203,11 @@ public final class PartyMinigameScreen extends Screen {
             graphics.centeredText(font, Component.literal("TIME LEFT: " + (PartyMinigameState.timer() / 20) + "s"), cx, 90, 0xFFB8C8FF);
             PartyMinigameState.PlayerState me = PartyMinigameState.player(PartyMinigameState.localPlayerId());
             if (me != null) {
-                String privateInfo = PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
-                    ? "HEALTH: " + me.health + " • ITEM: " + me.item
-                    : "YOUR ROLE: " + me.role + " • TASKS: " + me.tasksDone + " • HEALTH: " + me.health + " • ITEM: " + me.item;
+                String privateInfo = PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US
+                    ? "YOUR ROLE: " + me.role + " • TASKS: " + me.tasksDone + " • HEALTH: " + me.health + " • ITEM: " + me.item
+                    : PartyMinigameState.game() == PartyMinigameState.Game.HIDE_AND_SEEK
+                        ? "YOUR ROLE: " + me.role + " • HEALTH: " + me.health
+                        : "HEALTH: " + me.health + " • ITEM: " + me.item;
                 graphics.centeredText(font, Component.literal(privateInfo), cx, 112, 0xFFFFE45C);
                 if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && !PartyMinigameState.meetingActive() && PartyMinigameState.taskCount() > 0)
                     graphics.centeredText(font, Component.literal("MAP TASKS: punch each glowing white block • use the arrow at the top to navigate"),
@@ -219,7 +221,9 @@ public final class PartyMinigameScreen extends Screen {
                 String line = PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS
                     ? p.name + "  •  SCORE " + p.score + "  •  " + (p.choice.isEmpty() ? "CHOOSING" : "LOCKED IN")
                     : (p.alive ? "● " : "✕ ") + p.name + suit + "  " + (p.alive ? "ALIVE" : "OUT")
-                        + "  HP " + p.health + "  TASKS " + p.tasksDone + "  " + p.item;
+                        + "  HP " + p.health
+                        + (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US ? "  TASKS " + p.tasksDone : "")
+                        + "  " + p.item;
                 graphics.centeredText(font, Component.literal(line), cx, y, p.alive ? 0xFFFFFFFF : 0xFF888888);
                 y += 16;
             }

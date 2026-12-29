@@ -63,7 +63,7 @@ public final class PartyCheckersScreen extends Screen {
     }
     @Override public void tick(){super.tick();if(!boardAtInit&&(PartyCheckersState.active()||!lobbyAtInit.equals(PartyGamesRelayClient.lobbyCode())))Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
-        if(PartyCheckersState.active()){
+        if(PartyCheckersState.active()&&!inventoryOpen){
             int size=Math.min(440,Math.min(width-32,height-112));int left=(width-size)/2,top=(height-size)/2-8;
             if(e.x()>=left&&e.x()<left+size&&e.y()>=top&&e.y()<top+size){
                 int col=(int)((e.x()-left)*8/size),row=(int)((e.y()-top)*8/size),sq=row*8+col;
