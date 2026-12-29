@@ -630,11 +630,11 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private String shopItemDescription(String id) {
-        if (id.equals("crate_key")) return "A reusable purchase? No — each key opens one crate. Buy several keys to save them in your inventory.";
+        if (id.equals("crate_key")) return "One key opens one crate of any type. Crates show their full item list and drop odds before you buy.";
         if (id.startsWith("crate_")) return switch (id) {
-            case "crate_companion" -> "CONTENTS & BASE ODDS (before owned-reward exclusions): Toy Duck 45%, Mini Bee 35%, Fox 15%, Panda 5%. Buy crates to stack them; use one key to open each crate. Rewards are permanent.";
-            case "crate_rare" -> "CONTENTS & BASE ODDS (before owned-reward exclusions): Fox 40%, Panda 30%, Axolotl 20%, Turtle 9%, Ender Dragon 1%. Buy crates to stack them; use one key to open each crate. Rewards are permanent.";
-            default -> "CONTENTS & BASE ODDS (before owned-reward exclusions): Axolotl 45%, Turtle 30%, Ender Dragon 20%, Deadpool Pet 5%. Buy crates to stack them; use one key to open each crate. Rewards are permanent.";
+            case "crate_companion" -> "DROP ODDS: Toy Duck 45% • Mini Bee 35% • Fox 15% • Panda 5%. Base odds; owned rewards are excluded. Crates stack; one key opens one. Rewards are permanent.";
+            case "crate_rare" -> "DROP ODDS: Fox 40% • Panda 30% • Axolotl 20% • Turtle 9% • Ender Dragon 1%. Base odds; owned rewards are excluded. Crates stack; one key opens one. Rewards are permanent.";
+            default -> "DROP ODDS: Axolotl 45% • Turtle 30% • Ender Dragon 20% • Deadpool Pet 5%. Base odds; owned rewards are excluded. Crates stack; one key opens one. Rewards are permanent.";
         };
         if (id.equals("wolf")) return "A loyal wolf companion that follows you around the lobby.";
         if (id.equals("toy_duck")) return "A little toy duck companion for your party adventures.";
