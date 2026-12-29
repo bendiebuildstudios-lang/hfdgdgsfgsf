@@ -25,6 +25,7 @@ public final class PartyNpcPet extends RemotePlayer {
     private static final HttpClient HTTP=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
     private static final Map<String,PlayerSkin> SKINS=new ConcurrentHashMap<>();
     private static final Set<String> PENDING=ConcurrentHashMap.newKeySet();
+    private static final Map<String,Long> RETRY_AT=new ConcurrentHashMap<>();
     private final String pet;
     public PartyNpcPet(ClientLevel level,String pet){
         super(level,new GameProfile(UUID.nameUUIDFromBytes(("party-pet:"+pet).getBytes(java.nio.charset.StandardCharsets.UTF_8)),pet.length()>16?pet.substring(0,16):pet));
@@ -35,10 +36,11 @@ public final class PartyNpcPet extends RemotePlayer {
         if(url.isBlank())return super.getSkin();
         PlayerSkin cached=SKINS.get(url);
         if(cached!=null)return cached;
-        if(PENDING.add(url)){
+        if(System.currentTimeMillis()>=RETRY_AT.getOrDefault(url,0L)&&PENDING.add(url)){
             HTTP.sendAsync(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(12)).GET().build(),
                 HttpResponse.BodyHandlers.ofInputStream()).whenComplete((response,error)->{
-                    if(error!=null||response==null)return;
+                    RETRY_AT.put(url,System.currentTimeMillis()+30_000L);
+                    if(error!=null||response==null){PENDING.remove(url);return;}
                     try(var input=response.body()){
                         if(response.statusCode()!=200)return;
                         byte[] bytes=input.readNBytes(262145);
@@ -54,7 +56,7 @@ public final class PartyNpcPet extends RemotePlayer {
                             };
                             SKINS.put(url,PlayerSkin.insecure(skin,null,null,PlayerModelType.WIDE));
                         });
-                    }catch(Exception ignored){}
+                    }catch(Exception ignored){}finally{PENDING.remove(url);}
                 });
         }
         return super.getSkin();

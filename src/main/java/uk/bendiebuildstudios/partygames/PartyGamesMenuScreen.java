@@ -29,6 +29,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private int battlePassPage = 0, selectedPassTier=1, selectedPassSlot=0;
     private boolean passColourPicker;
     private String crateRoomId="crate_companion",crateReveal="",crateStatus="";
+    private java.util.List<String> crateRollPool=java.util.List.of();
     private long crateRevealStart;
     private static final String[] CRATES={"crate_companion","crate_rare","crate_mythic"};
     private static final String[] CRATE_ANIMATIONS={"animation_chest","animation_roll","animation_comet","animation_portal","animation_rain","animation_vault"};
@@ -485,7 +486,7 @@ public final class PartyGamesMenuScreen extends Screen {
             int modalW = Math.min(430, this.width - 40);
             int modalX = (this.width - modalW) / 2;
             int modalY = Math.max(70, (this.height - 184) / 2);
-            addPrimaryButton(CosmeticProfile.isOwned(selectedShopId) ? "EQUIP" : "BUY", b -> {
+            addPrimaryButton(!selectedShopId.startsWith("crate_")&&CosmeticProfile.isOwned(selectedShopId) ? "EQUIP" : "BUY", b -> {
                 boolean success = selectedShopId.equals("crate_key")
                     ? CosmeticProfile.buyCrateKey(selectedShopPrice)
                     : selectedShopId.startsWith("crate_")
@@ -661,11 +662,12 @@ public final class PartyGamesMenuScreen extends Screen {
 
     private String shopItemDescription(String id) {
         if (id.equals("crate_key")) return "A reusable key opens crates of any type. Crates show their full item list and drop odds before you buy.";
-        if (id.startsWith("crate_")) return switch (id) {
-            case "crate_companion" -> "DROP ODDS: Toy Duck 45% • Mini Bee 35% • Fox 15% • Panda 5%. Base odds; owned rewards are excluded. Crates stack; a reusable key unlocks them. Crate drops are permanent, including Plunder drops.";
-            case "crate_rare" -> "DROP ODDS: Fox 40% • Panda 30% • Axolotl 20% • Turtle 9% • Ender Dragon 1%. Base odds; owned rewards are excluded. Crates stack; a reusable key unlocks them. Crate drops are permanent, including Plunder drops.";
-            default -> "DROP ODDS: Axolotl 45% • Turtle 30% • Ender Dragon 20% • Deadpool Pet 5%. Base odds; owned rewards are excluded. Crates stack; a reusable key unlocks them. Crate drops are permanent, including Plunder drops.";
-        };
+        if (id.startsWith("crate_")) {
+            var pool=CosmeticProfile.cratePool(id);
+            int total=pool.stream().mapToInt(item->Integer.parseInt(item[1])).sum();
+            if(total==0)return "Every available reward is already owned.";
+            return "DROP ODDS: "+pool.stream().map(item->rewardName(item[0])+" "+String.format(java.util.Locale.ROOT,"%.1f%%",Integer.parseInt(item[1])*100.0/total)).collect(java.util.stream.Collectors.joining(" • "))+". One reusable key. Crate drops are permanent.";
+        }
         if (id.equals("wolf")) return "A loyal wolf companion that follows you around the lobby.";
         if (id.equals("toy_duck")) return "A little toy duck companion for your party adventures.";
         if (id.equals("mini_bee")) return "A tiny buzzing bee companion.";
@@ -1022,6 +1024,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 : selectedShopId.startsWith("card_") ? "Win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games"
                 : selectedShopId.startsWith("sound_") ? "Win " + CosmeticProfile.soundPackWinsRequired(selectedShopId) + " games"
                 : "Price: 🪙 " + selectedShopPrice + "  •  Balance: 🪙 " + CosmeticProfile.bingold();
+            if(CosmeticProfile.plunderSecondsRemaining()>0)requirement="PLUNDER — FREE";
             centered(graphics, requirement, this.width / 2, modalY + 112, 0xFFB9C9FF);
         }
         if (page == Page.INVENTORY && !selectedCratePreview.isEmpty()) {
@@ -1094,7 +1097,8 @@ public final class PartyGamesMenuScreen extends Screen {
         if(mc.player!=null)PlayerFaceExtractor.extractRenderState(g,mc.player.getSkin(),13,6,35);
         else PlayerFaceExtractor.extractRenderState(g,DefaultPlayerSkin.get(mc.getUser().getProfileId()),13,6,35);
         // Preserve the approved baked labels, adding only live balances and state.
-        centered(g,"B "+CosmeticProfile.bingold(),698,18,0xFFFFD84D);
+        largeItem(g,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT),650,10,22);
+        centered(g,Integer.toString(CosmeticProfile.bingold()),706,18,0xFFFFD84D);
         g.fill(744,8,790,36,0xA428124B);centered(g,"PARTY "+PartyGamesRelayClient.players().size(),767,17,0xFFFFFFFF);
         int xp=CosmeticProfile.battlePassXP(),tier=CosmeticProfile.battlePassTier();
         g.fill(20,145,370,179,0xAA1B0739);
@@ -1195,12 +1199,12 @@ public final class PartyGamesMenuScreen extends Screen {
         if(chosen.isEmpty())chosen=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CHEST);
         largeItem(g,chosen,cx-44,cy-55,88);
         wrappedLabel(g,shopItemDescription(crateRoomId),Math.max(12,cx-135),cy+40,270,12,3,0xFFD9D6E9);
-        int y=height-44;
+        int y=height-44,cardW=Math.max(42,Math.min(87,(width-136)/3-5));
         for(int i=0;i<3;i++){
-            int x=12+i*92;
-            g.fill(x,y,x+87,y+32,crateRoomId.equals(CRATES[i])?col:0xFF342849);
-            centered(g,CRATES[i].substring(6).toUpperCase(java.util.Locale.ROOT),x+43,y+4,crateRoomId.equals(CRATES[i])?0xFF1C1329:0xFFFFFFFF);
-            centered(g,"×"+CosmeticProfile.crateCount(CRATES[i]),x+43,y+18,crateRoomId.equals(CRATES[i])?0xFF1C1329:0xFFFFFFFF);
+            int x=12+i*(cardW+5);
+            g.fill(x,y,x+cardW,y+32,crateRoomId.equals(CRATES[i])?col:0xFF342849);
+            centered(g,CRATES[i].substring(6).toUpperCase(java.util.Locale.ROOT),x+cardW/2,y+4,crateRoomId.equals(CRATES[i])?0xFF1C1329:0xFFFFFFFF);
+            centered(g,"×"+CosmeticProfile.crateCount(CRATES[i]),x+cardW/2,y+18,crateRoomId.equals(CRATES[i])?0xFF1C1329:0xFFFFFFFF);
         }
         int openX=width-110;g.fill(openX,y,width-12,y+32,col);centered(g,"OPEN CRATE",openX+49,y+11,0xFF1C1329);
         if(!crateStatus.isBlank())centered(g,crateStatus,cx,height-59,0xFFFFD84D);
@@ -1214,7 +1218,8 @@ public final class PartyGamesMenuScreen extends Screen {
                 for(int i=-4;i<=4;i++){
                     int x=cx+i*47-(int)(Math.sin(t*0.5)*48*t)%47;
                     g.fill(x-21,cy-28,x+21,cy+28,col);g.fill(x-19,cy-26,x+19,cy+26,0xFF24233E);
-                    String id=CosmeticProfile.battlePassReward(Math.floorMod(i+(int)(t*13),60)+1,0);
+                    String id=crateRollPool.isEmpty()?crateReveal:crateRollPool.get(Math.floorMod(i+(int)(t*13),crateRollPool.size()));
+                    if(i==0&&t>2.5f)id=crateReveal;
                     largeItem(g,rewardStack(id),x-13,cy-13,26);
                 }
                 g.fill(cx-2,cy-35,cx+2,cy+35,0xFFFFFFFF);
@@ -1252,8 +1257,10 @@ public final class PartyGamesMenuScreen extends Screen {
             return true;
         }
         if(hit(x,y,12,12,82,34)){show(Page.INVENTORY);return true;}
-        for(int i=0;i<3;i++)if(hit(x,y,12+i*92,height-44,99+i*92,height-12)){crateRoomId=CRATES[i];crateStatus="";return true;}
+        int cardW=Math.max(42,Math.min(87,(width-136)/3-5));
+        for(int i=0;i<3;i++)if(hit(x,y,12+i*(cardW+5),height-44,12+i*(cardW+5)+cardW,height-12)){crateRoomId=CRATES[i];crateStatus="";return true;}
         if(hit(x,y,width-110,height-44,width-12,height-12)){
+            crateRollPool=CosmeticProfile.cratePool(crateRoomId).stream().map(item->item[0]).toList();
             if(CosmeticProfile.openCrate(crateRoomId)){crateReveal=CosmeticProfile.lastCrateReward();crateRevealStart=System.currentTimeMillis();playRedeemSound(true);}
             else{crateStatus="You need an owned crate, key and an unowned reward.";playRedeemSound(false);}
             return true;

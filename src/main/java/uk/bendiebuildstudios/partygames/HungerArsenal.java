@@ -97,19 +97,15 @@ public final class HungerArsenal {
     }
     public static synchronized Model roundModel(String id){return ROUND.get(id);}
     public static synchronized Model loot(boolean rare,Random random){
-        int[] regular={55,28,12,4,1,1},special={10,20,32,24,10,4};
-        int[] weights=rare?special:regular;
         if(ROUND.isEmpty())return null;
         var groups=new java.util.EnumMap<Rarity,List<Model>>(Rarity.class);
         for(Model m:ROUND.values())groups.computeIfAbsent(m.rarity(),r->new ArrayList<>()).add(m);
-        int total=groups.keySet().stream().mapToInt(r->weights[r.ordinal()]).sum();
-        int roll=random.nextInt(total);
-        for(Rarity rarity:Rarity.values()){
-            var group=groups.get(rarity);if(group==null)continue;
-            roll-=weights[rarity.ordinal()];
-            if(roll<0)return group.get(random.nextInt(group.size()));
-        }
-        return ROUND.values().iterator().next();
+        boolean[] available=new boolean[Rarity.values().length];
+        for(Rarity r:groups.keySet())available[r.ordinal()]=true;
+        int choice=HungerRules.chooseRarity(rare,available,random);
+        if(choice<0)return null;
+        var group=groups.get(Rarity.values()[choice]);
+        return group.get(random.nextInt(group.size()));
     }
     public static synchronized JsonArray snapshot(){
         return GSON.toJsonTree(ROUND.values()).getAsJsonArray();

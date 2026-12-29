@@ -32,7 +32,9 @@ jobs:
           gradle-version: '9.7.1'
 
       - name: Verify saved profile behavior
-        run: bash tests/profile-smoke.sh
+        run: |
+          bash tests/profile-smoke.sh
+          bash tests/hunger-smoke.sh
 
       - name: Build (retry transient dependency-download failures)
         shell: bash

@@ -532,11 +532,9 @@ public final class CosmeticProfile {
 
     public static synchronized String lastCrateReward() { return lastCrateReward; }
 
-    /** A key is reusable. As in the original Plunder behavior, opened crate rewards are permanent. */
-    public static synchronized boolean openCrate(String crateId) {
-        load();
-        if (crateId == null || !crateId.startsWith("crate_")
-                || crateCount(crateId) <= 0 || crateKeyCount() <= 0) return false;
+    public static synchronized java.util.List<String[]> cratePool(String crateId){
+        load();expirePlunderTokenIfNeeded();
+        if(!List.of("crate_companion","crate_rare","crate_mythic").contains(crateId))return List.of();
         String[][] pool = switch (crateId) {
             case "crate_companion" -> new String[][] {{"toy_duck","45"},{"mini_bee","35"},{"fox","15"},{"panda","5"}};
             case "crate_rare" -> new String[][] {{"fox","40"},{"panda","30"},{"axolotl","20"},{"turtle","9"},{"ender_dragon","1"}};
@@ -554,10 +552,18 @@ public final class CosmeticProfile {
         }
         pool = expandedPool.toArray(new String[0][]);
         java.util.List<String[]> eligible = new java.util.ArrayList<>();
-        int total = 0;
         for (String[] reward : pool) if (developerUnlocks||(!permanentOwned(reward[0])&&!PLUNDER_OWNED.contains(reward[0]))) {
-            eligible.add(reward); total += Integer.parseInt(reward[1]);
+            eligible.add(reward);
         }
+        return java.util.List.copyOf(eligible);
+    }
+    /** A key is reusable. As in the original Plunder behavior, opened crate rewards are permanent. */
+    public static synchronized boolean openCrate(String crateId) {
+        load();
+        if (crateId == null || !crateId.startsWith("crate_")
+                || crateCount(crateId) <= 0 || crateKeyCount() <= 0) return false;
+        var eligible=cratePool(crateId);
+        int total=eligible.stream().mapToInt(reward->Integer.parseInt(reward[1])).sum();
         if (eligible.isEmpty()) return false;
         int roll = java.util.concurrent.ThreadLocalRandom.current().nextInt(total);
         String rewardId = eligible.get(eligible.size() - 1)[0];

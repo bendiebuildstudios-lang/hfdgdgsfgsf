@@ -95,7 +95,7 @@ public final class PartyMinigameHud implements HudElement {
             }
         }
         if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
-            && PartyMinigameState.hungerCountdownSeconds() > 0) {
+            && PartyMinigameState.hungerCountdownSeconds() > 0 && !PartyMinigameState.status().startsWith("Waiting")) {
             int centre = graphics.guiWidth() / 2;
             int middle = graphics.guiHeight() / 2;
             int seconds = PartyMinigameState.hungerCountdownSeconds();
