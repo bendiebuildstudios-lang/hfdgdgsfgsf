@@ -595,10 +595,11 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private void addShopItem(int x, int y, int width, String id, String name, int price) {
-        addSecondaryButton(shopItemLabel(id, name, price), b -> {
+        int displayedPrice = CosmeticProfile.shopPrice(id, price);
+        addSecondaryButton(shopItemLabel(id, name, displayedPrice), b -> {
             selectedShopId = id;
             selectedShopName = name;
-            selectedShopPrice = price;
+            selectedShopPrice = displayedPrice;
             shopPopupOpen = true;
             show(Page.SHOP);
         }, x, y, width, 20);
