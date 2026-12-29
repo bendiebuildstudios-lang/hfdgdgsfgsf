@@ -132,7 +132,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 secretHeadClicks = 0;
                 show(Page.HOME);
             }).bounds(navX, navY + 10, navW, 28).build());
-            addNavButton("RESUME CODE", Page.CODE, navX, navY + 58, navW);
+            addNavButton("PARTY", Page.PARTY, navX, navY + 58, navW);
             addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 96, navW);
             addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 136, navW);
             addNavButton("SHOP", Page.SHOP, navX, navY + 174, navW);
@@ -371,16 +371,26 @@ public final class PartyGamesMenuScreen extends Screen {
                 int cardY = 132;
             }
             case PARTY -> {
-                int actionGap = 8;
-                int actionW = Math.min(150, (w - 48) / 3);
-                int actionX = x + (w - (actionW * 3 + actionGap * 2)) / 2;
-                int actionY = this.height - 48;
-                addSecondaryButton("LEAVE PARTY", b -> PartyGamesRelayClient.leave(), actionX, actionY, actionW, 26);
-                addSecondaryButton("JOIN PARTY", b -> show(Page.CODE), actionX + actionW + actionGap, actionY, actionW, 26);
-                addSecondaryButton("COPY INVITE CODE", b -> {
-                    String code = PartyGamesRelayClient.lobbyCode();
-                    if (!code.isBlank()) Minecraft.getInstance().keyboardHandler.setClipboard(code);
-                }, actionX + (actionW + actionGap) * 2, actionY, actionW, 26);
+                int actionGap = 10;
+                int actionY = this.height - 52;
+                if (!PartyGamesRelayClient.isConnected()) {
+                    int actionW = Math.min(190, (w - 44) / 2);
+                    int actionX = x + (w - (actionW * 2 + actionGap)) / 2;
+                    addPrimaryButton("CREATE PRIVATE PARTY", b ->
+                        PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()),
+                        actionX, actionY, actionW, 30);
+                    addSecondaryButton("JOIN WITH CODE", b -> show(Page.CODE),
+                        actionX + actionW + actionGap, actionY, actionW, 30);
+                } else {
+                    int actionW = Math.min(150, (w - 48) / 3);
+                    int actionX = x + (w - (actionW * 3 + actionGap * 2)) / 2;
+                    addSecondaryButton("LEAVE PARTY", b -> PartyGamesRelayClient.leave(), actionX, actionY, actionW, 26);
+                    addSecondaryButton("JOIN PARTY", b -> show(Page.CODE), actionX + actionW + actionGap, actionY, actionW, 26);
+                    addSecondaryButton("COPY INVITE CODE", b -> {
+                        String code = PartyGamesRelayClient.lobbyCode();
+                        if (!code.isBlank()) Minecraft.getInstance().keyboardHandler.setClipboard(code);
+                    }, actionX + (actionW + actionGap) * 2, actionY, actionW, 26);
+                }
             }
             case REDEEM -> {
                 int keyW = 48;
@@ -729,11 +739,7 @@ public final class PartyGamesMenuScreen extends Screen {
             int heroH = Math.min(this.height - 142, 300);
             panel(graphics, heroX, heroY, heroW, heroH, 0xFF202B59);
             graphics.fill(heroX + 3, heroY + 3, heroX + heroW - 3, heroY + heroH - 3, 0xFF17213F);
-            int artW = Math.max(104, Math.min(190, heroW / 4));
-            int artH = heroH - 26;
-            drawImage(graphics, HERO_IMAGE, heroX + 13, heroY + 13, artW, artH);
-            drawImage(graphics, DISNEY_IMAGE, heroX + heroW - artW * 2 - 26, heroY + 13, artW, artH);
-            drawImage(graphics, MARVEL_IMAGE, heroX + heroW - artW - 13, heroY + 13, artW, artH);
+            // Keep the landing page text-and-colour only; no character artwork or image tiles.
             centered(graphics, "BINGO CLUB", heroX + heroW / 2, heroY + 30, 0xFFFFE45C);
             centered(graphics, "YOUR PARTY. YOUR GAMES. YOUR MOMENT.", heroX + heroW / 2, heroY + 56, 0xFFFFFFFF);
             centered(graphics, "Bingo nights • mini-games • prizes • friends", heroX + heroW / 2, heroY + 82, 0xFFB9C9FF);
