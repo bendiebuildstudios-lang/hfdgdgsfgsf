@@ -15,7 +15,10 @@ import net.fabricmc.loader.api.FabricLoader;
 public final class CosmeticProfile {
     private static final Properties DATA = new Properties();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("party-games-cosmetics.properties");
+    private static final Path DEV_FILE = FILE.resolveSibling("party-games-cosmetics-dev.properties");
     private static boolean loaded;
+    private static Path profileFile(){return developerUnlocks?DEV_FILE:FILE;}
+    private static final List<String> EQUIPMENT_KEYS=List.of("equipped","equippedAccessory","equippedSoundPack","checkerPiece","checkerBoard","particleEffect","stampColour","cardColour","crateAnimation");
     private static boolean developerUnlocks;
     private static long plunderExpiresAt;
     private static final Set<String> PLUNDER_OWNED = new HashSet<>();
@@ -29,6 +32,8 @@ public final class CosmeticProfile {
         load();
         expirePlunderTokenIfNeeded();
         if (plunderExpiresAt <= System.currentTimeMillis()) {
+            for(String key:DATA.stringPropertyNames())if(EQUIPMENT_KEYS.contains(key)||key.startsWith("equippedAccessory."))
+                DATA.setProperty("plunderBefore."+key,DATA.getProperty(key));
             PLUNDER_OWNED.clear();
             PLUNDER_CRATES.clear();
             PLUNDER_KEYS = 0;
@@ -61,6 +66,7 @@ public final class CosmeticProfile {
     }
 
     private static void grantOwnership(String id) {
+        if (Boolean.parseBoolean(DATA.getProperty("owned."+id,"false")))return;
         if (plunderActive()) {
             PLUNDER_OWNED.add(id);
             DATA.setProperty("plunderOwned", String.join(",", PLUNDER_OWNED));
@@ -78,18 +84,25 @@ public final class CosmeticProfile {
         String particles = DATA.getProperty("particleEffect", "");
         String stamp = DATA.getProperty("stampColour", "");
         String card = DATA.getProperty("cardColour", "");
-        if (PLUNDER_OWNED.contains(pet)) DATA.setProperty("equipped", "wolf");
-        if (PLUNDER_OWNED.contains(accessory)) DATA.setProperty("equippedAccessory", "");
+        if (PLUNDER_OWNED.contains(pet)) DATA.setProperty("equipped", DATA.getProperty("plunderBefore.equipped", "wolf"));
+        if (PLUNDER_OWNED.contains(accessory)) DATA.setProperty("equippedAccessory", DATA.getProperty("plunderBefore.equippedAccessory", ""));
         for (String key : new java.util.ArrayList<>(DATA.stringPropertyNames())) {
-            if (key.startsWith("equippedAccessory.") && PLUNDER_OWNED.contains(DATA.getProperty(key, "")))
-                DATA.remove(key);
+            if (key.startsWith("equippedAccessory.") && PLUNDER_OWNED.contains(DATA.getProperty(key, ""))){
+                if(DATA.containsKey("plunderBefore."+key))DATA.setProperty(key,DATA.getProperty("plunderBefore."+key));else DATA.remove(key);
+            }
         }
-        if (PLUNDER_OWNED.contains(sound)) DATA.setProperty("equippedSoundPack", "sound_default");
-        if (PLUNDER_OWNED.contains(piece)) DATA.setProperty("checkerPiece", "checker_piece_classic");
-        if (PLUNDER_OWNED.contains(board)) DATA.setProperty("checkerBoard", "checker_board_classic");
-        if (PLUNDER_OWNED.contains(particles)) DATA.setProperty("particleEffect", "particle_hearts");
-        if (PLUNDER_OWNED.contains(stamp)) DATA.setProperty("stampColour", "stamp_green");
-        if (PLUNDER_OWNED.contains(card)) DATA.setProperty("cardColour", "card_midnight");
+        if (PLUNDER_OWNED.contains(sound)) DATA.setProperty("equippedSoundPack", DATA.getProperty("plunderBefore.equippedSoundPack", "sound_default"));
+        if (PLUNDER_OWNED.contains(piece)) DATA.setProperty("checkerPiece", DATA.getProperty("plunderBefore.checkerPiece", "checker_piece_classic"));
+        if (PLUNDER_OWNED.contains(board)) DATA.setProperty("checkerBoard", DATA.getProperty("plunderBefore.checkerBoard", "checker_board_classic"));
+        if (PLUNDER_OWNED.contains(particles)) DATA.setProperty("particleEffect", DATA.getProperty("plunderBefore.particleEffect", "particle_hearts"));
+        if (PLUNDER_OWNED.contains(stamp)) DATA.setProperty("stampColour", DATA.getProperty("plunderBefore.stampColour", "stamp_green"));
+        if (PLUNDER_OWNED.contains(card)) DATA.setProperty("cardColour", DATA.getProperty("plunderBefore.cardColour", "card_midnight"));
+        for(String key:new java.util.ArrayList<>(DATA.stringPropertyNames())){
+            if(!key.startsWith("plunderBefore."))continue;
+            String original=key.substring("plunderBefore.".length());
+            DATA.remove(key);
+        }
+        if(PLUNDER_OWNED.contains(DATA.getProperty("crateAnimation","")))DATA.setProperty("crateAnimation","animation_chest");
         PLUNDER_OWNED.clear();
         PLUNDER_CRATES.clear();
         PLUNDER_KEYS = 0;
@@ -106,8 +119,8 @@ public final class CosmeticProfile {
         if (loaded) return;
         loaded = true;
         try {
-            if (Files.exists(FILE)) {
-                try (var input = Files.newInputStream(FILE)) { DATA.load(input); }
+            if (Files.exists(profileFile())) {
+                try (var input = Files.newInputStream(profileFile())) { DATA.load(input); }
                 try { plunderExpiresAt = Long.parseLong(DATA.getProperty("plunderExpiresAt", "0")); }
                 catch (NumberFormatException ignored) { plunderExpiresAt = 0L; }
                 String temporary = DATA.getProperty("plunderOwned", "");
@@ -141,20 +154,23 @@ public final class CosmeticProfile {
 
     private static synchronized void save() {
         try {
-            Files.createDirectories(FILE.getParent());
-            try (var output = Files.newOutputStream(FILE)) { DATA.store(output, "Minecraft Party Games cosmetics"); }
+            Path file=profileFile();Files.createDirectories(file.getParent());
+            Path temp=file.resolveSibling(file.getFileName()+".tmp");
+            try (var output = Files.newOutputStream(temp)) { DATA.store(output, "Minecraft Party Games cosmetics"); }
+            try{Files.move(temp,file,java.nio.file.StandardCopyOption.REPLACE_EXISTING,java.nio.file.StandardCopyOption.ATOMIC_MOVE);}
+            catch(java.nio.file.AtomicMoveNotSupportedException e){Files.move(temp,file,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
         } catch (IOException ignored) {}
     }
 
     public static synchronized int shopPrice(String id, int defaultPrice) {
         load();
-        try { return Math.max(0, Integer.parseInt(DATA.getProperty("cosmeticPrice." + id, Integer.toString(defaultPrice)))); }
+        try { return Math.max(0, Integer.parseInt((id.equals("custom_pet_hat")?hatProperty("cosmeticPrice."+id,Integer.toString(defaultPrice)):DATA.getProperty("cosmeticPrice." + id, Integer.toString(defaultPrice))))); }
         catch (NumberFormatException ignored) { return defaultPrice; }
     }
 
     public static synchronized int cosmeticTier(String id) {
         load();
-        try { return Math.max(0, Integer.parseInt(DATA.getProperty("cosmeticTier." + id, "0"))); }
+        try { return Math.max(0, Integer.parseInt((id.equals("custom_pet_hat")?hatProperty("cosmeticTier."+id,"0"):DATA.getProperty("cosmeticTier." + id, "0")))); }
         catch (NumberFormatException ignored) { return 0; }
     }
 
@@ -191,7 +207,7 @@ public final class CosmeticProfile {
 
     public static synchronized int bingold() {
         load();
-        return Integer.parseInt(DATA.getProperty("bingold", "300"));
+        return developerUnlocks ? 999_999_999 : Integer.parseInt(DATA.getProperty("bingold", "300"));
     }
 
     public static synchronized int wins() {
@@ -216,30 +232,41 @@ public final class CosmeticProfile {
         };
     }
 
+    /** Developer purchases/claims never modify the regular player save. */
     public static synchronized void setDeveloperUnlocks(boolean enabled) {
         load();
-        developerUnlocks = enabled;
-        if (!enabled) {
-            if (!isOwned(equipped())) DATA.setProperty("equipped", "wolf");
-            if (!isOwned(equippedAccessory())) DATA.remove("equippedAccessory." + equipped().replaceAll("[^A-Za-z0-9_-]", "_"));
-            DATA.remove("equippedAccessory");
-            if (!isOwned(equippedSoundPack())) DATA.setProperty("equippedSoundPack", "sound_default");
-            save();
+        if(developerUnlocks==enabled)return;
+        save();
+        if(enabled&&!Files.exists(DEV_FILE)){
+            try{Files.copy(FILE,DEV_FILE);}catch(IOException ignored){}
         }
-    }
-
-    public static synchronized boolean isOwned(String id) {
+        developerUnlocks=enabled;
+        loaded=false;DATA.clear();PLUNDER_OWNED.clear();PLUNDER_CRATES.clear();PLUNDER_KEYS=0;plunderExpiresAt=0;
         load();
-        if (developerUnlocks || PLUNDER_OWNED.contains(id)) return true;
-        int configuredTier = cosmeticTier(id);
-        if (configuredTier > 0 && wins() >= configuredTier) return true;
-        if (id.equals("deadpool_pet")) return wins() >= 60 || Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
-        if (id.equals("sound_default") || id.equals("checker_piece_classic") || id.equals("checker_board_classic") || id.equals("particle_hearts")) return true;
-        if (id.startsWith("sound_"))
-            return wins() >= soundPackWinsRequired(id) || Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
-        if (id.equals("stamp_green") || id.equals("card_midnight")) return true;
-        if (id.startsWith("card_")) return wins() >= cardColourWinsRequired(id);
-        return Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
+        expirePlunderTokenIfNeeded();
+    }
+    public static synchronized boolean developerMode(){return developerUnlocks;}
+    private static boolean permanentOwned(String id){
+        return Boolean.parseBoolean(DATA.getProperty("owned."+id,"false")) ||
+            List.of("sound_default","checker_piece_classic","checker_board_classic","particle_hearts","stamp_green","card_midnight","animation_chest","wolf").contains(id);
+    }
+    private static void migrateLegacyPass(){
+        if(DATA.containsKey("manualPassVersion"))return;
+        int wins=wins();
+        for(String id:List.of("card_ocean","card_rose","card_gold"))if(wins>=cardColourWinsRequired(id))DATA.setProperty("owned."+id,"true");
+        for(String id:List.of("sound_wolf","sound_dragon"))if(wins>=soundPackWinsRequired(id))DATA.setProperty("owned."+id,"true");
+        if(wins>=60)DATA.setProperty("owned.deadpool_pet","true");
+        for(String key:new java.util.ArrayList<>(DATA.stringPropertyNames()))if(key.startsWith("cosmeticTier.")){
+            String id=key.substring("cosmeticTier.".length());
+            if(cosmeticTier(id)>0&&wins>=cosmeticTier(id))DATA.setProperty("owned."+id,"true");
+        }
+        DATA.setProperty("manualPassVersion","2");
+        save();
+    }
+    public static synchronized boolean isOwned(String id) {
+        load();expirePlunderTokenIfNeeded();migrateLegacyPass();
+        if(id==null||id.isBlank())return false;
+        return developerUnlocks || PLUNDER_OWNED.contains(id)||permanentOwned(id);
     }
 
     public static synchronized String equipped() {
@@ -261,6 +288,7 @@ public final class CosmeticProfile {
         if (itemId == null || itemId.isBlank()) {
             DATA.remove("petHatItem");
             DATA.remove("petHatName");
+            DATA.remove("petHatModel");
             DATA.remove("petHatAvailability");
             DATA.remove("petHatValue");
             DATA.remove("cosmeticPrice.custom_pet_hat");
@@ -277,28 +305,39 @@ public final class CosmeticProfile {
                 DATA.setProperty("cosmeticTier.custom_pet_hat", "0");
             }
         }
+        readCatalog();
+        for(String key:List.of("petHatItem","petHatName","petHatAvailability","petHatValue","cosmeticPrice.custom_pet_hat","cosmeticTier.custom_pet_hat")){
+            if(DATA.containsKey(key))CATALOG.setProperty(key,DATA.getProperty(key));else CATALOG.remove(key);
+        }
+        saveCatalog();
         save();
     }
 
+    private static String hatProperty(String key,String fallback){readCatalog();return CATALOG.getProperty(key,DATA.getProperty(key,fallback));}
+    private static void saveCatalog(){
+        try{Files.createDirectories(CATALOG_FILE.getParent());try(var out=Files.newOutputStream(CATALOG_FILE)){CATALOG.store(out,"Party Games model catalog");}}catch(IOException ignored){}
+    }
     public static synchronized String petHatAvailability() {
         load();
-        return DATA.getProperty("petHatAvailability", "shop");
+        return hatProperty("petHatAvailability", "shop");
     }
 
     public static synchronized int petHatValue() {
         load();
-        try { return Integer.parseInt(DATA.getProperty("petHatValue", "0")); }
+        try { return Integer.parseInt(hatProperty("petHatValue", "0")); }
         catch (NumberFormatException ignored) { return 0; }
     }
 
     public static synchronized String petHatItem() {
         load();
-        return DATA.getProperty("petHatItem", "");
+        return hatProperty("petHatItem", "");
     }
 
+    public static synchronized void setPetHatModel(String model){load();readCatalog();CATALOG.setProperty("petHatModel",model);saveCatalog();}
+    public static synchronized net.minecraft.world.item.ItemStack petHatStack(){load();return HeldModel.decode(hatProperty("petHatModel",""),petHatItem());}
     public static synchronized String petHatName() {
         load();
-        return DATA.getProperty("petHatName", petHatItem());
+        return hatProperty("petHatName", petHatItem());
     }
 
     public static synchronized String equippedAccessory() {
@@ -337,6 +376,7 @@ public final class CosmeticProfile {
         if (id.startsWith("checker_piece_")) return id.equals(equippedCheckerPiece());
         if (id.startsWith("checker_board_")) return id.equals(equippedCheckerBoard());
         if (id.startsWith("particle_")) return id.equals(equippedParticleEffect());
+        if(id.startsWith("animation_"))return id.equals(crateAnimation());
         return id.equals(equipped());
     }
 
@@ -408,7 +448,8 @@ public final class CosmeticProfile {
             }
             grantOwnership(id);
         }
-        if (id.startsWith("stamp_")) DATA.setProperty("stampColour", id);
+        if (id.startsWith("animation_")) DATA.setProperty("crateAnimation",id);
+        else if (id.startsWith("stamp_")) DATA.setProperty("stampColour", id);
         else if (id.startsWith("card_")) DATA.setProperty("cardColour", id);
         else if (id.startsWith("accessory_") || id.equals("custom_pet_hat")) {
             String petId = equipped().replaceAll("[^A-Za-z0-9_-]", "_");
@@ -440,7 +481,7 @@ public final class CosmeticProfile {
     }
 
     public static synchronized int crateCount(String crateId) {
-        load();
+        load();expirePlunderTokenIfNeeded();
         int permanent;
         try { permanent = Math.max(0, Integer.parseInt(DATA.getProperty("crateCount." + crateId, "0"))); }
         catch (NumberFormatException ignored) { permanent = 0; }
@@ -448,7 +489,7 @@ public final class CosmeticProfile {
     }
 
     public static synchronized int crateKeyCount() {
-        load();
+        load();expirePlunderTokenIfNeeded();
         int permanent;
         try { permanent = Math.max(0, Integer.parseInt(DATA.getProperty("crateKeys", "0"))); }
         catch (NumberFormatException ignored) { permanent = 0; }
@@ -482,7 +523,7 @@ public final class CosmeticProfile {
 
     public static synchronized String lastCrateReward() { return lastCrateReward; }
 
-    /** Opens one owned crate using one owned key. Crate rewards are permanent, even during Plunder. */
+    /** A key is reusable. Rewards from borrowed Plunder crates are also borrowed. */
     public static synchronized boolean openCrate(String crateId) {
         load();
         if (crateId == null || !crateId.startsWith("crate_")
@@ -505,7 +546,7 @@ public final class CosmeticProfile {
         pool = expandedPool.toArray(new String[0][]);
         java.util.List<String[]> eligible = new java.util.ArrayList<>();
         int total = 0;
-        for (String[] reward : pool) if (!isOwned(reward[0])) {
+        for (String[] reward : pool) if (developerUnlocks||(!permanentOwned(reward[0])&&!PLUNDER_OWNED.contains(reward[0]))) {
             eligible.add(reward); total += Integer.parseInt(reward[1]);
         }
         if (eligible.isEmpty()) return false;
@@ -523,12 +564,8 @@ public final class CosmeticProfile {
             DATA.setProperty("plunderCrateCount." + crateId, Integer.toString(temporaryCrates));
             if (temporaryCrates == 0) DATA.remove("plunderCrateCount." + crateId);
         } else DATA.setProperty("crateCount." + crateId, Integer.toString(crateCount(crateId) - 1));
-        if (PLUNDER_KEYS > 0) {
-            PLUNDER_KEYS--;
-            DATA.setProperty("plunderKeys", Integer.toString(PLUNDER_KEYS));
-            if (PLUNDER_KEYS == 0) DATA.remove("plunderKeys");
-        } else DATA.setProperty("crateKeys", Integer.toString(crateKeyCount() - 1));
-        DATA.setProperty("owned." + rewardId, "true");
+        if(plunderActive())grantOwnership(rewardId);
+        else DATA.setProperty("owned." + rewardId, "true");
         lastCrateReward = rewardId;
         save();
         return true;
@@ -536,8 +573,7 @@ public final class CosmeticProfile {
 
     public static synchronized boolean redeemDeveloperCode(String code) {
         load();
-        if (!"BINGOLD2026DEV".equalsIgnoreCase(code) ||
-            Boolean.parseBoolean(DATA.getProperty("devCodeRedeemed", "false"))) return false;
+        if (!developerUnlocks || !"BINGOLD2026DEV".equalsIgnoreCase(code)) return false;
         DATA.setProperty("bingold", Integer.toString(bingold() + 50000));
         DATA.setProperty("devCodeRedeemed", "true");
         save();
@@ -547,7 +583,7 @@ public final class CosmeticProfile {
     public static synchronized int addBingold(int amount) {
         load();
         if (amount <= 0) return bingold();
-        int updated = bingold() + amount;
+        int updated = (int)Math.min(Integer.MAX_VALUE,(long)bingold() + amount);
         DATA.setProperty("bingold", Integer.toString(updated));
         save();
         return updated;
@@ -568,42 +604,94 @@ public final class CosmeticProfile {
         "bingold:2000","crate:crate_rare","particle_notes","accessory_halo","deadpool_pet"
     };
 
-    /** Permanently grants every Battle Pass reward reached by the saved win-based tier. */
-    public static synchronized void claimBattlePassRewards() {
+    public static synchronized String battlePassReward(int tier,int slot){
         load();
-        int currentTier = Math.max(0, Math.min(60, Integer.parseInt(DATA.getProperty("wins", "0"))));
-        int claimedTier;
-        try { claimedTier = Math.max(0, Integer.parseInt(DATA.getProperty("battlePassClaimedTier", "0"))); }
-        catch (NumberFormatException ignored) { claimedTier = 0; }
-        if (currentTier <= claimedTier) return;
-        for (int tier = claimedTier + 1; tier <= currentTier; tier++) {
-            String reward = BATTLE_PASS_REWARD_IDS[tier - 1];
-            if (reward.startsWith("bingold:")) {
-                int amount = Integer.parseInt(reward.substring("bingold:".length()));
-                DATA.setProperty("bingold", Integer.toString(bingold() + amount));
-            } else if (reward.startsWith("crate:")) {
-                String crate = reward.substring("crate:".length());
-                int permanentCount;
-                try { permanentCount = Math.max(0, Integer.parseInt(DATA.getProperty("crateCount." + crate, "0"))); }
-                catch (NumberFormatException ignored) { permanentCount = 0; }
-                DATA.setProperty("crateCount." + crate, Integer.toString(permanentCount + 1));
-            } else DATA.setProperty("owned." + reward, "true");
-            DATA.setProperty("battlePassClaimedTier", Integer.toString(tier));
-        }
-        save();
+        if(tier<1||tier>60||slot<0||slot>1)return "";
+        if(slot==0)return BATTLE_PASS_REWARD_IDS[tier-1];
+        if(cosmeticTier("custom_pet_hat")==tier&&!petHatItem().isBlank())return "custom_pet_hat";
+        return switch(tier){
+            case 3, 13, 23, 33, 43, 53 -> "crate:crate_companion";
+            case 5, 20, 35, 50 -> "crate_key";
+            case 10, 30, 45 -> "bingold:150";
+            case 15, 40 -> "crate:crate_rare";
+            case 25 -> "animation_roll";
+            case 55 -> "crate:crate_mythic";
+            default -> "";
+        };
     }
-
-    public static synchronized int battlePassTier() {
-        load();
-        claimBattlePassRewards();
-        return Math.max(0, Math.min(60, Integer.parseInt(DATA.getProperty("wins", "0"))));
+    public static synchronized int battlePassXP(){
+        load();int xp;
+        try{xp=Integer.parseInt(DATA.getProperty("battlePassXP",Integer.toString(Math.min(60,wins())*1000)));}
+        catch(NumberFormatException e){xp=0;}
+        return developerUnlocks?60000:Math.max(0,Math.min(60000,xp));
     }
-
+    public static synchronized int battlePassTier(){return battlePassXP()/1000;}
+    public static synchronized boolean battlePassClaimed(int tier,int slot){
+        load();String id=battlePassReward(tier,slot);
+        if(id.isBlank())return false;
+        int legacy=0;try{legacy=Integer.parseInt(DATA.getProperty("battlePassClaimedTier","0"));}catch(NumberFormatException ignored){}
+        return (slot==0&&tier<=legacy)||Boolean.parseBoolean(DATA.getProperty("passClaim."+tier+"."+slot+"."+id,"false"));
+    }
+    public static synchronized boolean claimBattlePass(int tier,int slot){
+        load();migrateLegacyPass();
+        String id=battlePassReward(tier,slot);
+        if(id.isBlank()||tier>battlePassTier()||battlePassClaimed(tier,slot))return false;
+        grantPermanentReward(id);
+        DATA.setProperty("passClaim."+tier+"."+slot+"."+id,"true");
+        save();return true;
+    }
+    /** Validated reward identifiers from the pass, gifts and redemption service. */
+    public static synchronized boolean grantPermanentReward(String id){
+        load();if(id==null||id.isBlank()||id.length()>90)return false;
+        if(id.startsWith("bingold:")){
+            try{int amount=Integer.parseInt(id.substring(8));if(amount<1||amount>1_000_000)return false;
+                DATA.setProperty("bingold",Integer.toString((int)Math.min(Integer.MAX_VALUE,(long)bingold()+amount)));}
+            catch(NumberFormatException e){return false;}
+        }else if(id.startsWith("crate:")){
+            String crate=id.substring(6);
+            if(!List.of("crate_companion","crate_rare","crate_mythic").contains(crate))return false;
+            String key="crateCount."+crate;
+            DATA.setProperty(key,Integer.toString(Integer.parseInt(DATA.getProperty(key,"0"))+1));
+        }else if(id.equals("crate_key")){
+            DATA.setProperty("crateKeys",Integer.toString(Integer.parseInt(DATA.getProperty("crateKeys","0"))+1));
+        }else if(id.matches("[a-z0-9_]{1,64}")){
+            DATA.setProperty("owned."+id,"true");
+            PLUNDER_OWNED.remove(id);DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));
+        }else return false;
+        save();return true;
+    }
+    public static synchronized void addBattlePassXP(int xp){
+        load();if(xp<=0)return;
+        DATA.setProperty("battlePassXP",Integer.toString(Math.min(60000,battlePassXP()+xp)));save();
+    }
     public static synchronized void awardWinBingold() {
-        load();
-        DATA.setProperty("bingold", Integer.toString(bingold() + 35));
-        DATA.setProperty("wins", Integer.toString(wins() + 1));
-        claimBattlePassRewards();
-        save();
+        load();int xp=battlePassXP();
+        DATA.setProperty("bingold",Integer.toString((int)Math.min(Integer.MAX_VALUE,(long)bingold()+35)));
+        DATA.setProperty("wins",Integer.toString(wins()+1));
+        DATA.setProperty("battlePassXP",Integer.toString(Math.min(60000,xp+1000)));save();
     }
+    private static final Path CATALOG_FILE=FILE.resolveSibling("party-games-catalog.properties");
+    private static final Properties CATALOG=new Properties();
+    private static boolean catalogLoaded;
+    private static void readCatalog(){
+        if(catalogLoaded)return;catalogLoaded=true;
+        try{if(Files.exists(CATALOG_FILE))try(var in=Files.newInputStream(CATALOG_FILE)){CATALOG.load(in);}}catch(IOException ignored){}
+    }
+    public static synchronized boolean setNpcSkin(String id,String url){
+        if(id==null||!id.matches("[a-z0-9_]{1,48}")||url==null||url.length()>2048)return false;
+        try{if(!"https".equalsIgnoreCase(java.net.URI.create(url).getScheme())||java.net.URI.create(url).getHost()==null)return false;}catch(RuntimeException e){return false;}
+        readCatalog();CATALOG.setProperty("npc."+id,url);
+        try{Files.createDirectories(CATALOG_FILE.getParent());try(var out=Files.newOutputStream(CATALOG_FILE)){CATALOG.store(out,"Party Games NPC catalog");}}catch(IOException e){return false;}
+        return true;
+    }
+    public static synchronized String npcSkin(String id){readCatalog();return CATALOG.getProperty("npc."+id,"");}
+    public static synchronized boolean isNpcPet(String id){return "deadpool_pet".equals(id)||!npcSkin(id).isBlank();}
+    public static synchronized java.util.List<String> npcPets(){
+        readCatalog();return CATALOG.stringPropertyNames().stream().filter(k->k.startsWith("npc.")).map(k->k.substring(4)).sorted().toList();
+    }
+    public static final List<String> PASS_COLOURS=List.of("purple","red","blue","light_blue","green","turquoise","pink","orange");
+    public static synchronized String battlePassColour(){load();String c=DATA.getProperty("battlePassColour","purple");return PASS_COLOURS.contains(c)?c:"purple";}
+    public static synchronized void setBattlePassColour(String value){load();if(PASS_COLOURS.contains(value)){DATA.setProperty("battlePassColour",value);save();}}
+    public static final List<String> CRATE_ANIMATIONS=List.of("animation_chest","animation_roll","animation_comet","animation_portal","animation_rain","animation_vault");
+    public static synchronized String crateAnimation(){load();return DATA.getProperty("crateAnimation","animation_chest");}
 }

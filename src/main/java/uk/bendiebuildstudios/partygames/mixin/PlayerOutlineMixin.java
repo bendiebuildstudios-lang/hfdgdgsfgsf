@@ -14,6 +14,7 @@ import uk.bendiebuildstudios.partygames.PartyCharactersTracker;
 public abstract class PlayerOutlineMixin {
     @Inject(method="createRenderState(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;",at=@At("RETURN"))
     private void partyGames$colourGlow(Entity entity,float partialTicks,CallbackInfoReturnable<EntityRenderState> cir) {
+        uk.bendiebuildstudios.partygames.PartyPetHats.extract(entity,cir.getReturnValue());
         if(entity instanceof Player player && PartyCharactersTracker.isTracked(player)){
             EntityRenderState state=cir.getReturnValue();
             state.outlineColor=0xFF55FF55;

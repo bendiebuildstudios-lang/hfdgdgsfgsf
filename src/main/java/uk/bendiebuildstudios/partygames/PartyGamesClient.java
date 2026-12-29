@@ -66,6 +66,17 @@ public final class PartyGamesClient implements ClientModInitializer {
         "(?i)(?:bingold\\s*[:=]\\s*|reward\\s*[:=]\\s*\\+?)([0-9][0-9,]*)");
     private static String lastDailyRewardMessage = "";
     private static boolean developerMode;
+    public static boolean authorizedDeveloper(){
+        var client=Minecraft.getInstance();
+        return client.getUser()!=null&&"CodeBendie".equalsIgnoreCase(client.getUser().getName());
+    }
+    private static int setDevMode(String setting,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(!authorizedDeveloper()){source.sendFeedback(Component.literal("§cDeveloper access is restricted."));return 0;}
+        if(!List.of("on","off").contains(setting.toLowerCase(java.util.Locale.ROOT))){source.sendFeedback(Component.literal("§eUse /amap devmode on or off."));return 0;}
+        developerMode="on".equalsIgnoreCase(setting);CosmeticProfile.setDeveloperUnlocks(developerMode);
+        source.sendFeedback(Component.literal(developerMode?"§aDeveloper sandbox enabled. Your regular player save is unchanged.":"§eRegular player save restored."));
+        return 1;
+    }
     private static long lastDailyRewardAt;
     private static final KeyMapping TOGGLE_BOARD = KeyMappingHelper.registerKeyMapping(
         new KeyMapping("key.partygames.toggle_board", InputConstants.Type.KEYSYM, InputConstants.KEY_F8, BOARD_CATEGORY)
@@ -128,6 +139,7 @@ public final class PartyGamesClient implements ClientModInitializer {
 
     private static int registerCustomHat(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source,
                                          String name, String availability, int value) {
+        if(!authorizedDeveloper()){source.sendFeedback(Component.literal("§cDeveloper access is restricted."));return 0;}
         String destination = availability.toLowerCase(java.util.Locale.ROOT);
         if (!destination.equals("shop") && !destination.equals("battlepass")) {
             source.sendFeedback(Component.literal("§cChoose shop or battlepass."));
@@ -143,7 +155,10 @@ public final class PartyGamesClient implements ClientModInitializer {
             return 0;
         }
         String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(client.player.getMainHandItem().getItem()).toString();
+        String model=HeldModel.encode(client.player.getMainHandItem());
+        if(model.isBlank()){source.sendFeedback(Component.literal("§cCould not save held item metadata."));return 0;}
         CosmeticProfile.setPetHatItem(itemId, name, destination, value);
+        CosmeticProfile.setPetHatModel(model);
         String detail = destination.equals("shop") ? "price: " + value + " Bingold" : "Battle Pass tier: " + value;
         source.sendFeedback(Component.literal("§aHat registered: " + name + " (" + itemId + ") — " + detail + "."));
         return 1;
@@ -152,6 +167,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         PartyGamesWorldRenderer.register();
+        PartyPetHats.register();
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player,world,hand,entity,hit)->{
             PartyMinigameState.onPlayerPunch(player,entity);
             return net.minecraft.world.InteractionResult.PASS;
@@ -248,7 +264,11 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("brcheck")
                 .executes(context -> HungerGamesMapManager.check(context.getSource())));
             dispatcher.register(ClientCommands.literal("bingopopout").executes(context -> { PartyBingoPopout.toggle(); context.getSource().sendFeedback(Component.literal(PartyBingoPopout.enabled() ? "§aBingo popout enabled. Open chat to mark your compact card." : "§eBingo popout disabled.")); return 1; }));
-            dispatcher.register(ClientCommands.literal("plunder").executes(context -> { CosmeticProfile.activatePlunderToken(); PartyPlunderHud.show(); context.getSource().sendFeedback(Component.literal("§6Pirate Token activated for 2 minutes! Buy shop items with Bingold; purchased items expire when the token ends. Crate rewards stay yours.")); return 1; }));
+            dispatcher.register(ClientCommands.literal("plunder").executes(context -> {
+                if(!authorizedDeveloper()){context.getSource().sendFeedback(Component.literal("§cDeveloper access is restricted."));return 0;}
+                CosmeticProfile.activatePlunderToken();PartyPlunderHud.show();
+                context.getSource().sendFeedback(Component.literal("§6Pirate Token activated for you for two minutes. Free purchases expire with the token."));return 1;
+            }));
             dispatcher.register(ClientCommands.literal("bingo")
                 .executes(context -> {
                     var client = net.minecraft.client.Minecraft.getInstance();
@@ -457,8 +477,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .executes(context -> PartyMapEditor.removeTask(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("cleartasks").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.clearTasks(StringArgumentType.getString(context, "name"), context.getSource()))))
-                .then(ClientCommands.literal("devmode").then(ClientCommands.argument("password", StringArgumentType.word())
-                    .executes(context -> { String setting=StringArgumentType.getString(context,"password"); developerMode="on".equalsIgnoreCase(setting)||"bingomod123".equals(setting); if("off".equalsIgnoreCase(setting))developerMode=false; CosmeticProfile.setDeveloperUnlocks(developerMode); context.getSource().sendFeedback(Component.literal(developerMode ? "§aDeveloper mode enabled — all shop items temporarily unlocked." : "§eDeveloper mode disabled — temporary unlocks removed.")); return 1; })))
+                 .then(ClientCommands.literal("devmode").executes(context->setDevMode(developerMode?"off":"on",context.getSource()))
+                    .then(ClientCommands.argument("password",StringArgumentType.word()).executes(context->setDevMode(StringArgumentType.getString(context,"password"),context.getSource()))))
                 .then(ClientCommands.literal("button").executes(context -> PartyMapEditor.setButton("", context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
@@ -510,6 +530,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                                 StringArgumentType.getString(context, "availability"),
                                 IntegerArgumentType.getInteger(context, "value")))))))
                 .then(ClientCommands.literal("removehat").executes(context -> {
+                    if(!authorizedDeveloper()){context.getSource().sendFeedback(Component.literal("§cDeveloper access is restricted."));return 0;}
                     CosmeticProfile.setPetHatItem("");
                     context.getSource().sendFeedback(Component.literal("§ePet hat removed."));
                     return 1;
@@ -667,6 +688,13 @@ public final class PartyGamesClient implements ClientModInitializer {
                 Minecraft.getInstance().execute(()->{PartyMinigameState.startSolo(selected);if(selected==PartyMinigameState.Game.AMONG_US)Minecraft.getInstance().gui.setScreen(null);else Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());});
                 context.getSource().sendFeedback(Component.literal("§aStarting solo test: "+selected.name()+"."));return 1;
             })));
+            dispatcher.register(ClientCommands.literal("npcpet").requires(source->authorizedDeveloper())
+                .then(ClientCommands.literal("skin").then(ClientCommands.argument("pet",StringArgumentType.word())
+                    .then(ClientCommands.argument("url",StringArgumentType.greedyString()).executes(context->{
+                        String pet=StringArgumentType.getString(context,"pet"),url=StringArgumentType.getString(context,"url");
+                        if(!CosmeticProfile.setNpcSkin(pet,url)){context.getSource().sendFeedback(Component.literal("§cUse an NPC identifier and direct HTTPS skin URL."));return 0;}
+                        context.getSource().sendFeedback(Component.literal("§aNPC skin saved for "+pet+"."));return 1;
+                    })))));
             dispatcher.register(ClientCommands.literal("devtutorial").executes(context -> {
                 Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.setScreen(new PartyDeveloperTutorialScreen()));
                 context.getSource().sendFeedback(Component.literal("§aOpening the Party Games developer tutorials."));
