@@ -20,13 +20,14 @@ import net.minecraft.world.item.ItemStack;
 
 /** A shared HG/BR catalog of exact held item stacks. Configuration and match snapshots are separate. */
 public final class HungerArsenal {
-    public enum Type { SWING, THROW, GRENADE, FOOD, SHIELD, GUN }
+    public enum Type { SWING, THROW, GRENADE, FOOD, SHIELD, GUN, THROWABLE_SHIELD }
     public enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC }
     public record Model(String id,String name,String itemId,String stack,Type type,Rarity rarity,int damage,int health,int shield) {
         public ItemStack preview(){return HeldModel.decode(stack,itemId);}
         public Model {
             damage=Math.max(0,Math.min(100,damage));
             health=Math.max(0,Math.min(20,health));shield=Math.max(0,Math.min(20,shield));
+            if(type==Type.FOOD){damage=0;shield=0;}else if(type==Type.SHIELD){damage=0;health=0;}else{health=0;shield=0;}
             if(name==null||name.isBlank())name=id;
         }
     }
