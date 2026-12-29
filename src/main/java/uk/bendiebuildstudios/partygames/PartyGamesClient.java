@@ -694,9 +694,16 @@ public final class PartyGamesClient implements ClientModInitializer {
                             PartyMinigameState.startSolo(PartyMinigameState.Game.HOT_POTATO);
                         }
                     });
-                    context.getSource().sendFeedback(Component.literal("§aStarting Hot Potato. Use /potato add <player> first to include specific server players."));
+                    context.getSource().sendFeedback(Component.literal("§aStarting Hot Potato. Use /hotpotato addplayer <player> first to include specific server players."));
                     return 1;
                 })
+                .then(ClientCommands.literal("addplayer").then(ClientCommands.argument("player", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
+                    .executes(context -> PartyMinigameState.addPotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
+                .then(ClientCommands.literal("removeplayer").then(ClientCommands.argument("player", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
+                    .executes(context -> PartyMinigameState.removePotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
+                .then(ClientCommands.literal("players").executes(context -> PartyMinigameState.listPotatoPlayers(context.getSource())))
                 .then(ClientCommands.literal("end").executes(context -> {
                     boolean ended = PartyMinigameState.endHotPotato();
                     context.getSource().sendFeedback(Component.literal(ended
