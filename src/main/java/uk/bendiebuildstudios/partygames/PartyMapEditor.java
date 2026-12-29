@@ -394,7 +394,11 @@ public final class PartyMapEditor {
    steps.add("STEP 3 — Hide and Seek needs no task markers, meeting button, lights panel or chests. Optionally set a waypoint with /amap waypoint.");
    steps.add("STEP 4 — Optional solo practice bot positions: /amap setbot 1, 2 or 3.");
   }else if(mapGameMode.equals("hungergames")){
-   steps.add("STEP 3 — Configure this arena with /amap spawn, /amap chest, /amap pos1 and /amap pos2. Optional podium: /amap podium. No Among Us tasks are used.");
+   steps.add("STEP 3 — Register a player start with /amap spawn. Add more spawn points whenever needed.");
+   steps.add("STEP 4 — Register a loot chest with /amap chest. The first chest advances the guide; you can still add more.");
+   steps.add("STEP 5 — Stand at one arena corner and run /amap pos1.");
+   steps.add("STEP 6 — Stand at the opposite arena corner and run /amap pos2.");
+   steps.add("STEP 7 — Optional: set the winner location with /amap podium. No Among Us tasks are used.");
   }else if(mapGameMode.equals("hotpotato")){
    steps.add("STEP 3 — Hot Potato needs no task markers, meeting button, lights panel or chests. Configure player positions/selection when starting.");
   }else{
@@ -433,7 +437,7 @@ public final class PartyMapEditor {
  public static void completeExternalGuideStep(int step,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){completeGuide(step,source);}
  public static int save(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()||area.isEmpty()){source.sendFeedback(Component.literal("§cNo map area to save."));return 0;}
-  try{saveToDisk();recording=false;activeMap=mapName;source.sendFeedback(Component.literal("§aSaved "+mapName+" • "+area.size()+" floor tiles • "+tasks.size()+" tasks. Use /amap edit "+mapName+" to add more later."));completeGuide(8,source);return 1;}
+  try{saveToDisk();recording=false;activeMap=mapName;source.sendFeedback(Component.literal("§aSaved "+mapName+" • "+area.size()+" floor tiles • "+tasks.size()+" tasks. Use /amap edit "+mapName+" to add more later."));completeGuide(mapGameMode.equals("hungergames")?7:8,source);return 1;}
   catch(IOException e){source.sendFeedback(Component.literal("§cMap save failed: "+e.getMessage()));return 0;}
  }
  public static int stop(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){recording=false;source.sendFeedback(Component.literal("§eMap recording stopped."));return 1;}
