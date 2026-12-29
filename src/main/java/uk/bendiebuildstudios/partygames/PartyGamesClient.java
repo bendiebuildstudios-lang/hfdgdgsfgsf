@@ -27,6 +27,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class PartyGamesClient implements ClientModInitializer {
+    private static int setCrateModel(String type,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        var player=Minecraft.getInstance().player;
+        if(player==null||!CosmeticProfile.setCrateModel(type.toLowerCase(java.util.Locale.ROOT).replace("crate_",""),HeldModel.encode(player.getMainHandItem()))){
+            source.sendFeedback(Component.literal("§cHold an item and choose all, companion, rare or mythic."));return 0;
+        }
+        source.sendFeedback(Component.literal("§aSaved crate model: "+type));return 1;
+    }
+
     private static int bingoFireworkTicks = 0;
     private static int bingoFireworkFrame = 0;
     private static final java.util.Random BINGO_FIREWORK_RANDOM = new java.util.Random();
@@ -518,6 +526,12 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("stop").executes(context -> PartyMapEditor.stop(context.getSource()))));
 
             dispatcher.register(ClientCommands.literal("bmap")
+                .then(ClientCommands.literal("setcrate")
+                    .executes(context -> setCrateModel("all",context.getSource()))
+                    .then(ClientCommands.argument("type",StringArgumentType.word())
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("all","companion","rare","mythic"),builder))
+                        .executes(context->setCrateModel(StringArgumentType.getString(context,"type"),context.getSource()))))
+                .then(ClientCommands.literal("resetcrate").executes(context->{CosmeticProfile.resetCrateModels();context.getSource().sendFeedback(Component.literal("§aCrate models reset."));return 1;}))
                 .then(ClientCommands.literal("hall")
                     .then(ClientCommands.literal("create").then(ClientCommands.argument("name",StringArgumentType.word())
                         .executes(context->BingoHallManager.create(StringArgumentType.getString(context,"name"),context.getSource()))))
