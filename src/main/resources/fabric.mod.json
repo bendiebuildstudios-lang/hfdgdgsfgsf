@@ -4,7 +4,9 @@
   "version": "${version}",
   "name": "Minecraft Party Games",
   "description": "Bingo, Image Bingo and party games for Minecraft.",
-  "authors": ["BendieBuildStudios"],
+  "authors": [
+    "BendieBuildStudios"
+  ],
   "environment": "client",
   "entrypoints": {
     "client": [
@@ -16,5 +18,8 @@
     "minecraft": "26.2",
     "java": ">=25",
     "fabric-api": "*"
-  }
+  },
+  "mixins": [
+    "partygames.mixins.json"
+  ]
 }

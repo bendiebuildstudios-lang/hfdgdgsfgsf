@@ -1,0 +1,122 @@
+package uk.bendiebuildstudios.partygames;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+
+/** A shared HG/BR catalog of exact held item stacks. Configuration and match snapshots are separate. */
+public final class HungerArsenal {
+    public enum Type { SWING, THROW, GRENADE, FOOD, SHIELD, GUN }
+    public enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC }
+    public record Model(String id,String name,String itemId,String stack,Type type,Rarity rarity,int damage,int health,int shield) {
+        public ItemStack preview(){return HeldModel.decode(stack,itemId);}
+        public Model {
+            damage=Math.max(0,Math.min(100,damage));
+            health=Math.max(0,Math.min(20,health));shield=Math.max(0,Math.min(20,shield));
+            if(name==null||name.isBlank())name=id;
+        }
+    }
+    private static final Gson GSON=new Gson();
+    private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-hg-arsenal.json");
+    private static final Map<String,Model> CATALOG=new LinkedHashMap<>();
+    private static final Map<String,Model> ROUND=new LinkedHashMap<>();
+    private static boolean loaded;
+    private HungerArsenal(){}
+    private static void load(){
+        if(loaded)return;loaded=true;
+        try{
+            if(Files.exists(FILE))for(var value:JsonParser.parseString(Files.readString(FILE)).getAsJsonArray()){
+                Model model=GSON.fromJson(value,Model.class);
+                if(model!=null&&model.id()!=null)CATALOG.put(model.id(),model);
+            }
+        }catch(Exception ignored){}
+    }
+    private static boolean save(){
+        try{Files.createDirectories(FILE.getParent());Path temp=FILE.resolveSibling(FILE.getFileName()+".tmp");
+            Files.writeString(temp,GSON.toJson(CATALOG.values()));
+            Files.move(temp,FILE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            return true;
+        }catch(Exception e){return false;}
+    }
+    public static synchronized List<Model> models(){load();return List.copyOf(CATALOG.values());}
+    public static synchronized int capture(String name,Type type,FabricClientCommandSource source){
+        if(!PartyGamesClient.authorizedDeveloper()){source.sendFeedback(Component.literal("§cDeveloper access is restricted."));return 0;}
+        var c=Minecraft.getInstance();if(c.player==null||c.player.getMainHandItem().isEmpty()){
+            source.sendFeedback(Component.literal("§cHold the item with the model and damage value first."));return 0;
+        }
+        name=name.trim();if(name.isEmpty()||name.length()>64)return 0;
+        String serialized=HeldModel.encode(c.player.getMainHandItem());
+        if(serialized.isBlank()){source.sendFeedback(Component.literal("§cCould not capture the held stack."));return 0;}
+        load();
+        String id="hg_"+java.util.UUID.randomUUID().toString().replace("-","");
+        String item=BuiltInRegistries.ITEM.getKey(c.player.getMainHandItem().getItem()).toString();
+        Model model=new Model(id,name,item,serialized,type,Rarity.COMMON,
+            type==Type.GRENADE?12:type==Type.FOOD||type==Type.SHIELD?0:5,type==Type.FOOD?8:0,type==Type.SHIELD?10:0);
+        CATALOG.put(id,model);
+        if(!save()){CATALOG.remove(id);source.sendFeedback(Component.literal("§cCould not save model."));return 0;}
+        source.sendFeedback(Component.literal("§aSaved "+name+" including all held item components. Edit with /hgmap models."));
+        return 1;
+    }
+    public static synchronized boolean update(Model model){
+        if(!PartyGamesClient.authorizedDeveloper())return false;
+        load();Model previous=CATALOG.get(model.id());if(previous==null)return false;
+        CATALOG.put(model.id(),model);if(save())return true;CATALOG.put(previous.id(),previous);return false;
+    }
+    public static synchronized boolean delete(String id){
+        if(!PartyGamesClient.authorizedDeveloper())return false;
+        load();Model previous=CATALOG.remove(id);if(previous==null)return false;
+        if(save())return true;CATALOG.put(id,previous);return false;
+    }
+    public static synchronized void startRound(){
+        load();ROUND.clear();ROUND.putAll(CATALOG);
+        if(ROUND.isEmpty()){
+            defaults().forEach(m->ROUND.put(m.id(),m));
+        }
+    }
+    private static List<Model> defaults(){
+        return List.of(new Model("WOODEN_SWORD","Wooden Sword","minecraft:wooden_sword","",Type.SWING,Rarity.COMMON,5,0,0),
+            new Model("STONE_SWORD","Stone Sword","minecraft:stone_sword","",Type.SWING,Rarity.UNCOMMON,7,0,0),
+            new Model("DIAMOND_SWORD","Diamond Sword","minecraft:diamond_sword","",Type.SWING,Rarity.RARE,9,0,0),
+            new Model("GOLDEN_APPLE","Healing Apple","minecraft:golden_apple","",Type.FOOD,Rarity.UNCOMMON,0,10,0),
+            new Model("SHIELD","Shield","minecraft:shield","",Type.SHIELD,Rarity.COMMON,0,0,10),
+            new Model("GRENADE","Grenade","minecraft:fire_charge","",Type.GRENADE,Rarity.EPIC,12,0,0));
+    }
+    public static synchronized Model roundModel(String id){return ROUND.get(id);}
+    public static synchronized Model loot(boolean rare,Random random){
+        if(ROUND.isEmpty())return null;
+        var groups=new java.util.EnumMap<Rarity,List<Model>>(Rarity.class);
+        for(Model m:ROUND.values())groups.computeIfAbsent(m.rarity(),r->new ArrayList<>()).add(m);
+        boolean[] available=new boolean[Rarity.values().length];
+        for(Rarity r:groups.keySet())available[r.ordinal()]=true;
+        int choice=HungerRules.chooseRarity(rare,available,random);
+        if(choice<0)return null;
+        var group=groups.get(Rarity.values()[choice]);
+        return group.get(random.nextInt(group.size()));
+    }
+    public static synchronized JsonArray snapshot(){
+        return GSON.toJsonTree(ROUND.values()).getAsJsonArray();
+    }
+    public static synchronized void applySnapshot(JsonArray array){
+        if(array==null)return;
+        Map<String,Model> next=new LinkedHashMap<>();
+        try{
+            for(var value:array){if(next.size()>=256)break;Model model=GSON.fromJson(value,Model.class);
+                if(model!=null&&model.id()!=null&&model.type()!=null&&model.rarity()!=null)next.put(model.id(),model);}
+            ROUND.clear();ROUND.putAll(next);
+        }catch(RuntimeException ignored){}
+    }
+}

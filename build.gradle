@@ -408,3 +408,41 @@ tasks.named("processResources").configure {
 tasks.named("sourcesJar").configure {
     dependsOn("prepareBingoAudio")
 }
+
+// Generate palette variants from the supplied artwork, preserving the white text,
+// yellow branding, luminosity and saturation. Only the violet regions change hue.
+def battlePassPalettes = layout.buildDirectory.dir("generated/battle-pass-palettes")
+tasks.register("prepareBattlePassPalettes") {
+    def artwork = file("src/main/resources/assets/partygames/textures/gui/battlepass/purple.png")
+    inputs.file(artwork)
+    outputs.dir(battlePassPalettes)
+    doLast {
+        def source = javax.imageio.ImageIO.read(artwork)
+        def targets = [red:0.0f, blue:0.60f, light_blue:0.53f, green:0.34f,
+                       turquoise:0.46f, pink:0.88f, orange:0.08f]
+        def dir = new File(battlePassPalettes.get().asFile, "assets/partygames/textures/gui/battlepass")
+        dir.mkdirs()
+        targets.each { name, hue ->
+            def result = new java.awt.image.BufferedImage(source.width, source.height, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            float[] hsb = new float[3]
+            for(int y=0;y<source.height;y++) for(int x=0;x<source.width;x++){
+                int colour=source.getRGB(x,y)
+                java.awt.Color.RGBtoHSB((colour>>16)&255,(colour>>8)&255,colour&255,hsb)
+                if(hsb[0]>=0.64f && hsb[0]<=0.90f && hsb[1]>0.28f){
+                    float shift=hsb[0]-0.75f+hue
+                    if(shift<0)shift+=1
+                    if(shift>1)shift-=1
+                    float saturation=hsb[1]
+                    float brightness=hsb[2]
+                    if(name=="light_blue"){saturation*=0.65f;brightness=Math.min(1f,brightness*1.28f+0.08f)}
+                    colour=(colour & 0xff000000)|(java.awt.Color.HSBtoRGB(shift,saturation,brightness)&0x00ffffff)
+                }
+                result.setRGB(x,y,colour)
+            }
+            javax.imageio.ImageIO.write(result,"png",new File(dir,name+".png"))
+        }
+    }
+}
+sourceSets.main.resources.srcDir(battlePassPalettes)
+tasks.named("processResources").configure { dependsOn("prepareBattlePassPalettes") }
+tasks.named("sourcesJar").configure { dependsOn("prepareBattlePassPalettes") }

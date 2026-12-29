@@ -376,11 +376,21 @@ public final class PartyGamesGameState {
         roundClaimed = false;
         claimPromptPending = false;
         transitionTicks = 0;
-        CosmeticProfile.awardWinBingold();
-        Minecraft client = Minecraft.getInstance();
-        if (client.player != null) client.player.sendSystemMessage(Component.literal(
-            "§6+35 BINGOLD §7• New balance: " + CosmeticProfile.bingold()));
+        rewardCompletedGame();
         PartyGamesRelayClient.publishState();
+    }
+
+    private static String lastRewardedGame="";
+    private static void rewardCompletedGame(){
+        if(gameId.isBlank()||gameId.equals(lastRewardedGame))return;
+        lastRewardedGame=gameId;
+        String id=PartyGamesRelayClient.playerId();
+        boolean winner=!PartyGamesRelayClient.isConnected()||stageWinners.getOrDefault(2,List.of()).contains(id);
+        if(winner){
+            CosmeticProfile.awardWinBingold();
+            Minecraft client=Minecraft.getInstance();
+            if(client.player!=null)client.player.sendSystemMessage(Component.literal("§6+35 BINGOLD §7• New balance: "+CosmeticProfile.bingold()));
+        }else CosmeticProfile.addBattlePassXP(250);
     }
 
     public static void endByHost() {
@@ -641,8 +651,6 @@ public final class PartyGamesGameState {
             imageTheme = remoteTheme;
             active = snapshot.get("active").getAsBoolean();
             won = snapshot.get("won").getAsBoolean();
-            if (!wasWon && won && PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost())
-                CosmeticProfile.awardWinBingold();
             roundStage = snapshot.get("roundStage").getAsInt();
             boolean wasRoundClaimed = roundClaimed;
             roundClaimed = snapshot.has("roundClaimed") && snapshot.get("roundClaimed").getAsBoolean();
@@ -667,6 +675,7 @@ public final class PartyGamesGameState {
                     stageWinners.put(stage, ids);
                 });
             }
+            if(!wasWon&&won&&PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost())rewardCompletedGame();
             transitionTicks = snapshot.get("transitionTicks").getAsInt();
             countdownTicks = snapshot.has("countdownTicks") ? snapshot.get("countdownTicks").getAsInt() : countdownTicks;
             if (newGame && active) {

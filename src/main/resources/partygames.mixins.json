@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "uk.bendiebuildstudios.partygames.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "MinecraftGlowMixin",
+    "PlayerOutlineMixin",
+    "PotatoDamageMixin",
+    "HungerHandMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -678,6 +678,13 @@ public final class PartyGamesGameScreen extends Screen {
                 String initial = "P";
                 graphics.centeredText(Minecraft.getInstance().font, Component.literal(initial), x + headSize / 2, y + Math.max(0, headSize / 4), 0xFFFFFFFF);
             }
+            if(PartyMinigameState.active()){
+                var participant=PartyMinigameState.player(player.id());
+                if(participant!=null&&!participant.alive){
+                    graphics.fill(x,y,x+headSize,y+headSize,0x99000000);
+                    graphics.centeredText(Minecraft.getInstance().font,Component.literal("×"),x+headSize/2,y+Math.max(0,(headSize-8)/2),0xFFFF4B4B);
+                }
+            }
             x += headSize + gap;
         }
     }
@@ -712,13 +719,15 @@ public final class PartyGamesGameScreen extends Screen {
     }
 
     public static void drawPetPreview(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, int left, int top, int mouseX, int mouseY) {
-        var level = Minecraft.getInstance().level;
-        String pet = CosmeticProfile.equipped();
-        if (level == null || pet.isBlank()) return;
+        drawPetPreview(graphics,font,left,top,mouseX,mouseY,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),CosmeticProfile.equippedParticleEffect(),true);
+    }
+    public static void drawPetPreview(GuiGraphicsExtractor graphics,net.minecraft.client.gui.Font font,int left,int top,int mouseX,int mouseY,String pet,String accessory,String particle,boolean card){
+        var level=Minecraft.getInstance().level;
+        if(level==null||pet.isBlank())return;
 
         // Use the real vanilla entity and renderer for every animal/creature pet.
         // This preserves each mob's actual model, texture, proportions and animation.
-        LivingEntity companion = switch (pet) {
+        LivingEntity companion = CosmeticProfile.isNpcPet(pet)?new PartyNpcPet(level,pet):switch (pet) {
             case "wolf" -> new Wolf(petEntityType("wolf"), level);
             case "toy_duck" -> new Chicken(petEntityType("chicken"), level);
             case "mini_bee" -> new Bee(petEntityType("bee"), level);
@@ -726,21 +735,16 @@ public final class PartyGamesGameScreen extends Screen {
             case "villager" -> new Villager(petEntityType("villager"), level);
             case "enderman" -> new EnderMan(petEntityType("enderman"), level);
             case "ender_dragon" -> new EnderDragon(petEntityType("ender_dragon"), level);
+            case "fox","axolotl","panda","turtle","parrot" -> createOtherCompanion(pet,level);
             default -> null;
         };
 
-        graphics.fill(left, top, left + 108, top + 134, 0xDD111820);
-        graphics.fill(left, top, left + 108, top + 3, 0xFFFFD84D);
+        if(card){graphics.fill(left, top, left + 108, top + 134, 0xDD111820);
+        graphics.fill(left, top, left + 108, top + 3, 0xFFFFD84D);}
 
         if (companion != null) {
             companion.setId(-1000 - Math.floorMod(pet.hashCode(), 1000));
-            String hatId = CosmeticProfile.equippedAccessoryForPet(pet).equals("custom_pet_hat") ? CosmeticProfile.petHatItem() : "";
-            if (!hatId.isBlank()) {
-                try {
-                    var hatItem = BuiltInRegistries.ITEM.get(Identifier.parse(hatId)).orElseThrow().value();
-                    if (hatItem != Items.AIR) companion.setItemSlot(EquipmentSlot.HEAD, new ItemStack(hatItem));
-                } catch (RuntimeException ignored) { }
-            }
+            PartyPetHats.setHat(companion,accessory);
             if (pet.equals("villager") && PartyGamesGameState.petEmeraldVisible())
                 companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.EMERALD));
             if (companion instanceof Wolf wolf) {
@@ -750,7 +754,7 @@ public final class PartyGamesGameScreen extends Screen {
             if (companion instanceof Slime slime) slime.setSize(PartyGamesGameState.petActionTicks > 0 ? 2 : 1, true);
             boolean reacting = PartyGamesGameState.petActionTicks > 0;
             animateCompanion(companion, 1.0F, reacting, pet);
-            int scale = pet.equals("ender_dragon") ? 12 : pet.equals("enderman") ? 39 : pet.equals("mini_bee") ? 48 : 55;
+            int scale = pet.equals("ender_dragon") ? 12 : pet.equals("enderman")||CosmeticProfile.isNpcPet(pet) ? 39 : pet.equals("mini_bee") ? 48 : 55;
             InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, left + 4, top + 22,
                 left + 104, top + 116, scale, 0.0F, mouseX, mouseY, companion);
         } else {
@@ -764,12 +768,12 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.pose().popMatrix();
         }
         // Number marks, not pet clicks, trigger the companion's emotional effects.
-        if (PartyGamesGameState.petMoodTicks > 0) {
-            int rise = (24 - PartyGamesGameState.petMoodTicks) / 3;
-            if (PartyGamesGameState.petHappyReaction) {
+        if (!card || PartyGamesGameState.petMoodTicks > 0) {
+            int rise = card ? (24 - PartyGamesGameState.petMoodTicks) / 3 : (int)((System.currentTimeMillis()/110)%12);
+            if (!card || PartyGamesGameState.petHappyReaction) {
                 for (int i = 0; i < 3; i++) {
                     int px=left+17+i*29,py=top+22-rise-(i%2)*7;
-                    switch(CosmeticProfile.equippedParticleEffect()) {
+                    switch(particle) {
                         case "particle_sparkles" -> drawPetSparkle(graphics,px,py);
                         case "particle_stars" -> drawPetStar(graphics,px,py);
                         case "particle_notes" -> drawPetNote(graphics,px,py);
@@ -782,45 +786,18 @@ public final class PartyGamesGameScreen extends Screen {
                 graphics.centeredText(font, Component.literal("GRR!"), left + 54, top + 31 - rise, 0xFFFF7777);
             }
         }
-        String accessory = CosmeticProfile.equippedAccessoryForPet(pet);
-        if (accessory.equals("accessory_scarf")) {
-            graphics.fill(left + 39, top + 66, left + 73, top + 74, 0xFF2D8DDB);
-            graphics.fill(left + 62, top + 70, left + 70, top + 87, 0xFF2D8DDB);
-        } else if (accessory.equals("accessory_wings")) {
-            graphics.fill(left + 19, top + 57, left + 39, top + 82, 0xFFEAF4FF);
-            graphics.fill(left + 72, top + 57, left + 92, top + 82, 0xFFEAF4FF);
-            graphics.fill(left + 24, top + 63, left + 36, top + 76, 0xFFB8D9F5);
-            graphics.fill(left + 75, top + 63, left + 87, top + 76, 0xFFB8D9F5);
-        } else if (accessory.equals("accessory_hat")) {
-            graphics.fill(left + 37, top + 42, left + 71, top + 47, 0xFF171923);
-            graphics.fill(left + 43, top + 27, left + 65, top + 43, 0xFF242735);
-            graphics.fill(left + 46, top + 30, left + 62, top + 35, 0xFF41465C);
-        } else if (accessory.equals("accessory_crown")) {
-            graphics.fill(left + 38, top + 43, left + 70, top + 49, 0xFFFFD84D);
-            graphics.fill(left + 40, top + 35, left + 46, top + 44, 0xFFFFD84D);
-            graphics.fill(left + 51, top + 29, left + 57, top + 44, 0xFFFFD84D);
-            graphics.fill(left + 63, top + 35, left + 69, top + 44, 0xFFFFD84D);
-        } else if (accessory.equals("accessory_glasses")) {
-            graphics.fill(left + 34, top + 60, left + 49, top + 69, 0xFF202535);
-            graphics.fill(left + 59, top + 60, left + 74, top + 69, 0xFF202535);
-            graphics.fill(left + 48, top + 63, left + 60, top + 66, 0xFF202535);
-            graphics.fill(left + 37, top + 62, left + 46, top + 66, 0xFF8BD7F5);
-            graphics.fill(left + 62, top + 62, left + 71, top + 66, 0xFF8BD7F5);
-        } else if (accessory.equals("accessory_bow")) {
-            graphics.fill(left + 48, top + 45, left + 58, top + 55, 0xFFFF5C9B);
-            graphics.fill(left + 38, top + 41, left + 49, top + 53, 0xFFFF82B2);
-            graphics.fill(left + 58, top + 41, left + 69, top + 53, 0xFFFF82B2);
-        } else if (accessory.equals("accessory_backpack")) {
-            graphics.fill(left + 17, top + 68, left + 34, top + 94, 0xFF8C573D);
-            graphics.fill(left + 20, top + 72, left + 31, top + 78, 0xFFC68B55);
-            graphics.fill(left + 22, top + 83, left + 30, top + 89, 0xFF5B382D);
-        } else if (accessory.equals("accessory_halo")) {
-            graphics.fill(left + 39, top + 26, left + 69, top + 30, 0xFFFFE45C);
-            graphics.fill(left + 35, top + 29, left + 40, top + 33, 0xFFFFE45C);
-            graphics.fill(left + 68, top + 29, left + 73, top + 33, 0xFFFFE45C);
-        }
-        graphics.centeredText(font, Component.literal(pet.replace('_', ' ').toUpperCase(java.util.Locale.ROOT)),
-            left + 54, top + 119, 0xFFFFFFFF);
+        if(card)graphics.centeredText(font,Component.literal(pet.replace('_',' ').toUpperCase(java.util.Locale.ROOT)),left+54,top+119,0xFFFFFFFF);
+    }
+    private static LivingEntity createOtherCompanion(String id,net.minecraft.client.multiplayer.ClientLevel level){
+        // Explicit vanilla models, no custom substitute entity.
+        return switch(id){
+          case "fox" -> new net.minecraft.world.entity.animal.fox.Fox(petEntityType("fox"),level);
+          case "axolotl" -> new net.minecraft.world.entity.animal.axolotl.Axolotl(petEntityType("axolotl"),level);
+          case "panda" -> new net.minecraft.world.entity.animal.panda.Panda(petEntityType("panda"),level);
+          case "turtle" -> new net.minecraft.world.entity.animal.turtle.Turtle(petEntityType("turtle"),level);
+          case "parrot" -> new net.minecraft.world.entity.animal.parrot.Parrot(petEntityType("parrot"),level);
+          default -> null;
+        };
     }
 
     private static void drawPetSparkle(GuiGraphicsExtractor g,int x,int y){

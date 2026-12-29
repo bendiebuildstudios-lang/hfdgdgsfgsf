@@ -95,3 +95,13 @@ Run `/hgmap guide` for the in-game walkthrough. Setup commands:
 - `/hgmap clear <spawns|chests|podium|bounds|all>` — clear a setup section.
 
 Arena definitions are stored locally in `config/partygames-hg-maps.json`. Registered chest blocks can be right-clicked during Hunger Games to request a one-time random loot reward; the host validates that the player is close to the registered chest. The saved spawn points, boundary corners and podium are currently map-editor data; automatic player teleportation, boundary enforcement and a 1st/2nd/3rd podium ceremony are not yet implemented.
+
+### Agreed update — build 26
+
+- Character tracking uses vanilla client-rendered outlines and green name tags. Only players loaded by the Minecraft client can be outlined.
+- The Battle Pass has 60 free tiers, manually claimed reward slots, 8 background presets and player/pet previews; ordinary saves and developer testing saves are independent.
+- Use `/amap devmode on` or `/amap devmode off` to switch the authorized developer's sandbox. Use `/npcpet skin <pet-id> <direct-64x64-HTTPS-skin-URL>` to assign a skin. The tier-60 NPC uses its default player skin until its desired skin is supplied.
+- `/HGmap chestitem` and `/HGmap rarechestitem` capture the entire held stack, including resource-pack item components. `/HGmap rarechance 20` sets the chance a normal chest location becomes rare (20% by default). `/BRmap` is an alias. `/hgmap createweapon <name>`, `creategrenade`, `createfood`, `createshield`, `creategun` and `createfrisbee` capture the held model. `/hgmap models` edits the saved catalog. The separate virtual match hotbar does not modify server inventory.
+- Keep existing `/amap setspawn` map setup, and set the distinct winner podium using the existing HG/BR podium command. `/hg kill <name>` is a developer test command.
+- For code creation and gifts, see [relay setup](relay/README.md). A deployed relay and developer secret are required. Old codes remain supported.
+- `tests/profile-smoke.sh` and `tests/hunger-smoke.sh` run the save/economy and match-rule regression tests in Actions. Actual rendering, resource-pack compatibility and live multiplayer still require Minecraft client tests; unmodded players cannot receive mod HUDs or client-only cosmetics, and a return punch from an unmodded player needs a server damage event.

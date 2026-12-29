@@ -21,17 +21,19 @@ public final class HungerGamesMapManager {
     private static boolean guideActive;
     private static boolean loaded;
     private static boolean hgRoute;
+    private static Arena matchArena;
     private HungerGamesMapManager() {}
 
     public record Arena(String name, List<BlockPos> spawns, List<BlockPos> chests, List<BlockPos> rareChests,
                         BlockPos podium, BlockPos min, BlockPos max, BlockPos warpPoint, BlockPos startPoint,
-                        String warpCommand, String chestItemId, String rareChestItemId) {}
+                        String warpCommand, String chestItemId, String rareChestItemId, String chestModel, String rareChestModel, int rareChance) {}
     private static final class MutableArena {
         String name; List<BlockPos> spawns=new ArrayList<>(), chests=new ArrayList<>(), rareChests=new ArrayList<>();
         BlockPos podium, min, max, warpPoint, startPoint;
-        String warpCommand="", chestItemId="minecraft:chest", rareChestItemId="minecraft:ender_chest";
+        String warpCommand="", chestItemId="minecraft:chest", rareChestItemId="minecraft:ender_chest", chestModel="", rareChestModel="";
+        int rareChance=20;
         MutableArena(String name){this.name=name;}
-        Arena freeze(){return new Arena(name,List.copyOf(spawns),List.copyOf(chests),List.copyOf(rareChests),podium,min,max,warpPoint,startPoint,warpCommand,chestItemId,rareChestItemId);}
+        Arena freeze(){return new Arena(name,List.copyOf(spawns),List.copyOf(chests),List.copyOf(rareChests),podium,min,max,warpPoint,startPoint,warpCommand,chestItemId,rareChestItemId,chestModel,rareChestModel,rareChance);}
     }
     private static final Map<String, MutableArena> DATA = new LinkedHashMap<>();
     private static void load() {
@@ -48,7 +50,10 @@ public final class HungerGamesMapManager {
                 a.warpPoint=readPos(j.get("warpPoint"));a.startPoint=readPos(j.get("startPoint"));
                 a.warpCommand=j.has("warpCommand")?j.get("warpCommand").getAsString():"";
                 a.chestItemId=j.has("chestItemId")?j.get("chestItemId").getAsString():"minecraft:chest";
-                a.rareChestItemId=j.has("rareChestItemId")?j.get("rareChestItemId").getAsString():"minecraft:ender_chest";DATA.put(entry.getKey(),a);
+                a.rareChestItemId=j.has("rareChestItemId")?j.get("rareChestItemId").getAsString():"minecraft:ender_chest";a.chestModel=j.has("chestModel")?j.get("chestModel").getAsString():"";
+                a.rareChestModel=j.has("rareChestModel")?j.get("rareChestModel").getAsString():"";
+                a.rareChance=j.has("rareChance")?Math.max(0,Math.min(100,j.get("rareChance").getAsInt())):20;
+                DATA.put(entry.getKey(),a);
             }
         } catch(Exception ignored){DATA.clear();}
         if(DATA.isEmpty())DATA.put("default",new MutableArena("default"));
@@ -61,6 +66,7 @@ public final class HungerGamesMapManager {
             if(a.podium!=null)j.add("podium",position(a.podium));if(a.min!=null)j.add("min",position(a.min));if(a.max!=null)j.add("max",position(a.max));
             if(a.warpPoint!=null)j.add("warpPoint",position(a.warpPoint));if(a.startPoint!=null)j.add("startPoint",position(a.startPoint));
             j.addProperty("warpCommand",a.warpCommand);j.addProperty("chestItemId",a.chestItemId);j.addProperty("rareChestItemId",a.rareChestItemId);
+            j.addProperty("chestModel",a.chestModel);j.addProperty("rareChestModel",a.rareChestModel);j.addProperty("rareChance",a.rareChance);
             maps.add(a.name,j);
         }
         root.add("maps",maps);
@@ -80,20 +86,20 @@ public final class HungerGamesMapManager {
         load();String n=name.toLowerCase(Locale.ROOT);if(!n.matches("[a-z0-9_-]{1,32}"))return fail(s,"Use a map name with letters, numbers, _ or -.");
         if(DATA.containsKey(n))return fail(s,"That arena already exists.");
         if(PartyMapNameRegistry.takenAnywhere(n))return fail(s,PartyMapNameRegistry.conflictMessage(n));
-        DATA.put(n,new MutableArena(n));active=n;save();int r=ok(s,"Created and selected HG arena '"+n+"'.");advanceGuide(0,s);return r;
+        DATA.put(n,new MutableArena(n));active=n;clearMatch();save();int r=ok(s,"Created and selected HG arena '"+n+"'.");advanceGuide(0,s);return r;
     }
     /** Creates the HG/BR backing data for an existing shared PartyMapEditor map conversion. */
     public static int createForConversion(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s) {
         load();
         String n=name.toLowerCase(Locale.ROOT);
         if(!n.matches("[a-z0-9_-]{1,32}"))return fail(s,"Use a map name with letters, numbers, _ or -.");
-        if(DATA.containsKey(n)){active=n;save();return ok(s,"Selected existing HG/BR arena '"+n+"'.");}
+        if(DATA.containsKey(n)){active=n;clearMatch();save();return ok(s,"Selected existing HG/BR arena '"+n+"'.");}
         boolean sameSharedMap=PartyMapEditor.savedMapNames().stream().anyMatch(saved->saved.equalsIgnoreCase(n));
         if(!sameSharedMap&&PartyMapNameRegistry.takenAnywhere(n))return fail(s,PartyMapNameRegistry.conflictMessage(n));
-        DATA.put(n,new MutableArena(n));active=n;save();int r=ok(s,"Created HG/BR setup data for converted shared map '"+n+"'.");advanceGuide(0,s);return r;
+        DATA.put(n,new MutableArena(n));active=n;clearMatch();save();int r=ok(s,"Created HG/BR setup data for converted shared map '"+n+"'.");advanceGuide(0,s);return r;
     }
     public static int use(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
-        load();String n=name.toLowerCase(Locale.ROOT);if(!DATA.containsKey(n))return fail(s,"Unknown arena. Use /hgmap list.");active=n;save();int r=ok(s,"Selected shared HG/BR arena '"+n+"'.");advanceGuide(0,s);return r;
+        load();String n=name.toLowerCase(Locale.ROOT);if(!DATA.containsKey(n))return fail(s,"Unknown arena. Use /hgmap list.");active=n;clearMatch();save();int r=ok(s,"Selected shared HG/BR arena '"+n+"'.");advanceGuide(0,s);return r;
     }
     public static int list(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         load();
@@ -121,6 +127,7 @@ public final class HungerGamesMapManager {
         String selected = name == null ? "" : name.toLowerCase(Locale.ROOT);
         if (!DATA.containsKey(selected)) return false;
         active = selected;
+        clearMatch();
         save();
         return true;
     }
@@ -137,6 +144,7 @@ public final class HungerGamesMapManager {
         if (arena.max != null) json.add("max", position(arena.max));
         if(arena.warpPoint!=null)json.add("warpPoint",position(arena.warpPoint));if(arena.startPoint!=null)json.add("startPoint",position(arena.startPoint));
         json.addProperty("warpCommand",arena.warpCommand);json.addProperty("chestItemId",arena.chestItemId);json.addProperty("rareChestItemId",arena.rareChestItemId);
+        json.addProperty("chestModel",arena.chestModel);json.addProperty("rareChestModel",arena.rareChestModel);json.addProperty("rareChance",arena.rareChance);
         return json.toString();
     }
     public static boolean importArenaJson(String name, String json) {
@@ -155,6 +163,9 @@ public final class HungerGamesMapManager {
             arena.warpCommand=source.has("warpCommand")?source.get("warpCommand").getAsString():"";
             arena.chestItemId=source.has("chestItemId")?source.get("chestItemId").getAsString():"minecraft:chest";
             arena.rareChestItemId=source.has("rareChestItemId")?source.get("rareChestItemId").getAsString():"minecraft:ender_chest";
+            arena.chestModel=source.has("chestModel")?source.get("chestModel").getAsString():"";
+            arena.rareChestModel=source.has("rareChestModel")?source.get("rareChestModel").getAsString():"";
+            arena.rareChance=source.has("rareChance")?Math.max(0,Math.min(100,source.get("rareChance").getAsInt())):20;
             DATA.put(selected, arena);
             active = selected;
             save();
@@ -169,14 +180,25 @@ public final class HungerGamesMapManager {
     public static int podium(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().podium=p;save();int r=ok(s,"Winner display location saved at "+fmt(p));advanceGuide(5,s);PartyMapEditor.completeExternalGuideStep(6,s);return r;}
     public static int rareChest(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().rareChests.add(p);save();return ok(s,"Registered rare chest #"+current().rareChests.size()+" at "+fmt(p));}
     public static int setChestItem(boolean rare,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        if(!PartyGamesClient.authorizedDeveloper())return fail(s,"Developer access required.");
         Minecraft c=Minecraft.getInstance();if(c.player==null||c.player.getMainHandItem().isEmpty())return fail(s,"Hold the item you want displayed for this chest, then run this command.");
         String id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(c.player.getMainHandItem().getItem()).toString();
-        if(rare)current().rareChestItemId=id;else current().chestItemId=id;save();
+        String model=HeldModel.encode(c.player.getMainHandItem());
+        if(model.isBlank())return fail(s,"Could not save held item components.");
+        if(rare){current().rareChestItemId=id;current().rareChestModel=model;}
+        else {current().chestItemId=id;current().chestModel=model;}save();
         return ok(s,(rare?"Rare":"Regular")+" chest appearance set to "+id+".");
     }
+    public static net.minecraft.world.item.ItemStack chestStack(boolean rare){
+        Arena a=activeArena();return HeldModel.decode(rare?a.rareChestModel():a.chestModel(),rare?a.rareChestItemId():a.chestItemId());
+    }
+    public static int setRareChance(int chance,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(!PartyGamesClient.authorizedDeveloper())return fail(source,"Developer access required.");
+        current().rareChance=Math.max(0,Math.min(100,chance));save();return ok(source,"Rare chest chance: "+current().rareChance+"%");
+    }
     public static int setWarpCommand(String command,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
-        if(command==null||command.isBlank())return fail(s,"Usage: /hgmap warp <warp-command>.");
-        current().warpCommand=command.trim();save();return ok(s,"End-of-game warp saved: "+command.trim());
+        String safe=safeWarp(command);if(safe.isBlank())return fail(s,"Usage: /hgmap warp warp <warp-name>.");
+        current().warpCommand=safe;save();return ok(s,"End-of-game warp saved: "+safe);
     }
     public static int setWarpPoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().warpPoint=p;save();return ok(s,"Warp landing position saved.");
@@ -241,14 +263,32 @@ public final class HungerGamesMapManager {
     }
     private static String fmt(BlockPos p){return p.getX()+", "+p.getY()+", "+p.getZ();}
     public static String activeName(){load();return active;}
-    public static Arena activeArena(){return current().freeze();}
-    public static int chestIndex(BlockPos pos){MutableArena a=current();for(int i=0;i<a.chests.size();i++)if(a.chests.get(i).equals(pos))return i;for(int i=0;i<a.rareChests.size();i++)if(a.rareChests.get(i).equals(pos))return a.chests.size()+i;return -1;}
+    public static Arena activeArena(){return matchArena==null?current().freeze():matchArena;}
+    public static void beginMatch(){matchArena=current().freeze();}
+    public static void clearMatch(){matchArena=null;}
+    public static void applyMatchArena(String name,String data){
+        try{
+            JsonObject j=JsonParser.parseString(data).getAsJsonObject();MutableArena a=new MutableArena(name);
+            readPositions(j.getAsJsonArray("spawns"),a.spawns);readPositions(j.getAsJsonArray("chests"),a.chests);readPositions(j.getAsJsonArray("rareChests"),a.rareChests);
+            a.podium=readPos(j.get("podium"));a.min=readPos(j.get("min"));a.max=readPos(j.get("max"));a.warpPoint=readPos(j.get("warpPoint"));a.startPoint=readPos(j.get("startPoint"));
+            a.warpCommand=j.has("warpCommand")?j.get("warpCommand").getAsString():"";
+            a.chestItemId=j.has("chestItemId")?j.get("chestItemId").getAsString():"minecraft:chest";a.rareChestItemId=j.has("rareChestItemId")?j.get("rareChestItemId").getAsString():"minecraft:ender_chest";
+            a.chestModel=j.has("chestModel")?j.get("chestModel").getAsString():"";a.rareChestModel=j.has("rareChestModel")?j.get("rareChestModel").getAsString():"";
+            a.rareChance=j.has("rareChance")?j.get("rareChance").getAsInt():20;matchArena=a.freeze();
+        }catch(RuntimeException ignored){}
+    }
+    public static int chestIndex(BlockPos pos){Arena a=activeArena();for(int i=0;i<a.chests().size();i++)if(a.chests().get(i).equals(pos))return i;for(int i=0;i<a.rareChests().size();i++)if(a.rareChests().get(i).equals(pos))return a.chests().size()+i;return -1;}
     public static int rareChestIndex(BlockPos pos){List<BlockPos> points=current().rareChests;for(int i=0;i<points.size();i++)if(points.get(i).equals(pos))return i;return -1;}
-    public static boolean isRareChest(int index){return index>=current().chests.size();}
-    public static BlockPos chestAt(int index){MutableArena a=current();return index<a.chests.size()?a.chests.get(index):a.rareChests.get(index-a.chests.size());}
-    public static int totalChestCount(){MutableArena a=current();return a.chests.size()+a.rareChests.size();}
-    public static String warpCommand(){String c=current().warpCommand;return c.isBlank()?"warp "+active:c;}
+    public static boolean isRareChest(int index){return index>=activeArena().chests().size()||PartyMinigameState.randomRareChest(index);}
+    public static BlockPos chestAt(int index){Arena a=activeArena();return index<a.chests().size()?a.chests().get(index):a.rareChests().get(index-a.chests().size());}
+    public static int totalChestCount(){Arena a=activeArena();return a.chests().size()+a.rareChests().size();}
+    private static String safeWarp(String command){
+        if(command==null)return "";
+        String value=command.strip();if(value.startsWith("/"))value=value.substring(1);
+        return value.matches("warp [A-Za-z0-9_-]{1,48}")?value:"";
+    }
+    public static String warpCommand(){Arena a=activeArena();return safeWarp(a.warpCommand().isBlank()?"warp "+a.name():a.warpCommand());}
     public static boolean routeEnabled(){return hgRoute;}
-    public static boolean markersVisible(){return !current().chests.isEmpty()||!current().rareChests.isEmpty();}
+    public static boolean markersVisible(){return totalChestCount()>0;}
     public static boolean hasArenaSetup(){MutableArena a=current();return !a.spawns.isEmpty()&&(!a.chests.isEmpty()||!a.rareChests.isEmpty())&&a.min!=null&&a.max!=null;}
 }

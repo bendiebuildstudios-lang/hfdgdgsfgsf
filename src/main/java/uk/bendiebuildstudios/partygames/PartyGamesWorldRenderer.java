@@ -13,8 +13,9 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
@@ -43,6 +44,10 @@ public final class PartyGamesWorldRenderer {
 
     public static void register() {
         LevelRenderEvents.AFTER_SOLID_FEATURES.register(PartyGamesWorldRenderer::render);
+        LevelExtractionEvents.END_EXTRACTION.register(context -> {
+            extractWinner(context.levelState());
+            extractHungerBots(context.levelState());
+        });
     }
 
     private static void render(LevelRenderContext context) {
@@ -84,7 +89,7 @@ public final class PartyGamesWorldRenderer {
         if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
         if (hungerGamesRoute) drawHungerGamesRoute(context,poseStack,client);
         if (hungerChests) drawHungerGamesChests(context,poseStack,client);
-        if (hungerWinner) drawHungerGamesWinner(context,poseStack,client);
+        if(PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES)drawHungerProjectiles(context,poseStack,client);
         // Player finding is rendered by Minecraft's native entity glow on the
         // actual player model; do not draw a separate wireframe ESP box.
         if (hasFindPlayerLine()) drawFindPlayerLine(context, poseStack, client);
@@ -193,54 +198,92 @@ public final class PartyGamesWorldRenderer {
                 floorQuad(out,pose,x-0.48,y,z-0.48,x+0.48,y,z+0.48,255,220,65,245);
             });
     }
-    /** Render a small client-only winner skin portrait above the saved winner podium. */
-    private static void drawHungerGamesWinner(LevelRenderContext context,PoseStack poseStack,Minecraft client){
-        HungerGamesMapManager.Arena arena=HungerGamesMapManager.activeArena();
-        BlockPos podium=arena.podium();if(podium==null||client.level==null)return;
-        PartyMinigameState.PlayerState champ=PartyMinigameState.players().stream()
-            .filter(p->!p.name.isBlank()&&PartyMinigameState.winner().startsWith(p.name+" WINS")).findFirst().orElse(null);
-        if(champ==null)return;
-        var entity=client.level.players().stream().filter(p->p.getName().getString().equalsIgnoreCase(champ.name)).findFirst().orElse(null);
-        if(!(entity instanceof AbstractClientPlayer skinPlayer))return;
-        Identifier skin=skinPlayer.getSkin().texture();
-        double cx=podium.getX()+0.5,cy=podium.getY()+2.2,cz=podium.getZ()+0.5;
-        double dx=client.player==null?0:client.player.getX()-cx,dz=client.player==null?1:client.player.getZ()-cz;
-        double len=Math.max(0.001,Math.sqrt(dx*dx+dz*dz)),sx=dz/len*0.38,sz=-dx/len*0.38;
-        context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.entityCutout(skin),(pose,out)->{
-            float u0=8f/64f,u1=16f/64f,v0=8f/64f,v1=16f/64f;
-            out.addVertex(pose,(float)(cx-sx),(float)(cy+0.38),(float)(cz-sz)).setColor(255,255,255,255).setUv(u0,v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
-            out.addVertex(pose,(float)(cx-sx),(float)(cy-0.38),(float)(cz-sz)).setColor(255,255,255,255).setUv(u0,v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
-            out.addVertex(pose,(float)(cx+sx),(float)(cy-0.38),(float)(cz+sz)).setColor(255,255,255,255).setUv(u1,v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
-            out.addVertex(pose,(float)(cx+sx),(float)(cy+0.38),(float)(cz+sz)).setColor(255,255,255,255).setUv(u1,v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
-        });
+    /** Submit a genuine vanilla player model to the level's normal entity render pass.
+     * The NPC is never inserted into the server or even the local entity list. */
+    private static net.minecraft.client.player.RemotePlayer winnerNpc;
+    private static String winnerNpcName = "";
+    private static net.minecraft.client.multiplayer.ClientLevel winnerNpcLevel;
+    private static void extractWinner(net.minecraft.client.renderer.state.level.LevelRenderState levelState) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || PartyMinigameState.active() ||
+                PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES) {
+            winnerNpc = null;
+            return;
+        }
+        BlockPos podium = HungerGamesMapManager.activeArena().podium();
+        var champ = PartyMinigameState.players().stream()
+            .filter(p -> PartyMinigameState.winner().startsWith(p.name+" WINS")).findFirst().orElse(null);
+        if (podium == null || champ == null || client.player == null ||
+            client.player.distanceToSqr(podium.getX()+0.5, podium.getY(), podium.getZ()+0.5) > 4096) return;
+        if (winnerNpc == null || winnerNpcLevel != client.level || !winnerNpcName.equals(champ.name)) {
+            var profile = client.level.players().stream().filter(p -> p.getGameProfile().name().equalsIgnoreCase(champ.name))
+                .map(p -> p.getGameProfile()).findFirst().orElse(null);
+            if (profile == null && client.getConnection()!=null)
+                profile = client.getConnection().getOnlinePlayers().stream().filter(info->info.getProfile().name().equalsIgnoreCase(champ.name))
+                    .map(info->info.getProfile()).findFirst().orElse(null);
+            if (profile == null) profile = new com.mojang.authlib.GameProfile(
+                java.util.UUID.nameUUIDFromBytes(("OfflinePlayer:"+champ.name).getBytes(java.nio.charset.StandardCharsets.UTF_8)), champ.name);
+            winnerNpc = new net.minecraft.client.player.RemotePlayer(client.level, profile);
+            winnerNpc.setId(-79001);
+            winnerNpcLevel = client.level;
+            winnerNpcName = champ.name;
+        }
+        double x=podium.getX()+0.5, y=podium.getY(), z=podium.getZ()+0.5;
+        winnerNpc.setPos(x,y,z);
+        float yaw=(float)(Math.atan2(-(client.player.getX()-x),client.player.getZ()-z)*180/Math.PI);
+        winnerNpc.setYRot(yaw);
+        winnerNpc.setYHeadRot(yaw+(float)Math.sin(System.currentTimeMillis()/500.0)*12);
+        winnerNpc.yBodyRot=yaw;
+        var state=client.getEntityRenderDispatcher().extractEntity(winnerNpc,1.0f);
+        state.x=x; state.y=y; state.z=z;
+        state.lightCoords=FULL_BRIGHT;
+        state.nameTag=net.minecraft.network.chat.Component.literal(champ.name+" • "+champ.eliminations+" KILLS").withColor(0xFFD84D);
+        state.nameTagAttachment=new Vec3(0,2.4,0);
+        levelState.entityRenderStates.add(state);
     }
 
-    /** Draw the held item chosen for each regular/rare chest as a floating client-only marker. */
+    private static void extractHungerBots(net.minecraft.client.renderer.state.level.LevelRenderState state){
+        var c=Minecraft.getInstance();
+        if(c.level==null||!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES)return;
+        for(var p:PartyMinigameState.players())if(p.alive&&p.botPositionSet){
+            var npc=new net.minecraft.client.player.RemotePlayer(c.level,new com.mojang.authlib.GameProfile(
+                java.util.UUID.nameUUIDFromBytes(p.id.getBytes(java.nio.charset.StandardCharsets.UTF_8)),p.name.replace(" ","_")));
+            npc.setPos(p.botX,p.botY,p.botZ);npc.setId(-78000-Math.abs(p.id.hashCode()%1000));
+            var render=c.getEntityRenderDispatcher().extractEntity(npc,1f);
+            render.x=p.botX;render.y=p.botY;render.z=p.botZ;render.lightCoords=FULL_BRIGHT;
+            render.nameTag=net.minecraft.network.chat.Component.literal(p.name+(p.damageFlashTicks>0?" -"+p.lastDamage:""));
+            render.nameTagAttachment=new Vec3(0,2.3,0);state.entityRenderStates.add(render);
+        }
+    }
+    private static void drawHungerProjectiles(LevelRenderContext context,PoseStack pose,Minecraft c){
+        for(var shot:PartyMinigameState.hungerProjectiles()){
+            var model=HungerArsenal.roundModel(shot.model());if(model==null)continue;
+            var item=new ItemStackRenderState();
+            c.getItemModelResolver().updateForTopItem(item,model.preview(),ItemDisplayContext.FIXED,c.level,null,0);
+            pose.pushPose();pose.translate(shot.pos().x,shot.pos().y,shot.pos().z);
+            pose.mulPose(Axis.YP.rotationDegrees(shot.age()*24));pose.scale(.5f,.5f,.5f);
+            item.submit(pose,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);pose.popPose();
+        }
+    }
+    /** Resolve the complete held stack through the modern item model pipeline. */
     private static void drawHungerGamesChests(LevelRenderContext context,PoseStack poseStack,Minecraft client){
         if(client.player==null||client.level==null)return;
         HungerGamesMapManager.Arena arena=HungerGamesMapManager.activeArena();
-        for(BlockPos pos:arena.chests())drawChestItem(context,poseStack,client,pos,arena.chestItemId());
-        for(BlockPos pos:arena.rareChests())drawChestItem(context,poseStack,client,pos,arena.rareChestItemId());
-    }
-    private static void drawChestItem(LevelRenderContext context,PoseStack poseStack,Minecraft client,BlockPos pos,String itemId){
-        try{
-            Identifier id=Identifier.tryParse(itemId);
-            if(id==null)return;
-            var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(id);
-            if(item==null)return;
-            ItemStack stack=new ItemStack(item);
-            TextureAtlasSprite sprite=client.getItemRenderer().getItemModelShaper().getItemModel(stack).getParticleIcon();
-            double cx=pos.getX()+0.5,cy=pos.getY()+1.05,cz=pos.getZ()+0.5;
-            double dx=client.player.getX()-cx,dz=client.player.getZ()-cz,len=Math.max(0.001,Math.sqrt(dx*dx+dz*dz));
-            double sx=dz/len*0.42,sz=-dx/len*0.42;
-            double u0=sprite.getU0(),u1=sprite.getU1(),v0=sprite.getV0(),v1=sprite.getV1();
-            context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.entityCutout(InventoryMenu.BLOCK_ATLAS),(pose,out)->{
-                out.addVertex(pose,(float)(cx-sx),(float)(cy+0.42),(float)(cz-sz)).setColor(255,255,255,255).setUv((float)u0,(float)v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
-                out.addVertex(pose,(float)(cx-sx),(float)(cy-0.42),(float)(cz-sz)).setColor(255,255,255,255).setUv((float)u0,(float)v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
-                out.addVertex(pose,(float)(cx+sx),(float)(cy-0.42),(float)(cz+sz)).setColor(255,255,255,255).setUv((float)u1,(float)v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
-                out.addVertex(pose,(float)(cx+sx),(float)(cy+0.42),(float)(cz+sz)).setColor(255,255,255,255).setUv((float)u1,(float)v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
-            });
-        }catch(RuntimeException ignored){}
+        int total=arena.chests().size()+arena.rareChests().size();
+        for(int i=0;i<total;i++){
+            if(PartyMinigameState.isHungerChestLooted(i))continue;
+            BlockPos pos=HungerGamesMapManager.chestAt(i);
+            ItemStack stack=HungerGamesMapManager.chestStack(HungerGamesMapManager.isRareChest(i));
+            if(stack.isEmpty())continue;
+            if(client.player.distanceToSqr(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5)>4096)continue;
+            ItemStackRenderState state=new ItemStackRenderState();
+            client.getItemModelResolver().updateForTopItem(state,stack,ItemDisplayContext.FIXED,client.level,null,0);
+            poseStack.pushPose();
+            poseStack.translate(pos.getX()+0.5,pos.getY()+0.55,pos.getZ()+0.5);
+            poseStack.scale(1.2f,1.2f,1.2f);
+            state.submit(poseStack,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);
+            poseStack.popPose();
+        }
     }
 
     /** Draws the passable potato as a small 3D item floating clearly above the holder's head. */
