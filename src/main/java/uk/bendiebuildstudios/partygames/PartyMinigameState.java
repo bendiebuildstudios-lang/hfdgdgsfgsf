@@ -819,7 +819,7 @@ public final class PartyMinigameState {
                         note(p.name+" used "+model.name()+".");
                     }
                 }
-                case THROW,GRENADE,GUN -> {
+                case THROW,GRENADE,GUN,THROWABLE_SHIELD -> {
                     var c=Minecraft.getInstance();if(c.level==null)return;
                     var entity=c.level.players().stream().filter(e->e.getName().getString().equalsIgnoreCase(p.name)).findFirst().orElse(null);
                     if(entity==null||projectiles.size()>=40)return;
