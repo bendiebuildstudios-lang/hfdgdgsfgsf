@@ -29,14 +29,15 @@ public final class PartyMinigameMapScreen extends Screen {
     private boolean submitted;
 
     private PartyMinigameMapScreen(PartyMinigameState.Game game, View view, List<String> maps, boolean hostVote) {
-        super(Component.literal(game == PartyMinigameState.Game.AMONG_US ? "Among Us Maps" : "Hide and Seek Maps"));
+        super(Component.literal(mode(game).toUpperCase(java.util.Locale.ROOT)+" Maps"));
         this.game = game; this.view = view; this.maps = List.copyOf(maps); this.hostVote = hostVote; connectedAtOpen = PartyGamesRelayClient.isConnected(); current = this;
     }
     private static String mode(PartyMinigameState.Game game) {
-        return game == PartyMinigameState.Game.AMONG_US ? "amongus" : "hidenseek";
+        return switch(game){case AMONG_US->"amongus";case HUNGER_GAMES->"hungergames";case HOT_POTATO->"hotpotato";default->"hidenseek";};
     }
+    private static List<String> mapsFor(PartyMinigameState.Game game){return game==PartyMinigameState.Game.HUNGER_GAMES?HungerGamesMapManager.mapNames():PartyMapEditor.savedMapNames(mode(game));}
     public static void openPlay(PartyMinigameState.Game game) {
-        Minecraft.getInstance().gui.setScreen(new PartyMinigameMapScreen(game, View.PLAY, PartyMapEditor.savedMapNames(mode(game)), false));
+        Minecraft.getInstance().gui.setScreen(new PartyMinigameMapScreen(game, View.PLAY, mapsFor(game), false));
     }
     public static void openVote(PartyMinigameState.Game game, List<String> maps, boolean host) {
         Minecraft.getInstance().gui.setScreen(new PartyMinigameMapScreen(game, View.VOTE, maps, host));
@@ -65,7 +66,7 @@ public final class PartyMinigameMapScreen extends Screen {
     @Override protected void init() {
         int panelWidth = Math.min(650, width - 32), left = (width - panelWidth) / 2;
         addRenderableWidget(Button.builder(Component.literal("← BACK"), b -> {
-            if (view == View.CREATE) show(View.PLAY, PartyMapEditor.savedMapNames(mode(game)), false);
+            if (view == View.CREATE) show(View.PLAY, mapsFor(game), false);
             else Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());
         }).bounds(left + 10, 18, 88, 24).build());
         if (view == View.PLAY) {
@@ -157,7 +158,7 @@ public final class PartyMinigameMapScreen extends Screen {
         int high = totals.values().stream().mapToInt(Integer::intValue).max().orElse(0);
         List<String> tied = totals.entrySet().stream().filter(e -> e.getValue() == high).map(Map.Entry::getKey).toList();
         String winner = tied.isEmpty() ? maps.get(0) : tied.get(RANDOM.nextInt(tied.size()));
-        PartyGamesRelayClient.sendMinigameMapVoteResult(game, winner, PartyMapEditor.exportMapJson(winner));
+        PartyGamesRelayClient.sendMinigameMapVoteResult(game, winner, game==PartyMinigameState.Game.HUNGER_GAMES?HungerGamesMapManager.exportArenaJson(winner):PartyMapEditor.exportMapJson(winner));
         current = null;
         PartyGamesMenuScreen.startMinigameWithMap(game, winner);
     }
@@ -170,7 +171,7 @@ public final class PartyMinigameMapScreen extends Screen {
         graphics.fill(left + panelWidth / 4, top, left + panelWidth / 2, top + 5, 0xFF42D9F5);
         graphics.fill(left + panelWidth / 2, top, left + panelWidth * 3 / 4, top + 5, 0xFFFFD84D);
         graphics.fill(left + panelWidth * 3 / 4, top, left + panelWidth, top + 5, 0xFF8BE36B);
-        String title = game == PartyMinigameState.Game.AMONG_US ? "AMONG US" : "HIDE AND SEEK";
+        String title = switch(game){case AMONG_US->"AMONG US";case HUNGER_GAMES->"HUNGER GAMES / BR";case HOT_POTATO->"HOT POTATO";default->"HIDE AND SEEK";};
         graphics.centeredText(font, Component.literal(title + (view == View.PLAY ? " • PLAY MAP" : view == View.CREATE ? " • CREATE MAP" : " • PARTY MAP VOTE")),
             width / 2, 64, 0xFFFFD84D);
         if (view == View.PLAY) {
