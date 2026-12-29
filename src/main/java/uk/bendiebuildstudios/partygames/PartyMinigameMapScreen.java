@@ -60,7 +60,7 @@ public final class PartyMinigameMapScreen extends Screen {
     @Override protected void init() {
         int panelWidth = Math.min(650, width - 32), left = (width - panelWidth) / 2;
         addRenderableWidget(Button.builder(Component.literal("← BACK"), b -> {
-            if (view == View.CREATE) show(View.PLAY, PartyMapEditor.savedMapNames(mode(game)), false);
+            if (view == View.CREATE) show(View.PLAY, PartyMapEditor.savedMapNames(mode(game)));
             else Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());
         }).bounds(left + 10, 18, 88, 24).build());
         if (view == View.PLAY) {
@@ -111,13 +111,13 @@ public final class PartyMinigameMapScreen extends Screen {
     private void createMap() {
         String name = mapNameInput == null ? "" : mapNameInput.getValue().trim();
         if (!name.matches("[A-Za-z0-9_-]{1,32}")) {
-            if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.displayClientMessage(
-                Component.literal("§cUse 1–32 letters, numbers, underscores or hyphens for the map name."), false);
+            if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.sendSystemMessage(
+                Component.literal("§cUse 1–32 letters, numbers, underscores or hyphens for the map name."));
             return;
         }
         if (!PartyMapEditor.createForMenu(name, mode(game))) {
-            if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.displayClientMessage(
-                Component.literal("§cThat map already exists or could not be created."), false);
+            if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.sendSystemMessage(
+                Component.literal("§cThat map already exists or could not be created."));
             return;
         }
         Minecraft.getInstance().gui.setScreen(null);
@@ -132,8 +132,8 @@ public final class PartyMinigameMapScreen extends Screen {
         submitted = true;
         if (hostVote) votes.put(PartyGamesRelayClient.playerId().isBlank() ? "HOST" : PartyGamesRelayClient.playerId(), map);
         else PartyGamesRelayClient.sendMinigameMapVote(map);
-        if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.displayClientMessage(
-            Component.literal("§aVote submitted for " + map + ". Waiting for the host to start the game."), false);
+        if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.sendSystemMessage(
+            Component.literal("§aVote submitted for " + map + ". Waiting for the host to start the game."));
     }
     @Override public void tick() {
         if (view == View.PLAY && PartyGamesRelayClient.isConnected() != connectedAtOpen

@@ -105,7 +105,7 @@ public final class PartyMapEditor {
   try{
    saveToDisk();
    Minecraft client=Minecraft.getInstance();
-   if(client.player!=null)client.player.displayClientMessage(Component.literal("§aCreated "+safe+" for "+displayGameMode(gameMode)+". Walk the playable perimeter, then use /amap fillinside and /amap save. "+(gameMode.equals("amongus")?"Add tasks, a meeting button and a lights panel.":"Hide and Seek needs no tasks, meeting button or lights panel.")),false);
+   if(client.player!=null)client.player.sendSystemMessage(Component.literal("§aCreated "+safe+" for "+displayGameMode(gameMode)+". Walk the playable perimeter, then use /amap fillinside and /amap save. "+(gameMode.equals("amongus")?"Add tasks, a meeting button and a lights panel.":"Hide and Seek needs no tasks, meeting button or lights panel.")));
    return true;
   }catch(IOException ex){return false;}
  }

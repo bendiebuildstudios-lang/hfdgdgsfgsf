@@ -681,8 +681,8 @@ public final class PartyGamesMenuScreen extends Screen {
         String mode = game == PartyMinigameState.Game.AMONG_US ? "amongus" : "hidenseek";
         if (!PartyMapEditor.selectForMenu(mapName, mode)) {
             Minecraft client = Minecraft.getInstance();
-            if (client.player != null) client.player.displayClientMessage(
-                Component.literal("§cCould not load " + mapName + " for " + mode + ". Make sure the map is saved and registered for that mode."), false);
+            if (client.player != null) client.player.sendSystemMessage(
+                Component.literal("§cCould not load " + mapName + " for " + mode + ". Make sure the map is saved and registered for that mode."));
             return;
         }
         startMinigameNow(game);

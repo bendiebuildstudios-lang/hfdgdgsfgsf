@@ -250,7 +250,7 @@ public final class PartyMinigameState {
         return true;
     }
 
-    public static synchronized void start(Game selected,List<PartyGamesRelayClient.Player> party) { startRound(selected,party,false); }
+    public static synchronized void start(Game selected,List<PartyGamesRelayClient.Player> party) { startRound(selected,party); }
     public static synchronized void startSolo(Game selected) {
         Minecraft client=Minecraft.getInstance();if(client.player==null)return;
         String uuid=client.player.getUUID().toString();soloPlayerId="solo:"+uuid;
@@ -350,7 +350,7 @@ public final class PartyMinigameState {
                 active = false;
                 status = "Among Us map setup incomplete: " + String.join(", ", missing) + " required.";
                 if (Minecraft.getInstance().player != null)
-                    Minecraft.getInstance().player.displayClientMessage(Component.literal("§cAmong Us cannot start. Add " + String.join(", ", missing) + " with /amap settask, /amap button and /amap setlights, then save the map."), false);
+                    Minecraft.getInstance().player.sendSystemMessage(Component.literal("§cAmong Us cannot start. Add " + String.join(", ", missing) + " with /amap settask, /amap button and /amap setlights, then save the map."));
                 return;
             }
             long bots = PLAYERS.keySet().stream().filter(id -> id.startsWith("practice-bot")).count();
@@ -358,7 +358,7 @@ public final class PartyMinigameState {
                 active = false;
                 status = "Solo Among Us needs at least one placed practice bot.";
                 if (Minecraft.getInstance().player != null)
-                    Minecraft.getInstance().player.displayClientMessage(Component.literal("§cYou are the only player. Place at least one practice bot with /amap setbot 1, 2 or 3 before starting Among Us."), false);
+                    Minecraft.getInstance().player.sendSystemMessage(Component.literal("§cYou are the only player. Place at least one practice bot with /amap setbot 1, 2 or 3 before starting Among Us."));
                 return;
             }
         }
@@ -366,7 +366,7 @@ public final class PartyMinigameState {
             active = false;
             status = "At least two players are required.";
             if (Minecraft.getInstance().player != null)
-                Minecraft.getInstance().player.displayClientMessage(Component.literal("§cThis game needs at least two players. Add another player or configure practice bots if the mode supports solo testing."), false);
+                Minecraft.getInstance().player.sendSystemMessage(Component.literal("§cThis game needs at least two players. Add another player or configure practice bots if the mode supports solo testing."));
             return;
         }
         switch (selected) {

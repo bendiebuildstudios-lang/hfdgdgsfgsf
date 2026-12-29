@@ -567,7 +567,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                         source.sendFeedback(Component.literal("§d[ADD TO CRATE]").withStyle(Style.EMPTY.withClickEvent(
                             new ClickEvent.SuggestCommand("/bcosmetics crate " + id + " "))));
                         return 1;
-                    }))))
+                    })))
                 .then(ClientCommands.literal("price").then(ClientCommands.argument("id", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIds, builder))
                     .then(ClientCommands.argument("amount", IntegerArgumentType.integer(0, 1000000))
