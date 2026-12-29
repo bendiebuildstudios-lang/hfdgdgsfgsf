@@ -322,7 +322,13 @@ public final class PartyGamesClient implements ClientModInitializer {
 
             dispatcher.register(ClientCommands.literal("amap")
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
-                    .executes(context -> PartyMapEditor.create(StringArgumentType.getString(context, "name"), context.getSource()))))
+                    .then(ClientCommands.argument("gamemode", StringArgumentType.word())
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato"),builder))
+                        .executes(context -> PartyMapEditor.create(StringArgumentType.getString(context,"name"),StringArgumentType.getString(context,"gamemode"),context.getSource())))
+                    .executes(context -> {
+                        context.getSource().sendFeedback(Component.literal("§eChoose a game mode: /amap create <name> <amongus|hidenseek|hungergames|br|hotpotato>."));
+                        return 0;
+                    }))
                 .then(ClientCommands.literal("edit").then(ClientCommands.argument("name", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(), builder))
                     .executes(context -> PartyMapEditor.edit(StringArgumentType.getString(context, "name"), context.getSource()))))
@@ -336,8 +342,21 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("preview").executes(context -> PartyMapEditor.preview("",context.getSource()))
                     .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                         .executes(context->PartyMapEditor.preview(StringArgumentType.getString(context,"name"),context.getSource()))))
+                .then(ClientCommands.literal("convert").then(ClientCommands.argument("name",StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
+                    .then(ClientCommands.argument("gamemode",StringArgumentType.word())
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato"),builder))
+                        .executes(context->PartyMapEditor.convert(StringArgumentType.getString(context,"name"),StringArgumentType.getString(context,"gamemode"),context.getSource())))))
+                .then(ClientCommands.literal("delete").then(ClientCommands.argument("name",StringArgumentType.word())
+                    .suggests((context,builder)->{
+                        String mode=context.getArgument("gamemode",String.class);
+                        return SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(mode),builder);
+                    })
+                    .then(ClientCommands.argument("gamemode",StringArgumentType.word())
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato"),builder))
+                        .executes(context->PartyMapEditor.deleteMode(StringArgumentType.getString(context,"name"),StringArgumentType.getString(context,"gamemode"),context.getSource())))))
                 .then(ClientCommands.literal("gamemode").then(ClientCommands.argument("mode",StringArgumentType.word())
-                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames"),builder))
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato"),builder))
                     .executes(context->PartyMapEditor.setGameMode("",StringArgumentType.getString(context,"mode"),context.getSource()))))
                 .then(ClientCommands.literal("testlights").executes(context->PartyMapEditor.testLights(context.getSource())))
                 .then(ClientCommands.literal("role").then(ClientCommands.argument("role",StringArgumentType.word())
@@ -371,13 +390,18 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("test").then(ClientCommands.argument("name", StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                     .then(ClientCommands.argument("game",StringArgumentType.word())
-                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek"),builder))
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato"),builder))
                         .executes(context -> {
                             String map=StringArgumentType.getString(context,"name");
                             String game=StringArgumentType.getString(context,"game").toLowerCase(java.util.Locale.ROOT);
-                            PartyMinigameState.Game selected=game.equals("hidenseek")?PartyMinigameState.Game.HIDE_AND_SEEK:
-                                game.equals("amongus")?PartyMinigameState.Game.AMONG_US:null;
-                            if(selected==null){context.getSource().sendFeedback(Component.literal("§cChoose amongus or hidenseek."));return 0;}
+                            PartyMinigameState.Game selected=switch(game){
+                                case "hidenseek" -> PartyMinigameState.Game.HIDE_AND_SEEK;
+                                case "amongus" -> PartyMinigameState.Game.AMONG_US;
+                                case "hungergames","br" -> PartyMinigameState.Game.HUNGER_GAMES;
+                                case "hotpotato" -> PartyMinigameState.Game.HOT_POTATO;
+                                default -> null;
+                            };
+                            if(selected==null){context.getSource().sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
                             if(PartyMapEditor.use(map,context.getSource())==0)return 0;
                             PartyMinigameState.startSolo(selected);
                             String warp=PartyMapEditor.activeWarpCommand();
@@ -389,7 +413,12 @@ public final class PartyGamesClient implements ClientModInitializer {
                         String map=StringArgumentType.getString(context,"name");
                         if(PartyMapEditor.use(map,context.getSource())==0)return 0;
                         String configured=PartyMapEditor.activeGameMode();
-                        PartyMinigameState.Game selected="hidenseek".equals(configured)?PartyMinigameState.Game.HIDE_AND_SEEK:PartyMinigameState.Game.AMONG_US;
+                        PartyMinigameState.Game selected=switch(configured){
+                            case "hidenseek" -> PartyMinigameState.Game.HIDE_AND_SEEK;
+                            case "hungergames","br" -> PartyMinigameState.Game.HUNGER_GAMES;
+                            case "hotpotato" -> PartyMinigameState.Game.HOT_POTATO;
+                            default -> PartyMinigameState.Game.AMONG_US;
+                        };
                         PartyMinigameState.startSolo(selected);
                         String warp=PartyMapEditor.activeWarpCommand();
                         if(!warp.isBlank()&&Minecraft.getInstance().player!=null)
