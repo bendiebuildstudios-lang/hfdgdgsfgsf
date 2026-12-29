@@ -393,8 +393,6 @@ public final class PartyGamesMenuScreen extends Screen {
                         shopCategory = ShopCategory.CRATES;
                         show(Page.SHOP);
                     }, x + 6, 138 + line * 26, Math.max(112, (half * 3) / 4), 20);
-                    if (line == 0 && CosmeticProfile.crateKeyCount() == 0)
-                        label(graphics, "No crates or keys yet — visit the Shop to buy them.", x + 24, 138, 0xFFFFFFFF);
                 }
                 if (inventoryCategory == InventoryCategory.ACCESSORIES && !CosmeticProfile.petHatItem().isBlank()) {
                     String customHatName = CosmeticProfile.petHatName();
