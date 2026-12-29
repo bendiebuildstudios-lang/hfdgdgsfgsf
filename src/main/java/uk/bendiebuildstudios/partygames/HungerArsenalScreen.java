@@ -37,12 +37,13 @@ public final class HungerArsenalScreen extends Screen {
         var model=selectedModel();if(model==null)return;
         name=input(right,82,rw,"Name",model.name());
         type=model.type();rarity=model.rarity();
-        button("TYPE: "+type,right,108,rw,20,b->{type=HungerArsenal.Type.values()[(type.ordinal()+1)%HungerArsenal.Type.values().length];b.setMessage(Component.literal("TYPE: "+type));});
+        button("TYPE: "+type,right,108,rw,20,b->{type=HungerArsenal.Type.values()[(type.ordinal()+1)%HungerArsenal.Type.values().length];b.setMessage(Component.literal("TYPE: "+type));updateFields();});
         button("RARITY: "+rarity,right,132,rw,20,b->{rarity=HungerArsenal.Rarity.values()[(rarity.ordinal()+1)%HungerArsenal.Rarity.values().length];b.setMessage(Component.literal("RARITY: "+rarity));});
         int third=Math.max(20,(rw-8)/3);
         damage=input(right,174,third,"Damage",Integer.toString(model.damage()));
         health=input(right+third+4,174,third,"Health",Integer.toString(model.health()));
         shield=input(right+2*(third+4),174,third,"Shield",Integer.toString(model.shield()));
+        updateFields();
         button("SAVE",right,205,rw/2-3,22,b->saveModel(model));
         button("DELETE",right+rw/2+3,205,rw/2-3,22,b->{
             // A second press confirms deletion, to protect the player's model catalog.
@@ -50,10 +51,15 @@ public final class HungerArsenalScreen extends Screen {
             if(HungerArsenal.delete(model.id())){selected="";status="Deleted model.";refresh();}
         });
     }
+    private void updateFields(){
+        damage.visible=type!=HungerArsenal.Type.FOOD&&type!=HungerArsenal.Type.SHIELD;
+        health.visible=type==HungerArsenal.Type.FOOD;
+        shield.visible=type==HungerArsenal.Type.SHIELD;
+    }
     private void saveModel(HungerArsenal.Model previous){
         try{
             String value=name.getValue().trim();if(value.isBlank())throw new IllegalArgumentException();
-            int d=Integer.parseInt(damage.getValue()),h=Integer.parseInt(health.getValue()),s=Integer.parseInt(shield.getValue());
+            int d=damage.visible?Integer.parseInt(damage.getValue()):0,h=health.visible?Integer.parseInt(health.getValue()):0,s=shield.visible?Integer.parseInt(shield.getValue()):0;
             if(d<0||d>100||h<0||h>20||s<0||s>20)throw new IllegalArgumentException();
             var updated=new HungerArsenal.Model(previous.id(),value,previous.itemId(),previous.stack(),type,rarity,d,h,s);
             status=HungerArsenal.update(updated)?"Saved.":"Could not save model.";refresh();
@@ -70,7 +76,10 @@ public final class HungerArsenalScreen extends Screen {
         var model=selectedModel();
         if(model!=null){
             g.pose().pushMatrix();g.pose().translate(right+rw/2-16,40);g.pose().scale(2f,2f);g.item(model.preview(),0,0);g.pose().popMatrix();
-            g.centeredText(font,Component.literal("DAMAGE       HEALTH       SHIELD"),right+rw/2,160,0xFFFFFFFF);
+            int third=Math.max(20,(rw-8)/3);
+            if(damage.visible)g.centeredText(font,Component.literal("DAMAGE"),right+third/2,160,0xFFFFFFFF);
+            if(health.visible)g.centeredText(font,Component.literal("HEALTH"),right+third+4+third/2,160,0xFFFFFFFF);
+            if(shield.visible)g.centeredText(font,Component.literal("SHIELD"),right+2*(third+4)+third/2,160,0xFFFFFFFF);
         }else g.centeredText(font,Component.literal("Hold an item and use /hgmap createmodel <name>"),right+rw/2,55,0xFFD0D7EE);
         if(!status.isBlank())g.centeredText(font,Component.literal(status),width/2,height-13,0xFFFFD84D);
         super.extractRenderState(g,mouseX,mouseY,delta);
