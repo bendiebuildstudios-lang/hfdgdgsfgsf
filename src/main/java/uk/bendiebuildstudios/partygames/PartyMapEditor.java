@@ -81,6 +81,7 @@ public final class PartyMapEditor {
   return names;
  }
  public static boolean beacons(){return beacons;}
+ public static boolean recording(){return recording;}
 
  public static int create(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   mapName=safeName(name);activeMap=mapName;warpCommand="";mapTheme="";mapGameMode="";recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;lastPoint=null;mode=Mode.PAINT;recording=true;
