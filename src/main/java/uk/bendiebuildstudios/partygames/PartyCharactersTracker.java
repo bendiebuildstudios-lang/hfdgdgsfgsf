@@ -3,7 +3,6 @@ package uk.bendiebuildstudios.partygames;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -13,9 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.scores.PlayerTeam;
-import net.minecraft.world.scores.Scoreboard;
-import net.minecraft.world.scores.TeamColor;
 
 /**
  * Uses only the server response to the explicit /characters command.
@@ -25,11 +21,7 @@ public final class PartyCharactersTracker {
     private static final int LOOKUP_WINDOW_TICKS = 240;
     private static final Set<String> characterNames = new HashSet<>();
     private static final Map<UUID, OriginalDisplay> originals = new HashMap<>();
-    private static final Map<UUID, PlayerTeam> originalTeams = new HashMap<>();
     private static final Set<UUID> clientAppliedGlowing = new HashSet<>();
-    private static final String LIME_TEAM_NAME = "pg_find_lime";
-    private static Scoreboard limeTeamScoreboard;
-    private static PlayerTeam limeTeam;
     private static int lookupTicksRemaining;
     private static String manualTargetName = "";
 
@@ -55,7 +47,6 @@ public final class PartyCharactersTracker {
             for (Player current : client.level.players()) {
                 if (current.getName().getString().equalsIgnoreCase(previous)
                     || current.getGameProfile().name().equalsIgnoreCase(previous)) {
-                    restoreLimeTeam(current);
                     if (!containsName(current.getName().getString())) restore(current);
                 }
             }
@@ -78,7 +69,6 @@ public final class PartyCharactersTracker {
         if (client.level != null) {
             for (Player player : client.level.players()) {
                 if (player.getName().getString().equalsIgnoreCase(previous) || player.getGameProfile().name().equalsIgnoreCase(previous)) {
-                    restoreLimeTeam(player);
                     if (!containsName(player.getName().getString())) restore(player);
                 }
             }
@@ -168,13 +158,10 @@ public final class PartyCharactersTracker {
     private static void apply(Player player) {
         originals.computeIfAbsent(player.getUUID(), ignored ->
             new OriginalDisplay(player.getCustomName(), player.isCustomNameVisible(), player.hasGlowingTag()));
-        // Use Minecraft's native glowing render on the player model. Keep the
-        // client-only lime team for both /findplayer and /characters targets.
+        // Use only Minecraft's native glowing flag/effect on the actual player entity.
+        // No custom bounding-box ESP, scoreboard-team tint, or renamed nametag.
         applyClientGlowingEffect(player);
         player.setGlowingTag(true);
-        applyLimeTeam(player);
-        player.setCustomName(Component.literal(player.getName().getString()).withStyle(ChatFormatting.GREEN));
-        player.setCustomNameVisible(true);
     }
 
     /** Apply the real vanilla GLOWING status effect to this client-side entity only. */
@@ -189,7 +176,6 @@ public final class PartyCharactersTracker {
     }
 
     private static void restore(Player player) {
-        restoreLimeTeam(player);
         OriginalDisplay original = originals.remove(player.getUUID());
         if (original == null) return;
         if (clientAppliedGlowing.remove(player.getUUID())) player.removeEffect(MobEffects.GLOWING);
@@ -198,40 +184,10 @@ public final class PartyCharactersTracker {
         player.setCustomNameVisible(original.customNameVisible());
     }
 
-    /** Assign a client-local team to colour Minecraft's native glowing outline lime green. */
-    private static void applyLimeTeam(Player player) {
-        Scoreboard scoreboard = Minecraft.getInstance().level == null
-            ? null : Minecraft.getInstance().level.getScoreboard();
-        if (scoreboard == null) return;
-        if (limeTeamScoreboard != scoreboard) {
-            limeTeamScoreboard = scoreboard;
-            limeTeam = scoreboard.getPlayerTeam(LIME_TEAM_NAME);
-            if (limeTeam == null) limeTeam = scoreboard.addPlayerTeam(LIME_TEAM_NAME);
-            limeTeam.setColor(Optional.of(TeamColor.GREEN));
-        }
-        String scoreboardName = player.getScoreboardName();
-        originalTeams.computeIfAbsent(player.getUUID(), ignored -> scoreboard.getPlayersTeam(scoreboardName));
-        if (scoreboard.getPlayersTeam(scoreboardName) != limeTeam) {
-            scoreboard.addPlayerToTeam(scoreboardName, limeTeam);
-        }
-    }
-
-    /** Restore the player's previous scoreboard team when manual tracking ends. */
-    private static void restoreLimeTeam(Player player) {
-        PlayerTeam original = originalTeams.remove(player.getUUID());
-        if (limeTeamScoreboard == null || limeTeam == null) return;
-        String scoreboardName = player.getScoreboardName();
-        if (limeTeamScoreboard.getPlayersTeam(scoreboardName) == limeTeam) {
-            limeTeamScoreboard.removePlayerFromTeam(scoreboardName, limeTeam);
-            if (original != null) limeTeamScoreboard.addPlayerToTeam(scoreboardName, original);
-        }
-    }
-
     private static void restoreAll(Minecraft client) {
         if (client.level != null) {
             for (Player player : client.level.players()) restore(player);
         }
         originals.clear();
-        originalTeams.clear();
     }
 }
