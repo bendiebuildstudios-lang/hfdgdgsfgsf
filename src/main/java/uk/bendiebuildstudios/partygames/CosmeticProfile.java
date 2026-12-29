@@ -34,7 +34,12 @@ public final class CosmeticProfile {
         }
         plunderExpiresAt = System.currentTimeMillis() + 120_000L;
         DATA.setProperty("plunderExpiresAt", Long.toString(plunderExpiresAt));
-        DATA.remove("plunderOwned");
+        if (PLUNDER_OWNED.isEmpty()) DATA.remove("plunderOwned");
+        else DATA.setProperty("plunderOwned", String.join(",", PLUNDER_OWNED));
+        if (PLUNDER_KEYS <= 0) DATA.remove("plunderKeys");
+        else DATA.setProperty("plunderKeys", Integer.toString(PLUNDER_KEYS));
+        for (var entry : PLUNDER_CRATES.entrySet())
+            DATA.setProperty("plunderCrateCount." + entry.getKey(), Integer.toString(entry.getValue()));
         save();
     }
 
@@ -102,6 +107,15 @@ public final class CosmeticProfile {
                 catch (NumberFormatException ignored) { plunderExpiresAt = 0L; }
                 String temporary = DATA.getProperty("plunderOwned", "");
                 if (!temporary.isBlank()) PLUNDER_OWNED.addAll(java.util.Arrays.asList(temporary.split(",")));
+                try { PLUNDER_KEYS = Integer.parseInt(DATA.getProperty("plunderKeys", "0")); }
+                catch (NumberFormatException ignored) { PLUNDER_KEYS = 0; }
+                for (String key : DATA.stringPropertyNames()) {
+                    if (!key.startsWith("plunderCrateCount.")) continue;
+                    try {
+                        PLUNDER_CRATES.put(key.substring("plunderCrateCount.".length()),
+                            Integer.parseInt(DATA.getProperty(key, "0")));
+                    } catch (NumberFormatException ignored) { }
+                }
             } else {
                 DATA.setProperty("bingold", "300");
                 save();
