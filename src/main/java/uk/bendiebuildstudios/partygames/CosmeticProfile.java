@@ -105,15 +105,35 @@ public final class CosmeticProfile {
     }
 
     public static synchronized void setPetHatItem(String itemId, String displayName) {
+        setPetHatItem(itemId, displayName, "shop", 0);
+    }
+
+    /** Saves the held hat item and where it should be offered: shop price or Battle Pass tier. */
+    public static synchronized void setPetHatItem(String itemId, String displayName, String availability, int value) {
         load();
         if (itemId == null || itemId.isBlank()) {
             DATA.remove("petHatItem");
             DATA.remove("petHatName");
+            DATA.remove("petHatAvailability");
+            DATA.remove("petHatValue");
         } else {
             DATA.setProperty("petHatItem", itemId);
             DATA.setProperty("petHatName", displayName == null || displayName.isBlank() ? itemId : displayName);
+            DATA.setProperty("petHatAvailability", availability == null ? "shop" : availability);
+            DATA.setProperty("petHatValue", Integer.toString(Math.max(0, value)));
         }
         save();
+    }
+
+    public static synchronized String petHatAvailability() {
+        load();
+        return DATA.getProperty("petHatAvailability", "shop");
+    }
+
+    public static synchronized int petHatValue() {
+        load();
+        try { return Integer.parseInt(DATA.getProperty("petHatValue", "0")); }
+        catch (NumberFormatException ignored) { return 0; }
     }
 
     public static synchronized String petHatItem() {
