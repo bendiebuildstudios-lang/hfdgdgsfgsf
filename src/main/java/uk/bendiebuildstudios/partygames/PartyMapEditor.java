@@ -117,7 +117,13 @@ public final class PartyMapEditor {
   try{
    if(name==null||name.isBlank()||json==null||json.isBlank())return false;
    JsonObject root=JsonParser.parseString(json).getAsJsonObject();
-   if(!root.has("name")||!root.has("gameModes"))return false;
+   if(!root.has("name"))return false;
+   if(!root.has("gameModes")){
+    if(!root.has("gameMode"))return false;
+    com.google.gson.JsonArray modes=new com.google.gson.JsonArray();
+    modes.add(normaliseGameMode(root.get("gameMode").getAsString()));
+    root.add("gameModes",modes);
+   }
    String safe=safeName(name);root.addProperty("name",safe);
    Files.createDirectories(directory());Files.writeString(file(safe),root.toString(),StandardCharsets.UTF_8);
    return true;
