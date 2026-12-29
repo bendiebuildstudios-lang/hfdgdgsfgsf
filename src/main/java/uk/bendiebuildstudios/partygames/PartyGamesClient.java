@@ -408,11 +408,11 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .then(ClientCommands.literal("track").executes(context->BingoHallManager.toggleWaypoint(context.getSource())))
                     .then(ClientCommands.literal("guide").executes(context->BingoHallManager.guide(context.getSource()))))
                 .then(ClientCommands.literal("guide").executes(context -> BingoHallManager.guide(context.getSource())))
-                .then(ClientCommands.literal("addhat").then(ClientCommands.argument("name", StringArgumentType.greedyString())
+                .then(ClientCommands.literal("sethat").then(ClientCommands.argument("name", StringArgumentType.greedyString())
                     .executes(context -> {
                         Minecraft client = Minecraft.getInstance();
                         if (client.player == null || client.player.getMainHandItem().isEmpty()) {
-                            context.getSource().sendFeedback(Component.literal("§cHold the hat item, then run /bmap addhat <name>."));
+                            context.getSource().sendFeedback(Component.literal("§cHold the hat item, then run /bmap sethat <name>."));
                             return 0;
                         }
                         String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(client.player.getMainHandItem().getItem()).toString();
@@ -452,7 +452,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("cosmetics").executes(context -> {
                     var source = context.getSource();
                     source.sendFeedback(Component.literal("§6§lPARTY COSMETICS — HELD ITEM SETUP"));
-                    source.sendFeedback(Component.literal("§e/bmap addhat <name> §7— Hold the hat item and give it a display name."));
+                    source.sendFeedback(Component.literal("§e/bmap sethat <name> §7— Hold the hat item and give it a display name."));
                     source.sendFeedback(Component.literal("§e/bmap removehat §7— Remove the saved pet hat."));
                     source.sendFeedback(Component.literal("§7These are the held-item cosmetic commands currently implemented."));
                     source.sendFeedback(Component.literal("§cNo held-item Hunger Games weapon registration command is currently implemented."));
