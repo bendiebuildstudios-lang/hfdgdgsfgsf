@@ -141,6 +141,49 @@ public final class CosmeticProfile {
         } catch (IOException ignored) {}
     }
 
+    public static synchronized int shopPrice(String id, int defaultPrice) {
+        load();
+        try { return Math.max(0, Integer.parseInt(DATA.getProperty("cosmeticPrice." + id, Integer.toString(defaultPrice)))); }
+        catch (NumberFormatException ignored) { return defaultPrice; }
+    }
+
+    public static synchronized int cosmeticTier(String id) {
+        load();
+        try { return Math.max(0, Integer.parseInt(DATA.getProperty("cosmeticTier." + id, "0"))); }
+        catch (NumberFormatException ignored) { return 0; }
+    }
+
+    public static synchronized String cosmeticCrate(String id) {
+        load();
+        return DATA.getProperty("cosmeticCrate." + id, "none");
+    }
+
+    public static synchronized boolean setCosmeticPrice(String id, int price) {
+        load();
+        if (id == null || id.isBlank() || price < 0 || price > 1_000_000) return false;
+        DATA.setProperty("cosmeticPrice." + id, Integer.toString(price));
+        save();
+        return true;
+    }
+
+    public static synchronized boolean setCosmeticTier(String id, int tier) {
+        load();
+        if (id == null || id.isBlank() || tier < 0 || tier > 60) return false;
+        DATA.setProperty("cosmeticTier." + id, Integer.toString(tier));
+        save();
+        return true;
+    }
+
+    public static synchronized boolean setCosmeticCrate(String id, String crateId) {
+        load();
+        if (id == null || id.isBlank() || crateId == null
+                || !List.of("none", "crate_companion", "crate_rare", "crate_mythic").contains(crateId)) return false;
+        DATA.setProperty("cosmeticCrate." + id, crateId);
+        DATA.setProperty("cosmeticCrateWeight." + id, "1");
+        save();
+        return true;
+    }
+
     public static synchronized int bingold() {
         load();
         return Integer.parseInt(DATA.getProperty("bingold", "300"));
@@ -405,6 +448,17 @@ public final class CosmeticProfile {
             case "crate_rare" -> new String[][] {{"fox","40"},{"panda","30"},{"axolotl","20"},{"turtle","9"},{"ender_dragon","1"}};
             default -> new String[][] {{"axolotl","45"},{"turtle","30"},{"ender_dragon","20"},{"deadpool_pet","5"}};
         };
+        java.util.List<String[]> expandedPool = new java.util.ArrayList<>(java.util.Arrays.asList(pool));
+        for (String key : DATA.stringPropertyNames()) {
+            if (!key.startsWith("cosmeticCrate." ) || !crateId.equals(DATA.getProperty(key))) continue;
+            String extraId = key.substring("cosmeticCrate.".length());
+            if (expandedPool.stream().anyMatch(entry -> entry[0].equals(extraId))) continue;
+            int weight = 1;
+            try { weight = Math.max(1, Integer.parseInt(DATA.getProperty("cosmeticCrateWeight." + extraId, "1"))); }
+            catch (NumberFormatException ignored) { }
+            expandedPool.add(new String[]{extraId, Integer.toString(weight)});
+        }
+        pool = expandedPool.toArray(new String[0][]);
         java.util.List<String[]> eligible = new java.util.ArrayList<>();
         int total = 0;
         for (String[] reward : pool) if (!isOwned(reward[0])) {
