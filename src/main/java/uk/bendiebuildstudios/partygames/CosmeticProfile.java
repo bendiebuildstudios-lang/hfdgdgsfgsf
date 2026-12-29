@@ -542,7 +542,10 @@ public final class CosmeticProfile {
                 DATA.setProperty("bingold", Integer.toString(bingold() + amount));
             } else if (reward.startsWith("crate:")) {
                 String crate = reward.substring("crate:".length());
-                DATA.setProperty("crateCount." + crate, Integer.toString(crateCount(crate) + 1));
+                int permanentCount;
+                try { permanentCount = Math.max(0, Integer.parseInt(DATA.getProperty("crateCount." + crate, "0"))); }
+                catch (NumberFormatException ignored) { permanentCount = 0; }
+                DATA.setProperty("crateCount." + crate, Integer.toString(permanentCount + 1));
             } else DATA.setProperty("owned." + reward, "true");
             DATA.setProperty("battlePassClaimedTier", Integer.toString(tier));
         }
