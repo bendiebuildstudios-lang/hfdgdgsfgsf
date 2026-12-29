@@ -328,7 +328,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .executes(context -> {
                         context.getSource().sendFeedback(Component.literal("§eChoose a game mode: /amap create <name> <amongus|hidenseek|hungergames|br|hotpotato>."));
                         return 0;
-                    }))
+                    })))
                 .then(ClientCommands.literal("edit").then(ClientCommands.argument("name", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(), builder))
                     .executes(context -> PartyMapEditor.edit(StringArgumentType.getString(context, "name"), context.getSource()))))
