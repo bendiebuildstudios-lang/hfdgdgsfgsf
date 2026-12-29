@@ -30,6 +30,15 @@ public final class PartyGamesHud implements HudElement {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
+        Minecraft walletClient = Minecraft.getInstance();
+        if (walletClient.player != null) {
+            String wallet = "Bingold: " + CosmeticProfile.bingold();
+            int right = graphics.guiWidth() - 6;
+            int leftWallet = right - walletClient.font.width(wallet) - 12;
+            graphics.fill(leftWallet, 5, right, 20, 0xCC171321);
+            graphics.centeredText(walletClient.font, Component.literal(wallet),
+                (leftWallet + right) / 2, 9, 0xFFFFD84D);
+        }
         PartyPlunderHud.render(graphics);
         if (PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS
             && (PartyMinigameState.active() || !PartyMinigameState.winner().isEmpty())) {
