@@ -340,7 +340,7 @@ public final class PartyGamesTutorialScreen extends Screen {
                                 y + cell / 2 - 4, 0xFFFFFFFF);
                         } else {
                             // GuiGraphicsExtractor expects destination end coordinates and normalized UV bounds.
-                            graphics.blit(theme.textureFor(row * 5 + col + 1), x + 4, y + 4,
+                            ParkItems.draw(graphics,row * 5 + col + 1, x + 4, y + 4,
                                 x + cell - 6, y + cell - 6, 0.0F, 1.0F, 0.0F, 1.0F);
                         }
                     } else {
@@ -365,3 +365,4 @@ public final class PartyGamesTutorialScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 }
+

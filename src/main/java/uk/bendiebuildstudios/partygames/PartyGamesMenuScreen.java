@@ -1057,6 +1057,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private int passTop(){return Math.round((height-470*passScale())/2);}
     private static boolean hit(double x,double y,int left,int top,int right,int bottom){return x>=left&&x<right&&y>=top&&y<bottom;}
     private static String rewardName(String reward){
+        if(reward.startsWith("wolf_dye_"))return new String[]{"RED","LIGHT BLUE","YELLOW","LIME","PINK","CYAN","PURPLE","BLUE","ORANGE","BLACK"}[Integer.parseInt(reward.substring(9))]+" COLLAR DYE";
         if(reward.startsWith("bingold:"))return reward.substring(8)+" BINGOLD";
         if(reward.startsWith("crate:"))return reward.substring(12).replace('_',' ').toUpperCase(java.util.Locale.ROOT)+" CRATE";
         if(CosmeticProfile.isCustomHat(reward)){var hat=CosmeticProfile.customHat(reward);if(hat!=null)return hat.name().toUpperCase(java.util.Locale.ROOT);}
@@ -1067,8 +1068,9 @@ public final class PartyGamesMenuScreen extends Screen {
     }
     private static net.minecraft.world.item.ItemStack rewardStack(String id){
         var item=net.minecraft.world.item.Items.PAPER;
-        if(id.equals("name_tag"))item=net.minecraft.world.item.Items.NAME_TAG;
-        else if(id.startsWith("wolf_dye_"))item=net.minecraft.world.item.Items.RED_DYE;
+        if(id.equals("scribble")||id.endsWith("call"))item=net.minecraft.world.item.Items.NOTE_BLOCK;
+        else if(id.equals("name_tag"))item=net.minecraft.world.item.Items.NAME_TAG;
+        else if(id.startsWith("wolf_dye_"))item=net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("minecraft",rewardName(id).replace(" COLLAR DYE","").replace(" ","_").toLowerCase(java.util.Locale.ROOT)+"_dye"));
         else if(id.startsWith("bingold:"))item=net.minecraft.world.item.Items.GOLD_INGOT;
         else if(id.startsWith("crate:"))return crateDisplayStack(id.substring(6));
         else if(id.equals("crate_key"))item=net.minecraft.world.item.Items.TRIPWIRE_HOOK;
@@ -1408,6 +1410,7 @@ public final class PartyGamesMenuScreen extends Screen {
         centered(g,font.plainSubstrByWidth(title,Math.max(1,w-4)),x+w/2,y+(h-8)/2,hover||active?INK:WHITE);
         zones.add(new Area(x,y,w,h,fn));
     }
+    @Override public void removed(){stopSample();super.removed();}
     private void head(){
         if(++secretHeadClicks>=10){secretHeadClicks=0;secretModesOpen=true;minigamePage=0;show(Page.MINIGAMES);}
         else go(Page.PROFILE);
@@ -1418,7 +1421,8 @@ public final class PartyGamesMenuScreen extends Screen {
         zones.add(new Area(4,3,28,28,this::head));
         int w=(width-104)/8;
         for(int i=0;i<8;i++){Page p=pages[i];if(page==Page.HOME&&i!=7)continue;
-            key(g,w<38?new String[]{"H","BP","S","I","#","?","P","C"}[i]:nav[i],34+i*w,6,w-2,21,page==p,()->go(p));}
+            if(page==Page.HOME)key(g,"CRATES",width-139,6,66,21,false,()->go(p));
+            else key(g,w<38?new String[]{"H","BP","S","I","#","?","P","C"}[i]:nav[i],34+i*w,6,w-2,21,page==p,()->go(p));}
         centered(g,"◆ "+CosmeticProfile.bingold(),width-36,13,GOLD);
     }
     private void modernDraw(GuiGraphicsExtractor g,int mx,int my){
@@ -1454,6 +1458,7 @@ public final class PartyGamesMenuScreen extends Screen {
             for(int i=0;i<info.length;i++)label(g,info[i],x+5,48+i*16,i==0?GOLD:WHITE);
             for(int i=0;i<2;i++){boolean hud=i==1;key(g,(hud?"HUD":"MENU")+" COLOUR",x+5,146+i*23,x-15,19,false,()->CosmeticProfile.changeTint(hud));}
             key(g,"EDIT COSMETICS",x+5,height-32,x-15,23,true,()->go(Page.INVENTORY));
+            zones.add(new Area(4,height-128,x-4,96,()->{if(!PartyGamesGameState.collectPetEmerald())PartyGamesGameState.interactWithPet();}));
         }else if(page==Page.REDEEM){
             int y=cy-82;
             for(int i=0;i<5;i++){int x=cx-75+i*31;pad(g,x,y,26,24,i==redeemCodeValue.length()?GOLD:accent());centered(g,i<redeemCodeValue.length()?redeemCodeValue.substring(i,i+1):"–",x+13,y+8,WHITE);}
@@ -1464,7 +1469,7 @@ public final class PartyGamesMenuScreen extends Screen {
             if(System.currentTimeMillis()<celebration)for(int i=0;i<36;i++){int x=i*73%width,py=40+(int)((System.currentTimeMillis()/6+i*41)%(height-40));g.fill(x,py,x+3,py+5,i%2==0?GOLD:WHITE);}
         }else if(page==Page.COMING_SOON){
             String[] names={"HUNGER GAMES","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","CHESS","GO FISH"};
-            var icons=new net.minecraft.world.item.Item[]{net.minecraft.world.item.Items.DIAMOND_SWORD,net.minecraft.world.item.Items.RED_WOOL,net.minecraft.world.item.Items.OAK_LEAVES,net.minecraft.world.item.Items.BAKED_POTATO,net.minecraft.world.item.Items.SHEARS,net.minecraft.world.item.Items.RED_DYE,net.minecraft.world.item.Items.IRON_HORSE_ARMOR,net.minecraft.world.item.Items.COD};
+            var icons=new net.minecraft.world.item.Item[]{net.minecraft.world.item.Items.DIAMOND_SWORD,net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:red_wool")),net.minecraft.world.item.Items.OAK_LEAVES,net.minecraft.world.item.Items.BAKED_POTATO,net.minecraft.world.item.Items.SHEARS,net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:red_dye")),net.minecraft.world.item.Items.IRON_HORSE_ARMOR,net.minecraft.world.item.Items.COD};
             int w=(width-46)/2,h=(height-54)/2;
             for(int i=0;i<4;i++){int n=i+4*comingSoonPage,x=9+i%2*w,y=43+i/2*h;
                 pad(g,x,y,w-6,h-6,PassArt.palette[n]);int size=Math.min(w-20,h-33);
@@ -1488,7 +1493,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private void stopSample(){if(sample!=null){Minecraft.getInstance().getSoundManager().stop(sample);sample=null;}}
     private void listen(String id){
         stopSample();
-        String path=switch(id){case "scribble"->"bingo/scribble";case "call"->"bingo/british/1";case "sound_dragon"->"entity.ender_dragon.growl";case "sound_party"->"entity.firework_rocket.blast";case "sound_robot"->"block.note_block.bit";default->"entity.wolf.ambient";};
+        String path=switch(id){case "scribble"->"bingo/scribble";case "call"->"bingo/british/1";case "american_call"->"bingo/american/1";case "arcade_call"->"bingo/arcade/1";case "sound_dragon"->"entity.ender_dragon.growl";case "sound_party"->"entity.firework_rocket.blast";case "sound_robot"->"block.note_block.bit";default->"entity.wolf.ambient";};
         var sound=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(path.startsWith("bingo/")?"partygames":"minecraft",path));
         sample=net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound,1f,1f);Minecraft.getInstance().getSoundManager().play(sample);
     }
@@ -1579,7 +1584,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 };
 
         var result=new java.util.ArrayList<String[]>(java.util.Arrays.asList(items));
-        if(section==2&&sub!=0)return new String[][]{sub==1?new String[]{"scribble","SCRIBBLE","0"}:new String[]{"call","BRITISH CALL","0"}};
+        if(section==2&&sub!=0)return sub==1?new String[][]{{"scribble","SCRIBBLE","0"}}:new String[][]{{"call","BRITISH","0"},{"american_call","AMERICAN","0"},{"arcade_call","ARCADE","0"}};
         if(section==1)for(var hat:CosmeticProfile.customHats())if(page==Page.INVENTORY||hat.availability().equals("shop"))result.add(new String[]{hat.id(),hat.name(),""+hat.price()});
         if(page==Page.INVENTORY){
             if(section==0){result.add(new String[]{"deadpool_pet","DEADPOOL","0"});for(String p:CosmeticProfile.npcPets())if(result.stream().noneMatch(v->v[0].equals(p)))result.add(new String[]{p,rewardName(p),"0"});}

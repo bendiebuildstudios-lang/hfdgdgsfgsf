@@ -727,7 +727,7 @@ public final class PartyGamesGameScreen extends Screen {
         var cached=PREVIEW_MOBS.get(key);if(cached!=null)return cached;
         try{
             LivingEntity mob=CosmeticProfile.isNpcPet(pet)?new PartyNpcPet(level,pet):switch(pet){
-                case "wolf" -> new Wolf(petEntityType("wolf"),level);
+                case "wolf" -> new Wolf(petEntityType("wolf"),level){@Override public net.minecraft.world.item.DyeColor getCollarColor(){return net.minecraft.world.item.DyeColor.values()[new int[]{14,3,4,5,6,9,10,11,1,15}[CosmeticProfile.dye()]];}};
                 case "toy_duck" -> new Chicken(petEntityType("chicken"),level);
                 case "mini_bee" -> new Bee(petEntityType("bee"),level);
                 case "slime" -> new Slime(petEntityType("slime"),level);
@@ -787,7 +787,6 @@ public final class PartyGamesGameScreen extends Screen {
                 PartyPetHats.setHat(companion,accessory,pet);
                 if(companion instanceof Villager)companion.setItemSlot(EquipmentSlot.MAINHAND,
                     PartyGamesGameState.petEmeraldVisible()?new ItemStack(Items.EMERALD):ItemStack.EMPTY);
-                if(companion instanceof Wolf dog)dog.setCollarColor(net.minecraft.world.item.DyeColor.values()[new int[]{14,3,4,5,6,9,10,11,1,15}[CosmeticProfile.dye()]]);
                 if(companion instanceof Wolf wolf)wolf.setInSittingPose(PartyGamesGameState.petActionTicks>0&&PartyGamesGameState.petSittingReaction);
                 if(companion instanceof Slime slime)slime.setSize(PartyGamesGameState.petActionTicks>0?2:1,true);
                 animateCompanion(companion,1f,PartyGamesGameState.petActionTicks>0,pet);

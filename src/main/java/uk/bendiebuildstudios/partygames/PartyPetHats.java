@@ -39,12 +39,19 @@ public final class PartyPetHats {
         if(accessory==null||accessory.isBlank()){HATS.remove(entity);return;}
         try{
             String fingerprint=accessory;
-            CosmeticProfile.HatFit fit=new CosmeticProfile.HatFit(.31,.62);
+            CosmeticProfile.HatFit fit=switch(pet){
+                case "mini_bee"->new CosmeticProfile.HatFit(.24,.44);
+                case "toy_duck","parrot"->new CosmeticProfile.HatFit(.29,.38);
+                case "wolf","fox"->new CosmeticProfile.HatFit(.24,.50);
+                case "villager"->new CosmeticProfile.HatFit(.65,.68);
+                case "enderman"->new CosmeticProfile.HatFit(.52,.6);
+                case "turtle","axolotl"->new CosmeticProfile.HatFit(.19,.40);
+                default->new CosmeticProfile.HatFit(.49,.62);};
             CosmeticProfile.CustomHat custom=null;
             if(CosmeticProfile.isCustomHat(accessory)){
                 custom=CosmeticProfile.customHat(accessory);
                 if(custom==null){HATS.remove(entity);return;}
-                fingerprint=custom.itemId()+"|"+custom.model();fit=CosmeticProfile.hatFit(pet,accessory);
+                fingerprint=custom.itemId()+"|"+custom.model();var specific=CosmeticProfile.hatFit(pet,accessory);if(specific.height()!=.31||specific.scale()!=.62)fit=specific;
             }else if(!accessory.startsWith("accessory_")){HATS.remove(entity);return;}
             var old=HATS.get(entity);
             if(old!=null&&old.id().equals(accessory)&&old.fingerprint().equals(fingerprint)&&old.fit().equals(fit))return;
@@ -74,7 +81,7 @@ public final class PartyPetHats {
     /** Vanilla animals group their heads differently. Only attach to an actual head (or slime cube). */
     private static final String[][] HEAD_PATHS={
         {"head","real_head"},{"head"},{"bone","head"},{"body","head"},{"upper_body","head"},
-        {"body","neck","head"},{"body","bone","head"},{"root","head"},{"cube"}
+        {"body","neck","head"},{"body","bone","head"},{"root","head"},{"cube"},{"bone"},{"body"}
     };
     private static String[] findHead(ModelPart root){
         for(String[] path:HEAD_PATHS){

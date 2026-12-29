@@ -891,7 +891,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);
+            if(client.level==null)ParkItems.cache.clear();PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);
             while (TOGGLE_BOARD.consumeClick()) {
                 if(PartyMinigameState.active() || (PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&!PartyMinigameState.winner().isBlank())){
                     if(client.gui.screen() instanceof PartyMinigameScreen)client.gui.setScreen(null);

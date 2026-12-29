@@ -188,9 +188,9 @@ public final class PartyBingoNpc {
     public static synchronized String name(){load();return name;}
     public static synchronized String skinUrl(){load();return skinUrl;}
     public static synchronized int number(){load();return number;}
-    public static synchronized boolean isSpeaking(){ return talkTicks > 0; }
+    public static synchronized boolean isSpeaking(){ return talkTicks > 0||PartyGamesAudio.isAnnouncementPlaying(); }
     public static synchronized float headPitch(){
-        if (talkTicks <= 0) return 0.0f;
+        if(talkTicks<=0)return isSpeaking()?(float)Math.sin(System.currentTimeMillis()/135d)*7:0;
         return (float)Math.sin((8 - talkTicks) * 0.72D) * 9.0F;
     }
     public static synchronized float armSwing(){return talkTicks>0?0.0f:(float)Math.sin((System.currentTimeMillis()%1600L)/1600.0*Math.PI*2.0)*32.0f;}
