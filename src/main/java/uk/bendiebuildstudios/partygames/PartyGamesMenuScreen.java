@@ -30,7 +30,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private int minigamePage = 0;
     private boolean shopPopupOpen;
     private InventoryCategory inventoryCategory = InventoryCategory.PETS;
-    private int secretHeadClicks;
+    private static int secretHeadClicks;
     private boolean secretModesOpen;
     private EditBox inviteCodeInput;
     private String redeemCodeValue = "";
@@ -129,7 +129,6 @@ public final class PartyGamesMenuScreen extends Screen {
         if (page != Page.SHOP) {
             addRenderableWidget(Button.builder(Component.literal("HOME"), b -> {
                 secretModesOpen = false;
-                secretHeadClicks = 0;
                 show(Page.HOME);
             }).bounds(navX, navY + 10, navW, 28).build());
             addNavButton("PARTY", Page.PARTY, navX, navY + 58, navW);
@@ -216,7 +215,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 addPrimaryButton("FULL HOUSE", b -> PartyGamesAudio.playTutorialStep(3), centre - 95, top + 180, 190, 32);
             }
             case SHOP -> {
-                addSecondaryButton("HOME", b -> { shopPopupOpen = false; secretModesOpen = false; secretHeadClicks = 0; show(Page.HOME); }, x + 4, 10, 72, 22);
+                addSecondaryButton("HOME", b -> { shopPopupOpen = false; secretModesOpen = false; show(Page.HOME); }, x + 4, 10, 72, 22);
                 int catW = (w - 36) / 3;
                 if (!shopPopupOpen) {
                     addSecondaryButton("PETS", b -> setShopCategory(ShopCategory.PETS), x + 12, 34, catW, 22);
