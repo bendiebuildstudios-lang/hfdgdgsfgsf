@@ -54,24 +54,20 @@ public final class PartyGamesWorldRenderer {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
 
-        boolean playingMap = PartyMinigameState.active()
-            && (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US
-                || PartyMinigameState.game() == PartyMinigameState.Game.HIDE_AND_SEEK);
-        boolean amongUs = PartyMinigameState.active()
-            && PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US;
-        boolean hotPotato = PartyMinigameState.active()
-            && PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO;
-        boolean bingoCaller = PartyBingoNpc.visible();
-        boolean disneySnowWoman = PartyDisneySnowWoman.visible();
-        boolean bingoHallRoute = BingoHallManager.waypointTracking();
-        boolean hungerGamesRoute = HungerGamesMapManager.routeEnabled();
-        boolean hungerChests = HungerGamesMapManager.markersVisible();
-        boolean hungerWinner = PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&!PartyMinigameState.active()&&!PartyMinigameState.winner().isBlank();
-        boolean characterGlow = PartyCharactersTracker.hasCharacterGlowTargets();
-        List<PartyMapEditor.Point> area = playingMap
-            ? PartyMinigameState.mapArea() : PartyMapEditor.activeArea();
-        if ((!playingMap && !PartyMapEditor.beacons() && !PartyMapEditor.recording() && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute && !hungerGamesRoute && !hungerChests && !hungerWinner && !hasFindPlayerTarget() && !characterGlow)
-            || (area.isEmpty() && !amongUs && !hotPotato && !bingoCaller && !disneySnowWoman && !bingoHallRoute && !hungerGamesRoute && !hungerChests && !hasFindPlayerTarget() && !characterGlow)) return;
+        boolean activeGame=PartyMinigameState.active();
+        boolean amongUs=activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US;
+        boolean hotPotato=activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HOT_POTATO;
+        boolean editing=!activeGame&&(PartyMapEditor.beacons()||PartyMapEditor.recording());
+        boolean amongUsPreview=editing&&"amongus".equals(PartyMapEditor.activeGameMode());
+        boolean bingoCaller=PartyBingoNpc.visible();
+        boolean disneySnowWoman=PartyDisneySnowWoman.visible();
+        boolean bingoHallRoute=BingoHallManager.waypointTracking();
+        boolean hungerGamesRoute=HungerGamesMapManager.routeEnabled()&&(!activeGame||PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES);
+        boolean hungerChests=HungerGamesMapManager.markersVisible();
+        boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
+        List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
+        if(!editing&&!amongUs&&!hotPotato&&!bingoCaller&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
+            && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         // Use a private stack: other renderers (notably shader pipelines) may leave the event stack empty.
@@ -79,10 +75,10 @@ public final class PartyGamesWorldRenderer {
         PoseStack poseStack = new PoseStack();
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
-        if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons() || PartyMapEditor.recording()))
+        if (editing && !area.isEmpty())
             drawNearbyFloorHolograms(context, poseStack, client, area);
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
-        if (amongUs || PartyMapEditor.beacons()) drawAmongUsMapProps(context, poseStack);
+        if (amongUs || amongUsPreview) drawAmongUsMapProps(context, poseStack);
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoCaller) drawBingoCaller(context, poseStack);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
