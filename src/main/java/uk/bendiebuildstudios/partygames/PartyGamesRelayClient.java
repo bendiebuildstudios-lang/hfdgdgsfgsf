@@ -168,7 +168,6 @@ public final class PartyGamesRelayClient {
                             && PartyMinigameState.game() != PartyMinigameState.Game.AMONG_US)
                             Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
                     });
-                }
                 } else if (event.equals("minigame_map_vote_start") && !isHost() && message.has("data")) {
                     JsonObject data = message.getAsJsonObject("data");
                     PartyMinigameState.Game game = PartyMinigameState.Game.valueOf(data.get("game").getAsString());
@@ -185,7 +184,7 @@ public final class PartyGamesRelayClient {
                     String map = data.get("map").getAsString();
                     String mapJson = data.has("mapJson") ? data.get("mapJson").getAsString() : "";
                     Minecraft.getInstance().execute(() -> PartyMinigameMapScreen.receiveResult(game, map, mapJson));
-                else if (event.equals("checkers_action") && isHost() && message.has("data")) {
+                } else if (event.equals("checkers_action") && isHost() && message.has("data")) {
                     String actor = message.has("from") ? message.get("from").getAsString() : "";
                     String move = message.getAsJsonObject("data").get("move").getAsString();
                     Minecraft.getInstance().execute(() -> PartyCheckersState.receiveRemoteAction(actor, move));

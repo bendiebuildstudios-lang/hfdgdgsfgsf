@@ -49,6 +49,7 @@ public final class PartyMinigameMapScreen extends Screen {
             if (!mapJson.isBlank()) PartyMapEditor.importMapJson(map, mapJson);
             PartyMapEditor.selectForMenu(map, mode(game));
             if (current != null && current.view == View.VOTE) current = null;
+            Minecraft.getInstance().gui.setScreen(null);
         } catch (RuntimeException ignored) { }
     }
     private void show(View next, List<String> options, boolean isHost) {
