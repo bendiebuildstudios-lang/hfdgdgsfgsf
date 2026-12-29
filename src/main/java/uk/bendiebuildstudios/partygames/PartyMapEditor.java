@@ -191,7 +191,7 @@ public final class PartyMapEditor {
   // here because per-tick random particles made the holograms visibly shake.
  }
  public static int setTask(String requested,String room,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
+  String name=requested==null||requested.isBlank()?(activeMap.isBlank()?mapName:activeMap):safeName(requested);
   if(name.isBlank()||Minecraft.getInstance().player==null){source.sendFeedback(Component.literal("§cUsage: /amap settask <map> <roomname> while looking at the task block."));return 0;}
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
   mapName=name;activeMap=name;
@@ -333,7 +333,7 @@ public final class PartyMapEditor {
   return 0;
  }
  public static int outline(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  if(area.isEmpty()){source.sendFeedback(Component.literal("§cLoad or record a map first."));return 0;}
+  if(area.isEmpty()){source.sendFeedback(Component.literal("§cUse /amap edit <name> or /amap create <name> <gamemode>, then record or fill the map boundary."));return 0;}
   beacons=!beacons;
   source.sendFeedback(Component.literal(beacons?"§aGreen map boundaries enabled from bedrock to build height.":"§eMap boundaries hidden."));
   return 1;
@@ -369,7 +369,8 @@ public final class PartyMapEditor {
  public static int setGameMode(String requested,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
   String value=normaliseGameMode(gameMode);
-  if(name.isBlank()||!List.of("amongus","hidenseek","hungergames","hotpotato").contains(value)){source.sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
+  if(name.isBlank()){source.sendFeedback(Component.literal("§cCreate or select a map first with /amap create <name> <gamemode> or /amap use <name>."));return 0;}
+  if(!List.of("amongus","hidenseek","hungergames","hotpotato").contains(value)){source.sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
   mapName=name;activeMap=name;mapGameModes.add(value);mapGameMode=value;
   if(value.equals("hungergames")) {
