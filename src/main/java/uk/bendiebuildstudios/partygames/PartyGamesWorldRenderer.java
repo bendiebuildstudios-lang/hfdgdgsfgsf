@@ -63,7 +63,7 @@ public final class PartyGamesWorldRenderer {
         boolean disneySnowWoman=PartyDisneySnowWoman.visible();
         boolean bingoHallRoute=BingoHallManager.waypointTracking();
         boolean hungerGamesRoute=HungerGamesMapManager.routeEnabled()&&(!activeGame||PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES);
-        boolean hungerChests=HungerGamesMapManager.markersVisible();
+        boolean hungerChests=HungerGamesMapManager.markersVisible()&&!PartyMinigameState.hungerTraining();
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
         if(!editing&&!amongUs&&!hotPotato&&!bingoCaller&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
@@ -85,6 +85,7 @@ public final class PartyGamesWorldRenderer {
         if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
         if (hungerGamesRoute) drawHungerGamesRoute(context,poseStack,client);
         if (hungerChests) drawHungerGamesChests(context,poseStack,client);
+        if(PartyMinigameState.hungerTraining())drawTrainingMannequin(context,poseStack);
         if(PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES)drawHungerProjectiles(context,poseStack,client);
         // Player finding is rendered by Minecraft's native entity glow on the
         // actual player model; do not draw a separate wireframe ESP box.
@@ -241,6 +242,7 @@ public final class PartyGamesWorldRenderer {
     private static void extractHungerBots(net.minecraft.client.renderer.state.level.LevelRenderState state){
         var c=Minecraft.getInstance();
         if(c.level==null||!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES)return;
+        if(PartyMinigameState.hungerTraining())return;
         for(var p:PartyMinigameState.players())if(p.alive&&p.botPositionSet){
             var npc=new net.minecraft.client.player.RemotePlayer(c.level,new com.mojang.authlib.GameProfile(
                 java.util.UUID.nameUUIDFromBytes(p.id.getBytes(java.nio.charset.StandardCharsets.UTF_8)),p.name.replace(" ","_")));
@@ -249,6 +251,25 @@ public final class PartyGamesWorldRenderer {
             render.x=p.botX;render.y=p.botY;render.z=p.botZ;render.lightCoords=FULL_BRIGHT;
             render.nameTag=net.minecraft.network.chat.Component.literal(p.name+(p.damageFlashTicks>0?" -"+p.lastDamage:""));
             render.nameTagAttachment=new Vec3(0,2.3,0);state.entityRenderStates.add(render);
+        }
+    }
+    private static void drawTrainingMannequin(LevelRenderContext context,PoseStack poseStack){
+        for(var p:PartyMinigameState.players())if(p.botPositionSet){
+            poseStack.pushPose();poseStack.translate(p.botX,p.botY,p.botZ);
+            var wood=Identifier.fromNamespaceAndPath("minecraft","textures/block/stripped_oak_log.png");
+            context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.entitySolid(wood),(pose,out)->{
+                box(out,pose,-.36f,0,-.29f,.36f,.10f,.29f);
+                box(out,pose,-.07f,.10f,-.07f,.07f,.86f,.07f);
+                box(out,pose,-.29f,.82f,-.18f,.29f,1.42f,.18f);
+                box(out,pose,-.22f,1.47f,-.19f,.22f,1.90f,.19f);
+                box(out,pose,-.50f,.91f,-.10f,-.31f,1.39f,.10f);
+                box(out,pose,.31f,.91f,-.10f,.50f,1.39f,.10f);
+            });
+            var target=Identifier.fromNamespaceAndPath("minecraft","textures/block/"+(p.damageFlashTicks>0?"red_wool":"orange_wool")+".png");
+            context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.entitySolid(target),(pose,out)->{
+                box(out,pose,-.18f,.96f,-.201f,.18f,1.29f,.201f);
+            });
+            poseStack.popPose();
         }
     }
     private static void drawHungerProjectiles(LevelRenderContext context,PoseStack pose,Minecraft c){
@@ -566,8 +587,23 @@ public final class PartyGamesWorldRenderer {
         }
         var tasks=playing?PartyMinigameState.mapTasks():PartyMapEditor.activeTasks();
         for(int i=0;i<tasks.size();i++){
-            if(playing&&PartyMinigameState.taskCompleted(PartyMinigameState.localPlayerId(),i))continue;
-            drawMapBeacon(context,poseStack,tasks.get(i),255,230,80);
+            var model=playing?PartyMinigameState.mapTaskModel(i):PartyMapEditor.taskModel(i);
+            var point=tasks.get(i);
+            var client=Minecraft.getInstance();
+            if(model.custom()&&client.level!=null&&client.player!=null&&client.player.distanceToSqr(point.x()+.5,point.y()+.5,point.z()+.5)<=4096){
+                ItemStack stack=HeldModel.decode(model.stack(),model.itemId());
+                if(!stack.isEmpty()){
+                    var state=new ItemStackRenderState();
+                    client.getItemModelResolver().updateForTopItem(state,stack,ItemDisplayContext.FIXED,client.level,null,0);
+                    poseStack.pushPose();
+                    poseStack.translate(point.x()+.5+model.x(),point.y()+.5+model.y(),point.z()+.5+model.z());
+                    poseStack.mulPose(Axis.YP.rotationDegrees(model.yaw()));
+                    poseStack.scale(.95f,.95f,.95f);
+                    state.submit(poseStack,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);
+                    poseStack.popPose();
+                }
+            }
+            if(!playing||!PartyMinigameState.taskCompleted(PartyMinigameState.localPlayerId(),i))drawMapBeacon(context,poseStack,point,255,230,80);
         }
     }
 

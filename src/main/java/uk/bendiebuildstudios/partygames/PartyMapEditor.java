@@ -31,6 +31,16 @@ import net.minecraft.world.phys.BlockHitResult;
 public final class PartyMapEditor {
  public enum Mode { PAINT, ERASE }
  public record Point(int x,int y,int z) {}
+ /** Exact held stack and face placement; old task entries have no model. */
+ public record TaskModel(String stack,String itemId,float yaw,float x,float y,float z) {
+  public static final TaskModel NONE=new TaskModel("","",0,0,0,0);
+  public boolean custom(){return !stack.isBlank()&&!itemId.isBlank();}
+  public JsonObject json(){JsonObject out=new JsonObject();out.addProperty("stack",stack);out.addProperty("itemId",itemId);out.addProperty("yaw",yaw);out.addProperty("x",x);out.addProperty("y",y);out.addProperty("z",z);return out;}
+  public static TaskModel read(com.google.gson.JsonElement value){
+   try{JsonObject o=value.getAsJsonObject();return new TaskModel(o.get("stack").getAsString(),o.get("itemId").getAsString(),o.get("yaw").getAsFloat(),o.get("x").getAsFloat(),o.get("y").getAsFloat(),o.get("z").getAsFloat());}
+   catch(RuntimeException ex){return NONE;}
+  }
+ }
  private static final Set<Point> area=new LinkedHashSet<>();
  private static final List<Point> tasks=new ArrayList<>();
  private static String mapName="";
@@ -50,6 +60,7 @@ public final class PartyMapEditor {
  private static boolean waypointTracking;
  private static final java.util.Map<String,Point> rooms=new java.util.LinkedHashMap<>();
  private static final List<String> taskRooms=new ArrayList<>();
+ private static final List<TaskModel> taskModels=new ArrayList<>();
  private static final java.util.Map<Integer,Point> botSpawns=new java.util.LinkedHashMap<>();
  private static int guideStep=-1;
  private static boolean recording,beacons;
@@ -66,6 +77,7 @@ public final class PartyMapEditor {
  public static Point activeWaypoint(){return waypoint;}
  public static boolean waypointTracking(){return waypointTracking;}
  public static Point roomEntrance(String room){return rooms.get(room==null?"":room.toLowerCase(Locale.ROOT));}
+ public static TaskModel taskModel(int index){return index>=0&&index<taskModels.size()?taskModels.get(index):TaskModel.NONE;}
  public static String taskRoom(int index){return index>=0&&index<taskRooms.size()?taskRooms.get(index):"";}
  public static String activeMapName(){return activeMap;}
  public static String activeWarpCommand(){return warpCommand;}
@@ -101,7 +113,7 @@ public final class PartyMapEditor {
   String safe=safeName(requestedName),gameMode=normaliseGameMode(requestedMode);
   if(safe.isBlank()||!List.of("amongus","hidenseek").contains(gameMode)||Files.exists(file(safe))||PartyMapNameRegistry.takenAnywhere(safe))return false;
   mapName=safe;activeMap=safe;warpCommand="";mapTheme="";mapGameMode=gameMode;mapGameModes.clear();mapGameModes.add(gameMode);
-  recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();rooms.clear();
+  recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();taskModels.clear();rooms.clear();
   meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;boundsPos1=null;boundsPos2=null;lastPoint=null;mode=Mode.PAINT;recording=true;beacons=false;
   try{
    saveToDisk();
@@ -134,7 +146,7 @@ public final class PartyMapEditor {
  }
 
  public static int create(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  mapName=safeName(name);activeMap=mapName;warpCommand="";mapTheme="";mapGameMode="";mapGameModes.clear();recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;boundsPos1=null;boundsPos2=null;lastPoint=null;mode=Mode.PAINT;recording=true;
+  mapName=safeName(name);activeMap=mapName;warpCommand="";mapTheme="";mapGameMode="";mapGameModes.clear();recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();taskModels.clear();rooms.clear();meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;boundsPos1=null;boundsPos2=null;lastPoint=null;mode=Mode.PAINT;recording=true;
   source.sendFeedback(Component.literal("§aNew layout "+mapName+". Walk around to record the playable floor. Nothing is built or changed on the server."));completeGuide(0,source);
   return 1;
  }
@@ -156,8 +168,11 @@ public final class PartyMapEditor {
  private static boolean load(String name){
   try{
    JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();
-   area.clear();tasks.clear();taskRooms.clear();rooms.clear();botSpawns.clear();meetingButton=null;lightsSwitch=null;waypoint=null;warpCommand=root.has("warpCommand")?root.get("warpCommand").getAsString():"";mapTheme=root.has("theme")?root.get("theme").getAsString():"";mapGameMode=root.has("gameMode")?root.get("gameMode").getAsString():"";mapGameModes.clear();if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))mapGameModes.add(normaliseGameMode(v.getAsString()));if(mapGameModes.isEmpty()&&!mapGameMode.isBlank())mapGameModes.add(normaliseGameMode(mapGameMode));area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
+   area.clear();tasks.clear();taskRooms.clear();taskModels.clear();rooms.clear();botSpawns.clear();meetingButton=null;lightsSwitch=null;waypoint=null;warpCommand=root.has("warpCommand")?root.get("warpCommand").getAsString():"";mapTheme=root.has("theme")?root.get("theme").getAsString():"";mapGameMode=root.has("gameMode")?root.get("gameMode").getAsString():"";mapGameModes.clear();if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))mapGameModes.add(normaliseGameMode(v.getAsString()));if(mapGameModes.isEmpty()&&!mapGameMode.isBlank())mapGameModes.add(normaliseGameMode(mapGameMode));area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
    if(root.has("taskRooms")&&root.get("taskRooms").isJsonArray())for(var v:root.getAsJsonArray("taskRooms"))taskRooms.add(v.getAsString());
+   if(root.has("taskModels")&&root.get("taskModels").isJsonArray())for(var v:root.getAsJsonArray("taskModels"))taskModels.add(TaskModel.read(v));
+   while(taskRooms.size()<tasks.size())taskRooms.add("");
+   while(taskModels.size()<tasks.size())taskModels.add(TaskModel.NONE);
    if(root.has("rooms")&&root.get("rooms").isJsonObject())for(var entry:root.getAsJsonObject("rooms").entrySet())rooms.put(entry.getKey().toLowerCase(Locale.ROOT),readPoint(entry.getValue().getAsJsonArray()));
    meetingButton=root.has("meetingButton")&&root.get("meetingButton").isJsonArray()?readPoint(root.getAsJsonArray("meetingButton")):null;
    lightsSwitch=root.has("lightsSwitch")&&root.get("lightsSwitch").isJsonArray()?readPoint(root.getAsJsonArray("lightsSwitch")):null;
@@ -196,12 +211,24 @@ public final class PartyMapEditor {
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
   mapName=name;activeMap=name;
   Minecraft client=Minecraft.getInstance();
-  if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook directly at a block first."));return 0;}
+  if(!(client.hitResult instanceof BlockHitResult hit)||hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK){source.sendFeedback(Component.literal("§cLook directly at a block first."));return 0;}
   BlockPos b=hit.getBlockPos();Point p=new Point(b.getX(),b.getY(),b.getZ());
-  int index=tasks.indexOf(p);if(index<0){tasks.add(p);index=tasks.size()-1;taskRooms.add("");}
+  var stack=client.player.getMainHandItem();
+  TaskModel captured=TaskModel.NONE;
+  if(!stack.isEmpty()){
+   String snapshot=HeldModel.encode(stack);
+   if(snapshot.isBlank()){source.sendFeedback(Component.literal("§cCould not capture the held task model."));return 0;}
+   var face=hit.getDirection();
+   float yaw=switch(face){case NORTH->180f;case SOUTH->0f;case WEST->90f;case EAST->-90f;default->Math.round(client.player.getYRot()/90f)*90f;};
+   captured=new TaskModel(snapshot,BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),yaw,
+    face.getStepX()*.72f,face.getStepY()*.72f,face.getStepZ()*.72f);
+  }
+  int index=tasks.indexOf(p);if(index<0){tasks.add(p);index=tasks.size()-1;}
   while(taskRooms.size()<tasks.size())taskRooms.add("");
+  while(taskModels.size()<tasks.size())taskModels.add(TaskModel.NONE);
+  if(captured.custom())taskModels.set(index,captured);
   if(room!=null&&!room.isBlank())taskRooms.set(index,room.trim());
-  try{saveToDisk();String label=taskRooms.get(index).isBlank()?"":" in room "+taskRooms.get(index);source.sendFeedback(Component.literal("§aTask "+(index+1)+label+" added at "+p.x()+", "+p.y()+", "+p.z()+"."));completeGuide(2,source);return 1;}
+  try{saveToDisk();String label=taskRooms.get(index).isBlank()?"":" in room "+taskRooms.get(index);source.sendFeedback(Component.literal("§aTask "+(index+1)+label+" added at "+p.x()+", "+p.y()+", "+p.z()+(taskModel(index).custom()?" with its custom held-item model.":"." )));completeGuide(2,source);return 1;}
   catch(IOException e){source.sendFeedback(Component.literal("§cCould not save task: "+e.getMessage()));return 0;}
  }
  public static int setRoom(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -254,14 +281,14 @@ public final class PartyMapEditor {
   if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook directly at the task block to remove it."));return 0;}
   BlockPos b=hit.getBlockPos();Point p=new Point(b.getX(),b.getY(),b.getZ());int index=tasks.indexOf(p);
   if(index<0){source.sendFeedback(Component.literal("§eThat block is not a registered task."));return 0;}
-  tasks.remove(index);if(index<taskRooms.size())taskRooms.remove(index);
+  tasks.remove(index);if(index<taskRooms.size())taskRooms.remove(index);if(index<taskModels.size())taskModels.remove(index);
   try{mapName=name;activeMap=name;saveToDisk();source.sendFeedback(Component.literal("§aRemoved task at "+p.x()+", "+p.y()+", "+p.z()+"."));return 1;}
   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save task removal: "+ex.getMessage()));return 0;}
  }
  public static int clearTasks(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
   if(name.isBlank()||(!name.equals(mapName)&&!load(name))){source.sendFeedback(Component.literal("§cMap not found."));return 0;}
-  int removed=tasks.size();tasks.clear();taskRooms.clear();mapName=name;activeMap=name;
+  int removed=tasks.size();tasks.clear();taskRooms.clear();taskModels.clear();mapName=name;activeMap=name;
   try{saveToDisk();source.sendFeedback(Component.literal("§aCleared "+removed+" tasks from "+name+"."));return 1;}
   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save task removal: "+ex.getMessage()));return 0;}
  }
@@ -346,6 +373,7 @@ public final class PartyMapEditor {
   if(boundsPos1!=null){JsonArray p=new JsonArray();p.add(boundsPos1.x());p.add(boundsPos1.y());p.add(boundsPos1.z());root.add("pos1",p);}
   if(boundsPos2!=null){JsonArray p=new JsonArray();p.add(boundsPos2.x());p.add(boundsPos2.y());p.add(boundsPos2.z());root.add("pos2",p);}
   JsonArray roomLabels=new JsonArray();for(int i=0;i<tasks.size();i++)roomLabels.add(i<taskRooms.size()?taskRooms.get(i):"");root.add("taskRooms",roomLabels);
+  JsonArray models=new JsonArray();for(int i=0;i<tasks.size();i++)models.add(taskModel(i).json());root.add("taskModels",models);
   JsonObject roomData=new JsonObject();rooms.forEach((key,value)->{JsonArray coords=new JsonArray();coords.add(value.x());coords.add(value.y());coords.add(value.z());roomData.add(key,coords);});root.add("rooms",roomData);
   if(lightsSwitch!=null){JsonArray lights=new JsonArray();lights.add(lightsSwitch.x());lights.add(lightsSwitch.y());lights.add(lightsSwitch.z());root.add("lightsSwitch",lights);}
   if(meetingButton!=null){JsonArray button=new JsonArray();button.add(meetingButton.x());button.add(meetingButton.y());button.add(meetingButton.z());root.add("meetingButton",button);}
@@ -421,7 +449,7 @@ public final class PartyMapEditor {
   steps.add("STEP 1 — Create or convert: /amap create <name> "+(mapGameMode.isBlank()?"<gamemode>":mapGameMode)+" (or /amap convert <map> "+mapGameMode+").");
   steps.add("STEP 2 — Either walk the playable perimeter, OR set /amap pos1 and /amap pos2 for a rectangle. Then use /amap fillinside. /amap done ends creation when you are finished.");
   if(mapGameMode.equals("amongus")){
-   steps.add("STEP 3 — Add at least one task: look at each task block and use /amap settask "+mapName+" [room].");
+   steps.add("STEP 3 — Add at least one task: hold the model (or use an empty hand for a beacon), look at each task block and use /amap settask "+mapName+" [room].");
    steps.add("STEP 4 — Set the meeting button: look at its block and use /amap button "+mapName+".");
    steps.add("STEP 5 — Set the lights repair panel: look at it and use /amap setlights "+mapName+".");
    steps.add("STEP 6 — For solo testing, place practice bots with /amap setbot 1, 2 or 3. A real multiplayer game needs another player.");

@@ -163,6 +163,7 @@ public final class PartyGamesRelayClient {
                 } else if (event.equals("minigame_snapshot") && message.has("data")) {
                     JsonObject data = message.getAsJsonObject("data");
                     Minecraft.getInstance().execute(() -> {
+                        if(PartyMinigameState.hungerTraining())return;
                         PartyMinigameState.applySnapshot(data);
                         if (Minecraft.getInstance().gui.screen() == null && PartyMinigameState.active()
                             && PartyMinigameState.game() != PartyMinigameState.Game.AMONG_US)

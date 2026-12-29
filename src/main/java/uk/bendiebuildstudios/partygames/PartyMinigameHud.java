@@ -46,6 +46,20 @@ public final class PartyMinigameHud implements HudElement {
                 PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,relayMembers);
             return;
         }
+        if(PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US){
+            int seconds=PartyMinigameState.amongUsCountdownSeconds();
+            if(seconds>0||PartyMinigameState.amongUsGo()){
+                int centre=graphics.guiWidth()/2,middle=graphics.guiHeight()/2;
+                graphics.fill(centre-83,middle-46,centre+83,middle+39,0xD9101420);
+                graphics.fill(centre-83,middle-46,centre+83,middle-43,0xFF55E58B);
+                graphics.centeredText(client.font,Component.literal("AMONG US"),centre,middle-35,0xFFFFFFFF);
+                graphics.pose().pushMatrix();graphics.pose().scale(3f,3f);
+                graphics.centeredText(client.font,Component.literal(seconds>0?Integer.toString(seconds):"GO!"),Math.round(centre/3f),Math.round((middle-9)/3f),seconds>0?0xFFFFFFFF:0xFF55E58B);
+                graphics.pose().popMatrix();
+                graphics.centeredText(client.font,Component.literal(seconds>0?"GET READY":"ROUND STARTED"),centre,middle+25,0xFFB8F3CE);
+                if(seconds>0)return;
+            }
+        }
         java.util.List<PartyGamesRelayClient.Player> visibleMembers=new java.util.ArrayList<>();
         String localMemberId=PartyMinigameState.localPlayerId();
         var connection=client.getConnection();
@@ -70,7 +84,7 @@ public final class PartyMinigameHud implements HudElement {
             }
         } else if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
             PartyGamesGameScreen.drawPartyHeadsCentered(graphics,graphics.guiWidth(),8,visibleMembers);
-        else PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
+        else if(!PartyMinigameState.hungerTraining())PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
         if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES){
             var me=PartyMinigameState.player(localMemberId);
             if(me!=null){
@@ -93,6 +107,12 @@ public final class PartyMinigameHud implements HudElement {
                 if(selected!=null)graphics.centeredText(client.font,Component.literal(selected.name()+" • "+selected.rarity()),graphics.guiWidth()/2,barY-13,0xFFFFFFFF);
                 if(!me.alive)graphics.centeredText(client.font,Component.literal("SPECTATING"),graphics.guiWidth()/2,66,0xFFFFFFFF);
             }
+        }
+        if(PartyMinigameState.hungerTraining()){
+            graphics.centeredText(client.font,Component.literal("TRAINING MANNEQUIN"),graphics.guiWidth()/2,12,0xFFFFD84D);
+            graphics.centeredText(client.font,Component.literal("/hgmap mannequin remove to exit"),graphics.guiWidth()/2,25,0xFFFFFFFF);
+            var dummy=PartyMinigameState.players().stream().filter(p->p.botPositionSet).findFirst().orElse(null);
+            if(dummy!=null&&dummy.damageFlashTicks>0)graphics.centeredText(client.font,Component.literal("Hit: "+dummy.lastDamage),graphics.guiWidth()/2,38,0xFFFF7777);
         }
         if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&PartyMinigameState.status().startsWith("Waiting")){
             graphics.centeredText(client.font,Component.literal("STAND ON YOUR STARTING PODIUM"),graphics.guiWidth()/2,38,0xFFFFD84D);

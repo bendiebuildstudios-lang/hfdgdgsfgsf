@@ -96,6 +96,7 @@ public final class HungerArsenal {
             new Model("SHIELD","Shield","minecraft:shield","",Type.SHIELD,Rarity.COMMON,0,0,10),
             new Model("GRENADE","Grenade","minecraft:fire_charge","",Type.GRENADE,Rarity.EPIC,12,0,0));
     }
+    public static synchronized List<Model> roundModels(){return List.copyOf(ROUND.values());}
     public static synchronized Model roundModel(String id){return ROUND.get(id);}
     public static synchronized Model loot(boolean rare,Random random){
         if(ROUND.isEmpty())return null;
