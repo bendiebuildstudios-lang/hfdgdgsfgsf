@@ -132,6 +132,29 @@ public final class PartyGamesClient implements ClientModInitializer {
         return 1;
     }
 
+    private static int registerCustomHat(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source,
+                                         String name, String availability, int value) {
+        String destination = availability.toLowerCase(java.util.Locale.ROOT);
+        if (!destination.equals("shop") && !destination.equals("battlepass")) {
+            source.sendFeedback(Component.literal("§cChoose shop or battlepass."));
+            return 0;
+        }
+        if (destination.equals("battlepass") && value > 60) {
+            source.sendFeedback(Component.literal("§cBattle Pass tier must be between 1 and 60."));
+            return 0;
+        }
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.player.getMainHandItem().isEmpty()) {
+            source.sendFeedback(Component.literal("§cHold the hat item, then run /bmap addhat <name> <shop|battlepass> <price|tier>."));
+            return 0;
+        }
+        String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(client.player.getMainHandItem().getItem()).toString();
+        CosmeticProfile.setPetHatItem(itemId, name, destination, value);
+        String detail = destination.equals("shop") ? "price: " + value + " Bingold" : "Battle Pass tier: " + value;
+        source.sendFeedback(Component.literal("§aHat registered: " + name + " (" + itemId + ") — " + detail + "."));
+        return 1;
+    }
+
     @Override
     public void onInitializeClient() {
         PartyGamesWorldRenderer.register();
@@ -408,19 +431,30 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .then(ClientCommands.literal("track").executes(context->BingoHallManager.toggleWaypoint(context.getSource())))
                     .then(ClientCommands.literal("guide").executes(context->BingoHallManager.guide(context.getSource()))))
                 .then(ClientCommands.literal("guide").executes(context -> BingoHallManager.guide(context.getSource())))
-                .then(ClientCommands.literal("sethat").then(ClientCommands.argument("name", StringArgumentType.greedyString())
-                    .executes(context -> {
-                        Minecraft client = Minecraft.getInstance();
-                        if (client.player == null || client.player.getMainHandItem().isEmpty()) {
-                            context.getSource().sendFeedback(Component.literal("§cHold the hat item, then run /bmap sethat <name>."));
-                            return 0;
-                        }
-                        String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(client.player.getMainHandItem().getItem()).toString();
-                        String name = StringArgumentType.getString(context, "name").trim();
-                        CosmeticProfile.setPetHatItem(itemId, name);
-                        context.getSource().sendFeedback(Component.literal("§aPet hat saved as " + name + " (" + itemId + ")."));
-                        return 1;
-                    })))
+                .then(ClientCommands.literal("addhat").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .then(ClientCommands.argument("availability", StringArgumentType.word())
+                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(List.of("shop", "battlepass"), builder))
+                        .then(ClientCommands.argument("value", IntegerArgumentType.integer(1))
+                            .executes(context -> registerCustomHat(context.getSource(),
+                                StringArgumentType.getString(context, "name"),
+                                StringArgumentType.getString(context, "availability"),
+                                IntegerArgumentType.getInteger(context, "value"))))))
+                .then(ClientCommands.literal("sethat").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .then(ClientCommands.argument("availability", StringArgumentType.word())
+                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(List.of("shop", "battlepass"), builder))
+                        .then(ClientCommands.argument("value", IntegerArgumentType.integer(1))
+                            .executes(context -> registerCustomHat(context.getSource(),
+                                StringArgumentType.getString(context, "name"),
+                                StringArgumentType.getString(context, "availability"),
+                                IntegerArgumentType.getInteger(context, "value"))))))
+                .then(ClientCommands.literal("createhat").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .then(ClientCommands.argument("availability", StringArgumentType.word())
+                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(List.of("shop", "battlepass"), builder))
+                        .then(ClientCommands.argument("value", IntegerArgumentType.integer(1))
+                            .executes(context -> registerCustomHat(context.getSource(),
+                                StringArgumentType.getString(context, "name"),
+                                StringArgumentType.getString(context, "availability"),
+                                IntegerArgumentType.getInteger(context, "value"))))))
                 .then(ClientCommands.literal("removehat").executes(context -> {
                     CosmeticProfile.setPetHatItem("");
                     context.getSource().sendFeedback(Component.literal("§ePet hat removed."));
@@ -452,7 +486,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("cosmetics").executes(context -> {
                     var source = context.getSource();
                     source.sendFeedback(Component.literal("§6§lPARTY COSMETICS — HELD ITEM SETUP"));
-                    source.sendFeedback(Component.literal("§e/bmap sethat <name> §7— Hold the hat item and give it a display name."));
+                    source.sendFeedback(Component.literal("§e/bmap addhat <name> <shop|battlepass> <price|tier> §7— Register the held hat for the shop or Battle Pass."));
+                    source.sendFeedback(Component.literal("§e/bmap sethat / createhat §7— Aliases for addhat with the same arguments."));
                     source.sendFeedback(Component.literal("§e/bmap removehat §7— Remove the saved pet hat."));
                     source.sendFeedback(Component.literal("§7These are the held-item cosmetic commands currently implemented."));
                     source.sendFeedback(Component.literal("§cNo held-item Hunger Games weapon registration command is currently implemented."));
