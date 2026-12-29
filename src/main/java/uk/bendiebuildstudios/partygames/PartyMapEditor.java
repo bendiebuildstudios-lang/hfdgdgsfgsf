@@ -147,7 +147,7 @@ public final class PartyMapEditor {
  }
  public static int use(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(!load(name)){source.sendFeedback(Component.literal("§cMap not found. Create it first with /amap create "+name+"."));return 0;}
-  activeMap=safeName(name);mapName=activeMap;recording=false;beacons=true;
+  activeMap=safeName(name);mapName=activeMap;recording=false;beacons=false;
   if(mapGameModes.contains("hungergames") && HungerGamesMapManager.contains(activeMap))
    HungerGamesMapManager.use(activeMap,source);
   source.sendFeedback(Component.literal("§aActive minigame map: "+activeMap+" • game modes: "+String.join(", ",mapGameModes)+"."));
@@ -284,7 +284,7 @@ public final class PartyMapEditor {
  }
  public static int done(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()){source.sendFeedback(Component.literal("§cNo map creation is active."));return 0;}
-  recording=false;
+  recording=false;beacons=false;
   try{saveToDisk();activeMap=mapName;source.sendFeedback(Component.literal("§aMap creation finished and saved: "+mapName+" ("+area.size()+" floor tiles)."));return 1;}
   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not finish map creation: "+ex.getMessage()));return 0;}
  }
@@ -480,7 +480,7 @@ public final class PartyMapEditor {
  public static void completeExternalGuideStep(int step,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){completeGuide(step,source);}
  public static int save(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()||area.isEmpty()){source.sendFeedback(Component.literal("§cNo map area to save."));return 0;}
-  try{saveToDisk();recording=false;activeMap=mapName;source.sendFeedback(Component.literal("§aSaved "+mapName+" • "+area.size()+" floor tiles • "+tasks.size()+" tasks. Use /amap edit "+mapName+" to add more later."));completeGuide(switch(mapGameMode){case "amongus"->6;case "hidenseek"->4;case "hungergames"->7;case "hotpotato"->3;default->2;},source);return 1;}
+  try{saveToDisk();recording=false;beacons=false;activeMap=mapName;source.sendFeedback(Component.literal("§aSaved "+mapName+" • "+area.size()+" floor tiles • "+tasks.size()+" tasks. Use /amap edit "+mapName+" to add more later."));completeGuide(switch(mapGameMode){case "amongus"->6;case "hidenseek"->4;case "hungergames"->7;case "hotpotato"->3;default->2;},source);return 1;}
   catch(IOException e){source.sendFeedback(Component.literal("§cMap save failed: "+e.getMessage()));return 0;}
  }
  public static int stop(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){recording=false;source.sendFeedback(Component.literal("§eMap recording stopped."));return 1;}
