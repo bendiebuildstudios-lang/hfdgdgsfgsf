@@ -572,7 +572,7 @@ public final class CosmeticProfile {
         }
         pool = expandedPool.toArray(new String[0][]);
         java.util.List<String[]> eligible = new java.util.ArrayList<>();
-        for (String[] reward : pool) if (developerUnlocks||(!permanentOwned(reward[0])&&!PLUNDER_OWNED.contains(reward[0]))) {
+        for (String[] reward : pool) if (developerUnlocks||!permanentOwned(reward[0])) {
             eligible.add(reward);
         }
         return java.util.List.copyOf(eligible);
