@@ -73,7 +73,19 @@ public final class HungerGamesMapManager {
     public static int use(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         load();String n=name.toLowerCase(Locale.ROOT);if(!DATA.containsKey(n))return fail(s,"Unknown arena. Use /hgmap list.");active=n;save();return ok(s,"Selected shared HG/BR arena '"+n+"'.");
     }
-    public static int list(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){load();return ok(s,"Saved shared HG/BR arenas: "+String.join(", ",DATA.keySet())+" | Active: "+active);}
+    public static int list(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        load();
+        s.sendFeedback(Component.literal("§6SAVED HUNGER GAMES ARENAS — click a name to select it:"));
+        for (String name : DATA.keySet()) {
+            Component line = Component.literal((name.equals(active) ? "§a▶ " : "§e• ") + name)
+                .withStyle(Style.EMPTY.withClickEvent(new ClickEvent.RunCommand("/hungergames map " + name)));
+            s.sendFeedback(line);
+        }
+        s.sendFeedback(Component.literal("§7Active arena: " + active + " • Create one with /hungergames create <name>."));
+        return 1;
+    }
+    public static List<String> mapNames(){load();return List.copyOf(DATA.keySet());}
+    public static boolean contains(String name){load();return DATA.containsKey(name == null ? "" : name.toLowerCase(Locale.ROOT));}
     public static int spawn(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().spawns.add(p);save();return ok(s,"Added player spawn #"+current().spawns.size()+" at "+fmt(p));}
     public static int chest(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().chests.add(p);save();return ok(s,"Registered chest #"+current().chests.size()+" at "+fmt(p));}
     public static int podium(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().podium=p;save();return ok(s,"Podium location saved at "+fmt(p));}
