@@ -280,9 +280,13 @@ public final class PartyMapEditor {
  public static int setGameMode(String requested,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
   String value=gameMode==null?"":gameMode.trim().toLowerCase(Locale.ROOT).replace("_","").replace("-","");
-  if(name.isBlank()||!List.of("amongus","hidenseek").contains(value)){source.sendFeedback(Component.literal("§cChoose a map and game mode: amongus or hidenseek."));return 0;}
+  if(name.isBlank()||!List.of("amongus","hidenseek","hungergames").contains(value)){source.sendFeedback(Component.literal("§cChoose a map and game mode: amongus, hidenseek or hungergames."));return 0;}
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
   mapName=name;activeMap=name;mapGameMode=value;
+  if(value.equals("hungergames")) {
+   if(HungerGamesMapManager.contains(name)) HungerGamesMapManager.use(name,source);
+   else HungerGamesMapManager.create(name,source);
+  }
   try{saveToDisk();source.sendFeedback(Component.literal("§a"+name+" game mode saved as "+value+"."));completeGuide(3,source);return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save game mode: "+ex.getMessage()));return 0;}
  }
  public static int testLights(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -296,7 +300,7 @@ public final class PartyMapEditor {
   String[] steps={
    "STEP 1/8 — Create your minigame map: /amap create <name>",
    "STEP 2/8 — Walk the full playable perimeter, then run /amap fillinside. The filled area is flattened to one Y level.",
-   "STEP 3/8 — Choose the game mode: /amap gamemode amongus or /amap gamemode hidenseek",
+   "STEP 3/8 — Choose the game mode: /amap gamemode amongus, /amap gamemode hidenseek or /amap gamemode hungergames",
    "STEP 4/8 — Look at each task block and use /amap settask <map> [room]. Repeat for every task.",
    "STEP 5/8 — Look at the lights repair point and use /amap setlights <map>. Use /amap testlights to test the blindness effect.",
    "STEP 6/8 — Look at the meeting button block and use /amap button <map>.",
