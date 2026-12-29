@@ -250,7 +250,7 @@ public final class PartyMinigameState {
         return true;
     }
 
-    public static synchronized void start(Game selected,List<PartyGamesRelayClient.Player> party) { startRound(selected,party); }
+    public static synchronized void start(Game selected,List<PartyGamesRelayClient.Player> party) { startRound(selected,party,false); }
     public static synchronized void startSolo(Game selected) {
         Minecraft client=Minecraft.getInstance();if(client.player==null)return;
         String uuid=client.player.getUUID().toString();soloPlayerId="solo:"+uuid;

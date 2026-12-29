@@ -60,7 +60,7 @@ public final class PartyMinigameMapScreen extends Screen {
     @Override protected void init() {
         int panelWidth = Math.min(650, width - 32), left = (width - panelWidth) / 2;
         addRenderableWidget(Button.builder(Component.literal("← BACK"), b -> {
-            if (view == View.CREATE) show(View.PLAY, PartyMapEditor.savedMapNames(mode(game)));
+            if (view == View.CREATE) show(View.PLAY, PartyMapEditor.savedMapNames(mode(game)), false);
             else Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());
         }).bounds(left + 10, 18, 88, 24).build());
         if (view == View.PLAY) {
