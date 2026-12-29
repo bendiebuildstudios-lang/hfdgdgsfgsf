@@ -40,6 +40,11 @@ public final class CosmeticProfile {
         }
         plunderExpiresAt = System.currentTimeMillis() + 120_000L;
         DATA.setProperty("plunderExpiresAt", Long.toString(plunderExpiresAt));
+        // Unlock pass cosmetics as temporary ownership, without modifying XP or receipts.
+        for(int tier=1;tier<=60;tier++)for(int slot=0;slot<2;slot++){
+            String reward=battlePassReward(tier,slot);
+            if(reward.matches("[a-z0-9_]{1,64}")&&!reward.equals("crate_key")&&!permanentOwned(reward))PLUNDER_OWNED.add(reward);
+        }
         if (PLUNDER_OWNED.isEmpty()) DATA.remove("plunderOwned");
         else DATA.setProperty("plunderOwned", String.join(",", PLUNDER_OWNED));
         if (PLUNDER_KEYS <= 0) DATA.remove("plunderKeys");
@@ -650,12 +655,13 @@ public final class CosmeticProfile {
             default -> "";
         };
     }
-    public static synchronized int battlePassXP(){
+    private static int legitimateBattlePassXP(){
         load();int xp;
         try{xp=Integer.parseInt(DATA.getProperty("battlePassXP",Integer.toString(Math.min(60,wins())*1000)));}
         catch(NumberFormatException e){xp=0;}
         return developerUnlocks?60000:Math.max(0,Math.min(60000,xp));
     }
+    public static synchronized int battlePassXP(){load();return plunderActive()?60000:legitimateBattlePassXP();}
     public static synchronized int battlePassTier(){return battlePassXP()/1000;}
     public static synchronized boolean battlePassClaimed(int tier,int slot){
         load();String id=battlePassReward(tier,slot);
@@ -666,7 +672,13 @@ public final class CosmeticProfile {
     public static synchronized boolean claimBattlePass(int tier,int slot){
         load();migrateLegacyPass();
         String id=battlePassReward(tier,slot);
-        if(id.isBlank()||tier>battlePassTier()||battlePassClaimed(tier,slot))return false;
+        if(id.isBlank()||battlePassClaimed(tier,slot))return false;
+        // Temporary access never grants permanent currency, crates, keys or claim receipts.
+        if(tier>legitimateBattlePassXP()/1000){
+            if(!plunderActive()||!id.matches("[a-z0-9_]{1,64}")||id.equals("crate_key"))return false;
+            if(!permanentOwned(id))PLUNDER_OWNED.add(id);
+            DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));return save();
+        }
         Properties before=new Properties();before.putAll(DATA);
         Set<String> temp=new HashSet<>(PLUNDER_OWNED);
         if(!grantReward(id))return false;
@@ -714,10 +726,10 @@ public final class CosmeticProfile {
     }
     public static synchronized void addBattlePassXP(int xp){
         load();if(xp<=0)return;
-        DATA.setProperty("battlePassXP",Integer.toString(Math.min(60000,battlePassXP()+xp)));save();
+        DATA.setProperty("battlePassXP",Integer.toString(Math.min(60000,(long)legitimateBattlePassXP()+xp)));save();
     }
     public static synchronized void awardWinBingold() {
-        load();int xp=battlePassXP();
+        load();int xp=legitimateBattlePassXP();
         DATA.setProperty("bingold",Integer.toString((int)Math.min(Integer.MAX_VALUE,(long)bingold()+35)));
         DATA.setProperty("wins",Integer.toString(wins()+1));
         DATA.setProperty("battlePassXP",Integer.toString(Math.min(60000,xp+1000)));save();
