@@ -103,7 +103,9 @@ public final class PartyMapEditor {
  public static int use(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(!load(name)){source.sendFeedback(Component.literal("§cMap not found. Create it first with /amap create "+name+"."));return 0;}
   activeMap=safeName(name);mapName=activeMap;recording=false;beacons=true;
-  source.sendFeedback(Component.literal("§aActive minigame map: "+activeMap+" • shared layout for Among Us and Hide and Seek."));
+  if(mapGameModes.contains("hungergames") && HungerGamesMapManager.contains(activeMap))
+   HungerGamesMapManager.use(activeMap,source);
+  source.sendFeedback(Component.literal("§aActive minigame map: "+activeMap+" • game modes: "+String.join(", ",mapGameModes)+"."));
   return 1;
  }
  private static boolean load(String name){
@@ -345,7 +347,7 @@ public final class PartyMapEditor {
    steps.add("STEP 3 — Hide and Seek needs no task markers, meeting button, lights panel or chests. Optionally set a waypoint with /amap waypoint.");
    steps.add("STEP 4 — Optional solo practice bot positions: /amap setbot 1, 2 or 3.");
   }else if(mapGameMode.equals("hungergames")){
-   steps.add("STEP 3 — Configure the Hunger Games arena with /hgmap or /brmap setup tools. This mode uses its own spawn, chest and arena settings; no Among Us tasks.");
+   steps.add("STEP 3 — Configure this arena with /amap spawn, /amap chest, /amap pos1 and /amap pos2. Optional podium: /amap podium. No Among Us tasks are used.");
   }else if(mapGameMode.equals("hotpotato")){
    steps.add("STEP 3 — Hot Potato needs no task markers, meeting button, lights panel or chests. Configure player positions/selection when starting.");
   }else{
