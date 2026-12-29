@@ -165,30 +165,22 @@ public final class PartyGamesMenuScreen extends Screen {
             case PROFILE -> { }
             case BATTLE_PASS, CRATE_ROOM -> { }
             case MINIGAMES -> {
-                addSecondaryButton("← BACK TO GAME MENU", b -> show(Page.MODES), x + 12, 52, 164, 26);
-                int buttonGap = 14;
-                int buttonW = (w - 48 - buttonGap) / 2;
-                int buttonH = Math.max(18, Math.min(32, (this.height - 120) / 5 - 8));
-                int startX = x + 24;
-                int startY = 90;
-                addPrimaryButton("OPEN CHECKERS", b -> PartyCheckersScreen.open(),
-                    startX, startY, buttonW, buttonH);
-                addPrimaryButton("START HUNGER GAMES / BR",
-                    b -> startMinigame(PartyMinigameState.Game.HUNGER_GAMES),
-                    startX + buttonW + buttonGap, startY, buttonW, buttonH);
-                addPrimaryButton("AMONG US • PLAY / CREATE MAP",
-                    b -> PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.AMONG_US),
-                    startX, startY + buttonH + 8, buttonW, buttonH);
-                addPrimaryButton("HIDE AND SEEK • PLAY / CREATE MAP",
-                    b -> PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HIDE_AND_SEEK),
-                    startX + buttonW + buttonGap, startY + buttonH + 14, buttonW, buttonH);
-                addPrimaryButton("START HOT POTATO",
-                    b -> startMinigame(PartyMinigameState.Game.HOT_POTATO),
-                    startX, startY + (buttonH + 8) * 2, buttonW, buttonH);
-                addPrimaryButton("BRITISH BINGO", b -> start(PartyGamesGameState.Mode.BRITISH_90), startX + buttonW + buttonGap, startY + (buttonH + 8) * 2, buttonW, buttonH);
-                addSecondaryButton("AMERICAN BINGO", b -> start(PartyGamesGameState.Mode.AMERICAN_75), startX, startY + (buttonH + 8) * 3, buttonW, buttonH);
-                addSecondaryButton("ARCADE BINGO", b -> start(PartyGamesGameState.Mode.ARCADE_4X4), startX + buttonW + buttonGap, startY + (buttonH + 8) * 3, buttonW, buttonH);
-                addSecondaryButton("IMAGE BINGO • THEME VOTE", b -> PartyGamesImageVoteScreen.openHostVote(), startX, startY + (buttonH + 8) * 4, buttonW, buttonH);
+                addSecondaryButton("← BACK", b -> show(Page.MODES), x + 12, 52, 80, 24);
+                int buttonW=(w-62)/2, buttonH=Math.max(18,Math.min(32,(height-130)/3-8));
+                int sx=x+24, sy=100, step=buttonH+8;
+                addSecondaryButton(minigamePage==0?"PARTY GAMES →":"← BINGO GAMES",b->{minigamePage=1-minigamePage;show(Page.MINIGAMES);},x+w-154,52,142,24);
+                if(minigamePage==0){
+                    addPrimaryButton("BRITISH BINGO",b->start(PartyGamesGameState.Mode.BRITISH_90),sx,sy,buttonW,buttonH);
+                    addPrimaryButton("AMERICAN BINGO",b->start(PartyGamesGameState.Mode.AMERICAN_75),sx+buttonW+14,sy,buttonW,buttonH);
+                    addSecondaryButton("ARCADE BINGO",b->start(PartyGamesGameState.Mode.ARCADE_4X4),sx,sy+step,buttonW,buttonH);
+                    addSecondaryButton("IMAGE BINGO",b->PartyGamesImageVoteScreen.openHostVote(),sx+buttonW+14,sy+step,buttonW,buttonH);
+                }else{
+                    addPrimaryButton("HUNGER GAMES / BR",b->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HUNGER_GAMES),sx,sy,buttonW,buttonH);
+                    addPrimaryButton("AMONG US",b->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.AMONG_US),sx+buttonW+14,sy,buttonW,buttonH);
+                    addPrimaryButton("HIDE AND SEEK",b->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HIDE_AND_SEEK),sx,sy+step,buttonW,buttonH);
+                    addPrimaryButton("HOT POTATO",b->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HOT_POTATO),sx+buttonW+14,sy+step,buttonW,buttonH);
+                    addSecondaryButton("CHECKERS",b->PartyCheckersScreen.open(),sx,sy+2*step,buttonW,buttonH);
+                }
             }
             case MODES -> {
                 int compactGap = 8;
@@ -700,6 +692,7 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private void start(PartyGamesGameState.Mode mode) {
+        if(PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost()){if(Minecraft.getInstance().player!=null)Minecraft.getInstance().player.sendSystemMessage(Component.literal("§cOnly the party host can start Bingo."));return;}
         PartyGamesGameState.mode = mode;
         PartyGamesRelayClient.sendTutorialStart(mode, null);
         Minecraft.getInstance().gui.setScreen(new PartyGamesTutorialScreen(mode, null));
@@ -724,7 +717,7 @@ public final class PartyGamesMenuScreen extends Screen {
             startMinigameNow(game);
             return;
         }
-        String mode = game == PartyMinigameState.Game.AMONG_US ? "amongus" : "hidenseek";
+        String mode = game == PartyMinigameState.Game.HOT_POTATO ? "hotpotato" : game == PartyMinigameState.Game.AMONG_US ? "amongus" : "hidenseek";
         if (!PartyMapEditor.selectForMenu(mapName, mode)) {
             Minecraft client = Minecraft.getInstance();
             if (client.player != null) client.player.sendSystemMessage(
@@ -871,9 +864,7 @@ public final class PartyGamesMenuScreen extends Screen {
             case BATTLE_PASS, CRATE_ROOM -> { }
             case MINIGAMES -> {
                 panel(graphics, x + 8, 48, w - 16, this.height - 96, 0xFF343B78);
-                centered(graphics, "CHOOSE A PARTY MINIGAME", centre, 94, 0xFFFFE45C);
-                centered(graphics, "All five games are shown here — choose one to open or start it.",
-                    centre, 126, 0xFFB9C9FF);
+                centered(graphics, minigamePage==0?"BINGO GAMES • 1/2":"PARTY GAMES • 2/2", centre, 82, 0xFFFFE45C);
             }
             case MODES -> {
                 int panelY = 48;
