@@ -82,7 +82,7 @@ public final class PartyGamesWorldRenderer {
         if (!area.isEmpty() && (playingMap || PartyMapEditor.beacons() || PartyMapEditor.recording()))
             drawNearbyFloorHolograms(context, poseStack, client, area);
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
-        if (PartyMapEditor.beacons()) drawAmongUsMapProps(context, poseStack);
+        if (amongUs || PartyMapEditor.beacons()) drawAmongUsMapProps(context, poseStack);
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoCaller) drawBingoCaller(context, poseStack);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
@@ -560,15 +560,19 @@ public final class PartyGamesWorldRenderer {
 
     /** Stable, block-model-style map markers: no particle emitters or random jitter. */
     private static void drawAmongUsMapProps(LevelRenderContext context, PoseStack poseStack) {
-        var meeting = PartyMapEditor.activeMeetingButton();
-        if (meeting != null) drawMapBeacon(context, poseStack, meeting, 70, 255, 80);
+        boolean playing=PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US;
+        var meeting = playing?PartyMinigameState.meetingButtonPosition():PartyMapEditor.activeMeetingButton();
+        if (meeting != null) drawMapBeacon(context, poseStack, meeting, 255, 45, 45);
         var lights = PartyMapEditor.activeLightsSwitch();
         if (lights != null) {
             boolean test = PartyMapEditor.lightsTest();
             drawMapBeacon(context, poseStack, lights, test ? 255 : 80, test ? 55 : 220, test ? 45 : 255);
         }
-        for (PartyMapEditor.Point task : PartyMapEditor.activeTasks())
-            drawMapBeacon(context, poseStack, task, 255, 230, 80);
+        var tasks=playing?PartyMinigameState.mapTasks():PartyMapEditor.activeTasks();
+        for(int i=0;i<tasks.size();i++){
+            if(playing&&PartyMinigameState.taskCompleted(PartyMinigameState.localPlayerId(),i))continue;
+            drawMapBeacon(context,poseStack,tasks.get(i),255,230,80);
+        }
     }
 
     /** Tall client-only beacon guide for tasks, meeting button and lights. */
@@ -593,13 +597,13 @@ public final class PartyGamesWorldRenderer {
                 var entity = client.level.players().stream()
                     .filter(p -> p.getName().getString().equals(player.name)).findFirst().orElse(null);
                 boolean practiceBot = entity == null && player.id.startsWith("practice-bot") && client.player != null;
-                if (entity == null && !player.deadBody && !practiceBot) continue;
+                if (entity == null && !player.deadBody && (!practiceBot || !player.botPositionSet)) continue;
                 int botNumber=1;
                 if(practiceBot){try{botNumber=Integer.parseInt(player.id.substring("practice-bot-".length()));}catch(RuntimeException ignored){}}
                 double x = player.deadBody ? player.deadX : practiceBot ? player.botX : entity.getX();
                 double y = player.deadBody ? player.deadY : practiceBot ? player.botY : entity.getY();
                 double z = player.deadBody ? player.deadZ : practiceBot ? player.botZ : entity.getZ();
-                float yaw = entity == null ? (practiceBot ? client.player.getYRot() : 0.0f) : entity.getYRot();
+                float yaw = entity == null ? 0.0f : entity.getYRot();
                 String wool = WOOL[Math.floorMod(player.woolColour >= 0 ? player.woolColour : colourIndex++, WOOL.length)];
 
                 poseStack.pushPose();
