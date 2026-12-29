@@ -308,6 +308,10 @@ public final class HungerGamesMapManager {
     }
     public static String warpCommand(){Arena a=activeArena();return safeWarp(a.warpCommand().isBlank()?"warp "+a.name():a.warpCommand());}
     public static boolean routeEnabled(){return hgRoute;}
-    public static boolean markersVisible(){return totalChestCount()>0;}
+    public static boolean markersVisible(){
+        boolean activeGame=PartyMinigameState.active();
+        if(activeGame)return PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&totalChestCount()>0;
+        return (PartyMapEditor.beacons()||PartyMapEditor.recording())&&"hungergames".equals(PartyMapEditor.activeGameMode())&&totalChestCount()>0;
+    }
     public static boolean hasArenaSetup(){MutableArena a=current();return !a.spawns.isEmpty()&&(!a.chests.isEmpty()||!a.rareChests.isEmpty())&&a.min!=null&&a.max!=null;}
 }
