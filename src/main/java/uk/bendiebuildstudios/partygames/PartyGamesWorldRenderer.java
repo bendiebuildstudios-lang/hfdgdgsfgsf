@@ -279,8 +279,9 @@ public final class PartyGamesWorldRenderer {
             ItemStackRenderState state=new ItemStackRenderState();
             client.getItemModelResolver().updateForTopItem(state,stack,ItemDisplayContext.FIXED,client.level,null,0);
             poseStack.pushPose();
-            poseStack.translate(pos.getX()+0.5,pos.getY()+0.55,pos.getZ()+0.5);
-            poseStack.scale(1.2f,1.2f,1.2f);
+            poseStack.translate(pos.getX()+0.5,pos.getY()+0.8,pos.getZ()+0.5);
+            poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-arena.chestYaw().getOrDefault(pos,0f)));
+            poseStack.scale(1.8f,1.8f,1.8f);
             state.submit(poseStack,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);
             poseStack.popPose();
         }
