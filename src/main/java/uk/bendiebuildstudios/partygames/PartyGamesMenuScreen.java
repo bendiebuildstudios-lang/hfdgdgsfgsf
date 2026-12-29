@@ -1022,7 +1022,14 @@ public final class PartyGamesMenuScreen extends Screen {
             graphics.fill(0, 0, this.width, this.height, 0x99000000);
             panel(graphics, modalX, modalY, modalW, 184, 0xFF252D60);
             centered(graphics, shopPreviewIcon(selectedShopId) + "  " + selectedShopName, this.width / 2, modalY + 14, 0xFFFFE45C);
-            wrappedLabel(graphics, shopItemDescription(selectedShopId), modalX + 22, modalY + 38, modalW - 44, 14, 4, 0xFFFFFFFF);
+            if(petReward(selectedShopId)){
+                PartyGamesGameScreen.drawPetPreview(graphics,font,modalX+12,modalY+12,mouseX,mouseY,selectedShopId,"","particle_hearts",false);
+                wrappedLabel(graphics,shopItemDescription(selectedShopId),modalX+124,modalY+38,modalW-144,12,4,0xFFFFFFFF);
+                centered(graphics,"Move mouse to rotate",modalX+66,modalY+108,0xFFFFFFFF);
+            }else if(selectedShopId.equals("custom_pet_hat")){
+                largeItem(graphics,CosmeticProfile.petHatStack(),modalX+22,modalY+44,48);
+                wrappedLabel(graphics,shopItemDescription(selectedShopId),modalX+82,modalY+38,modalW-104,14,4,0xFFFFFFFF);
+            }else wrappedLabel(graphics, shopItemDescription(selectedShopId), modalX + 22, modalY + 38, modalW - 44, 14, 4, 0xFFFFFFFF);
             String requirement = CosmeticProfile.isOwned(selectedShopId)
                 ? (CosmeticProfile.isEquipped(selectedShopId) ? "Already equipped" : "Owned")
                 : selectedShopId.startsWith("card_") ? "Win " + CosmeticProfile.cardColourWinsRequired(selectedShopId) + " games"
@@ -1274,6 +1281,9 @@ public final class PartyGamesMenuScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if(page==Page.BATTLE_PASS)return clickBattlePass(event);
         if(page==Page.CRATE_ROOM)return clickCrateRoom(event);
+        if(page==Page.PROFILE && event.button()==0 && hit(event.x(),event.y(),contentLeft()+24,90,contentLeft()+132,224) && !CosmeticProfile.equipped().isBlank()){
+            PartyGamesGameState.interactWithPet();PartyGamesGameState.petMoodTicks=24;PartyGamesGameState.petHappyReaction=true;return true;
+        }
         if (page == Page.SHOP && shopPopupOpen) {
             int modalW = Math.min(430, this.width - 40);
             int modalX = (this.width - modalW) / 2;
