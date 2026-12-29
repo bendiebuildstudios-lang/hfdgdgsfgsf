@@ -33,6 +33,8 @@ public final class PartyPetHats {
         LivingEntityRenderLayerRegistrationCallback.EVENT.register((type,renderer,helper,context)->helper.register(new HatLayer((RenderLayerParent)renderer)));
     }
     public static void setHat(LivingEntity entity,String accessory){
+        HATS.remove(entity);
+        if(accessory==null||accessory.isBlank())return;
         ItemStack hat;
         if("custom_pet_hat".equals(accessory))hat=CosmeticProfile.petHatStack();
         else if(accessory.startsWith("accessory_")){
@@ -44,6 +46,7 @@ public final class PartyPetHats {
     public static void extract(Entity entity,EntityRenderState state){
         ItemStack hat=HATS.get(entity);
         if(hat==null){MODELS.remove(state);return;}
+        if(Minecraft.getInstance().level==null){MODELS.remove(state);return;}
         var model=new ItemStackRenderState();
         Minecraft.getInstance().getItemModelResolver().updateForTopItem(model,hat,ItemDisplayContext.HEAD,Minecraft.getInstance().level,null,0);
         MODELS.put(state,model);
