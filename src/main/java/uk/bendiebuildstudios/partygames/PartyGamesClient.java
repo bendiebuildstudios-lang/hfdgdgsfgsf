@@ -302,6 +302,13 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("podium").executes(c->HungerGamesMapManager.podium(c.getSource())))
                 .then(ClientCommands.literal("pos1").executes(c->HungerGamesMapManager.pos1(c.getSource())))
                 .then(ClientCommands.literal("pos2").executes(c->HungerGamesMapManager.pos2(c.getSource())))
+                .then(ClientCommands.literal("rarechest").executes(c->HungerGamesMapManager.rareChest(c.getSource())))
+                .then(ClientCommands.literal("chestitem").executes(c->HungerGamesMapManager.setChestItem(false,c.getSource())))
+                .then(ClientCommands.literal("rarechestitem").executes(c->HungerGamesMapManager.setChestItem(true,c.getSource())))
+                .then(ClientCommands.literal("warp").then(ClientCommands.argument("command",StringArgumentType.greedyString()).executes(c->HungerGamesMapManager.setWarpCommand(StringArgumentType.getString(c,"command"),c.getSource()))))
+                .then(ClientCommands.literal("warppoint").executes(c->HungerGamesMapManager.setWarpPoint(c.getSource())))
+                .then(ClientCommands.literal("startpoint").executes(c->HungerGamesMapManager.setStartPoint(c.getSource())))
+                .then(ClientCommands.literal("track").executes(c->HungerGamesMapManager.toggleRoute(c.getSource())))
                 .then(ClientCommands.literal("list").executes(c->HungerGamesMapManager.list(c.getSource())))
                 .then(ClientCommands.literal("info").executes(c->HungerGamesMapManager.info(c.getSource())))
                 .then(ClientCommands.literal("guide").executes(c->HungerGamesMapManager.guide(c.getSource())))
@@ -354,6 +361,13 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("podium").executes(context->HungerGamesMapManager.podium(context.getSource())))
                 .then(ClientCommands.literal("pos1").executes(context->HungerGamesMapManager.pos1(context.getSource())))
                 .then(ClientCommands.literal("pos2").executes(context->HungerGamesMapManager.pos2(context.getSource())))
+                .then(ClientCommands.literal("rarechest").executes(context->HungerGamesMapManager.rareChest(context.getSource())))
+                .then(ClientCommands.literal("chestitem").executes(context->HungerGamesMapManager.setChestItem(false,context.getSource())))
+                .then(ClientCommands.literal("rarechestitem").executes(context->HungerGamesMapManager.setChestItem(true,context.getSource())))
+                .then(ClientCommands.literal("warp").then(ClientCommands.argument("command",StringArgumentType.greedyString()).executes(context->HungerGamesMapManager.setWarpCommand(StringArgumentType.getString(context,"command"),context.getSource()))))
+                .then(ClientCommands.literal("warppoint").executes(context->HungerGamesMapManager.setWarpPoint(context.getSource())))
+                .then(ClientCommands.literal("startpoint").executes(context->HungerGamesMapManager.setStartPoint(context.getSource())))
+                .then(ClientCommands.literal("track").executes(context->HungerGamesMapManager.toggleRoute(context.getSource())))
                 .then(ClientCommands.literal("arenaguide").executes(context->HungerGamesMapManager.guide(context.getSource())))
                 .then(ClientCommands.literal("arenanext").executes(context->HungerGamesMapManager.nextGuide(context.getSource())))
                 .then(ClientCommands.literal("arenaclear").then(ClientCommands.argument("section",StringArgumentType.word())
@@ -371,6 +385,9 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("erase").executes(context -> PartyMapEditor.setMode(PartyMapEditor.Mode.ERASE, context.getSource())))
                 .then(ClientCommands.literal("fill").executes(context -> PartyMapEditor.fill(context.getSource())))
                 .then(ClientCommands.literal("fillinside").executes(context -> PartyMapEditor.fillInside(context.getSource())))
+                .then(ClientCommands.literal("pos1").executes(context -> PartyMapEditor.pos1(context.getSource())))
+                .then(ClientCommands.literal("pos2").executes(context -> PartyMapEditor.pos2(context.getSource())))
+                .then(ClientCommands.literal("done").executes(context -> PartyMapEditor.done(context.getSource())))
                 .then(ClientCommands.literal("outline").executes(context -> PartyMapEditor.outline(context.getSource())))
                 .then(ClientCommands.literal("settask").then(ClientCommands.argument("name", StringArgumentType.word())
                     .then(ClientCommands.argument("room", StringArgumentType.word())
@@ -671,6 +688,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> HungerGamesMapManager.create(
                         StringArgumentType.getString(context, "name"), context.getSource()))))
+                .then(ClientCommands.literal("leave").executes(context->{PartyMinigameState.leaveGame();context.getSource().sendFeedback(Component.literal("§eYou left Hunger Games."));return 1;}))
                 .then(ClientCommands.literal("map").executes(context -> HungerGamesMapManager.list(context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(HungerGamesMapManager.mapNames(), builder))
@@ -740,7 +758,10 @@ public final class PartyGamesClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (TOGGLE_BOARD.consumeClick()) {
-                if (PartyBingoPopout.enabled() && PartyGamesGameState.active) {
+                if(PartyMinigameState.active() || (PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&!PartyMinigameState.winner().isBlank())){
+                    if(client.gui.screen() instanceof PartyMinigameScreen)client.gui.setScreen(null);
+                    else client.gui.setScreen(new PartyMinigameScreen());
+                } else if (PartyBingoPopout.enabled() && PartyGamesGameState.active) {
                     PartyBingoPopout.toggleMinimized();
                 } else if (client.gui.screen() instanceof PartyGamesGameScreen) {
                     client.gui.setScreen(null);

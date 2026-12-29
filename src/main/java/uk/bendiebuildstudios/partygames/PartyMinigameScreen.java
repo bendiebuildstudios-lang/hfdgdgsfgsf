@@ -79,6 +79,10 @@ public final class PartyMinigameScreen extends Screen {
                     addChoice("SCISSORS",left+(choiceWidth+gap)*2,choiceY,choiceWidth,()->choose("SCISSORS"));
                 }
             }
+            if(PartyGamesRelayClient.isHost()||PartyMinigameState.soloTest())
+                addWide("END GAME",cx-90,height-48,180,()->{PartyMinigameState.endByHost();Minecraft.getInstance().gui.setScreen(null);});
+            else
+                addWide("LEAVE GAME",cx-90,height-48,180,()->{PartyMinigameState.leaveGame();Minecraft.getInstance().gui.setScreen(null);});
             for (PartyMinigameState.PlayerState p : PartyMinigameState.players()) {
                 if (!p.alive || p.id.equals(PartyMinigameState.localPlayerId())) continue;
                 if (game == PartyMinigameState.Game.AMONG_US && PartyMinigameState.meetingActive())
@@ -183,6 +187,8 @@ public final class PartyMinigameScreen extends Screen {
             graphics.fill(podiumLeft, podiumTop, podiumLeft + podiumWidth, podiumTop + 116, 0xDD171820);
             graphics.fill(podiumLeft, podiumTop, podiumLeft + podiumWidth, podiumTop + 4, 0xFFFFD84D);
             graphics.centeredText(font, Component.literal("WINNERS PODIUM"), cx, podiumTop + 14, 0xFFFFE45C);
+            if(!PartyMinigameState.winner().isBlank())
+                graphics.centeredText(font,Component.literal(PartyMinigameState.winnerDetails()),cx,podiumTop+34,0xFFFFFFFF);
             int stepWidth = Math.max(42, (podiumWidth - 32) / 3);
             int firstX = cx - stepWidth - 8;
             int secondX = cx - stepWidth / 2;

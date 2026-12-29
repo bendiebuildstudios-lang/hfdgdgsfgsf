@@ -246,11 +246,11 @@ public final class PartyGamesAudio {
                 // Tigger uses Maleficent's clip; Maleficent uses Tigger's clip;
                 // Slinky uses Stitch's clip; Stitch uses Slinky's clip.
                 if (id.equals("male")) yield "bingo/image/disney/tigger";
-                if (id.equals("stitch")) yield "bingo/image/disney/slinky";
+                if (id.equals("stitch") || id.equals("genie") || id.equals("wishmaster") || id.equals("aladdin") || id.equals("scrooge") || id.equals("tapdancingrabbit")) yield null;
                 int track = switch (id) {
                     case "space" -> 1;
                     case "racehorse" -> 2;
-                    case "baloo" -> 3;
+                    case "baloo" -> 16;
                     case "strongman" -> 4;
                     case "jackjack" -> 5;
                     case "runningboi" -> 6;
@@ -262,7 +262,7 @@ public final class PartyGamesAudio {
                     case "migueel" -> 12;
                     case "chefrat" -> 14;
                     case "simba" -> 15;
-                    case "balloongrandpa" -> 16;
+                    case "balloongrandpa" -> 3;
                     case "winnie" -> 17;
                     case "longhair_princess" -> 18;
                     case "male" -> 18;

@@ -207,7 +207,7 @@ public final class PartyGamesImageTheme {
                 case "dd" -> "Daredevil";
                 case "do" -> "Doctor Octopus";
                 case "dp" -> "Deadpool";
-                case "dpg" -> "Deadpool (Green)";
+                case "dpg" -> "Deadpool";
                 case "ds" -> "Doctor Strange";
                 case "e" -> "Electro";
                 case "gal" -> "Galactus";
@@ -263,9 +263,11 @@ public final class PartyGamesImageTheme {
             if (number < 1 || number > images.size()) {
                 return Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, "missingno");
             }
+            String assetId=images.get(number-1);
+            if(id.equals("disney")&&assetId.equals("tapdancingrabbit"))assetId="beauty";
             return Identifier.fromNamespaceAndPath(
                 PartyGamesClient.MOD_ID,
-                "textures/bingo/" + id + "/" + images.get(number - 1) + ".png"
+                "textures/bingo/" + id + "/" + assetId + ".png"
             );
         }
     }

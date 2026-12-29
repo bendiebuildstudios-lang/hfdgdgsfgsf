@@ -88,6 +88,7 @@ public final class PartyMinigameState {
     private static final Map<String,Integer> outOfBoundsTicks = new LinkedHashMap<>();
     private static final Set<Integer> lootedHungerChests = new LinkedHashSet<>();
     private static int taskTrailCooldown;
+    private static boolean pendingHungerWarp;
 
     private PartyMinigameState() {}
 
@@ -97,6 +98,11 @@ public final class PartyMinigameState {
     public static synchronized int timer() { return timer; }
     public static synchronized int hungerCountdownSeconds() { return (hungerCountdownTicks + 19) / 20; }
     public static synchronized String winner() { return winner; }
+    public static synchronized String winnerDetails(){
+        PlayerState champ=PLAYERS.values().stream().filter(p->!p.name.isBlank()&&winner.startsWith(p.name+" WINS")).findFirst().orElse(null);
+        if(champ==null)return winner;
+        return champ.name+"  •  KILLS: "+champ.eliminations+"  •  HEALTH: "+champ.health+"  •  LAST ITEM: "+champ.item;
+    }
     public static synchronized boolean meetingActive() { return meetingActive; }
     public static synchronized int meetingSeconds() { return Math.max(0,(meetingTicks+19)/20); }
     public static synchronized boolean lightsSabotaged() { return lightsSabotaged; }
@@ -341,6 +347,25 @@ public final class PartyMinigameState {
                 if(spawn!=null){bot.botX=spawn.x()+0.5;bot.botY=spawn.y();bot.botZ=spawn.z()+0.5;bot.botPositionSet=true;}
             }
         }
+        if (selected == Game.HUNGER_GAMES) {
+            HungerGamesMapManager.Arena arena=HungerGamesMapManager.activeArena();
+            Minecraft client=Minecraft.getInstance();
+            if(arena.spawns().isEmpty()||client.level==null){
+                active=false;status="Hunger Games needs at least one registered spawn/podium.";
+                if(client.player!=null)client.player.sendSystemMessage(Component.literal("§cHunger Games cannot start: add a podium/start position with /hgmap spawn first."));
+                return;
+            }
+            for(PlayerState participant:PLAYERS.values()){
+                if(participant.id.startsWith("practice-bot"))continue;
+                var entity=client.level.players().stream().filter(p->p.getName().getString().equalsIgnoreCase(participant.name)).findFirst().orElse(null);
+                boolean onPodium=entity!=null&&arena.spawns().stream().anyMatch(pos->entity.distanceToSqr(pos.getX()+0.5,pos.getY()+0.5,pos.getZ()+0.5)<=4.0);
+                if(!onPodium){
+                    active=false;status="Every selected player must stand on a registered Hunger Games podium before the countdown.";
+                    if(client.player!=null)client.player.sendSystemMessage(Component.literal("§cHunger Games has not started. Every selected player must stand on a registered /hgmap spawn podium."));
+                    return;
+                }
+            }
+        }
         if (selected == Game.AMONG_US) {
             List<String> missing = new ArrayList<>();
             if (mapTasks.isEmpty()) missing.add("at least one task");
@@ -438,6 +463,7 @@ public final class PartyMinigameState {
     public static synchronized void tick() {
         applyHideVisibility();
         applyPotatoGlow();
+        if(pendingHungerWarp){pendingHungerWarp=false;sendServerCommand(HungerGamesMapManager.warpCommand());}
         if(meetingFlashTicks>0)meetingFlashTicks--;
         if(meetingActive&&meetingTicks>0)meetingTicks--;
         if (!active) return;
@@ -689,15 +715,18 @@ public final class PartyMinigameState {
         if ("loot".equals(action) && "EMPTY".equals(p.item) && data.has("target")) {
             int chestIndex; try { chestIndex=Integer.parseInt(data.get("target").getAsString()); } catch(RuntimeException ex){return;}
             HungerGamesMapManager.Arena arena=HungerGamesMapManager.activeArena();
-            if(chestIndex<0||chestIndex>=arena.chests().size()||lootedHungerChests.contains(chestIndex))return;
-            BlockPos chest=arena.chests().get(chestIndex);
+            if(chestIndex<0||chestIndex>=arena.chests().size()+arena.rareChests().size()||lootedHungerChests.contains(chestIndex))return;
+            BlockPos chest=HungerGamesMapManager.chestAt(chestIndex);
             Minecraft client=Minecraft.getInstance();
             var actor=client.level==null?null:client.level.players().stream().filter(e->e.getName().getString().equals(p.name)).findFirst().orElse(null);
             if(actor==null||actor.distanceToSqr(chest.getX()+0.5,chest.getY()+0.5,chest.getZ()+0.5)>25.0)return;
             lootedHungerChests.add(chestIndex);
-            String[] loot = {"WOODEN_SWORD","STONE_SWORD","GOLDEN_APPLE","SHIELD","WOODEN_SWORD","GOLDEN_APPLE"};
+            boolean rare=HungerGamesMapManager.isRareChest(chestIndex);
+            String[] loot = rare
+                ? new String[]{"DIAMOND_SWORD","GOLDEN_APPLE","SHIELD","ENDER_PEARL","DIAMOND_SWORD"}
+                : new String[]{"WOODEN_SWORD","STONE_SWORD","GOLDEN_APPLE","SHIELD","WOODEN_SWORD","GOLDEN_APPLE"};
             p.item = loot[RANDOM.nextInt(loot.length)];
-            note(p.name + " looted chest #" + (chestIndex+1) + " and found " + p.item + ".");
+            note(p.name + " looted "+(rare?"rare ":"")+"chest #" + (chestIndex+1) + " and found " + p.item + ".");
         } else if ("attack".equals(action) && data.has("target")) {
             PlayerState target = PLAYERS.get(data.get("target").getAsString());
             if (target == null || !target.alive || target.id.equals(p.id)) return;
@@ -880,13 +909,13 @@ public final class PartyMinigameState {
     private static void applyHideVisibility() {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
-        if (!active || (game != Game.HIDE_AND_SEEK && game != Game.AMONG_US)) { restoreHiddenPlayers(); return; }
+        if (!active || (game != Game.HIDE_AND_SEEK && game != Game.AMONG_US && game != Game.HUNGER_GAMES)) { restoreHiddenPlayers(); return; }
         for (PlayerState player : PLAYERS.values()) {
             var entity = client.level.players().stream().filter(p -> p.getName().getString().equals(player.name)).findFirst().orElse(null);
             if (entity == null) continue;
             if (game == Game.HIDE_AND_SEEK && "HIDER".equals(player.role) && !player.ready) {
                 originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
-            } else if (game == Game.AMONG_US && !player.alive) {
+            } else if ((game == Game.AMONG_US || game == Game.HUNGER_GAMES) && !player.alive) {
                 originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
             } else {
                 Boolean original = originalInvisibility.remove(player.name); if (original != null) entity.setInvisible(original);
@@ -1034,7 +1063,17 @@ public final class PartyMinigameState {
     }
     private static void end(String result) {
         active = false; winner = result; status = result; note(result);
+        if(game==Game.HUNGER_GAMES)pendingHungerWarp=true;
         if (PartyGamesRelayClient.isHost() && !soloTest) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+    }
+    public static synchronized void endByHost(){
+        if(!active)return;
+        if(!soloTest&&!PartyGamesRelayClient.isHost())return;
+        end("GAME ENDED BY HOST");
+    }
+    public static synchronized void leaveGame(){
+        if(soloTest||PartyGamesRelayClient.isHost())endByHost();
+        else {active=false;restoreHiddenPlayers();status="You left the minigame.";}
     }
     private static void note(String message) { log.add(0,message); while(log.size()>8) log.remove(log.size()-1); }
 
@@ -1101,7 +1140,9 @@ public final class PartyMinigameState {
             if (game == Game.HUNGER_GAMES && incomingHungerSecond > 0
                 && (previousHungerSecond == 0 || incomingHungerSecond < previousHungerSecond))
                 playHungerCountdownDing(incomingHungerSecond);
+            boolean wasActive=active;
             active = in.get("active").getAsBoolean(); status=in.get("status").getAsString();
+            if(wasActive&&!active&&game==Game.HUNGER_GAMES)pendingHungerWarp=true;
             timer=in.get("timer").getAsInt(); winner=in.get("winner").getAsString();
             potatoHolder=in.get("potatoHolder").getAsString(); potatoTicks=in.get("potatoTicks").getAsInt();
             potatoPreviousHolder=in.has("potatoPreviousHolder") ? in.get("potatoPreviousHolder").getAsString() : "";
