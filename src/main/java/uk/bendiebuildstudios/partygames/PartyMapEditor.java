@@ -38,6 +38,7 @@ public final class PartyMapEditor {
  private static String warpCommand="";
  private static String mapTheme="";
  private static String mapGameMode="";
+ private static final Set<String> mapGameModes=new LinkedHashSet<>();
  private static int recordingY=Integer.MIN_VALUE;
  private static boolean lightsTest;
  private static Mode mode=Mode.PAINT;
@@ -69,6 +70,9 @@ public final class PartyMapEditor {
  public static String activeWarpCommand(){return warpCommand;}
  public static String activeTheme(){return mapTheme;}
  public static String activeGameMode(){return mapGameMode;}
+ public static List<String> activeGameModes(){return List.copyOf(mapGameModes);}
+ public static List<String> savedMapNames(String gameMode){List<String> out=new ArrayList<>();for(String n:savedMapNames())if(mapHasGameMode(n,gameMode))out.add(n);return out;}
+ public static boolean mapHasGameMode(String name,String gameMode){try{JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();String mode=normaliseGameMode(gameMode);if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))if(normaliseGameMode(v.getAsString()).equals(mode))return true;return root.has("gameMode")&&normaliseGameMode(root.get("gameMode").getAsString()).equals(mode);}catch(Exception ignored){return false;}}
  public static boolean lightsTest(){return lightsTest;}
  public static Point botSpawn(int id){return botSpawns.get(id);}
  public static List<String> savedMapNames(){
@@ -84,7 +88,7 @@ public final class PartyMapEditor {
  public static boolean recording(){return recording;}
 
  public static int create(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  mapName=safeName(name);activeMap=mapName;warpCommand="";mapTheme="";mapGameMode="";recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;lastPoint=null;mode=Mode.PAINT;recording=true;
+  mapName=safeName(name);activeMap=mapName;warpCommand="";mapTheme="";mapGameMode="";mapGameModes.clear();recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();rooms.clear();meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;lastPoint=null;mode=Mode.PAINT;recording=true;
   source.sendFeedback(Component.literal("§aNew layout "+mapName+". Walk around to record the playable floor. Nothing is built or changed on the server."));completeGuide(0,source);
   return 1;
  }
@@ -104,7 +108,7 @@ public final class PartyMapEditor {
  private static boolean load(String name){
   try{
    JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();
-   area.clear();tasks.clear();taskRooms.clear();rooms.clear();botSpawns.clear();meetingButton=null;lightsSwitch=null;waypoint=null;warpCommand=root.has("warpCommand")?root.get("warpCommand").getAsString():"";mapTheme=root.has("theme")?root.get("theme").getAsString():"";mapGameMode=root.has("gameMode")?root.get("gameMode").getAsString():"";area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
+   area.clear();tasks.clear();taskRooms.clear();rooms.clear();botSpawns.clear();meetingButton=null;lightsSwitch=null;waypoint=null;warpCommand=root.has("warpCommand")?root.get("warpCommand").getAsString():"";mapTheme=root.has("theme")?root.get("theme").getAsString():"";mapGameMode=root.has("gameMode")?root.get("gameMode").getAsString():"";mapGameModes.clear();if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))mapGameModes.add(normaliseGameMode(v.getAsString()));if(mapGameModes.isEmpty()&&!mapGameMode.isBlank())mapGameModes.add(normaliseGameMode(mapGameMode));area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
    if(root.has("taskRooms")&&root.get("taskRooms").isJsonArray())for(var v:root.getAsJsonArray("taskRooms"))taskRooms.add(v.getAsString());
    if(root.has("rooms")&&root.get("rooms").isJsonObject())for(var entry:root.getAsJsonObject("rooms").entrySet())rooms.put(entry.getKey().toLowerCase(Locale.ROOT),readPoint(entry.getValue().getAsJsonArray()));
    meetingButton=root.has("meetingButton")&&root.get("meetingButton").isJsonArray()?readPoint(root.getAsJsonArray("meetingButton")):null;
@@ -257,7 +261,7 @@ public final class PartyMapEditor {
   return 1;
  }
  private static void saveToDisk()throws IOException{
-  Files.createDirectories(directory());JsonObject root=new JsonObject();root.addProperty("name",mapName);root.addProperty("warpCommand",warpCommand);root.addProperty("theme",mapTheme);root.addProperty("gameMode",mapGameMode);
+  Files.createDirectories(directory());JsonObject root=new JsonObject();root.addProperty("name",mapName);root.addProperty("warpCommand",warpCommand);root.addProperty("theme",mapTheme);root.addProperty("gameMode",mapGameMode);JsonArray modes=new JsonArray();for(String value:mapGameModes)modes.add(value);root.add("gameModes",modes);
   JsonArray cells=new JsonArray();for(Point p:area){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());cells.add(a);}
   JsonArray markers=new JsonArray();for(Point p:tasks){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());markers.add(a);}
   root.add("area",cells);root.add("tasks",markers);
@@ -277,17 +281,47 @@ public final class PartyMapEditor {
   mapName=name;activeMap=name;mapTheme=value;
   try{saveToDisk();source.sendFeedback(Component.literal("§a"+name+" theme saved as "+value+"."));completeGuide(2,source);return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save theme: "+ex.getMessage()));return 0;}
  }
+ private static String normaliseGameMode(String raw){
+  String value=raw==null?"":raw.trim().toLowerCase(Locale.ROOT).replace("_","").replace("-","");
+  return value.equals("br")?"hungergames":value;
+ }
+ private static String displayGameMode(String value){return switch(value){case "amongus"->"Among Us";case "hidenseek"->"Hide and Seek";case "hungergames"->"Hunger Games / BR";case "hotpotato"->"Hot Potato";default->value;};}
  public static int setGameMode(String requested,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
-  String value=gameMode==null?"":gameMode.trim().toLowerCase(Locale.ROOT).replace("_","").replace("-","");
-  if(name.isBlank()||!List.of("amongus","hidenseek","hungergames").contains(value)){source.sendFeedback(Component.literal("§cChoose a map and game mode: amongus, hidenseek or hungergames."));return 0;}
+  String value=normaliseGameMode(gameMode);
+  if(name.isBlank()||!List.of("amongus","hidenseek","hungergames","hotpotato").contains(value)){source.sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
-  mapName=name;activeMap=name;mapGameMode=value;
+  mapName=name;activeMap=name;mapGameModes.add(value);mapGameMode=value;
   if(value.equals("hungergames")) {
    if(HungerGamesMapManager.contains(name)) HungerGamesMapManager.use(name,source);
    else HungerGamesMapManager.create(name,source);
   }
-  try{saveToDisk();source.sendFeedback(Component.literal("§a"+name+" game mode saved as "+value+"."));completeGuide(3,source);return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save game mode: "+ex.getMessage()));return 0;}
+  try{saveToDisk();source.sendFeedback(Component.literal("§aAdded "+displayGameMode(value)+" to "+name+". Existing game modes are kept: "+String.join(", ",mapGameModes)+"."));guideStep=0;showGuide(source);return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save game mode: "+ex.getMessage()));return 0;}
+ }
+ public static int convert(String name,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  return setGameMode(name,gameMode,source);
+ }
+ public static int deleteMode(String name,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String safe=safeName(name),mode=normaliseGameMode(gameMode);
+  if(!List.of("amongus","hidenseek","hungergames","hotpotato").contains(mode)||!Files.exists(file(safe))||!load(safe)){source.sendFeedback(Component.literal("§cMap or game mode not found."));return 0;}
+  if(!mapGameModes.remove(mode)){source.sendFeedback(Component.literal("§c"+safe+" is not registered for "+displayGameMode(mode)+"."));return 0;}
+  if(mapGameModes.isEmpty()){
+   try{Files.deleteIfExists(file(safe));source.sendFeedback(Component.literal("§aDeleted "+safe+" completely; it had no other game modes."));}
+   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not delete map: "+ex.getMessage()));return 0;}
+   if(activeMap.equals(safe)){activeMap="";mapName="";recording=false;}
+   return 1;
+  }
+  mapGameMode=mapGameModes.iterator().next();mapName=safe;activeMap=safe;
+  try{saveToDisk();source.sendFeedback(Component.literal("§aRemoved "+displayGameMode(mode)+" from "+safe+". Kept: "+String.join(", ",mapGameModes)+"."));return 1;}
+  catch(IOException ex){source.sendFeedback(Component.literal("§cCould not update map: "+ex.getMessage()));return 0;}
+ }
+ public static int create(String name,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String value=normaliseGameMode(gameMode);
+  if(!List.of("amongus","hidenseek","hungergames","hotpotato").contains(value)){source.sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
+  create(name,source);
+  mapGameMode=value;mapGameModes.add(value);
+  try{saveToDisk();source.sendFeedback(Component.literal("§aCreated "+mapName+" for "+displayGameMode(value)+". Only that mode's setup guide will be shown."));guideStep=0;showGuide(source);return 1;}
+  catch(IOException ex){source.sendFeedback(Component.literal("§cCould not initialise map: "+ex.getMessage()));return 0;}
  }
  public static int testLights(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()&&activeMap.isBlank()){source.sendFeedback(Component.literal("§cLoad or create a map first."));return 0;}
@@ -297,18 +331,28 @@ public final class PartyMapEditor {
   return 1;
  }
  private static void showGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  String[] steps={
-   "STEP 1/8 — Create your minigame map: /amap create <name>",
-   "STEP 2/8 — Walk the full playable perimeter, then run /amap fillinside. The filled area is flattened to one Y level.",
-   "STEP 3/8 — Choose the game mode: /amap gamemode amongus, /amap gamemode hidenseek or /amap gamemode hungergames",
-   "STEP 4/8 — Look at each task block and use /amap settask <map> [room]. Repeat for every task.",
-   "STEP 5/8 — Look at the lights repair point and use /amap setlights <map>. Use /amap testlights to test the blindness effect.",
-   "STEP 6/8 — Look at the meeting button block and use /amap button <map>.",
-   "STEP 7/8 — Optional: pre-place practice bots by looking at their floor positions and using /amap setbot 1, 2 or 3. No bots are added unless placed.",
-   "STEP 8/8 — Save with /amap save, preview with /amap preview, then activate with /amap use <map>."
-  };
-  if(guideStep<0||guideStep>=steps.length){source.sendFeedback(Component.literal("§aMAP SETUP GUIDE COMPLETE."));return;}
-  var line=Component.literal("§e"+steps[guideStep]+" ");
+  List<String> steps=new ArrayList<>();
+  steps.add("STEP 1 — Create or convert: /amap create <name> "+(mapGameMode.isBlank()?"<gamemode>":mapGameMode)+" (or /amap convert <map> "+mapGameMode+").");
+  steps.add("STEP 2 — Walk the playable perimeter, then use /amap fillinside. This layout is shared by every game mode on this map.");
+  if(mapGameMode.equals("amongus")){
+   steps.add("STEP 3 — Add at least one task: look at each task block and use /amap settask "+mapName+" [room].");
+   steps.add("STEP 4 — Set the meeting button: look at its block and use /amap button "+mapName+".");
+   steps.add("STEP 5 — Set the lights repair panel: look at it and use /amap setlights "+mapName+".");
+   steps.add("STEP 6 — For solo testing, place practice bots with /amap setbot 1, 2 or 3. A real multiplayer game needs another player.");
+  }else if(mapGameMode.equals("hidenseek")){
+   steps.add("STEP 3 — Hide and Seek needs no task markers, meeting button, lights panel or chests. Optionally set a waypoint with /amap waypoint.");
+   steps.add("STEP 4 — Optional solo practice bot positions: /amap setbot 1, 2 or 3.");
+  }else if(mapGameMode.equals("hungergames")){
+   steps.add("STEP 3 — Configure the Hunger Games arena with /hgmap or /brmap setup tools. This mode uses its own spawn, chest and arena settings; no Among Us tasks.");
+  }else if(mapGameMode.equals("hotpotato")){
+   steps.add("STEP 3 — Hot Potato needs no task markers, meeting button, lights panel or chests. Configure player positions/selection when starting.");
+  }else{
+   steps.add("STEP 3 — Choose a mode with /amap gamemode <amongus|hidenseek|hungergames|hotpotato>.");
+  }
+  steps.add("FINAL STEP — Save with /amap save, preview with /amap preview, then activate with /amap use "+(mapName.isBlank()?"<map>":mapName)+".");
+  String[] stepArray=steps.toArray(new String[0]);
+  if(guideStep<0||guideStep>=stepArray.length){source.sendFeedback(Component.literal("§aMAP SETUP GUIDE COMPLETE."));return;}
+  var line=Component.literal("§e"+stepArray[guideStep]+" ");
   Component next=Component.literal("§a§l[NEXT]").withStyle(Style.EMPTY.withColor(0x55FF55).withClickEvent(new ClickEvent.RunCommand("/amap next")));
   source.sendFeedback(line.append(next));
  }
