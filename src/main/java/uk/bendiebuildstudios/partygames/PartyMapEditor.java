@@ -72,6 +72,7 @@ public final class PartyMapEditor {
  public static String activeGameMode(){return mapGameMode;}
  public static List<String> activeGameModes(){return List.copyOf(mapGameModes);}
  public static List<String> savedMapNames(String gameMode){List<String> out=new ArrayList<>();for(String n:savedMapNames())if(mapHasGameMode(n,gameMode))out.add(n);return out;}
+ public static List<String> availableGameModes(String name){try{JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();List<String> modes=new ArrayList<>();if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))modes.add(normaliseGameMode(v.getAsString()));if(modes.isEmpty()&&root.has("gameMode"))modes.add(normaliseGameMode(root.get("gameMode").getAsString()));return modes;}catch(Exception ignored){return List.of();}}
  public static boolean mapHasGameMode(String name,String gameMode){try{JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();String mode=normaliseGameMode(gameMode);if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))if(normaliseGameMode(v.getAsString()).equals(mode))return true;return root.has("gameMode")&&normaliseGameMode(root.get("gameMode").getAsString()).equals(mode);}catch(Exception ignored){return false;}}
  public static boolean lightsTest(){return lightsTest;}
  public static Point botSpawn(int id){return botSpawns.get(id);}
@@ -318,6 +319,7 @@ public final class PartyMapEditor {
  public static int create(String name,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String value=normaliseGameMode(gameMode);
   if(!List.of("amongus","hidenseek","hungergames","hotpotato").contains(value)){source.sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
+  guideStep=-1;
   create(name,source);
   mapGameMode=value;mapGameModes.add(value);
   try{saveToDisk();source.sendFeedback(Component.literal("§aCreated "+mapName+" for "+displayGameMode(value)+". Only that mode's setup guide will be shown."));guideStep=0;showGuide(source);return 1;}
