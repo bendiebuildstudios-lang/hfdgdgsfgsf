@@ -281,8 +281,10 @@ public final class PartyMinigameState {
         log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear(); mapArea.clear(); mapLightsSwitch=null; lootedHungerChests.clear();
         activeMapName=PartyMapEditor.activeMapName();mapMeetingButton=PartyMapEditor.activeMeetingButton();
         if ((PartyGamesRelayClient.isHost()||soloTest) && (selected == Game.AMONG_US || selected == Game.HIDE_AND_SEEK)) {
-            mapTasks.addAll(PartyMapEditor.activeTasks());
-            mapTaskRooms.clear();for(int i=0;i<mapTasks.size();i++)mapTaskRooms.add(PartyMapEditor.taskRoom(i));
+            if (selected == Game.AMONG_US) {
+                mapTasks.addAll(PartyMapEditor.activeTasks());
+                mapTaskRooms.clear();for(int i=0;i<mapTasks.size();i++)mapTaskRooms.add(PartyMapEditor.taskRoom(i));
+            }
             // Give each round a fresh random subset rather than assigning every task.
             if (selected == Game.AMONG_US && mapTasks.size() > 1) {
                 List<Integer> order = new ArrayList<>();
@@ -339,9 +341,32 @@ public final class PartyMinigameState {
                 if(spawn!=null){bot.botX=spawn.x()+0.5;bot.botY=spawn.y();bot.botZ=spawn.z()+0.5;bot.botPositionSet=true;}
             }
         }
+        if (selected == Game.AMONG_US) {
+            List<String> missing = new ArrayList<>();
+            if (mapTasks.isEmpty()) missing.add("at least one task");
+            if (mapMeetingButton == null) missing.add("a meeting button");
+            if (mapLightsSwitch == null) missing.add("a lights repair panel");
+            if (!missing.isEmpty()) {
+                active = false;
+                status = "Among Us map setup incomplete: " + String.join(", ", missing) + " required.";
+                if (Minecraft.getInstance().player != null)
+                    Minecraft.getInstance().player.displayClientMessage(Component.literal("§cAmong Us cannot start. Add " + String.join(", ", missing) + " with /amap settask, /amap button and /amap setlights, then save the map."), false);
+                return;
+            }
+            long bots = PLAYERS.keySet().stream().filter(id -> id.startsWith("practice-bot")).count();
+            if (soloTest && bots == 0) {
+                active = false;
+                status = "Solo Among Us needs at least one placed practice bot.";
+                if (Minecraft.getInstance().player != null)
+                    Minecraft.getInstance().player.displayClientMessage(Component.literal("§cYou are the only player. Place at least one practice bot with /amap setbot 1, 2 or 3 before starting Among Us."), false);
+                return;
+            }
+        }
         if (PLAYERS.size() < 2) {
             active = false;
-            status = "At least two online server players are required.";
+            status = "At least two players are required.";
+            if (Minecraft.getInstance().player != null)
+                Minecraft.getInstance().player.displayClientMessage(Component.literal("§cThis game needs at least two players. Add another player or configure practice bots if the mode supports solo testing."), false);
             return;
         }
         switch (selected) {
