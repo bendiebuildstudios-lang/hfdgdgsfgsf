@@ -1,0 +1,14 @@
+# Local build output
+.gradle/
+build/
+
+# Local crash reports and logs
+crash*.txt
+*.log
+
+# Local environment files and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
