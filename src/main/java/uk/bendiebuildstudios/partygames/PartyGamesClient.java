@@ -365,8 +365,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 java.util.Map<String,HungerArsenal.Type> types=java.util.Map.of(
                     "createmodel",HungerArsenal.Type.SWING,"createweapon",HungerArsenal.Type.SWING,
                     "creategrenade",HungerArsenal.Type.GRENADE,"createfood",HungerArsenal.Type.FOOD,
-                    "createdrink",HungerArsenal.Type.FOOD,"createshield",HungerArsenal.Type.SHIELD,
-                    "creategun",HungerArsenal.Type.GUN,"createfrisbee",HungerArsenal.Type.THROW);
+                    "createdrink",HungerArsenal.Type.SHIELD,"createshield",HungerArsenal.Type.SHIELD,
+                    "creategun",HungerArsenal.Type.GUN,"createfrisbee",HungerArsenal.Type.THROW,"createthrowableshield",HungerArsenal.Type.THROWABLE_SHIELD);
                 for(var entry:types.entrySet())branch.then(ClientCommands.literal(entry.getKey()).requires(src->authorizedDeveloper())
                     .executes(c->HungerArsenal.capture(Minecraft.getInstance().player==null?"Model":Minecraft.getInstance().player.getMainHandItem().getHoverName().getString(),entry.getValue(),c.getSource()))
                     .then(ClientCommands.argument("name",StringArgumentType.greedyString()).executes(c->HungerArsenal.capture(StringArgumentType.getString(c,"name"),entry.getValue(),c.getSource()))));
