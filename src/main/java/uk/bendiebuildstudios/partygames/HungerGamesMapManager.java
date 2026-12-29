@@ -73,6 +73,16 @@ public final class HungerGamesMapManager {
         if(PartyMapNameRegistry.takenAnywhere(n))return fail(s,PartyMapNameRegistry.conflictMessage(n));
         DATA.put(n,new MutableArena(n));active=n;save();int r=ok(s,"Created and selected HG arena '"+n+"'.");advanceGuide(0,s);return r;
     }
+    /** Creates the HG/BR backing data for an existing shared PartyMapEditor map conversion. */
+    public static int createForConversion(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s) {
+        load();
+        String n=name.toLowerCase(Locale.ROOT);
+        if(!n.matches("[a-z0-9_-]{1,32}"))return fail(s,"Use a map name with letters, numbers, _ or -.");
+        if(DATA.containsKey(n)){active=n;save();return ok(s,"Selected existing HG/BR arena '"+n+"'.");}
+        boolean sameSharedMap=PartyMapEditor.savedMapNames().stream().anyMatch(saved->saved.equalsIgnoreCase(n));
+        if(!sameSharedMap&&PartyMapNameRegistry.takenAnywhere(n))return fail(s,PartyMapNameRegistry.conflictMessage(n));
+        DATA.put(n,new MutableArena(n));active=n;save();int r=ok(s,"Created HG/BR setup data for converted shared map '"+n+"'.");advanceGuide(0,s);return r;
+    }
     public static int use(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         load();String n=name.toLowerCase(Locale.ROOT);if(!DATA.containsKey(n))return fail(s,"Unknown arena. Use /hgmap list.");active=n;save();int r=ok(s,"Selected shared HG/BR arena '"+n+"'.");advanceGuide(0,s);return r;
     }

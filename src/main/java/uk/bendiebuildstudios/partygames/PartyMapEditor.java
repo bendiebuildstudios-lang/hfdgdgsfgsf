@@ -341,7 +341,7 @@ public final class PartyMapEditor {
   mapName=name;activeMap=name;mapGameModes.add(value);mapGameMode=value;
   if(value.equals("hungergames")) {
    if(HungerGamesMapManager.contains(name)) HungerGamesMapManager.use(name,source);
-   else HungerGamesMapManager.create(name,source);
+   else HungerGamesMapManager.createForConversion(name,source);
   }
   try{saveToDisk();source.sendFeedback(Component.literal("§aAdded "+displayGameMode(value)+" to "+name+". Existing game modes are kept: "+String.join(", ",mapGameModes)+"."));guideStep=1;showGuide(source);return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save game mode: "+ex.getMessage()));return 0;}
  }

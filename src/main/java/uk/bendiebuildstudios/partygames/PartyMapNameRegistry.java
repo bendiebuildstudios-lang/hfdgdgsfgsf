@@ -24,6 +24,7 @@ public final class PartyMapNameRegistry {
         } catch (Exception ignored) { return false; }
     }
     private static boolean hgContains(String name) {
+        if ("default".equals(name)) return true;
         try {
             if (!Files.isRegularFile(hgFile())) return false;
             JsonObject root = JsonParser.parseString(Files.readString(hgFile())).getAsJsonObject();
