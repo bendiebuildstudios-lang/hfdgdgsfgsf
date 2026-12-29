@@ -76,18 +76,8 @@ public final class PartyGamesWorldRenderer {
         if (bingoCaller) drawBingoCaller(context, poseStack);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
         if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
-        if (hasFindPlayerTarget()) drawFindPlayerGlow(context, poseStack, client);
-        // /characters highlights use a white outline independent of scoreboard/team colour.
-        for (var player : client.level.players()) {
-            if (PartyCharactersTracker.isCharacterGlowTarget(player)) {
-                AABB box = player.getBoundingBox().inflate(0.10);
-                context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
-                    drawBoxEdges(out, pose, box, 255, 255, 255, 34, 9.0f);
-                    drawBoxEdges(out, pose, box, 255, 255, 255, 105, 5.5f);
-                    drawBoxEdges(out, pose, box, 255, 255, 255, 255, 2.5f);
-                });
-            }
-        }
+        // Player finding is rendered by Minecraft's native entity glow on the
+        // actual player model; do not draw a separate wireframe ESP box.
         if (hasFindPlayerLine()) drawFindPlayerLine(context, poseStack, client);
         poseStack.popPose();
     }

@@ -62,7 +62,7 @@ public final class PartyCharactersTracker {
         }
         manualTargetName = normalized;
         PartyGamesWorldRenderer.setFindPlayerTarget(normalized);
-        PartyGamesWorldRenderer.setFindPlayerLineEnabled(true);
+        PartyGamesWorldRenderer.setFindPlayerLineEnabled(false);
         return true;
     }
 
@@ -168,18 +168,11 @@ public final class PartyCharactersTracker {
     private static void apply(Player player) {
         originals.computeIfAbsent(player.getUUID(), ignored ->
             new OriginalDisplay(player.getCustomName(), player.isCustomNameVisible(), player.hasGlowingTag()));
-        if (player.getName().getString().equalsIgnoreCase(manualTargetName) || player.getGameProfile().name().equalsIgnoreCase(manualTargetName)) {
-            // Reassert the client-side glow and team every tick so server scoreboard
-            // refreshes cannot intermittently remove the lime outline.
-            applyClientGlowingEffect(player);
-            player.setGlowingTag(true);
-            // Give the vanilla entity glow its own client-local lime team colour.
-            // The original scoreboard team is saved and restored when tracking ends.
-            applyLimeTeam(player);
-        } else if (containsName(player.getName().getString()) || containsName(player.getGameProfile().name())) {
-            applyClientGlowingEffect(player);
-            player.setGlowingTag(true);
-        }
+        // Use Minecraft's native glowing render on the player model. Keep the
+        // client-only lime team for both /findplayer and /characters targets.
+        applyClientGlowingEffect(player);
+        player.setGlowingTag(true);
+        applyLimeTeam(player);
         player.setCustomName(Component.literal(player.getName().getString()).withStyle(ChatFormatting.GREEN));
         player.setCustomNameVisible(true);
     }

@@ -96,21 +96,20 @@ public final class PartyCheckersScreen extends Screen {
             int size=Math.min(440,Math.min(width-32,height-112));int left=(width-size)/2,top=(height-size)/2-8,cell=size/8;
             for(int row=0;row<8;row++)for(int col=0;col<8;col++){
                 int sq=row*8+col,x=left+col*cell,y=top+row*cell;
-                boolean localHalf=PartyCheckersState.localRed()?row>=4:row<4;
-                String boardStyle=localHalf?CosmeticProfile.equippedCheckerBoard():"checker_board_classic";
+                String boardStyle=CosmeticProfile.equippedCheckerBoard();
                 int light=boardStyle.equals("checker_board_candy")?0xFFFFC6E6:boardStyle.equals("checker_board_royal")?0xFFE8D18C:0xFFE9D2AE;
                 int dark=boardStyle.equals("checker_board_candy")?0xFF4A6BD9:boardStyle.equals("checker_board_royal")?0xFF263C72:0xFF79543D;
-                int color=((row+col)&1)==0?light:dark;
+                // Standard checkers starts with pieces on the dark squares.
+                int color=((row+col)&1)==0?dark:light;
                 if(selected==sq)color=0xFFE6C84F;
                 
                 g.fill(x,y,x+cell,y+cell,color);
                 String piece=PartyCheckersState.pieceAt(sq);
                 if(!piece.equals(".")){
                     boolean red=piece.equals("r")||piece.equals("R");
-                    boolean localPiece=red==PartyCheckersState.localRed();
-                    String style=localPiece?CosmeticProfile.equippedCheckerPiece():switch(Math.floorMod(sq,5)){
-                        case 0->"checker_piece_gummy";case 1->"checker_piece_lollipop";case 2->"checker_piece_jellybean";
-                        case 3->"checker_piece_star";default->"checker_piece_heart";};
+                    // One equipped piece design is used by both colours. Only the
+                    // red/black palette changes, never the design from square to square.
+                    String style=CosmeticProfile.equippedCheckerPiece();
                     drawCheckerPiece(g,x,y,cell,red,Character.isUpperCase(piece.charAt(0)),style);
                 }
             }
