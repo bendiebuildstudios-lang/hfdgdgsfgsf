@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+import java.util.HashSet;
+import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
 
 /** Local saved wallet and cosmetic ownership. Currency is called Bingold. */
@@ -12,7 +14,56 @@ public final class CosmeticProfile {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("party-games-cosmetics.properties");
     private static boolean loaded;
     private static boolean developerUnlocks;
+    private static long plunderExpiresAt;
+    private static final Set<String> PLUNDER_OWNED = new HashSet<>();
     private CosmeticProfile() {}
+
+    /** Starts a two-minute shop token. Purchases made during it are temporary; crate rewards are not. */
+    public static synchronized void activatePlunderToken() {
+        load();
+        plunderExpiresAt = System.currentTimeMillis() + 120_000L;
+        PLUNDER_OWNED.clear();
+    }
+
+    public static synchronized int plunderSecondsRemaining() {
+        load();
+        expirePlunderTokenIfNeeded();
+        return (int)Math.max(0L, (plunderExpiresAt - System.currentTimeMillis() + 999L) / 1000L);
+    }
+
+    public static synchronized void tick() {
+        load();
+        expirePlunderTokenIfNeeded();
+    }
+
+    private static boolean plunderActive() {
+        expirePlunderTokenIfNeeded();
+        return plunderExpiresAt > System.currentTimeMillis();
+    }
+
+    private static void grantOwnership(String id) {
+        if (plunderActive()) PLUNDER_OWNED.add(id);
+        else DATA.setProperty("owned." + id, "true");
+    }
+
+    private static void expirePlunderTokenIfNeeded() {
+        if (plunderExpiresAt <= 0L || System.currentTimeMillis() < plunderExpiresAt) return;
+        String pet = DATA.getProperty("equipped", "");
+        String accessory = DATA.getProperty("equippedAccessory", "");
+        String sound = DATA.getProperty("equippedSoundPack", "");
+        String piece = DATA.getProperty("checkerPiece", "");
+        String board = DATA.getProperty("checkerBoard", "");
+        String particles = DATA.getProperty("particleEffect", "");
+        if (PLUNDER_OWNED.contains(pet)) DATA.setProperty("equipped", "wolf");
+        if (PLUNDER_OWNED.contains(accessory)) DATA.setProperty("equippedAccessory", "");
+        if (PLUNDER_OWNED.contains(sound)) DATA.setProperty("equippedSoundPack", "sound_default");
+        if (PLUNDER_OWNED.contains(piece)) DATA.setProperty("checkerPiece", "checker_piece_classic");
+        if (PLUNDER_OWNED.contains(board)) DATA.setProperty("checkerBoard", "checker_board_classic");
+        if (PLUNDER_OWNED.contains(particles)) DATA.setProperty("particleEffect", "particle_hearts");
+        PLUNDER_OWNED.clear();
+        plunderExpiresAt = 0L;
+        save();
+    }
 
     private static synchronized void load() {
         if (loaded) return;
@@ -85,7 +136,7 @@ public final class CosmeticProfile {
 
     public static synchronized boolean isOwned(String id) {
         load();
-        if (developerUnlocks) return true;
+        if (developerUnlocks || PLUNDER_OWNED.contains(id)) return true;
         if (id.equals("deadpool_pet")) return wins() >= 60 || Boolean.parseBoolean(DATA.getProperty("owned." + id, "false"));
         if (id.equals("sound_default") || id.equals("checker_piece_classic") || id.equals("checker_board_classic") || id.equals("particle_hearts")) return true;
         if (id.startsWith("sound_"))
@@ -218,7 +269,7 @@ public final class CosmeticProfile {
             if (!isOwned(id)) {
                 if (bingold() < price) return false;
                 DATA.setProperty("bingold", Integer.toString(bingold() - price));
-                DATA.setProperty("owned." + id, "true");
+                grantOwnership(id);
             }
             DATA.setProperty("particleEffect", id);
             save();
@@ -227,29 +278,29 @@ public final class CosmeticProfile {
         if (!isOwned(id)) {
             if (bingold() < price) return false;
             DATA.setProperty("bingold", Integer.toString(bingold() - price));
-            DATA.setProperty("owned." + id, "true");
+            grantOwnership(id);
         }
         if (id.startsWith("stamp_")) DATA.setProperty("stampColour", id);
         else if (id.startsWith("card_")) DATA.setProperty("cardColour", id);
         else if (id.startsWith("accessory_")) DATA.setProperty("equippedAccessory", id);
         else if (id.startsWith("sound_")) DATA.setProperty("equippedSoundPack", id);
         else if (id.equals("checker_pack_candy")) {
-            DATA.setProperty("owned.checker_piece_gummy", "true");
-            DATA.setProperty("owned.checker_piece_lollipop", "true");
-            DATA.setProperty("owned.checker_piece_jellybean", "true");
-            DATA.setProperty("owned.checker_board_candy", "true");
+            grantOwnership("checker_piece_gummy");
+            grantOwnership("checker_piece_lollipop");
+            grantOwnership("checker_piece_jellybean");
+            grantOwnership("checker_board_candy");
             DATA.setProperty("checkerPiece", "checker_piece_gummy");
             DATA.setProperty("checkerBoard", "checker_board_candy");
         } else if (id.startsWith("checker_piece_")) DATA.setProperty("checkerPiece", id);
         else if (id.startsWith("checker_board_")) DATA.setProperty("checkerBoard", id);
         else if (id.equals("pet_pack_starter")) {
-            DATA.setProperty("owned.toy_duck", "true");
-            DATA.setProperty("owned.mini_bee", "true");
+            grantOwnership("toy_duck");
+            grantOwnership("mini_bee");
             DATA.setProperty("equipped", "toy_duck");
         } else if (id.equals("pet_pack_mythic")) {
-            DATA.setProperty("owned.villager", "true");
-            DATA.setProperty("owned.enderman", "true");
-            DATA.setProperty("owned.ender_dragon", "true");
+            grantOwnership("villager");
+            grantOwnership("enderman");
+            grantOwnership("ender_dragon");
             DATA.setProperty("equipped", "ender_dragon");
         } else DATA.setProperty("equipped", id);
         save();
