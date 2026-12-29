@@ -75,9 +75,17 @@ public final class PartyBingoNpc {
         Files.writeString(path, data.toString(), StandardCharsets.UTF_8);
     }
 
+    static boolean hasPokemonSkin(){
+        try{return !JsonParser.parseString(Files.readString(file().resolveSibling("bingo-npc-pokemon.json"))).getAsJsonObject().get("skinUrl").getAsString().isBlank();}catch(Exception ignored){return false;}
+    }
     public static synchronized int setup(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         Minecraft c = Minecraft.getInstance(); if (c.player == null) return 0; load();
-        x=c.player.getX(); y=c.player.getY(); z=c.player.getZ(); yaw=c.player.getYRot(); configured=true; previewTicks=0;
+        String preset=hallKey();
+        if(BingoHallManager.PRESETS.contains(preset)){
+            gameMode=java.util.List.of("british","american","arcade").contains(preset)?preset:"image";
+            if(gameMode.equals("image"))imageTheme=preset;
+        }
+        x=c.player.getX(); y=c.player.getY(); z=c.player.getZ(); yaw=c.player.getYRot(); configured=true; previewTicks=120;
         return saveFeedback(source, "Bingo caller position saved. Record a walk with /bmap recordwalk.");
     }
     public static synchronized int setName(String value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {

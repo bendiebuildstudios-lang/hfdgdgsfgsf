@@ -35,6 +35,15 @@ public final class BingoHallManager {
     public static Point activeWarpPoint() { return warpPoint; }
     public static boolean waypointTracking() { return waypointTracking && waypoint != null && warpPoint != null; }
 
+    static final java.util.List<String> PRESETS=java.util.List.of("british","american","arcade","food","disney","marvel","fortnite","pokemon","imaginefun");
+    static void selectPreset(PartyGamesGameState.Mode mode,PartyGamesImageTheme.Theme theme){
+        String id=switch(mode){case BRITISH_90->"british";case AMERICAN_75->"american";case ARCADE_4X4->"arcade";case IMAGE_5X5->theme.id();};
+        if(!Files.isRegularFile(file(id)))return;
+        try{var data=JsonParser.parseString(Files.readString(file(id))).getAsJsonObject();
+            var wp=readPoint(data.get("waypoint"));var warp=readPoint(data.get("warpPoint"));
+            activeHall=id;waypoint=wp;warpPoint=warp;waypointTracking=false;
+        }catch(Exception ignored){}
+    }
     public static void announceBingoStart() {
         Minecraft client=Minecraft.getInstance();
         if(client.player==null)return;
@@ -71,6 +80,7 @@ public final class BingoHallManager {
     }
     private static int activate(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, boolean editing) {
         String name = safeName(requested);
+        if(PRESETS.contains(name)&&!Files.exists(file(name)))return create(name,source);
         if (name.isBlank() || !Files.isRegularFile(file(name))) {
             source.sendFeedback(Component.literal("§cBingo hall not found. Create it with /bmap hall create " + name + ".")); return 0;
         }
@@ -142,6 +152,8 @@ public final class BingoHallManager {
     }
     /** Prints the complete Bingo-hall setup walkthrough, including the optional Disney-only snow-woman. */
     public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        source.sendFeedback(Component.literal("§b/bmap hall use <preset> then /bmap setupnpc • "+String.join(", ",PRESETS)));
+        if(!PartyBingoNpc.hasPokemonSkin())source.sendFeedback(Component.literal("§ePokémon still needs a caller skin."));
         String[] steps = {
             "§6BINGO HALL SETUP — STEP BY STEP",
             "§e1. Create a hall: §f/bmap hall create <name>",

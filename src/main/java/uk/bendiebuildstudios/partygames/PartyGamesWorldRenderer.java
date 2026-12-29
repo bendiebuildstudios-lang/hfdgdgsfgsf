@@ -45,7 +45,7 @@ public final class PartyGamesWorldRenderer {
     public static void register() {
         LevelRenderEvents.AFTER_SOLID_FEATURES.register(PartyGamesWorldRenderer::render);
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
-            extractWinner(context.levelState());
+            extractWinner(context.levelState());extractCaller(context.levelState());
             extractHungerBots(context.levelState());
         });
     }
@@ -442,10 +442,29 @@ public final class PartyGamesWorldRenderer {
     }
 
     /** Client-only stage caller preview: blocky animated host and a bright seven-segment number hologram. */
+    private static net.minecraft.world.entity.LivingEntity presenter;
+    private static String presenterHall="";
+    private static boolean puppet(){return PartyBingoNpc.gameMode().equals("arcade");}
+    private static void extractCaller(net.minecraft.client.renderer.state.level.LevelRenderState state){
+        var c=Minecraft.getInstance();
+        if(c.level==null||!PartyBingoNpc.visible()||puppet()){presenter=null;return;}
+        String hall=BingoHallManager.activeHallName()+"_"+PartyBingoNpc.gameMode()+"_"+PartyBingoNpc.imageTheme();
+        if(presenter==null||presenter.level()!=c.level||!presenterHall.equals(hall)){
+            presenterHall=hall;
+            presenter=PartyBingoNpc.gameMode().equals("image")&&PartyBingoNpc.imageTheme().equals("food")?
+                PartyGamesGameScreen.previewMob("villager","caller"):new PartyNpcPet(c.level,"caller_"+hall);
+        }
+        if(presenter==null)return;
+        double x=PartyBingoNpc.x(),y=PartyBingoNpc.y(),z=PartyBingoNpc.z();float yaw=PartyBingoNpc.yaw();
+        presenter.setPos(x,y,z);presenter.setYRot(yaw);presenter.setYHeadRot(yaw);presenter.yBodyRot=yaw;presenter.setXRot(PartyBingoNpc.headPitch());
+        var render=c.getEntityRenderDispatcher().extractEntity(presenter,1f);
+        render.x=x;render.y=y;render.z=z;render.lightCoords=FULL_BRIGHT;render.nameTag=null;state.entityRenderStates.add(render);
+    }
     private static void drawBingoCaller(LevelRenderContext context, PoseStack poseStack) {
         double x = PartyBingoNpc.x(), y = PartyBingoNpc.y(), z = PartyBingoNpc.z();
         float swing = PartyBingoNpc.armSwing();
-        Identifier cloth = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
+        if(puppet()){
+        Identifier cloth = Identifier.fromNamespaceAndPath("minecraft", "textures/block/cyan_wool.png");
         poseStack.pushPose();
         poseStack.translate(x, y, z);
         poseStack.mulPose(Axis.YP.rotationDegrees(-PartyBingoNpc.yaw()));
@@ -484,6 +503,14 @@ public final class PartyGamesWorldRenderer {
         poseStack.popPose();
         poseStack.popPose();
 
+        }else if(PartyBingoNpc.isSpeaking()&&!PartyBingoNpc.imageTheme().equals("marvel")){
+            poseStack.pushPose();poseStack.translate(x,y,z);poseStack.mulPose(Axis.YP.rotationDegrees(-PartyBingoNpc.yaw()));
+            float base=PartyBingoNpc.gameMode().equals("image")&&PartyBingoNpc.imageTheme().equals("food")?1.55f:1.56f;
+            float opening=(float)(.026+.035*Math.abs(Math.sin(System.currentTimeMillis()/83.0)));
+            context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.entitySolid(Identifier.fromNamespaceAndPath("minecraft","textures/block/black_wool.png")),
+                (pose,out)->box(out,pose,-.085f,base,.253f,.085f,base+opening,.263f));
+            poseStack.popPose();
+        }
         // Both holograms billboard horizontally toward the active camera, readable from every side.
         Minecraft client = Minecraft.getInstance();
         float facingYaw = client.player == null ? PartyBingoNpc.yaw() : client.player.getYRot();

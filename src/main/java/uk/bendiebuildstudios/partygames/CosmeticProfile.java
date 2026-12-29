@@ -125,7 +125,7 @@ public final class CosmeticProfile {
         DATA.remove("plunderExpiresAt");
         DATA.remove("plunderKeys");
         for (String key : new java.util.ArrayList<>(DATA.stringPropertyNames()))
-            if (key.startsWith("plunderCrateCount.")) DATA.remove(key);
+            if (key.startsWith("plunderCrateCount.")||key.startsWith("borrowed.")) DATA.remove(key);
         save();
     }
 
@@ -523,6 +523,7 @@ public final class CosmeticProfile {
     public static synchronized int markColour() {
         load();
         return switch (DATA.getProperty("stampColour", "stamp_green")) {
+            case "stamp_purple" -> 0xFF984ED9;case "stamp_cyan" -> 0xFF16CFE3;case "stamp_rainbow" -> java.awt.Color.HSBtoRGB((System.currentTimeMillis()%4000)/4000f,.8f,.9f);
             case "stamp_red" -> 0xFFE34B59;
             case "stamp_blue" -> 0xFF398BE8;
             case "stamp_pink" -> 0xFFE879B8;
@@ -534,7 +535,7 @@ public final class CosmeticProfile {
     public static synchronized int cardColour() {
         load();
         return switch (DATA.getProperty("cardColour", "card_midnight")) {
-            case "card_ocean" -> 0xFF163D5A;
+            case "card_forest" -> 0xFF215840;case "card_lavender" -> 0xFF705496;case "card_ocean" -> 0xFF163D5A;
             case "card_rose" -> 0xFF63344F;
             case "card_gold" -> 0xFF66501E;
             default -> 0xFF285C9B;
@@ -625,12 +626,24 @@ public final class CosmeticProfile {
         return true;
     }
 
+    private static int spent(String id){try{return Math.max(0,Integer.parseInt(DATA.getProperty("borrowed."+id,"0")));}catch(Exception e){return 0;}}
+    public static synchronized String petName(String pet){load();return DATA.getProperty("petName."+pet,pet.replace('_',' '));}
+    public static synchronized int tags(){load();try{return Integer.parseInt(DATA.getProperty("nameTags","0"));}catch(Exception e){return 0;}}
+    public static synchronized boolean rename(String name){
+        load();if(tags()<1||name.isBlank()||name.length()>24||equipped().isBlank())return false;
+        int old=tags();String key="petName."+equipped(),before=DATA.getProperty(key);
+        DATA.setProperty(key,name);DATA.setProperty("nameTags",""+(old-1));
+        if(save())return true;
+        DATA.setProperty("nameTags",""+old);if(before==null)DATA.remove(key);else DATA.setProperty(key,before);return false;
+    }
+    public static synchronized boolean dye(int n){if(!isOwned("wolf_dye_"+n)||PLUNDER_OWNED.contains("wolf_dye_"+n))return false;DATA.setProperty("wolfColour",""+n);return save();}
+    public static synchronized int dye(){load();try{return Math.floorMod(Integer.parseInt(DATA.getProperty("wolfColour","0")),10);}catch(Exception e){return 0;}}
     public static synchronized int crateCount(String crateId) {
         load();expirePlunderTokenIfNeeded();
         int permanent;
         try { permanent = Math.max(0, Integer.parseInt(DATA.getProperty("crateCount." + crateId, "0"))); }
         catch (NumberFormatException ignored) { permanent = 0; }
-        return (int)Math.min(Integer.MAX_VALUE,(long)permanent + Math.max(0, PLUNDER_CRATES.getOrDefault(crateId, 0)));
+        return (int)Math.min(Integer.MAX_VALUE,(long)Math.max(0,permanent-spent(crateId)) + Math.max(0, PLUNDER_CRATES.getOrDefault(crateId, 0)));
     }
 
     public static synchronized int crateKeyCount() {
@@ -669,13 +682,14 @@ public final class CosmeticProfile {
     public static synchronized String lastCrateReward() { return lastCrateReward; }
 
     private static boolean validCrate(String id){return "crate_companion".equals(id)||"crate_rare".equals(id)||"crate_mythic".equals(id);}
-    public static synchronized java.util.List<String[]> cratePool(String crateId){
+    public static synchronized List<String[]> cratePool(String crateId){return pool(crateId,false);}
+    public static synchronized List<String[]> pool(String crateId,boolean all){
         load();expirePlunderTokenIfNeeded();
         if(!validCrate(crateId))return List.of();
         String[][] pool = switch (crateId) {
             case "crate_companion" -> new String[][] {{"toy_duck","45"},{"mini_bee","35"},{"fox","15"},{"panda","5"}};
             case "crate_rare" -> new String[][] {{"fox","40"},{"panda","30"},{"axolotl","20"},{"turtle","9"},{"ender_dragon","1"}};
-            default -> new String[][] {{"axolotl","45"},{"turtle","30"},{"ender_dragon","20"},{"deadpool_pet","5"}};
+            default -> new String[][] {{"axolotl","45"},{"turtle","30"},{"ender_dragon","20"}};
         };
         java.util.List<String[]> expandedPool = new java.util.ArrayList<>(java.util.Arrays.asList(pool));
         for (String key : DATA.stringPropertyNames()) {
@@ -691,7 +705,7 @@ public final class CosmeticProfile {
             expandedPool.add(new String[]{hat.id(),Integer.toString(Math.max(1,Math.min(100_000,catalogInt("cosmeticCrateWeight."+hat.id(),1))))});
         pool = expandedPool.toArray(new String[0][]);
         java.util.List<String[]> eligible = new java.util.ArrayList<>();
-        for (String[] reward : pool) if (developerUnlocks||!permanentOwned(reward[0])) {
+        for (String[] reward : pool) if (!reward[0].equals("deadpool_pet")&&(all||developerUnlocks||!permanentOwned(reward[0]))) {
             eligible.add(reward);
         }
         return java.util.List.copyOf(eligible);
@@ -717,7 +731,8 @@ public final class CosmeticProfile {
             else PLUNDER_CRATES.put(crateId, temporaryCrates);
             DATA.setProperty("plunderCrateCount." + crateId, Integer.toString(temporaryCrates));
             if (temporaryCrates == 0) DATA.remove("plunderCrateCount." + crateId);
-        } else DATA.setProperty("crateCount." + crateId, Integer.toString(crateCount(crateId) - 1));
+        } else if(plunderActive())DATA.setProperty("borrowed."+crateId,Integer.toString(spent(crateId)+1));
+        else DATA.setProperty("crateCount." + crateId, Integer.toString(crateCount(crateId) - 1));
         DATA.setProperty("owned." + rewardId, "true");
         PLUNDER_OWNED.remove(rewardId);
         DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));
@@ -775,6 +790,8 @@ public final class CosmeticProfile {
     private static List<String> battlePassBonusRewards(int tier){
         var rewards=new java.util.ArrayList<String>();
         for(CustomHat hat:customHats())if("battlepass".equals(hat.availability())&&hat.tier()==tier)rewards.add(hat.id());
+        if(tier%6==2)rewards.add("name_tag");
+        if(tier%6==4)rewards.add("wolf_dye_"+(tier/6));
         String base=switch(tier){
             case 3, 13, 23, 33, 43, 53 -> "crate:crate_companion";
             case 5, 20, 35, 50 -> "crate_key";
@@ -832,6 +849,7 @@ public final class CosmeticProfile {
     }
     private static boolean grantReward(String id){
         if(id==null||id.isBlank()||id.length()>90)return false;
+        if(id.equals("name_tag"))return incrementRewardCount("nameTags");
         if(id.startsWith("bingold:")){
             try{int amount=Integer.parseInt(id.substring(8));if(amount<1||amount>1_000_000)return false;
                 DATA.setProperty("bingold",Integer.toString((int)Math.min(Integer.MAX_VALUE,(long)Integer.parseInt(DATA.getProperty("bingold","300"))+amount)));}
@@ -898,4 +916,10 @@ public final class CosmeticProfile {
     public static synchronized void setBattlePassColour(String value){load();if(PASS_COLOURS.contains(value)){DATA.setProperty("battlePassColour",value);save();}}
     public static final List<String> CRATE_ANIMATIONS=List.of("animation_chest","animation_roll","animation_comet","animation_portal","animation_rain","animation_vault");
     public static synchronized String crateAnimation(){load();String id=DATA.getProperty("crateAnimation","animation_chest");return CRATE_ANIMATIONS.contains(id)?id:"animation_chest";}
+
+    static boolean passPet(String id){return List.of("deadpool_pet","mini_bee","toy_duck","axolotl","fox","panda","turtle","parrot","ender_dragon").contains(id);}
+    static synchronized int tint(boolean hud){load();try{return Math.floorMod(Integer.parseInt(DATA.getProperty(hud?"hudTint":"guiTint","0")),8);}catch(Exception e){return 0;}}
+    static synchronized void changeTint(boolean hud){DATA.setProperty(hud?"hudTint":"guiTint",""+((tint(hud)+1)%8));save();}
+    static int hud(){return new int[]{0xff342753,0xff632435,0xff1a3863,0xff225976,0xff195440,0xff14565a,0xff672753,0xff75391b}[tint(true)];}
+    static int swatch(String id){return switch(id){case "card_ocean"->0xff163d5a;case "card_midnight"->0xff285c9b;case "card_rose"->0xff63344f;case "card_gold"->0xff66501e;case "card_forest"->0xff215840;case "card_lavender"->0xff705496;case "stamp_red"->0xffe34b59;case "stamp_pink"->0xffe879b8;case "stamp_blue"->0xff398be8;case "stamp_gold"->0xffffc94a;case "stamp_cyan"->0xff16cfe3;case "stamp_purple"->0xff984ed9;case "stamp_rainbow"->java.awt.Color.HSBtoRGB((System.currentTimeMillis()%4000)/4000f,.8f,.9f);default->0xff247a45;};}
 }

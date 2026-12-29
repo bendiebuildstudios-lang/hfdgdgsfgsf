@@ -74,7 +74,7 @@ public final class PartyGamesHud implements HudElement {
             for (int i = 0; i < recent.size(); i++) {
                 int x = stripLeft + (firstSlot + i) * (boxW + gap);
                 int recentValue = recent.get(i);
-                int recentColour = 0xFF3A414B;
+                int recentColour = CosmeticProfile.hud();
                 int recentTextColour = 0xFFFFFFFF;
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
                     int colourIndex = Math.min(3, Math.max(0, (recentValue - 1) / 20));
@@ -84,7 +84,7 @@ public final class PartyGamesHud implements HudElement {
                 }
                 graphics.fill(x + 1, top + 30, x + boxW - 1, top + 49, recentColour);
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
-                    graphics.blit(PartyGamesGameState.imageTheme.textureFor(recentValue),
+                    ParkItems.draw(graphics,recentValue,
                         x + 2, top + 30, x + boxW - 2, top + 49, 0.0F, 1.0F, 0.0F, 1.0F);
                 } else {
                     graphics.centeredText(client.font, Component.literal(Integer.toString(recentValue)),

@@ -6,6 +6,7 @@ import net.minecraft.resources.Identifier;
 /** Image assets bundled with the client mod. Numbers are stable IDs within each theme. */
 public final class PartyGamesImageTheme {
     public enum Theme {
+        IMAGINEFUN("imaginefun","ImagineFun",java.util.stream.IntStream.rangeClosed(1,40).mapToObj(i->"item_"+i).toList()),
         FOOD("food", "Food", List.of(
             "apple",
             "avocado",
@@ -191,6 +192,7 @@ public final class PartyGamesImageTheme {
         }
         public String imageName(int number) {
             if(number<1||number>images.size())return "Unknown picture";
+            if(this==IMAGINEFUN)return ParkItems.name(number);
             String id=images.get(number-1);
             return switch (id) {
                 case "space" -> "Buzz Lightyear";

@@ -64,7 +64,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 27;
+    public static final int VARIANT = 31;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -298,6 +298,14 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§6Pirate Token activated for you for two minutes. Free purchases expire with the token."));return 1;
             }));
             dispatcher.register(ClientCommands.literal("bingo")
+                .then(ClientCommands.literal("inventory").then(ClientCommands.argument("layout",IntegerArgumentType.integer(1,3)).executes(c->{
+                    var screen=new PartyGamesMenuScreen();screen.inventory(IntegerArgumentType.getInteger(c,"layout"));Minecraft.getInstance().gui.setScreen(screen);return 1;})))
+                .then(ClientCommands.literal("rename").then(ClientCommands.argument("name",StringArgumentType.greedyString()).executes(c->{
+                    boolean ok=CosmeticProfile.rename(StringArgumentType.getString(c,"name"));c.getSource().sendFeedback(Component.literal(ok?"Pet renamed.":"Requires a Name Tag and a name of 1-24 characters."));return ok?1:0;})))
+                .then(ClientCommands.literal("dye").then(ClientCommands.argument("index",IntegerArgumentType.integer(0,9)).executes(c->{
+                    boolean ok=CosmeticProfile.dye(IntegerArgumentType.getInteger(c,"index"));c.getSource().sendFeedback(Component.literal(ok?"Wolf collar dyed.":"Unlock this dye in the Battle Pass."));return ok?1:0;})))
+                .then(ClientCommands.literal("imaginefun").requires(src->authorizedDeveloper()).then(ClientCommands.argument("slot",IntegerArgumentType.integer(1,40)).then(ClientCommands.argument("name",StringArgumentType.greedyString()).executes(c->{
+                    boolean ok=ParkItems.put(IntegerArgumentType.getInteger(c,"slot"),StringArgumentType.getString(c,"name"));c.getSource().sendFeedback(Component.literal(ok?"Model saved. "+ParkItems.count()+"/40":"Hold an item and supply a name."));return ok?1:0;}))))
                 .executes(context -> {
                     var client = net.minecraft.client.Minecraft.getInstance();
                     if (PartyGamesGameState.active && !PartyGamesGameState.won) {

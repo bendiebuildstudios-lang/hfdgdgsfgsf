@@ -104,7 +104,7 @@ public final class PartyGamesAudio {
             case FOOD -> "bbq";
             case FORTNITE -> "fortnite";
             case DISNEY -> "disney";
-            case MARVEL -> "marvel";
+            case IMAGINEFUN -> "imaginefun";case MARVEL -> "marvel";
         };
     }
 
@@ -291,6 +291,7 @@ public final class PartyGamesAudio {
                 };
                 yield track > 0 ? "bingo/image/disney/" + track : null;
             }
+            case IMAGINEFUN -> "bingo/image/imaginefun/"+number;
             case MARVEL -> {
                 int track = switch (theme.imageId(number)) {
                     case "sm" -> 4; case "am" -> 8; case "bp" -> 16; case "bw" -> 6; case "ca" -> 2;
@@ -360,7 +361,7 @@ public final class PartyGamesAudio {
             return;
         }
         currentCaption = mode == PartyGamesGameState.Mode.IMAGE_5X5
-            ? imageCaption(PartyGamesGameState.imageTheme, number, path)
+            ? (PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.IMAGINEFUN?ParkItems.caption(number):imageCaption(PartyGamesGameState.imageTheme, number, path))
             : "Number " + number;
         float numberPitch = mode == PartyGamesGameState.Mode.BRITISH_90 ? 1.08F : 1.0F;
         currentNumberCall = SimpleSoundInstance.forUI(sound, volume, numberPitch);

@@ -142,7 +142,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int x = stripX + slot * (smallW + gap);
                 int y = 57 - boxH / 2;
                 int recentValue = recent.get(i);
-                int recentBoxColour = 0xFF3A414B;
+                int recentBoxColour = CosmeticProfile.hud();
                 int recentTextColour = 0xFFFFFFFF;
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
                     int colourIndex = Math.min(3, Math.max(0, (recentValue - 1) / 20));
@@ -158,7 +158,7 @@ public final class PartyGamesGameScreen extends Screen {
                     recentNumber = letter + recentNumber;
                 }
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
-                    graphics.blit(PartyGamesGameState.imageTheme.textureFor(recentValue),
+                    ParkItems.draw(graphics,recentValue,
                         x + 2, y + 2, x + boxW - 2, y + boxH - 2, 0.0F, 1.0F, 0.0F, 1.0F);
                 } else if (isCurrent) {
                     graphics.pose().pushMatrix();
@@ -180,8 +180,8 @@ public final class PartyGamesGameScreen extends Screen {
         int callPanelX = 12;
         int callPanelY = Math.max(24, this.height / 2 - 132);
         int volumePanelY = Math.max(24, this.height / 2 - 122);
-        graphics.fill(callPanelX, callPanelY, callPanelX + 112, callPanelY + 84, 0xDD111820);
-        graphics.fill(callPanelX, callPanelY + 80, callPanelX + 112, callPanelY + 128, 0xDD111820);
+        graphics.fill(callPanelX, callPanelY, callPanelX + 112, callPanelY + 84, CosmeticProfile.hud());
+        graphics.fill(callPanelX, callPanelY + 80, callPanelX + 112, callPanelY + 128, CosmeticProfile.hud());
         graphics.centeredText(this.font, Component.literal("NOW CALLING"), callPanelX + 56, callPanelY + 10, 0xFFFFE45C);
         if (latest > 0) {
             if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
@@ -192,7 +192,7 @@ public final class PartyGamesGameScreen extends Screen {
                 graphics.centeredText(this.font, Component.literal(callColours[colourIndex] + " " + displayNumber),
                     callPanelX + 56, callPanelY + 35, callArgb[colourIndex]);
             } else if(PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5){
-                graphics.blit(PartyGamesGameState.imageTheme.textureFor(latest),callPanelX+28,callPanelY+22,callPanelX+84,callPanelY+80,0.0F,1.0F,0.0F,1.0F);
+                ParkItems.draw(graphics,latest,callPanelX+28,callPanelY+22,callPanelX+84,callPanelY+80,0.0F,1.0F,0.0F,1.0F);
                 if (PartyGamesGameState.imageTheme == PartyGamesImageTheme.Theme.MARVEL
                     && PartyGamesGameState.imageTheme.imageId(latest).equals("to")
                     && (PartyGamesAudio.currentCaption().startsWith("A pile of ash")
@@ -337,7 +337,7 @@ public final class PartyGamesGameScreen extends Screen {
                     // GuiGraphicsExtractor uses destination end coordinates and
                     // normalized UV bounds (0..1) for a full texture.
                     int imageInset = PartyGamesGameState.imageTheme == PartyGamesImageTheme.Theme.DISNEY ? 1 : 3;
-                    graphics.blit(PartyGamesGameState.imageTheme.textureFor(number),
+                    ParkItems.draw(graphics,number,
                         x + imageInset, y + imageInset, x + cellW - imageInset - 2, y + cellH - imageInset - 2,
                         0.0F, 1.0F, 0.0F, 1.0F);
                     if (!marked && called && (!PartyGamesGameState.recentCalls().contains(number) || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls())) {
@@ -542,7 +542,7 @@ public final class PartyGamesGameScreen extends Screen {
                 g.fill(x, y, x + cellW - 2, y + cellH - 2, marked ? CosmeticProfile.markColour() : CosmeticProfile.cardColour());
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 && value > 0) {
                     int imageInset = PartyGamesGameState.imageTheme == PartyGamesImageTheme.Theme.DISNEY ? 1 : 2;
-                    g.blit(PartyGamesGameState.imageTheme.textureFor(value), x + imageInset, y + imageInset,
+                    ParkItems.draw(g,value, x + imageInset, y + imageInset,
                         x + cellW - imageInset - 2, y + cellH - imageInset - 2, 0.0F, 1.0F, 0.0F, 1.0F);
                 } else {
                     String label = value == 0 ? "FREE" : Integer.toString(value);
@@ -719,7 +719,7 @@ public final class PartyGamesGameScreen extends Screen {
     public static void clearPreviewIfWorldChanged(net.minecraft.client.multiplayer.ClientLevel level){
         if(previewLevel!=level){PREVIEW_MOBS.clear();FAILED_PREVIEWS.clear();previewLevel=level;}
     }
-    private static LivingEntity previewMob(String pet,String accessory){
+    static LivingEntity previewMob(String pet,String accessory){
         var level=Minecraft.getInstance().level;if(level==null||pet==null||pet.isBlank())return null;
         clearPreviewIfWorldChanged(level);
         String key=pet+"|"+accessory;
@@ -776,7 +776,7 @@ public final class PartyGamesGameScreen extends Screen {
         if(pet==null||pet.isBlank()||!Float.isFinite(scale)||scale<=0)return;
         scale=Math.max(.10f,Math.min(3f,scale));
         if(card){
-            graphics.fill(left,top,left+Math.round(108*scale),top+Math.round(134*scale),0xDD111820);
+            graphics.fill(left,top,left+Math.round(108*scale),top+Math.round(134*scale),CosmeticProfile.hud());
             graphics.fill(left,top,left+Math.round(108*scale),top+Math.max(1,Math.round(3*scale)),0xFFFFD84D);
         }
         String key=pet+"|"+accessory;
@@ -787,6 +787,7 @@ public final class PartyGamesGameScreen extends Screen {
                 PartyPetHats.setHat(companion,accessory,pet);
                 if(companion instanceof Villager)companion.setItemSlot(EquipmentSlot.MAINHAND,
                     PartyGamesGameState.petEmeraldVisible()?new ItemStack(Items.EMERALD):ItemStack.EMPTY);
+                if(companion instanceof Wolf dog)dog.setCollarColor(net.minecraft.world.item.DyeColor.values()[new int[]{14,3,4,5,6,9,10,11,1,15}[CosmeticProfile.dye()]]);
                 if(companion instanceof Wolf wolf)wolf.setInSittingPose(PartyGamesGameState.petActionTicks>0&&PartyGamesGameState.petSittingReaction);
                 if(companion instanceof Slime slime)slime.setSize(PartyGamesGameState.petActionTicks>0?2:1,true);
                 animateCompanion(companion,1f,PartyGamesGameState.petActionTicks>0,pet);
@@ -823,7 +824,8 @@ public final class PartyGamesGameScreen extends Screen {
                     graphics.centeredText(font,Component.literal("GRR!"),54,31-rise,0xFFFF7777);
                 }
             }
-            if(card)graphics.centeredText(font,Component.literal(pet.replace('_',' ').toUpperCase(java.util.Locale.ROOT)),54,119,0xFFFFFFFF);
+            if(card&&PartyGamesGameState.petEmeraldVisible())graphics.item(PartyGamesGameState.gift(),83,12);
+            if(card)graphics.centeredText(font,Component.literal(CosmeticProfile.petName(pet)),54,119,0xFFFFFFFF);
         }finally{graphics.pose().popMatrix();}
     }
     private static LivingEntity createOtherCompanion(String id,net.minecraft.client.multiplayer.ClientLevel level){
@@ -934,7 +936,7 @@ public final class PartyGamesGameScreen extends Screen {
             case BRITISH_90 -> "BINGO CALLER"; case AMERICAN_75 -> "GAME HOST";
             case IMAGE_5X5 -> switch(PartyGamesGameState.imageTheme){
                 case FOOD -> "CHEF HOST"; case FORTNITE -> "JONESY HOST";
-                case MARVEL -> "ALIVEPOOL"; case DISNEY -> "MAGIC HOST";
+                case MARVEL -> "ALIVEPOOL"; case IMAGINEFUN -> "PARK HOST"; case DISNEY -> "MAGIC HOST";
             };
             case ARCADE_4X4 -> "PUPPET BINGO";
         };
@@ -942,18 +944,18 @@ public final class PartyGamesGameScreen extends Screen {
         int hair=switch(mode){
             case BRITISH_90 -> 0xFF4A2D25; case AMERICAN_75 -> 0xFF252B38;
             case IMAGE_5X5 -> switch(PartyGamesGameState.imageTheme){
-                case FOOD -> 0xFF5A3420; case FORTNITE -> 0xFFB87B36; case MARVEL -> 0xFF171B25; case DISNEY -> 0xFF6B3A73;
+                case FOOD -> 0xFF5A3420; case FORTNITE -> 0xFFB87B36; case MARVEL -> 0xFF171B25; case IMAGINEFUN,DISNEY -> 0xFF6B3A73;
             };
             case ARCADE_4X4 -> 0xFF287B70;
         };
         int jacket=switch(mode){
             case BRITISH_90 -> 0xFF315F91; case AMERICAN_75 -> 0xFF8B303C;
             case IMAGE_5X5 -> switch(PartyGamesGameState.imageTheme){
-                case FOOD -> 0xFF9B4F2C; case FORTNITE -> 0xFF2C79B9; case MARVEL -> 0xFF7B253B; case DISNEY -> 0xFF7B54A5;
+                case FOOD -> 0xFF9B4F2C; case FORTNITE -> 0xFF2C79B9; case MARVEL -> 0xFF7B253B; case IMAGINEFUN,DISNEY -> 0xFF7B54A5;
             };
             case ARCADE_4X4 -> 0xFF5D3E91;
         };
-        graphics.fill(x-7,y-31,x+78,y+2,0xDD111820);
+        graphics.fill(x-7,y-31,x+78,y+2,CosmeticProfile.hud());
         graphics.centeredText(this.font,Component.literal(PartyGamesGameState.stageName().replace("WIN: ", "")),
             x+35,y-26,0xFFFFFFFF);
         graphics.centeredText(this.font,Component.literal(heading),x+35,y-12,0xFFFFE45C);

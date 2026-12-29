@@ -93,9 +93,9 @@ public final class PartyBingoPopout {
             if(popoutSettingsOpen)drawResizeHandles(g,w,h);
         }
         if (!hidePopoutGui) drawRecentCallsAndCaption(g, mc, w);
-        g.fill(w - 58, 8, w - 35, 31, 0xDD101820);
+        g.fill(w - 58, 8, w - 35, 31, CosmeticProfile.hud());
         g.centeredText(mc.font, Component.literal("⚙"), w - 46, 14, 0xFFFFD66B);
-        g.fill(w - 31, 8, w - 8, 31, 0xDD101820);
+        g.fill(w - 31, 8, w - 8, 31, CosmeticProfile.hud());
         g.centeredText(mc.font, Component.literal(hidePopoutGui ? "+" : "X"), w - 19, 14,
             hidePopoutGui ? 0xFF55E88A : 0xFFFF7777);
         if (popoutSettingsOpen) drawSettings(g, mc, w, h);
@@ -181,7 +181,7 @@ public final class PartyBingoPopout {
                 int value = recent.get(i), x = left + i * (boxW + gap);
                 g.fill(x, 8, x + boxW, 29, 0xFF252B36);
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
-                    g.blit(PartyGamesGameState.imageTheme.textureFor(value), x + 2, 9, x + boxW - 2, 28,
+                    ParkItems.draw(g,value, x + 2, 9, x + boxW - 2, 28,
                         0.0F, 1.0F, 0.0F, 1.0F);
                 } else {
                     String label = Integer.toString(value);
@@ -307,7 +307,7 @@ public final class PartyBingoPopout {
                 if (winner == null && PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c]) colour = 0xFF9C69E8;
                 g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
                 if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5 && n > 0) {
-                    g.blit(PartyGamesGameState.imageTheme.textureFor(n), cx + 1, cy + 1, cx + cellW - 2, cy + cellH - 2,
+                    ParkItems.draw(g,n, cx + 1, cy + 1, cx + cellW - 2, cy + cellH - 2,
                         0.0F, 1.0F, 0.0F, 1.0F);
                     if (!marked && PartyGamesGameState.called.contains(n)
                         && (!PartyGamesGameState.recentCalls().contains(n)

@@ -69,7 +69,7 @@ public final class PartyGamesGameState {
     }
 
     public static void start(Mode selectedMode) {
-        BingoHallManager.announceBingoStart();
+        BingoHallManager.selectPreset(selectedMode,imageTheme);BingoHallManager.announceBingoStart();
         gameId = UUID.randomUUID().toString();
         acceptedRemoteClaims.clear();
         stageWinners.clear();
@@ -243,7 +243,7 @@ public final class PartyGamesGameState {
         if (changed) {
             PartyGamesAudio.playMarkSound();
             if (!CosmeticProfile.equipped().isBlank()) { petMoodTicks = 24; petHappyReaction = true; }
-            if (CosmeticProfile.equipped().equals("villager") && RANDOM.nextInt(5) == 0)
+            if (!gift().isEmpty() && RANDOM.nextInt(5) == 0)
                 PartyGamesAudio.playVillagerTrade();
         } else if (ticket >= 0 && ticket < ticketCount()
             && cards[ticket][row][col] > 0
@@ -648,7 +648,7 @@ public final class PartyGamesGameState {
                     Minecraft.getInstance().gui.setScreen(new PartyGamesTutorialScreen(remoteMode, remoteTheme, true));
             }
             mode = remoteMode;
-            imageTheme = remoteTheme;
+            imageTheme = remoteTheme;if(newGame)BingoHallManager.selectPreset(remoteMode,remoteTheme);
             active = snapshot.get("active").getAsBoolean();
             won = snapshot.get("won").getAsBoolean();
             roundStage = snapshot.get("roundStage").getAsInt();
@@ -708,7 +708,15 @@ public final class PartyGamesGameState {
         } catch (RuntimeException ignored) { }
     }
 
-    public static boolean petEmeraldVisible() { return petEmeraldVisible && CosmeticProfile.equipped().equals("villager"); }
+    private static boolean alternateGift;
+    public static net.minecraft.world.item.ItemStack gift(){
+        String id=switch(CosmeticProfile.equipped()){
+            case "wolf"->alternateGift?"bone":"cooked_beef";case "villager"->"emerald";case "enderman"->alternateGift?"ender_pearl":"ender_eye";
+            case "ender_dragon"->"dragon_egg";case "toy_duck"->"egg";case "mini_bee"->"honeycomb";case "fox"->"sweet_berries";
+            case "panda"->"bamboo";case "turtle"->"seagrass";case "axolotl"->"tropical_fish";case "parrot"->"wheat_seeds";case "slime"->"slime_ball";default->"air";};
+        return new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft",id)));
+    }
+    public static boolean petEmeraldVisible() { return petEmeraldVisible && !gift().isEmpty(); }
 
     public static boolean collectPetEmerald() {
         if (!petEmeraldVisible()) return false;
@@ -717,7 +725,7 @@ public final class PartyGamesGameState {
         petEmeraldCooldownTicks = 20 * (8 + RANDOM.nextInt(13));
         int balance = CosmeticProfile.addBingold(10);
         Minecraft client = Minecraft.getInstance();
-        if (client.player != null) client.player.sendSystemMessage(Component.literal("§aVillager found an emerald! §6+10 Bingold §7• Balance: " + balance));
+        if (client.player != null) client.player.sendSystemMessage(Component.literal("§aYour companion found a gift! §6+10 Bingold §7• Balance: " + balance));
         PartyGamesAudio.playEmeraldCollect();
         return true;
     }
@@ -739,14 +747,14 @@ public final class PartyGamesGameState {
         if (winTicks > 0) winTicks--;
         if (petActionTicks > 0) petActionTicks--;
         if (petMoodTicks > 0) petMoodTicks--;
-        if (CosmeticProfile.equipped().equals("villager")) {
+        if (!gift().isEmpty()) {
             if (petEmeraldVisible) {
                 if (--petEmeraldVisibleTicks <= 0) {
                     petEmeraldVisible = false;
                     petEmeraldCooldownTicks = 20 * (8 + RANDOM.nextInt(13));
                 }
             } else if (--petEmeraldCooldownTicks <= 0) {
-                petEmeraldVisible = true;
+                alternateGift=RANDOM.nextBoolean();petEmeraldVisible = true;
                 petEmeraldVisibleTicks = 20 * 3;
             }
         } else {

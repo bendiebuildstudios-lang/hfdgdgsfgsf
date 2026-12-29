@@ -134,7 +134,7 @@ public final class PartyGamesMenuScreen extends Screen {
 
     @Override
     protected void init() {
-        if(page==Page.BATTLE_PASS||page==Page.CRATE_ROOM)return;
+        if(modern()||page==Page.BATTLE_PASS)return;
         int navX = 22;
         int navY = Math.max(42, this.height / 2 - 158);
         int navW = NAV_WIDTH - 42;
@@ -601,7 +601,7 @@ public final class PartyGamesMenuScreen extends Screen {
         PartyRewardService.redeem(redeemCodeValue, result -> {
             redeemPending = false;
             redeemStatus = result.text();
-            if(result.status()==200)redeemCodeValue="";
+            if(result.status()==200){redeemCodeValue="";celebration=System.currentTimeMillis()+1700;}
             playRedeemSound(result.status()==200);
             if (Minecraft.getInstance().gui.screen() == this && page == Page.REDEEM)
                 show(Page.REDEEM);
@@ -800,6 +800,7 @@ public final class PartyGamesMenuScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        if(modern()){modernDraw(graphics,mouseX,mouseY);return;}
         if(page==Page.BATTLE_PASS){drawBattlePass(graphics,mouseX,mouseY);return;}
         if(page==Page.CRATE_ROOM){drawCrateRoom(graphics,mouseX,mouseY);return;}
         int x = contentLeft();
@@ -1066,7 +1067,9 @@ public final class PartyGamesMenuScreen extends Screen {
     }
     private static net.minecraft.world.item.ItemStack rewardStack(String id){
         var item=net.minecraft.world.item.Items.PAPER;
-        if(id.startsWith("bingold:"))item=net.minecraft.world.item.Items.GOLD_INGOT;
+        if(id.equals("name_tag"))item=net.minecraft.world.item.Items.NAME_TAG;
+        else if(id.startsWith("wolf_dye_"))item=net.minecraft.world.item.Items.RED_DYE;
+        else if(id.startsWith("bingold:"))item=net.minecraft.world.item.Items.GOLD_INGOT;
         else if(id.startsWith("crate:"))return crateDisplayStack(id.substring(6));
         else if(id.equals("crate_key"))item=net.minecraft.world.item.Items.TRIPWIRE_HOOK;
         else if(id.startsWith("stamp_"))item=net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("minecraft","green_dye"));
@@ -1099,7 +1102,7 @@ public final class PartyGamesMenuScreen extends Screen {
         g.pose().pushMatrix();g.pose().translate(left,top);g.pose().scale(scale,scale);
         int mx=Math.round((mouseX-left)/scale),my=Math.round((mouseY-top)/scale);
         String colour=CosmeticProfile.battlePassColour();
-        g.blit(Identifier.fromNamespaceAndPath("partygames","textures/gui/battlepass/"+colour+".png"),0,0,836,470,0,1,0,1);
+        g.blit(PassArt.get(colour),0,0,836,470,0,1,0,1);
         var mc=Minecraft.getInstance();
         g.fill(9,4,50,43,0xFF211039);
         if(mc.player!=null)PlayerFaceExtractor.extractRenderState(g,mc.player.getSkin(),13,6,35);
@@ -1107,6 +1110,7 @@ public final class PartyGamesMenuScreen extends Screen {
         // Preserve the approved baked labels, adding only live balances and state.
         largeItem(g,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT),650,10,22);
         centered(g,Integer.toString(CosmeticProfile.bingold()),706,18,0xFFFFD84D);
+        g.fill(650,38,738,55,INK);centered(g,"CRATES",694,42,GOLD);
         g.fill(744,8,790,36,0xA428124B);centered(g,"PARTY "+PartyGamesRelayClient.players().size(),767,17,0xFFFFFFFF);
         int xp=CosmeticProfile.battlePassXP(),tier=CosmeticProfile.battlePassTier();
         g.fill(20,145,370,179,0xAA1B0739);
@@ -1150,7 +1154,7 @@ public final class PartyGamesMenuScreen extends Screen {
             g.pose().popMatrix();
             // Entity extraction uses screen-space bounds, not the baked 836×470 canvas matrix.
             PartyGamesGameScreen.drawPlayerPreviewSafe(g,left+Math.round(586*scale),top+Math.round(91*scale),left+Math.round(746*scale),top+Math.round(370*scale),Math.max(1,Math.round(103*scale)),mouseX,mouseY,mc.player);
-            PartyGamesGameScreen.drawPetPreviewAt(g,font,left+Math.round(728*scale),top+Math.round(245*scale),mouseX,mouseY,.90f*scale,pet,accessory,particle,false);
+            PartyGamesGameScreen.drawPetPreviewAt(g,font,left+Math.round(696*scale),top+Math.round(207*scale),left+Math.round(764*scale),top+Math.round(270*scale),1.27f*scale,pet,accessory,particle,false);
             g.pose().pushMatrix();g.pose().translate(left,top);g.pose().scale(scale,scale);
             if(CosmeticProfile.isNpcPet(pet)&&CosmeticProfile.npcSkin(pet).isBlank())centered(g,"Skin not configured",772,379,0xFFFFD84D);
         }
@@ -1173,12 +1177,13 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             passColourPicker=false;return true;
         }
+        if(hit(x,y,650,38,738,55)){go(Page.CRATE_ROOM);return true;}
         if(hit(x,y,795,5,832,39)){passColourPicker=true;return true;}
         if(hit(x,y,8,3,51,43)){if(++secretHeadClicks>=10){secretHeadClicks=0;secretModesOpen=true;show(Page.MINIGAMES);}else show(Page.PROFILE);return true;}
         if(y>=6&&y<=39){
             if(x>=210&&x<263)show(Page.HOME);
             else if(x>=355&&x<405)show(Page.SHOP);
-            else if(x>=407&&x<484)show(Page.INVENTORY);
+            else if(x>=407&&x<484)go(Page.INVENTORY);
             else if(x>=485&&x<548)show(Page.REDEEM);
             else if(x>=550&&x<638)show(Page.COMING_SOON);
             else if(x>=742&&x<792)show(Page.PARTY);
@@ -1235,15 +1240,22 @@ public final class PartyGamesMenuScreen extends Screen {
         if(p<1){
             String animation=crateRevealAnimation;
             if(CrateAnimationPlan.usesCrate(animation)){
-                largeItem(g,crateRevealIcons.computeIfAbsent("opening_crate",k->crateDisplayStack(crateRoomId)),cx-48+(int)(Math.sin(t*22)*9*p),cy-48,96);
+                int shake=p<.5?(int)(Math.sin(t*22)*6):0;
+                int rise=(int)(Math.min(1,Math.max(0,(p-.48)*3))*65);
+                if(rise==0)largeItem(g,crateRevealIcons.computeIfAbsent("opening_crate",k->crateDisplayStack(crateRoomId)),cx-48+shake,cy-48,96);
+                else{
+                    pad(g,cx-42,cy-18-rise/2,84,22,0xffa86326);pad(g,cx-39,cy-15-rise/2,78,16,0xff432513);
+                    largeItem(g,revealIcon(crateReveal),cx-23,cy+2-rise,46);
+                    pad(g,cx-42,cy+4,84,39,0xff663619);pad(g,cx-39,cy+7,78,33,0xffc47c32);pad(g,cx-6,cy+4,12,15,GOLD);
+                }
             }else if(animation.equals("animation_roll")){
-                double position=CrateAnimationPlan.rollPosition(p);
+                int finish=Math.max(24,crateRollPool.size()+1);double position=CrateAnimationPlan.rollPosition(p)*finish/24;
                 int start=(int)Math.floor(position);
                 for(int i=start-4;i<=start+4;i++){
                     int x=cx+(int)Math.round((i-position)*48);
                     if(x+22<0||x-22>width)continue;
                     g.fill(x-22,cy-30,x+22,cy+30,col);g.fill(x-20,cy-28,x+20,cy+28,0xFF24233E);
-                    largeItem(g,revealIcon(CrateAnimationPlan.rollReward(crateRollPool,crateReveal,i)),x-14,cy-14,28);
+                    largeItem(g,revealIcon(i==finish||crateRollPool.isEmpty()?crateReveal:crateRollPool.get(Math.floorMod(i,crateRollPool.size()))),x-14,cy-14,28);
                 }
                 g.fill(cx-2,cy-39,cx+2,cy-30,0xFFFFFFFF);g.fill(cx-2,cy+30,cx+2,cy+39,0xFFFFFFFF);
             }else if(animation.equals("animation_comet")){
@@ -1284,13 +1296,13 @@ public final class PartyGamesMenuScreen extends Screen {
             int x=cx+(int)(Math.cos(a)*r),y=cy+(int)(Math.sin(a)*r);
             g.fill(x,y,x+3,y+3,col);
         }
-        centered(g,"YOU GOT",cx,Math.max(4,cy-76),col);
+        centered(g,preview?"PREVIEW":"YOU GOT",cx,Math.max(4,cy-76),col);
         if(petReward(crateReveal)&&Minecraft.getInstance().level!=null){
             PartyGamesGameScreen.drawPetPreviewAt(g,font,cx-54,cy-84,mx,my,1,crateReveal,CosmeticProfile.equippedAccessoryForPet(crateReveal),"",false);
         }else largeItem(g,revealIcon(crateReveal),cx-32,cy-49,64);
         centered(g,rewardName(crateReveal),cx,Math.min(revealClaimY()-12,cy+34),0xFFFFFFFF);
         int y=revealClaimY();
-        g.fill(cx-60,y,cx+60,y+25,col);centered(g,"CLAIM",cx,y+8,0xFF1C1329);
+        g.fill(cx-60,y,cx+60,y+25,col);centered(g,preview?"CLOSE":"CLAIM",cx,y+8,0xFF1C1329);
     }
     private void beginCrateOpening(){
         crateRollPool=CosmeticProfile.cratePool(crateRoomId).stream().map(item->item[0]).toList();
@@ -1319,6 +1331,7 @@ public final class PartyGamesMenuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if(modern())return modernClick(event);
         if(page==Page.BATTLE_PASS)return clickBattlePass(event);
         if(page==Page.CRATE_ROOM)return clickCrateRoom(event);
         if(page==Page.PROFILE && event.button()==0 && hit(event.x(),event.y(),contentLeft()+24,90,contentLeft()+132,224) && !CosmeticProfile.equipped().isBlank()){
@@ -1366,4 +1379,320 @@ public final class PartyGamesMenuScreen extends Screen {
     public boolean isPauseScreen() {
         return false;
     }
+    private record Area(int x,int y,int w,int h,Runnable action){}
+    private final java.util.ArrayList<Area> zones=new java.util.ArrayList<>();
+    private int layout=1,section,offset,contents=-1,chosen=-1,sub;
+    private boolean confirm,locker,preview;
+    private String notice="";
+    private long celebration;
+    private int pointerX,pointerY;
+    private static final int GOLD=0xffffcf58,WHITE=0xffffffff,INK=0xff19162e;
+    private static final String[] tabs={"PETS","HATS","SOUNDS","STAMPS","CARDS","EFFECTS","ANIMATIONS","CRATES"};
+    private static final Page[] pages={Page.HOME,Page.BATTLE_PASS,Page.SHOP,Page.INVENTORY,Page.REDEEM,Page.COMING_SOON,Page.PARTY,Page.CRATE_ROOM};
+    private static final String[] nav={"HOME","PASS","SHOP","ITEMS","CODE","SOON","PARTY","CRATES"};
+    void inventory(int n){page=Page.INVENTORY;layout=n;locker=n==2;}
+    private boolean modern(){return java.util.List.of(Page.HOME,Page.PROFILE,Page.SHOP,Page.INVENTORY,Page.COMING_SOON,Page.REDEEM,Page.PARTY,Page.CRATE_ROOM).contains(page);}
+    private int accent(){return PassArt.palette[CosmeticProfile.tint(false)];}
+    private void go(Page p){
+        stopSample();section=offset=sub=0;chosen=contents=-1;confirm=false;notice="";locker=p==Page.INVENTORY&&layout==2;
+        if(p==Page.INVENTORY&&section==7)section=0;
+        show(p);
+    }
+    private void pad(GuiGraphicsExtractor g,int x,int y,int w,int h,int col){
+        g.fill(x+3,y,x+w-3,y+h,col);g.fill(x,y+3,x+3,y+h-3,col);g.fill(x+w-3,y+3,x+w,y+h-3,col);
+    }
+    private void key(GuiGraphicsExtractor g,String title,int x,int y,int w,int h,boolean active,Runnable fn){
+        boolean hover=hit(pointerX,pointerY,x,y,x+w,y+h);
+        int bg=hover?WHITE:active?GOLD:0xff383357;
+        pad(g,x,y+2,w,h,0xff110f24);pad(g,x,y,w,h,bg);
+        centered(g,font.plainSubstrByWidth(title,Math.max(1,w-4)),x+w/2,y+(h-8)/2,hover||active?INK:WHITE);
+        zones.add(new Area(x,y,w,h,fn));
+    }
+    private void head(){
+        if(++secretHeadClicks>=10){secretHeadClicks=0;secretModesOpen=true;minigamePage=0;show(Page.MINIGAMES);}
+        else go(Page.PROFILE);
+    }
+    private void header(GuiGraphicsExtractor g){
+        var mc=Minecraft.getInstance();g.fill(0,0,width,35,0xff16132b);g.fill(0,34,width,36,accent());
+        if(mc.player!=null)PlayerFaceExtractor.extractRenderState(g,mc.player.getSkin(),6,5,24);
+        zones.add(new Area(4,3,28,28,this::head));
+        int w=(width-104)/8;
+        for(int i=0;i<8;i++){Page p=pages[i];if(page==Page.HOME&&i!=7)continue;
+            key(g,w<38?new String[]{"H","BP","S","I","#","?","P","C"}[i]:nav[i],34+i*w,6,w-2,21,page==p,()->go(p));}
+        centered(g,"◆ "+CosmeticProfile.bingold(),width-36,13,GOLD);
+    }
+    private void modernDraw(GuiGraphicsExtractor g,int mx,int my){
+        zones.clear();pointerX=mx;pointerY=my;
+        if(!crateReveal.isBlank()){drawCrateReveal(g,mx,my);return;}
+        g.fill(0,0,width,height,0xff121127);
+        for(int i=0;i<32;i++)g.fill(0,35+i*(height-35)/32,width,36+(i+1)*(height-35)/32,((68-i*2)<<24)|(accent()&0xffffff));
+        int cx=width/2,cy=(height+36)/2;var mc=Minecraft.getInstance();
+        if(page==Page.HOME){
+            int shift=(int)((System.currentTimeMillis()/110)%(width*4L)),face=shift/width;
+            for(int i=0;i<2;i++){int x=i*width-shift%width;
+                g.blit(Identifier.fromNamespaceAndPath("minecraft","textures/gui/title/background/panorama_"+((face+i)%4)+".png"),x,35,x+width,height,0,1,.17f,.83f);}
+            g.fill(0,35,width,height,0x61090725);
+            int side=Math.min(176,width/3),h=Math.min(32,(height-54)/6);
+            g.fill(0,35,side,height,0xeb15122d);cx=(width+side)/2;
+            for(int i=0;i<6;i++){Page p=new Page[]{Page.HOME,Page.PARTY,Page.COMING_SOON,Page.INVENTORY,Page.SHOP,Page.REDEEM}[i];
+                key(g,p.name().replace('_',' ')+(i==5?" CODE":""),9,44+i*h,side-18,h-5,i==0,()->go(p));}
+            for(int i=0;i<10;i++){int w=(10-i)*2;
+                g.fill(side+i*2,36,side+i*2+2,cy+w*2,i%3==0?0xffad285a:0xff761845);
+                g.fill(width-i*2-2,36,width-i*2,cy+w*2,i%3==0?0xffad285a:0xff761845);}
+            int half=Math.min((width-side)/2-23,158);
+            pad(g,cx-half,cy-59,half*2,48,GOLD);pad(g,cx-half+3,cy-56,half*2-6,42,INK);
+            for(int i=-half+8;i<half-4;i+=12)for(int y:new int[]{cy-54,cy-18})g.fill(cx+i,y,cx+i+3,y+3,((System.currentTimeMillis()/350+i/12)%3==0)?WHITE:GOLD);
+            centered(g,"MINECRAFT",cx,cy-46,GOLD);centered(g,"★ PARTY GAMES ★",cx,cy-33,WHITE);
+            key(g,"PLAY BINGO",cx-half,cy+4,half-2,25,true,()->{minigamePage=0;show(Page.MINIGAMES);});
+            key(g,"MINIGAMES",cx+2,cy+4,half-2,25,false,()->{minigamePage=1;show(Page.MINIGAMES);});
+            key(g,"✦ BATTLE PASS ✦",cx-half,cy+36,half*2,24,false,()->go(Page.BATTLE_PASS));
+        }else if(page==Page.PROFILE){
+            int x=width/2;
+            if(mc.player!=null)PartyGamesGameScreen.drawPlayerPreviewSafe(g,5,52,x-12,height-32,Math.min(78,(height-90)/3),x/2,cy,mc.player);
+            pet(g,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),x-44,height-78,.74f);
+            String[] info={"PLAYER PROFILE","Bingo wins   "+CosmeticProfile.wins(),"Pass tier   "+CosmeticProfile.battlePassTier()+" / 60","Pet   "+CosmeticProfile.petName(CosmeticProfile.equipped()),"Hat   "+rewardName(CosmeticProfile.equippedAccessory()),"Name tags   "+CosmeticProfile.tags()};
+            for(int i=0;i<info.length;i++)label(g,info[i],x+5,48+i*16,i==0?GOLD:WHITE);
+            for(int i=0;i<2;i++){boolean hud=i==1;key(g,(hud?"HUD":"MENU")+" COLOUR",x+5,146+i*23,x-15,19,false,()->CosmeticProfile.changeTint(hud));}
+            key(g,"EDIT COSMETICS",x+5,height-32,x-15,23,true,()->go(Page.INVENTORY));
+        }else if(page==Page.REDEEM){
+            int y=cy-82;
+            for(int i=0;i<5;i++){int x=cx-75+i*31;pad(g,x,y,26,24,i==redeemCodeValue.length()?GOLD:accent());centered(g,i<redeemCodeValue.length()?redeemCodeValue.substring(i,i+1):"–",x+13,y+8,WHITE);}
+            for(int i=0;i<12;i++){int n=i;key(g,i==9?"DEL":i==10?"0":i==11?"CLEAR":""+(i+1),cx-76+i%3*52,y+32+i/3*24,48,20,false,()->{
+                if(redeemPending)return;if(n==11)redeemCodeValue="";else if(n==9)redeemCodeValue=redeemCodeValue.substring(0,Math.max(0,redeemCodeValue.length()-1));else appendRedeemDigit((n+1)%11);});}
+            key(g,redeemPending?"CHECKING…":"REDEEM",cx-76,y+131,152,23,true,this::submitRedeemCode);
+            centered(g,redeemStatus,cx,y+162,WHITE);
+            if(System.currentTimeMillis()<celebration)for(int i=0;i<36;i++){int x=i*73%width,py=40+(int)((System.currentTimeMillis()/6+i*41)%(height-40));g.fill(x,py,x+3,py+5,i%2==0?GOLD:WHITE);}
+        }else if(page==Page.COMING_SOON){
+            String[] names={"HUNGER GAMES","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","CHESS","GO FISH"};
+            var icons=new net.minecraft.world.item.Item[]{net.minecraft.world.item.Items.DIAMOND_SWORD,net.minecraft.world.item.Items.RED_WOOL,net.minecraft.world.item.Items.OAK_LEAVES,net.minecraft.world.item.Items.BAKED_POTATO,net.minecraft.world.item.Items.SHEARS,net.minecraft.world.item.Items.RED_DYE,net.minecraft.world.item.Items.IRON_HORSE_ARMOR,net.minecraft.world.item.Items.COD};
+            int w=(width-46)/2,h=(height-54)/2;
+            for(int i=0;i<4;i++){int n=i+4*comingSoonPage,x=9+i%2*w,y=43+i/2*h;
+                pad(g,x,y,w-6,h-6,PassArt.palette[n]);int size=Math.min(w-20,h-33);
+                largeItem(g,new net.minecraft.world.item.ItemStack(icons[n]),x+(w-size)/2,y+4,size);
+                g.fill(x+3,y+h-26,x+w-9,y+h-7,INK);centered(g,names[n],x+w/2,y+h-20,WHITE);}
+            arrows(g,comingSoonPage,2,n->comingSoonPage=n);
+        }else if(page==Page.PARTY)lobby(g);
+        else if(page==Page.CRATE_ROOM)room(g);
+        else catalogue(g);
+        header(g);
+    }
+    private void pet(GuiGraphicsExtractor g,String id,String hat,int x,int y,float s){
+        PartyGamesGameScreen.drawPetPreviewAt(g,font,x-Math.round(54*s),y-Math.round(70*s),x,y-8,s,id,hat,CosmeticProfile.equippedParticleEffect(),false);
+    }
+    private void arrows(GuiGraphicsExtractor g,int index,int count,java.util.function.IntConsumer change){
+        int y=height/2;key(g,"▲",width-30,y-23,24,22,false,()->change.accept(Math.max(0,index-1)));
+        centered(g,(index+1)+"/"+count,width-18,y+7,WHITE);
+        key(g,"▼",width-30,y+22,24,22,false,()->change.accept(Math.min(count-1,index+1)));
+    }
+    private net.minecraft.client.resources.sounds.SimpleSoundInstance sample;
+    private void stopSample(){if(sample!=null){Minecraft.getInstance().getSoundManager().stop(sample);sample=null;}}
+    private void listen(String id){
+        stopSample();
+        String path=switch(id){case "scribble"->"bingo/scribble";case "call"->"bingo/british/1";case "sound_dragon"->"entity.ender_dragon.growl";case "sound_party"->"entity.firework_rocket.blast";case "sound_robot"->"block.note_block.bit";default->"entity.wolf.ambient";};
+        var sound=net.minecraft.sounds.SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(path.startsWith("bingo/")?"partygames":"minecraft",path));
+        sample=net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound,1f,1f);Minecraft.getInstance().getSoundManager().play(sample);
+    }
+    private void lobby(GuiGraphicsExtractor g){
+        int cx=width/2;
+        centered(g,PartyGamesRelayClient.status()+"   "+PartyGamesRelayClient.lobbyCode(),cx,43,WHITE);
+        pad(g,cx-80,60,160,48,0xff882653);
+        pet(g,"villager","",cx,80,.67f);
+        g.fill(cx-90,105,cx+90,109,GOLD);
+        var list=PartyGamesRelayClient.players();int rows=Math.max(2,(list.size()+3)/4),rh=Math.max(1,(height-151)/rows);
+        for(int i=0;i<rows*4;i++){
+            int x=cx+(i%4*2-3)*Math.min(53,width/9),y=111+i/4*rh;
+            int size=Math.max(6,Math.min(27,rh-15));
+            if(i<list.size()){
+                var person=list.get(i);
+                try{
+                    var uuid=UUID.fromString(person.uuid());var mc=Minecraft.getInstance();
+                    var skin=PARTY_SKINS.get(person.uuid());
+                    if(mc.player!=null&&mc.player.getUUID().equals(uuid))skin=mc.player.getSkin();
+                    if(skin==null){drawPlayerHead(g,person,-60,-60);skin=DefaultPlayerSkin.get(uuid);}
+                    var texture=skin.body().texturePath();
+                    g.blit(texture,x-size/2,y,x-size/2+size,y+size,24/64f,32/64f,8/64f,16/64f);
+                    g.blit(texture,x-size/2,y,x-size/2+size,y+size,56/64f,1f,8/64f,16/64f);
+                    g.blit(texture,x-size/2,y+size,x-size/2+size,y+size+8,32/64f,40/64f,20/64f,26/64f);
+                }catch(Exception ignored){}
+            }
+            pad(g,x-19,y+size+4,38,Math.max(7,rh-size-6),i<list.size()&&list.get(i).host()?GOLD:0xff903258);
+            g.fill(x-16,y+size+6,x+16,y+size+8,0xffdb7093);
+        }
+        boolean joined=PartyGamesRelayClient.isConnected();int w=width/4;
+        key(g,joined?"LEAVE":"CREATE PARTY",5,height-31,w-6,22,true,()->{if(joined)PartyGamesRelayClient.leave();else PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName());});
+        key(g,"JOIN",w+3,height-31,w-6,22,false,()->show(Page.CODE));
+        if(joined)key(g,"COPY CODE",2*w+3,height-31,w-6,22,false,()->Minecraft.getInstance().keyboardHandler.setClipboard(PartyGamesRelayClient.lobbyCode()));
+        if(PartyGamesClient.authorizedDeveloper())key(g,"SEND GIFT",3*w+3,height-31,w-6,22,false,()->Minecraft.getInstance().gui.setScreen(new PartyGiftScreen(this)));
+    }
+    private String[][] stock(){
+        ShopCategory category=new ShopCategory[]{ShopCategory.PETS,ShopCategory.ACCESSORIES,ShopCategory.PET_SOUND_PACKS,ShopCategory.STAMP_COLOURS,ShopCategory.CARD_COLOURS,ShopCategory.PARTICLE_EFFECTS,ShopCategory.CRATE_ANIMATIONS,ShopCategory.CRATES}[section];
+        String[][] items = switch (category) {
+                    case PETS -> new String[][] {
+                        {"wolf", "WOLF", "3500"}, {"toy_duck", "TOY DUCK", "4000"},
+                        {"mini_bee", "MINI BEE", "4500"}, {"villager", "VILLAGER", "8500"},
+                        {"enderman", "ENDERMAN", "12000"}, {"ender_dragon", "ENDER DRAGON", "35000"},
+                        {"slime", "SLIME", "6500"}, {"fox", "FOX", "7500"}, {"axolotl", "AXOLOTL", "9000"},
+                        {"panda", "PANDA", "10500"}, {"turtle", "TURTLE", "8000"}, {"parrot", "PARROT", "9500"}
+                    };
+                    case PET_PACKS -> new String[][] {
+                        {"pet_pack_starter", "STARTER PET PACK", "12000"},
+                        {"pet_pack_mythic", "MYTHIC PET PACK", "50000"}
+                    };
+                    case ACCESSORIES -> new String[][] {
+                        {"accessory_hat", "MINI TOP HAT", "2500"}, {"accessory_scarf", "PET SCARF", "3500"},
+                        {"accessory_wings", "PET WINGS", "9000"}, {"accessory_crown", "ROYAL CROWN", "11000"},
+                        {"accessory_glasses", "PET GLASSES", "3000"}, {"accessory_bow", "PET BOW", "2800"},
+                        {"accessory_backpack", "PET BACKPACK", "5000"}, {"accessory_halo", "PET HALO", "8500"}
+                    };
+                    case SOUND_PACKS, SCRIBBLE_SOUNDS, BINGO_CALLS -> new String[0][0];
+                    case PET_SOUND_PACKS -> new String[][] {
+                        {"sound_default", "DEFAULT PET SOUNDS", "0"},
+                        {"sound_wolf", "WOLF SOUND PACK", "0"},
+                        {"sound_dragon", "DRAGON SOUND PACK", "0"},
+                        {"sound_party", "PARTY SOUND PACK", "0"},
+                        {"sound_robot", "ROBOT SOUND PACK", "0"}
+                    };
+                    case STAMP_COLOURS -> new String[][] {
+                        {"stamp_green", "CLASSIC GREEN", "1000"}, {"stamp_red", "RUBY RED", "1500"},
+                        {"stamp_blue", "OCEAN BLUE", "1500"}, {"stamp_pink", "CANDY PINK", "2000"},
+                        {"stamp_gold", "GOLD", "3500"}, {"stamp_purple", "ROYAL PURPLE", "2200"}, {"stamp_cyan", "CYAN", "2200"}, {"stamp_rainbow", "RAINBOW", "5000"}
+                    };
+                    case CARD_COLOURS -> new String[][] {
+                        {"card_midnight", "MIDNIGHT", "0"}, {"card_ocean", "OCEAN", "0"},
+                        {"card_rose", "ROSE", "0"}, {"card_gold", "GOLD", "0"}, {"card_forest", "FOREST", "0"}, {"card_lavender", "LAVENDER", "0"}
+                    };
+                    case PARTICLE_EFFECTS -> new String[][] {
+                        {"particle_hearts", "CLASSIC HEARTS", "0"}, {"particle_sparkles", "MAGIC SPARKLES", "1200"},
+                        {"particle_stars", "STAR BURST", "1800"}, {"particle_notes", "MUSIC NOTES", "1800"},
+                        {"particle_fireflies", "FIREFLIES", "2400"}
+                    };
+                    case CRATE_ANIMATIONS -> new String[][] {
+                        {"animation_roll","REWARD ROLL","450"},{"animation_comet","COMET","550"},
+                        {"animation_portal","PORTAL","650"},{"animation_rain","STARFALL","750"},{"animation_vault","VAULT","900"}
+                    };
+                    case CRATES -> new String[][] {
+                        {"crate_companion", "COMPANION CRATE", "2500"},
+                        {"crate_rare", "RARE PET CRATE", "6500"},
+                        {"crate_mythic", "MYTHIC PET CRATE", "15000"},
+                        {"crate_key", "CRATE KEY", "750"}
+                    };
+                };
+
+        var result=new java.util.ArrayList<String[]>(java.util.Arrays.asList(items));
+        if(section==2&&sub!=0)return new String[][]{sub==1?new String[]{"scribble","SCRIBBLE","0"}:new String[]{"call","BRITISH CALL","0"}};
+        if(section==1)for(var hat:CosmeticProfile.customHats())if(page==Page.INVENTORY||hat.availability().equals("shop"))result.add(new String[]{hat.id(),hat.name(),""+hat.price()});
+        if(page==Page.INVENTORY){
+            if(section==0){result.add(new String[]{"deadpool_pet","DEADPOOL","0"});for(String p:CosmeticProfile.npcPets())if(result.stream().noneMatch(v->v[0].equals(p)))result.add(new String[]{p,rewardName(p),"0"});}
+            if(section==6)result.add(0,new String[]{"animation_chest","CHEST SHAKE","0"});
+            result.removeIf(v->!CosmeticProfile.isOwned(v[0]));
+        }else result.removeIf(v->v[0].equals("crate_key")||CosmeticProfile.passPet(v[0]));
+        return result.toArray(String[][]::new);
+    }
+    private int rank(String id){return switch(id){case "deadpool_pet","ender_dragon","crate_mythic"->5;case "enderman","accessory_crown","animation_vault"->4;case "panda","axolotl","crate_rare"->3;case "wolf","toy_duck","sound_default","animation_chest"->0;default->1+Math.floorMod(id.hashCode(),3);};}
+    private String rarity(String id){return new String[]{"COMMON","UNCOMMON","RARE","EPIC","LEGENDARY","MYTHIC"}[rank(id)];}
+    private int rarityColour(String id){return new int[]{0xff677389,0xff298961,0xff315eba,0xff8044b5,0xffb95724,0xffaa385a}[rank(id)];}
+    private void model(GuiGraphicsExtractor g,String id,int x,int y,int size){
+        if(petReward(id))pet(g,id,CosmeticProfile.equippedAccessoryForPet(id),x,y,size/90f);
+        else if(id.startsWith("accessory_")||CosmeticProfile.isCustomHat(id))pet(g,CosmeticProfile.equipped(),id,x,y,size/90f);
+        else if(id.startsWith("particle_"))PartyGamesGameScreen.drawPetPreviewAt(g,font,x-size/2,y-size*2/3,x,y,size/108f,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),id,false);
+        else if(id.startsWith("card_")||id.startsWith("stamp_")){
+            int step=Math.max(3,size/6);
+            for(int i=0;i<25;i++){int l=x+(i%5-2)*step,t=y+(i/5-2)*step;g.fill(l-step/2,t-step/2,l+step-step/2-1,t+step-step/2-1,id.startsWith("stamp_")&&i%3!=0?INK:CosmeticProfile.swatch(id));}
+        }else largeItem(g,rewardStack(id),x-size/2,y-size/2,size);
+    }
+    private void catalogue(GuiGraphicsExtractor g){
+        boolean shop=page==Page.SHOP;int count=shop?8:7,w=(width-12)/count;
+        if(locker){
+            int h=(height-64)/4;
+            for(int i=0;i<7;i++){int n=i;key(g,tabs[i],8+i%2*width/4,50+i/2*h,width/4-5,h-6,false,()->{locker=false;section=n;offset=0;chosen=-1;});}
+            var mc=Minecraft.getInstance();if(mc.player!=null)PartyGamesGameScreen.drawPlayerPreviewSafe(g,width/2,45,width,height-20,Math.min(82,height/4),width*3/4,height/2,mc.player);
+            pet(g,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),width-48,height-68,.8f);return;
+        }
+        for(int i=0;i<count;i++){int n=i;key(g,tabs[i],6+i*w,43,w-2,19,section==i,()->{section=n;offset=0;sub=0;chosen=-1;confirm=false;notice="";stopSample();});}
+        int top=72;
+        if(section==2){for(int i=0;i<3;i++){int n=i;key(g,new String[]{"PET SOUNDS","SCRIBBLE","BINGO CALLS"}[i],8+i*(width-12)/3,69,(width-12)/3-4,18,sub==i,()->{sub=n;offset=0;chosen=-1;confirm=false;stopSample();});}top+=23;}
+        var items=stock();boolean split=!shop&&layout==3;
+        if(!shop&&layout==2)key(g,"LOCKER",6,height-24,64,18,false,()->{locker=true;confirm=false;});
+        if(chosen>=items.length)chosen=-1;
+        if(chosen<0||split&&!confirm){
+            int cols=split?2:width>=480?4:3,rows=height-top>206?2:1,per=rows*cols,pagesCount=Math.max(1,(items.length+per-1)/per);
+            offset=Math.min(offset,pagesCount-1);
+            int cw=((split?width/2:width)-42)/cols,ch=(height-top-30)/rows;
+            for(int i=0;i<per&&offset*per+i<items.length;i++){
+                int n=offset*per+i,x=8+i%cols*cw,y=top+i/cols*ch;var item=items[n];String id=item[0];
+                int color=rarityColour(id);pad(g,x,y,cw-5,ch-6,color);
+                g.fill(x+3,y+3,x+cw-8,y+5,n==chosen?GOLD:0x66ffffff);
+                centered(g,font.plainSubstrByWidth(rarity(id),cw-9),x+cw/2-2,y+9,WHITE);
+                model(g,id,x+cw/2-2,y+ch/2-7,Math.max(12,Math.min(ch-55,cw-14)));
+                g.fill(x+2,y+ch-34,x+cw-7,y+ch-8,0xdb16132b);
+                centered(g,font.plainSubstrByWidth(item[1],cw-10),x+cw/2-2,y+ch-31,WHITE);
+                centered(g,section==2&&sub>0?"LISTEN":CosmeticProfile.isEquipped(id)?"EQUIPPED":CosmeticProfile.isOwned(id)?"OWNED":"◆ "+CosmeticProfile.shopPrice(id,Integer.parseInt(item[2])),x+cw/2-2,y+ch-19,GOLD);
+                zones.add(new Area(x,y,cw-5,ch-6,()->{chosen=n;notice="";stopSample();}));
+            }
+            arrows(g,offset,pagesCount,n->{offset=n;chosen=-1;});
+            if(items.length==0)centered(g,"No unlocked items here yet",width/2,height/2,WHITE);
+            if(chosen<0){centered(g,notice,width/2,height-17,GOLD);return;}
+        }
+        var item=items[chosen];String id=item[0];int price=CosmeticProfile.plunderSecondsRemaining()>0?0:CosmeticProfile.shopPrice(id,Integer.parseInt(item[2]));
+        int x=split&&!confirm?width/2:12,space=width-x-(split?36:12),cx=x+space/2;
+        if(confirm){
+            centered(g,"BUY "+item[1]+"?",cx,top+10,WHITE);
+            centered(g,"◆ "+price+"   •   Balance after purchase  "+(CosmeticProfile.bingold()-price),cx,top+32,GOLD);
+            key(g,"CONFIRM",cx-108,top+56,104,23,true,()->{
+                boolean ok=id.startsWith("crate_")?CosmeticProfile.buyCrate(id,price):CosmeticProfile.buyOrEquip(id,price);
+                notice=ok?"Purchased "+item[1]:"Purchase failed";playRedeemSound(ok);confirm=false;chosen=-1;});
+            key(g,"CANCEL",cx+4,top+56,104,23,false,()->confirm=false);return;
+        }
+        centered(g,item[1]+"  •  "+rarity(id),cx,top,WHITE);
+        int size=Math.min(115,Math.max(24,height-top-104));
+        model(g,id,cx,top+16+size/2,size);
+        wrappedLabel(g,notice.isEmpty()?shopItemDescription(id):notice,x+3,top+size+20,space-6,10,2,WHITE);
+        if(section==2){key(g,"PLAY",x,height-57,space/2-2,19,false,()->listen(id));key(g,"STOP",cx,height-57,space/2-2,19,false,this::stopSample);}
+        if(section==6)key(g,"PREVIEW",x,height-57,space,19,false,()->demo(id));
+        key(g,"BACK",x,height-31,space/3,21,false,()->{chosen=-1;stopSample();});
+        boolean owned=CosmeticProfile.isOwned(id)&&!id.startsWith("crate_");
+        if(section!=2||sub==0)key(g,owned?"EQUIP":price>CosmeticProfile.bingold()?"NEED "+price:"BUY ◆ "+price,x+space/3+3,height-31,space*2/3-4,21,true,()->{
+            if(owned){CosmeticProfile.buyOrEquip(id,0);notice="Equipped";}else if(price<=CosmeticProfile.bingold())confirm=true;});
+    }
+    private void demo(String animation){
+        preview=true;crateRevealAnimation=animation;crateRollPool=CosmeticProfile.pool(crateRoomId,true).stream().map(a->a[0]).toList();
+        crateReveal=crateRollPool.get(0);crateRevealStart=System.currentTimeMillis();crateRevealIcons.clear();
+    }
+    private void room(GuiGraphicsExtractor g){
+        int cx=width/2;
+        if(contents>=0){
+            var all=CosmeticProfile.pool(crateRoomId,true);var eligible=CosmeticProfile.cratePool(crateRoomId);
+            long total=eligible.stream().mapToLong(a->Long.parseLong(a[1])).sum();
+            int cw=(width-48)/4,ch=(height-98)/2;
+            for(int i=0;i<8&&i+contents*8<all.size();i++){
+                int x=8+i%4*cw,y=43+i/4*ch;var a=all.get(i+contents*8);String id=a[0];
+                boolean available=eligible.stream().anyMatch(v->v[0].equals(id));
+                String odds=available&&total>0?String.format(java.util.Locale.ROOT,"%.2f%%",100d*Integer.parseInt(a[1])/total):"OWNED • 0%";
+                pad(g,x,y,cw-4,ch-4,rarityColour(id));model(g,id,x+cw/2,y+ch/2-9,Math.min(cw-9,ch-32));
+                centered(g,font.plainSubstrByWidth(rewardName(id),cw-7),x+cw/2,y+ch-26,WHITE);centered(g,odds,x+cw/2,y+ch-15,GOLD);
+                zones.add(new Area(x,y,cw,ch,()->notice=rarity(id)+" • "+odds+" • "+shopItemDescription(id)));
+            }
+            arrows(g,contents,(all.size()+7)/8,n->contents=n);key(g,"BACK",7,height-35,54,22,false,()->contents=-1);
+            wrappedLabel(g,notice,68,height-40,width-80,11,3,WHITE);return;
+        }
+        int w=(width-12)/3;
+        for(int i=0;i<3;i++){String id=CRATES[i];key(g,id.substring(6).toUpperCase(java.util.Locale.ROOT)+" ×"+CosmeticProfile.crateCount(id),6+i*w,44,w-3,22,id.equals(crateRoomId),()->{crateRoomId=id;crateStatus="";});}
+        int size=Math.min(90,height-162);largeItem(g,crateDisplayStack(crateRoomId),cx-size/2,72,size);
+        centered(g,crateStatus.isEmpty()?"Reusable keys  "+CosmeticProfile.crateKeyCount():crateStatus,cx,height-84,GOLD);
+        key(g,"PREVIEW CONTENTS",7,height-64,cx-10,22,false,()->{contents=0;notice="Select a reward for details.";});
+        key(g,"TEST ANIMATION",cx+3,height-64,cx-10,22,false,()->demo(CosmeticProfile.crateAnimation()));
+        key(g,"BUY KEY • 750",7,height-34,cx-10,23,false,()->crateStatus=CosmeticProfile.buyCrateKey(750)?"Key added":"Insufficient Bingold");
+        key(g,"OPEN CRATE",cx+3,height-34,cx-10,23,true,this::beginCrateOpening);
+    }
+    private boolean modernClick(MouseButtonEvent e){
+        if(e.button()!=0)return false;
+        if(!crateReveal.isBlank()){
+            if(preview||System.currentTimeMillis()-crateRevealStart>=CrateAnimationPlan.DURATION_MS&&hit(e.x(),e.y(),width/2-60,revealClaimY(),width/2+60,revealClaimY()+25)){
+                preview=false;crateReveal="";crateRevealIcons.clear();
+            }return true;
+        }
+        for(int i=zones.size()-1;i>=0;i--){var a=zones.get(i);if(hit(e.x(),e.y(),a.x,a.y,a.x+a.w,a.y+a.h)){zones.clear();a.action.run();return true;}}
+        return true;
+    }
+
 }

@@ -50,7 +50,9 @@ public final class ProfileSmoke {
     int balance=CosmeticProfile.bingold();
     CosmeticProfile.setBattlePassColour("light_blue");check(CosmeticProfile.battlePassColour().equals("light_blue"),"palette persists");
     CosmeticProfile.buyOrEquip("animation_roll",0);
+    check(CosmeticProfile.buyCrate("crate_rare",0),"stock before Plunder");
     CosmeticProfile.activatePlunderToken();
+    check(CosmeticProfile.openCrate("crate_rare")&&CosmeticProfile.crateCount("crate_rare")==0,"borrowed opening");
     check(CosmeticProfile.buyOrEquip("animation_comet",100),"free token purchase");
     check(CosmeticProfile.bingold()==balance,"plunder free");
     check(CosmeticProfile.buyCrate("crate_mythic",100),"temporary crate");
@@ -58,6 +60,7 @@ public final class ProfileSmoke {
     String permanentDrop=CosmeticProfile.lastCrateReward();
     var field=CosmeticProfile.class.getDeclaredField("plunderExpiresAt");field.setAccessible(true);field.setLong(null,System.currentTimeMillis()-1);
     CosmeticProfile.tick();
+    check(CosmeticProfile.crateCount("crate_rare")==1,"original crate restored");
     check(!CosmeticProfile.isOwned("animation_comet"),"temporary cosmetic expired");
     check(CosmeticProfile.crateAnimation().equals("animation_roll"),"previous animation restored");
     check(CosmeticProfile.isOwned(permanentDrop),"plunder crate drop survives original behavior");

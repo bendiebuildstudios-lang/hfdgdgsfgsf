@@ -32,7 +32,7 @@ public final class PartyNpcPet extends RemotePlayer {
         this.pet=pet;
     }
     @Override public PlayerSkin getSkin(){
-        String url=CosmeticProfile.npcSkin(pet);
+        String url=pet.startsWith("caller_")?PartyBingoNpc.skinUrl():CosmeticProfile.npcSkin(pet);
         if(url.isBlank())return super.getSkin();
         PlayerSkin cached=SKINS.get(url);
         if(cached!=null)return cached;
