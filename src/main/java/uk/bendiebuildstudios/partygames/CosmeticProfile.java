@@ -16,6 +16,7 @@ public final class CosmeticProfile {
     private static boolean developerUnlocks;
     private static long plunderExpiresAt;
     private static final Set<String> PLUNDER_OWNED = new HashSet<>();
+    private static String lastCrateReward = "";
     private CosmeticProfile() {}
 
     /** Starts a two-minute shop token. Purchases made during it are temporary; crate rewards are not. */
@@ -319,8 +320,43 @@ public final class CosmeticProfile {
         return true;
     }
 
-    /** Opens a weighted pet crate. Only unowned rewards can be rolled. */
-    public static synchronized boolean openCrate(String crateId, int price) {
+    public static synchronized int crateCount(String crateId) {
+        load();
+        try { return Math.max(0, Integer.parseInt(DATA.getProperty("crateCount." + crateId, "0"))); }
+        catch (NumberFormatException ignored) { return 0; }
+    }
+
+    public static synchronized int crateKeyCount() {
+        load();
+        try { return Math.max(0, Integer.parseInt(DATA.getProperty("crateKeys", "0"))); }
+        catch (NumberFormatException ignored) { return 0; }
+    }
+
+    public static synchronized boolean buyCrate(String crateId, int price) {
+        load();
+        if (crateId == null || !crateId.startsWith("crate_") || price < 0 || bingold() < price) return false;
+        DATA.setProperty("bingold", Integer.toString(bingold() - price));
+        DATA.setProperty("crateCount." + crateId, Integer.toString(crateCount(crateId) + 1));
+        save();
+        return true;
+    }
+
+    public static synchronized boolean buyCrateKey(int price) {
+        load();
+        if (price < 0 || bingold() < price) return false;
+        DATA.setProperty("bingold", Integer.toString(bingold() - price));
+        DATA.setProperty("crateKeys", Integer.toString(crateKeyCount() + 1));
+        save();
+        return true;
+    }
+
+    public static synchronized String lastCrateReward() { return lastCrateReward; }
+
+    /** Opens one owned crate using one owned key. Crate rewards are permanent, even during Plunder. */
+    public static synchronized boolean openCrate(String crateId) {
+        load();
+        if (crateId == null || !crateId.startsWith("crate_")
+                || crateCount(crateId) <= 0 || crateKeyCount() <= 0) return false;
         load();
         if (!crateId.startsWith("crate_") || bingold() < price) return false;
         String[][] pool = switch (crateId) {
@@ -340,8 +376,10 @@ public final class CosmeticProfile {
             roll -= Integer.parseInt(reward[1]);
             if (roll < 0) { rewardId = reward[0]; break; }
         }
-        DATA.setProperty("bingold", Integer.toString(bingold() - price));
+        DATA.setProperty("crateCount." + crateId, Integer.toString(crateCount(crateId) - 1));
+        DATA.setProperty("crateKeys", Integer.toString(crateKeyCount() - 1));
         DATA.setProperty("owned." + rewardId, "true");
+        lastCrateReward = rewardId;
         save();
         return true;
     }
