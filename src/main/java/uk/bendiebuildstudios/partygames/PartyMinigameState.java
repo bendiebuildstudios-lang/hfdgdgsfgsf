@@ -164,6 +164,11 @@ public final class PartyMinigameState {
             .map(Map.Entry::getKey).findFirst().orElse("");
         if (key.isEmpty()) { source.sendFeedback(Component.literal("§cThat player is not in the Potato Tag list.")); return 0; }
         String removed = POTATO_SELECTION.remove(key);
+        if(active&&game==Game.HOT_POTATO&&(soloTest||PartyGamesRelayClient.isHost())){
+            String id=playerIdForName(removed);
+            if(!id.isBlank())handlePlayerDisconnect(id);
+            if(!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+        }
         source.sendFeedback(Component.literal("§eRemoved " + removed + " from the Potato Tag player list."));
         return 1;
     }
@@ -226,7 +231,7 @@ public final class PartyMinigameState {
             .map(p -> p.id).findFirst().orElse("");
     }
     public static synchronized String potatoHolder() { return potatoHolder; }
-    public static synchronized int potatoSeconds() { return Math.max(0, potatoTicks / 20); }
+    public static synchronized int potatoSeconds() { return Math.max(0, (potatoTicks + 19) / 20); }
     public static synchronized float potatoProgress() { return Math.max(0.0F, Math.min(1.0F, potatoTicks / 400.0F)); }
     public static synchronized List<String> log() { return List.copyOf(log); }
     public static synchronized List<PartyMapEditor.Point> mapTasks() { return List.copyOf(mapTasks); }
@@ -724,7 +729,7 @@ public final class PartyMinigameState {
         if(a==null||b==null||a.distanceToSqr(b)>36)return;
         potatoPreviousHolder = p.id;
         potatoHolder = attacker.id;
-        potatoTicks = 20 * 20;
+        // Keep the fuse running when the potato changes hands.
         note(p.name + " punched " + attacker.name + " and passed the potato!");
     }
 
