@@ -521,7 +521,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                         .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("placebot").then(ClientCommands.argument("bot", StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("1","2","3"),builder))
-                    .executes(context -> PartyMinigameState.isActive()?PartyMinigameState.beginBotPlacement(StringArgumentType.getString(context, "bot"), context.getSource()):PartyMapEditor.setBotSpawn(StringArgumentType.getString(context,"bot"),context.getSource()))))
+                    .executes(context -> PartyMinigameState.active()?PartyMinigameState.beginBotPlacement(StringArgumentType.getString(context, "bot"), context.getSource()):PartyMapEditor.setBotSpawn(StringArgumentType.getString(context,"bot"),context.getSource()))))
                 .then(ClientCommands.literal("beacon").executes(context -> PartyMapEditor.toggleBeacons("", context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.toggleBeacons(StringArgumentType.getString(context, "name"), context.getSource()))))
