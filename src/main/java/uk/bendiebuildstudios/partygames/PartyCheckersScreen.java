@@ -8,31 +8,44 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/** Checkers mode picker, party lobby and interactive draughts board. */
+/** Checkers mode picker, cosmetic shop, owned-item inventory and interactive board. */
 public final class PartyCheckersScreen extends Screen {
+    private enum Category { PIECES, BOARDS, PACKS }
     private int selected=-1;
     private boolean shopOpen;
-    private String shopMessage="Choose a board and piece style.";
+    private boolean inventoryOpen;
+    private Category shopCategory=Category.PIECES;
+    private Category inventoryCategory=Category.PIECES;
+    private String shopMessage="Choose a style to preview it, then click again to buy.";
+    private String selectedPreviewId="";
     private EditBox code;
     private final boolean boardAtInit;
     private final String lobbyAtInit;
+
     public PartyCheckersScreen(){super(Component.literal("Checkers"));boardAtInit=PartyCheckersState.active();lobbyAtInit=PartyGamesRelayClient.lobbyCode();}
     public static void open(){Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());}
+
     @Override protected void init(){
         int cx=width/2;
         if(!boardAtInit){
             if(shopOpen){
-                add("BACK",cx-48,24,96,24,()->{shopOpen=false;clearWidgets();init();});
-                addShop("CANDY PACK • 250", "checker_pack_candy", 250, cx-145, 66, 290, 26);
-                addShop("GUMMY PIECES • 80", "checker_piece_gummy", 80, cx-145, 100, 140, 24);
-                addShop("LOLLIPOP PIECES • 80", "checker_piece_lollipop", 80, cx+5, 100, 140, 24);
-                addShop("JELLYBEAN PIECES • 80", "checker_piece_jellybean", 80, cx-145, 132, 140, 24);
-                addShop("CANDY BOARD • 150", "checker_board_candy", 150, cx+5, 132, 140, 24);
-                addShop("ROYAL BOARD • 150", "checker_board_royal", 150, cx-145, 164, 140, 24);
-                add("CLASSIC PIECES",cx+5,164,140,24,()->{CosmeticProfile.buyOrEquip("checker_piece_classic",0);shopMessage="Classic pieces equipped.";});
-                addShop("STAR PIECES • 100","checker_piece_star",100,cx-145,196,140,24);
-                addShop("HEART PIECES • 100","checker_piece_heart",100,cx+5,196,140,24);
-                add("CLASSIC BOARD",cx-70,228,140,24,()->{CosmeticProfile.buyOrEquip("checker_board_classic",0);shopMessage="Classic board equipped.";});
+                add("BACK",cx-48,24,96,24,()->{shopOpen=false;selectedPreviewId="";clearWidgets();init();});
+                add("PIECES",cx-150,58,96,22,()->{shopCategory=Category.PIECES;selectedPreviewId="";clearWidgets();init();});
+                add("BOARDS",cx-48,58,96,22,()->{shopCategory=Category.BOARDS;selectedPreviewId="";clearWidgets();init();});
+                add("PACKS",cx+54,58,96,22,()->{shopCategory=Category.PACKS;selectedPreviewId="";clearWidgets();init();});
+                if(shopCategory==Category.PACKS){
+                    if(!CosmeticProfile.isOwned("checker_pack_candy"))
+                        addShop("CANDY PACK • SAVE 140 BG + BONUS BOARD","checker_pack_candy",250,cx-145,100,290,28);
+                }else if(shopCategory==Category.PIECES){
+                    addShop("GUMMY PIECES","checker_piece_gummy",80,cx-145,96,140,24);
+                    addShop("LOLLIPOP PIECES","checker_piece_lollipop",80,cx+5,96,140,24);
+                    addShop("JELLYBEAN PIECES","checker_piece_jellybean",80,cx-145,128,140,24);
+                    addShop("STAR PIECES","checker_piece_star",100,cx+5,128,140,24);
+                    addShop("HEART PIECES","checker_piece_heart",100,cx-145,160,140,24);
+                }else{
+                    addShop("CANDY BOARD","checker_board_candy",150,cx-145,96,140,24);
+                    addShop("ROYAL BOARD","checker_board_royal",150,cx+5,96,140,24);
+                }
                 return;
             }
             if(!PartyGamesRelayClient.isConnected()){
@@ -47,21 +60,60 @@ public final class PartyCheckersScreen extends Screen {
                 if(PartyGamesRelayClient.isHost())add("START MULTIPLAYER CHECKERS",cx-110,height/2-16,220,30,()->{PartyCheckersState.startMultiplayer();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
                 add("LEAVE PARTY",cx-110,height/2+24,220,24,()->{PartyGamesRelayClient.leave();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
             }
+        }else if(inventoryOpen){
+            add("BACK",cx-48,24,96,24,()->{inventoryOpen=false;clearWidgets();init();});
+            add("PIECES",cx-100,60,96,22,()->{inventoryCategory=Category.PIECES;clearWidgets();init();});
+            add("BOARDS",cx+4,60,96,22,()->{inventoryCategory=Category.BOARDS;clearWidgets();init();});
+            if(inventoryCategory==Category.PIECES){
+                addOwned("checker_piece_classic","CLASSIC PIECES",cx-145,100);
+                addOwned("checker_piece_gummy","GUMMY PIECES",cx+5,100);
+                addOwned("checker_piece_lollipop","LOLLIPOP PIECES",cx-145,132);
+                addOwned("checker_piece_jellybean","JELLYBEAN PIECES",cx+5,132);
+                addOwned("checker_piece_star","STAR PIECES",cx-145,164);
+                addOwned("checker_piece_heart","HEART PIECES",cx+5,164);
+            }else{
+                addOwned("checker_board_classic","CLASSIC BOARD",cx-145,100);
+                addOwned("checker_board_candy","CANDY BOARD",cx+5,100);
+                addOwned("checker_board_royal","ROYAL BOARD",cx-145,132);
+            }
         }else{
-            add("RESTART",width/2-104,height-42,88,24,()->PartyCheckersState.restart());
-            add("CLOSE",width/2+16,height-42,88,24,()->{PartyCheckersState.stop();Minecraft.getInstance().gui.setScreen(null);});
+            add("RESTART",width/2-156,height-42,88,24,()->PartyCheckersState.restart());
+            add("INVENTORY",width/2-44,height-42,88,24,()->{inventoryOpen=true;clearWidgets();init();});
+            add("CLOSE",width/2+68,height-42,88,24,()->{PartyCheckersState.stop();Minecraft.getInstance().gui.setScreen(null);});
         }
     }
-    private void add(String label,int x,int y,int w,int h,Runnable run){addRenderableWidget(Button.builder(Component.literal(label),b->run.run()).bounds(x,y,w,h).build());}
+
+    private void add(String label,int x,int y,int w,int h,Runnable run){
+        addRenderableWidget(Button.builder(Component.literal(label),b->run.run()).bounds(x,y,w,h).build());
+    }
     private void addShop(String label,String id,int price,int x,int y,int w,int h){
-        boolean owned=CosmeticProfile.isOwned(id);
-        add(owned?(CosmeticProfile.isEquipped(id)?"EQUIPPED":"EQUIP"):label+"  •  "+price+" BG",x,y,w,h,()->{
-            boolean ok=CosmeticProfile.buyOrEquip(id,price);
-            shopMessage=ok?(owned?"Equipped!":"Purchased and equipped!"):"Not enough Bingold.";
+        if(CosmeticProfile.isOwned(id))return;
+        String action=(id.equals(selectedPreviewId)?"BUY ":"PREVIEW ")+label+" • "+price+" BG";
+        add(action,x,y,w,h,()->{
+            if(!id.equals(selectedPreviewId)){
+                selectedPreviewId=id;
+                shopMessage="Preview selected • click the item again to buy.";
+            }else{
+                boolean ok=CosmeticProfile.buyOrEquip(id,price);
+                shopMessage=ok?"Selection updated.":"Not enough Bingold.";
+                if(ok)selectedPreviewId="";
+            }
             clearWidgets();init();
         });
     }
-    @Override public void tick(){super.tick();if(!boardAtInit&&(PartyCheckersState.active()||!lobbyAtInit.equals(PartyGamesRelayClient.lobbyCode())))Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());}
+    private void addOwned(String id,String label,int x,int y){
+        if(!CosmeticProfile.isOwned(id))return;
+        add(label+(CosmeticProfile.isEquipped(id)?" • EQUIPPED":""),x,y,140,24,()->{
+            CosmeticProfile.buyOrEquip(id,0);clearWidgets();init();
+        });
+    }
+
+    @Override public void tick(){
+        super.tick();
+        if(!boardAtInit&&(PartyCheckersState.active()||!lobbyAtInit.equals(PartyGamesRelayClient.lobbyCode())))
+            Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
+    }
+
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
         if(PartyCheckersState.active()&&!inventoryOpen){
             int size=Math.min(440,Math.min(width-32,height-112));int left=(width-size)/2,top=(height-size)/2-8;
@@ -76,6 +128,7 @@ public final class PartyCheckersScreen extends Screen {
         }
         return super.mouseClicked(e,dbl);
     }
+
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
         g.fill(0,0,width,height,0xFF10162D);int cx=width/2;
         g.centeredText(font,Component.literal("🔴  CHECKERS"),cx,18,0xFFFFD84D);
@@ -84,6 +137,7 @@ public final class PartyCheckersScreen extends Screen {
                 g.fill(cx-170,42,cx+170,266,0xEE151B2A);g.fill(cx-170,42,cx+170,46,0xFFFFD84D);
                 g.centeredText(font,Component.literal("CHECKERS SHOP"),cx,52,0xFFFFD84D);
                 g.centeredText(font,Component.literal("BINGOLD: "+CosmeticProfile.bingold()),cx,68,0xFFFFFFFF);
+                drawShopPreview(g,cx);
                 g.centeredText(font,Component.literal(shopMessage),cx,248,0xFFB8C8FF);
             }else g.centeredText(font,Component.literal("SINGLEPLAYER OR MULTIPLAYER"),cx,height/2-82,0xFFFFFFFF);
             if(PartyGamesRelayClient.isConnected()){
@@ -91,6 +145,11 @@ public final class PartyCheckersScreen extends Screen {
                 g.centeredText(font,Component.literal(PartyGamesRelayClient.isHost()?"You are Red • host starts":"Waiting for host to start checkers"),cx,height/2+122,0xFFFFFFFF);
                 int y=height/2+148;for(var p:PartyGamesRelayClient.players()){g.centeredText(font,Component.literal(p.name()+(p.host()?" • HOST":"")),cx,y,0xFFFFFFFF);y+=15;}
             }
+        }else if(inventoryOpen){
+            g.fill(cx-170,42,cx+170,266,0xEE151B2A);g.fill(cx-170,42,cx+170,46,0xFFFFD84D);
+            g.centeredText(font,Component.literal("CHECKERS INVENTORY"),cx,52,0xFFFFD84D);
+            g.centeredText(font,Component.literal(inventoryCategory==Category.PIECES?"OWNED PIECE STYLES":"OWNED BOARD COLOURS"),cx,88,0xFFFFFFFF);
+            g.centeredText(font,Component.literal("Select an owned item to equip it."),cx,232,0xFFB8C8FF);
         }else{
             g.centeredText(font,Component.literal(PartyCheckersState.message()),cx,42,0xFFFFFFFF);
             int size=Math.min(440,Math.min(width-32,height-112));int left=(width-size)/2,top=(height-size)/2-8,cell=size/8;
@@ -99,24 +158,45 @@ public final class PartyCheckersScreen extends Screen {
                 String boardStyle=CosmeticProfile.equippedCheckerBoard();
                 int light=boardStyle.equals("checker_board_candy")?0xFFFFC6E6:boardStyle.equals("checker_board_royal")?0xFFE8D18C:0xFFE9D2AE;
                 int dark=boardStyle.equals("checker_board_candy")?0xFF4A6BD9:boardStyle.equals("checker_board_royal")?0xFF263C72:0xFF79543D;
-                // Standard checkers starts with pieces on the dark squares.
                 int color=((row+col)&1)==0?dark:light;
                 if(selected==sq)color=0xFFE6C84F;
-                
                 g.fill(x,y,x+cell,y+cell,color);
                 String piece=PartyCheckersState.pieceAt(sq);
                 if(!piece.equals(".")){
                     boolean red=piece.equals("r")||piece.equals("R");
-                    // One equipped piece design is used by both colours. Only the
-                    // red/black palette changes, never the design from square to square.
-                    String style=CosmeticProfile.equippedCheckerPiece();
-                    drawCheckerPiece(g,x,y,cell,red,Character.isUpperCase(piece.charAt(0)),style);
+                    drawCheckerPiece(g,x,y,cell,red,Character.isUpperCase(piece.charAt(0)),CosmeticProfile.equippedCheckerPiece());
                 }
             }
             g.centeredText(font,Component.literal(PartyCheckersState.multiplayer()?(PartyCheckersState.localRed()?"You are Red":"You are Black"):"You are Red • Bot is Black"),cx,top+size+8,0xFFB8C8FF);
         }
         super.extractRenderState(g,mx,my,delta);
     }
+
+    private void drawShopPreview(GuiGraphicsExtractor g,int cx){
+        if(selectedPreviewId.isBlank())return;
+        if(selectedPreviewId.startsWith("checker_piece_")){
+            drawCheckerPiece(g,cx-22,176,44,true,false,selectedPreviewId);
+            g.centeredText(font,Component.literal("PIECE STYLE PREVIEW"),cx,226,0xFFFFD45A);
+        }else if(selectedPreviewId.startsWith("checker_board_")){
+            drawBoardSwatch(g,cx-36,164,18,selectedPreviewId);
+            g.centeredText(font,Component.literal("BOARD COLOUR PREVIEW"),cx,240,0xFFFFD45A);
+        }else if(selectedPreviewId.equals("checker_pack_candy")){
+            drawCheckerPiece(g,cx-66,176,38,true,false,"checker_piece_gummy");
+            drawCheckerPiece(g,cx-19,176,38,true,false,"checker_piece_lollipop");
+            drawCheckerPiece(g,cx+28,176,38,true,false,"checker_piece_jellybean");
+            g.centeredText(font,Component.literal("3 PIECE STYLES + CANDY BOARD"),cx,226,0xFFFFD45A);
+        }else if(shopCategory==Category.PACKS){
+            g.centeredText(font,Component.literal("PACK REWARDS PREVIEW"),cx,204,0xFFFFD45A);
+        }
+    }
+    private void drawBoardSwatch(GuiGraphicsExtractor g,int left,int top,int cell,String style){
+        boolean candy=style.equals("checker_board_candy"),royal=style.equals("checker_board_royal");
+        int light=candy?0xFFFFC6E6:royal?0xFFE8D18C:0xFFE9D2AE;
+        int dark=candy?0xFF4A6BD9:royal?0xFF263C72:0xFF79543D;
+        for(int row=0;row<4;row++)for(int col=0;col<4;col++)
+            g.fill(left+col*cell,top+row*cell,left+(col+1)*cell,top+(row+1)*cell,((row+col)&1)==0?dark:light);
+    }
+
     private static void drawCheckerPiece(GuiGraphicsExtractor g,int x,int y,int cell,boolean red,boolean king,String style){
         int cx=x+cell/2,cy=y+cell/2+1,r=Math.max(5,cell/2-4);
         int edge=0xFF171717;
