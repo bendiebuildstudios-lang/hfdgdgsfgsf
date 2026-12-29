@@ -569,14 +569,13 @@ public final class PartyGamesGameScreen extends Screen {
             String key = uuid;
             merged.putIfAbsent(key, new PartyGamesRelayClient.Player(
                 PartyGamesRelayClient.playerId().isBlank() ? "local:" + uuid : PartyGamesRelayClient.playerId(),
-                client.getUser().getName(), PartyGamesRelayClient.isHost(), uuid));
+                "Player", PartyGamesRelayClient.isHost(), uuid));
         }
         return List.copyOf(merged.values());
     }
 
     private static String displayPlayerName(String id) {
-        return displayPlayers().stream().filter(player -> player.id().equals(id))
-            .map(PartyGamesRelayClient.Player::name).findFirst().orElse(PartyGamesRelayClient.playerName(id));
+        return "Player";
     }
 
     private static void drawWinnerHeads(GuiGraphicsExtractor graphics, int centreX, int y, List<String> winnerIds) {
@@ -595,7 +594,7 @@ public final class PartyGamesGameScreen extends Screen {
                 UUID uuid = UUID.fromString(winner.uuid());
                 PlayerSkin skin = PARTY_SKINS.get(winner.uuid());
                 if (skin == null && PENDING_SKINS.add(winner.uuid())) {
-                    Minecraft.getInstance().getSkinManager().get(new GameProfile(uuid, winner.name()))
+                    Minecraft.getInstance().getSkinManager().get(new GameProfile(uuid, "Player"))
                         .whenComplete((result, error) -> {
                             if (result != null) result.ifPresent(value -> PARTY_SKINS.put(winner.uuid(), value));
                             PENDING_SKINS.remove(winner.uuid());
@@ -611,7 +610,7 @@ public final class PartyGamesGameScreen extends Screen {
             } catch (RuntimeException ignored) {
                 graphics.fill(x, y, x + headSize, y + headSize, 0xFF405A7A);
                 graphics.centeredText(Minecraft.getInstance().font,
-                    Component.literal(winner.name().isEmpty() ? "?" : winner.name().substring(0, 1).toUpperCase()),
+                    Component.literal("P"),
                     x + headSize / 2, y + Math.max(0, headSize / 4), 0xFFFFFFFF);
             }
             x += headSize + gap;
@@ -659,7 +658,7 @@ public final class PartyGamesGameScreen extends Screen {
                 PlayerSkin skin = PARTY_SKINS.get(id);
                 if (skin == null) {
                     if (PENDING_SKINS.add(id)) {
-                        Minecraft.getInstance().getSkinManager().get(new GameProfile(uuid, player.name()))
+                        Minecraft.getInstance().getSkinManager().get(new GameProfile(uuid, "Player"))
                             .whenComplete((result, error) -> {
                                 if (result != null) result.ifPresent(value -> PARTY_SKINS.put(id, value));
                                 PENDING_SKINS.remove(id);
@@ -676,7 +675,7 @@ public final class PartyGamesGameScreen extends Screen {
                 }
             } catch (RuntimeException error) {
                 graphics.fill(x, y, x + headSize, y + headSize, player.host() ? 0xFFFFD84D : 0xFF405A7A);
-                String initial = player.name().isEmpty() ? "?" : player.name().substring(0, 1).toUpperCase();
+                String initial = "P";
                 graphics.centeredText(Minecraft.getInstance().font, Component.literal(initial), x + headSize / 2, y + Math.max(0, headSize / 4), 0xFFFFFFFF);
             }
             x += headSize + gap;
