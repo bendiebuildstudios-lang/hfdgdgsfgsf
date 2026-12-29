@@ -1065,7 +1065,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private static net.minecraft.world.item.ItemStack rewardStack(String id){
         var item=net.minecraft.world.item.Items.PAPER;
         if(id.startsWith("bingold:"))item=net.minecraft.world.item.Items.GOLD_INGOT;
-        else if(id.startsWith("crate:"))item=id.contains("mythic")?net.minecraft.world.item.Items.ENDER_CHEST:net.minecraft.world.item.Items.CHEST;
+        else if(id.startsWith("crate:"))return CosmeticProfile.crateModel(id.substring(6));
         else if(id.equals("crate_key"))item=net.minecraft.world.item.Items.TRIPWIRE_HOOK;
         else if(id.startsWith("stamp_"))item=net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("minecraft","green_dye"));
         else if(id.startsWith("card_"))item=net.minecraft.world.item.Items.FILLED_MAP;
@@ -1087,7 +1087,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private void largeItem(GuiGraphicsExtractor g,net.minecraft.world.item.ItemStack stack,int x,int y,float size){
         if(stack.isEmpty())return;
         g.pose().pushMatrix();g.pose().translate(x,y);g.pose().scale(size/16f,size/16f);
-        g.item(stack,0,0);g.pose().popMatrix();
+        try{g.item(stack,0,0);}finally{g.pose().popMatrix();}
     }
     private void drawBattlePass(GuiGraphicsExtractor g,int mouseX,int mouseY){
         g.fill(0,0,width,height,0xFF0D071A);
@@ -1199,9 +1199,8 @@ public final class PartyGamesMenuScreen extends Screen {
         centered(g,"Bingold "+CosmeticProfile.bingold()+"   •   Keys "+CosmeticProfile.crateKeyCount(),cx,31,col);
         g.fill(12,12,82,34,0xFF312A48);centered(g,"INVENTORY",47,19,0xFFFFFFFF);
         centered(g,crateRoomId.substring(6).toUpperCase(java.util.Locale.ROOT)+" CRATE",cx,54,col);
-        var chosen=HungerGamesMapManager.chestStack(false);
-        if(chosen.isEmpty())chosen=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CHEST);
-        largeItem(g,chosen,cx-44,cy-55,88);
+        var chosen=CosmeticProfile.crateModel(crateRoomId);
+        if(crateReveal.isBlank())largeItem(g,chosen,cx-44,cy-55,88);
         wrappedLabel(g,shopItemDescription(crateRoomId),Math.max(12,cx-135),cy+40,270,12,3,0xFFD9D6E9);
         int y=height-44,cardW=Math.max(42,Math.min(87,(width-136)/3-5));
         for(int i=0;i<3;i++){
@@ -1213,8 +1212,7 @@ public final class PartyGamesMenuScreen extends Screen {
         int openX=width-110;g.fill(openX,y,width-12,y+32,col);centered(g,"OPEN CRATE",openX+49,y+11,0xFF1C1329);
         if(!crateStatus.isBlank())centered(g,crateStatus,cx,height-59,0xFFFFD84D);
         if(crateReveal.isBlank())return;
-        g.blurBeforeThisStratum();
-        g.fill(0,0,width,height,0x99301E45);
+        g.fill(0,0,width,height,0xFF301E45);
         float t=(System.currentTimeMillis()-crateRevealStart)/1000f;
         String animation=CosmeticProfile.crateAnimation();
         if(t<3.0f){
