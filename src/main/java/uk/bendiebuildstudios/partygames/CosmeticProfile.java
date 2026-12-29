@@ -318,6 +318,7 @@ public final class CosmeticProfile {
         for(String key:List.of("petHatItem","petHatName","petHatAvailability","petHatValue","cosmeticPrice.custom_pet_hat","cosmeticTier.custom_pet_hat")){
             if(DATA.containsKey(key))CATALOG.setProperty(key,DATA.getProperty(key));else CATALOG.remove(key);
         }
+        if(itemId==null||itemId.isBlank())CATALOG.remove("petHatModel");
         saveCatalog();
         save();
     }
