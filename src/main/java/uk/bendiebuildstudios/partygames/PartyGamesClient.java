@@ -337,20 +337,6 @@ public final class PartyGamesClient implements ClientModInitializer {
                     boolean ok=CosmeticProfile.rename(StringArgumentType.getString(c,"name"));c.getSource().sendFeedback(Component.literal(ok?"Pet renamed.":"Requires a Name Tag and a name of 1-24 characters."));return ok?1:0;})))
                 .then(ClientCommands.literal("dye").then(ClientCommands.argument("index",IntegerArgumentType.integer(0,9)).executes(c->{
                     boolean ok=CosmeticProfile.dye(IntegerArgumentType.getInteger(c,"index"));c.getSource().sendFeedback(Component.literal(ok?"Wolf collar dyed.":"Unlock this dye in the Battle Pass."));return ok?1:0;})))
-                .then(ClientCommands.literal("if").then(ClientCommands.argument("entry",StringArgumentType.greedyString()).executes(c->{
-                    String spec=StringArgumentType.getString(c,"entry");
-                    int slot=ParkItems.nextSlot();
-                    int split=spec.indexOf('|');
-                    if(split<1||spec.substring(0,split).isBlank()||spec.substring(split+1).isBlank()){
-                        c.getSource().sendFeedback(Component.literal("§eHold an item and use /bingo if <name> | <subtitle>"));return 0;
-                    }
-                    if(slot==0){c.getSource().sendFeedback(Component.literal("§eAll 40 IF slots are filled. Use /bingo imaginefun <slot> <name> | <subtitle> to replace one."));return 0;}
-                    boolean ok=ParkItems.put(slot,spec);
-                    c.getSource().sendFeedback(Component.literal(ok?"§aIF #"+slot+" • "+ParkItems.name(slot)+" • "+ParkItems.count()+"/40":"§cCould not save. Hold an item in your main hand."));
-                    return ok?1:0;
-                })))
-                .then(ClientCommands.literal("imaginefun").requires(src->authorizedDeveloper()).then(ClientCommands.argument("slot",IntegerArgumentType.integer(1,40)).then(ClientCommands.argument("name",StringArgumentType.greedyString()).executes(c->{
-                    boolean ok=ParkItems.put(IntegerArgumentType.getInteger(c,"slot"),StringArgumentType.getString(c,"name"));c.getSource().sendFeedback(Component.literal(ok?"Model saved. "+ParkItems.count()+"/40":"Hold an item and supply a name."));return ok?1:0;}))))
                 .executes(context -> {
                     var client = net.minecraft.client.Minecraft.getInstance();
                     if (PartyGamesGameState.active && !PartyGamesGameState.won) {
@@ -456,6 +442,20 @@ public final class PartyGamesClient implements ClientModInitializer {
             registerHgMap.accept("HGmap");registerHgMap.accept("BRmap");
 
             dispatcher.register(ClientCommands.literal("amap")
+                .then(ClientCommands.literal("if").then(ClientCommands.argument("entry",StringArgumentType.greedyString()).executes(c->{
+                    String spec=StringArgumentType.getString(c,"entry");
+                    int slot=ParkItems.nextSlot();
+                    int split=spec.indexOf('|');
+                    if(split<1||spec.substring(0,split).isBlank()||spec.substring(split+1).isBlank()){
+                        c.getSource().sendFeedback(Component.literal("§eHold an item and use /amap if <name> | <subtitle>"));return 0;
+                    }
+                    if(slot==0){c.getSource().sendFeedback(Component.literal("§eAll 40 IF slots are filled. Use /amap imaginefun <slot> <name> | <subtitle> to replace one."));return 0;}
+                    boolean ok=ParkItems.put(slot,spec);
+                    c.getSource().sendFeedback(Component.literal(ok?"§aIF #"+slot+" • "+ParkItems.name(slot)+" • "+ParkItems.count()+"/40":"§cCould not save. Hold an item in your main hand."));
+                    return ok?1:0;
+                })))
+                .then(ClientCommands.literal("imaginefun").requires(src->authorizedDeveloper()).then(ClientCommands.argument("slot",IntegerArgumentType.integer(1,40)).then(ClientCommands.argument("name",StringArgumentType.greedyString()).executes(c->{
+                    boolean ok=ParkItems.put(IntegerArgumentType.getInteger(c,"slot"),StringArgumentType.getString(c,"name"));c.getSource().sendFeedback(Component.literal(ok?"Model saved. "+ParkItems.count()+"/40":"Hold an item and supply a name."));return ok?1:0;}))))
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
                     .then(ClientCommands.argument("gamemode", StringArgumentType.word())
                         .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato"),builder))
