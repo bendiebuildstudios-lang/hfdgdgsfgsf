@@ -1252,7 +1252,7 @@ public final class PartyGamesMenuScreen extends Screen {
             PartyGamesGameScreen.drawPlayerPreviewSafe(g,left+Math.round(586*scale),top+Math.round(91*scale),left+Math.round(746*scale),top+Math.round(370*scale),Math.max(1,Math.round(103*scale)),mouseX,mouseY,mc.player);
             PartyGamesGameScreen.drawPetPreviewAt(g,font,left+Math.round(696*scale),top+Math.round(207*scale),left+Math.round(764*scale),top+Math.round(270*scale),1.27f*scale,pet,accessory,particle,false);
             g.pose().pushMatrix();g.pose().translate(left,top);g.pose().scale(scale,scale);
-            if(CosmeticProfile.isNpcPet(pet)&&CosmeticProfile.npcSkin(pet).isBlank())centered(g,"Skin not configured",772,379,0xFFFFD84D);
+            if(CosmeticProfile.isNpcPet(pet)&&CosmeticProfile.npcSkin(pet).isBlank()&&!(pet.equals("deadpool_pet")&&!CosmeticProfile.npcSkin("deadpool").isBlank()))centered(g,"Skin not configured",772,379,0xFFFFD84D);
         }
         if(reward.startsWith("card_")||reward.startsWith("checker_board")||reward.startsWith("accessory_")||CosmeticProfile.isCustomHat(reward))model(g,reward,706,220,166);
         centered(g,font.plainSubstrByWidth(reward.equals("name_tag")?"Rename any of your pets.":reward.startsWith("wolf_dye_")?"Dye your wolf’s collar.":shopItemDescription(reward),266),690,422,WHITE);
@@ -1587,7 +1587,7 @@ public final class PartyGamesMenuScreen extends Screen {
             String[] info={"PLAYER PROFILE","Bingo wins   "+CosmeticProfile.wins(),"Pass tier   "+CosmeticProfile.battlePassTier()+" / 60","Pet   "+CosmeticProfile.petName(CosmeticProfile.equipped()),"Hat   "+rewardName(CosmeticProfile.equippedAccessory()),"Name tags   "+CosmeticProfile.tags()};
             for(int i=0;i<info.length;i++)label(g,info[i],x+5,44+i*14,i==0?GOLD:WHITE);
             for(int i=0;i<2;i++){boolean hud=i==1;key(g,(hud?"HUD":"MENU")+" COLOUR",x+5,130+i*22,x-15,19,false,()->CosmeticProfile.changeTint(hud));}
-            pad(g,x+5,175,x-15,13,PassArt.palette[CosmeticProfile.tint(true)]);
+            pad(g,x+5,175,x-15,13,CosmeticProfile.hud());
             centered(g,"HUD  •  NOW CALLING  42",x+x/2,178,WHITE);
             key(g,"PET SETTINGS",6,height-28,x-12,21,false,this::editPet);
             key(g,"EDIT COSMETICS",x+5,height-28,x-15,21,true,()->go(Page.INVENTORY));

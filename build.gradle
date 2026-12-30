@@ -470,3 +470,27 @@ tasks.register("prepareBattlePassPalettes") {
 sourceSets.main.resources.srcDir(battlePassPalettes)
 tasks.named("processResources").configure { dependsOn("prepareBattlePassPalettes") }
 tasks.named("sourcesJar").configure { dependsOn("prepareBattlePassPalettes") }
+
+// Only offer recordings actually packaged, including optional British variants.
+tasks.named("processResources").configure {
+    doLast {
+        def assets = new File(destinationDir, "assets/partygames")
+        def file = new File(assets, "sounds.json")
+        def events = new groovy.json.JsonSlurper().parse(file)
+        def calls = ["bingo/claim", "bingo/scribble", "bingo/image/disney/stitch",
+                     "bingo/image/disney/scrooge", "bingo/image/fortnite/boogie_bomb"]
+        [british:90, american:75, arcade:80].each { mode, count ->
+            (1..count).each { n -> calls.add("bingo/" + mode + "/" + n) }
+        }
+        calls.each { key ->
+            def event = events[key]
+            if (!event) throw new GradleException("Unregistered Bingo sound " + key)
+            event.sounds = event.sounds.findAll { entry ->
+                def name = entry.name.toString().replace("partygames:", "")
+                new File(assets, "sounds/" + name + ".ogg").isFile()
+            }
+            if (!event.sounds) throw new GradleException("No packaged sound for " + key)
+        }
+        file.setText(groovy.json.JsonOutput.toJson(events), "UTF-8")
+    }
+}

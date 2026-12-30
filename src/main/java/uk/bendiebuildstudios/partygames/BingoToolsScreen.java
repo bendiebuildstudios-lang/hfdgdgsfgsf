@@ -15,7 +15,10 @@ final class BingoToolsScreen extends Screen {
         g.fill(0,0,width,height,0xff17152c);
         String title=selector?"SOUND PREVIEW":mode==null?"DEVELOPER  •  CREATE CODE":mode.name().replace('_',' ')+"  •  CALL PREVIEW";
         g.centeredText(font,Component.literal(title),width/2,12,0xffffd657);
-        if(!status.isBlank())g.centeredText(font,Component.literal(status),width/2,143,0xffffffff);
+        if(!status.isBlank()){
+            if(mode==null)g.centeredText(font,Component.literal(status),width/2,143,0xffffffff);
+            else g.centeredText(font,Component.literal(status),width/2,22,0xffffce8e);
+        }
         super.extractRenderState(g,mx,my,delta);
     }
     BingoToolsScreen(PartyGamesGameState.Mode mode){
@@ -57,7 +60,10 @@ final class BingoToolsScreen extends Screen {
         for(int i=0;i<count&&page*count+i<max;i++){
             int n=page*count+i+1;
             String prefix=mode==PartyGamesGameState.Mode.ARCADE_4X4?new String[]{"§c","§e","§9","§f"}[(n-1)/20]:"";
-            button(prefix+n,x+i%7*40,31+i/7*21,38,()->PartyGamesAudio.playNumber(mode,n));
+            button(prefix+n,x+i%7*40,31+i/7*21,38,()->{
+                status=mode==PartyGamesGameState.Mode.ARCADE_4X4&&n==55?"Blue 55 • American voice fallback":"";
+                PartyGamesAudio.playNumber(mode,n);
+            });
         }
         if(page>0)button("Previous",x,height-24,76,()->{page--;rebuildWidgets();});
         if((page+1)*count<max)button("Next",x+204,height-24,76,()->{page++;rebuildWidgets();});
