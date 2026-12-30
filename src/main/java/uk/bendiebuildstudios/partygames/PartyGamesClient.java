@@ -64,7 +64,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 40;
+    public static final int VARIANT = 41;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -183,8 +183,18 @@ public final class PartyGamesClient implements ClientModInitializer {
             return 0;
         }
         String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(client.player.getMainHandItem().getItem()).toString();
-        String model=HeldModel.encode(client.player.getMainHandItem());
-        if(model.isBlank()){source.sendFeedback(Component.literal("§cCould not save held item metadata."));return 0;}
+        String model;
+        try {
+            var held = client.player.getMainHandItem().copyWithCount(1);
+            model = HeldModel.encode(held);
+            if (model.isBlank() || !net.minecraft.world.item.ItemStack.isSameItemSameComponents(held, HeldModel.decode(model,itemId))) {
+                source.sendFeedback(Component.literal("§cHat data did not survive saving. The existing hat was left unchanged."));
+                return 0;
+            }
+        } catch (RuntimeException ex) {
+            source.sendFeedback(Component.literal("§cCould not read the held hat's components. Nothing was changed."));
+            return 0;
+        }
         String id=CosmeticProfile.registerCustomHat(name,itemId,model,destination,value);
         if(id.isBlank()){source.sendFeedback(Component.literal("§cCould not save named hat. Use a unique name of up to 48 characters."));return 0;}
         String detail = destination.equals("shop") ? "price: " + value + " Bingold" : "Battle Pass tier: " + value;
@@ -313,7 +323,11 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .then(ClientCommands.argument("reward",StringArgumentType.string()).executes(c->{PartyRewardService.gift(StringArgumentType.getString(c,"player"),StringArgumentType.getString(c,"reward"),r->c.getSource().sendFeedback(Component.literal(r.text())));return 1;}))));
             dispatcher.register(ClientCommands.literal("plunder").executes(context -> {
                 if(!authorizedDeveloper()){context.getSource().sendFeedback(Component.literal("§cDeveloper access is restricted."));return 0;}
-                CosmeticProfile.activatePlunderToken();PartyPlunderHud.show();
+                if(!CosmeticProfile.activatePlunderToken()){
+                    context.getSource().sendFeedback(Component.literal("§cCould not save Plunder activation. Your previous token state was restored."));
+                    return 0;
+                }
+                PartyPlunderHud.show();
                 context.getSource().sendFeedback(Component.literal("§6Pirate Token activated for you for two minutes. Free purchases expire with the token."));return 1;
             }));
             dispatcher.register(ClientCommands.literal("bingo")

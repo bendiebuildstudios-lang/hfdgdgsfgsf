@@ -746,6 +746,7 @@ public final class PartyGamesWorldRenderer {
         }
         var tasks=playing?PartyMinigameState.mapTasks():PartyMapEditor.activeTasks();
         for(int i=0;i<tasks.size();i++){
+            if(playing && PartyMinigameState.taskCompleted(PartyMinigameState.localPlayerId(),i)) continue;
             var model=playing?PartyMinigameState.mapTaskModel(i):PartyMapEditor.taskModel(i);
             var point=tasks.get(i);
             var client=Minecraft.getInstance();
@@ -762,7 +763,7 @@ public final class PartyGamesWorldRenderer {
                     poseStack.popPose();
                 }
             }
-            if(!playing||!PartyMinigameState.taskCompleted(PartyMinigameState.localPlayerId(),i))drawMapBeacon(context,poseStack,point,255,230,80);
+            drawMapBeacon(context,poseStack,point,255,230,80);
         }
     }
 

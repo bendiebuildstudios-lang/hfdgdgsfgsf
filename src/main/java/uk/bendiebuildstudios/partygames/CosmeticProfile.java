@@ -28,9 +28,15 @@ public final class CosmeticProfile {
     private CosmeticProfile() {}
 
     /** Starts a two-minute shop token. Purchases made during it are temporary; crate rewards are not. */
-    public static synchronized void activatePlunderToken() {
+    public static synchronized boolean activatePlunderToken() {
         load();
         expirePlunderTokenIfNeeded();
+        Properties before = new Properties();
+        before.putAll(DATA);
+        var owned = new HashSet<>(PLUNDER_OWNED);
+        var crates = new HashMap<>(PLUNDER_CRATES);
+        int keys = PLUNDER_KEYS;
+        long expiry = plunderExpiresAt;
         if (plunderExpiresAt <= System.currentTimeMillis()) {
             for(String key:DATA.stringPropertyNames())if(EQUIPMENT_KEYS.contains(key)||key.startsWith("equippedAccessory."))
                 DATA.setProperty("plunderBefore."+key,DATA.getProperty(key));
@@ -43,7 +49,7 @@ public final class CosmeticProfile {
         // Unlock pass cosmetics as temporary ownership, without modifying XP or receipts.
         for(int tier=1;tier<=60;tier++)for(int slot=0;slot<2;slot++){
             String reward=battlePassReward(tier,slot);
-            if(reward.matches("[a-z0-9_]{1,64}")&&!reward.equals("crate_key")&&!permanentOwned(reward))PLUNDER_OWNED.add(reward);
+            if(reward.matches("[a-z0-9_]{1,64}")&&!reward.equals("crate_key")&&!reward.equals("name_tag")&&!permanentOwned(reward))PLUNDER_OWNED.add(reward);
         }
         for(var hat:customHats())if("battlepass".equals(hat.availability())&&!permanentOwned(hat.id()))PLUNDER_OWNED.add(hat.id());
         if (PLUNDER_OWNED.isEmpty()) DATA.remove("plunderOwned");
@@ -52,7 +58,13 @@ public final class CosmeticProfile {
         else DATA.setProperty("plunderKeys", Integer.toString(PLUNDER_KEYS));
         for (var entry : PLUNDER_CRATES.entrySet())
             DATA.setProperty("plunderCrateCount." + entry.getKey(), Integer.toString(entry.getValue()));
-        save();
+        if (save()) return true;
+        DATA.clear(); DATA.putAll(before);
+        PLUNDER_OWNED.clear(); PLUNDER_OWNED.addAll(owned);
+        PLUNDER_CRATES.clear(); PLUNDER_CRATES.putAll(crates);
+        PLUNDER_KEYS = keys;
+        plunderExpiresAt = expiry;
+        return false;
     }
 
     public static synchronized int plunderSecondsRemaining() {
@@ -844,6 +856,10 @@ public final class CosmeticProfile {
         return developerUnlocks?60000:Math.max(0,Math.min(60000,xp));
     }
     public static synchronized int battlePassXP(){load();return plunderActive()?60000:legitimateBattlePassXP();}
+    public static synchronized int earnedBattlePassTier(){load();return legitimateBattlePassXP()/1000;}
+    public static synchronized boolean temporaryPassReward(String id){
+        load();return plunderActive() && PLUNDER_OWNED.contains(id) && !"name_tag".equals(id);
+    }
     public static synchronized int battlePassTier(){return battlePassXP()/1000;}
     public static synchronized boolean battlePassClaimed(int tier,int slot){
         load();String id=battlePassReward(tier,slot);
@@ -855,12 +871,8 @@ public final class CosmeticProfile {
         load();migrateLegacyPass();
         String id=battlePassReward(tier,slot);
         if(id.isBlank()||battlePassClaimed(tier,slot))return false;
-        // Temporary access never grants permanent currency, crates, keys or claim receipts.
-        if(tier>legitimateBattlePassXP()/1000){
-            if(!plunderActive()||!id.matches("[a-z0-9_]{1,64}")||id.equals("crate_key"))return false;
-            if(!permanentOwned(id))PLUNDER_OWNED.add(id);
-            DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));return save();
-        }
+        // Plunder already equips temporary access. Only earned tiers create claim receipts.
+        if(tier>legitimateBattlePassXP()/1000)return false;
         Properties before=new Properties();before.putAll(DATA);
         Set<String> temp=new HashSet<>(PLUNDER_OWNED);
         if(!grantReward(id))return false;

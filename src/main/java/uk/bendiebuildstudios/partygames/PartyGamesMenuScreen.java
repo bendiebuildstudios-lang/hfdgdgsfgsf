@@ -1117,6 +1117,7 @@ public final class PartyGamesMenuScreen extends Screen {
         g.fill(650,38,738,55,INK);centered(g,"CRATES",694,42,GOLD);
         g.fill(744,8,790,36,0xA428124B);centered(g,"PARTY "+PartyGamesRelayClient.players().size(),767,17,0xFFFFFFFF);
         int xp=CosmeticProfile.battlePassXP(),tier=CosmeticProfile.battlePassTier();
+        int earned=CosmeticProfile.earnedBattlePassTier();
         g.fill(20,145,370,179,0xAA1B0739);
         centered(g,"TIER "+tier+" / 60",61,150,0xFFFFFFFF);
         g.fill(99,150,260,171,0xFF331B55);
@@ -1135,7 +1136,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 largeItem(g,rewardStack(reward),x+11,y+8,28);
                 if(reward.startsWith("bingold:"))centered(g,reward.substring(8),x+25,y+39,0xFFFFFFFF);
                 else if(petReward(reward))centered(g,"PET",x+25,y+39,0xFFFFFFFF);
-                else centered(g,claimed?"✓":t<=tier?"READY":"LOCKED",x+25,y+39,claimed?0xFF87FFAB:t<=tier?0xFFFFE073:0xFFE2D7EF);
+                else centered(g,claimed?"✓":t<=earned?"READY":CosmeticProfile.temporaryPassReward(reward)?"TEMP":"LOCKED",x+25,y+39,claimed?0xFF87FFAB:t<=earned?0xFFFFE073:0xFFE2D7EF);
                 if(t>tier)g.fill(x+2,y+2,x+48,y+38,0x57000000);
                 if(claimed)centered(g,"✓",x+43,y+4,0xFF73FF90);
             }
@@ -1143,9 +1144,9 @@ public final class PartyGamesMenuScreen extends Screen {
         centered(g,Integer.toString(battlePassPage+1),485,392,0xFFFFFFFF);
         centered(g,"6",518,392,0xFFFFFFFF);
         String reward=CosmeticProfile.battlePassReward(selectedPassTier,selectedPassSlot);
-        boolean ready=selectedPassTier<=tier&&!CosmeticProfile.battlePassClaimed(selectedPassTier,selectedPassSlot)&&!reward.isBlank();
+        boolean ready=selectedPassTier<=earned&&!CosmeticProfile.battlePassClaimed(selectedPassTier,selectedPassSlot)&&!reward.isBlank();
         g.fill(19,423,188,451,ready?0xFFFFCC35:0xFF3B2856);
-        centered(g,ready?"CLAIM REWARD":CosmeticProfile.battlePassClaimed(selectedPassTier,selectedPassSlot)?"CLAIMED":"LOCKED",103,433,ready?0xFF22102B:0xFFD6C8ED);
+        centered(g,ready?"CLAIM REWARD":CosmeticProfile.battlePassClaimed(selectedPassTier,selectedPassSlot)?"CLAIMED":CosmeticProfile.temporaryPassReward(reward)?"TEMPORARY ACCESS":"LOCKED",103,433,ready?0xFF22102B:0xFFD6C8ED);
         label(g,rewardName(reward),207,424,0xFFFFFFFF);
         label(g,"Tier "+selectedPassTier+(CosmeticProfile.battlePassClaimed(selectedPassTier,selectedPassSlot)?" • Claimed":""),207,437,0xFFDCCAF9);
         int bonus=CosmeticProfile.battlePassBonusRemaining(selectedPassTier);
