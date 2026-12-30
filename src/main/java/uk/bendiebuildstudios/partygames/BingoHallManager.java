@@ -162,7 +162,7 @@ public final class BingoHallManager {
     }
     /** Prints the complete Bingo-hall setup walkthrough, including the optional Disney-only snow-woman. */
     public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        source.sendFeedback(Component.literal("§b/bmap hall use <preset> then /bmap setupnpc • "+String.join(", ",PRESETS)));
+        source.sendFeedback(Component.literal("§b/bmap use <preset> then /bmap npc setup • "+String.join(", ",PRESETS)));
         if(!PartyBingoNpc.hasPokemonSkin())source.sendFeedback(Component.literal("§ePokémon still needs a caller skin."));
         source.sendFeedback(Component.literal("§6BINGO HALL SETUP — STEP BY STEP"));
         int step = 1;

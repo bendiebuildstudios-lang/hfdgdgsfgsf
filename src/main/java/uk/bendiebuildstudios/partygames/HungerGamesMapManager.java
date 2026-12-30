@@ -248,6 +248,16 @@ public final class HungerGamesMapManager {
         checkLine(s, a.podium != null, "Winner podium", a.podium == null ? "not set" : fmt(a.podium));
         checkLine(s, a.min != null && a.max != null, "Arena boundaries",
             a.min == null || a.max == null ? "not set" : fmt(a.min) + " to " + fmt(a.max));
+        checkLine(s,!a.rareChests.isEmpty(),"Rare chest locations",a.rareChests.size()+" saved");
+        checkLine(s,!a.chestModel.isBlank(),"Custom normal chest model",a.chestModel.isBlank()?"default chest":"captured");
+        checkLine(s,!a.rareChestModel.isBlank(),"Custom rare chest model",a.rareChestModel.isBlank()?"default rare chest":"captured");
+        checkLine(s,!a.warpCommand.isBlank(),"Return warp",a.warpCommand.isBlank()?"not set":a.warpCommand);
+        checkLine(s,a.warpPoint!=null&&a.startPoint!=null,"Warp-to-arena route","set both warp landing and arena entrance");
+        var models=HungerArsenal.models();
+        for(var type:HungerArsenal.Type.values()){
+            long count=models.stream().filter(model->model.type()==type).count();
+            checkLine(s,count>0,"Arsenal "+type.name().replace('_',' '),count+" custom model(s) — optional for basic play");
+        }
         checkLine(s, hasArenaSetup(), "Arena readiness",
             hasArenaSetup() ? "ready for a match" : "finish the missing setup items above");
         return 1;

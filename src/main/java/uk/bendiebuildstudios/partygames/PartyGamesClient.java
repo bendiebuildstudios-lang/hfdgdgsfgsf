@@ -76,6 +76,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         for (String name : List.of("settask","removetask","cleartasks","setroom","setlights","testlights","setbot","placebot","role","colour","beacon"))
             among.then(commandAlias(name, amap.getChild(name)));
         among.then(commandAlias("meeting", amap.getChild("setmeetingbutton")));
+        among.then(ClientCommands.literal("guide").executes(c->PartyMapEditor.guide("amongus",c.getSource())));
         amap.addChild(among.build());
         var hgmap = root.getChild("hgmap");
         for (String mode : List.of("hungergames","br")) {
@@ -132,7 +133,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 45;
+    public static final int VARIANT = 47;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));

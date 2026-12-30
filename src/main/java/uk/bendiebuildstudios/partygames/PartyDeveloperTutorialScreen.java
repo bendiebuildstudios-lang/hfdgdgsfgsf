@@ -18,6 +18,7 @@ public final class PartyDeveloperTutorialScreen extends Screen {
         PartySetupGuides.BINGO, PartySetupGuides.HUNGER_GAMES, PartySetupGuides.HOT_POTATO,
         PartySetupGuides.COSMETICS, PartySetupGuides.IMAGINE_FUN);
 
+    private static final int[] RESUME_PAGES = new int[SECTIONS.length];
     private int section = -1;
     private int page;
     private Button previousButton;
@@ -31,7 +32,7 @@ public final class PartyDeveloperTutorialScreen extends Screen {
         super(Component.literal("Party Games Developer Tutorials"));
         if ("br".equals(mode)) mode = "hungergames";
         if ("if".equals(mode)) mode = "imaginefun";
-        for (int i=0;i<MODES.length;i++) if (MODES[i].equals(mode)) section=i;
+        for (int i=0;i<MODES.length;i++) if (MODES[i].equals(mode)) {section=i;page=RESUME_PAGES[i];}
     }
 
     @Override
@@ -47,7 +48,7 @@ public final class PartyDeveloperTutorialScreen extends Screen {
                 int y = Math.max(88, height / 2 - 58) + (i / 2) * 24;
                 addRenderableWidget(Button.builder(Component.literal(SECTIONS[i]), b -> {
                     section = selected;
-                    page = 0;
+                    page = RESUME_PAGES[selected];
                     init();
                 }).bounds(x, y, buttonWidth, 21).build());
             }
@@ -56,6 +57,7 @@ public final class PartyDeveloperTutorialScreen extends Screen {
             return;
         }
 
+        RESUME_PAGES[section]=page;
         addRenderableWidget(Button.builder(Component.literal("Back to tutorials"), b -> {
             section = -1;
             page = 0;
@@ -68,12 +70,22 @@ public final class PartyDeveloperTutorialScreen extends Screen {
         previousButton.active = page > 0;
         addRenderableWidget(previousButton);
 
-        nextButton = Button.builder(Component.literal(page == PAGES.get(section).size() - 1 ? "Last page" : "Next"), b -> {
+        nextButton = Button.builder(Component.literal(page == PAGES.get(section).size() - 1 ? "Last page" : "Step done / Next"), b -> {
             if (page < PAGES.get(section).size() - 1) { page++; init(); }
         }).bounds(width/2 + 4, height - 38, panelWidth/2-4, 20).build();
         nextButton.active = page < PAGES.get(section).size() - 1;
         addRenderableWidget(nextButton);
 
+        addRenderableWidget(Button.builder(Component.literal("Show step in chat"), b -> {
+            Minecraft client=Minecraft.getInstance();
+            if(client.player!=null){
+                client.player.sendSystemMessage(Component.literal("§6Tutorial: "+SECTIONS[section]+" — "+(page+1)+"/"+PAGES.get(section).size()));
+                client.player.sendSystemMessage(Component.literal("§e"+PAGES.get(section).get(page)));
+                client.player.sendSystemMessage(Component.literal("§a[RETURN TO GUIDE]").withStyle(net.minecraft.network.chat.Style.EMPTY
+                    .withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/devtutorial "+MODES[section]))));
+            }
+            onClose();
+        }).bounds(left, height - 84, panelWidth/2-4, 18).build());
         addRenderableWidget(Button.builder(Component.literal("Start practice"), b -> startPractice())
             .bounds(width / 2 + 4, height - 62, panelWidth/2-4, 20).build());
     }
@@ -99,7 +111,7 @@ public final class PartyDeveloperTutorialScreen extends Screen {
         graphics.fill(0, 0, width, height, 0xF20B1020);
         int panelWidth = Math.min(520, width - 24);
         int left = (width - panelWidth) / 2;
-        int top = 28;
+        int top = 10;
         graphics.fill(left, top, left + panelWidth, height - 18, 0xFF202B48);
         graphics.fill(left, top, left + panelWidth, top + 4, 0xFF42D9F5);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
@@ -109,11 +121,11 @@ public final class PartyDeveloperTutorialScreen extends Screen {
             graphics.centeredText(font, Component.literal("Use the commands in order while building your map."), width / 2, top + 60, 0xFFB9C8E8);
             return;
         }
-        graphics.centeredText(font, Component.literal(SECTIONS[section].toUpperCase(java.util.Locale.ROOT)), width / 2, top + 42, 0xFFFFFFFF);
-        graphics.centeredText(font, Component.literal("PAGE " + (page + 1) + " / " + PAGES.get(section).size()), width / 2, top + 62, 0xFFFFD85A);
+        graphics.centeredText(font, Component.literal(SECTIONS[section].toUpperCase(java.util.Locale.ROOT)), width / 2, top + 34, 0xFFFFFFFF);
+        graphics.centeredText(font, Component.literal("PAGE " + (page + 1) + " / " + PAGES.get(section).size()), width / 2, top + 49, 0xFFFFD85A);
         String instruction = PAGES.get(section).get(page);
         int maxChars = Math.max(28, Math.min(62, (panelWidth - 44) / 6));
-        int y = top + 84;
+        int y = top + 66;
         for (String line : wrap(instruction, maxChars)) {
             graphics.centeredText(font, Component.literal(line), width / 2, y, 0xFFE7EDFF);
             y += 11;

@@ -462,7 +462,7 @@ public final class PartyMapEditor {
  }
  public static int guide(String mode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String selected=mode.toLowerCase(Locale.ROOT);
-  if(selected.equals("br")||selected.equals("hungergames"))return HungerGamesMapManager.guide(source);
+  if(selected.equals("br")||selected.equals("hungergames")){guideMode="hungergames";return HungerGamesMapManager.guide(source);}
   if(!List.of("amongus","hidenseek","hotpotato").contains(selected)){source.sendFeedback(Component.literal("§cUnknown game mode."));return 0;}
   guideMode=selected;guideStep=0;showGuide(source);return 1;
  }
@@ -471,7 +471,7 @@ public final class PartyMapEditor {
   if("hungergames".equals(guideMode))return HungerGamesMapManager.guide(source);
   guideStep=!mapName.isBlank()&&Files.exists(file(mapName))?1:0;showGuide(source);return 1;
  }
- public static int nextGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if(guideStep<0)guideStep=0;else guideStep++;showGuide(source);return 1;}
+ public static int nextGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if("hungergames".equals(guideMode))return HungerGamesMapManager.nextGuide(source);if(guideStep<0)guideStep=0;else guideStep++;showGuide(source);return 1;}
  private static void completeGuide(int step,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if(guideStep==step && (guideMode.isBlank() || guideMode.equals(mapGameMode))){guideStep++;showGuide(source);}}
  public static int setBotSpawn(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   int id;try{id=Integer.parseInt(requested);}catch(Exception ex){id=0;}
