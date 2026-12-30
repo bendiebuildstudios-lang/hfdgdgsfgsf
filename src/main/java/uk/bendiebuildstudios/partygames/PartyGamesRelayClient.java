@@ -97,7 +97,11 @@ public final class PartyGamesRelayClient {
                 Minecraft.getInstance().execute(() -> PartyGamesGameState.applyRelaySnapshot(state));
             } else if (type.equals("event") && message.has("event")) {
                 String event = message.get("event").getAsString();
-                if (event.equals("host_ended_game")) {
+                if(event.equals("companion_presence")&&message.has("data")){
+                    String sender=message.has("from")?message.get("from").getAsString():"";
+                    JsonObject data=message.getAsJsonObject("data");
+                    Minecraft.getInstance().execute(()->PartyServerLobby.acceptPet(sender,data));
+                } else if (event.equals("host_ended_game")) {
                     if (!isHost()) Minecraft.getInstance().execute(PartyGamesGameState::applyHostEndedGame);
                 } else if (event.equals("bingo_claim")) {
                     Minecraft.getInstance().execute(() -> {
@@ -264,6 +268,14 @@ public final class PartyGamesRelayClient {
             int finalResult = result;
             Minecraft.getInstance().execute(() -> callback.accept(finalResult));
         });
+    }
+
+    static void sendCompanionPresence(String pet,int dye){
+        WebSocket ws=socket;if(ws==null||ws.isOutputClosed())return;
+        JsonObject message=new JsonObject(),data=new JsonObject();
+        message.addProperty("type","event");message.addProperty("event","companion_presence");
+        data.addProperty("pet",pet);data.addProperty("dye",dye);message.add("data",data);
+        ws.sendText(message.toString(),true);
     }
 
     public static void publishState() {

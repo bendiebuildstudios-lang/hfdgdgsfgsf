@@ -65,6 +65,10 @@ public final class PartyGamesGameScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("X"), b ->
             Minecraft.getInstance().gui.setScreen(null)
         ).bounds(this.width - 34, 8, 24, 22).build());
+        var popout=Button.builder(Component.literal("POPOUT"),b->PartyBingoPopout.open())
+            .bounds(this.width-122,13,82,17).build();
+        popout.active=PartyGamesGameState.active&&!PartyGamesGameState.won;
+        this.addRenderableWidget(popout);
         this.addRenderableWidget(Button.builder(Component.literal("HOST END GAME"), b -> {
             if (!PartyGamesRelayClient.isConnected() || PartyGamesRelayClient.isHost())
                 PartyGamesGameState.endByHost();
@@ -83,6 +87,10 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.centeredText(this.font, Component.literal("HOST END GAME"), 71, 14, 0xFFFFFFFF);
         graphics.fill(this.width - 34, 8, this.width - 10, 30, 0xFF1679D2);
         graphics.centeredText(this.font, Component.literal("X"), this.width - 22, 14, 0xFFFFFFFF);
+        if(PartyGamesGameState.active&&!PartyGamesGameState.won){
+            PartyHudStyle.button(graphics,this.width-122,13,82,17,PartyHudStyle.MINT);
+            graphics.centeredText(font,Component.literal("POPOUT ↗"),this.width-81,18,0xff172532);
+        }
         int centre = this.width / 2;
         List<PartyGamesGameState.WinnerCard> claimWinners = PartyGamesGameState.roundClaimed
             ? PartyGamesGameState.winnerCardsForStage(PartyGamesGameState.roundStage) : List.of();
@@ -689,6 +697,20 @@ public final class PartyGamesGameScreen extends Screen {
         }
     }
 
+    static void drawCompactHead(GuiGraphicsExtractor graphics,PartyGamesRelayClient.Player member,int x,int y,int size){
+        try{
+            UUID uuid=UUID.fromString(member.uuid());
+            var client=Minecraft.getInstance();
+            var info=client.getConnection()==null?null:client.getConnection().getPlayerInfo(uuid);
+            var skin=info!=null?info.getSkin():PARTY_SKINS.get(uuid.toString());
+            if(skin==null&&client.player!=null&&client.player.getUUID().equals(uuid))skin=client.player.getSkin();
+            PlayerFaceExtractor.extractRenderState(graphics,skin==null?DefaultPlayerSkin.get(uuid):skin,x,y,size);
+        }catch(RuntimeException ex){
+            graphics.fill(x,y,x+size,y+size,0xff607791);
+            graphics.centeredText(Minecraft.getInstance().font,Component.literal("?"),x+size/2,y+1,0xffffffff);
+        }
+    }
+
     private static void animateCompanion(LivingEntity entity, float headMotionScale, boolean reacting, String pet) {
         // Small, continuous idle look-around. The vanilla renderer keeps the
         // original mob model and texture; only its head/body orientation varies.
@@ -776,8 +798,11 @@ public final class PartyGamesGameScreen extends Screen {
         if(pet==null||pet.isBlank()||!Float.isFinite(scale)||scale<=0)return;
         scale=Math.max(.10f,Math.min(3f,scale));
         if(card){
-            graphics.fill(left,top,left+Math.round(108*scale),top+Math.round(134*scale),CosmeticProfile.hud());
-            graphics.fill(left,top,left+Math.round(108*scale),top+Math.max(1,Math.round(3*scale)),0xFFFFD84D);
+            if(PartyBingoPopout.enabled())PartyHudStyle.panel(graphics,left,top,Math.round(108*scale),Math.round(134*scale),PartyHudStyle.GOLD);
+            else{
+                graphics.fill(left,top,left+Math.round(108*scale),top+Math.round(134*scale),CosmeticProfile.hud());
+                graphics.fill(left,top,left+Math.round(108*scale),top+Math.max(1,Math.round(3*scale)),0xFFFFD84D);
+            }
         }
         String key=pet+"|"+accessory;
         LivingEntity companion=previewMob(pet,accessory);
@@ -834,7 +859,10 @@ public final class PartyGamesGameScreen extends Screen {
                 }
             }
             if(card&&PartyGamesGameState.petEmeraldVisible())graphics.item(PartyGamesGameState.gift(),83,12);
-            if(card)graphics.centeredText(font,Component.literal(CosmeticProfile.petName(pet)),54,119,0xFFFFFFFF);
+            if(card){
+                if(PartyBingoPopout.enabled())graphics.fill(4,114,104,130,0xdd23374d);
+                graphics.centeredText(font,Component.literal(font.plainSubstrByWidth(CosmeticProfile.petName(pet),94)),54,119,0xFFFFFFFF);
+            }
         }finally{graphics.pose().popMatrix();}
     }
     private static LivingEntity createOtherCompanion(String id,net.minecraft.client.multiplayer.ClientLevel level){
@@ -1020,6 +1048,9 @@ public final class PartyGamesGameScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
+        if(event.button()==0&&PartyGamesGameState.active&&!PartyGamesGameState.won&&mouseX>=width-122&&mouseX<width-40&&mouseY>=13&&mouseY<30){
+            PartyBingoPopout.open();return true;
+        }
         if (event.button() == 0 && PartyGamesGameState.won) {
             int centre = this.width / 2;
             int panelTop = this.height / 2 - 116;

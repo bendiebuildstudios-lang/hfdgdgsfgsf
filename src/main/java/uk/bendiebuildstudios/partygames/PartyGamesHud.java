@@ -33,7 +33,8 @@ public final class PartyGamesHud implements HudElement {
         Minecraft walletClient = Minecraft.getInstance();
         if (walletClient.player != null) {
             String wallet = "Bingold: " + CosmeticProfile.bingold();
-            int right = graphics.guiWidth() - 6;
+            boolean compact=PartyBingoPopout.enabled()&&PartyGamesGameState.active;
+            int right=compact?6+walletClient.font.width(wallet)+12:graphics.guiWidth()-6;
             int leftWallet = right - walletClient.font.width(wallet) - 12;
             graphics.fill(leftWallet, 5, right, 20, 0xCC171321);
             graphics.centeredText(walletClient.font, Component.literal(wallet),
@@ -51,7 +52,7 @@ public final class PartyGamesHud implements HudElement {
         int width = graphics.guiWidth();
         int centre = width / 2;
         if (!PartyBingoPopout.hideEntireGui() && !PartyBingoPopout.enabled() && PartyBingoPopout.mainPlayersVisible()) PartyGamesGameScreen.drawPartyHeads(graphics, width);
-        if (!(client.gui.screen() instanceof PartyGamesGameScreen)) PartyBingoPopout.render(graphics);
+        if (!(client.gui.screen() instanceof PartyGamesGameScreen)&&!(client.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) PartyBingoPopout.render(graphics);
         int max = PartyGamesGameState.maximumCalls();
         int calls = PartyGamesGameState.called.size();
         int barWidth = 182;
@@ -94,7 +95,7 @@ public final class PartyGamesHud implements HudElement {
     
     
         }
-        if(!PartyBingoPopout.hideEntireGui()&&!PartyBingoPopout.hideCountdown()){
+        if(!PartyBingoPopout.hideEntireGui()&&!PartyBingoPopout.hideCountdown()&&!PartyBingoPopout.enabled()){
             // Countdown bar drains from full to empty between automatic calls.
             graphics.fill(left - 1, top - 1, left + barWidth + 1, top + 11, 0xFF202020);
             graphics.fill(left, top, left + barWidth, top + 10, 0xFF353535);

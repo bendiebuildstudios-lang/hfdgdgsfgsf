@@ -20,7 +20,7 @@ public final class PartyBingoPopout {
     private static boolean mainPlayersVisible = true, mainPetsVisible = true, mainSettingsOpen;
     private static boolean popoutSettingsOpen, hidePopoutGui, hideRecentCalls, hideSubtitles, hideCountdown;
     private static int petX=-1,petY=-1,playersX=-1,playersY=-1,cardX=-1,cardY=-1;
-    private static float petScale=1.0F,playersScale=1.0F,cardScale=1.0F;
+    private static float petScale=.78F,playersScale=1.0F,cardScale=1.0F;
     private static int draggingWidget=-1,resizingWidget=-1;
     static { loadLayout(); }
     private static boolean mainCardVisible = true;
@@ -57,18 +57,35 @@ public final class PartyBingoPopout {
     private PartyBingoPopout() {}
 
     public static boolean enabled() { return enabled; }
-    public static void toggle() { enabled = !enabled; }
+    public static void toggle() { enabled = !enabled; if(enabled)hidePopoutGui=false; }
+    public static void open(){enabled=true;hidePopoutGui=false;Minecraft.getInstance().gui.setScreen(null);}
+    private static void openFull(){Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());}
+    private static int playerRows(){return Math.min(5,PartyGamesGameScreen.displayPlayers().size());}
+    private static int playersHeight(){return 23+playerRows()*15+(PartyGamesGameScreen.displayPlayers().size()>5?12:0);}
+    private static int gridSize(){return PartyGamesGameState.mode==PartyGamesGameState.Mode.ARCADE_4X4?4:5;}
+    private static int gridWidth(){return britishCard()?126:gridSize()*22;}
+    private static int cardWidth(){return gridWidth()+12;}
+    private static int gridTop(){return PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75?37:28;}
+    private static int cardHeight(){return cardContentHeight()+26;}
+    private static int[] sizes(int widget){return widget==0?new int[]{108,134}:widget==1?new int[]{124,playersHeight()}:new int[]{cardWidth(),cardHeight()};}
 
-    private static float widgetScale(int widget){return widget==0?petScale:widget==1?playersScale:cardScale;}
+    private static float widgetScale(int widget){
+        float raw=widget==0?petScale:widget==1?playersScale:cardScale;
+        int[] size=sizes(widget);
+        var window=Minecraft.getInstance().getWindow();
+        return Math.min(raw,Math.min((window.getGuiScaledWidth()-10f)/size[0],(window.getGuiScaledHeight()-34f)/size[1]));
+    }
     private static int[] position(int width,int height,int widget,int widgetWidth,int widgetHeight){
         float s=widgetScale(widget);
         int x=widget==0?petX:widget==1?playersX:cardX,y=widget==0?petY:widget==1?playersY:cardY;
-        if(x<0)x=widget==0?8:width-Math.round(widgetWidth*s)-(widget==1?28:8);
-        if(y<0)y=widget==2?height-Math.round(widgetHeight*s)-28:8;
+        if(x<0)x=widget==0?7:width-Math.round(widgetWidth*s)-8;
+        if(y<0)y=widget==2?height-Math.round(widgetHeight*s)-25:width<440?86:widget==0?26:30;
         x=Math.max(4,Math.min(x,Math.max(4,width-Math.round(widgetWidth*s)-4)));
         y=Math.max(4,Math.min(y,Math.max(4,height-Math.round(widgetHeight*s)-4)));
-        if(widget==0){petX=x;petY=y;}else if(widget==1){playersX=x;playersY=y;}else{cardX=x;cardY=y;}
         return new int[]{x,y};
+    }
+    private static int[] position(int width,int height,int widget){
+        int[] size=sizes(widget);return position(width,height,widget,size[0],size[1]);
     }
 
     public static void toggleMinimized() { hidePopoutGui = !hidePopoutGui; saveLayout(); }
@@ -83,52 +100,70 @@ public final class PartyBingoPopout {
         int w = g.guiWidth(), h = g.guiHeight();
         if (!hidePopoutGui) {
             if (popoutPetsVisible && !CosmeticProfile.equipped().isEmpty()) {
-                int[] pos = position(w, h, 0, 108, 134);
-                int mx=pos[0]+Math.round(54*petScale),my=pos[1]+Math.round(45*petScale);
-                PartyGamesGameScreen.drawPetPreviewScaled(g,mc.font,pos[0],pos[1],mx,my,petScale);
+                int[] pos=position(w,h,0);float scale=widgetScale(0);
+                int mx=pos[0]+Math.round(54*scale),my=pos[1]+Math.round(45*scale);
+                PartyGamesGameScreen.drawPetPreviewScaled(g,mc.font,pos[0],pos[1],mx,my,scale);
             }
             if (!PartyGamesGameState.hideBingoHeadsForHunger) drawPlayers(g, mc, w, h);
             drawCard(g, mc, w, h);
             drawBingoButton(g, mc, w, h);
             if(popoutSettingsOpen)drawResizeHandles(g,w,h);
+            drawRecentCallsAndCaption(g,mc,w);
         }
-        if (!hidePopoutGui) drawRecentCallsAndCaption(g, mc, w);
-        g.fill(w - 58, 8, w - 35, 31, CosmeticProfile.hud());
-        g.centeredText(mc.font, Component.literal("⚙"), w - 46, 14, 0xFFFFD66B);
-        g.fill(w - 31, 8, w - 8, 31, CosmeticProfile.hud());
-        g.centeredText(mc.font, Component.literal(hidePopoutGui ? "+" : "X"), w - 19, 14,
-            hidePopoutGui ? 0xFF55E88A : 0xFFFF7777);
+        String[] labels={"⚙","↗",hidePopoutGui?"+":"−"};
+        for(int i=0;i<3;i++){
+            int x=w-77+i*24;
+            PartyHudStyle.button(g,x,5,21,19,i==1?PartyHudStyle.MINT:0xe9344962);
+            g.centeredText(mc.font,Component.literal(labels[i]),x+10,11,i==1?0xff122232:PartyHudStyle.TEXT);
+        }
         if (popoutSettingsOpen) drawSettings(g, mc, w, h);
     }
 
+    private static final String[] SETTING_NAMES={"Hide entire GUI","Hide recent calls","Hide subtitles","Hide countdown","Show players","Show companion","Reset widget layout"};
+    private static boolean[] settingValues(){return new boolean[]{hidePopoutGui,hideRecentCalls,hideSubtitles,hideCountdown,popoutPlayersVisible,popoutPetsVisible};}
     private static void drawSettings(GuiGraphicsExtractor g,Minecraft mc,int width,int height){
-        int left=Math.max(8,width-250),top=38;
-        g.fill(left,top,width-8,top+138,0xF0101828);g.fill(left,top,width-8,top+3,0xFFFFD84D);
-        g.text(mc.font,Component.literal("POPOUT SETTINGS"),left+8,top+8,0xFFFFD84D);
-        g.text(mc.font,Component.literal("Drag a widget's top bar to move it."),left+8,top+25,0xFFFFFFFF);
-        g.text(mc.font,Component.literal("Drag its bottom-right corner to resize."),left+8,top+40,0xFFFFFFFF);
-        g.text(mc.font,Component.literal("Hide entire GUI: "+onOff(hidePopoutGui)),left+8,top+61,0xFFFFFFFF);
-        g.text(mc.font,Component.literal("Hide 5 recent calls: "+onOff(hideRecentCalls)),left+8,top+78,0xFFFFFFFF);
-        g.text(mc.font,Component.literal("Hide subtitles: "+onOff(hideSubtitles)),left+8,top+95,0xFFFFFFFF);
-        g.text(mc.font,Component.literal("Hide countdown: "+onOff(hideCountdown)),left+8,top+112,0xFFFFFFFF);
+        int left=Math.max(8,width-218),top=30;
+        PartyHudStyle.panel(g,left,top,width-8-left,164,PartyHudStyle.GOLD);
+        g.text(mc.font,Component.literal("POPOUT SETTINGS"),left+8,top+8,PartyHudStyle.GOLD);
+        g.text(mc.font,Component.literal("Drag headers / bottom-right handles"),left+8,top+21,PartyHudStyle.MUTED);
+        var values=settingValues();
+        for(int i=0;i<SETTING_NAMES.length;i++){
+            int y=top+35+i*17;
+            g.fill(left+6,y,width-14,y+15,0xff23364a);
+            g.text(mc.font,Component.literal(SETTING_NAMES[i]),left+10,y+4,PartyHudStyle.TEXT);
+            if(i<values.length)g.text(mc.font,Component.literal(onOff(values[i])),width-36,y+4,values[i]?PartyHudStyle.MINT:PartyHudStyle.MUTED);
+        }
     }
     private static String onOff(boolean value){return value?"ON":"OFF";}
     private static boolean beginWidgetEdit(double x,double y,int width,int height){
-        int[][] pos={position(width,height,0,108,134),position(width,height,1,124,88),position(width,height,2,britishCard()?134:118,176)};
-        int[] ws={108,124,britishCard()?134:118},hs={134,88,176};
-        for(int i=0;i<3;i++){float s=widgetScale(i);int left=pos[i][0],top=pos[i][1],w=Math.round(ws[i]*s),h=Math.round(hs[i]*s);
-            if(x>=left+w-12&&x<=left+w+2&&y>=top+h-12&&y<=top+h+2){resizingWidget=i;draggingWidget=-1;return true;}
-            if(x>=left&&x<=left+w&&y>=top&&y<=top+13){draggingWidget=i;resizingWidget=-1;return true;}
-        }return false;
+        for(int i=0;i<3;i++){
+            if(i==0&&(!popoutPetsVisible||CosmeticProfile.equipped().isEmpty())||i==1&&(!popoutPlayersVisible||PartyGamesGameState.hideBingoHeadsForHunger))continue;
+            int[] pos=position(width,height,i),size=sizes(i);float scale=widgetScale(i);
+            int left=pos[0],top=pos[1],w=Math.round(size[0]*scale),h=Math.round(size[1]*scale);
+            boolean resize=x>=left+w-12&&x<=left+w+2&&y>=top+h-12&&y<=top+h+2;
+            boolean drag=x>=left&&x<=left+w&&y>=top&&y<=top+13;
+            if(!resize&&!drag)continue;
+            if(i==0){petX=left;petY=top;}else if(i==1){playersX=left;playersY=top;}else{cardX=left;cardY=top;}
+            resizingWidget=resize?i:-1;draggingWidget=resize?-1:i;return true;
+        }
+        return false;
     }
     private static boolean handleSettingsClick(double x,double y,int width){
-        int left=Math.max(8,width-250),top=38;
-        if(x<left||x>width-8||y<top+55||y>top+138)return false;
-        if(y<top+76)hidePopoutGui=!hidePopoutGui;
-        else if(y<top+93)hideRecentCalls=!hideRecentCalls;
-        else if(y<top+110)hideSubtitles=!hideSubtitles;
-        else hideCountdown=!hideCountdown;
-        return true;
+        int left=Math.max(8,width-218),top=30;
+        if(x<left||x>width-8||y<top||y>top+164)return false;
+        if(y<top+35)return true;
+        int row=(int)(y-top-35)/17;
+        switch(row){
+            case 0 -> hidePopoutGui=!hidePopoutGui;
+            case 1 -> hideRecentCalls=!hideRecentCalls;
+            case 2 -> hideSubtitles=!hideSubtitles;
+            case 3 -> hideCountdown=!hideCountdown;
+            case 4 -> popoutPlayersVisible=!popoutPlayersVisible;
+            case 5 -> popoutPetsVisible=!popoutPetsVisible;
+            case 6 -> {petX=petY=playersX=playersY=cardX=cardY=-1;petScale=.78f;playersScale=cardScale=1f;}
+            default -> {}
+        }
+        saveLayout();return true;
     }
     public static boolean handleChatDrag(Screen screen,MouseButtonEvent event,double dx,double dy){
         if(!enabled||!(screen instanceof ChatScreen)||!popoutSettingsOpen||event.button()!=0)return false;
@@ -151,132 +186,159 @@ public final class PartyBingoPopout {
             petX=Integer.parseInt(q.getProperty("petX","-1"));petY=Integer.parseInt(q.getProperty("petY","-1"));
             playersX=Integer.parseInt(q.getProperty("playersX","-1"));playersY=Integer.parseInt(q.getProperty("playersY","-1"));
             cardX=Integer.parseInt(q.getProperty("cardX","-1"));cardY=Integer.parseInt(q.getProperty("cardY","-1"));
-            petScale=safeScale(q.getProperty("petScale","1"));playersScale=safeScale(q.getProperty("playersScale","1"));cardScale=safeScale(q.getProperty("cardScale","1"));
+            petScale=safeScale(q.getProperty("petScale","0.78"));playersScale=safeScale(q.getProperty("playersScale","1"));cardScale=safeScale(q.getProperty("cardScale","1"));
+            if(!"2".equals(q.getProperty("layoutVersion"))){
+                if(petX==8&&petY==8){petX=petY=-1;if(petScale==1f)petScale=.78f;}
+                if(playersY==8){playersX=playersY=-1;}
+            }
+            popoutPlayersVisible=Boolean.parseBoolean(q.getProperty("showPlayers","true"));popoutPetsVisible=Boolean.parseBoolean(q.getProperty("showPets","true"));
+            hideRecentCalls=Boolean.parseBoolean(q.getProperty("hideRecent","false"));hideSubtitles=Boolean.parseBoolean(q.getProperty("hideSubtitles","false"));hideCountdown=Boolean.parseBoolean(q.getProperty("hideCountdown","false"));
         }catch(Exception ignored){}
     }
     private static void saveLayout(){
         try{Path file=FabricLoader.getInstance().getConfigDir().resolve("party-games-popout.properties");Properties q=new Properties();
+            q.setProperty("layoutVersion","2");
             q.setProperty("petX",Integer.toString(petX));q.setProperty("petY",Integer.toString(petY));
             q.setProperty("playersX",Integer.toString(playersX));q.setProperty("playersY",Integer.toString(playersY));
             q.setProperty("cardX",Integer.toString(cardX));q.setProperty("cardY",Integer.toString(cardY));
             q.setProperty("petScale",Float.toString(petScale));q.setProperty("playersScale",Float.toString(playersScale));q.setProperty("cardScale",Float.toString(cardScale));
+            q.setProperty("showPlayers",Boolean.toString(popoutPlayersVisible));q.setProperty("showPets",Boolean.toString(popoutPetsVisible));
+            q.setProperty("hideRecent",Boolean.toString(hideRecentCalls));q.setProperty("hideSubtitles",Boolean.toString(hideSubtitles));q.setProperty("hideCountdown",Boolean.toString(hideCountdown));
             Files.createDirectories(file.getParent());try(OutputStream out=Files.newOutputStream(file)){q.store(out,"Minecraft Party Games popout layout");}
         }catch(Exception ignored){}
     }
 
     private static void drawResizeHandles(GuiGraphicsExtractor g,int width,int height){
-        int[][] pos={position(width,height,0,108,134),position(width,height,1,124,88),position(width,height,2,britishCard()?134:118,176)};
-        int[] ws={108,124,britishCard()?134:118},hs={134,88,176};
-        for(int i=0;i<3;i++){float s=widgetScale(i);int x=pos[i][0],y=pos[i][1],w=Math.round(ws[i]*s),h=Math.round(hs[i]*s);
-            g.fill(x,y,x+w,y+3,0xFF43C9E8);g.fill(x+w-9,y+h-9,x+w,y+h,0xFFFFD84D);}
+        for(int i=0;i<3;i++){
+            if(i==0&&(!popoutPetsVisible||CosmeticProfile.equipped().isEmpty())||i==1&&(!popoutPlayersVisible||PartyGamesGameState.hideBingoHeadsForHunger))continue;
+            int[] pos=position(width,height,i),size=sizes(i);float scale=widgetScale(i);
+            int x=pos[0],y=pos[1],w=Math.round(size[0]*scale),h=Math.round(size[1]*scale);
+            g.fill(x+2,y,x+w-2,y+2,PartyHudStyle.MINT);
+            g.fill(x+w-7,y+h-7,x+w,y+h,PartyHudStyle.GOLD);
+        }
     }
     private static void drawRecentCallsAndCaption(GuiGraphicsExtractor g, Minecraft mc, int width) {
-        if (!hideRecentCalls) {
-            List<Integer> recent = PartyGamesGameState.recentCalls();
-            int boxW = 30, gap = 4;
-            int stripW = 5 * boxW + 4 * gap;
-            int left = (width - stripW) / 2;
-            g.fill(left - 6, 5, left + stripW + 6, 32, 0xAA101820);
-            for (int i = 0; i < recent.size(); i++) {
-                int value = recent.get(i), x = left + i * (boxW + gap);
-                g.fill(x, 8, x + boxW, 29, 0xFF252B36);
-                if (PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5) {
-                    ParkItems.draw(g,value, x + 2, 9, x + boxW - 2, 28,
-                        0.0F, 1.0F, 0.0F, 1.0F);
-                } else {
-                    String label = Integer.toString(value);
-                    if (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75) {
-                        String letter = value <= 15 ? "B" : value <= 30 ? "I" : value <= 45 ? "N" : value <= 60 ? "G" : "O";
-                        label = letter + label;
-                    }
-                    int colour = 0xFFFFFFFF;
-                    if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
-                        int band = Math.min(3, (value - 1) / 20);
-                        int[] colours = {0xFFFF5555, 0xFFFFFF55, 0xFF5599FF, 0xFFFFFFFF};
-                        colour = colours[band];
-                    }
-                    g.centeredText(mc.font, Component.literal(label), x + boxW / 2, 14, colour);
-                }
-            }
+        int centre=width/2,y=5,barWidth=Math.min(202,Math.max(100,width-166));
+        if(width<440)barWidth=Math.min(202,width-26);
+        if(!hideCountdown){
+            int seconds=(PartyGamesGameState.ticksUntilNextCall()+19)/20;
+            if(PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75)seconds=Math.min(10,seconds);
+            if(width<350)y=28;
+            PartyHudStyle.panel(g,centre-barWidth/2,y,barWidth,25,PartyHudStyle.MINT);
+            String title=PartyGamesGameState.called.isEmpty()?"FIRST CALL":"NEXT CALL";
+            g.text(mc.font,Component.literal(title),centre-barWidth/2+7,y+7,PartyHudStyle.MUTED);
+            String clock=seconds+"s";
+            g.text(mc.font,Component.literal(clock),centre+barWidth/2-7-mc.font.width(clock),y+7,PartyHudStyle.TEXT);
+            int left=centre-barWidth/2+7,right=centre+barWidth/2-7;
+            g.fill(left,y+18,right,y+21,0xff34475d);
+            g.fill(left,y+18,left+Math.round((right-left)*PartyGamesGameState.callTimerProgress()),y+21,PartyHudStyle.MINT);
+            y+=29;
         }
-        String caption = PartyGamesAudio.currentCaption();
-        if (!hideSubtitles && !caption.isBlank()) {
-            int maxWidth = Math.min(460, width - 24);
-            StringBuilder line = new StringBuilder();
-            List<String> lines = new java.util.ArrayList<>();
-            for (String word : caption.split("\\s+")) {
-                String candidate = line.isEmpty() ? word : line + " " + word;
-                if (mc.font.width(candidate) > maxWidth && !line.isEmpty()) {
-                    lines.add(line.toString()); line.setLength(0); line.append(word);
-                } else {
-                    if (!line.isEmpty()) line.append(' ');
-                    line.append(word);
+        if(!hideRecentCalls){
+            List<Integer> recent=PartyGamesGameState.recentCalls();
+            int boxW=29,gap=4,stripW=5*boxW+4*gap,left=centre-stripW/2;
+            if(width<350&&hideCountdown)y=28;
+            PartyHudStyle.panel(g,left-5,y,stripW+10,31,0xff768cbe);
+            for(int i=0;i<5;i++){
+                int x=left+i*(boxW+gap),index=i-(5-recent.size());
+                g.fill(x,y+5,x+boxW,y+27,0xff24364b);
+                if(index<0)continue;
+                int value=recent.get(index);
+                if(index==recent.size()-1)g.fill(x,y+25,x+boxW,y+27,PartyHudStyle.GOLD);
+                if(PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5){
+                    ParkItems.draw(g,value,x+2,y+6,x+boxW-2,y+24,0f,1f,0f,1f);
+                }else{
+                    String label=Integer.toString(value);
+                    if(PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75)
+                        label=(value<=15?"B":value<=30?"I":value<=45?"N":value<=60?"G":"O")+label;
+                    int colour=PartyHudStyle.TEXT;
+                    if(PartyGamesGameState.mode==PartyGamesGameState.Mode.ARCADE_4X4)
+                        colour=new int[]{0xffff7777,0xffffe678,0xff77baff,0xffffffff}[Math.max(0,Math.min(3,(value-1)/20))];
+                    g.centeredText(mc.font,Component.literal(label),x+boxW/2,y+12,colour);
                 }
             }
-            if (!line.isEmpty()) lines.add(line.toString());
-            if (lines.size() > 2) lines = lines.subList(0, 2);
-            int y = 36;
-            g.fill(width / 2 - maxWidth / 2 - 6, y - 3, width / 2 + maxWidth / 2 + 6,
-                y + lines.size() * 10 + 1, 0xBB101820);
-            for (int i = 0; i < lines.size(); i++)
-                g.centeredText(mc.font, Component.literal(lines.get(i)), width / 2, y + i * 10, 0xFFFFFFFF);
+            y+=35;
+        }
+        String caption=PartyGamesAudio.currentCaption();
+        if(!hideSubtitles&&!caption.isBlank()){
+            int maxWidth=Math.min(320,Math.max(120,width-252));
+            List<String> lines=new java.util.ArrayList<>();StringBuilder line=new StringBuilder();
+            for(String word:caption.split("\\s+")){
+                String candidate=line.isEmpty()?word:line+" "+word;
+                if(mc.font.width(candidate)>maxWidth&&!line.isEmpty()){lines.add(line.toString());line.setLength(0);}
+                if(!line.isEmpty())line.append(' ');line.append(word);
+            }
+            if(!line.isEmpty())lines.add(line.toString());
+            if(lines.size()>2)lines=lines.subList(0,2);
+            int cw=Math.min(maxWidth,lines.stream().mapToInt(mc.font::width).max().orElse(maxWidth))+14;
+            PartyHudStyle.panel(g,centre-cw/2,y,cw,lines.size()*10+9,0xff768cbe);
+            for(int i=0;i<lines.size();i++)g.centeredText(mc.font,Component.literal(mc.font.plainSubstrByWidth(lines.get(i),maxWidth)),centre,y+5+i*10,PartyHudStyle.TEXT);
         }
     }
 
     private static void drawPlayers(GuiGraphicsExtractor g, Minecraft mc, int width, int height) {
         if (!popoutPlayersVisible) return;
-        List<PartyGamesRelayClient.Player> party = PartyGamesGameScreen.displayPlayers();
-        int count = Math.min(5, Math.max(5, party.size()));
-        int[] pos=position(width,height,1,124,23+count*13);
-        g.pose().pushMatrix();g.pose().translate(pos[0],pos[1]);g.pose().scale(playersScale,playersScale);
-        g.fill(0,0,124,23+count*13,0xCC101820);g.fill(0,0,124,3,0xFFE34B59);
-        g.centeredText(mc.font,Component.literal("PLAYERS ("+party.size()+")"),62,7,0xFFFF7777);
-        String[] examples={"Alex","Sam","Jordan","Taylor","Morgan"};
-        for(int i=0;i<count;i++){String name=i<party.size()?party.get(i).name():examples[i]+" (preview)";g.text(mc.font,Component.literal(name),6,21+i*13,0xFFFFFFFF);}
+        List<PartyGamesRelayClient.Player> party=PartyGamesGameScreen.displayPlayers();
+        int count=Math.min(5,party.size());
+        int[] pos=position(width,height,1);float scale=widgetScale(1);
+        g.pose().pushMatrix();g.pose().translate(pos[0],pos[1]);g.pose().scale(scale,scale);
+        PartyHudStyle.panel(g,0,0,124,playersHeight(),0xff88a8f5);
+        g.text(mc.font,Component.literal("PARTY"),7,7,PartyHudStyle.TEXT);
+        String total=""+party.size();g.text(mc.font,Component.literal(total),116-mc.font.width(total),7,PartyHudStyle.MUTED);
+        for(int i=0;i<count;i++){
+            var member=party.get(i);int row=20+i*15;
+            g.fill(5,row-2,119,row+12,0xb923354b);
+            PartyGamesGameScreen.drawCompactHead(g,member,7,row,11);
+            String name=member.name();
+            g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(name,91)),22,row+2,PartyHudStyle.TEXT);
+            if(member.host())g.fill(113,row+3,117,row+7,PartyHudStyle.GOLD);
+        }
+        if(party.size()>count)g.centeredText(mc.font,Component.literal("+"+(party.size()-count)+" more"),62,20+count*15,PartyHudStyle.MUTED);
         g.pose().popMatrix();
     }
 
-    private static boolean britishCard() { return PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90; }
-    private static int cardX(int width) { return position(width, Minecraft.getInstance().getWindow().getGuiScaledHeight(), 2, britishCard() ? 134 : 118, 176)[0]; }
-    private static int cardY(int height) { return position(Minecraft.getInstance().getWindow().getGuiScaledWidth(), height, 2, britishCard() ? 134 : 118, 176)[1]; }
-    private static int cardContentHeight() {
-        return britishCard() ? 124
-            : (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5) * (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 19 : 19) + 22;
-    }
-    private static int bingoButtonX(int width){int cols=britishCard()?9:(PartyGamesGameState.mode==PartyGamesGameState.Mode.ARCADE_4X4?4:5);int cw=britishCard()?14:22;return cardX(width)+Math.round(((cols*cw-68)/2.0F)*cardScale);}
-    private static int bingoButtonY(int height){return cardY(height)+Math.round((cardContentHeight()+5)*cardScale);}
+    private static boolean britishCard(){return PartyGamesGameState.mode==PartyGamesGameState.Mode.BRITISH_90;}
+    private static int cardX(int width){return position(width,Minecraft.getInstance().getWindow().getGuiScaledHeight(),2)[0];}
+    private static int cardY(int height){return position(Minecraft.getInstance().getWindow().getGuiScaledWidth(),height,2)[1];}
+    private static int cardContentHeight(){return gridTop()+(britishCard()?103:gridSize()*19)+5;}
+    private static int bingoButtonX(int width){return cardX(width)+Math.round(6*widgetScale(2));}
+    private static int bingoButtonY(int height){return cardY(height)+Math.round((cardContentHeight()+4)*widgetScale(2));}
     private static void drawBingoButton(GuiGraphicsExtractor g,Minecraft mc,int width,int height){
-        float s=cardScale;int x=bingoButtonX(width),y=bingoButtonY(height);
-        g.fill(x,y,x+Math.round(68*s),y+Math.round(17*s),0xFFFFD83D);
-        g.fill(x+Math.round(2*s),y+Math.round(2*s),x+Math.round(66*s),y+Math.round(15*s),0xFFFFEE86);
-        g.centeredText(mc.font,Component.literal("BINGO!"),x+Math.round(34*s),y+Math.round(5*s),0xFF17202A);
+        float scale=widgetScale(2);
+        g.pose().pushMatrix();g.pose().translate(bingoButtonX(width),bingoButtonY(height));g.pose().scale(scale,scale);
+        PartyHudStyle.button(g,0,0,gridWidth(),18,PartyHudStyle.GOLD);
+        g.centeredText(mc.font,Component.literal("BINGO!"),gridWidth()/2,5,0xff172532);
+        g.pose().popMatrix();
     }
 
     private static void drawCard(GuiGraphicsExtractor g,Minecraft mc,int width,int height){
-        int[] pos=position(width,height,2,britishCard()?134:118,176);
-        g.pose().pushMatrix();g.pose().translate(pos[0],pos[1]);g.pose().scale(cardScale,cardScale);
-        int x=0,y=0;
+        int[] pos=position(width,height,2);
+        g.pose().pushMatrix();g.pose().translate(pos[0],pos[1]);g.pose().scale(widgetScale(2),widgetScale(2));
+        int x=6,y=0;
         boolean british = britishCard();
         int rows = british ? 9 : (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5);
         int cols = british ? 9 : rows;
         int cellW = british ? 14 : 22;
         int cellH = british ? 11 : 19;
-        int cardH = british ? 124 : cols * cellH + 22;
+        int cardH=cardContentHeight();
         List<PartyGamesGameState.WinnerCard> winners = PartyGamesGameState.winnerCardsForStage(PartyGamesGameState.roundStage);
         int winnerIndex = winners.isEmpty() ? 0 : (int)((System.currentTimeMillis() / 4000L) % winners.size());
         PartyGamesGameState.WinnerCard winner = PartyGamesGameState.roundClaimed && !winners.isEmpty() ? winners.get(winnerIndex) : null;
         int[][][] shownCards = winner == null ? PartyGamesGameState.cards : winner.cards();
         boolean[][][] shownMarks = winner == null ? PartyGamesGameState.markedCards : winner.marks();
-        String winnerId = winner == null ? "" : winner.playerId().isBlank() ? "LOCAL" : winner.playerId();
-        String heading = winner == null ? "MY CARD • " + PartyGamesGameState.stageName().replace("WIN: ", "") : "WINNER ID: " + winnerId;
-        g.fill(x - 4, y - 4, x + cols * cellW + 4, y + cardH, 0xE6101820);
-        g.fill(x - 4, y - 4, x + cols * cellW + 4, y - 1, 0xFF45D878);
-        g.centeredText(mc.font, Component.literal(heading), x + cols * cellW / 2, y + 2, 0xFF8CFFAA);
+        String heading=winner==null?"MY BINGO CARD":"WINNING CARD";
+        PartyHudStyle.panel(g,0,0,cardWidth(),cardHeight(),PartyHudStyle.MINT);
+        g.centeredText(mc.font,Component.literal(heading),cardWidth()/2,6,PartyHudStyle.TEXT);
+        String stage=PartyGamesGameState.stageName().replace("WIN: ","");
+        g.centeredText(mc.font,Component.literal(mc.font.plainSubstrByWidth(stage,cardWidth()-12)),cardWidth()/2,17,PartyHudStyle.MUTED);
+        if(PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75){
+            for(int c=0;c<5;c++)g.centeredText(mc.font,Component.literal("BINGO".substring(c,c+1)),x+c*cellW+cellW/2,gridTop()-9,PartyHudStyle.GOLD);
+        }
         boolean blink = ((System.currentTimeMillis() / 350L) & 1L) == 0L;
         int[][] winning = winner == null ? null : shownCards[0];
         if (british) {
             for (int t = 0; t < 3; t++) {
-                int sy = y + 17 + t * 35;
+                int sy = y + gridTop() + t * 35;
                 for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) {
                     int n = shownCards[t][r][c];
                     int cx = x + c * cellW, cy = sy + r * cellH;
@@ -295,7 +357,7 @@ public final class PartyBingoPopout {
         } else {
             for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) {
                 int n = shownCards[0][r][c];
-                int cx = x + c * cellW, cy = y + 17 + r * cellH;
+                int cx = x + c * cellW, cy = y + gridTop() + r * cellH;
                 boolean marked = shownMarks[0][r][c];
                 int[] arcadeCardColours = {0xFF9B355B, 0xFF9A7A25, 0xFF285C9B, 0xFF626B9B};
                 int baseColour = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4
@@ -318,15 +380,16 @@ public final class PartyBingoPopout {
                 } else {
                     g.centeredText(mc.font, Component.literal("FREE"), cx + cellW / 2, cy + 4, 0xFFFFFFFF);
                 }
+                if(marked&&PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5&&n>0){
+                    g.fill(cx+1,cy+1,cx+cellW-1,cy+cellH-1,0x7050bd8a);
+                    g.fill(cx+cellW-8,cy+cellH-8,cx+cellW-1,cy+cellH-1,0xff16483e);
+                    g.centeredText(mc.font,Component.literal("✓"),cx+cellW-5,cy+cellH-8,PartyHudStyle.TEXT);
+                }
                 if (PartyGamesGameState.mode != PartyGamesGameState.Mode.IMAGE_5X5
                     && !marked && calledOutsideRecent) drawCallOutline(g, cx, cy, cellW - 1, cellH - 1);
                 boolean highlight = winner != null && isWinningSquare(shownCards, shownMarks, 0, r, c);
                 if ((highlight && blink) || (winner == null && PartyGamesGameState.roundStage == 1 && PartyGamesGameState.winningPattern[r][c])) drawPatternOutline(g, cx, cy, cellW - 1, cellH - 1);
             }
-        }
-        if (winner != null) {
-            g.centeredText(mc.font, Component.literal(PartyGamesGameState.stageName().replace("WIN: ", "") + " WINNING CARD"),
-                x + cols * cellW / 2, y + cardH - 10, 0xFFFF7777);
         }
         g.pose().popMatrix();
     }
@@ -396,38 +459,39 @@ public final class PartyBingoPopout {
         if (!enabled || !(screen instanceof ChatScreen) || event.button() != 0 || !PartyGamesGameState.active || PartyGamesGameState.won)
             return false;
         double mx = event.x(), my = event.y();
-        if (mx >= screen.width-58 && mx <= screen.width-35 && my >= 8 && my <= 31) {
+        if (mx >= screen.width-77 && mx < screen.width-56 && my >= 5 && my < 24) {
             popoutSettingsOpen = !popoutSettingsOpen;
             return true;
         }
-        if (popoutSettingsOpen && beginWidgetEdit(mx,my,screen.width,screen.height)) return true;
+        if(mx>=screen.width-53&&mx<screen.width-32&&my>=5&&my<24){openFull();return true;}
         if (popoutSettingsOpen && handleSettingsClick(mx, my, screen.width)) return true;
-        if (mx >= screen.width-31 && mx <= screen.width-8 && my >= 8 && my <= 31) {
+        if (popoutSettingsOpen&&!hidePopoutGui && beginWidgetEdit(mx,my,screen.width,screen.height)) return true;
+        if (mx >= screen.width-29 && mx < screen.width-8 && my >= 5 && my < 24) {
             hidePopoutGui = !hidePopoutGui;
             saveLayout();
             return true;
         }
-        int[] petPos = position(screen.width, screen.height, 0, 108, 134);
+        int[] petPos=position(screen.width,screen.height,0);float petSize=widgetScale(0),cardSize=widgetScale(2);
         if (!hidePopoutGui && popoutPetsVisible && !CosmeticProfile.equipped().isEmpty()
-            && mx >= petPos[0] && mx <= petPos[0] + 108*petScale && my >= petPos[1] && my <= petPos[1] + 134*petScale) {
+            && mx >= petPos[0] && mx <= petPos[0] + 108*petSize && my >= petPos[1] && my <= petPos[1] + 134*petSize) {
             if (PartyGamesGameState.petEmeraldVisible() && PartyGamesGameState.collectPetEmerald()) return true;
             PartyGamesGameState.interactWithPet(); return true;
         }
         if (hidePopoutGui) return false;
         int buttonX = bingoButtonX(screen.width), buttonY = bingoButtonY(screen.height);
-        if (mx >= buttonX && mx < buttonX + 68*cardScale && my >= buttonY && my < buttonY + 17*cardScale) {
+        if (mx >= buttonX && mx < buttonX + gridWidth()*cardSize && my >= buttonY && my < buttonY + 18*cardSize) {
             if (!PartyGamesGameState.claimBingo()) PartyGamesAudio.playInvalidBingo();
             return true;
         }
         // Let players mark called numbers directly on the compact card while chat is open.
         if (!PartyGamesGameState.roundClaimed) {
             int x = cardX(screen.width), y = cardY(screen.height);
-            double cardMx=(mx-x)/cardScale,cardMy=(my-y)/cardScale;
-            x=0;y=0;mx=cardMx;my=cardMy;
+            double cardMx=(mx-x)/cardSize,cardMy=(my-y)/cardSize;
+            x=6;y=0;mx=cardMx;my=cardMy;
             if (britishCard()) {
                 int cellW = 14, cellH = 11;
                 for (int ticket = 0; ticket < 3; ticket++) {
-                    int gridY = y + 17 + ticket * 35;
+                    int gridY = y + gridTop() + ticket * 35;
                     int col = (int) ((mx - x) / cellW);
                     int row = (int) ((my - gridY) / cellH);
                     if (col >= 0 && col < 9 && row >= 0 && row < 3
@@ -440,7 +504,7 @@ public final class PartyBingoPopout {
             } else {
                 int grid = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
                 int cellW = 22, cellH = 19;
-                int startY = y + 17;
+                int startY = y + gridTop();
                 int col = (int) ((mx - x) / cellW);
                 int row = (int) ((my - startY) / cellH);
                 if (col >= 0 && col < grid && row >= 0 && row < grid

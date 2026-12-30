@@ -221,3 +221,32 @@ public class MysteryTest {
 TEST
 javac -d "$p" "$p/PartyMysteryRules.java" "$p/MysteryTest.java"
 java -cp "$p" uk.bendiebuildstudios.partygames.MysteryTest
+
+cp src/main/java/uk/bendiebuildstudios/partygames/PartyListParser.java "$p/"
+cat > "$p/PartyListTest.java" <<'TEST'
+package uk.bendiebuildstudios.partygames;
+import java.util.*;
+public class PartyListTest {
+    public static void main(String[] args){
+        var parser=new PartyListParser(List.of("CodeBendie","RioHsc","TrueMonkeyKing","BooperDooper","Unrelated"));
+        if(parser.accept("Unrelated: Hello everyone"))throw new AssertionError("Unrelated chat");
+        parser.accept("§eParty Leader: [VIP] CodeBendie");
+        parser.accept("§aMembers (3): RioHsc, TrueMonkeyKing, BooperDooper");
+        parser.accept("Unrelated: joined the server");
+        if(!parser.leader().equals("CodeBendie")||!parser.names().equals(List.of("CodeBendie","RioHsc","TrueMonkeyKing","BooperDooper")))throw new AssertionError(parser.names());
+        var multiline=new PartyListParser(List.of("Alpha","Bravo","Charlie"));
+        multiline.accept("Party List (2)");
+        multiline.accept(" - Alpha\n - Bravo");
+        if(!multiline.names().equals(List.of("Alpha","Bravo")))throw new AssertionError("multiline "+multiline.names());
+        var none=new PartyListParser(List.of("Alpha"));
+        none.accept("You are not currently in a party.");
+        if(!none.noParty()||!none.names().isEmpty())throw new AssertionError("not in party");
+        var inline=new PartyListParser(List.of("Alpha","Bravo"));
+        inline.accept("Party: Alpha, Bravo");
+        if(!inline.names().equals(List.of("Alpha","Bravo")))throw new AssertionError("inline "+inline.names());
+        System.out.println("PASS server party list formats, leader, and unrelated chat");
+    }
+}
+TEST
+javac -d "$p" "$p/PartyListParser.java" "$p/PartyListTest.java"
+java -cp "$p" uk.bendiebuildstudios.partygames.PartyListTest

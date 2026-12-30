@@ -247,7 +247,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 1053;
+    public static final int VARIANT = 1054;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -409,6 +409,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             String text = message.getString();
             handleDailyQuestMessage(text);
             PartyCharactersTracker.acceptServerMessage(text);
+            if(!overlay)PartyServerLobby.accept(text);
             if (PartyMinigameState.shouldAutoAcceptTeleport(text)) {
                 var client = Minecraft.getInstance();
                 if (client.player != null) client.player.connection.sendCommand("tpaccept");
@@ -422,6 +423,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         // by the client command dispatcher again, recursively executing until StackOverflowError.
         ClientSendMessageEvents.COMMAND.register(command -> {
             String trimmed = command.stripLeading();
+            if(trimmed.equalsIgnoreCase("party list"))PartyServerLobby.begin();
             if (trimmed.equalsIgnoreCase("characters")
                     || trimmed.regionMatches(true, 0, "characters ", 0, "characters ".length())) {
                 PartyCharactersTracker.beginLookup();
@@ -1108,8 +1110,6 @@ public final class PartyGamesClient implements ClientModInitializer {
                     if(client.gui.screen() instanceof PartyMinigameScreen || client.gui.screen() instanceof PartyMeetingScreen)client.gui.setScreen(null);
                     else if(PartyMinigameState.meetingActive())client.gui.setScreen(new PartyMeetingScreen());
                     else client.gui.setScreen(new PartyMinigameScreen());
-                } else if (PartyBingoPopout.enabled() && PartyGamesGameState.active) {
-                    PartyBingoPopout.toggleMinimized();
                 } else if (client.gui.screen() instanceof PartyGamesGameScreen) {
                     client.gui.setScreen(null);
                 } else if (client.gui.screen() == null && PartyGamesGameState.active) {
@@ -1119,6 +1119,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             tickBingoFireworks(client);
             PartyGamesAudio.tick();
             PartyCharactersTracker.tick(client);
+            PartyServerLobby.tick(client);
             PartyGamesGameState.tick();
             PartyMinigameState.tick();
             boolean meetingNow=PartyMinigameState.meetingActive()&&client.level!=null;
