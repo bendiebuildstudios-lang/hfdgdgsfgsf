@@ -6788,6 +6788,22 @@
       {
         "name": "partygames:bingo/scribble/1",
         "type": "file"
+      },
+      {
+        "name": "partygames:bingo/scribble/2",
+        "type": "file"
+      },
+      {
+        "name": "partygames:bingo/scribble/3",
+        "type": "file"
+      },
+      {
+        "name": "partygames:bingo/scribble/4",
+        "type": "file"
+      },
+      {
+        "name": "partygames:bingo/scribble/5",
+        "type": "file"
       }
     ]
   },
@@ -8251,6 +8267,46 @@
     "sounds": [
       {
         "name": "partygames:bingo/image/marvel/deadpool/7",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/image/disney/scrooge": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/disney/scrooge",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/image/disney/slinky": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/disney/slinky",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/image/fortnite/boogie_bomb": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/fortnite/boogie_bomb",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/claim": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/claim/1",
+        "type": "file"
+      },
+      {
+        "name": "partygames:bingo/claim/2",
+        "type": "file"
+      },
+      {
+        "name": "partygames:bingo/claim/3",
         "type": "file"
       }
     ]

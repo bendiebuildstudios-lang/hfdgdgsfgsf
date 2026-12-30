@@ -65,6 +65,8 @@ public final class PartyGamesCallouts {
         if (theme == null || number < 1 || number > theme.imageCount()) return "Unknown picture";
         if (theme == PartyGamesImageTheme.Theme.DISNEY) {
             String id = theme.imageId(number);
+            if(java.util.List.of("bolt","scrooge","tapdancingrabbit","beauty","slinky","woody","male","migueel","stitch","genie","wishmaster").contains(id))
+                return id.equals("wishmaster")?"Aladdin":id.equals("genie")?"Genie":theme.imageName(number);
             int track = switch (id) {
                 case "space", "longhair_princess" -> 1; case "racehorse" -> 2; case "baloo" -> 3;
                 case "strongman" -> 4; case "jackjack" -> 5; case "runningboi" -> 6; case "dory" -> 7;

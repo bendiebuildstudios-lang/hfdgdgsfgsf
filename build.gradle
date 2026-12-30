@@ -342,8 +342,6 @@ tasks.register("prepareBingoAudio") {
         pokemonCalls.eachWithIndex { name, index ->
             copyAudio("pokemon", "pokemon/audio", "Pokemon- ${name}.ogg", "${index+1}/1.ogg")
         }
-        copyAudio("disney", "disney/audio", "Slinky.ogg", "20.ogg")
-        copyAudio("disney", "disney/audio", "Disney- 18Tigger.ogg", "23.ogg")
         copyNumbered("marvel", "marvel/audio", /^Marvel- (\d+).*\.ogg$/)
         (1..7).each { variant ->
             copyAudio("marvel", "marvel/audio", "Marvel- 40Deadpool${variant}.ogg", "deadpool/${variant}.ogg")

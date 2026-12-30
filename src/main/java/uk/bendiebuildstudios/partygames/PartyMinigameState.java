@@ -384,6 +384,10 @@ public final class PartyMinigameState {
         return PLAYERS.values().stream().filter(p -> p.name.equalsIgnoreCase(name.trim()))
             .map(p -> p.id).findFirst().orElse("");
     }
+    public static synchronized boolean carriesPotato(net.minecraft.world.entity.player.Player player){
+        PlayerState holder=PLAYERS.get(potatoHolder);
+        return active&&game==Game.HOT_POTATO&&holder!=null&&holder.alive&&holder.name.equalsIgnoreCase(player.getName().getString());
+    }
     public static synchronized String potatoHolder() { return potatoHolder; }
     public static synchronized int potatoSeconds() { return Math.max(0, (potatoTicks + 19) / 20); }
     public static synchronized float potatoProgress() { return Math.max(0.0F, Math.min(1.0F, potatoTicks / 400.0F)); }
@@ -637,8 +641,7 @@ public final class PartyMinigameState {
                 for(PlayerState member:PLAYERS.values())if(!soloTest||!member.id.equals(soloPlayerId))
                     member.woolColour=colourOrder.get(colourCursor++%colourOrder.size());
                 tasksRequired = mapTasks.isEmpty() ? 3 : mapTasks.size();
-                amongUsCountdownTicks=200;
-                playHungerCountdownDing(10);
+                amongUsCountdownTicks=0;
             }
             case HIDE_AND_SEEK -> {
                 status = "Hiders: hide! The seeker must find everyone.";

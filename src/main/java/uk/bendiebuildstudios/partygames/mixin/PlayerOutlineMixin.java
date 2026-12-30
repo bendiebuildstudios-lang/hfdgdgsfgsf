@@ -28,7 +28,8 @@ public abstract class PlayerOutlineMixin {
                 state.nameTagAttachment=new net.minecraft.world.phys.Vec3(0,2.4,0);
             }
         }
-        if(entity instanceof Player player && PartyCharactersTracker.isTracked(player)){
+        if(entity instanceof Player carrier && uk.bendiebuildstudios.partygames.PartyMinigameState.carriesPotato(carrier))cir.getReturnValue().outlineColor=0xFFFF3030;
+        else if(entity instanceof Player player && PartyCharactersTracker.isTracked(player)){
             EntityRenderState state=cir.getReturnValue();
             state.outlineColor=0xFF55FF55;
             if(state.nameTag!=null)state.nameTag=Component.literal(state.nameTag.getString()).withColor(0x55FF55);

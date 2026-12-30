@@ -443,16 +443,16 @@ public final class PartyGamesWorldRenderer {
         var entity = client.level.players().stream()
             .filter(p -> p.getName().getString().equals(holder.name)).findFirst().orElse(null);
         if (entity == null) return;
-        drawPotatoHolderOutline(context, poseStack, entity);
+
         float bob = (float)Math.sin(client.level.getGameTime() * 0.12) * 0.06f;
         poseStack.pushPose();
         poseStack.translate(entity.getX(), entity.getY() + 2.22 + bob, entity.getZ());
         poseStack.mulPose(Axis.YP.rotationDegrees((client.level.getGameTime() * 2.5f) % 360.0f));
         Identifier potatoTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/item/potato.png");
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(potatoTexture),
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(potatoTexture),
             (pose, out) -> {
-                box(out, pose, -0.48f, -0.16f, -0.31f, 0.48f, 0.39f, 0.31f);
-                box(out, pose, -0.09f, 0.36f, -0.09f, 0.09f, 0.56f, 0.09f);
+                box(out, pose, -0.40f, -0.16f, -0.015f, 0.40f, 0.64f, 0.015f);
+
             });
         poseStack.popPose();
     }
@@ -518,10 +518,18 @@ public final class PartyGamesWorldRenderer {
             presenterHall=hall;
             presenter=PartyBingoNpc.gameMode().equals("image")&&PartyBingoNpc.imageTheme().equals("food")?
                 PartyGamesGameScreen.previewMob("villager","caller"):new PartyNpcPet(c.level,"caller_"+hall);
+            if(presenter instanceof PartyNpcPet)presenter.setId(-79002);
         }
         if(presenter==null)return;
         double x=PartyBingoNpc.x(),y=PartyBingoNpc.y(),z=PartyBingoNpc.z();float yaw=PartyBingoNpc.yaw();
         presenter.setPos(x,y,z);presenter.setYRot(yaw);presenter.setYHeadRot(yaw);presenter.yBodyRot=yaw;presenter.setXRot(PartyBingoNpc.headPitch());
+        if(PartyGamesAudio.danceUntil>System.currentTimeMillis()&&PartyBingoNpc.gameMode().equals("image")&&PartyBingoNpc.imageTheme().equals("fortnite")){
+            double beat=System.currentTimeMillis()*.012;
+            x+=.24*Math.sin(beat);y+=.32*Math.abs(Math.cos(beat));
+            presenter.setPos(x,y,z);presenter.yBodyRot=yaw+(float)Math.sin(beat)*55;
+            presenter.setXRot((float)Math.cos(beat*2)*22);
+            presenter.attackAnim=(float)(.5+.48*Math.sin(beat*2));
+        }else presenter.attackAnim=0;
         var render=c.getEntityRenderDispatcher().extractEntity(presenter,1f);
         render.x=x;render.y=y;render.z=z;render.lightCoords=FULL_BRIGHT;render.nameTag=null;state.entityRenderStates.add(render);
     }

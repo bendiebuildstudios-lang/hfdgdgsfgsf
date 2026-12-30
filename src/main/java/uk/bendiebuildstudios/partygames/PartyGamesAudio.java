@@ -7,6 +7,7 @@ import net.minecraft.sounds.SoundEvent;
 
 /** Plays prerecorded Bingo calls from the mod's OGG resource pack at their original, unaltered pitch. */
 public final class PartyGamesAudio {
+    static long danceUntil;
     // Start at the midpoint so players can raise or lower announcement volume.
     private static float volume = 1.0F;
     private static float sliderPosition = 0.5F;
@@ -203,6 +204,7 @@ public final class PartyGamesAudio {
     }
 
     public static void stopNumberCall() {
+        danceUntil=0;
         pendingAmericanNumber = null;
         pendingAmericanDelay = 0;
         if (currentNumberCall != null) {
@@ -233,6 +235,7 @@ public final class PartyGamesAudio {
             }
             case FORTNITE -> {
                 String imageId = theme.imageId(number);
+                if(imageId.equals("boogie_bomb_item_fortnite"))yield "bingo/image/fortnite/boogie_bomb";
                 if (imageId.equals("burger")) yield "bingo/image/fortnite/durr-burger";
                 // Storm King fills picture slot 5; existing Fortnite call recordings
                 // remain aligned with their original picture IDs after that insertion.
@@ -244,8 +247,9 @@ public final class PartyGamesAudio {
             case DISNEY -> {
                 String id = theme.imageId(number);
                 if (id.equals("stitch")) yield "bingo/image/disney/stitch";
-                if (id.equals("male")) yield "bingo/image/disney/tigger";
-                if (id.equals("genie") || id.equals("wishmaster") || id.equals("aladdin") || id.equals("scrooge") || id.equals("tapdancingrabbit")) yield null;
+                if(id.equals("tigger"))yield "bingo/image/disney/tigger";
+                if(id.equals("scrooge"))yield "bingo/image/disney/scrooge";
+                if(id.equals("slinky"))yield "bingo/image/disney/slinky";
                 int track = switch (id) {
                     case "space" -> 1;
                     case "racehorse" -> 2;
@@ -264,14 +268,15 @@ public final class PartyGamesAudio {
                     case "balloongrandpa" -> 3;
                     case "winnie" -> 17;
                     case "longhair_princess" -> 18;
-                    case "male" -> 18;
+                    case "male" -> 23;
                     case "lilo" -> 19;
                     case "tigger" -> 23;
                     case "slinky" -> 20;
                     case "tinkerbelle" -> 21;
                     case "woody" -> 22;
                     case "beast" -> 24;
-                    case "genie", "wishmaster" -> 25;
+                    case "genie" -> 25;
+                    case "wishmaster","aladdin" -> 27;
                     case "beauty" -> 26;
                     case "snowqueen" -> 28;
                     case "peter_pan" -> 29;
@@ -279,12 +284,12 @@ public final class PartyGamesAudio {
                     case "pumba" -> 31;
                     case "moana" -> 34;
                     case "demigod" -> 35;
-                    case "snow_white" -> java.util.concurrent.ThreadLocalRandom.current().nextBoolean() ? 26 : 36;
+                    case "snow_white" -> 36;
                     case "tapdancingrabbit" -> 37;
                     case "aurora" -> 38;
                     case "storybook_girl" -> 39;
                     case "judy" -> 40;
-                    case "mickey_mosue" -> -1;
+                    case "bolt" -> 13;
                     case "scrooge" -> 42;
                     default -> -1;
                 };
@@ -350,7 +355,7 @@ public final class PartyGamesAudio {
             case BRITISH_90 -> number <= 90 ? "bingo/british/" + number : null;
             case AMERICAN_75 -> number <= 75 ? "bingo/american/" + number : null;
             case IMAGE_5X5 -> imageNumberSoundPath(PartyGamesGameState.imageTheme, number);
-            case ARCADE_4X4 -> number <= 60 ? "bingo/arcade/" + number : null;
+            case ARCADE_4X4 -> number <= 80 ? "bingo/arcade/" + number : null;
         };
         if(path==null && mode==PartyGamesGameState.Mode.IMAGE_5X5 && PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.IMAGINEFUN){
             stopNumberCall();currentCaption=ParkItems.caption(number);return;
@@ -360,6 +365,7 @@ public final class PartyGamesAudio {
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, path);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         stopNumberCall();
+        if(path.endsWith("/boogie_bomb"))danceUntil=System.currentTimeMillis()+7523;
         if (mode == PartyGamesGameState.Mode.AMERICAN_75) {
             String letter = switch ((number - 1) / 15) { case 0 -> "B"; case 1 -> "I"; case 2 -> "N"; case 3 -> "G"; default -> "O"; };
             Identifier letterId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID,

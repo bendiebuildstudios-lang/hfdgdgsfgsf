@@ -21,6 +21,6 @@ public abstract class MinecraftGlowMixin {
     }
     @Inject(method="shouldEntityAppearGlowing",at=@At("HEAD"),cancellable=true)
     private void partyGames$nativeGlow(Entity entity,CallbackInfoReturnable<Boolean> cir) {
-        if(entity instanceof Player player && PartyCharactersTracker.isTracked(player))cir.setReturnValue(true);
+        if(entity instanceof Player player && (PartyCharactersTracker.isTracked(player)||uk.bendiebuildstudios.partygames.PartyMinigameState.carriesPotato(player)))cir.setReturnValue(true);
     }
 }

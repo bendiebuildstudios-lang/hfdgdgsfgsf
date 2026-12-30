@@ -141,7 +141,7 @@ public final class PartyGamesImageTheme {
             "jackjack",
             "lilo",
             "male",
-            "mickey_mosue",
+            "bolt",
             "migueel",
             "moana",
             "peter_pan",
@@ -239,7 +239,7 @@ public final class PartyGamesImageTheme {
                 case "x" -> "Weapon X";
                 case "to" -> "Tony Stark / Iron Man";
                 case "tinkerbelle" -> "Tinker Bell";
-                case "mickey_mosue" -> "Mickey Mouse";
+                case "bolt" -> "Bolt";
                 case "migueel" -> "Miguel";
                 case "peter_pan" -> "Peter Pan";
                 case "chefrat" -> "Remy";
@@ -265,7 +265,8 @@ public final class PartyGamesImageTheme {
                 return Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, "missingno");
             }
             String assetId=images.get(number-1);
-            if(id.equals("disney")&&assetId.equals("tapdancingrabbit"))assetId="beauty";
+            if(id.equals("disney")&&assetId.equals("beauty"))assetId="belle";
+            else if(id.equals("disney")&&assetId.equals("tapdancingrabbit"))assetId="beauty";
             return Identifier.fromNamespaceAndPath(
                 PartyGamesClient.MOD_ID,
                 "textures/bingo/" + id + "/" + assetId + ".png"
