@@ -21,6 +21,12 @@ dependencies {
 }
 
 processResources {
+    // Keep the uploaded recordings untouched and package valid resource identifiers.
+    filesMatching("assets/partygames/sounds/bingo/american/*.ogg") {
+        if (name ==~ /(?:American-[0-9]+|[BINGO])\.ogg/) {
+            name = name.toLowerCase(java.util.Locale.ROOT)
+        }
+    }
     inputs.property "version", project.version
     filesMatching("fabric.mod.json") {
         expand "version": project.version
