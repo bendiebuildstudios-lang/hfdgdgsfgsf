@@ -26,6 +26,9 @@ public final class HeldModel {
                 if(!stack.isEmpty())return stack;
             }catch(RuntimeException ignored){}
         }
+        // A saved component snapshot must not silently become a cached vanilla model.
+        // Return empty so the preview can retry once registry data is available.
+        if(serialized!=null && !serialized.isBlank())return ItemStack.EMPTY;
         try{return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(legacyId)));}
         catch(RuntimeException ignored){return ItemStack.EMPTY;}
     }
