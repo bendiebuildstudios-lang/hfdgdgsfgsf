@@ -22,11 +22,12 @@ public final class PartyRewardService {
     private static final HttpClient HTTP=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
     private static final SecureRandom RANDOM=new SecureRandom();
     private static boolean polling,redeeming;
-    private static long nextPoll,noticeUntil;
-    private static String notice="";
+    private static long nextPoll,noticeUntil,nextInboxCheck;
+    private static String notice="",autoOfferedReceipt="";
     private PartyRewardService(){}
     public record Result(int status,String text){}
     public static boolean busy(){return redeeming;}
+    static void markGiftOffered(String receipt){autoOfferedReceipt=receipt;}
     private static HttpRequest post(String url,JsonObject data,String token){
         var b=HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).header("Content-Type","application/json");
         if(token!=null)b.header("Authorization","Bearer "+token);
@@ -74,7 +75,18 @@ public final class PartyRewardService {
     public static void tick(){
         var c=Minecraft.getInstance();
         long now=System.currentTimeMillis();
-        if(c.player==null||CosmeticProfile.developerMode()||polling||now<nextPoll)return;
+        if(c.player==null||c.level==null||CosmeticProfile.developerMode()){autoOfferedReceipt="";return;}
+        // Wait for a safe moment rather than taking over an active round or another screen.
+        if(now>=nextInboxCheck){
+            nextInboxCheck=now+500;
+            if(c.gui.screen()==null&&!PartyGamesGameState.active&&!PartyMinigameState.active()){
+                var gifts=CosmeticProfile.pendingGifts();
+                if(!gifts.isEmpty()&&!gifts.get(0).receipt().equals(autoOfferedReceipt)){
+                    autoOfferedReceipt=gifts.get(0).receipt();c.gui.setScreen(new PartyGiftInboxScreen(null));
+                }
+            }
+        }
+        if(polling||now<nextPoll)return;
         nextPoll=now+60_000;polling=true;
         authorizedRequest("/api/rewards",new JsonObject()).whenComplete((response,error)->c.execute(()->{
             polling=false;
@@ -84,8 +96,23 @@ public final class PartyRewardService {
                 for(var entry:rewards){
                     var item=entry.getAsJsonObject();String receipt=item.get("receipt").getAsString(),reward=item.get("reward").getAsString();
                     boolean already=CosmeticProfile.hasRewardReceipt(receipt);
-                    if(CosmeticProfile.applyRewardReceipt(receipt,reward)){
-                        if(!already){notice=(item.get("gift").getAsBoolean()?"GIFT RECEIVED: ":"REWARD RECEIVED: ")+label(reward);noticeUntil=System.currentTimeMillis()+6500;}
+                    boolean gift=item.has("gift")&&item.get("gift").getAsBoolean();
+                    String sender=item.has("sender")&&!item.get("sender").isJsonNull()?item.get("sender").getAsString():"Party Games";
+                    if(!sender.matches("[A-Za-z0-9_]{3,16}"))sender="Party Games";
+                    if(!already&&gift&&item.has("hat")&&item.get("hat").isJsonObject()){
+                        var hat=item.getAsJsonObject("hat");
+                        if(!reward.equals(hat.get("id").getAsString())||!CosmeticProfile.importGiftHat(reward,hat.get("name").getAsString(),
+                                hat.get("item").getAsString(),hat.get("model").getAsString()))continue;
+                    }
+                    if(CosmeticProfile.applyRewardReceipt(receipt,reward,gift?sender:null)){
+                        if(!already){
+                            notice=gift?"GIFT FROM "+sender+": "+PartyGiftCatalog.label(reward):"REWARD RECEIVED: "+label(reward);
+                            noticeUntil=System.currentTimeMillis()+6500;
+                            if(gift&&c.player!=null){
+                                c.player.sendSystemMessage(Component.literal("§dGift from §f"+sender+"§d: §6"+PartyGiftCatalog.label(reward)+"§7 — open it in the Shop gift inbox."));
+                                PartyGamesAudio.playTutorialDing();
+                            }
+                        }
                         ack(receipt);
                     }
                 }
@@ -120,7 +147,15 @@ public final class PartyRewardService {
         if(uuid==null&&connection!=null)uuid=connection.getOnlinePlayers().stream().map(info->info.getProfile()).filter(profile->profile.name().equalsIgnoreCase(player)).map(profile->profile.id()).findFirst().orElse(null);
         if(uuid==null){callback.accept(new Result(400,"Choose an online player name or their Minecraft UUID."));return;}
         JsonObject body=new JsonObject();body.addProperty("reward",reward);body.addProperty("recipientUuid",uuid.toString());
-        adminRequest("/api/admin/gift",body,callback);
+        var hat=CosmeticProfile.customHat(reward);
+        if(hat!=null){
+            if(hat.model().length()>32768){callback.accept(new Result(400,"This hat model is too large to send."));return;}
+            JsonObject model=new JsonObject();
+            model.addProperty("id",hat.id());model.addProperty("name",hat.name());model.addProperty("item",hat.itemId());model.addProperty("model",hat.model());
+            body.add("hat",model);
+            // A new route fails safely on an older relay instead of silently losing the model.
+            adminRequest("/api/admin/gift-v2",body,callback);
+        }else adminRequest("/api/admin/gift",body,callback);
     }
     public static void render(GuiGraphicsExtractor g){
         long left=noticeUntil-System.currentTimeMillis();if(left<=0)return;

@@ -118,7 +118,26 @@ public final class ProfileSmoke {
     check(CrateAnimationPlan.rollPosition(1)==CrateAnimationPlan.WINNING_TILE,"roll aligns winning tile");
     check(CrateAnimationPlan.rollReward(List.of("other"),"winner",CrateAnimationPlan.WINNING_TILE).equals("winner"),"roll lands on exact outcome");
     check(CrateAnimationPlan.rollReward(List.of(),"winner",-4).equals("winner"),"empty pool safe");
-    System.out.println("PASS: legacy saves, claims, Plunder, reusable keys, multi-hat catalogue, per-pet fits, crate rollback, reveal plans");
+    int giftBalance=CosmeticProfile.bingold();
+    check(CosmeticProfile.applyRewardReceipt("gift-present-1","bingold:125","CodeBendie"),"gift grant and presentation saved");
+    check(CosmeticProfile.bingold()==giftBalance+125,"gift paid exactly once");
+    check(CosmeticProfile.pendingGifts().size()==1&&CosmeticProfile.pendingGifts().get(0).sender().equals("CodeBendie"),"verified sender in inbox");
+    check(CosmeticProfile.applyRewardReceipt("gift-present-1","bingold:125","CodeBendie")&&CosmeticProfile.bingold()==giftBalance+125,"retry receipt idempotent");
+    CosmeticProfile.setDeveloperUnlocks(true);
+    check(CosmeticProfile.pendingGifts().isEmpty(),"developer save has no regular inbox");
+    CosmeticProfile.setDeveloperUnlocks(false);
+    check(CosmeticProfile.pendingGifts().size()==1,"unopened gift persists on reload");
+    check(CosmeticProfile.dismissGift("gift-present-1")&&CosmeticProfile.pendingGifts().isEmpty(),"opening removes only presentation");
+    check(CosmeticProfile.applyRewardReceipt("gift-present-1","bingold:125","CodeBendie")&&CosmeticProfile.pendingGifts().isEmpty(),"acked retry cannot reopen");
+    Files.createDirectory(block);
+    check(!CosmeticProfile.applyRewardReceipt("gift-failed","bingold:125","CodeBendie")&&CosmeticProfile.pendingGifts().isEmpty(),"failed save rolls back gift inbox");
+    check(CosmeticProfile.bingold()==giftBalance+125,"failed save rolls back wallet");
+    Files.delete(block);
+    check(CosmeticProfile.importGiftHat("custom_pet_hat_gift_test","Gift Hat","minecraft:paper","gift-model"),"import gifted model");
+    check(CosmeticProfile.applyRewardReceipt("gift-hat","custom_pet_hat_gift_test","CodeBendie")&&CosmeticProfile.isOwned("custom_pet_hat_gift_test"),"gift hat ownership");
+    check(CosmeticProfile.customHat("custom_pet_hat_gift_test").model().equals("gift-model"),"gift model retained");
+    check(CosmeticProfile.importGiftHat("custom_pet_hat_gift_test","Other","minecraft:stick","replacement")&&CosmeticProfile.customHat("custom_pet_hat_gift_test").model().equals("gift-model"),"gift never overwrites a local hat");
+    System.out.println("PASS: legacy saves, claims, Plunder, reusable keys, multi-hat catalogue, per-pet fits, crate rollback, reveal plans, gift receipts and inbox");
   }
 }
 TEST

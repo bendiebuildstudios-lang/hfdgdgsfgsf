@@ -1093,6 +1093,29 @@ public final class PartyGamesMenuScreen extends Screen {
         }
         return new net.minecraft.world.item.ItemStack(item);
     }
+    static void drawGiftPreview(GuiGraphicsExtractor g,String id,int cx,int cy,int size){
+        if(id==null||id.isBlank()||size<=0)return;
+        var client=Minecraft.getInstance();
+        if(client.level==null||client.player==null)return;
+        try{
+            if(petReward(id)){
+                PartyGamesGameScreen.drawPetPreviewAt(g,client.font,cx-Math.round(size*54/134f),cy-size/2,cx,cy,size/134f,id,
+                    CosmeticProfile.equippedAccessoryForPet(id),CosmeticProfile.equippedParticleEffect(),false);
+                return;
+            }
+            if(id.startsWith("accessory_")||CosmeticProfile.isCustomHat(id)){
+                String pet=CosmeticProfile.equipped();
+                if(!petReward(pet))pet="wolf";
+                PartyGamesGameScreen.drawPetPreviewAt(g,client.font,cx-Math.round(size*54/134f),cy-size/2,cx,cy,size/134f,pet,id,
+                    CosmeticProfile.equippedParticleEffect(),false);
+                return;
+            }
+            var stack=rewardStack(id);
+            if(stack==null||stack.isEmpty())return;
+            g.pose().pushMatrix();g.pose().translate(cx-size/2f,cy-size/2f);g.pose().scale(size/16f,size/16f);
+            try{g.item(stack,0,0);}finally{g.pose().popMatrix();}
+        }catch(RuntimeException ignored){}
+    }
     private void largeItem(GuiGraphicsExtractor g,net.minecraft.world.item.ItemStack stack,int x,int y,float size){
         if(stack==null||stack.isEmpty()||!Float.isFinite(size)||size<=0)return;
         g.pose().pushMatrix();g.pose().translate(x,y);g.pose().scale(size/16f,size/16f);
@@ -1622,6 +1645,14 @@ public final class PartyGamesMenuScreen extends Screen {
             for(int i=0;i<25;i++){int l=x+(i%5-2)*step,t=y+(i/5-2)*step;g.fill(l-step/2,t-step/2,l+step-step/2-1,t+step-step/2-1,id.startsWith("stamp_")&&i%3!=0?INK:CosmeticProfile.swatch(id));}
         }else largeItem(g,rewardStack(id),x-size/2,y-size/2,size);
     }
+    private void giftShopButton(GuiGraphicsExtractor g,int x,int y,int w,int h,String label,Runnable action){
+        boolean hover=hit(pointerX,pointerY,x,y,x+w,y+h);
+        pad(g,x,y+2,w,h,0xff170e2b);pad(g,x,y,w,h,hover?0xffc54fbd:0xff8e3c93);
+        g.fill(x+3,y+2,x+w-3,y+3,0xffff87cf);
+        PartyGiftArt.present(g,x+6,y+4,12,0);
+        centered(g,font.plainSubstrByWidth(label,Math.max(1,w-26)),x+(w+18)/2,y+6,WHITE);
+        zones.add(new Area(x,y,w,h,action));
+    }
     private void catalogue(GuiGraphicsExtractor g){
         boolean shop=page==Page.SHOP;int count=shop?8:7,w=(width-12)/count;
         if(locker){
@@ -1639,7 +1670,7 @@ public final class PartyGamesMenuScreen extends Screen {
         if(chosen<0||split&&!confirm){
             int cols=split?2:width>=480?4:3,rows=height-top>206?2:1,per=rows*cols,pagesCount=Math.max(1,(items.length+per-1)/per);
             offset=Math.min(offset,pagesCount-1);
-            int cw=((split?width/2:width)-42)/cols,ch=(height-top-30)/rows;
+            int cw=((split?width/2:width)-42)/cols,ch=(height-top-30-(shop&&!notice.isBlank()?12:0))/rows;
             for(int i=0;i<per&&offset*per+i<items.length;i++){
                 int n=offset*per+i,x=8+i%cols*cw,y=top+i/cols*ch;var item=items[n];String id=item[0];
                 int color=rarityColour(id);pad(g,x,y,cw-5,ch-6,color);
@@ -1653,7 +1684,16 @@ public final class PartyGamesMenuScreen extends Screen {
             }
             arrows(g,offset,pagesCount,n->{offset=n;chosen=-1;});
             if(items.length==0)centered(g,"No unlocked items here yet",width/2,height/2,WHITE);
-            if(chosen<0){centered(g,notice,width/2,height-17,GOLD);return;}
+            if(chosen<0){
+                if(shop){
+                    int bw=Math.min(124,(width-20)/2);
+                    if(!notice.isBlank())centered(g,font.plainSubstrByWidth(notice,Math.max(1,width-18)),width/2,height-37,GOLD);
+                    giftShopButton(g,7,height-25,bw,20,"GIFTS ("+CosmeticProfile.pendingGifts().size()+")",()->Minecraft.getInstance().gui.setScreen(new PartyGiftInboxScreen(this)));
+                    if(PartyGamesClient.authorizedDeveloper())
+                        giftShopButton(g,width-bw-7,height-25,bw,20,"SEND GIFT",()->Minecraft.getInstance().gui.setScreen(new PartyGiftScreen(this)));
+                }else centered(g,notice,width/2,height-17,GOLD);
+                return;
+            }
         }
         var item=items[chosen];String id=item[0];int price=CosmeticProfile.plunderSecondsRemaining()>0?0:CosmeticProfile.shopPrice(id,Integer.parseInt(item[2]));
         int x=split&&!confirm?width/2:12,space=width-x-(split?36:12),cx=x+space/2;
@@ -1684,9 +1724,13 @@ public final class PartyGamesMenuScreen extends Screen {
         if(section==2){key(g,"PLAY",x,height-57,space/2-2,19,false,()->listen(id));key(g,"STOP",cx,height-57,space/2-2,19,false,this::stopSample);}
         if(section==6)key(g,"PREVIEW",x,height-57,space,19,false,()->demo(id));
         if(petReward(id))key(g,"PREVIEW INTERACTION",x,height-57,space,19,false,()->previewPetInteraction(id));
-        key(g,"BACK",x,height-31,space/3,21,false,()->{chosen=-1;stopSample();});
+        boolean giftable=shop&&PartyGamesClient.authorizedDeveloper()&&PartyGiftCatalog.listed(id);
+        int side=space/3;
+        key(g,"BACK",x,height-31,giftable?side-3:side,21,false,()->{chosen=-1;stopSample();});
+        if(giftable)giftShopButton(g,x+side,height-31,side-3,21,"GIFT",()->Minecraft.getInstance().gui.setScreen(new PartyGiftScreen(this,PartyGiftCatalog.normalizeShopId(id))));
         boolean owned=CosmeticProfile.isOwned(id)&&!id.startsWith("crate_");
-        if(section!=2||sub==0)key(g,owned?"EQUIP":price>CosmeticProfile.bingold()?"NEED "+price:"BUY ◆ "+price,x+space/3+3,height-31,space*2/3-4,21,true,()->{
+        int buyX=giftable?x+2*side:x+side+3;
+        if(section!=2||sub==0)key(g,owned?"EQUIP":price>CosmeticProfile.bingold()?"NEED "+price:"BUY ◆ "+price,buyX,height-31,x+space-buyX,21,true,()->{
             if(owned){CosmeticProfile.buyOrEquip(id,0);notice="Equipped";}else if(price<=CosmeticProfile.bingold())confirm=true;});
     }
     private void demo(String animation){

@@ -27,7 +27,9 @@ The authenticated Minecraft username **CodeBendie** is authorized to create code
 - `/bingocodecreate "bingold:500"` generates a code.
 - `/bingocodecreate "crate:crate_rare" 12345` selects a code, if unused.
 - `/bingogift PlayerName "bingold:500"` delivers a gift to an online player; a recipient's Minecraft UUID works for offline delivery.
-- The developer-only Send Gift button on the Party screen opens the same service.
+- The developer-only Send Gift button in the Shop (and Party screen) opens the player and cosmetic picker; shop gift actions can preselect a cosmetic.
+- Verified gift receipts include the sender name. Custom hats use the versioned gift route so the receiver can import their held-model definition. Legacy receipts without a sender show Party Games.
+- The recipient receives the reward exactly once, then opens its persistent presentation inbox in the Shop or with `/bingo gifts`.
 - Gifts are queued until the recipient uses their regular save. Plunder blocks creating codes and gifting.
 
 The mod's local cosmetic file remains client-side by design, not a server-authoritative economy. Old static code clients use the preexisting UUID-only redemption route for compatibility. The verified route provides idempotent receipt processing for new clients.

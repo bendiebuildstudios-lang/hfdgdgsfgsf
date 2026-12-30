@@ -66,7 +66,21 @@ const REDEEM_REWARDS: Record<string, number> = {
   "92225": 500,
 };
 
-type RewardReceipt = { receipt: string; reward: string; gift: boolean };
+type GiftHat = { id: string; name: string; item: string; model: string };
+type RewardReceipt = { receipt: string; reward: string; gift: boolean; sender?: string; hat?: GiftHat };
+function giftHat(value: unknown, reward: string): GiftHat | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.id !== "string" || raw.id !== reward || !/^custom_pet_hat(?:_[a-z0-9_]+)?$/.test(raw.id) ||
+      typeof raw.name !== "string" || !raw.name.trim() || raw.name.length > 48 ||
+      typeof raw.item !== "string" || raw.item.length > 160 || !/^[a-z0-9_.-]+:[a-z0-9_/.-]+$/.test(raw.item) ||
+      typeof raw.model !== "string" || raw.model.length > 32768) return undefined;
+  if (raw.model) {
+    try { const model = JSON.parse(raw.model); if (!model || typeof model !== "object" || Array.isArray(model)) return undefined; }
+    catch { return undefined; }
+  }
+  return { id: raw.id, name: raw.name, item: raw.item, model: raw.model };
+}
 const validUuid = (uuid: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(uuid);
 const validReward = (reward: string) => /^(?:bingold:[1-9][0-9]{0,5}|bingold:1000000|crate:crate_(?:companion|rare|mythic)|[a-z0-9_]{1,64})$/.test(reward);
 
@@ -94,7 +108,7 @@ export default {
 
     const rewardRoutes: Record<string, string> = {
       "/api/redeem": "/redeem", "/api/rewards": "/rewards",
-      "/api/rewards/ack": "/rewards/ack", "/api/admin/code": "/admin/code", "/api/admin/gift": "/admin/gift"
+      "/api/rewards/ack": "/rewards/ack", "/api/admin/code": "/admin/code", "/api/admin/gift": "/admin/gift", "/api/admin/gift-v2": "/admin/gift"
     };
     if (request.method === "POST" && rewardRoutes[url.pathname]) {
       let payload: Record<string, unknown>;
@@ -111,6 +125,12 @@ export default {
       if (!admin && !verified && (url.pathname !== "/api/redeem" || !REDEEM_REWARDS[String(payload.code)]))
         return json({ error: "Minecraft session verification required" }, 403);
       payload.verified = verified;
+      // Sender is derived from the verified account, never an arbitrary sender field.
+      if (url.pathname === "/api/admin/gift" || url.pathname === "/api/admin/gift-v2") {
+        payload.sender = verified ? String(payload.username) : "Party Games";
+        if (url.pathname === "/api/admin/gift-v2" && !giftHat(payload.hat, String(payload.reward ?? "")))
+          return json({ error: "Invalid or missing custom hat model" }, 400);
+      }
       const id = env.BINGO_LOBBIES.idFromName("GLOBAL_REDEEM_CODES");
       return env.BINGO_LOBBIES.get(id).fetch("https://lobby.internal" + rewardRoutes[url.pathname], {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload)
@@ -211,11 +231,16 @@ export class BingoLobby {
       const pendingKey = "pending:" + uuid;
       if (url.pathname === "/admin/gift") {
         if (!validReward(reward)) return json({ error: "Invalid reward" }, 400);
+        const hat = giftHat(payload.hat, reward);
+        if (payload.hat !== undefined && !hat) return json({ error: "Invalid custom hat model" }, 400);
+        const sender = typeof payload.sender === "string" && /^[A-Za-z0-9_]{3,16}$/.test(payload.sender) ? payload.sender : "Party Games";
         const receipt = crypto.randomUUID();
         return this.state.storage.transaction(async txn => {
           const pending = await txn.get<RewardReceipt[]>(pendingKey) ?? [];
           if (pending.length >= 100) return json({ error: "Recipient gift inbox full" }, 409);
-          pending.push({ receipt, reward, gift: true });
+          pending.push({ receipt, reward, gift: true, sender, ...(hat ? { hat } : {}) });
+          if (new TextEncoder().encode(JSON.stringify(pending)).length > 100000)
+            return json({ error: "Recipient gift inbox is too large; wait for delivery" }, 409);
           await txn.put(pendingKey, pending);
           return json({ ok: true, receipt }, 201);
         });

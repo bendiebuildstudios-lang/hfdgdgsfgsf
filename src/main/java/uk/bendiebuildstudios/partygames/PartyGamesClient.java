@@ -133,7 +133,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 47;
+    public static final int VARIANT = 48;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -400,6 +400,10 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§6Pirate Token activated for you for two minutes. Free purchases expire with the token."));return 1;
             }));
             dispatcher.register(ClientCommands.literal("bingo")
+                .then(ClientCommands.literal("gifts").executes(context->{
+                    Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new PartyGiftInboxScreen(null)));
+                    return 1;
+                }))
                 .then(ClientCommands.literal("inventory").then(ClientCommands.argument("layout",IntegerArgumentType.integer(1,3)).executes(c->{
                     var screen=new PartyGamesMenuScreen();screen.inventory(IntegerArgumentType.getInteger(c,"layout"));Minecraft.getInstance().gui.setScreen(screen);return 1;})))
                 .then(ClientCommands.literal("rename").then(ClientCommands.argument("name",StringArgumentType.greedyString()).executes(c->{

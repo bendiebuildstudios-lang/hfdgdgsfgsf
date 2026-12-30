@@ -918,17 +918,53 @@ public final class CosmeticProfile {
         }else return false;
         return true;
     }
+    /** Delivered gifts remain in a local presentation inbox until opened, independently of grants. */
+    public record GiftNotice(String receipt,String reward,String sender){}
+    public static synchronized List<GiftNotice> pendingGifts(){
+        load();
+        if(developerUnlocks)return List.of();
+        return DATA.stringPropertyNames().stream().filter(k->k.startsWith("giftInbox.")&&k.endsWith(".reward"))
+            .sorted().map(k->{
+                String receipt=k.substring("giftInbox.".length(),k.length()-".reward".length());
+                return new GiftNotice(receipt,DATA.getProperty(k,""),DATA.getProperty("giftInbox."+receipt+".sender","Party Games"));
+            }).filter(gift->!gift.reward().isBlank()).toList();
+    }
+    public static synchronized boolean dismissGift(String receipt){
+        load();if(developerUnlocks||receipt==null||!receipt.matches("[a-zA-Z0-9-]{1,80}"))return false;
+        String key="giftInbox."+receipt+".";
+        String reward=DATA.getProperty(key+"reward"),sender=DATA.getProperty(key+"sender");
+        if(reward==null)return true;
+        DATA.remove(key+"reward");DATA.remove(key+"sender");
+        if(save())return true;
+        DATA.setProperty(key+"reward",reward);if(sender!=null)DATA.setProperty(key+"sender",sender);return false;
+    }
+    /** Install a gifted model under its original ID; never overwrite a locally defined hat. */
+    public static synchronized boolean importGiftHat(String id,String name,String item,String model){
+        load();if(developerUnlocks||id==null||!id.matches("custom_pet_hat(?:_[a-z0-9_]+)?")||id.length()>64
+            ||name==null||name.isBlank()||name.length()>48||item==null||!item.matches("[a-z0-9_.-]+:[a-z0-9_/.-]+")
+            ||item.length()>160||model==null||model.length()>32768)return false;
+        if(customHat(id)!=null)return true;
+        return writeCustomHat(id,name,item,model,"gift",0,0);
+    }
     /** Store the reward and receipt together, so retries do not duplicate rewards. */
     public static synchronized boolean hasRewardReceipt(String receipt){
         load();return DATA.containsKey("rewardReceipt."+receipt);
     }
     public static synchronized boolean applyRewardReceipt(String receipt,String id){
+        return applyRewardReceipt(receipt,id,null);
+    }
+    public static synchronized boolean applyRewardReceipt(String receipt,String id,String sender){
         load();if(developerUnlocks||receipt==null||!receipt.matches("[a-zA-Z0-9-]{1,80}"))return false;
         if(hasRewardReceipt(receipt))return save();
         Properties before=new Properties();before.putAll(DATA);
         Set<String> ownedBefore=new HashSet<>(PLUNDER_OWNED);
         if(!grantReward(id))return false;
         DATA.setProperty("rewardReceipt."+receipt,"true");
+        if(sender!=null){
+            String key="giftInbox."+receipt+".";
+            DATA.setProperty(key+"reward",id);
+            DATA.setProperty(key+"sender",sender.matches("[A-Za-z0-9_]{3,16}")?sender:"Party Games");
+        }
         if(save())return true;
         DATA.clear();DATA.putAll(before);PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(ownedBefore);
         return false;
