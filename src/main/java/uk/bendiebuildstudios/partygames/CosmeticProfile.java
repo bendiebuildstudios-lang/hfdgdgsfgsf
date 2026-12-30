@@ -244,7 +244,8 @@ public final class CosmeticProfile {
 
     public static synchronized int wins() {
         load();
-        return Integer.parseInt(DATA.getProperty("wins", "0"));
+        try { return Math.max(0, Integer.parseInt(DATA.getProperty("wins", "0").trim())); }
+        catch (NumberFormatException ignored) { return 0; }
     }
 
     public static synchronized int cardColourWinsRequired(String id) {
@@ -833,9 +834,13 @@ public final class CosmeticProfile {
         load();return (int)battlePassBonusRewards(tier).stream().filter(id->!hasPassClaim(tier,1,id)).count();
     }
     private static int legitimateBattlePassXP(){
-        load();int xp;
-        try{xp=Integer.parseInt(DATA.getProperty("battlePassXP",Integer.toString(Math.min(60,wins())*1000)));}
-        catch(NumberFormatException e){xp=0;}
+        load();
+        int xp = Math.min(60, wins()) * 1000;
+        String saved = DATA.getProperty("battlePassXP");
+        if (saved != null) {
+            try { xp = Integer.parseInt(saved.trim()); }
+            catch (NumberFormatException ignored) { /* Keep the legacy wins-based value. */ }
+        }
         return developerUnlocks?60000:Math.max(0,Math.min(60000,xp));
     }
     public static synchronized int battlePassXP(){load();return plunderActive()?60000:legitimateBattlePassXP();}
@@ -923,7 +928,7 @@ public final class CosmeticProfile {
     public static synchronized void awardWinBingold() {
         load();int xp=legitimateBattlePassXP();
         DATA.setProperty("bingold",Integer.toString((int)Math.min(Integer.MAX_VALUE,(long)bingold()+35)));
-        DATA.setProperty("wins",Integer.toString(wins()+1));
+        DATA.setProperty("wins",Integer.toString((int)Math.min(Integer.MAX_VALUE, (long)wins()+1)));
         DATA.setProperty("battlePassXP",Integer.toString(Math.min(60000,xp+1000)));save();
     }
     private static final Path CATALOG_FILE=FILE.resolveSibling("party-games-catalog.properties");
