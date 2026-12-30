@@ -217,6 +217,10 @@ public final class PartyMinigameState {
         }
         return HungerRules.allOnDistinctPads(occupied,spawns);
     }
+    public static synchronized boolean showingHungerWinner(){
+        return !active && game==Game.HUNGER_GAMES && winnerCelebrationTicks>0
+            && PLAYERS.values().stream().anyMatch(p -> winner.startsWith(p.name+" WINS"));
+    }
     public static synchronized String winnerDetails(){
         PlayerState champ=PLAYERS.values().stream().filter(p->!p.name.isBlank()&&winner.startsWith(p.name+" WINS")).findFirst().orElse(null);
         if(champ==null)return winner;

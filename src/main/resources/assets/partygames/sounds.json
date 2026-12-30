@@ -10599,6 +10599,12 @@
       }
     ]
   },
+  "bingo/image/disney/stitch": {
+    "sounds": [{"name":"partygames:bingo/image/disney/stitch","type":"file"}]
+  },
+  "bingo/image/disney/tigger": {
+    "sounds": [{"name":"partygames:bingo/image/disney/tigger","type":"file"}]
+  },
   "bingo/image/disney/20": {
     "sounds": [
       {

@@ -329,7 +329,8 @@ tasks.register("prepareBingoAudio") {
         // them into Minecraft's sounds namespace so the sound events can load them.
         copyNumbered("bbq", "food/audio", /^BBQ(?: - ?| )(\d+).*\.ogg$/)
         // The numbered Disney calls already exist as flat OGGs in sounds/.
-        // These two extra recordings in the image folder fill the Slinky and Tigger slots.
+        // Stitch and Slinky have separate recordings despite sharing the original track number.
+        copyAudio("disney", "disney/audio", "Disney- 20Stitch.ogg", "stitch.ogg")
         copyAudio("disney", "disney/audio", "Slinky.ogg", "20.ogg")
         copyAudio("disney", "disney/audio", "Disney- 18Tigger.ogg", "23.ogg")
         copyNumbered("marvel", "marvel/audio", /^Marvel- (\d+).*\.ogg$/)

@@ -74,7 +74,8 @@ public final class PartyPetHats {
         if(hat==null||Minecraft.getInstance().level==null){MODELS.remove(state);return;}
         try{
             var model=new ItemStackRenderState();
-            Minecraft.getInstance().getItemModelResolver().updateForTopItem(model,hat.stack(),ItemDisplayContext.HEAD,Minecraft.getInstance().level,null,0);
+            Minecraft.getInstance().getItemModelResolver().updateForTopItem(model,hat.stack(),ItemDisplayContext.HEAD,
+                Minecraft.getInstance().level,entity instanceof LivingEntity wearer ? wearer : null,entity.getId());
             MODELS.put(state,new ExtractedHat(model,hat.fit(),hat.id()));
         }catch(RuntimeException ex){MODELS.remove(state);warn(hat.id(),ex);}
     }

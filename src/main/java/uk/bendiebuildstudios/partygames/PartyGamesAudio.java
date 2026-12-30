@@ -242,11 +242,9 @@ public final class PartyGamesAudio {
             }
             case DISNEY -> {
                 String id = theme.imageId(number);
-                // The named clips are intentionally crossed where requested:
-                // Tigger uses Maleficent's clip; Maleficent uses Tigger's clip;
-                // Slinky uses Stitch's clip; Stitch uses Slinky's clip.
+                if (id.equals("stitch")) yield "bingo/image/disney/stitch";
                 if (id.equals("male")) yield "bingo/image/disney/tigger";
-                if (id.equals("stitch") || id.equals("genie") || id.equals("wishmaster") || id.equals("aladdin") || id.equals("scrooge") || id.equals("tapdancingrabbit")) yield null;
+                if (id.equals("genie") || id.equals("wishmaster") || id.equals("aladdin") || id.equals("scrooge") || id.equals("tapdancingrabbit")) yield null;
                 int track = switch (id) {
                     case "space" -> 1;
                     case "racehorse" -> 2;

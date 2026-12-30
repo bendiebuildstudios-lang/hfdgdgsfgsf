@@ -49,6 +49,14 @@ public final class PartyMinigameHud implements HudElement {
         java.util.List<PartyGamesRelayClient.Player> relayMembers=PartyGamesRelayClient.players();
         if (!PartyMinigameState.active()) {
             int centre=graphics.guiWidth()/2;
+            if (PartyMinigameState.showingHungerWinner()) {
+                String result = PartyMinigameState.winnerDetails();
+                int half = Math.max(72,client.font.width(result)/2+10);
+                graphics.fill(centre-half,28,centre+half,59,0xEA151125);
+                graphics.fill(centre-half,28,centre+half,30,0xFFFFD84D);
+                graphics.centeredText(client.font,Component.literal("HUNGER GAMES WINNER"),centre,34,0xFFFFD84D);
+                graphics.centeredText(client.font,Component.literal(result),centre,46,0xFFFFFFFF);
+            }
             String[] arrows={"↑","↗","→","↘","↓","↙","←","↖"};
             BingoHallManager.Point hallWaypoint=BingoHallManager.activeWaypoint();
             if(BingoHallManager.waypointTracking()&&hallWaypoint!=null){

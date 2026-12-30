@@ -34,7 +34,7 @@ public final class HungerGamesMapManager {
         int rareChance=20;
         Map<BlockPos,Float> chestYaw=new HashMap<>();
         MutableArena(String name){this.name=name;}
-        Arena freeze(){return new Arena(name,List.copyOf(spawns),List.copyOf(chests),List.copyOf(rareChests),podium,min,max,warpPoint,startPoint,warpCommand,chestItemId,rareChestItemId,chestModel,rareChestModel,rareChance,Map.copyOf(chestYaw));}
+        Arena freeze(){return new Arena(name,spawns.stream().distinct().toList(),List.copyOf(chests),List.copyOf(rareChests),podium,min,max,warpPoint,startPoint,warpCommand,chestItemId,rareChestItemId,chestModel,rareChestModel,rareChance,Map.copyOf(chestYaw));}
     }
     private static final Map<String, MutableArena> DATA = new LinkedHashMap<>();
     private static void load() {
@@ -194,7 +194,11 @@ public final class HungerGamesMapManager {
         }
     }
     public static boolean contains(String name){load();return DATA.containsKey(name == null ? "" : name.toLowerCase(Locale.ROOT));}
-    public static int spawn(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().spawns.add(p);save();PartyMinigameState.refreshWaitingPads();int r=ok(s,"Added player spawn #"+current().spawns.size()+" at "+fmt(p));advanceGuide(1,s);PartyMapEditor.completeExternalGuideStep(2,s);return r;}
+    public static int spawn(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");if(current().spawns.contains(p)){
+            PartyMinigameState.refreshWaitingPads();
+            return ok(s,"Starting pad already saved at "+fmt(p)+". Choose another block for the next player.");
+        }
+        current().spawns.add(p);save();PartyMinigameState.refreshWaitingPads();int r=ok(s,"Added player spawn #"+current().spawns.size()+" at "+fmt(p));advanceGuide(1,s);PartyMapEditor.completeExternalGuideStep(2,s);return r;}
     public static int chest(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().chests.add(p);recordChestYaw(p);save();int r=ok(s,"Registered chest #"+current().chests.size()+" at "+fmt(p));advanceGuide(2,s);PartyMapEditor.completeExternalGuideStep(3,s);return r;}
     public static int podium(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().podium=p;save();int r=ok(s,"Winner display location saved at "+fmt(p));advanceGuide(5,s);PartyMapEditor.completeExternalGuideStep(6,s);return r;}
     public static int rareChest(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().rareChests.add(p);recordChestYaw(p);save();return ok(s,"Registered rare chest #"+current().rareChests.size()+" at "+fmt(p));}
