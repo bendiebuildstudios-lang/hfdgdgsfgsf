@@ -1661,7 +1661,9 @@ public final class PartyGamesMenuScreen extends Screen {
             if(owned){CosmeticProfile.buyOrEquip(id,0);notice="Equipped";}else if(price<=CosmeticProfile.bingold())confirm=true;});
     }
     private void demo(String animation){
-        preview=true;crateRevealAnimation=animation;crateRollPool=CosmeticProfile.pool(crateRoomId,true).stream().map(a->a[0]).toList();
+        crateRollPool=CosmeticProfile.pool(crateRoomId,true).stream().map(a->a[0]).toList();
+        if(crateRollPool.isEmpty()){notice="No rewards available to preview.";crateStatus=notice;return;}
+        preview=true;crateRevealAnimation=animation;
         crateReveal=crateRollPool.get(0);crateRevealStart=System.currentTimeMillis();crateRevealIcons.clear();
     }
     private void room(GuiGraphicsExtractor g){
@@ -1678,7 +1680,7 @@ public final class PartyGamesMenuScreen extends Screen {
                 centered(g,font.plainSubstrByWidth(rewardName(id),cw-7),x+cw/2,y+ch-26,WHITE);centered(g,odds,x+cw/2,y+ch-15,GOLD);
                 zones.add(new Area(x,y,cw,ch,()->notice=rarity(id)+" • "+odds+" • "+shopItemDescription(id)));
             }
-            arrows(g,contents,(all.size()+7)/8,n->contents=n);key(g,"BACK",7,height-35,54,22,false,()->contents=-1);
+            arrows(g,contents,Math.max(1,(all.size()+7)/8),n->contents=n);key(g,"BACK",7,height-35,54,22,false,()->contents=-1);
             wrappedLabel(g,notice,68,height-40,width-80,11,3,WHITE);return;
         }
         int w=(width-12)/3;
@@ -1693,7 +1695,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private boolean modernClick(MouseButtonEvent e){
         if(e.button()!=0)return false;
         if(!crateReveal.isBlank()){
-            if(preview||System.currentTimeMillis()-crateRevealStart>=CrateAnimationPlan.DURATION_MS&&hit(e.x(),e.y(),width/2-60,revealClaimY(),width/2+60,revealClaimY()+25)){
+            if(System.currentTimeMillis()-crateRevealStart>=CrateAnimationPlan.DURATION_MS&&hit(e.x(),e.y(),width/2-60,revealClaimY(),width/2+60,revealClaimY()+25)){
                 preview=false;crateReveal="";crateRevealIcons.clear();
             }return true;
         }
