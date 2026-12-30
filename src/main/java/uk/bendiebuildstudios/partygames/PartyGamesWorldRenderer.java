@@ -88,7 +88,7 @@ public final class PartyGamesWorldRenderer {
         if (hungerChests) drawHungerGamesChests(context,poseStack,client);
         if (previewPads || (activeGame && PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
                 && PartyMinigameState.hungerCountdownSeconds() > 0)) {
-            var pads = List.copyOf(HungerGamesMapManager.activeArena().spawns());
+            var pads = (previewPads ? HungerGamesMapManager.previewArena() : HungerGamesMapManager.activeArena()).spawns();
             BlockPos standing = client.player.blockPosition();
             BlockPos nearest = null;
             double best = Double.POSITIVE_INFINITY;

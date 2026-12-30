@@ -282,6 +282,7 @@ public final class HungerGamesMapManager {
     }
     private static String fmt(BlockPos p){return p.getX()+", "+p.getY()+", "+p.getZ();}
     public static String activeName(){load();return active;}
+    public static Arena previewArena(){return current().freeze();}
     public static Arena activeArena(){return matchArena==null?current().freeze():matchArena;}
     public static void beginMatch(){matchArena=current().freeze();}
     public static void clearMatch(){matchArena=null;}

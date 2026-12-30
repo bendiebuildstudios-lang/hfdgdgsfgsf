@@ -66,6 +66,7 @@ public final class PartyMinigameState {
     private static final Map<String, String> HUNGER_GAMES_SELECTION = new LinkedHashMap<>();
     private static final Set<String> skippedHungerMembers = new LinkedHashSet<>();
     private static String clearedLobby = "";
+    private static boolean waitingForPads;
     private static long padPreviewUntil;
     public static boolean previewHungerPads() { return !active && System.currentTimeMillis() < padPreviewUntil; }
     private static boolean skipHungerMember(PartyGamesRelayClient.Player member) {
@@ -74,7 +75,7 @@ public final class PartyMinigameState {
     }
     public static synchronized boolean waitingForHungerPlayers() {
         return active && game == Game.HUNGER_GAMES && hungerCountdownTicks > 0 &&
-            (hungerCountdownTicks == 200 || status.startsWith("Waiting"));
+            waitingForPads;
     }
     private static Game game;
     private static boolean active;
@@ -180,6 +181,10 @@ public final class PartyMinigameState {
     }
 
     public static synchronized void refreshWaitingPads() {
+        if (!active) {
+            padPreviewUntil = System.currentTimeMillis() + 30000;
+            return;
+        }
         if (!active || game != Game.HUNGER_GAMES || hungerCountdownTicks <= 0
                 || (!soloTest && !PartyGamesRelayClient.isHost())
                 || !HungerGamesMapManager.activeName().equals(activeMapName)) return;
@@ -325,14 +330,7 @@ public final class PartyMinigameState {
     }
 
     public static synchronized int clearHungerGamesPlayers(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        if (PartyGamesRelayClient.isHost()) {
-            clearedLobby = PartyGamesRelayClient.lobbyCode();
-            skippedHungerMembers.clear();
-            padPreviewUntil = 0;
-            for (var member : PartyGamesRelayClient.players())
-                if (!member.id().equals(PartyGamesRelayClient.playerId())) skippedHungerMembers.add(member.id());
-        }
-        padPreviewUntil = 0;
+        excludeClearedHungerRoster();
         if (!active || game == Game.HUNGER_GAMES) PartyGamesGameState.hideBingoHeadsForHunger = true;
         if (hungerTraining) stopTraining();
         if (game == Game.HUNGER_GAMES && active && !hungerTraining) {
@@ -359,7 +357,7 @@ public final class PartyMinigameState {
     public static synchronized int hungerStatus(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         boolean live = active && game == Game.HUNGER_GAMES;
         if (!active) padPreviewUntil = System.currentTimeMillis() + 30000;
-        var arena = HungerGamesMapManager.activeArena();
+        var arena = active ? HungerGamesMapManager.activeArena() : HungerGamesMapManager.previewArena();
         source.sendFeedback(Component.literal("§aHG +" + PartyGamesClient.VARIANT + " • " + arena.name()
             + " • " + arena.spawns().size() + " pads • " + (live ? PLAYERS.size() : 0) + " players"));
         source.sendFeedback(Component.literal(live ? status : active ? "Hunger Games inactive" : "Starting pad preview • 30 seconds"));
@@ -651,6 +649,7 @@ public final class PartyMinigameState {
                 note(PLAYERS.get(potatoHolder).name + " starts with the potato!");
             }
             case HUNGER_GAMES -> {
+                waitingForPads = true;
                 hungerCountdownTicks = 200;
                 status = "Waiting for other players to join";
                 for (PlayerState p : PLAYERS.values()) { p.health=20; p.shield=0; p.item="EMPTY"; }
@@ -708,16 +707,18 @@ public final class PartyMinigameState {
         if (game == Game.HUNGER_GAMES && hungerCountdownTicks > 0) {
             highlightStartingPads();
             if (PartyGamesRelayClient.isHost() || soloTest) {
-                if (!soloTest && status.startsWith("Waiting")) syncWaitingHungerParty();
+                if (!soloTest && waitingForPads) syncWaitingHungerParty();
                 if(!allOnHungerPodiums()){
-                    if(!status.equals("Waiting for other players to join")){
+                    if(!waitingForPads){
+                        waitingForPads = true;
                         status="Waiting for other players to join";
                         hungerCountdownTicks=200;
                         if(!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
                     }
                     return;
                 }
-                if(status.equals("Waiting for other players to join")){
+                if(waitingForPads){
+                    waitingForPads = false;
                     status="THE GAMES BEGIN IN 10...";playHungerCountdownDing(10);
                     if(!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
                 }
@@ -1631,7 +1632,19 @@ public final class PartyMinigameState {
         if(podium!=null)for(int i=0;i<8;i++)c.level.addParticle(ParticleTypes.FIREWORK,podium.getX()+.5,podium.getY()+1.6,podium.getZ()+.5,(RANDOM.nextDouble()-.5)*.8,RANDOM.nextDouble()*.6,(RANDOM.nextDouble()-.5)*.8);
     }
 
+    private static void excludeClearedHungerRoster() {
+        if (PartyGamesRelayClient.isHost()) {
+            clearedLobby = PartyGamesRelayClient.lobbyCode();
+            skippedHungerMembers.clear();
+            for (var member : PartyGamesRelayClient.players())
+                if (!member.id().equals(PartyGamesRelayClient.playerId())) skippedHungerMembers.add(member.id());
+        }
+        padPreviewUntil = 0;
+    }
+
     private static void clearCancelledHungerMatch() {
+        waitingForPads = false;
+        padPreviewUntil = 0;
         PartyGamesGameState.hideBingoHeadsForHunger = true;
         restoreHiddenPlayers();
         PLAYERS.clear();
@@ -1646,6 +1659,7 @@ public final class PartyMinigameState {
     public static synchronized void endByHost(){
         if(!active)return;
         if(!soloTest&&!PartyGamesRelayClient.isHost())return;
+        if (game == Game.HUNGER_GAMES && !hungerTraining) excludeClearedHungerRoster();
         end("GAME ENDED BY HOST");
     }
     public static synchronized void leaveGame(){
@@ -1676,6 +1690,7 @@ public final class PartyMinigameState {
         JsonObject out = new JsonObject();
         out.addProperty("game", game == null ? "" : game.name());
         out.addProperty("hungerCountdownTicks", hungerCountdownTicks);
+        out.addProperty("waitingForPads", waitingForHungerPlayers());
         out.addProperty("amongUsCountdownTicks",amongUsCountdownTicks);
         out.addProperty("active", active); out.addProperty("status", status);
         out.addProperty("timer", timer); out.addProperty("winner", winner);
@@ -1773,9 +1788,15 @@ public final class PartyMinigameState {
                 playHungerCountdownDing(incomingHungerSecond);
             boolean wasActive=active;
             active = in.get("active").getAsBoolean(); status=in.get("status").getAsString();
+            waitingForPads = in.has("waitingForPads") ? in.get("waitingForPads").getAsBoolean()
+                : status.startsWith("Waiting");
             if(wasActive&&!active&&game==Game.HUNGER_GAMES){pendingHungerWarp=true;winnerCelebrationTicks=20*12;restoreHiddenPlayers();}
-            if (!active && game == Game.HUNGER_GAMES && "GAME ENDED BY HOST".equals(status))
+            if (!active && game == Game.HUNGER_GAMES && "GAME ENDED BY HOST".equals(status)) {
+                leftHungerRound = in.has("round") ? in.get("round").getAsInt() : round;
+                leftHungerLobby = PartyGamesRelayClient.lobbyCode();
                 clearCancelledHungerMatch();
+                return;
+            }
             timer=in.get("timer").getAsInt(); winner=in.get("winner").getAsString();
             potatoHolder=in.get("potatoHolder").getAsString(); potatoTicks=in.get("potatoTicks").getAsInt();
             potatoPreviousHolder=in.has("potatoPreviousHolder") ? in.get("potatoPreviousHolder").getAsString() : "";
