@@ -738,6 +738,7 @@ public final class PartyGamesMenuScreen extends Screen {
             return;
         }
         if (PartyGamesRelayClient.isConnected()) PartyMinigameState.start(game, PartyGamesRelayClient.players());
+        else if (game == PartyMinigameState.Game.HUNGER_GAMES) PartyMinigameState.startLocalHungerLobby();
         else PartyMinigameState.startSolo(game);
         if (!PartyMinigameState.active()) return;
         client.gui.setScreen(game == PartyMinigameState.Game.AMONG_US

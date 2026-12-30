@@ -88,12 +88,14 @@ public final class PartyGamesWorldRenderer {
         if (activeGame && PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
                 && PartyMinigameState.hungerCountdownSeconds() > 0) {
             var pads = List.copyOf(HungerGamesMapManager.activeArena().spawns());
+            BlockPos standing = client.player.blockPosition();
             int alpha = 175 + (int)(65 * Math.sin(client.level.getGameTime() * .18));
             context.submitNodeCollector().submitCustomGeometry(poseStack,
                 RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")), (pose,out) -> {
                     for (BlockPos pad : pads) {
                         double x = pad.getX(), y = pad.getY() + .06, z = pad.getZ();
                         floorQuad(out,pose,x,y,z,x+1,y,z+1,35,255,130,alpha);
+                        if (!pad.equals(standing)) podiumBeacon(out,pose,x+.5,y,z+.5,alpha);
                         floorQuad(out,pose,x+.16,y+.01,z+.16,x+.84,y,z+.84,255,230,55,235);
                     }
                 });
@@ -162,6 +164,22 @@ public final class PartyGamesWorldRenderer {
             }
         });
     }
+    private static void podiumBeacon(VertexConsumer out, PoseStack.Pose pose, double x, double y, double z, int alpha) {
+        for (int side = 0; side < 8; side++) {
+            double angle = side * Math.PI / 4;
+            double next = (side + 1) * Math.PI / 4;
+            for (int corner = 0; corner < 4; corner++) {
+                double a = corner < 2 ? angle : next;
+                boolean top = corner == 1 || corner == 2;
+                double radius = top ? .08 : .32;
+                float dx = (float)Math.cos(a), dz = (float)Math.sin(a);
+                out.addVertex(pose, (float)(x + radius * dx), (float)(y + (top ? 3.5 : 0)), (float)(z + radius * dz))
+                    .setColor(55,255,125,top ? 28 : alpha).setUv(corner < 2 ? 0 : 1, top ? 0 : 1)
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,dx,0,dz);
+            }
+        }
+    }
+
     private static void floorQuad(VertexConsumer out, PoseStack.Pose pose, double x1,double y,double z1,
                                   double x2,double y2,double z2,int r,int g,int b,int a) {
         out.addVertex(pose,(float)x1,(float)y,(float)z1).setColor(r,g,b,a).setUv(0,0)

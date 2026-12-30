@@ -243,6 +243,10 @@ public final class PartyMinigameState {
             .filter(info -> info.getProfile().name().equalsIgnoreCase(name.trim())).findFirst().orElse(null);
         if (match == null) { source.sendFeedback(Component.literal("§cPlayer is not on the server tab list: " + name)); return 0; }
         String uuid = match.getProfile().id().toString();
+        if (Minecraft.getInstance().player != null && Minecraft.getInstance().player.getUUID().toString().equals(uuid)) {
+            source.sendFeedback(Component.literal("§eYou are already included in your own match."));
+            return 0;
+        }
         HUNGER_GAMES_SELECTION.put(uuid, match.getProfile().name());
         if (active && game == Game.HUNGER_GAMES && (soloTest || PartyGamesRelayClient.isHost())) {
             PartyGamesRelayClient.Player partyMember = PartyGamesRelayClient.players().stream()
@@ -356,6 +360,15 @@ public final class PartyMinigameState {
     }
 
     public static synchronized void start(Game selected,List<PartyGamesRelayClient.Player> party) { startRound(selected,party,false); }
+    public static synchronized void startLocalHungerLobby() {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return;
+        String uuid = player.getUUID().toString();
+        soloPlayerId = "solo:" + uuid;
+        startRound(Game.HUNGER_GAMES, List.of(new PartyGamesRelayClient.Player(
+            soloPlayerId, player.getName().getString(), true, uuid)), true);
+    }
+
     public static synchronized void startSolo(Game selected) {
         Minecraft client=Minecraft.getInstance();if(client.player==null)return;
         String uuid=client.player.getUUID().toString();soloPlayerId="solo:"+uuid;
@@ -498,7 +511,7 @@ public final class PartyMinigameState {
                 return;
             }
         }
-        if (PLAYERS.size() < 2 && !(selected == Game.HUNGER_GAMES && !soloTest && PLAYERS.size() == 1)) {
+        if (PLAYERS.size() < 2 && !(selected == Game.HUNGER_GAMES && PLAYERS.size() == 1)) {
             active = false;
             status = "At least two players are required.";
             if (Minecraft.getInstance().player != null)
@@ -555,9 +568,12 @@ public final class PartyMinigameState {
             }
             case HUNGER_GAMES -> {
                 hungerCountdownTicks = 200;
-                status = "Waiting for every player to stand on their podium.";
+                status = "Waiting for other players to join";
                 for (PlayerState p : PLAYERS.values()) { p.health=20; p.shield=0; p.item="EMPTY"; }
-                note("Waiting at the starting podiums.");
+                note(status);
+                var local = Minecraft.getInstance().player;
+                if (local != null) local.sendSystemMessage(Component.literal("§eWaiting for other players to join" +
+                    (soloTest && PLAYERS.size() == 1 ? " §7• /hg add <player>" : "")));
 
             }
             case ROCK_PAPER_SCISSORS -> {
@@ -610,14 +626,14 @@ public final class PartyMinigameState {
             if (PartyGamesRelayClient.isHost() || soloTest) {
                 if (!soloTest && status.startsWith("Waiting")) syncWaitingHungerParty();
                 if(!allOnHungerPodiums()){
-                    if(!status.equals("Waiting for every player to stand on their podium.")){
-                        status="Waiting for every player to stand on their podium.";
+                    if(!status.equals("Waiting for other players to join")){
+                        status="Waiting for other players to join";
                         hungerCountdownTicks=200;
                         if(!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
                     }
                     return;
                 }
-                if(status.equals("Waiting for every player to stand on their podium.")){
+                if(status.equals("Waiting for other players to join")){
                     status="THE GAMES BEGIN IN 10...";playHungerCountdownDing(10);
                     if(!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
                 }
@@ -1486,7 +1502,7 @@ public final class PartyMinigameState {
     }
 
     private static void checkWin() {
-        if (!active||hungerTraining) return;
+        if (!active||hungerTraining || (game == Game.HUNGER_GAMES && hungerCountdownTicks > 0)) return;
         long alive = PLAYERS.values().stream().filter(p -> p.alive).count();
         if (alive <= 1) finishByRemaining();
         if (game == Game.AMONG_US) {
