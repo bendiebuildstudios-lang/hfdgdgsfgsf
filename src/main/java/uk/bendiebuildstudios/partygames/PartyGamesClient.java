@@ -35,6 +35,74 @@ public final class PartyGamesClient implements ClientModInitializer {
         source.sendFeedback(Component.literal("§aSaved crate model: "+type));return 1;
     }
 
+    // Reuse the existing command nodes so aliases retain the same handlers,
+    // permissions, argument types and tab-completion providers.
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> commandAlias(
+            String name, com.mojang.brigadier.tree.CommandNode<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> original) {
+        var alias = ClientCommands.literal(name).requires(original.getRequirement());
+        if (original.getCommand() != null) alias.executes(original.getCommand());
+        for (var child : original.getChildren()) alias.then(child);
+        return alias;
+    }
+    private static void organizeCommands(com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> dispatcher) {
+        var root = dispatcher.getRoot();
+        var bmap = root.getChild("bmap");
+        var hall = bmap.getChild("hall");
+        for (String name : List.of("create","edit","use","list","waypoint","track","addwarp"))
+            bmap.addChild(commandAlias(name, hall.getChild(name)).build());
+        bmap.addChild(commandAlias("warp", hall.getChild("addwarp")).build());
+        var npc = ClientCommands.literal("npc");
+        for (String[] pair : new String[][]{{"setup","setupnpc"},{"name","setnpcname"},{"skin","setnpcskin"},
+                {"recordwalk","recordwalk"},{"stopwalk","stopwalk"},{"playwalk","playwalk"},{"preview","preview"}})
+            npc.then(commandAlias(pair[0], bmap.getChild(pair[1])));
+        bmap.addChild(npc.build());
+        bmap.addChild(ClientCommands.literal("hologram")
+            .then(commandAlias("number", bmap.getChild("setbingonumber")))
+            .then(commandAlias("history", bmap.getChild("setbingohistory"))).build());
+
+        var amap = root.getChild("amap");
+        var boundary = ClientCommands.literal("boundary")
+            .then(ClientCommands.literal("pos1").executes(c->PartyMapEditor.pos1(c.getSource())))
+            .then(ClientCommands.literal("pos2").executes(c->PartyMapEditor.pos2(c.getSource())));
+        for (String name : List.of("paint","erase","fill","fillinside","outline","done","stop"))
+            boundary.then(commandAlias(name, amap.getChild(name)));
+        amap.addChild(boundary.build());
+        amap.addChild(ClientCommands.literal("route")
+            .then(commandAlias("waypoint", amap.getChild("waypoint")))
+            .then(ClientCommands.literal("track").executes(c->PartyMapEditor.toggleWaypoint(c.getSource())))
+            .then(commandAlias("warp", amap.getChild("setwarp")))
+            .then(commandAlias("warpmap", amap.getChild("setwarpmap"))).build());
+        var among = ClientCommands.literal("amongus");
+        for (String name : List.of("settask","removetask","cleartasks","setroom","setlights","testlights","setbot","placebot","role","colour","beacon"))
+            among.then(commandAlias(name, amap.getChild(name)));
+        among.then(commandAlias("meeting", amap.getChild("setmeetingbutton")));
+        amap.addChild(among.build());
+        var hgmap = root.getChild("hgmap");
+        for (String mode : List.of("hungergames","br")) {
+            var arena = ClientCommands.literal(mode);
+            for (var child : hgmap.getChildren()) arena.then(child);
+            arena.then(ClientCommands.literal("check").executes(c->HungerGamesMapManager.check(c.getSource())));
+            var arsenal = ClientCommands.literal("arsenal");
+            for (var child : hgmap.getChildren())
+                if (child.getName().startsWith("create") && !child.getName().equals("create") || child.getName().equals("models") || child.getName().equals("mannequin"))
+                    arsenal.then(child);
+            arena.then(arsenal);
+            amap.addChild(arena.build());
+        }
+
+        var cosmetics = root.getChild("bcosmetics");
+        for (String name : List.of("createhat","sethat","addhat","removehat","hats","hatfit","setcrate","resetcrate"))
+            cosmetics.addChild(commandAlias(name, bmap.getChild(name)).build());
+        cosmetics.addChild(ClientCommands.literal("createcosmetics")
+            .then(commandAlias("hat", bmap.getChild("createhat")))
+            .then(commandAlias("crate", bmap.getChild("setcrate"))).build());
+        var set = ClientCommands.literal("setcosmetics");
+        for (String name : List.of("price","tier","crate","edit")) set.then(commandAlias(name,cosmetics.getChild(name)));
+        cosmetics.addChild(set.then(commandAlias("hat",bmap.getChild("sethat"))).build());
+        cosmetics.addChild(ClientCommands.literal("list").executes(cosmetics.getCommand()).build());
+    }
+
+    private static boolean meetingWasOpen;
     private static int bingoFireworkTicks = 0;
     private static int bingoFireworkFrame = 0;
     private static final java.util.Random BINGO_FIREWORK_RANDOM = new java.util.Random();
@@ -468,6 +536,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(), builder))
                     .executes(context -> PartyMapEditor.edit(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("use").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                     .executes(context -> PartyMapEditor.use(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("guide").executes(context->PartyMapEditor.guide(context.getSource()))
                     .then(ClientCommands.argument("gamemode",StringArgumentType.word())
@@ -528,10 +597,12 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("done").executes(context -> PartyMapEditor.done(context.getSource())))
                 .then(ClientCommands.literal("outline").executes(context -> PartyMapEditor.outline(context.getSource())))
                 .then(ClientCommands.literal("settask").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                     .then(ClientCommands.argument("room", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.setTask(StringArgumentType.getString(context, "name"), StringArgumentType.getString(context, "room"), context.getSource())))
                     .executes(context -> PartyMapEditor.setTask(StringArgumentType.getString(context, "name"), "", context.getSource()))))
                 .then(ClientCommands.literal("setroom").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                     .executes(context -> PartyMapEditor.setRoom(StringArgumentType.getString(context, "name"), context.getSource()))
                     .then(ClientCommands.argument("room", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.setRoom(StringArgumentType.getString(context, "name"), StringArgumentType.getString(context, "room"), context.getSource())))))
@@ -541,6 +612,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .then(ClientCommands.argument("command",StringArgumentType.greedyString())
                         .executes(context -> PartyMapEditor.setWarp(StringArgumentType.getString(context,"name"),StringArgumentType.getString(context,"command"),context.getSource())))))
                 .then(ClientCommands.literal("setlights").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                     .executes(context -> PartyMapEditor.setLights(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("test").then(ClientCommands.argument("name", StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
@@ -584,12 +656,15 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                     .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("setmeeting").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                     .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("cleartask").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> PartyMapEditor.removeTask(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("removetask").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                     .executes(context -> PartyMapEditor.removeTask(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("cleartasks").then(ClientCommands.argument("name", StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                     .executes(context -> PartyMapEditor.clearTasks(StringArgumentType.getString(context, "name"), context.getSource()))))
                  .then(ClientCommands.literal("devmode").executes(context->setDevMode(developerMode?"off":"on",context.getSource()))
                     .then(ClientCommands.argument("password",StringArgumentType.word()).executes(context->setDevMode(StringArgumentType.getString(context,"password"),context.getSource()))))
@@ -617,8 +692,10 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .then(ClientCommands.literal("create").then(ClientCommands.argument("name",StringArgumentType.word())
                         .executes(context->BingoHallManager.create(StringArgumentType.getString(context,"name"),context.getSource()))))
                     .then(ClientCommands.literal("edit").then(ClientCommands.argument("name",StringArgumentType.word())
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(BingoHallManager.hallNames(),builder))
                         .executes(context->BingoHallManager.edit(StringArgumentType.getString(context,"name"),context.getSource()))))
                     .then(ClientCommands.literal("use").then(ClientCommands.argument("name",StringArgumentType.word())
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(BingoHallManager.hallNames(),builder))
                         .executes(context->BingoHallManager.use(StringArgumentType.getString(context,"name"),context.getSource()))))
                     .then(ClientCommands.literal("list").executes(context->BingoHallManager.list(context.getSource())))
                     .then(ClientCommands.literal("addwarp").executes(context->BingoHallManager.setWarpPoint(context.getSource())))
@@ -695,13 +772,13 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("partycosmetics").executes(context -> {
                 var source=context.getSource();
                 source.sendFeedback(Component.literal("§6§lPARTY COSMETICS — HELD ITEM SETUP"));
-                source.sendFeedback(Component.literal("§e/bmap sethat <name> <shop|battlepass> <price|tier> §7— Save a separate named held model (addhat/createhat aliases)."));
-                source.sendFeedback(Component.literal("§e/bmap hats §7— List hats. /bmap hatfit <name> <pet> <height> <scale> — fit a custom hat to one pet."));
-                source.sendFeedback(Component.literal("§e/bmap removehat §7— Remove hat."));
-                source.sendFeedback(Component.literal("§e/bmap setcrate [companion|rare|mythic] §7— Save held crate model."));
-                source.sendFeedback(Component.literal("§e/bmap resetcrate §7— Reset crate models."));
+                source.sendFeedback(Component.literal("§e/bcosmetics sethat <name> <shop|battlepass> <price|tier> §7— Save a separate named held model (addhat/createhat aliases)."));
+                source.sendFeedback(Component.literal("§e/bcosmetics hats §7— List hats. /bcosmetics hatfit <name> <pet> <height> <scale> — fit a custom hat to one pet."));
+                source.sendFeedback(Component.literal("§e/bcosmetics removehat §7— Remove hat."));
+                source.sendFeedback(Component.literal("§e/bcosmetics setcrate [companion|rare|mythic] §7— Save held crate model."));
+                source.sendFeedback(Component.literal("§e/bcosmetics resetcrate §7— Reset crate models."));
                 source.sendFeedback(Component.literal("§e/bcosmetics §7— Edit cosmetic catalog."));
-                source.sendFeedback(Component.literal("§e/hgmap models §7— Separate HG/BR arsenal editor."));
+                source.sendFeedback(Component.literal("§e/amap hungergames arsenal models §7— Separate HG/BR arsenal editor."));
                 return 1;
             }));
             List<String> cosmeticIds = List.of(
@@ -841,7 +918,13 @@ public final class PartyGamesClient implements ClientModInitializer {
                 Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.setScreen(new PartyDeveloperTutorialScreen()));
                 context.getSource().sendFeedback(Component.literal("§aOpening the Party Games developer tutorials."));
                 return 1;
-            }));
+            }).then(ClientCommands.argument("mode",StringArgumentType.word())
+                .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("bingo","amongus","hidenseek","hungergames","br","hotpotato","cosmetics","imaginefun","if"),builder))
+                .executes(context -> {
+                    String mode=StringArgumentType.getString(context,"mode").toLowerCase(java.util.Locale.ROOT);
+                    Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.setScreen(new PartyDeveloperTutorialScreen(mode)));
+                    return 1;
+                })));
             java.util.function.Consumer<String> registerHungerGamesCommands = root -> dispatcher.register(ClientCommands.literal(root)
                 .executes(context -> startHungerGames(context.getSource()))
                 .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
@@ -918,6 +1001,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("disney").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.DISNEY))));
             registerImageTest.accept("bingotestimage");
             registerImageTest.accept("testimage");
+            organizeCommands(dispatcher);
         });
 
         HudElementRegistry.addLast(
@@ -946,7 +1030,8 @@ public final class PartyGamesClient implements ClientModInitializer {
             if(client.level==null)ParkItems.cache.clear();PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);
             while (TOGGLE_BOARD.consumeClick()) {
                 if(PartyMinigameState.active() || (PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&!PartyMinigameState.winner().isBlank())){
-                    if(client.gui.screen() instanceof PartyMinigameScreen)client.gui.setScreen(null);
+                    if(client.gui.screen() instanceof PartyMinigameScreen || client.gui.screen() instanceof PartyMeetingScreen)client.gui.setScreen(null);
+                    else if(PartyMinigameState.meetingActive())client.gui.setScreen(new PartyMeetingScreen());
                     else client.gui.setScreen(new PartyMinigameScreen());
                 } else if (PartyBingoPopout.enabled() && PartyGamesGameState.active) {
                     PartyBingoPopout.toggleMinimized();
@@ -961,6 +1046,11 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyCharactersTracker.tick(client);
             PartyGamesGameState.tick();
             PartyMinigameState.tick();
+            boolean meetingNow=PartyMinigameState.meetingActive()&&client.level!=null;
+            if(meetingNow&&(!meetingWasOpen||client.gui.screen() instanceof PartyMinigameScreen))
+                client.gui.setScreen(new PartyMeetingScreen());
+            else if(!meetingNow&&client.gui.screen() instanceof PartyMeetingScreen)client.gui.setScreen(null);
+            meetingWasOpen=meetingNow;
             PartyMapEditor.tick();
             PartyBingoNpc.tick();
             PartyDisneySnowWoman.tick();

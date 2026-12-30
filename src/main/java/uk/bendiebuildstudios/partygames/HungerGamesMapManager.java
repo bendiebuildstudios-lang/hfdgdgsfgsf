@@ -262,15 +262,7 @@ public final class HungerGamesMapManager {
         s.sendFeedback(Component.literal("§6HG/BR arena: §f"+active+"\n§eSpawns: §f"+a.spawns.size()+"\n§eChests: §f"+a.chests.size()+"\n§ePodium: §f"+(a.podium==null?"not set":fmt(a.podium))+"\n§eBounds: §f"+bounds));
         return 1;
     }
-    private static final String[] GUIDE = {
-        "§6HG/BR MAP GUIDE 1/7\n§fCreate an arena with /hgmap create <name>, or select one with /hgmap use <name>.",
-        "§6HG/BR MAP GUIDE 2/7\n§fRegister a player start with /hgmap spawn. Add as many spawn points as needed; the first advances this guide.",
-        "§6HG/BR MAP GUIDE 3/7\n§fHold the item to display and use /hgmap chestitem. Register normal chests with /hgmap chest; rare chests with /hgmap rarechest. Use /hgmap rarechestitem to choose the rare chest appearance.",
-        "§6HG/BR MAP GUIDE 4/7\n§fStand at one arena corner and run /hgmap pos1.",
-        "§6HG/BR MAP GUIDE 5/7\n§fStand at the opposite arena corner and run /hgmap pos2.",
-        "§6HG/BR MAP GUIDE 6/7\n§fSet the winner display location with /hgmap podium. Save the return warp with /hgmap warp <command>, and set /hgmap warppoint and /hgmap startpoint for the route.",
-        "§6HG/BR MAP GUIDE 7/7\n§fRun /hgmap info to check setup. /hgmap list shows saved arenas; /hgmap clear resets sections."
-    };
+    private static final String[] GUIDE = PartySetupGuides.HUNGER_GAMES.toArray(new String[0]);
     public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){guidePage=0;guideActive=true;showGuide(s);return 1;}
     public static int nextGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         if(!guideActive){guideActive=true;guidePage=0;}else guidePage++;
@@ -278,8 +270,8 @@ public final class HungerGamesMapManager {
     }
     private static void showGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         if(guidePage>=GUIDE.length){guideActive=false;s.sendFeedback(Component.literal("§aHG/BR MAP GUIDE COMPLETE."));return;}
-        Component next=Component.literal(" §a§l[NEXT]").withStyle(Style.EMPTY.withClickEvent(new ClickEvent.RunCommand("/hgmap next")));
-        s.sendFeedback(Component.literal(GUIDE[guidePage]).append(next));
+        Component next=Component.literal(" §a§l[NEXT]").withStyle(Style.EMPTY.withClickEvent(new ClickEvent.RunCommand("/amap hungergames next")));
+        s.sendFeedback(Component.literal("§6HG/BR MAP GUIDE "+(guidePage+1)+"/"+GUIDE.length+"\n§f"+GUIDE[guidePage]).append(next));
     }
     private static void advanceGuide(int completedPage,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         if(guideActive&&guidePage==completedPage){guidePage++;showGuide(s);}

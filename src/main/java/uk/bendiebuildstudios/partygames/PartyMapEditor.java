@@ -63,6 +63,7 @@ public final class PartyMapEditor {
  private static final List<TaskModel> taskModels=new ArrayList<>();
  private static final java.util.Map<Integer,Point> botSpawns=new java.util.LinkedHashMap<>();
  private static int guideStep=-1;
+ private static String guideMode="";
  private static boolean recording,beacons;
  private PartyMapEditor(){}
  private static Path directory(){return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/maps");}
@@ -410,7 +411,7 @@ public final class PartyMapEditor {
    if(HungerGamesMapManager.contains(name)) HungerGamesMapManager.use(name,source);
    else HungerGamesMapManager.createForConversion(name,source);
   }
-  try{saveToDisk();source.sendFeedback(Component.literal("§aAdded "+displayGameMode(value)+" to "+name+". Existing game modes are kept: "+String.join(", ",mapGameModes)+"."));guideStep=1;showGuide(source);return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save game mode: "+ex.getMessage()));return 0;}
+  try{saveToDisk();source.sendFeedback(Component.literal("§aAdded "+displayGameMode(value)+" to "+name+". Existing game modes are kept: "+String.join(", ",mapGameModes)+"."));guideMode=value;guideStep=1;showGuide(source);return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save game mode: "+ex.getMessage()));return 0;}
  }
  public static int convert(String name,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   return setGameMode(name,gameMode,source);
@@ -439,7 +440,9 @@ public final class PartyMapEditor {
   create(name,source);
   mapGameMode=value;mapGameModes.add(value);
   if(value.equals("hungergames"))HungerGamesMapManager.createForConversion(mapName,source);
-  try{saveToDisk();source.sendFeedback(Component.literal("§aCreated "+mapName+" for "+displayGameMode(value)+". Only that mode's setup guide will be shown."));guideStep=0;showGuide(source);return 1;}
+  try{saveToDisk();source.sendFeedback(Component.literal("§aCreated "+mapName+" for "+displayGameMode(value)+". Only that mode's setup guide will be shown."));guideMode=value;
+   if(value.equals("hungergames")){guideStep=-1;HungerGamesMapManager.guide(source);HungerGamesMapManager.nextGuide(source);}
+   else {guideStep=1;showGuide(source);}return 1;}
   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not initialise map: "+ex.getMessage()));return 0;}
  }
  public static int testLights(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -450,32 +453,10 @@ public final class PartyMapEditor {
   return 1;
  }
  private static void showGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  List<String> steps=new ArrayList<>();
-  steps.add("STEP 1 — Create or convert: /amap create <name> "+(mapGameMode.isBlank()?"<gamemode>":mapGameMode)+" (or /amap convert <map> "+mapGameMode+").");
-  steps.add("STEP 2 — Either walk the playable perimeter, OR set /amap pos1 and /amap pos2 for a rectangle. Then use /amap fillinside. /amap done ends creation when you are finished.");
-  if(mapGameMode.equals("amongus")){
-   steps.add("STEP 3 — Add at least one task: hold the model (or use an empty hand for a beacon), look at each task block and use /amap settask "+mapName+" [room].");
-   steps.add("STEP 4 — Set the meeting button: look at its block and use /amap button "+mapName+".");
-   steps.add("STEP 5 — Set the lights repair panel: look at it and use /amap setlights "+mapName+".");
-   steps.add("STEP 6 — For solo testing, place practice bots with /amap setbot 1, 2 or 3. A real multiplayer game needs another player.");
-  }else if(mapGameMode.equals("hidenseek")){
-   steps.add("STEP 3 — Hide and Seek needs no task markers, meeting button, lights panel or chests. Optionally set a waypoint with /amap waypoint.");
-   steps.add("STEP 4 — Optional solo practice bot positions: /amap setbot 1, 2 or 3.");
-  }else if(mapGameMode.equals("hungergames")){
-   steps.add("STEP 3 — Register a player start with /amap spawn. Add more spawn points whenever needed.");
-   steps.add("STEP 4 — Register a loot chest with /amap chest. The first chest advances the guide; you can still add more.");
-   steps.add("STEP 5 — Stand at one arena corner and run /amap pos1.");
-   steps.add("STEP 6 — Stand at the opposite arena corner and run /amap pos2.");
-   steps.add("STEP 7 — Set the winner display with /hgmap podium. Optional: set /hgmap warppoint at your warp landing and /hgmap startpoint at the arena, then /hgmap track.");
-  }else if(mapGameMode.equals("hotpotato")){
-   steps.add("STEP 3 — Hot Potato needs no task markers, meeting button, lights panel or chests. Configure player positions/selection when starting.");
-  }else{
-   steps.add("STEP 3 — Choose a mode with /amap gamemode <amongus|hidenseek|hungergames|hotpotato>.");
-  }
-  steps.add("FINAL STEP — Save with /amap save, preview with /amap preview, then activate with /amap use "+(mapName.isBlank()?"<map>":mapName)+".");
-  String[] stepArray=steps.toArray(new String[0]);
+  String selected=guideMode.isBlank()?mapGameMode:guideMode;
+  String[] stepArray=PartySetupGuides.forMode(selected).toArray(new String[0]);
   if(guideStep<0||guideStep>=stepArray.length){source.sendFeedback(Component.literal("§aMAP SETUP GUIDE COMPLETE."));return;}
-  var line=Component.literal("§e"+stepArray[guideStep]+" ");
+  var line=Component.literal("§6STEP "+(guideStep+1)+"/"+stepArray.length+" — §f"+stepArray[guideStep]+" ");
   Component next=Component.literal("§a§l[NEXT]").withStyle(Style.EMPTY.withColor(0x55FF55).withClickEvent(new ClickEvent.RunCommand("/amap next")));
   source.sendFeedback(line.append(next));
  }
@@ -483,13 +464,15 @@ public final class PartyMapEditor {
   String selected=mode.toLowerCase(Locale.ROOT);
   if(selected.equals("br")||selected.equals("hungergames"))return HungerGamesMapManager.guide(source);
   if(!List.of("amongus","hidenseek","hotpotato").contains(selected)){source.sendFeedback(Component.literal("§cUnknown game mode."));return 0;}
-  String previous=mapGameMode;mapGameMode=selected;guideStep=0;showGuide(source);mapGameMode=previous;return 1;
+  guideMode=selected;guideStep=0;showGuide(source);return 1;
  }
  public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  guideMode=mapGameMode;
+  if("hungergames".equals(guideMode))return HungerGamesMapManager.guide(source);
   guideStep=!mapName.isBlank()&&Files.exists(file(mapName))?1:0;showGuide(source);return 1;
  }
  public static int nextGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if(guideStep<0)guideStep=0;else guideStep++;showGuide(source);return 1;}
- private static void completeGuide(int step,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if(guideStep==step){guideStep++;showGuide(source);}}
+ private static void completeGuide(int step,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if(guideStep==step && (guideMode.isBlank() || guideMode.equals(mapGameMode))){guideStep++;showGuide(source);}}
  public static int setBotSpawn(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   int id;try{id=Integer.parseInt(requested);}catch(Exception ex){id=0;}
   if(id<1||id>3||mapName.isBlank()){source.sendFeedback(Component.literal("§cUse /amap setbot 1, 2 or 3 while editing a map."));return 0;}

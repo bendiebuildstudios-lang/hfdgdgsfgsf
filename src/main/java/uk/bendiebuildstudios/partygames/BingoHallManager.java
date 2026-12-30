@@ -96,6 +96,16 @@ public final class BingoHallManager {
             source.sendFeedback(Component.literal("§cCould not load Bingo hall " + name + ": " + ex.getMessage())); return 0;
         }
     }
+    public static List<String> hallNames() {
+        var names = new java.util.LinkedHashSet<String>(PRESETS);
+        try {
+            if (Files.isDirectory(directory())) try (var files = Files.list(directory())) {
+                files.filter(p -> p.getFileName().toString().endsWith(".json"))
+                    .forEach(p -> names.add(p.getFileName().toString().replaceFirst("\\.json$", "")));
+            }
+        } catch (IOException ignored) {}
+        return names.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
     public static int list(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         List<String> names = new ArrayList<>();
         try {
@@ -154,33 +164,12 @@ public final class BingoHallManager {
     public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         source.sendFeedback(Component.literal("§b/bmap hall use <preset> then /bmap setupnpc • "+String.join(", ",PRESETS)));
         if(!PartyBingoNpc.hasPokemonSkin())source.sendFeedback(Component.literal("§ePokémon still needs a caller skin."));
-        String[] steps = {
-            "§6BINGO HALL SETUP — STEP BY STEP",
-            "§e1. Create a hall: §f/bmap hall create <name>",
-            "§e2. Select an existing hall: §f/bmap hall use <name> §7(or /bmap hall edit <name>)",
-            "§e3. Stand where /warp drops players and run §f/bmap hall addwarp",
-            "§e4. Stand at the Bingo hall destination and run §f/bmap hall waypoint",
-            "§e5. Enable the glowing route with §f/bmap hall track. It guides players from the warp point to the hall.",
-            "§e6. Set up the Bingo caller: stand where the caller should appear and run §f/bmap setupnpc",
-            "§e7. Optional caller walk: §f/bmap recordwalk §7→ walk the route → §f/bmap stopwalk",
-            "§e8. Add a pet hat: hold the item you want on the pet's head and run §f/bmap addhat",
-            "§e9. Preview the caller: §f/bmap preview",
-            "§e10. Place the large current-number display where you stand: §f/bmap setbingonumber",
-            "§e11. Place the independent latest-five display above you: §f/bmap setbingolastfive",
-            "§7Both holograms face viewers horizontally and update as calls are made. Reposition either one by running its command again.",
-            "§dDISNEY IMAGE BINGO ONLY — SNOW-WOMAN ASSEMBLY",
-            "§e12. Build/place the seven ingredients: 2 wool, 2 sticks, 1 carrot and 2 buttons.",
-            "§e13. Look directly at each ingredient block and run its matching command:",
-            "§f/bmap disney snowwoman wool1   /bmap disney snowwoman wool2",
-            "§f/bmap disney snowwoman stick1  /bmap disney snowwoman stick2",
-            "§f/bmap disney snowwoman carrot  /bmap disney snowwoman button1",
-            "§f/bmap disney snowwoman button2",
-            "§e14. Stand where the snow-woman should assemble, face the direction she should look, then run §f/bmap disney snowwoman set",
-            "§e15. Check all saved positions with §f/bmap disney snowwoman status",
-            "§aWhen Disney Image Bingo starts, the saved ingredients fly in and assemble. Other Bingo themes are unaffected.",
-            "§7Hall list: /bmap hall list  •  Warp-to-hall trail: /bmap hall track"
-        };
-        for (String step : steps) source.sendFeedback(Component.literal(step));
+        source.sendFeedback(Component.literal("§6BINGO HALL SETUP — STEP BY STEP"));
+        int step = 1;
+        for (String instruction : PartySetupGuides.BINGO)
+            source.sendFeedback(Component.literal("§e" + step++ + ". §f" + instruction));
+        source.sendFeedback(Component.literal("§a[OPEN PAGED GUIDE]").withStyle(net.minecraft.network.chat.Style.EMPTY
+            .withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/devtutorial bingo"))));
         return 1;
     }
 

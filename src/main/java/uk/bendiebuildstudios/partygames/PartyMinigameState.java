@@ -97,6 +97,8 @@ public final class PartyMinigameState {
     private static String rpsPlayerA = "", rpsPlayerB = "";
     private static int rpsRound = 1;
     private static boolean meetingActive;
+    private static boolean meetingResolved;
+    private static String meetingReporter="", meetingEjected="", meetingResult="";
     private static int meetingFlashTicks;
     private static int meetingTicks;
     private static boolean soloTest;
@@ -226,7 +228,13 @@ public final class PartyMinigameState {
         if(champ==null)return winner;
         return champ.name+"  •  KILLS: "+champ.eliminations;
     }
-    public static synchronized boolean meetingActive() { return meetingActive; }
+    public static synchronized boolean meetingActive() { return meetingActive && active && game==Game.AMONG_US; }
+    public static synchronized boolean meetingResolved() { return meetingResolved; }
+    public static synchronized String meetingReporter() { return meetingReporter; }
+    public static synchronized String meetingResult() { return meetingResult; }
+    public static synchronized boolean hasVoted(String id) { return votes.containsKey(id); }
+    public static synchronized int meetingVotesFor(String id) { return (int)votes.values().stream().filter(id::equals).count(); }
+    public static synchronized int meetingVoteCount() { return votes.size(); }
     public static synchronized int meetingSeconds() { return Math.max(0,(meetingTicks+19)/20); }
     public static synchronized boolean lightsSabotaged() { return lightsSabotaged; }
     public static synchronized PartyMapEditor.Point meetingButtonPosition() { return mapMeetingButton; }
@@ -482,7 +490,7 @@ public final class PartyMinigameState {
         restoreHiddenPlayers();
         if (selected == Game.HUNGER_GAMES) PartyGamesGameState.hideBingoHeadsForHunger = true;
         game = selected; active = true; round++; timer = selected == Game.ROCK_PAPER_SCISSORS ? 10 * 20 : 20 * 180; winner = ""; hungerCountdownTicks = 0;
-        meetingActive = false;meetingFlashTicks=0;meetingTicks=0;lightsSabotaged = false; sabotageTicks = 0; votes.clear();
+        meetingActive = false;meetingResolved=false;meetingReporter="";meetingEjected="";meetingResult="";meetingFlashTicks=0;meetingTicks=0;lightsSabotaged = false; sabotageTicks = 0; votes.clear();
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
@@ -694,6 +702,15 @@ public final class PartyMinigameState {
         if(meetingFlashTicks>0)meetingFlashTicks--;
         if(meetingActive&&meetingTicks>0)meetingTicks--;
         if (!active) return;
+        if(game==Game.AMONG_US && meetingActive){
+            if(PartyGamesRelayClient.isHost()||soloTest){
+                if(meetingTicks<=0){
+                    if(meetingResolved) finishMeeting(); else resolveMeeting();
+                    if(!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+                }
+            }
+            return; // Do not consume the round timer or allow world actions during a meeting.
+        }
         if(worldActionCooldown>0)worldActionCooldown--;
         if(game==Game.AMONG_US&&amongUsCountdownTicks>0){
             if(PartyGamesRelayClient.isHost()||soloTest){
@@ -802,6 +819,14 @@ public final class PartyMinigameState {
             return;
         }
         if((game==Game.HUNGER_GAMES&&hungerCountdownTicks>0)||(game==Game.AMONG_US&&amongUsCountdownTicks>0))return;
+        if(game==Game.AMONG_US && meetingActive && data.has("action") &&
+            "endmeeting".equals(data.get("action").getAsString())){
+            if(from.equals(localPlayerId())&&!meetingResolved){
+                resolveMeeting();
+                if(!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+            }
+            return;
+        }
         PlayerState actor = PLAYERS.get(from);
         if (actor == null || !actor.alive || (game==Game.HUNGER_GAMES&&actor.health<=0)) return;
         String action = data.has("action") ? data.get("action").getAsString() : "";
@@ -817,6 +842,7 @@ public final class PartyMinigameState {
     }
 
     private static void amongUsAction(PlayerState p, String action, JsonObject data) {
+        if(meetingActive && (!"vote".equals(action) || meetingResolved || meetingTicks<=0)) return;
         if ("task".equals(action) && ("CREWMATE".equals(p.role)||soloTest) && p.tasksDone < tasksRequired) {
             int index = data.has("taskIndex") ? data.get("taskIndex").getAsInt() : -1;
             if (!mapTasks.isEmpty()) {
@@ -846,34 +872,23 @@ public final class PartyMinigameState {
             note(p.name + " repaired the lights.");
             status = "Lights restored.";
         } else if ("report".equals(action) && !meetingActive) {
-            meetingActive = true;meetingFlashTicks=80;meetingTicks=20*30;votes.clear();
+            meetingActive = true;meetingResolved=false;meetingReporter=p.id;meetingEjected="";meetingResult="";meetingFlashTicks=80;meetingTicks=20*30;votes.clear();
             status = "MEETING CALLED — players may vote.";
             note(p.name + " called a meeting.");
             if(!soloTest&&PartyGamesRelayClient.isHost())requestTeleportPlayers();
         } else if ("vote".equals(action) && meetingActive && data.has("target")) {
+            if(votes.containsKey(p.id)) return;
             String target = data.get("target").getAsString();
             if ("SKIP".equalsIgnoreCase(target)) {
                 votes.put(p.id, "SKIP");
-                note(p.name + " voted to skip.");
+                note(p.name + " voted.");
                 status = votes.size() + " votes recorded.";
             } else if (PLAYERS.containsKey(target) && PLAYERS.get(target).alive && !target.equals(p.id)) {
                 votes.put(p.id, target);
                 note(p.name + " voted.");
                 status = votes.size() + " votes recorded.";
             }
-        } else if ("endmeeting".equals(action) && meetingActive && (PartyGamesRelayClient.isHost()||soloTest)) {
-            Map<String,Integer> totals = new LinkedHashMap<>();
-            for (String target : votes.values()) totals.merge(target, 1, Integer::sum);
-            int highest = totals.values().stream().mapToInt(Integer::intValue).max().orElse(0);
-            long skipVotes=votes.values().stream().filter("SKIP"::equals).count();
-            List<String> leaders = totals.entrySet().stream().filter(e -> e.getValue() == highest && highest > 0)
-                .map(Map.Entry::getKey).toList();
-            if (skipVotes >= highest && skipVotes > 0) note("The crew skipped the vote.");
-            else if (leaders.size() == 1) {
-                PlayerState ejected = PLAYERS.get(leaders.get(0));
-                if (ejected != null) { ejected.alive = false;ejected.votedOut=true;ejected.deadBody=false;note(ejected.name + " was ejected."); }
-            } else note("No one was ejected (tie or no votes).");
-            meetingActive = false; meetingTicks=0; votes.clear(); status = "Meeting ended.";
+            if(PLAYERS.values().stream().filter(x->x.alive).allMatch(x->votes.containsKey(x.id))) resolveMeeting();
         } else if ("kill".equals(action) && "IMPOSTOR".equals(p.role) && !meetingActive && data.has("target")) {
             PlayerState target=PLAYERS.get(data.get("target").getAsString());
             if(target==null||!target.alive||!"CREWMATE".equals(target.role))return;
@@ -894,6 +909,34 @@ public final class PartyMinigameState {
             PlayerState target=PLAYERS.get(data.get("target").getAsString());
             if(target!=null&&target.alive&&"CREWMATE".equals(target.role)){target.blindTicks=100;note(p.name+" blinded "+target.name+" for five seconds.");}
         }
+    }
+
+    private static void resolveMeeting() {
+        if(!meetingActive||meetingResolved)return;
+        Map<String,Integer> totals=new LinkedHashMap<>();
+        for(var vote:votes.entrySet()){
+            PlayerState voter=PLAYERS.get(vote.getKey());
+            if(voter!=null&&voter.alive)totals.merge(vote.getValue(),1,Integer::sum);
+        }
+        int highest=totals.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+        List<String> leaders=totals.entrySet().stream().filter(e->e.getValue()==highest).map(Map.Entry::getKey).toList();
+        meetingEjected="";
+        if(leaders.size()==1&&!"SKIP".equals(leaders.get(0))){
+            PlayerState ejected=PLAYERS.get(leaders.get(0));
+            if(ejected!=null&&ejected.alive){meetingEjected=ejected.id;meetingResult=ejected.name+" was ejected.";}
+            else meetingResult="No one was ejected.";
+        }else if(leaders.size()==1)meetingResult="The crew skipped the vote.";
+        else meetingResult=highest==0?"No votes were cast.":"No one was ejected (tie).";
+        meetingResolved=true;meetingTicks=20*5;status=meetingResult;note(meetingResult);
+    }
+
+    private static void finishMeeting() {
+        PlayerState ejected=PLAYERS.get(meetingEjected);
+        if(ejected!=null){ejected.alive=false;ejected.votedOut=true;ejected.deadBody=false;}
+        // Reported bodies are cleared when the meeting ends, without reviving anyone.
+        for(PlayerState p:PLAYERS.values()) if(!p.alive)p.deadBody=false;
+        meetingActive=false;meetingResolved=false;meetingTicks=0;votes.clear();status=meetingResult;
+        checkWin();
     }
 
     /** Short redstone-block particle burst at the exact kill location. */
@@ -1624,7 +1667,7 @@ public final class PartyMinigameState {
     }
 
     private static void checkWin() {
-        if (!active||hungerTraining || (game == Game.HUNGER_GAMES && hungerCountdownTicks > 0)) return;
+        if (!active||hungerTraining || (game==Game.AMONG_US&&meetingActive) || (game == Game.HUNGER_GAMES && hungerCountdownTicks > 0)) return;
         long alive = PLAYERS.values().stream().filter(p -> p.alive).count();
         if (alive <= 1) finishByRemaining();
         if (game == Game.AMONG_US) {
@@ -1642,7 +1685,7 @@ public final class PartyMinigameState {
     private static void end(String result) {
         if(hungerTraining){stopTraining();return;}
         restoreHiddenPlayers();
-        active = false; amongUsCountdownTicks=0;amongUsGoTicks=0;winner = result; status = result; note(result);
+        active = false; amongUsCountdownTicks=0;amongUsGoTicks=0;meetingActive=false;meetingResolved=false;meetingTicks=0;votes.clear();winner = result; status = result; note(result);
         if(game==Game.HUNGER_GAMES){restoreHiddenPlayers();pendingHungerWarp=true;winnerCelebrationTicks=20*12;projectiles.clear();}
         if (game == Game.HUNGER_GAMES && "GAME ENDED BY HOST".equals(result)) clearCancelledHungerMatch();
         if (PartyGamesRelayClient.isHost() && !soloTest) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
@@ -1728,6 +1771,7 @@ public final class PartyMinigameState {
         out.addProperty("potatoHolder", potatoHolder); out.addProperty("potatoTicks", potatoTicks);
         out.addProperty("potatoPreviousHolder", potatoPreviousHolder);
         out.addProperty("meetingActive", meetingActive);out.addProperty("meetingFlashTicks",meetingFlashTicks);out.addProperty("meetingTicks",meetingTicks);
+        out.addProperty("meetingResolved",meetingResolved);out.addProperty("meetingReporter",meetingReporter);out.addProperty("meetingEjected",meetingEjected);out.addProperty("meetingResult",meetingResult);
         out.addProperty("round",round);out.addProperty("mapName",activeMapName);
         if(mapMeetingButton!=null){JsonArray b=new JsonArray();b.add(mapMeetingButton.x());b.add(mapMeetingButton.y());b.add(mapMeetingButton.z());out.add("meetingButton",b);}
         out.addProperty("lightsSabotaged", lightsSabotaged); out.addProperty("sabotageTicks", sabotageTicks);
@@ -1838,6 +1882,10 @@ public final class PartyMinigameState {
             meetingActive=in.has("meetingActive") && in.get("meetingActive").getAsBoolean();
             meetingFlashTicks=in.has("meetingFlashTicks")?in.get("meetingFlashTicks").getAsInt():0;
             meetingTicks=in.has("meetingTicks")?in.get("meetingTicks").getAsInt():0;
+            meetingResolved=in.has("meetingResolved")&&in.get("meetingResolved").getAsBoolean();
+            meetingReporter=in.has("meetingReporter")?in.get("meetingReporter").getAsString():"";
+            meetingEjected=in.has("meetingEjected")?in.get("meetingEjected").getAsString():"";
+            meetingResult=in.has("meetingResult")?in.get("meetingResult").getAsString():"";
             round=in.has("round")?in.get("round").getAsInt():round;
             activeMapName=in.has("mapName")?in.get("mapName").getAsString():activeMapName;
             if(game==Game.HUNGER_GAMES){

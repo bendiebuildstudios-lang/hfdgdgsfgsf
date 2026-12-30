@@ -1,0 +1,83 @@
+package uk.bendiebuildstudios.partygames;
+
+import java.util.List;
+
+/** One command reference for the chat walkthroughs and the paged developer screen. */
+final class PartySetupGuides {
+    private PartySetupGuides() {}
+    static final List<String> AMONG_US = List.of(
+        "Create /amap create <map> amongus, or reopen /amap edit <map>. Use a unique map name.",
+        "Walk the closed floor perimeter using /amap boundary paint, or mark opposite corners with /amap boundary pos1 and /amap boundary pos2. Run /amap boundary fillinside.",
+        "Look at each room entrance: /amap amongus setroom <map> <room>. Look at each task block: /amap amongus settask <map> <room>. Hold the custom model, or use an empty hand for a marker. Repeat for every task.",
+        "Aim at the meeting button block: /amap amongus meeting <map>. Test that it opens the voting panel during a round.",
+        "Aim at the lights repair panel: /amap amongus setlights <map>. Use /amap amongus testlights to preview the effect.",
+        "For solo practice, aim at each bot's floor: /amap amongus setbot 1, then 2 and 3. Optional: /amap amongus placebot <1|2|3> during a test.",
+        "Save /amap boundary done and /amap save. Use /amap preview <map> to check the layout. For edits, /amap amongus removetask <map> deletes the looked-at task; /amap amongus cleartasks <map> clears tasks.",
+        "Save the server warp using /amap route warpmap <map> warp <warp-name>. At the destination, use /amap route waypoint and /amap route track to preview guidance.",
+        "Run /amap use <map>, then /amap test <map> amongus. Try /amap amongus role crewmate or impostor and /amap amongus colour <colour>. Complete tasks, sabotage/repair lights and call a meeting to test vote, skip and ejection."
+    );
+    static final List<String> HIDE_SEEK = List.of(
+        "Create /amap create <map> hidenseek, or reopen /amap edit <map>.",
+        "Walk the closed floor perimeter with /amap boundary paint, or use /amap boundary pos1 and /amap boundary pos2. Finish with /amap boundary fillinside.",
+        "Use /amap route warpmap <map> warp <warp-name>. Stand at the arena destination and run /amap route waypoint, then /amap route track to test the arrow.",
+        "Optional solo bot positions: aim at a floor block and use /amap amongus setbot 1, 2 or 3 (the shared practice bot editor). No tasks or meeting button are needed.",
+        "Finish with /amap boundary done and /amap save. Check /amap preview <map>, then /amap use <map>.",
+        "Run /amap test <map> hidenseek. Check boundary, seeker tagging and eliminated-player display."
+    );
+    static final List<String> HOT_POTATO = List.of(
+        "Create /amap create <map> hotpotato, or reopen /amap edit <map>.",
+        "Use /amap boundary paint to walk the outline or record /amap boundary pos1 and /amap boundary pos2. Run /amap boundary fillinside.",
+        "Optional route: /amap route warpmap <map> warp <warp-name>, /amap route waypoint and /amap route track.",
+        "Run /amap boundary done and /amap save; verify with /amap preview <map> and /amap use <map>.",
+        "Run /amap test <map> hotpotato. Check potato transfer by punch, glow, countdown and explosion."
+    );
+    static final List<String> HUNGER_GAMES = List.of(
+        "Create /amap create <map> hungergames (or br). Existing shared maps: /amap use <map>. Legacy HG-only arenas: /amap hungergames use <map>. HG and BR share one configuration.",
+        "Stand on each player's starting pad: /amap hungergames spawn. Repeat for every player slot. Check that all pads glow and that leaving a pad resets the countdown.",
+        "Hold the normal chest model: /amap hungergames chestitem. Place normal chests with /amap hungergames chest. Hold the rare model: /amap hungergames rarechestitem, then place with /amap hungergames rarechest.",
+        "Stand at one arena corner: /amap hungergames pos1.",
+        "Stand at the opposite arena corner: /amap hungergames pos2. For a shared map, also set /amap boundary pos1 and pos2 or paint its outline, then /amap boundary fillinside and /amap save.",
+        "Stand at the winner display and run /amap hungergames podium. This is separate from each player's starting pad.",
+        "Set the end-of-match warp: /amap hungergames warp warp <warp-name>. Stand where the warp lands: /amap hungergames warppoint. At the arena entrance: /amap hungergames startpoint. Run /amap hungergames track.",
+        "Use /amap hungergames rarechance <0-100> to configure random rare loot. Inspect arena positions with /amap hungergames info.",
+        "Hold your melee item: /amap hungergames arsenal createweapon <name>. Hold the gun model: /amap hungergames arsenal creategun <name>. Capture each different model separately.",
+        "Hold a grenade: /amap hungergames arsenal creategrenade <name>. Hold a frisbee: /amap hungergames arsenal createfrisbee <name>. For a throwable shield: /amap hungergames arsenal createthrowableshield <name>.",
+        "Hold food: /amap hungergames arsenal createfood <name>. Hold a shield or shield drink: /amap hungergames arsenal createshield <name> or createdrink <name>. Register every shield/health item you intend to use.",
+        "Open /amap hungergames arsenal models. Configure rarities, damage, health or shield value, range, cooldown, knockback, consumption time and stack size as applicable. Check that your custom models preview correctly.",
+        "Optional training: /amap hungergames mannequin to place a target. /amap hungergames mannequin equip <model> to test it; use mannequin vitals or targetvitals <health> <shield>, and mannequin remove to finish.",
+        "Run /amap hungergames check to review setup. Use /hg, select the arena, add players with /hg add <player> if needed and stand on the pads. Test loot, shields, eliminations, winner podium and return warp. /hg end ends the match; /hg clear clears the selection."
+    );
+    static final List<String> BINGO = List.of(
+        "Create /bmap create <hall> or use /bmap use <hall>. /bmap edit <hall> reopens a hall and /bmap list lists saved halls. Keep one hall per venue or preset.",
+        "Stand exactly where the server warp drops players and run /bmap warp. Walk to where players should arrive at the Bingo hall and run /bmap waypoint.",
+        "Return to the warp landing, then use /bmap track. Follow the glowing route to the hall and toggle it off with the same command.",
+        "Stand where the Bingo caller should appear: /bmap npc setup. /bmap npc name <name> sets its name and /bmap npc skin <url> sets its skin.",
+        "Run /bmap npc recordwalk, walk the path, then /bmap npc stopwalk. Use /bmap npc playwalk and /bmap npc preview to verify the saved animation.",
+        "Stand at the large number display position: /bmap hologram number. Stand at the latest-five display position: /bmap hologram history. Preview a call with /bmap hologram number <1-90>.",
+        "For the Disney hall only: look at each ingredient and run /bmap disney snowwoman wool1, wool2, stick1, stick2, carrot, button1 and button2 (one command per part).",
+        "For Disney, stand at the assembly location facing the right direction: /bmap disney snowwoman set. Check /bmap disney snowwoman status.",
+        "Open /bingo and run a practice round. Verify the caller, number and last-five displays, animations and route. Switch to another hall via /bmap use <hall> to check its settings remain separate."
+    );
+    static final List<String> COSMETICS = List.of(
+        "Hold the full item model for a hat: /bcosmetics createhat <name> shop <price>, or /bcosmetics createhat <name> battlepass <tier>. Use sethat or addhat as aliases.",
+        "List with /bcosmetics hats. Adjust pet-specific fit with /bcosmetics hatfit <name> <pet> <height> <scale>. Preview the hat on a pet before offering it.",
+        "Hold your crate model and run /bcosmetics setcrate <all|companion|rare|mythic>. /bcosmetics resetcrate restores defaults.",
+        "Run /bcosmetics list or /bcosmetics edit <id>. Change price with /bcosmetics setcosmetics price <id> <amount>, tier with setcosmetics tier <id> <tier>, and crate with setcosmetics crate <id> <crate>.",
+        "Use /bcosmetics createcosmetics hat or createcosmetics crate as grouped shortcuts. /bcosmetics removehat <name> removes a saved custom hat. Check Shop, Inventory and pet preview."
+    );
+    static final List<String> IMAGINE_FUN = List.of(
+        "Collect the held items you want to use for the ImagineFun Image Bingo theme.",
+        "Hold each item and run /amap if <name> | <subtitle>. It saves the full model in the next of 40 slots. Repeat until the theme is filled.",
+        "To replace a specific item, hold the replacement and run /amap imaginefun <slot> <name> | <subtitle>.",
+        "Open Image Bingo and test the ImagineFun theme. Verify the held models and subtitles match the names."
+    );
+    static List<String> forMode(String mode) {
+        return switch (mode) {
+            case "amongus" -> AMONG_US;
+            case "hidenseek" -> HIDE_SEEK;
+            case "hotpotato" -> HOT_POTATO;
+            case "hungergames","br" -> HUNGER_GAMES;
+            default -> List.of("Choose a mode using /amap guide <amongus|hidenseek|hotpotato|hungergames|br>.");
+        };
+    }
+}
