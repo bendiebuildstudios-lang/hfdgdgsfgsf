@@ -95,7 +95,7 @@ public final class PartyGamesAudio {
         playMinecraftSound("block.note_block.bass", 0.72F);
     }
 
-    private static void playMinecraftSound(String path, float pitch) {
+    static void playMinecraftSound(String path, float pitch) {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", path);
         SoundEvent event = SoundEvent.createVariableRangeEvent(id);
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, pitch));
@@ -110,45 +110,28 @@ public final class PartyGamesAudio {
         };
     }
 
-    public static void playPetInteract() {
-        String soundPack = CosmeticProfile.equippedSoundPack();
-        if (soundPack.isBlank()) return;
-        String pet = soundPack.equals("sound_default") ? CosmeticProfile.equipped()
-            : soundPack.equals("sound_wolf") ? "wolf" : soundPack.equals("sound_dragon") ? "ender_dragon" : soundPack.replace("sound_", "");
-        String sound = switch (pet) {
-            case "wolf" -> "entity.wolf.ambient";
-            case "toy_duck" -> "entity.chicken.ambient";
-            case "mini_bee" -> "entity.bee.loop";
-            case "slime" -> "entity.slime.jump";
-            case "villager" -> "entity.villager.ambient";
-            case "ender_dragon" -> "entity.ender_dragon.growl";
-            case "enderman" -> "entity.enderman.ambient";
-            default -> "entity.wolf.pant";
+    static String petClip(String id,int action){
+        String pet=id.replace("sound_","");
+        return switch(pet){
+            case "wolf"->new String[]{"entity.wolf.pant","entity.wolf.growl","entity.wolf.ambient"}[action];
+            case "villager"->new String[]{"entity.villager.yes","entity.villager.no","entity.villager.ambient"}[action];
+            case "slime"->new String[]{"entity.slime.squish","entity.slime.hurt","entity.slime.jump"}[action];
+            case "mini_bee"->new String[]{"entity.bee.pollinate","entity.bee.hurt","entity.bee.loop"}[action];
+            case "dragon","ender_dragon"->new String[]{"entity.ender_dragon.flap","entity.ender_dragon.hurt","entity.ender_dragon.growl"}[action];
+            case "toy_duck"->new String[]{"entity.chicken.egg","entity.chicken.hurt","entity.chicken.ambient"}[action];
+            case "enderman"->new String[]{"entity.enderman.teleport","entity.enderman.scream","entity.enderman.ambient"}[action];
+            case "party"->new String[]{"entity.firework_rocket.twinkle","entity.firework_rocket.blast","entity.firework_rocket.launch"}[action];
+            case "fox","panda","parrot","axolotl","turtle"->"entity."+pet+"."+(action==0?"step":action==1?"hurt":pet.equals("axolotl")?"idle_water":pet.equals("turtle")?"ambient_land":"ambient");
+            default->"block.note_block."+new String[]{"bell","bass","bit"}[action];
         };
-        Identifier id = Identifier.fromNamespaceAndPath("minecraft", sound);
-        SoundEvent event = SoundEvent.createVariableRangeEvent(id);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, 1.0F));
     }
-
-    public static void playPetAngry() {
-        String soundPack = CosmeticProfile.equippedSoundPack();
-        if (soundPack == null || soundPack.isBlank()) return;
-        String pet = soundPack.equals("sound_default") ? CosmeticProfile.equipped()
-            : soundPack.equals("sound_wolf") ? "wolf" : soundPack.equals("sound_dragon") ? "ender_dragon" : soundPack.replace("sound_", "");
-        String sound = switch (pet) {
-            case "wolf" -> "entity.wolf.growl";
-            case "toy_duck" -> "entity.chicken.hurt";
-            case "mini_bee" -> "entity.bee.hurt";
-            case "slime" -> "entity.slime.hurt";
-            case "villager" -> "entity.villager.no";
-            case "ender_dragon" -> "entity.ender_dragon.growl";
-            case "enderman" -> "entity.enderman.scream";
-            default -> "entity.wolf.whine";
-        };
-        Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", sound);
-        SoundEvent event = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, 0.85F));
+    static void playPetReaction(int action){
+        String pack=CosmeticProfile.equippedSoundPack();
+        if(pack.isBlank()||pack.equals("sound_default"))return;
+        playMinecraftSound(petClip(pack,action),1f);
     }
+    public static void playPetInteract(){playPetReaction(2);}
+    public static void playPetAngry(){playPetReaction(1);}
 
     public static void playBingo() {
         // The Bingo call must take priority over every queued/active Bingo voice line.

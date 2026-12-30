@@ -560,7 +560,7 @@ public final class CosmeticProfile {
     public static synchronized int cardColour() {
         load();
         return switch (DATA.getProperty("cardColour", "card_midnight")) {
-            case "card_forest" -> 0xFF215840;case "card_lavender" -> 0xFF705496;case "card_ocean" -> 0xFF163D5A;
+            case "card_coral","card_mint","card_plum","card_sky","card_slate","card_copper" -> swatch(DATA.getProperty("cardColour"));case "card_forest" -> 0xFF215840;case "card_lavender" -> 0xFF705496;case "card_ocean" -> 0xFF163D5A;
             case "card_rose" -> 0xFF63344F;
             case "card_gold" -> 0xFF66501E;
             default -> 0xFF285C9B;
@@ -802,6 +802,12 @@ public final class CosmeticProfile {
         return true;
     }
 
+    static synchronized boolean chargeGift(int price){
+        int balance=bingold();if(price<0||price>balance)return false;
+        DATA.setProperty("bingold",Integer.toString(balance-price));
+        if(save())return true;
+        DATA.setProperty("bingold",Integer.toString(balance));return false;
+    }
     public static synchronized int addBingold(int amount) {
         load();
         if (amount <= 0) return bingold();
@@ -1013,12 +1019,15 @@ public final class CosmeticProfile {
     public static final List<String> PASS_COLOURS=List.of("purple","red","blue","light_blue","green","turquoise","pink","orange");
     public static synchronized String battlePassColour(){load();String c=DATA.getProperty("battlePassColour","purple");return PASS_COLOURS.contains(c)?c:"purple";}
     public static synchronized void setBattlePassColour(String value){load();if(PASS_COLOURS.contains(value)){DATA.setProperty("battlePassColour",value);save();}}
-    public static final List<String> CRATE_ANIMATIONS=List.of("animation_chest","animation_roll","animation_comet","animation_portal","animation_rain","animation_vault");
+    public static final List<String> CRATE_ANIMATIONS=List.of("animation_chest","animation_open","animation_roll","animation_comet","animation_portal","animation_rain","animation_vault");
     public static synchronized String crateAnimation(){load();String id=DATA.getProperty("crateAnimation","animation_chest");return CRATE_ANIMATIONS.contains(id)?id:"animation_chest";}
 
+    static boolean passExclusive(String id){
+        return id.equals("animation_roll")||java.util.Arrays.asList(BATTLE_PASS_REWARD_IDS).contains(id);
+    }
     static boolean passPet(String id){return List.of("deadpool_pet","mini_bee","toy_duck","axolotl","fox","panda","turtle","parrot","ender_dragon").contains(id);}
     static synchronized int tint(boolean hud){load();try{return Math.floorMod(Integer.parseInt(DATA.getProperty(hud?"hudTint":"guiTint","0")),8);}catch(Exception e){return 0;}}
     static synchronized void changeTint(boolean hud){DATA.setProperty(hud?"hudTint":"guiTint",""+((tint(hud)+1)%8));save();}
     static int hud(){return new int[]{0xff342753,0xff632435,0xff1a3863,0xff225976,0xff195440,0xff14565a,0xff672753,0xff75391b}[tint(true)];}
-    static int swatch(String id){return switch(id){case "card_ocean"->0xff163d5a;case "card_midnight"->0xff285c9b;case "card_rose"->0xff63344f;case "card_gold"->0xff66501e;case "card_forest"->0xff215840;case "card_lavender"->0xff705496;case "stamp_red"->0xffe34b59;case "stamp_pink"->0xffe879b8;case "stamp_blue"->0xff398be8;case "stamp_gold"->0xffffc94a;case "stamp_cyan"->0xff16cfe3;case "stamp_purple"->0xff984ed9;case "stamp_rainbow"->java.awt.Color.HSBtoRGB((System.currentTimeMillis()%4000)/4000f,.8f,.9f);default->0xff247a45;};}
+    static int swatch(String id){return switch(id){case "card_coral"->0xffac454b;case "card_mint"->0xff217364;case "card_plum"->0xff673364;case "card_sky"->0xff387eac;case "card_slate"->0xff38465c;case "card_copper"->0xff915231;case "card_ocean"->0xff163d5a;case "card_midnight"->0xff285c9b;case "card_rose"->0xff63344f;case "card_gold"->0xff66501e;case "card_forest"->0xff215840;case "card_lavender"->0xff705496;case "stamp_red"->0xffe34b59;case "stamp_pink"->0xffe879b8;case "stamp_blue"->0xff398be8;case "stamp_gold"->0xffffc94a;case "stamp_cyan"->0xff16cfe3;case "stamp_purple"->0xff984ed9;case "stamp_rainbow"->java.awt.Color.HSBtoRGB((System.currentTimeMillis()%4000)/4000f,.8f,.9f);default->0xff247a45;};}
 }

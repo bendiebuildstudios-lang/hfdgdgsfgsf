@@ -125,11 +125,29 @@ public final class PartyGamesClient implements ClientModInitializer {
             .then(commandAlias("warp", amap.getChild("setwarp")))
             .then(commandAlias("warpmap", amap.getChild("setwarpmap"))).build());
         var among = ClientCommands.literal("amongus");
-        for (String name : List.of("settask","removetask","cleartasks","setroom","setlights","testlights","setbot","placebot","role","colour","beacon"))
+        for (String name : List.of("settask","removetask","cleartasks","setroom","setlights","setbot","placebot","beacon"))
             among.then(commandAlias(name, amap.getChild(name)));
         among.then(commandAlias("meeting", amap.getChild("setmeetingbutton")));
         among.then(ClientCommands.literal("guide").executes(c->PartyMapEditor.guide("amongus",c.getSource())));
         amap.addChild(among.build());
+        for(var game:List.of(PartyMinigameState.Game.AMONG_US,PartyMinigameState.Game.HIDE_AND_SEEK)){
+            var cmd=ClientCommands.literal(game==PartyMinigameState.Game.AMONG_US?"amongus":"hidenseek");
+            com.mojang.brigadier.Command<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> play=c->{PartyMinigameMapScreen.openPlay(game);return 1;};
+            cmd.executes(play).then(ClientCommands.literal("start").executes(play)).then(ClientCommands.literal("startgame").executes(play))
+                .then(ClientCommands.literal("test").executes(c->{PartyMinigameState.startSolo(game);return 1;}))
+                .then(ClientCommands.literal("end").executes(c->{if(PartyMinigameState.game()!=game)return 0;PartyMinigameState.endByHost();return 1;}))
+                .then(ClientCommands.literal("leave").executes(c->{if(PartyMinigameState.game()!=game)return 0;PartyMinigameState.leaveGame();return 1;}))
+                .then(ClientCommands.literal("players").executes(c->{c.getSource().sendFeedback(Component.literal(PartyGamesRelayClient.players().toString()));return 1;}));
+            if(game==PartyMinigameState.Game.AMONG_US)cmd
+                .then(ClientCommands.literal("role").then(ClientCommands.argument("role",StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("crewmate","impostor"),builder))
+                    .executes(context->PartyMinigameState.setSoloRole(StringArgumentType.getString(context,"role"),context.getSource()))))
+                .then(ClientCommands.literal("colour").then(ClientCommands.argument("colour",StringArgumentType.word())
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("red","blue","green","yellow","purple","cyan","orange","pink","lime","magenta","light_blue","light_gray","gray","brown","black","white"),builder))
+                    .executes(context->PartyMinigameState.setSoloColour(StringArgumentType.getString(context,"colour"),context.getSource()))))
+                .then(ClientCommands.literal("testlights").executes(context->PartyMapEditor.testLights(context.getSource())));
+            dispatcher.register(cmd);
+        }
         var hgmap = root.getChild("hgmap");
         for (String mode : List.of("hungergames","br")) {
             var arena = ClientCommands.literal(mode);
@@ -144,6 +162,8 @@ public final class PartyGamesClient implements ClientModInitializer {
         }
 
         var cosmetics = root.getChild("bcosmetics");
+        for(String id:List.of("coin","emerald","mic"))
+            cosmetics.addChild(ClientCommands.literal("set"+id).requires(src->authorizedDeveloper()).executes(c->changeMenuIcon(id,MenuIcons.ALL,false,c.getSource())).build());
         for (String name : List.of("createhat","sethat","addhat","removehat","hats","hatfit","setcrate","resetcrate"))
             cosmetics.addChild(commandAlias(name, bmap.getChild(name)).build());
         cosmetics.addChild(ClientCommands.literal("createcosmetics")
@@ -185,7 +205,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 1045;
+    public static final int VARIANT = 1046;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -431,17 +451,10 @@ public final class PartyGamesClient implements ClientModInitializer {
                 }));
             registerFindPlayer.accept("findplayer");
             // Keep the previous command as a compatibility alias.
-            registerFindPlayer.accept("bingofind");
+            
             dispatcher.register(ClientCommands.literal("brcheck")
                 .executes(context -> HungerGamesMapManager.check(context.getSource())));
             dispatcher.register(ClientCommands.literal("bingopopout").executes(context -> { PartyBingoPopout.toggle(); context.getSource().sendFeedback(Component.literal(PartyBingoPopout.enabled() ? "§aBingo popout enabled. Open chat to mark your compact card." : "§eBingo popout disabled.")); return 1; }));
-            dispatcher.register(ClientCommands.literal("bingocodecreate").requires(source->authorizedDeveloper())
-                .then(ClientCommands.argument("reward",StringArgumentType.string())
-                    .executes(c->{PartyRewardService.createCode(StringArgumentType.getString(c,"reward"),"",r->c.getSource().sendFeedback(Component.literal(r.text())));return 1;})
-                    .then(ClientCommands.argument("code",StringArgumentType.word()).executes(c->{PartyRewardService.createCode(StringArgumentType.getString(c,"reward"),StringArgumentType.getString(c,"code"),r->c.getSource().sendFeedback(Component.literal(r.text())));return 1;}))));
-            dispatcher.register(ClientCommands.literal("bingogift").requires(source->authorizedDeveloper())
-                .then(ClientCommands.argument("player",StringArgumentType.word()).suggests((c,builder)->SharedSuggestionProvider.suggest(serverTabPlayerNames(),builder))
-                    .then(ClientCommands.argument("reward",StringArgumentType.string()).executes(c->{PartyRewardService.gift(StringArgumentType.getString(c,"player"),StringArgumentType.getString(c,"reward"),r->c.getSource().sendFeedback(Component.literal(r.text())));return 1;}))));
             dispatcher.register(ClientCommands.literal("plunder").executes(context -> {
                 if(!authorizedDeveloper()){context.getSource().sendFeedback(Component.literal("§cDeveloper access is restricted."));return 0;}
                 if(!CosmeticProfile.activatePlunderToken()){
@@ -452,16 +465,11 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§6Pirate Token activated for you for two minutes. Free purchases expire with the token."));return 1;
             }));
             dispatcher.register(ClientCommands.literal("bingo")
-                .then(ClientCommands.literal("gifts").executes(context->{
-                    Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new PartyGiftInboxScreen(null)));
-                    return 1;
-                }))
-                .then(ClientCommands.literal("inventory").then(ClientCommands.argument("layout",IntegerArgumentType.integer(1,3)).executes(c->{
-                    var screen=new PartyGamesMenuScreen();screen.inventory(IntegerArgumentType.getInteger(c,"layout"));Minecraft.getInstance().gui.setScreen(screen);return 1;})))
-                .then(ClientCommands.literal("rename").then(ClientCommands.argument("name",StringArgumentType.greedyString()).executes(c->{
-                    boolean ok=CosmeticProfile.rename(StringArgumentType.getString(c,"name"));c.getSource().sendFeedback(Component.literal(ok?"Pet renamed.":"Requires a Name Tag and a name of 1-24 characters."));return ok?1:0;})))
-                .then(ClientCommands.literal("dye").then(ClientCommands.argument("index",IntegerArgumentType.integer(0,9)).executes(c->{
-                    boolean ok=CosmeticProfile.dye(IntegerArgumentType.getInteger(c,"index"));c.getSource().sendFeedback(Component.literal(ok?"Wolf collar dyed.":"Unlock this dye in the Battle Pass."));return ok?1:0;})))
+                .then(ClientCommands.literal("menu").executes(c->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;}))
+                .then(ClientCommands.literal("leave").executes(c->{PartyGamesGameState.endByHost();PartyGamesRelayClient.leave();return 1;}))
+                .then(ClientCommands.literal("end").executes(c->{
+                    if(PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost()){c.getSource().sendFeedback(Component.literal("Only the host can end Bingo."));return 0;}
+                    PartyGamesGameState.endByHost();return 1;}))
                 .executes(context -> {
                     var client = net.minecraft.client.Minecraft.getInstance();
                     if (PartyGamesGameState.active && !PartyGamesGameState.won) {
@@ -484,29 +492,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                         ? "§aBingo popout enabled." : "§eBingo popout disabled."));
                     return 1;
                 }))
-                .then(ClientCommands.literal("soundpreview")
-                    .then(ClientCommands.argument("theme", StringArgumentType.word())
-                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(
-                            List.of("food", "fortnite", "marvel", "disney"), builder))
-                        .executes(context -> {
-                            String selected = StringArgumentType.getString(context, "theme").toLowerCase(java.util.Locale.ROOT);
-                            PartyGamesImageTheme.Theme theme = switch (selected) {
-                                case "food" -> PartyGamesImageTheme.Theme.FOOD;
-                                case "fortnite" -> PartyGamesImageTheme.Theme.FORTNITE;
-                                case "marvel" -> PartyGamesImageTheme.Theme.MARVEL;
-                                case "disney" -> PartyGamesImageTheme.Theme.DISNEY;
-                                default -> null;
-                            };
-                            if (theme == null) {
-                                context.getSource().sendFeedback(Component.literal("§cChoose food, fortnite, marvel or disney."));
-                                return 0;
-                            }
-                            Minecraft.getInstance().execute(() ->
-                                Minecraft.getInstance().gui.setScreen(new PartyGamesSoundPreviewScreen(theme)));
-                            context.getSource().sendFeedback(Component.literal("§aOpening " + theme.displayName() + " image sound preview."));
-                            return 1;
-                        }))));
-
+);
             java.util.function.Consumer<String> registerHgMap = root -> dispatcher.register(ClientCommands.literal(root)
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(c -> HungerGamesMapManager.create(StringArgumentType.getString(c,"name"),c.getSource()))))
@@ -620,7 +606,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("gamemode").then(ClientCommands.argument("mode",StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato"),builder))
                     .executes(context->PartyMapEditor.setGameMode("",StringArgumentType.getString(context,"mode"),context.getSource()))))
-                .then(ClientCommands.literal("testlights").executes(context->PartyMapEditor.testLights(context.getSource())))
+
                 .then(ClientCommands.literal("spawn").executes(context->HungerGamesMapManager.spawn(context.getSource())))
                 .then(ClientCommands.literal("chest").executes(context->HungerGamesMapManager.chest(context.getSource())))
                 .then(ClientCommands.literal("podium").executes(context->HungerGamesMapManager.podium(context.getSource())))
@@ -637,12 +623,6 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("arenaclear").then(ClientCommands.argument("section",StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("spawns","chests","podium","bounds","all"),builder))
                     .executes(context->HungerGamesMapManager.clear(StringArgumentType.getString(context,"section"),context.getSource()))))
-                .then(ClientCommands.literal("role").then(ClientCommands.argument("role",StringArgumentType.word())
-                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("crewmate","impostor"),builder))
-                    .executes(context->PartyMinigameState.setSoloRole(StringArgumentType.getString(context,"role"),context.getSource()))))
-                .then(ClientCommands.literal("colour").then(ClientCommands.argument("colour",StringArgumentType.word())
-                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("red","blue","green","yellow","purple","cyan","orange","pink","lime","magenta","light_blue","light_gray","gray","brown","black","white"),builder))
-                    .executes(context->PartyMinigameState.setSoloColour(StringArgumentType.getString(context,"colour"),context.getSource()))))
                 .then(ClientCommands.literal("waypoint").executes(context->PartyMapEditor.setWaypoint(context.getSource())))
                 .then(ClientCommands.literal("track").executes(context->PartyMapEditor.toggleWaypoint(context.getSource())))
                 .then(ClientCommands.literal("paint").executes(context -> PartyMapEditor.setMode(PartyMapEditor.Mode.PAINT, context.getSource())))
@@ -955,7 +935,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return ended ? 1 : 0;
                 })));
             registerHotPotatoCommand.accept("hotpotato");
-            registerHotPotatoCommand.accept("hotepotato");
+            
             dispatcher.register(ClientCommands.literal("testgame").then(ClientCommands.argument("game",StringArgumentType.word()).suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hotpotato","hungergames"),builder)).executes(context -> {
                 if(!developerMode){context.getSource().sendFeedback(Component.literal("§cDeveloper mode is disabled. Enable it with /amap devmode on."));return 0;}
                 String name=StringArgumentType.getString(context,"game").toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");
@@ -1028,19 +1008,13 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§eCreating Bingo party..."));
                 return 1;
             }));
-            dispatcher.register(ClientCommands.literal("bingojoin")
-                .then(ClientCommands.argument("code", StringArgumentType.word()).executes(context -> {
-                    PartyGamesRelayClient.joinLobby(StringArgumentType.getString(context, "code"), net.minecraft.client.Minecraft.getInstance().getUser().getName());
-                    context.getSource().sendFeedback(Component.literal("§eJoining Bingo party..."));
-                    return 1;
-                })));
             dispatcher.register(ClientCommands.literal("bingoleave").executes(context -> {
                 PartyGamesGameState.endByHost();
                 PartyGamesRelayClient.leave();
                 context.getSource().sendFeedback(Component.literal("§eLeft Bingo party."));
                 return 1;
             }));
-            dispatcher.register(ClientCommands.literal("bingodev")
+            dispatcher.register(ClientCommands.literal("bingodev").executes(c->{if(!authorizedDeveloper())return 0;Minecraft.getInstance().gui.setScreen(new BingoToolsScreen(null));return 1;})
                 .then(ClientCommands.argument("code", StringArgumentType.word()).executes(context -> {
                     boolean redeemed = CosmeticProfile.redeemDeveloperCode(StringArgumentType.getString(context, "code"));
                     context.getSource().sendFeedback(Component.literal(redeemed
@@ -1049,6 +1023,9 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return redeemed ? 1 : 0;
                 })));
             java.util.function.Consumer<String> registerImageTest = root -> dispatcher.register(ClientCommands.literal(root)
+                .then(ClientCommands.literal("british").executes(c->{Minecraft.getInstance().gui.setScreen(new BingoToolsScreen(PartyGamesGameState.Mode.BRITISH_90));return 1;}))
+                .then(ClientCommands.literal("american").executes(c->{Minecraft.getInstance().gui.setScreen(new BingoToolsScreen(PartyGamesGameState.Mode.AMERICAN_75));return 1;}))
+                .then(ClientCommands.literal("arcade").executes(c->{Minecraft.getInstance().gui.setScreen(new BingoToolsScreen(PartyGamesGameState.Mode.ARCADE_4X4));return 1;}))
                 .then(ClientCommands.literal("pokemon").executes(c -> testImage(c.getSource(), PartyGamesImageTheme.Theme.POKEMON)))
                 .then(ClientCommands.literal("imaginefun").executes(c -> testImage(c.getSource(), PartyGamesImageTheme.Theme.IMAGINEFUN)))
                 .then(ClientCommands.literal("if").executes(c -> testImage(c.getSource(), PartyGamesImageTheme.Theme.IMAGINEFUN)))
@@ -1056,8 +1033,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("fortnite").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.FORTNITE)))
                 .then(ClientCommands.literal("marvel").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.MARVEL)))
                 .then(ClientCommands.literal("disney").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.DISNEY))));
-            registerImageTest.accept("bingotestimage");
-            registerImageTest.accept("testimage");
+            registerImageTest.accept("bingotestsound");
+            registerImageTest.accept("bingosoundpreview");
             organizeCommands(dispatcher);
         });
 

@@ -10,9 +10,9 @@ import net.minecraft.world.item.ItemStack;
 
 /** One saved held-item snapshot per menu target, with a per-screen render cache. */
 final class MenuIcons {
-    static final List<String> GAMES=List.of("hungergames","amongus","hidenseek","hotpotato","rockpaperscissors","checkers","chess","gofish");
+    static final List<String> GAMES=List.of("hungergames","amongus","hidenseek","hotpotato","rockpaperscissors","checkers","murdermystery");
     static final List<String> BINGO=List.of("british","american","arcade","image");
-    static final List<String> PAGES=List.of("home","party","comingsoon","inventory","shop","redeem","battlepass","crates","playbingo","minigames");
+    static final List<String> PAGES=List.of("home","party","comingsoon","inventory","shop","redeem","battlepass","crates","playbingo","minigames","coin","emerald","mic");
     static final List<String> ALL;
     static {
         var ids=new ArrayList<String>();ids.addAll(GAMES);ids.addAll(BINGO);ids.addAll(PAGES);ALL=List.copyOf(ids);
@@ -39,7 +39,21 @@ final class MenuIcons {
         String model=CosmeticProfile.menuIconModel(id);
         var current=Minecraft.getInstance().level;
         if(current!=level){cache.clear();level=current;}
-        if(model.isBlank()||current==null){cache.remove(id);return ItemStack.EMPTY;}
+        if(current==null)return ItemStack.EMPTY;
+        if(model.isBlank()){
+            cache.remove(id);
+            var item=switch(id){
+                case "hungergames","murdermystery"->net.minecraft.world.item.Items.IRON_SWORD;
+                case "amongus"->net.minecraft.world.item.Items.COMPASS;
+                case "hidenseek"->net.minecraft.world.item.Items.OAK_LEAVES;
+                case "hotpotato"->net.minecraft.world.item.Items.BAKED_POTATO;
+                case "checkers"->net.minecraft.world.item.Items.RED_DYE;
+                case "rockpaperscissors"->net.minecraft.world.item.Items.SHEARS;
+                case "emerald"->net.minecraft.world.item.Items.EMERALD;
+                default->net.minecraft.world.item.Items.AIR;
+            };
+            return item==net.minecraft.world.item.Items.AIR?ItemStack.EMPTY:new ItemStack(item);
+        }
         Cached value=cache.get(id);
         if(value!=null&&value.model().equals(model))return value.stack();
         ItemStack stack=HeldModel.decode(model,"minecraft:air");

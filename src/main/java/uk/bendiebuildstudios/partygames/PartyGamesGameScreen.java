@@ -727,7 +727,7 @@ public final class PartyGamesGameScreen extends Screen {
         var cached=PREVIEW_MOBS.get(key);if(cached!=null)return cached;
         try{
             LivingEntity mob=CosmeticProfile.isNpcPet(pet)?new PartyNpcPet(level,pet):switch(pet){
-                case "wolf" -> new Wolf(petEntityType("wolf"),level){@Override public net.minecraft.world.item.DyeColor getCollarColor(){return net.minecraft.world.item.DyeColor.values()[new int[]{14,3,4,5,6,9,10,11,1,15}[CosmeticProfile.dye()]];}};
+                case "wolf" -> new Wolf(petEntityType("wolf"),level){@Override public net.minecraft.world.item.DyeColor getCollarColor(){return net.minecraft.world.item.DyeColor.values()[new int[]{14,3,4,5,6,9,10,11,1,15}[accessory.startsWith("wolf_dye_")?Integer.parseInt(accessory.substring(9)):CosmeticProfile.dye()]];}};
                 case "toy_duck" -> new Chicken(petEntityType("chicken"),level);
                 case "mini_bee" -> new Bee(petEntityType("bee"),level);
                 case "slime" -> new Slime(petEntityType("slime"),level);
@@ -786,17 +786,27 @@ public final class PartyGamesGameScreen extends Screen {
             try{
                 PartyPetHats.setHat(companion,accessory,pet);
                 if(companion instanceof Villager)companion.setItemSlot(EquipmentSlot.MAINHAND,
-                    PartyGamesGameState.petEmeraldVisible()?new ItemStack(Items.EMERALD):ItemStack.EMPTY);
+                    accessory.equals("party_host")?PartyGamesGameState.icons.stack("mic"):card&&PartyGamesGameState.petEmeraldVisible()?PartyGamesGameState.gift():ItemStack.EMPTY);
                 if(companion instanceof Wolf wolf)wolf.setInSittingPose(PartyGamesGameState.petActionTicks>0&&PartyGamesGameState.petSittingReaction);
                 if(companion instanceof Slime slime)slime.setSize(PartyGamesGameState.petActionTicks>0?2:1,true);
                 animateCompanion(companion,1f,PartyGamesGameState.petActionTicks>0,pet);
+                if(companion instanceof PartyNpcPet){
+                    double tick=System.currentTimeMillis()/450.0;
+                    companion.setXRot((float)Math.sin(tick)*9);
+                    companion.attackAnim=(float)(.25+.23*Math.sin(tick));
+                    mouseX+=(int)(Math.sin(tick)*24);
+                }
                 int size=switch(pet){case "ender_dragon"->8;case "enderman"->28;case "villager"->35;
                     case "panda"->30;case "wolf","fox","turtle"->42;case "mini_bee"->49;case "toy_duck","parrot"->48;
                     case "axolotl"->43;case "slime"->36;default->35;};
                 int x1=left+Math.round(5*scale),y1=top+Math.round(10*scale),x2=left+Math.round(103*scale),y2=top+Math.round(116*scale);
                 // Small animals sit lower on the stage, while tall models are fitted to its bounds.
                 if(!card){y1+=Math.round(9*scale);y2+=Math.round(7*scale);}
-                rendered=drawPlayerPreviewSafe(graphics,x1,y1,x2,y2,Math.max(1,Math.round(size*scale)),mouseX,mouseY,companion);
+                int parts=pet.equals("slime")?PartyGamesGameState.slimeParts():1;
+                for(int i=0;i<parts;i++){
+                    int offset=Math.round((2*i-parts+1)*scale*17);
+                    rendered|=drawPlayerPreviewSafe(graphics,x1+offset,y1,x2+offset,y2,Math.max(1,Math.round(size*scale/parts)),mouseX,mouseY,companion);
+                }
             }catch(RuntimeException ex){
                 if(FAILED_PREVIEWS.add(key))System.err.println("[Party Games] Pet setup failed: "+pet+" ("+ex+")");
             }
@@ -805,7 +815,7 @@ public final class PartyGamesGameScreen extends Screen {
         try{
             if(!rendered)graphics.centeredText(font,Component.literal("Preview unavailable"),54,65,0xFFD0D7EE);
             // Number marks, not pet clicks, trigger the companion's emotional effects.
-            if ((!card||PartyGamesGameState.petMoodTicks>0)&&rendered) {
+            if (particle!=null&&!particle.isBlank()&&(!card||PartyGamesGameState.petMoodTicks>0)&&rendered) {
                 int rise=card?(24-PartyGamesGameState.petMoodTicks)/3:(int)((System.currentTimeMillis()/110)%12);
                 if(!card||PartyGamesGameState.petHappyReaction){
                     for(int i=0;i<3;i++){

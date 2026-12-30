@@ -124,7 +124,8 @@ public final class PartyGiftScreen extends Screen {
                 add("Back to shop",left+panelW-10-Math.min(116,inner/2),height-29,Math.min(116,inner/2),20,this::onClose);
             }
             case CONFIRM -> {
-                sendButton=add(sending?"Sending…":"CONFIRM & SEND",cx-78,height-57,156,23,this::send);
+                add("Back",left+10,height-57,54,23,this::onClose).active=!sending;
+                sendButton=add(sending?"Sending…":"SEND • "+price()+" Bingold",left+68,height-57,inner-58,23,this::send);
                 sendButton.active=!sending;
                 Button a=add("Change player",left+10,height-29,inner/2-3,20,()->go(Step.PLAYER));a.active=!sending;
                 Button b=add("Change gift",cx+3,height-29,inner/2-3,20,()->go(Step.REWARD));b.active=!sending;
@@ -160,13 +161,42 @@ public final class PartyGiftScreen extends Screen {
         catch(IllegalArgumentException e){selectUuid.active=false;}
     }
     @Override public void tick(){super.tick();if(step==Step.PLAYER&&PartyGamesClient.authorizedDeveloper())updatePlayers();}
+    private int price(){
+        if(CosmeticProfile.developerMode()&&PartyGamesClient.authorizedDeveloper())return 0;
+        if(reward.startsWith("bingold:"))return Integer.parseInt(reward.substring(8));
+        String id=reward.replace("crate:","");
+        int amount=switch(id){
+            case "crate_key"->750;
+            case "crate_companion","accessory_hat"->2500;
+            case "crate_rare","slime"->6500;
+            case "crate_mythic"->15000;
+            case "wolf","accessory_scarf"->3500;
+            case "toy_duck"->4000;
+            case "mini_bee"->4500;
+            case "villager","accessory_halo"->8500;
+            case "enderman"->12000;
+            case "ender_dragon","deadpool_pet"->35000;
+            case "fox"->7500;
+            case "axolotl","accessory_wings"->9000;
+            case "panda"->10500;
+            case "turtle"->8000;
+            case "parrot"->9500;
+            case "accessory_crown"->11000;
+            case "accessory_glasses"->3000;
+            case "accessory_bow"->2800;
+            default->5000;
+        };
+        return Math.max(1,CosmeticProfile.shopPrice(id,amount));
+    }
     private void send(){
         if(sending||recipient==null||!PartyGiftCatalog.valid(reward))return;
+        int cost=price();
+        if(cost>0&&!CosmeticProfile.chargeGift(cost)){status="Insufficient Bingold or could not save.";return;}
         sending=true;status="Sending securely…";init();
         PartyRewardService.gift(recipient.uuid(),reward,result->{
             sending=false;status=result.text();
             if(result.status()==201){step=Step.SENT;PartyGiftArt.chime(true);}
-            else PartyGamesAudio.playInvalidBingo();
+            else {if(cost>0)CosmeticProfile.addBingold(cost);PartyGamesAudio.playInvalidBingo();}
             if(Minecraft.getInstance().gui.screen()==this)init();
         });
     }

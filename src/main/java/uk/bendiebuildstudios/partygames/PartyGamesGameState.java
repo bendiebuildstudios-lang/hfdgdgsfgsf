@@ -264,7 +264,7 @@ public final class PartyGamesGameState {
             }
         }
         if (changed) {
-            PartyGamesAudio.playMarkSound();
+            PartyGamesAudio.playMarkSound();PartyGamesAudio.playPetReaction(0);
             if (!CosmeticProfile.equipped().isBlank()) { petMoodTicks = 24; petHappyReaction = true; }
             if (!gift().isEmpty() && RANDOM.nextInt(5) == 0)
                 PartyGamesAudio.playVillagerTrade();
@@ -736,11 +736,17 @@ public final class PartyGamesGameState {
     }
 
     private static boolean alternateGift;
+    static final MenuIcons icons=new MenuIcons();
+    private static int slimeCount=1;
+    private static long slimeExpiry;
+    static int slimeParts(){return System.currentTimeMillis()<slimeExpiry?slimeCount:1;}
+    static void splitSlime(){slimeCount=slimeParts()%3+1;slimeExpiry=System.currentTimeMillis()+6000;}
     public static net.minecraft.world.item.ItemStack gift(){
         String id=switch(CosmeticProfile.equipped()){
             case "wolf"->alternateGift?"bone":"cooked_beef";case "villager"->"emerald";case "enderman"->alternateGift?"ender_pearl":"ender_eye";
             case "ender_dragon"->"dragon_egg";case "toy_duck"->"egg";case "mini_bee"->"honeycomb";case "fox"->"sweet_berries";
             case "panda"->"bamboo";case "turtle"->"seagrass";case "axolotl"->"tropical_fish";case "parrot"->"wheat_seeds";case "slime"->"slime_ball";default->"air";};
+        if(id.equals("emerald"))return icons.stack(id);
         if ("air".equals(id) || Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) return net.minecraft.world.item.ItemStack.EMPTY;
         try {
             return new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft",id)));
@@ -765,6 +771,7 @@ public final class PartyGamesGameState {
 
     public static void interactWithPet() {
         // Pet clicks only toggle a sit/stand pose; number marks control hearts and angry reactions.
+        if(CosmeticProfile.equipped().equals("slime"))splitSlime();
         petActionTicks = 36;
         petSittingReaction = !petSittingReaction;
         PartyGamesAudio.playPetInteract();

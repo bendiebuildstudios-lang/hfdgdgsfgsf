@@ -163,7 +163,7 @@ public final class PartyGamesTutorialScreen extends Screen {
             PartyGamesGameState.start(mode);
         Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());
         // British Bingo already played Eyes Down as its opening announcement; other modes play it when the tutorial closes.
-        if (mode != PartyGamesGameState.Mode.BRITISH_90) PartyGamesAudio.playAnnouncement("eyes-down");
+        if (mode != PartyGamesGameState.Mode.BRITISH_90 && mode != PartyGamesGameState.Mode.IMAGE_5X5) PartyGamesAudio.playAnnouncement("eyes-down");
     }
 
     private String titleForStep() {
