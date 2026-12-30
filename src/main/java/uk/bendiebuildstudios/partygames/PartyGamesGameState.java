@@ -51,6 +51,15 @@ public final class PartyGamesGameState {
     public static int hostEndedTicks = 0;
     private static int relaySyncTicks = 0;
     private static String gameId = UUID.randomUUID().toString();
+    private static int deadpoolRecording = 2;
+
+    public static int deadpoolRecording() { return deadpoolRecording; }
+
+    public static boolean isDeadpoolGreen(int number) {
+        return active && mode == Mode.IMAGE_5X5 && imageTheme == PartyGamesImageTheme.Theme.MARVEL
+            && "dp".equals(imageTheme.imageId(number))
+            && DeadpoolCall.greenBeforeCall(deadpoolRecording, called.contains(number));
+    }
     private static final Set<String> acceptedRemoteClaims = new HashSet<>();
     private static final Map<Integer, List<String>> stageWinners = new LinkedHashMap<>();
     public record WinnerCard(String playerId, int[][][] cards, boolean[][][] marks) {}
@@ -63,14 +72,25 @@ public final class PartyGamesGameState {
     private PartyGamesGameState() {}
 
     public static void startImageBingo(PartyGamesImageTheme.Theme theme) {
+        startImageBingo(theme, theme == PartyGamesImageTheme.Theme.MARVEL ? DeadpoolCall.pick(RANDOM) : 2);
+    }
+
+    private static void startImageBingo(PartyGamesImageTheme.Theme theme, int recording) {
         imageTheme = theme;
-        start(Mode.IMAGE_5X5);
+        start(Mode.IMAGE_5X5, recording);
         if (theme == PartyGamesImageTheme.Theme.DISNEY) PartyDisneySnowWoman.begin();
     }
 
     static boolean hideBingoHeadsForHunger;
 
     public static void start(Mode selectedMode) {
+        start(selectedMode, selectedMode == Mode.IMAGE_5X5 && imageTheme == PartyGamesImageTheme.Theme.MARVEL
+            ? DeadpoolCall.pick(RANDOM) : 2);
+    }
+
+    private static void start(Mode selectedMode, int recording) {
+        // Choose a single voice recording before generating any player's card.
+        deadpoolRecording = DeadpoolCall.validRecording(recording);
         hideBingoHeadsForHunger = false;
         BingoHallManager.selectPreset(selectedMode,imageTheme);BingoHallManager.announceBingoStart();
         gameId = UUID.randomUUID().toString();
@@ -576,6 +596,7 @@ public final class PartyGamesGameState {
         snapshot.addProperty("gameId", gameId);
         snapshot.addProperty("mode", mode.name());
         snapshot.addProperty("imageTheme", imageTheme.name());
+        snapshot.addProperty("deadpoolRecording", deadpoolRecording);
         snapshot.addProperty("active", active);
         snapshot.addProperty("won", won);
         snapshot.addProperty("roundStage", roundStage);
@@ -640,9 +661,11 @@ public final class PartyGamesGameState {
             Mode remoteMode = Mode.valueOf(snapshot.get("mode").getAsString());
             PartyGamesImageTheme.Theme remoteTheme = PartyGamesImageTheme.Theme.valueOf(snapshot.get("imageTheme").getAsString());
             String remoteGameId = snapshot.has("gameId") ? snapshot.get("gameId").getAsString() : "";
+            int remoteDeadpoolRecording = DeadpoolCall.validRecording(snapshot.has("deadpoolRecording")
+                ? snapshot.get("deadpoolRecording").getAsInt() : 2);
             boolean newGame = !active || !gameId.equals(remoteGameId) || mode != remoteMode || imageTheme != remoteTheme;
             if (newGame) {
-                if (remoteMode == Mode.IMAGE_5X5) startImageBingo(remoteTheme);
+                if (remoteMode == Mode.IMAGE_5X5) startImageBingo(remoteTheme, remoteDeadpoolRecording);
                 else start(remoteMode);
                 gameId = remoteGameId;
                 boolean showingRemoteTutorial = Minecraft.getInstance().gui.screen() instanceof PartyGamesTutorialScreen tutorial
@@ -652,6 +675,7 @@ public final class PartyGamesGameState {
             }
             mode = remoteMode;
             imageTheme = remoteTheme;if(newGame)BingoHallManager.selectPreset(remoteMode,remoteTheme);
+            deadpoolRecording = remoteDeadpoolRecording;
             active = snapshot.get("active").getAsBoolean();
             won = snapshot.get("won").getAsBoolean();
             roundStage = snapshot.get("roundStage").getAsInt();

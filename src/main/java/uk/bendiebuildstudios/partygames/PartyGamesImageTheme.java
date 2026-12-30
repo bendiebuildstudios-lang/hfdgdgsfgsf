@@ -99,7 +99,6 @@ public final class PartyGamesImageTheme {
             "dd",
             "do",
             "dp",
-            "dpg",
             "ds",
             "e",
             "gal",
@@ -210,7 +209,6 @@ public final class PartyGamesImageTheme {
                 case "dd" -> "Daredevil";
                 case "do" -> "Doctor Octopus";
                 case "dp" -> "Deadpool";
-                case "dpg" -> "Deadpool";
                 case "ds" -> "Doctor Strange";
                 case "e" -> "Electro";
                 case "gal" -> "Galactus";

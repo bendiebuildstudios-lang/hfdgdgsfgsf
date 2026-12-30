@@ -15,6 +15,7 @@ public final class PartyGamesAudio {
     private static String currentCaption = "";
     private static SoundEvent pendingAmericanNumber;
     private static int pendingAmericanDelay;
+    private static int nextDeadpoolPreviewRecording = 1;
 
     public static String currentCaption() { return currentCaption; }
 
@@ -292,9 +293,10 @@ public final class PartyGamesAudio {
             case POKEMON -> "bingo/image/pokemon/"+number;
             case IMAGINEFUN -> Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID,"sounds/bingo/image/imaginefun/"+number+".ogg")).isPresent() ? "bingo/image/imaginefun/"+number : null;
             case MARVEL -> {
+                if ("dp".equals(theme.imageId(number))) yield DeadpoolCall.soundPath(PartyGamesGameState.deadpoolRecording());
                 int track = switch (theme.imageId(number)) {
                     case "sm" -> 4; case "am" -> 8; case "bp" -> 16; case "bw" -> 6; case "ca" -> 2;
-                    case "cm" -> 9; case "dd" -> 34; case "do" -> 22; case "dp" -> 40; case "dpg" -> -2;
+                    case "cm" -> 9; case "dd" -> 34; case "do" -> 22;
                     case "ds" -> 10; case "e" -> 26; case "gal" -> 30; case "gam" -> 29;
                     case "gamo" -> 14; case "gg" -> 21; case "gr" -> 28; case "gro" -> 12;
                     case "haw" -> 7; case "joh" -> 38; case "lok" -> 24; case "mag" -> 20;
@@ -305,7 +307,7 @@ public final class PartyGamesAudio {
                     case "to" -> java.util.concurrent.ThreadLocalRandom.current().nextBoolean() ? 3 : 31;
                     default -> -1;
                 };
-                yield track == -2 ? "bingo/image/marvel/40-green" : track < 0 ? null : "bingo/image/marvel/" + track;
+                yield track < 0 ? null : "bingo/image/marvel/" + track;
             }
         };
     }
@@ -325,7 +327,13 @@ public final class PartyGamesAudio {
     }
 
     public static void playImagePreview(PartyGamesImageTheme.Theme theme, int number) {
-        String path = imageNumberSoundPath(theme, number);
+        String path;
+        if (theme == PartyGamesImageTheme.Theme.MARVEL && "dp".equals(theme.imageId(number))) {
+            path = DeadpoolCall.soundPath(nextDeadpoolPreviewRecording);
+            nextDeadpoolPreviewRecording = DeadpoolCall.next(nextDeadpoolPreviewRecording);
+        } else {
+            path = imageNumberSoundPath(theme, number);
+        }
         if (path == null) return;
         stopNumberCall();
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, path);

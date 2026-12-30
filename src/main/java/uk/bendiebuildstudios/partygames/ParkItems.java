@@ -32,6 +32,12 @@ final class ParkItems {
         }catch(Exception e){return false;}
     }
     static void draw(GuiGraphicsExtractor g,int i,int x,int y,int right,int bottom,float a,float b,float c,float d){
+        if (PartyGamesGameState.isDeadpoolGreen(i)) {
+            var texture = net.minecraft.resources.Identifier.fromNamespaceAndPath(
+                PartyGamesClient.MOD_ID, "textures/bingo/marvel/dpg.png");
+            g.blit(texture,x,y,right,bottom,a,b,c,d);
+            return;
+        }
         drawTheme(g,PartyGamesGameState.imageTheme,i,x,y,right,bottom,a,b,c,d);
     }
     static void drawTheme(GuiGraphicsExtractor g,PartyGamesImageTheme.Theme theme,int i,int x,int y,int right,int bottom,float a,float b,float c,float d){

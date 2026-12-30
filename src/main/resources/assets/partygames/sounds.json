@@ -8198,5 +8198,61 @@
         "type": "file"
       }
     ]
+  },
+  "bingo/image/marvel/deadpool/1": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/marvel/deadpool/1",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/image/marvel/deadpool/2": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/marvel/deadpool/2",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/image/marvel/deadpool/3": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/marvel/deadpool/3",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/image/marvel/deadpool/4": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/marvel/deadpool/4",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/image/marvel/deadpool/5": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/marvel/deadpool/5",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/image/marvel/deadpool/6": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/marvel/deadpool/6",
+        "type": "file"
+      }
+    ]
+  },
+  "bingo/image/marvel/deadpool/7": {
+    "sounds": [
+      {
+        "name": "partygames:bingo/image/marvel/deadpool/7",
+        "type": "file"
+      }
+    ]
   }
 }

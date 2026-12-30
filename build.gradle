@@ -345,6 +345,9 @@ tasks.register("prepareBingoAudio") {
         copyAudio("disney", "disney/audio", "Slinky.ogg", "20.ogg")
         copyAudio("disney", "disney/audio", "Disney- 18Tigger.ogg", "23.ogg")
         copyNumbered("marvel", "marvel/audio", /^Marvel- (\d+).*\.ogg$/)
+        (1..7).each { variant ->
+            copyAudio("marvel", "marvel/audio", "Marvel- 40Deadpool${variant}.ogg", "deadpool/${variant}.ogg")
+        }
 
         def fortniteNumbers = [
             1:"Jonesy Agent Jones.ogg", 2:"Jonesy The Battle Bus.ogg", 3:"Jonesy Battle Stars.ogg",

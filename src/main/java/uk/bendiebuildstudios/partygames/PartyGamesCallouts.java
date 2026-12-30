@@ -106,7 +106,6 @@ public final class PartyGamesCallouts {
                 case "dd" -> "The Man Without Fear — Daredevil.";
                 case "do" -> "Eight arms would make bingo marking easier — Doctor Octopus.";
                 case "dp" -> "Maximum chaos, minimum filter — Deadpool.";
-                case "dpg" -> "Maximum chaos, minimum filter — Deadpool.";
                 case "ds" -> "A master of the mystic arts and dramatic hand gestures — Doctor Strange.";
                 case "e" -> "He's positively charged — Electro.";
                 case "gal" -> "A cosmic-sized problem has entered the game — Galactus.";
