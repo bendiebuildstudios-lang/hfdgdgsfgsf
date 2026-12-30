@@ -786,12 +786,10 @@ public final class PartyGamesWorldRenderer {
         int colourIndex = 0;
         for (PartyMinigameState.PlayerState player : PartyMinigameState.players()) {
             if (player.alive || player.deadBody) {
-                var entity = client.level.players().stream()
-                    .filter(p -> p.getName().getString().equals(player.name)).findFirst().orElse(null);
-                boolean practiceBot = entity == null && player.id.startsWith("practice-bot") && client.player != null;
-                if (entity == null && !player.deadBody && (!practiceBot || !player.botPositionSet)) continue;
-                int botNumber=1;
-                if(practiceBot){try{botNumber=Integer.parseInt(player.id.substring("practice-bot-".length()));}catch(RuntimeException ignored){}}
+                boolean practiceBot = player.id.startsWith("practice-bot");
+                var entity = PartyMinigameState.matchEntity(player);
+                if (!player.deadBody && (practiceBot ? !player.botPositionSet : entity == null)) continue;
+                if (!player.deadBody && entity == client.player && client.options.getCameraType().isFirstPerson()) continue;
                 double x = player.deadBody ? player.deadX : practiceBot ? player.botX : entity.getX();
                 double y = player.deadBody ? player.deadY : practiceBot ? player.botY : entity.getY();
                 double z = player.deadBody ? player.deadZ : practiceBot ? player.botZ : entity.getZ();

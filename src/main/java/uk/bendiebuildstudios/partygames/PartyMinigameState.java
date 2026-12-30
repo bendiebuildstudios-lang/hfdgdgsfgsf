@@ -113,7 +113,7 @@ public final class PartyMinigameState {
     private static boolean lightsSabotaged;
     private static int sabotageTicks;
     private static final Map<String,String> votes = new LinkedHashMap<>();
-    private static final Map<String,Boolean> originalInvisibility = new LinkedHashMap<>();
+    private static final Map<net.minecraft.world.entity.player.Player,Boolean> originalInvisibility = new LinkedHashMap<>();
     private static final Map<UUID,Boolean> originalPotatoGlow = new LinkedHashMap<>();
     private static final List<String> log = new ArrayList<>();
     private static final List<PartyMapEditor.Point> mapTasks = new ArrayList<>();
@@ -210,7 +210,7 @@ public final class PartyMinigameState {
         List<BlockPos> spawns=HungerGamesMapManager.activeArena().spawns();
         for(PlayerState p:PLAYERS.values()){
             if(p.id.startsWith("practice-bot"))continue;
-            var entity=client.level.players().stream().filter(e->e.getName().getString().equalsIgnoreCase(p.name)).findFirst().orElse(null);
+            var entity=matchEntity(p);
             if(entity==null)return false;
             var pos=entity.blockPosition();
             occupied.add(pos);
@@ -392,7 +392,7 @@ public final class PartyMinigameState {
     public static synchronized String botAwaitingPlacement() { return botAwaitingPlacement; }
     public static synchronized int beginBotPlacement(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         String id = requested == null ? "" : requested.trim().toLowerCase(java.util.Locale.ROOT);
-        if (!soloTest || game != Game.AMONG_US || !id.matches("[1-3]")) {
+        if (!active || !soloTest || game != Game.AMONG_US || !id.matches("[1-3]")) {
             source.sendFeedback(Component.literal("§cUse /amap placebot 1, 2 or 3 during a solo Among Us test.")); return 0;
         }
         String botId = "practice-bot-" + id;
@@ -880,8 +880,8 @@ public final class PartyMinigameState {
             Minecraft client=Minecraft.getInstance();
             boolean inRange=soloTest&&target.id.startsWith("practice-bot")&&target.botPositionSet&&client.player!=null&&client.player.distanceToSqr(target.botX,target.botY,target.botZ)<=16.0;
             if(!soloTest&&client.level!=null){
-                var actor=client.level.players().stream().filter(e->e.getName().getString().equals(p.name)).findFirst().orElse(null);
-                var victim=client.level.players().stream().filter(e->e.getName().getString().equals(target.name)).findFirst().orElse(null);
+                var actor=matchEntity(p);
+                var victim=matchEntity(target);
                 inRange=actor!=null&&victim!=null&&actor.distanceToSqr(victim)<=16.0;
                 if(inRange&&victim!=null){target.deadX=victim.getX();target.deadY=victim.getY();target.deadZ=victim.getZ();}
             }
@@ -1335,7 +1335,8 @@ public final class PartyMinigameState {
                 var pos=block.getBlockPos();
                 if (!botAwaitingPlacement.isEmpty() && client.options.keyUse.isDown()) {
                     PlayerState bot = PLAYERS.get(botAwaitingPlacement);
-                    if (bot != null) { var place = pos.relative(block.getDirection()); bot.botX = place.getX()+0.5; bot.botY = place.getY(); bot.botZ = place.getZ()+0.5; bot.botPositionSet = true; note(bot.name + " was manually placed."); }
+                    if (block.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK || block.getDirection()!=net.minecraft.core.Direction.UP) return;
+                    if (bot != null && bot.alive) { var place = pos.relative(block.getDirection()); bot.botX = place.getX()+0.5; bot.botY = place.getY(); bot.botZ = place.getZ()+0.5; bot.botPositionSet = true; note(bot.name + " was manually placed."); }
                     botAwaitingPlacement = ""; worldActionCooldown = 12; return;
                 }
                 if(mapMeetingButton!=null&&Math.abs(pos.getX()-mapMeetingButton.x())<=1&&pos.getY()==mapMeetingButton.y()&&Math.abs(pos.getZ()-mapMeetingButton.z())<=1){
@@ -1440,7 +1441,7 @@ public final class PartyMinigameState {
         for(PartyMapEditor.Point point:mapArea)playableColumns.add(((long)point.x()<<32)^(point.z()&0xffffffffL));
         for(PlayerState player:new ArrayList<>(PLAYERS.values())){
             if(!player.alive||player.id.startsWith("practice-bot"))continue;
-            var entity=client.level.players().stream().filter(e->e.getName().getString().equals(player.name)).findFirst().orElse(null);
+            var entity=matchEntity(player);
             if(entity==null)continue;var pos=entity.blockPosition();
             long column=((long)pos.getX()<<32)^(pos.getZ()&0xffffffffL);
             if(playableColumns.contains(column)){outOfBoundsTicks.remove(player.id);continue;}
@@ -1459,32 +1460,52 @@ public final class PartyMinigameState {
         else PartyGamesRelayClient.sendMinigameTaskAction(index,client.player.getX(),client.player.getY(),client.player.getZ());
     }
 
-    private static void applyHideVisibility() {
-        Minecraft client = Minecraft.getInstance();
-        if (client.level == null) return;
-        if (!active || (game != Game.HIDE_AND_SEEK && game != Game.AMONG_US && game != Game.HUNGER_GAMES)) { restoreHiddenPlayers(); return; }
-        for (PlayerState player : PLAYERS.values()) {
-            var entity = client.level.players().stream().filter(p -> p.getName().getString().equals(player.name)).findFirst().orElse(null);
-            if (entity == null) continue;
-            if (game == Game.HIDE_AND_SEEK && "HIDER".equals(player.role) && !player.ready) {
-                originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
-            } else if (game == Game.AMONG_US && (!player.alive || entity != client.player)) {
-                originalInvisibility.putIfAbsent(player.name, entity.isInvisible()); entity.setInvisible(true);
-            } else {
-                Boolean original = originalInvisibility.remove(player.name); if (original != null) entity.setInvisible(original);
-            }
+    static synchronized net.minecraft.world.entity.player.Player matchEntity(PlayerState member) {
+        var client = Minecraft.getInstance();
+        if (client.level == null || member.id.startsWith("practice-bot")) return null;
+        if (member.id.equals(localPlayerId())) return client.player;
+        String uuid = member.id.startsWith("server:") ? member.id.substring(7) : "";
+        if (uuid.isBlank()) for (var p : PartyGamesRelayClient.players()) {
+            if (member.id.equals(p.id())) { uuid = p.uuid(); break; }
         }
+        for (var entity : client.level.players()) {
+            if (uuid != null && !uuid.isBlank() ? entity.getUUID().toString().equalsIgnoreCase(uuid)
+                    : entity.getGameProfile().name().equalsIgnoreCase(member.name)) return entity;
+        }
+        return null;
+    }
+
+    private static void applyHideVisibility() {
+        var client = Minecraft.getInstance();
+        if (client.level == null || !active || (game != Game.HIDE_AND_SEEK && game != Game.AMONG_US && game != Game.HUNGER_GAMES)) {
+            restoreHiddenPlayers();
+            return;
+        }
+        var viewer = PLAYERS.get(localPlayerId());
+        var hidden = new java.util.HashSet<net.minecraft.world.entity.player.Player>();
+        for (PlayerState member : PLAYERS.values()) {
+            boolean hide = switch (game) {
+                case AMONG_US -> true;
+                case HIDE_AND_SEEK -> "HIDER".equals(member.role) && !member.ready;
+                case HUNGER_GAMES -> viewer != null && viewer.alive && !member.alive;
+                default -> false;
+            };
+            if (!hide) continue;
+            var entity = matchEntity(member);
+            if (entity == null) continue;
+            hidden.add(entity);
+            originalInvisibility.putIfAbsent(entity,entity.isInvisible());
+            entity.setInvisible(true);
+        }
+        originalInvisibility.entrySet().removeIf(entry -> {
+            if (hidden.contains(entry.getKey())) return false;
+            entry.getKey().setInvisible(entry.getValue());
+            return true;
+        });
     }
 
     private static void restoreHiddenPlayers() {
-        Minecraft client = Minecraft.getInstance();
-        if (client.level != null) {
-            for (var entry : originalInvisibility.entrySet()) {
-                var entity = client.level.players().stream()
-                    .filter(p -> p.getName().getString().equals(entry.getKey())).findFirst().orElse(null);
-                if (entity != null) entity.setInvisible(entry.getValue());
-            }
-        }
+        originalInvisibility.forEach((entity, invisible) -> entity.setInvisible(invisible));
         originalInvisibility.clear();
     }
 
@@ -1620,6 +1641,7 @@ public final class PartyMinigameState {
     }
     private static void end(String result) {
         if(hungerTraining){stopTraining();return;}
+        restoreHiddenPlayers();
         active = false; amongUsCountdownTicks=0;amongUsGoTicks=0;winner = result; status = result; note(result);
         if(game==Game.HUNGER_GAMES){restoreHiddenPlayers();pendingHungerWarp=true;winnerCelebrationTicks=20*12;projectiles.clear();}
         if (game == Game.HUNGER_GAMES && "GAME ENDED BY HOST".equals(result)) clearCancelledHungerMatch();
@@ -1690,9 +1712,14 @@ public final class PartyMinigameState {
         if(client.player!=null&&client.player.connection!=null)client.player.connection.sendCommand(command.startsWith("/")?command.substring(1):command);
     }
 
+    private static final String snapshotSession = UUID.randomUUID().toString();
+    private static long outgoingSequence, lastSequence;
+    private static String lastSession = "";
     public static synchronized JsonObject snapshot() {
         JsonObject out = new JsonObject();
         out.addProperty("game", game == null ? "" : game.name());
+        out.addProperty("session", snapshotSession);
+        out.addProperty("sequence", ++outgoingSequence);
         out.addProperty("hungerCountdownTicks", hungerCountdownTicks);
         out.addProperty("waitingForPads", waitingForHungerPlayers());
         out.addProperty("amongUsCountdownTicks",amongUsCountdownTicks);
@@ -1754,6 +1781,9 @@ public final class PartyMinigameState {
     public static synchronized void applySnapshot(JsonObject in) {
         if (in == null||hungerTraining||(PartyGamesRelayClient.isHost()&&!soloTest&&in.has("game")&&"HUNGER_GAMES".equals(in.get("game").getAsString()))) return;
         try {
+            String session = in.has("session") ? in.get("session").getAsString() : "";
+            long sequence = in.has("sequence") ? in.get("sequence").getAsLong() : 0;
+            if (!session.isEmpty() && session.equals(lastSession) && sequence <= lastSequence) return;
             if (leftHungerRound >= 0 && "HUNGER_GAMES".equals(in.get("game").getAsString())) {
                 if (in.has("round") && in.get("round").getAsInt() == leftHungerRound
                         && java.util.Objects.equals(leftHungerLobby, PartyGamesRelayClient.lobbyCode())) return;
@@ -1796,6 +1826,7 @@ public final class PartyMinigameState {
                 : status.startsWith("Waiting");
             if(wasActive&&!active&&game==Game.HUNGER_GAMES){pendingHungerWarp=true;winnerCelebrationTicks=20*12;restoreHiddenPlayers();}
             if (!active && game == Game.HUNGER_GAMES && "GAME ENDED BY HOST".equals(status)) {
+                lastSession=session;lastSequence=sequence;
                 leftHungerRound = in.has("round") ? in.get("round").getAsInt() : round;
                 leftHungerLobby = PartyGamesRelayClient.lobbyCode();
                 clearCancelledHungerMatch();
@@ -1896,6 +1927,8 @@ public final class PartyMinigameState {
             }
             if(in.has("mapTaskRooms")&&in.get("mapTaskRooms").isJsonArray())for(var value:in.getAsJsonArray("mapTaskRooms"))mapTaskRooms.add(value.getAsString());
             if(in.has("mapTaskModels")&&in.get("mapTaskModels").isJsonArray())for(var value:in.getAsJsonArray("mapTaskModels"))mapTaskModels.add(PartyMapEditor.TaskModel.read(value));
+            if (!active) restoreHiddenPlayers();
+            lastSession=session;lastSequence=sequence;
             log.clear(); in.getAsJsonArray("log").forEach(v->log.add(v.getAsString()));
         } catch (RuntimeException ignored) { }
     }

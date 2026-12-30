@@ -170,6 +170,13 @@ public final class PartyGamesRelayClient {
                             && PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES)
                             Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
                     });
+                } else if (event.equals("minigame_map_vote_cancel") && !isHost() && message.has("data")) {
+                    String cancelledGame=message.getAsJsonObject("data").get("game").getAsString();
+                    String sender=message.has("from")?message.get("from").getAsString():"";
+                    Minecraft.getInstance().execute(()->{
+                        if(players().stream().anyMatch(p->p.host() && p.id().equals(sender)))
+                            PartyMinigameMapScreen.cancelVote(cancelledGame);
+                    });
                 } else if (event.equals("minigame_map_vote_start") && !isHost() && message.has("data")) {
                     JsonObject data = message.getAsJsonObject("data");
                     PartyMinigameState.Game game = PartyMinigameState.Game.valueOf(data.get("game").getAsString());
@@ -341,6 +348,17 @@ public final class PartyGamesRelayClient {
         data.add("maps", options);
         message.add("data", data);
         ws.sendText(message.toString(), true);
+    }
+
+    public static void cancelMapVote(PartyMinigameState.Game game) {
+        WebSocket ws = socket;
+        if (ws == null || !host || ws.isOutputClosed()) return;
+        JsonObject message = new JsonObject(), data = new JsonObject();
+        message.addProperty("type","event");
+        message.addProperty("event","minigame_map_vote_cancel");
+        data.addProperty("game",game.name());
+        message.add("data",data);
+        ws.sendText(message.toString(),true);
     }
 
     public static void sendMinigameMapVote(String map) {

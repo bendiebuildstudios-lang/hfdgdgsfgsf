@@ -27,6 +27,33 @@ public final class PartyMinigameMapScreen extends Screen {
     private boolean connectedAtOpen;
     private int ticksLeft = 20 * 15;
     private boolean submitted;
+    private int page, overdue;
+    private List<String> visibleMaps(int start, int spacing) {
+        int perPage = Math.max(1,(height-start-32)/spacing);
+        int pages = Math.max(1,(maps.size()+perPage-1)/perPage);
+        page = Math.min(page,pages-1);
+        if (pages > 1) {
+            if (page>0) addRenderableWidget(Button.builder(Component.literal("← PREV"), b->{page--;rebuildWidgets();})
+                .bounds(width/2-106,height-27,100,21).build());
+            if (page+1<pages) addRenderableWidget(Button.builder(Component.literal("NEXT →"), b->{page++;rebuildWidgets();})
+                .bounds(width/2+6,height-27,100,21).build());
+        }
+        return maps.subList(page*perPage,Math.min(maps.size(),(page+1)*perPage));
+    }
+    public static void cancelVote(String gameName) {
+        if (current == null || current.view != View.VOTE || !current.game.name().equals(gameName)) return;
+        var client = Minecraft.getInstance();
+        var vote = current;
+        current = null;
+        if (client.gui.screen()==vote) openPlay(vote.game);
+        if (client.player!=null) client.player.sendSystemMessage(Component.literal("§eMap vote cancelled."));
+    }
+    private void leaveVote() {
+        if (view != View.VOTE || current != this) return;
+        current = null;
+        if (hostVote && PartyGamesRelayClient.isHost()) PartyGamesRelayClient.cancelMapVote(game);
+    }
+    @Override public void onClose() { leaveVote(); super.onClose(); }
 
     private PartyMinigameMapScreen(PartyMinigameState.Game game, View view, List<String> maps, boolean hostVote) {
         super(Component.literal(mode(game).toUpperCase(java.util.Locale.ROOT)+" Maps"));
@@ -58,8 +85,11 @@ public final class PartyMinigameMapScreen extends Screen {
                 if (!mapJson.isBlank()) PartyMapEditor.importMapJson(map, mapJson);
                 PartyMapEditor.selectForMenu(map, mode(game));
             }
-            if (current != null && current.view == View.VOTE) current = null;
-            Minecraft.getInstance().gui.setScreen(null);
+            var client = Minecraft.getInstance();
+            if (current != null && current.view == View.VOTE && current.game == game) {
+                if (client.gui.screen() == current) client.gui.setScreen(null);
+                current = null;
+            }
         } catch (RuntimeException ignored) { }
     }
     private void show(View next, List<String> options, boolean isHost) {
@@ -68,6 +98,7 @@ public final class PartyMinigameMapScreen extends Screen {
     @Override protected void init() {
         int panelWidth = Math.min(650, width - 32), left = (width - panelWidth) / 2;
         addRenderableWidget(Button.builder(Component.literal("← BACK"), b -> {
+            leaveVote();
             if (view == View.CREATE) show(View.PLAY, mapsFor(game), false);
             else Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());
         }).bounds(left + 10, 18, 88, 24).build());
@@ -93,7 +124,7 @@ public final class PartyMinigameMapScreen extends Screen {
                 y = 102;
             }
             if (!PartyGamesRelayClient.isConnected()) {
-                for (String map : maps) {
+                for (String map : visibleMaps(y,32)) {
                     final String selected = map;
                     addRenderableWidget(Button.builder(Component.literal("PLAY  •  " + map),
                         b -> PartyGamesMenuScreen.startMinigameWithMap(game, selected))
@@ -108,7 +139,7 @@ public final class PartyMinigameMapScreen extends Screen {
                 b -> createMap()).bounds(left + 24, 154, panelWidth - 48, 32).build());
         } else {
             int y = 104, buttonWidth = Math.min(390, panelWidth - 40);
-            for (String map : maps) {
+            for (String map : visibleMaps(y,34)) {
                 final String selected = map;
                 addRenderableWidget(Button.builder(Component.literal("VOTE  •  " + map), b -> castVote(selected))
                     .bounds((width - buttonWidth) / 2, y, buttonWidth, 28).build());
@@ -155,7 +186,11 @@ public final class PartyMinigameMapScreen extends Screen {
             openPlay(game);
             return;
         }
-        if (!hostVote) { ticksLeft = Math.max(0, ticksLeft-1); return; }
+        if (!hostVote) {
+            if (ticksLeft>0) ticksLeft--;
+            else if (++overdue>=200) cancelVote(game.name());
+            return;
+        }
         var members = PartyGamesRelayClient.players();
         if (!members.isEmpty()) votes.keySet().removeIf(id -> !id.equals("HOST") &&
             !id.equals(PartyGamesRelayClient.playerId()) && members.stream().noneMatch(p -> p.id().equals(id)));
