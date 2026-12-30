@@ -792,7 +792,7 @@ public final class PartyGamesMenuScreen extends Screen {
             startMinigameNow(game);
             return;
         }
-        String mode = game == PartyMinigameState.Game.HOT_POTATO ? "hotpotato" : game == PartyMinigameState.Game.AMONG_US ? "amongus" : "hidenseek";
+        String mode = game==PartyMinigameState.Game.MURDER_MYSTERY?"murdermystery":game == PartyMinigameState.Game.HOT_POTATO ? "hotpotato" : game == PartyMinigameState.Game.AMONG_US ? "amongus" : "hidenseek";
         if (!PartyMapEditor.selectForMenu(mapName, mode)) {
             Minecraft client = Minecraft.getInstance();
             if (client.player != null) client.player.sendSystemMessage(
@@ -812,7 +812,7 @@ public final class PartyGamesMenuScreen extends Screen {
         else if (game == PartyMinigameState.Game.HUNGER_GAMES) PartyMinigameState.startLocalHungerLobby();
         else PartyMinigameState.startSolo(game);
         if (!PartyMinigameState.active()) return;
-        client.gui.setScreen(game == PartyMinigameState.Game.AMONG_US
+        client.gui.setScreen(game == PartyMinigameState.Game.MURDER_MYSTERY || game == PartyMinigameState.Game.AMONG_US
             || game == PartyMinigameState.Game.HUNGER_GAMES
             || game == PartyMinigameState.Game.ROCK_PAPER_SCISSORS ? null : new PartyMinigameScreen());
     }
@@ -1604,9 +1604,9 @@ public final class PartyGamesMenuScreen extends Screen {
             boolean bingo=minigamePage==0;
             centered(g,bingo?"PLAY BINGO":"PARTY MINIGAMES",cx,54,GOLD);
             String[] names=bingo?new String[]{"BRITISH BINGO","AMERICAN BINGO","ARCADE BINGO","IMAGE BINGO"}:
-                new String[]{"HUNGER GAMES / BR","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS"};
+                new String[]{"HUNGER GAMES / BR","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MURDER MYSTERY"};
             var ids=bingo?MenuIcons.BINGO:MenuIcons.GAMES;
-            int w=Math.min(235,(width-36)/2),h=Math.min(44,(height-94)/3);
+            int w=Math.min(235,(width-36)/2),h=Math.min(44,(height-94)/(bingo?3:4));
             for(int i=0;i<names.length;i++){
                 String id=ids.get(i);
                 menuKey(g,id,names[i],cx-w+(i%2)*w+3,79+i/2*h,w-6,h-6,false,()->{
@@ -1621,11 +1621,12 @@ public final class PartyGamesMenuScreen extends Screen {
                         case "hotpotato"->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HOT_POTATO);
                         case "rockpaperscissors"->startMinigameNow(PartyMinigameState.Game.ROCK_PAPER_SCISSORS);
                         case "checkers"->PartyCheckersScreen.open();
+                        case "murdermystery"->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.MURDER_MYSTERY);
                     }
                 });
             }
         }else if(page==Page.COMING_SOON){
-            String[] names={"HUNGER GAMES","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MURDER MYSTERY"};
+            String[] names={"HUNGER GAMES","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS"};
             var icons=new net.minecraft.world.item.Item[]{net.minecraft.world.item.Items.DIAMOND_SWORD,net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:red_wool")),net.minecraft.world.item.Items.OAK_LEAVES,net.minecraft.world.item.Items.BAKED_POTATO,net.minecraft.world.item.Items.SHEARS,net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:red_dye")),net.minecraft.world.item.Items.IRON_SWORD};
             int w=(width-46)/2,h=(height-54)/2;
             for(int i=0;i<4;i++){int n=i+4*comingSoonPage,x=9+i%2*w,y=43+i/2*h;

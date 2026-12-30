@@ -161,11 +161,14 @@ public final class PartyGamesRelayClient {
                     String actor = message.has("from") ? message.get("from").getAsString() : "";
                     Minecraft.getInstance().execute(() -> PartyMinigameState.receiveAction(actor, data));
                 } else if (event.equals("minigame_snapshot") && message.has("data")) {
+                    String origin=message.has("from")?message.get("from").getAsString():"";
+                    if(isHost()||players().stream().noneMatch(p->p.host()&&p.id().equals(origin)))return;
                     JsonObject data = message.getAsJsonObject("data");
                     Minecraft.getInstance().execute(() -> {
                         if(PartyMinigameState.hungerTraining())return;
                         PartyMinigameState.applySnapshot(data);
                         if (Minecraft.getInstance().gui.screen() == null && PartyMinigameState.active()
+                            && PartyMinigameState.game() != PartyMinigameState.Game.MURDER_MYSTERY
                             && PartyMinigameState.game() != PartyMinigameState.Game.AMONG_US
                             && PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES)
                             Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
@@ -188,6 +191,8 @@ public final class PartyGamesRelayClient {
                     String map = message.getAsJsonObject("data").get("map").getAsString();
                     Minecraft.getInstance().execute(() -> PartyMinigameMapScreen.receiveVote(voter, map));
                 } else if (event.equals("minigame_map_vote_result") && !isHost() && message.has("data")) {
+                    String origin=message.has("from")?message.get("from").getAsString():"";
+                    if(isHost()||players().stream().noneMatch(p->p.host()&&p.id().equals(origin)))return;
                     JsonObject data = message.getAsJsonObject("data");
                     String game = data.get("game").getAsString();
                     String map = data.get("map").getAsString();

@@ -60,9 +60,9 @@ public final class PartyMinigameMapScreen extends Screen {
         this.game = game; this.view = view; this.maps = List.copyOf(maps); this.hostVote = hostVote; connectedAtOpen = PartyGamesRelayClient.isConnected(); current = this;
     }
     private static String mode(PartyMinigameState.Game game) {
-        return switch(game){case AMONG_US->"amongus";case HUNGER_GAMES->"hungergames";case HOT_POTATO->"hotpotato";default->"hidenseek";};
+        return switch(game){case MURDER_MYSTERY->"murdermystery";case AMONG_US->"amongus";case HUNGER_GAMES->"hungergames";case HOT_POTATO->"hotpotato";default->"hidenseek";};
     }
-    private static List<String> mapsFor(PartyMinigameState.Game game){return game==PartyMinigameState.Game.HUNGER_GAMES?HungerGamesMapManager.mapNames():PartyMapEditor.savedMapNames(mode(game));}
+    static List<String> mapsFor(PartyMinigameState.Game game){return game==PartyMinigameState.Game.HUNGER_GAMES?HungerGamesMapManager.mapNames():PartyMapEditor.savedMapNames(mode(game));}
     public static void openPlay(PartyMinigameState.Game game) {
         Minecraft.getInstance().gui.setScreen(new PartyMinigameMapScreen(game, View.PLAY, mapsFor(game), false));
     }
@@ -123,11 +123,11 @@ public final class PartyMinigameMapScreen extends Screen {
                     .bounds(left + 14, 56, panelWidth - 28, 28).build());
                 y = 102;
             }
-            if (!PartyGamesRelayClient.isConnected()) {
+            if (!PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost()) {
                 for (String map : visibleMaps(y,32)) {
                     final String selected = map;
                     addRenderableWidget(Button.builder(Component.literal("PLAY  •  " + map),
-                        b -> PartyGamesMenuScreen.startMinigameWithMap(game, selected))
+                        b -> {if(PartyGamesRelayClient.isHost())PartyGamesRelayClient.sendMinigameMapVoteResult(game,selected,PartyMapEditor.exportMapJson(selected));PartyGamesMenuScreen.startMinigameWithMap(game, selected);})
                         .bounds(left + 14, y, panelWidth - 28, 27).build());
                     y += 32;
                 }
@@ -217,9 +217,9 @@ public final class PartyMinigameMapScreen extends Screen {
         graphics.fill(left + panelWidth / 4, top, left + panelWidth / 2, top + 5, 0xFF42D9F5);
         graphics.fill(left + panelWidth / 2, top, left + panelWidth * 3 / 4, top + 5, 0xFFFFD84D);
         graphics.fill(left + panelWidth * 3 / 4, top, left + panelWidth, top + 5, 0xFF8BE36B);
-        String title = switch(game){case AMONG_US->"AMONG US";case HUNGER_GAMES->"HUNGER GAMES / BR";case HOT_POTATO->"HOT POTATO";default->"HIDE AND SEEK";};
+        String title = switch(game){case MURDER_MYSTERY->"MURDER MYSTERY";case AMONG_US->"AMONG US";case HUNGER_GAMES->"HUNGER GAMES / BR";case HOT_POTATO->"HOT POTATO";default->"HIDE AND SEEK";};
         graphics.centeredText(font, Component.literal(title + (view == View.PLAY ? " • PLAY MAP" : view == View.CREATE ? " • CREATE MAP" : " • PARTY MAP VOTE")),
-            width / 2, 64, 0xFFFFD84D);
+            width / 2, 46, 0xFFFFD84D);
         if (view == View.PLAY) {
             graphics.centeredText(font, Component.literal(PartyGamesRelayClient.isConnected()
                 ? (PartyGamesRelayClient.isHost() ? "Choose a party vote, then everyone picks the map." : "Waiting for the party host to start a map vote.")
@@ -231,7 +231,7 @@ public final class PartyMinigameMapScreen extends Screen {
                 width / 2, 84, 0xFFFFFFFF);
             graphics.centeredText(font, Component.literal(game == PartyMinigameState.Game.AMONG_US
                 ? "Among Us setup requires tasks, a meeting button and a lights panel."
-                : "Hide and Seek requires a play area only — no tasks, meetings, lights or chests."),
+                : "Paint the playable floor, save a warp and add practice bots as needed."),
                 width / 2, 198, 0xFFB9C9FF);
         } else {
             graphics.centeredText(font, Component.literal(hostVote

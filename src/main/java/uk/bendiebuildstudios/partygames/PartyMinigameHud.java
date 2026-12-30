@@ -46,6 +46,18 @@ public final class PartyMinigameHud implements HudElement {
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
+        if(PartyMystery.playing()){
+            var p=PartyMinigameState.player(PartyMinigameState.localPlayerId());if(p==null)return;
+            boolean killer=p.role.equals("KILLER");
+            int colour=!p.alive?0xff999999:killer?0xffff5757:0xfffadd6e;
+            graphics.fill(7,7,199,59,0xe2121831);graphics.fill(7,7,199,10,colour);
+            graphics.centeredText(client.font,Component.literal("MURDER MYSTERY  •  "+PartyMinigameState.timer()/20+"s"),103,15,0xffffffff);
+            graphics.centeredText(client.font,Component.literal(!p.alive?"SPECTATING":killer?"KILLER  •  "+p.eliminations+" KILLS":"INNOCENT  •  "+p.score+"/10 GOLD"),103,29,colour);
+            graphics.centeredText(client.font,Component.literal(!p.alive?"You have been eliminated":killer?"Left click to strike":p.score>=10?"Right click • one arrow":"Collect gold for a bow"),103,43,0xffccddee);
+            return;
+        }
+        if(PartyMinigameState.game()==PartyMinigameState.Game.MURDER_MYSTERY&&PartyMinigameState.resultVisible())
+            graphics.centeredText(client.font,Component.literal(PartyMinigameState.winner()),graphics.guiWidth()/2,48,0xffffd675);
         java.util.List<PartyGamesRelayClient.Player> relayMembers=PartyGamesRelayClient.players();
         if (!PartyMinigameState.active()) {
             int centre=graphics.guiWidth()/2;

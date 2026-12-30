@@ -46,7 +46,7 @@ public final class PartyGamesWorldRenderer {
         LevelRenderEvents.AFTER_SOLID_FEATURES.register(PartyGamesWorldRenderer::render);
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());
-            extractHungerBots(context.levelState());
+            extractHungerBots(context.levelState());extractMystery(context.levelState());
         });
     }
 
@@ -67,7 +67,7 @@ public final class PartyGamesWorldRenderer {
         boolean hungerChests=HungerGamesMapManager.markersVisible()&&!PartyMinigameState.hungerTraining();
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
-        if(!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
+        if(!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
             && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
@@ -78,6 +78,7 @@ public final class PartyGamesWorldRenderer {
         poseStack.translate(-camera.x, -camera.y, -camera.z);
         if (editing && !area.isEmpty())
             drawNearbyFloorHolograms(context, poseStack, client, area);
+        if(PartyMystery.playing())drawMystery(context,poseStack,client);
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
         if (amongUs || amongUsPreview) drawAmongUsMapProps(context, poseStack);
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
@@ -787,6 +788,53 @@ public final class PartyGamesWorldRenderer {
                 out.addVertex(pose,(float)x,(float)(y+48.0),(float)(z+offset)).setColor(red,green,blue,255).setNormal(pose,0,1,0).setLineWidth(5.0f);
             }
         });
+    }
+
+    private static final java.util.Map<String,net.minecraft.client.player.RemotePlayer> models=new java.util.HashMap<>();
+    private static void extractMystery(net.minecraft.client.renderer.state.level.LevelRenderState state){
+        Minecraft mc=Minecraft.getInstance();
+        if(!PartyMystery.playing()||mc.level==null){models.clear();return;}
+        for(var p:PartyMinigameState.players()){
+            if(!p.deadBody&&!p.botPositionSet)continue;
+            var entity=PartyMinigameState.matchEntity(p);
+            var model=models.get(p.id);
+            if(model==null||model.level()!=mc.level){
+                var profile=entity==null?new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes(p.id.getBytes(java.nio.charset.StandardCharsets.UTF_8)),p.name):entity.getGameProfile();
+                model=new net.minecraft.client.player.RemotePlayer(mc.level,profile);
+                model.setId(-81000-models.size());models.put(p.id,model);
+            }
+            double x=p.deadBody?p.deadX:p.botX,y=p.deadBody?p.deadY+.24:p.botY,z=p.deadBody?p.deadZ:p.botZ;
+            model.setPos(x,y,z);model.setPose(p.deadBody?net.minecraft.world.entity.Pose.SLEEPING:net.minecraft.world.entity.Pose.STANDING);
+            var r=mc.getEntityRenderDispatcher().extractEntity(model,1f);
+            r.x=x;r.y=y;r.z=z;r.lightCoords=FULL_BRIGHT;r.nameTag=null;state.entityRenderStates.add(r);
+        }
+    }
+    private static void block(LevelRenderContext ctx,PoseStack stack,String texture,float x,float y,float z){
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(Identifier.fromNamespaceAndPath("minecraft","textures/block/"+texture+".png")),
+            (pose,out)->box(out,pose,-x,0,-z,x,y,z));
+    }
+    private static void drawMystery(LevelRenderContext ctx,PoseStack stack,Minecraft mc){
+        double t=System.currentTimeMillis()/450d;
+        for(var f:PartyMystery.gold()){
+            stack.pushPose();stack.translate(f.x()+.5,f.y()+1.12+.055*Math.sin(t+f.x()),f.z()+.5);
+            stack.mulPose(Axis.YP.rotationDegrees((float)(t*35)));block(ctx,stack,"gold_block",.21f,.105f,.105f);
+            stack.translate(0,.105,0);block(ctx,stack,"gold_block",.17f,.04f,.08f);stack.popPose();
+        }
+        for(var p:PartyMinigameState.players()){
+            if(!p.alive)continue;
+            Vec3 pos=PartyMystery.feet(p);if(pos==null)continue;
+            if(!p.id.equals(PartyMinigameState.localPlayerId())||!mc.options.getCameraType().isFirstPerson()){
+                stack.pushPose();stack.translate(pos.x,pos.y+1.85,pos.z);block(ctx,stack,"yellow_wool",.23f,.46f,.23f);stack.popPose();
+            }
+            double progress=(System.currentTimeMillis()-p.shotTime)/300d;
+            if(progress>=0&&progress<1){
+                Vec3 from=pos.add(0,1.5,0),end=new Vec3(p.hitX,p.hitY,p.hitZ);
+                for(int j=0;j<10;j++){
+                    var point=from.lerp(end,Math.max(0,progress-j*.006));
+                    stack.pushPose();stack.translate(point.x,point.y,point.z);block(ctx,stack,j==0?"iron_block":"oak_planks",.025f,.05f,.025f);stack.popPose();
+                }
+            }
+        }
     }
 
     private static void drawAmongUsPlayers(LevelRenderContext context, PoseStack poseStack,

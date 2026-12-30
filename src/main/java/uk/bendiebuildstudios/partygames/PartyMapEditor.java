@@ -88,6 +88,7 @@ public final class PartyMapEditor {
  public static List<String> savedMapNames(String gameMode){List<String> out=new ArrayList<>();for(String n:savedMapNames())if(mapHasGameMode(n,gameMode))out.add(n);return out;}
  public static List<String> availableGameModes(String name){try{JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();List<String> modes=new ArrayList<>();if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))modes.add(normaliseGameMode(v.getAsString()));if(modes.isEmpty()&&root.has("gameMode"))modes.add(normaliseGameMode(root.get("gameMode").getAsString()));return modes;}catch(Exception ignored){return List.of();}}
  public static boolean mapHasGameMode(String name,String gameMode){try{JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();String mode=normaliseGameMode(gameMode);if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))if(normaliseGameMode(v.getAsString()).equals(mode))return true;return root.has("gameMode")&&normaliseGameMode(root.get("gameMode").getAsString()).equals(mode);}catch(Exception ignored){return false;}}
+ static void clearLightsTest(){lightsTest=false;}
  public static boolean lightsTest(){return lightsTest;}
  public static Point botSpawn(int id){return botSpawns.get(id);}
  public static List<String> savedMapNames(){
@@ -112,7 +113,7 @@ public final class PartyMapEditor {
  /** Creates a mode-specific map from the in-game Create Map screen. */
  public static synchronized boolean createForMenu(String requestedName,String requestedMode){
   String safe=safeName(requestedName),gameMode=normaliseGameMode(requestedMode);
-  if(safe.isBlank()||!List.of("amongus","hidenseek").contains(gameMode)||Files.exists(file(safe))||PartyMapNameRegistry.takenAnywhere(safe))return false;
+  if(safe.isBlank()||!List.of("amongus","hidenseek","hotpotato","murdermystery").contains(gameMode)||Files.exists(file(safe))||PartyMapNameRegistry.takenAnywhere(safe))return false;
   mapName=safe;activeMap=safe;warpCommand="";mapTheme="";mapGameMode=gameMode;mapGameModes.clear();mapGameModes.add(gameMode);
   recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();taskModels.clear();rooms.clear();
   meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;boundsPos1=null;boundsPos2=null;lastPoint=null;mode=Mode.PAINT;recording=true;beacons=false;
@@ -399,12 +400,12 @@ public final class PartyMapEditor {
   String value=raw==null?"":raw.trim().toLowerCase(Locale.ROOT).replace("_","").replace("-","");
   return value.equals("br")?"hungergames":value;
  }
- private static String displayGameMode(String value){return switch(value){case "amongus"->"Among Us";case "hidenseek"->"Hide and Seek";case "hungergames"->"Hunger Games / BR";case "hotpotato"->"Hot Potato";default->value;};}
+ private static String displayGameMode(String value){return switch(value){case "amongus"->"Among Us";case "hidenseek"->"Hide and Seek";case "hungergames"->"Hunger Games / BR";case "hotpotato"->"Hot Potato";case "murdermystery"->"Murder Mystery";default->value;};}
  public static int setGameMode(String requested,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
   String value=normaliseGameMode(gameMode);
   if(name.isBlank()){source.sendFeedback(Component.literal("§cCreate or select a map first with /amap create <name> <gamemode> or /amap use <name>."));return 0;}
-  if(!List.of("amongus","hidenseek","hungergames","hotpotato").contains(value)){source.sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
+  if(!List.of("amongus","hidenseek","hungergames","hotpotato","murdermystery").contains(value)){source.sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
   mapName=name;activeMap=name;mapGameModes.add(value);mapGameMode=value;
   if(value.equals("hungergames")) {
@@ -418,7 +419,7 @@ public final class PartyMapEditor {
  }
  public static int deleteMode(String name,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String safe=safeName(name),mode=normaliseGameMode(gameMode);
-  if(!List.of("amongus","hidenseek","hungergames","hotpotato").contains(mode)||!Files.exists(file(safe))||!load(safe)){source.sendFeedback(Component.literal("§cMap or game mode not found."));return 0;}
+  if(!List.of("amongus","hidenseek","hungergames","hotpotato","murdermystery").contains(mode)||!Files.exists(file(safe))||!load(safe)){source.sendFeedback(Component.literal("§cMap or game mode not found."));return 0;}
   if(!mapGameModes.remove(mode)){source.sendFeedback(Component.literal("§c"+safe+" is not registered for "+displayGameMode(mode)+"."));return 0;}
   if(mode.equals("hungergames") && HungerGamesMapManager.contains(safe)) HungerGamesMapManager.delete(safe,source);
   if(mapGameModes.isEmpty()){
@@ -433,7 +434,7 @@ public final class PartyMapEditor {
  }
  public static int create(String name,String gameMode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String value=normaliseGameMode(gameMode);
-  if(!List.of("amongus","hidenseek","hungergames","hotpotato").contains(value)){source.sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
+  if(!List.of("amongus","hidenseek","hungergames","hotpotato","murdermystery").contains(value)){source.sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
   if(Files.exists(file(name))){source.sendFeedback(Component.literal("§cThat map already exists. Use /amap convert "+safeName(name)+" "+value+" to add another game mode without deleting the existing one."));return 0;}
   if(PartyMapNameRegistry.takenAnywhere(name)){source.sendFeedback(Component.literal("§c"+PartyMapNameRegistry.conflictMessage(name)));return 0;}
   guideStep=-1;
@@ -463,7 +464,7 @@ public final class PartyMapEditor {
  public static int guide(String mode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String selected=mode.toLowerCase(Locale.ROOT);
   if(selected.equals("br")||selected.equals("hungergames")){guideMode="hungergames";return HungerGamesMapManager.guide(source);}
-  if(!List.of("amongus","hidenseek","hotpotato").contains(selected)){source.sendFeedback(Component.literal("§cUnknown game mode."));return 0;}
+  if(!List.of("amongus","hidenseek","hotpotato","murdermystery").contains(selected)){source.sendFeedback(Component.literal("§cUnknown game mode."));return 0;}
   guideMode=selected;guideStep=0;showGuide(source);return 1;
  }
  public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -473,6 +474,16 @@ public final class PartyMapEditor {
  }
  public static int nextGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if("hungergames".equals(guideMode))return HungerGamesMapManager.nextGuide(source);if(guideStep<0)guideStep=0;else guideStep++;showGuide(source);return 1;}
  private static void completeGuide(int step,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if(guideStep==step && (guideMode.isBlank() || guideMode.equals(mapGameMode))){guideStep++;showGuide(source);}}
+ public static int removeBot(String mode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  var player=Minecraft.getInstance().player;
+  if(player==null||mapName.isBlank()||!mapGameModes.contains(normaliseGameMode(mode))||botSpawns.isEmpty()){
+   source.sendFeedback(Component.literal("Load a map for that game with saved bot positions first."));return 0;
+  }
+  int id=botSpawns.keySet().stream().min(java.util.Comparator.comparingDouble(i->{var p=botSpawns.get(i);return player.distanceToSqr(p.x()+.5,p.y(),p.z()+.5);})).orElseThrow();
+  Point old=botSpawns.remove(id);
+  try{saveToDisk();source.sendFeedback(Component.literal("Removed Bot "+id+" from "+mapName+"."));return 1;}
+  catch(IOException e){botSpawns.put(id,old);source.sendFeedback(Component.literal("Could not save bot removal."));return 0;}
+ }
  public static int setBotSpawn(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   int id;try{id=Integer.parseInt(requested);}catch(Exception ex){id=0;}
   if(id<1||id>3||mapName.isBlank()){source.sendFeedback(Component.literal("§cUse /amap setbot 1, 2 or 3 while editing a map."));return 0;}

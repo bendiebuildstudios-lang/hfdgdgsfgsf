@@ -74,6 +74,10 @@ final class PartySetupGuides {
     );
     static List<String> forMode(String mode) {
         return switch (mode) {
+            case "murdermystery" -> List.of("Create with /amap create <name> murdermystery.",
+                "Paint walkable floor or mark /amap pos1 and /amap pos2 then /amap fillinside. Gold appears on clear tiles.",
+                "Use /amap setwarp warp <destination>. Aim at the floor for /amap setbot 1, 2 and 3. Remove the nearest with /amap removebot murdermystery.",
+                "Run /amap save and /murdermystery test <name>. Left click with the sword or collect ten gold and right click to fire.");
             case "amongus" -> AMONG_US;
             case "hidenseek" -> HIDE_SEEK;
             case "hotpotato" -> HOT_POTATO;
