@@ -10,6 +10,7 @@ public final class PartyMinigameHud implements HudElement {
     private static String podiumHint(Minecraft client) {
         var player = client.player;
         var pads = HungerGamesMapManager.activeArena().spawns();
+        if (pads.isEmpty()) return "No starting pads • /hgmap spawn";
         if (pads.contains(player.blockPosition())) return "READY • Stay on your podium";
         var occupied = new java.util.HashSet<net.minecraft.core.BlockPos>();
         if (client.level != null) {
@@ -70,7 +71,7 @@ public final class PartyMinigameHud implements HudElement {
                 graphics.fill(centre-125,110,centre+125,126,0xDD07130D);
                 graphics.centeredText(client.font,Component.literal(arrows[sector]+"  MINIGAME MAP WAYPOINT  •  "+distance+"m"),centre,113,0xFFFFFFFF);
             }
-            if (PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES && !PartyBingoPopout.enabled())
+            if (!PartyGamesGameState.hideBingoHeadsForHunger && PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES && !PartyBingoPopout.enabled())
                 PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,relayMembers);
             return;
         }

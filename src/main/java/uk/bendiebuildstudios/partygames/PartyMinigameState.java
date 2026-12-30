@@ -166,7 +166,26 @@ public final class PartyMinigameState {
         if (changed || departed) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
     }
 
+    public static synchronized void refreshWaitingPads() {
+        if (!active || game != Game.HUNGER_GAMES || hungerCountdownTicks <= 0
+                || (!soloTest && !PartyGamesRelayClient.isHost())
+                || !HungerGamesMapManager.activeName().equals(activeMapName)) return;
+        HungerGamesMapManager.beginMatch();
+        hungerArenaSnapshot = HungerGamesMapManager.exportArenaJson(activeMapName);
+        var pads = HungerGamesMapManager.activeArena().spawns();
+        if (!pads.isEmpty()) for (var bot : PLAYERS.values()) {
+            if (!bot.id.startsWith("practice-bot") || bot.botPositionSet) continue;
+            BlockPos pad = pads.get(Math.min(1, pads.size()-1));
+            bot.botX = pad.getX()+1.5;
+            bot.botY = pad.getY();
+            bot.botZ = pad.getZ()+.5;
+            bot.botPositionSet = true;
+        }
+        if (!soloTest) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+    }
+
     private static boolean allOnHungerPodiums(){
+        if (HungerGamesMapManager.activeArena().spawns().isEmpty()) return false;
         if (PLAYERS.size() < 2) return false;
         var client=Minecraft.getInstance(); if(client.level==null)return false;
         List<BlockPos> occupied=new ArrayList<>();
@@ -277,6 +296,8 @@ public final class PartyMinigameState {
     }
 
     public static synchronized int clearHungerGamesPlayers(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        if (!active || game == Game.HUNGER_GAMES) PartyGamesGameState.hideBingoHeadsForHunger = true;
+        if (hungerTraining) stopTraining();
         if (game == Game.HUNGER_GAMES && active && !hungerTraining) {
             if (!soloTest && !PartyGamesRelayClient.isHost()) {
                 leaveGame();
@@ -483,14 +504,16 @@ public final class PartyMinigameState {
         if (selected == Game.HUNGER_GAMES) {
             HungerGamesMapManager.Arena arena=HungerGamesMapManager.activeArena();
             Minecraft client=Minecraft.getInstance();
-            if(arena.spawns().isEmpty()||client.level==null){
-                active=false;status="Hunger Games needs at least one registered spawn/podium.";
-                if(client.player!=null)client.player.sendSystemMessage(Component.literal("§cHunger Games cannot start: add a podium/start position with /hgmap spawn first."));
+            if (client.level == null) {
+                active = false;
+                status = "Join a world before starting Hunger Games.";
                 return;
             }
+            if (arena.spawns().isEmpty() && client.player != null)
+                client.player.sendSystemMessage(Component.literal("§eNo starting pads saved. Stand on each pad and use /hgmap spawn."));
             // Stay in the waiting phase until each real participant occupies a distinct spawn.
             for(int i=0;i<arena.chests().size();i++)if(RANDOM.nextInt(100)<arena.rareChance())randomRareChests.add(i);
-            for(PlayerState bot:PLAYERS.values())if(bot.id.startsWith("practice-bot")){
+            for(PlayerState bot:PLAYERS.values())if(!arena.spawns().isEmpty() && bot.id.startsWith("practice-bot")){
                 BlockPos pos=arena.spawns().get(Math.min(1,arena.spawns().size()-1));
                 bot.botX=pos.getX()+1.5;bot.botY=pos.getY();bot.botZ=pos.getZ()+0.5;bot.botPositionSet=true;
             }
