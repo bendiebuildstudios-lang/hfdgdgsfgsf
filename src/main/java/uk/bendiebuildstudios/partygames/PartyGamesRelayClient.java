@@ -198,6 +198,8 @@ public final class PartyGamesRelayClient {
                     String move = message.getAsJsonObject("data").get("move").getAsString();
                     Minecraft.getInstance().execute(() -> PartyCheckersState.receiveRemoteAction(actor, move));
                 } else if (event.equals("checkers_snapshot") && message.has("data")) {
+                    String sender=message.has("from")?message.get("from").getAsString():"";
+                    if(players().stream().noneMatch(p->p.host()&&p.id().equals(sender))||isHost())return;
                     String board = message.getAsJsonObject("data").get("board").getAsString();
                     Minecraft.getInstance().execute(() -> {
                         PartyCheckersState.applyRemoteSnapshot(board);

@@ -165,3 +165,34 @@ public final class ProfileSmoke {
 TEST
 javac -d "$tmp/classes" $(find "$tmp/src" -name '*.java')
 java -Dtest.config="$tmp/config" -cp "$tmp/classes" uk.bendiebuildstudios.partygames.ProfileSmoke
+
+# Checkers engine against an isolated two-seat relay.
+cp src/main/java/uk/bendiebuildstudios/partygames/PartyCheckersState.java "$p/"
+cat > "$p/CheckersTest.java" <<'TEST'
+package uk.bendiebuildstudios.partygames;
+import java.util.*;
+class PartyGamesRelayClient {
+    record Seat(String id,boolean host){}
+    static boolean isConnected(){return true;}
+    static boolean isHost(){return false;}
+    static String playerId(){return "guest";}
+    static List<Seat> players(){return List.of(new Seat("guest",false));}
+    static void publishCheckersSnapshot(String s){}
+    static void sendCheckersAction(String s){}
+}
+class CheckersTest {
+    public static void main(String[] args){
+        PartyCheckersState.startSolo();
+        for(int i=0;i<64;i++)if(!PartyCheckersState.pieceAt(i).equals(".")&&(i/8+i%8)%2!=1)throw new AssertionError(i);
+        if(!PartyCheckersState.canMove(40,33)||PartyCheckersState.canMove(40,32))throw new AssertionError("opening");
+        PartyCheckersState.move(40,33);
+        if(!PartyCheckersState.active())throw new AssertionError("reply");
+        char[] cells=new char[64];Arrays.fill(cells,'.');cells[17]='B';cells[26]='r';cells[28]='r';cells[1]='b';
+        PartyCheckersState.applyRemoteSnapshot(new String(cells)+"B:17:3:17:guest:");
+        if(!PartyCheckersState.canMove(17,35)||PartyCheckersState.canSelect(1))throw new AssertionError("forced jump");
+        System.out.println("PASS Checkers opening, bot and forced jump");
+    }
+}
+TEST
+javac -d "$p" "$p/PartyCheckersState.java" "$p/CheckersTest.java"
+java -cp "$p" uk.bendiebuildstudios.partygames.CheckersTest

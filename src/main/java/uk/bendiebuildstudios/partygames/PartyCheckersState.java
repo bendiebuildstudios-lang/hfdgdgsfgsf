@@ -5,25 +5,36 @@ import java.util.*;
 /** American checkers with mandatory captures, kings, multi-jumps and party sync. */
 public final class PartyCheckersState {
     private PartyCheckersState() {}
-    private static final String START=".b.b.b.b"+"b.b.b.b."+".b.b.b.b"+"........"+"........"+".r.r.r.r"+"r.r.r.r."+".r.r.r.r";
+    private static final String START=".b.b.b.b"+"b.b.b.b."+".b.b.b.b"+"........"+"........"+"r.r.r.r."+".r.r.r.r"+"r.r.r.r.";
     private static char[] board=START.toCharArray();
     private static boolean active,multiplayer,redTurn=true;
     private static int forcedFrom=-1;
     private static String message="Red to move";
-    private static final Random random=new Random();
+    private static String opponent="";
+    private static int lastFrom=-1,lastTo=-1,quiet=0;
+    private static final Map<String,Integer> repeats=new HashMap<>();
+    static int chain(){return forcedFrom;}
+    static boolean recent(int i){return i==lastFrom||i==lastTo;}
+    static int count(boolean red){int n=0;for(char c:board)if(red?isRed(c):isBlack(c))n++;return n;}
+    private static void reset(){quiet=0;lastFrom=lastTo=-1;repeats.clear();repeats.put(START+"R",1);}
+    private static String seat(){return PartyGamesRelayClient.players().stream().filter(p->!p.host()).map(p->p.id()).findFirst().orElse("");}
     private record Move(int from,int to,int captured) {}
     public static synchronized boolean active(){return active;}
     public static synchronized boolean multiplayer(){return multiplayer;}
     public static synchronized String message(){return message;}
     public static synchronized boolean localRed(){return !multiplayer||PartyGamesRelayClient.isHost();}
-    public static synchronized String snapshot(){return new String(board)+(redTurn?"R":"B");}
-    public static synchronized void startSolo(){board=START.toCharArray();active=true;multiplayer=false;redTurn=true;forcedFrom=-1;update();}
-    public static synchronized void startMultiplayer(){if(!PartyGamesRelayClient.isConnected()||!PartyGamesRelayClient.isHost())return;board=START.toCharArray();active=true;multiplayer=true;redTurn=true;forcedFrom=-1;update();publish();}
-    public static synchronized void stop(){active=false;multiplayer=false;forcedFrom=-1;}
+    public static synchronized String snapshot(){return new String(board)+(redTurn?"R":"B")+":"+forcedFrom+":"+lastFrom+":"+lastTo+":"+opponent+":"+(active?"":message);}
+    public static synchronized void startSolo(){reset();board=START.toCharArray();active=true;multiplayer=false;redTurn=true;forcedFrom=-1;update();}
+    public static synchronized void startMultiplayer(){if(!PartyGamesRelayClient.isConnected()||!PartyGamesRelayClient.isHost())return;opponent=seat();if(opponent.isBlank()){message="Invite a second player first";return;}reset();board=START.toCharArray();active=true;multiplayer=true;redTurn=true;forcedFrom=-1;update();publish();}
+    public static synchronized void stop(){
+        active=false;forcedFrom=-1;message="Match closed";
+        if(multiplayer&&PartyGamesRelayClient.isHost())publish();
+        multiplayer=false;
+    }
     public static synchronized String pieceAt(int s){return s>=0&&s<64?Character.toString(board[s]):".";}
     public static synchronized boolean canSelect(int s){return active&&canMoveTurn()&&s>=0&&s<64&&isOwn(board[s])&&!movesFrom(s).isEmpty();}
     public static synchronized boolean canMove(int from,int to){return active&&canMoveTurn()&&movesFrom(from).stream().anyMatch(m->m.to()==to);}
-    private static boolean canMoveTurn(){return multiplayer?PartyGamesRelayClient.isHost()==redTurn:redTurn;}
+    private static boolean canMoveTurn(){return active&&(!multiplayer?redTurn:redTurn?PartyGamesRelayClient.isHost():opponent.equals(PartyGamesRelayClient.playerId()));}
     private static boolean isRed(char p){return p=='r'||p=='R';}
     private static boolean isBlack(char p){return p=='b'||p=='B';}
     private static boolean isOwn(char p){return redTurn?isRed(p):isBlack(p);}
@@ -54,8 +65,9 @@ public final class PartyCheckersState {
     public static synchronized void move(int from,int to){
         if(!canMoveTurn())return;
         Move m=movesFrom(from).stream().filter(v->v.to()==to).findFirst().orElse(null);if(m==null)return;
+        if(multiplayer&&!PartyGamesRelayClient.isHost()){PartyGamesRelayClient.sendCheckersAction(from+":"+to);return;}
         apply(m);
-        if(multiplayer){if(PartyGamesRelayClient.isHost())publish();else PartyGamesRelayClient.sendCheckersAction(from+":"+to);}
+        if(multiplayer)publish();
         else if(active&&!redTurn)runBot();
     }
     private static void runBot(){
@@ -64,31 +76,75 @@ public final class PartyCheckersState {
             List<Move> options=allMoves(false);if(options.isEmpty()){update();return;}
             List<Move> captures=options.stream().filter(m->m.captured()>=0).toList();
             List<Move> pool=captures.isEmpty()?options:captures;
-            Move chosen=pool.get(random.nextInt(pool.size()));apply(chosen);
+            Move chosen=pool.stream().max(Comparator.comparingInt(m->evaluate(m,false,5,-100000,100000))).orElseThrow();apply(chosen);
             if(forcedFrom<0)return;
         }
     }
-    private static void apply(Move m){
-        char p=board[m.from()];boolean moverRed=isRed(p);
-        board[m.from()]='.';board[m.to()]=p;if(m.captured()>=0)board[m.captured()]='.';
+    // Search full turns, including all forced jumps, without publishing simulated positions.
+    private static int evaluate(Move m,boolean red,int depth,int alpha,int beta){
+        char[] old=board;int lock=forcedFrom;
+        try{
+            board=old.clone();
+            boolean more=slide(m);
+            boolean next=more?red:!red;
+            var replies=allMoves(next);
+            if(replies.isEmpty())return next?10000+depth:-10000-depth;
+            if(depth<=1&&!more){
+                int score=0;
+                for(int i=0;i<64;i++)if(board[i]!='.'){
+                    boolean r=isRed(board[i]);
+                    int value=king(board[i])?175:100+4*(r?7-row(i):row(i));
+                    score+=(r?-1:1)*(value+(col(i)>=2&&col(i)<=5?5:0));
+                }
+                return score;
+            }
+            int best=next?100000:-100000;
+            for(var reply:replies){
+                int v=evaluate(reply,next,more?depth:depth-1,alpha,beta);
+                if(next){best=Math.min(best,v);beta=Math.min(beta,best);}
+                else{best=Math.max(best,v);alpha=Math.max(alpha,best);}
+                if(alpha>=beta)break;
+            }
+            return best;
+        }finally{board=old;forcedFrom=lock;}
+    }
+    private static boolean slide(Move m){
+        char p=board[m.from()];board[m.from()]='.';board[m.to()]=p;
+        if(m.captured()>=0)board[m.captured()]='.';
         if(p=='r'&&row(m.to())==0)board[m.to()]='R';
         if(p=='b'&&row(m.to())==7)board[m.to()]='B';
-        if(m.captured()>=0&&!king(board[m.to()])){
-            boolean more=movesFromRaw(m.to()).stream().anyMatch(v->v.captured()>=0);
-            if(more){forcedFrom=m.to();redTurn=moverRed;message=(moverRed?"Red":"Black")+" must continue jumping";return;}
+        boolean more=m.captured()>=0&&board[m.to()]==p&&movesFromRaw(m.to()).stream().anyMatch(v->v.captured()>=0);
+        forcedFrom=more?m.to():-1;return more;
+    }
+    private static void apply(Move m){
+        lastFrom=m.from();lastTo=m.to();
+        quiet=m.captured()>=0||!king(board[lastFrom])?0:quiet+1;
+        if(slide(m)){message="Continue jumping with the same piece";return;}
+        redTurn=!redTurn;update();
+        if(active&&(quiet>=80||repeats.merge(new String(board)+(redTurn?"R":"B"),1,Integer::sum)>=3)){
+            active=false;message="Draw • rematch?";
         }
-        forcedFrom=-1;redTurn=!moverRed;update();
     }
     public static synchronized void receiveRemoteAction(String actor,String value){
         if(!active||!multiplayer||!PartyGamesRelayClient.isHost()||redTurn)return;
-        if(PartyGamesRelayClient.players().stream().noneMatch(p->p.id().equals(actor)&&!p.host()))return;
+        if(!actor.equals(opponent)||PartyGamesRelayClient.players().stream().noneMatch(p->p.id().equals(actor)&&!p.host()))return;
         String[] a=value.split(":");if(a.length!=2)return;
         try{int from=Integer.parseInt(a[0]),to=Integer.parseInt(a[1]);Move m=movesFrom(from).stream().filter(v->v.to()==to).findFirst().orElse(null);if(m==null)return;apply(m);publish();}
         catch(NumberFormatException ignored){}
     }
     public static synchronized void applyRemoteSnapshot(String data){
-        if(data==null||data.length()!=65)return;
-        board=data.substring(0,64).toCharArray();redTurn=data.charAt(64)=='R';forcedFrom=-1;active=true;multiplayer=true;update();
+        if(data==null||PartyGamesRelayClient.isHost())return;
+        String[] fields=data.split(":",6);
+        if(!fields[0].matches("[.rRbB]{64}[RB]"))return;
+        try{
+            int lock=fields.length==6?Integer.parseInt(fields[1]):-1;
+            lastFrom=fields.length==6?Integer.parseInt(fields[2]):-1;
+            lastTo=fields.length==6?Integer.parseInt(fields[3]):-1;
+            opponent=fields.length==6?fields[4]:seat();
+            board=data.substring(0,64).toCharArray();redTurn=data.charAt(64)=='R';forcedFrom=lock;active=true;multiplayer=true;update();
+            if(lock>=0)message="Continue jumping with the same piece";
+            if(fields.length==6&&!fields[5].isBlank()){active=false;message=fields[5];}
+        }catch(NumberFormatException ignored){}
     }
     private static void publish(){PartyGamesRelayClient.publishCheckersSnapshot(snapshot());}
     private static void update(){

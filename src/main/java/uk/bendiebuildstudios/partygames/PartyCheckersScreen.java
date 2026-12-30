@@ -110,18 +110,18 @@ public final class PartyCheckersScreen extends Screen {
 
     @Override public void tick(){
         super.tick();
-        if(!boardAtInit&&(PartyCheckersState.active()||!lobbyAtInit.equals(PartyGamesRelayClient.lobbyCode())))
+        if(boardAtInit!=PartyCheckersState.active()||(!boardAtInit&&!lobbyAtInit.equals(PartyGamesRelayClient.lobbyCode())))
             Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
         if(PartyCheckersState.active()&&!inventoryOpen){
-            int size=Math.min(440,Math.min(width-32,height-112));int left=(width-size)/2,top=(height-size)/2-8;
+            int size=Math.min(480,Math.min(width-32,height-128))/8*8;int left=(width-size)/2,top=(height-size)/2-8;
             if(e.x()>=left&&e.x()<left+size&&e.y()>=top&&e.y()<top+size){
-                int col=(int)((e.x()-left)*8/size),row=(int)((e.y()-top)*8/size),sq=row*8+col;
+                int col=(int)((e.x()-left)*8/size),row=(int)((e.y()-top)*8/size),sq=PartyCheckersState.localRed()?row*8+col:63-row*8-col;
                 if(selected<0){if(PartyCheckersState.canSelect(sq))selected=sq;}
                 else if(selected==sq)selected=-1;
-                else if(PartyCheckersState.canMove(selected,sq)){PartyCheckersState.move(selected,sq);selected=-1;}
+                else if(PartyCheckersState.canMove(selected,sq)){PartyCheckersState.move(selected,sq);selected=PartyCheckersState.chain();}
                 else selected=PartyCheckersState.canSelect(sq)?sq:-1;
                 return true;
             }
@@ -130,8 +130,11 @@ public final class PartyCheckersScreen extends Screen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
-        g.fill(0,0,width,height,0xFF10162D);int cx=width/2;
-        g.centeredText(font,Component.literal("🔴  CHECKERS"),cx,18,0xFFFFD84D);
+        int cx=width/2;
+        g.fill(0,0,width,height,0xff101725);
+        for(int i=0;i<height;i+=12)g.fill(0,i,width,i+12,((12+36*i/height)<<24)|0x49869f);
+        g.fill(0,0,width,34,0xff101521);g.fill(0,33,width,35,0xffd8b073);
+        g.centeredText(font,Component.literal("C H E C K E R S"),cx,18,0xFFFFD84D);
         if(!PartyCheckersState.active()){
             if(shopOpen){
                 g.fill(cx-170,42,cx+170,266,0xEE151B2A);g.fill(cx-170,42,cx+170,46,0xFFFFD84D);
@@ -139,8 +142,8 @@ public final class PartyCheckersScreen extends Screen {
                 g.centeredText(font,Component.literal("BINGOLD: "+CosmeticProfile.bingold()),cx,68,0xFFFFFFFF);
                 drawShopPreview(g,cx);
                 g.centeredText(font,Component.literal(shopMessage),cx,248,0xFFB8C8FF);
-            }else g.centeredText(font,Component.literal("SINGLEPLAYER OR MULTIPLAYER"),cx,height/2-82,0xFFFFFFFF);
-            if(PartyGamesRelayClient.isConnected()){
+            }else g.centeredText(font,Component.literal(PartyCheckersState.message().equals("Red to move")?"CHOOSE YOUR TABLE":PartyCheckersState.message()),cx,height/2-82,0xFFFFFFFF);
+            if(!shopOpen&&PartyGamesRelayClient.isConnected()){
                 g.centeredText(font,Component.literal("PARTY CODE: "+PartyGamesRelayClient.lobbyCode()),cx,height/2+104,0xFFFFE45C);
                 g.centeredText(font,Component.literal(PartyGamesRelayClient.isHost()?"You are Red • host starts":"Waiting for host to start checkers"),cx,height/2+122,0xFFFFFFFF);
                 int y=height/2+148;for(var p:PartyGamesRelayClient.players()){g.centeredText(font,Component.literal(p.name()+(p.host()?" • HOST":"")),cx,y,0xFFFFFFFF);y+=15;}
@@ -152,14 +155,19 @@ public final class PartyCheckersScreen extends Screen {
             g.centeredText(font,Component.literal("Select an owned item to equip it."),cx,232,0xFFB8C8FF);
         }else{
             g.centeredText(font,Component.literal(PartyCheckersState.message()),cx,42,0xFFFFFFFF);
-            int size=Math.min(440,Math.min(width-32,height-112));int left=(width-size)/2,top=(height-size)/2-8,cell=size/8;
+            int size=Math.min(480,Math.min(width-32,height-128))/8*8;int left=(width-size)/2,top=(height-size)/2-8,cell=size/8;
+            g.fill(left-5,top-5,left+size+5,top+size+5,0xffc3996a);
+            g.fill(left-3,top-3,left+size+3,top+size+3,0xff231e29);
+            g.centeredText(font,Component.literal("RED  "+PartyCheckersState.count(true)),52,13,0xffff8484);
+            g.centeredText(font,Component.literal("BLACK  "+PartyCheckersState.count(false)),width-52,13,0xffdddded);
             for(int row=0;row<8;row++)for(int col=0;col<8;col++){
-                int sq=row*8+col,x=left+col*cell,y=top+row*cell;
+                int sq=PartyCheckersState.localRed()?row*8+col:63-row*8-col,x=left+col*cell,y=top+row*cell;
                 String boardStyle=CosmeticProfile.equippedCheckerBoard();
                 int light=boardStyle.equals("checker_board_candy")?0xFFFFC6E6:boardStyle.equals("checker_board_royal")?0xFFE8D18C:0xFFE9D2AE;
                 int dark=boardStyle.equals("checker_board_candy")?0xFF4A6BD9:boardStyle.equals("checker_board_royal")?0xFF263C72:0xFF79543D;
-                int color=((row+col)&1)==0?dark:light;
-                if(selected==sq)color=0xFFE6C84F;
+                int color=((row+col)&1)==0?light:dark;
+                if(PartyCheckersState.recent(sq))color=0xffb48b62;
+                if(selected==sq||PartyCheckersState.chain()==sq)color=0xffefbf55;
                 g.fill(x,y,x+cell,y+cell,color);
                 String piece=PartyCheckersState.pieceAt(sq);
                 if(!piece.equals(".")){
@@ -194,7 +202,7 @@ public final class PartyCheckersScreen extends Screen {
         int light=candy?0xFFFFC6E6:royal?0xFFE8D18C:0xFFE9D2AE;
         int dark=candy?0xFF4A6BD9:royal?0xFF263C72:0xFF79543D;
         for(int row=0;row<4;row++)for(int col=0;col<4;col++)
-            g.fill(left+col*cell,top+row*cell,left+(col+1)*cell,top+(row+1)*cell,((row+col)&1)==0?dark:light);
+            g.fill(left+col*cell,top+row*cell,left+(col+1)*cell,top+(row+1)*cell,((row+col)&1)==0?light:dark);
     }
 
     private static void drawCheckerPiece(GuiGraphicsExtractor g,int x,int y,int cell,boolean red,boolean king,String style){

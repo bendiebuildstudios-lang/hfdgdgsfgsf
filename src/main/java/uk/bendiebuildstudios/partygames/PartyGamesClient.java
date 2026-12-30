@@ -87,6 +87,12 @@ public final class PartyGamesClient implements ClientModInitializer {
         return alias;
     }
     private static void organizeCommands(com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> dispatcher) {
+        dispatcher.register(ClientCommands.literal("checkers").executes(c->{PartyCheckersScreen.open();return 1;})
+            .then(ClientCommands.literal("solo").executes(c->{PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
+            .then(ClientCommands.literal("start").executes(c->{if(PartyGamesRelayClient.isConnected())PartyCheckersState.startMultiplayer();else PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
+            .then(ClientCommands.literal("restart").executes(c->{PartyCheckersState.restart();PartyCheckersScreen.open();return 1;}))
+            .then(ClientCommands.literal("leave").executes(c->{PartyCheckersState.stop();return 1;}))
+            .then(ClientCommands.literal("end").executes(c->{if(PartyCheckersState.multiplayer()&&!PartyGamesRelayClient.isHost())return 0;PartyCheckersState.stop();return 1;})));
         var root = dispatcher.getRoot();
         var bmap = root.getChild("bmap");
         bmap.addChild(menuIconCommand("seticon",MenuIcons.BINGO,false).build());
@@ -213,7 +219,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 1049;
+    public static final int VARIANT = 1050;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
