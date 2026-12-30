@@ -170,7 +170,7 @@ public final class PartyMapEditor {
  private static boolean load(String name){
   try{
    JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();
-   area.clear();tasks.clear();taskRooms.clear();taskModels.clear();rooms.clear();botSpawns.clear();meetingButton=null;lightsSwitch=null;waypoint=null;warpCommand=root.has("warpCommand")?root.get("warpCommand").getAsString():"";mapTheme=root.has("theme")?root.get("theme").getAsString():"";mapGameMode=root.has("gameMode")?root.get("gameMode").getAsString():"";mapGameModes.clear();if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))mapGameModes.add(normaliseGameMode(v.getAsString()));if(mapGameModes.isEmpty()&&!mapGameMode.isBlank())mapGameModes.add(normaliseGameMode(mapGameMode));area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
+   lightsTest=false;area.clear();tasks.clear();taskRooms.clear();taskModels.clear();rooms.clear();botSpawns.clear();meetingButton=null;lightsSwitch=null;waypoint=null;warpCommand=root.has("warpCommand")?root.get("warpCommand").getAsString():"";mapTheme=root.has("theme")?root.get("theme").getAsString():"";mapGameMode=root.has("gameMode")?root.get("gameMode").getAsString():"";mapGameModes.clear();if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))mapGameModes.add(normaliseGameMode(v.getAsString()));if(mapGameModes.isEmpty()&&!mapGameMode.isBlank())mapGameModes.add(normaliseGameMode(mapGameMode));area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
    if(root.has("taskRooms")&&root.get("taskRooms").isJsonArray())for(var v:root.getAsJsonArray("taskRooms"))taskRooms.add(v.getAsString());
    if(root.has("taskModels")&&root.get("taskModels").isJsonArray())for(var v:root.getAsJsonArray("taskModels"))taskModels.add(TaskModel.read(v));
    while(taskRooms.size()<tasks.size())taskRooms.add("");
@@ -253,6 +253,8 @@ public final class PartyMapEditor {
   String value=command==null?"":command.trim();
   if(name.isBlank()||value.isBlank()){source.sendFeedback(Component.literal("§cUsage: /amap setwarp <map> <command>"));return 0;}
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
+  if(value.matches("[A-Za-z0-9_-]{1,64}"))value="warp "+value;
+  if(!value.matches("/?warp [A-Za-z0-9_-]{1,64}")){source.sendFeedback(Component.literal("Use a warp name or /warp <name>."));return 0;}
   mapName=name;activeMap=name;warpCommand=value;
   try{saveToDisk();source.sendFeedback(Component.literal("§aWarp command saved for "+name+": "+value));return 1;}
   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save warp command: "+ex.getMessage()));return 0;}
@@ -448,9 +450,13 @@ public final class PartyMapEditor {
  }
  public static int testLights(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()&&activeMap.isBlank()){source.sendFeedback(Component.literal("§cLoad or create a map first."));return 0;}
-  lightsTest=!lightsTest;
-  if(lightsTest&&Minecraft.getInstance().player!=null)Minecraft.getInstance().player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,160,0,false,false,true));
-  source.sendFeedback(Component.literal(lightsTest?"§eLights test enabled — your screen is blinded for 8 seconds.":"§aLights test disabled."));
+  if(PartyMinigameState.active()){
+   if(!PartyMinigameState.testBlackout()){source.sendFeedback(Component.literal("Only the host can test lights in a live crew round."));return 0;}
+  }else{
+   if(lightsSwitch==null){source.sendFeedback(Component.literal("Set the lights panel with /amap setlights <map> first."));return 0;}
+   lightsTest=true;
+  }
+  source.sendFeedback(Component.literal("Lights off. Follow the line and right-click the repair panel."));
   return 1;
  }
  private static void showGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){

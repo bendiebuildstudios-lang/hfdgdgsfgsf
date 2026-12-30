@@ -264,6 +264,35 @@ public final class PartyMinigameState {
     static String ejected(){return meetingEjected;}
     static float ejectionProgress(){return Math.max(0,Math.min(1,1-meetingTicks/100f));}
     public static synchronized int meetingSeconds() { return Math.max(0,(meetingTicks+19)/20); }
+    static synchronized boolean testBlackout(){
+        if(!active||game!=Game.AMONG_US||meetingActive||mapLightsSwitch==null||(!soloTest&&!PartyGamesRelayClient.isHost()))return false;
+        lightsSabotaged=true;
+        if(!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+        return true;
+    }
+    static PartyMapEditor.Point darkPanel(){
+        if(!active)return PartyMapEditor.lightsTest()?PartyMapEditor.activeLightsSwitch():null;
+        var p=PLAYERS.get(localPlayerId());
+        return game==Game.AMONG_US&&!meetingActive&&p!=null&&p.alive&&(lightsSabotaged||p.blindTicks>0)?mapLightsSwitch:null;
+    }
+    static boolean near(PartyMapEditor.Point point,PlayerState actor){
+        var entity=actor==null?Minecraft.getInstance().player:matchEntity(actor);
+        return point!=null&&entity!=null&&entity.distanceToSqr(point.x()+.5,point.y()+.5,point.z()+.5)<=16;
+    }
+    static boolean bodyNearby(PlayerState actor){
+        var entity=actor==null?null:matchEntity(actor);
+        if(entity==null)return false;
+        for(var other:PLAYERS.values())if(other.deadBody&&entity.distanceToSqr(other.deadX,other.deadY,other.deadZ)<=12.25)return true;
+        return false;
+    }
+    static String contextAction(){
+        var me=PLAYERS.get(localPlayerId());
+        if(!active)return near(darkPanel(),null)?"REPAIR LIGHTS":"";
+        if(game!=Game.AMONG_US||meetingActive||me==null||!me.alive)return "";
+        if(bodyNearby(me))return "REPORT BODY";
+        if(near(darkPanel(),me))return "REPAIR LIGHTS";
+        return near(mapMeetingButton,me)?"CALL MEETING":"";
+    }
     public static synchronized boolean lightsSabotaged() { return lightsSabotaged; }
     public static synchronized PartyMapEditor.Point meetingButtonPosition() { return mapMeetingButton; }
     public static synchronized PartyMapEditor.Point lightsPanelPosition() { return mapLightsSwitch; }
@@ -422,6 +451,7 @@ public final class PartyMinigameState {
     public static synchronized List<String> log() { return List.copyOf(log); }
     public static synchronized List<PartyMapEditor.Point> mapTasks() { return List.copyOf(mapTasks); }
     public static synchronized List<PartyMapEditor.Point> mapArea() { return List.copyOf(mapArea); }
+    static synchronized int taskKind(int index){return Math.floorMod(index+round-1,6);}
     public static synchronized int taskCount() { return mapTasks.size(); }
     public static synchronized String taskRoomLabel(int index){return index>=0&&index<mapTaskRooms.size()?mapTaskRooms.get(index):"";}
     public static synchronized boolean taskCompleted(String playerId, int index) { PlayerState p=PLAYERS.get(playerId); return p!=null&&p.completedTasks.contains(index); }
@@ -530,6 +560,7 @@ public final class PartyMinigameState {
         log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear();mapTaskModels.clear(); mapArea.clear(); mapLightsSwitch=null; lootedHungerChests.clear();randomRareChests.clear();
         HungerGamesMapManager.clearMatch();projectiles.clear();explosions.clear();localSelectedSlot=-1;hungerInputCooldown=0;winnerCelebrationTicks=0;
         if(selected==Game.HUNGER_GAMES){HungerGamesMapManager.beginMatch();HungerArsenal.startRound();hungerArenaSnapshot=HungerGamesMapManager.exportArenaJson(HungerGamesMapManager.activeName());}
+        PartyMapEditor.clearLightsTest();
         activeMapName=selected==Game.HUNGER_GAMES?HungerGamesMapManager.activeName():PartyMapEditor.activeMapName();mapMeetingButton=PartyMapEditor.activeMeetingButton();
         if ((PartyGamesRelayClient.isHost()||soloTest) && (selected == Game.AMONG_US || selected == Game.HIDE_AND_SEEK)) {
             if (selected == Game.AMONG_US) {
@@ -541,7 +572,7 @@ public final class PartyMinigameState {
                 List<Integer> order = new ArrayList<>();
                 for (int i = 0; i < mapTasks.size(); i++) order.add(i);
                 Collections.shuffle(order, RANDOM);
-                int count = 1 + RANDOM.nextInt(mapTasks.size() - 1);
+                int count = Math.min(3,mapTasks.size()) + RANDOM.nextInt(Math.max(1,mapTasks.size()-2));
                 List<PartyMapEditor.Point> chosen = new ArrayList<>();
                 List<String> rooms = new ArrayList<>();
                 List<PartyMapEditor.TaskModel> models=new ArrayList<>();
@@ -725,7 +756,7 @@ public final class PartyMinigameState {
         roundWarp=selected==Game.HUNGER_GAMES?HungerGamesMapManager.warpCommand():
             selected==Game.ROCK_PAPER_SCISSORS?"":PartyMapEditor.activeWarpCommand().trim();
         if(roundWarp.isBlank()&&selected==Game.AMONG_US&&!activeMapName.isBlank())roundWarp="warp "+activeMapName;
-        if(selected!=Game.HUNGER_GAMES||soloTest)travel();
+        travel();
         if(PartyGamesRelayClient.isHost()&&!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
     }
 
@@ -822,7 +853,7 @@ public final class PartyMinigameState {
                 PartyMapEditor.Point p = mapTasks.get(i);
                 double y = p.y() + 0.12;
                 if (taskCompleted(localPlayerId(), i)) {
-                    client.level.addParticle(ParticleTypes.HAPPY_VILLAGER, p.x()+0.5, y+0.35, p.z()+0.5, 0, 0.01, 0);
+                    continue;
                 } else {
                     for (int corner = 0; corner < 4; corner++) {
                         double x = p.x() + (corner == 0 || corner == 3 ? 0.08 : 0.92);
@@ -832,7 +863,7 @@ public final class PartyMinigameState {
                 }
             }
         }
-        if(game==Game.AMONG_US)drawTaskTrail();
+        if(game==Game.AMONG_US&&darkPanel()==null)drawTaskTrail();
         if (!PartyGamesRelayClient.isHost()&&!soloTest) return;
         if(game==Game.HUNGER_GAMES){tickHungerConsumptions();tickHungerProjectiles();}
         if(hungerTraining)return;
@@ -840,6 +871,7 @@ public final class PartyMinigameState {
         removeDisconnectedPlayers();
         for(PlayerState participant:PLAYERS.values())if(participant.blindTicks>0)participant.blindTicks--;
         if (game == Game.HIDE_AND_SEEK) { tagNearbyPlayers(); checkWin(); }
+        if(!active)return;
         if (timer > 0) timer--;
         if (game == Game.HOT_POTATO && potatoTicks > 0) {
             potatoTicks--;
@@ -912,18 +944,19 @@ public final class PartyMinigameState {
             boolean allCrewTasksDone=soloTest
                 ? (PLAYERS.get(soloPlayerId)!=null && "CREWMATE".equals(PLAYERS.get(soloPlayerId).role)
                     && PLAYERS.get(soloPlayerId).tasksDone>=tasksRequired)
-                : PLAYERS.values().stream().filter(x -> "CREWMATE".equals(x.role)).allMatch(x -> x.tasksDone >= tasksRequired);
+                : PLAYERS.values().stream().filter(x -> x.alive && "CREWMATE".equals(x.role)).allMatch(x -> x.tasksDone >= tasksRequired);
             if (allCrewTasksDone) end("CREWMATES WIN — all tasks completed!");
         } else if ("sabotage".equals(action) && "IMPOSTOR".equals(p.role) && !lightsSabotaged && !meetingActive) {
             lightsSabotaged = true; sabotageTicks = 0;
             note(p.name + " sabotaged the lights!");
             status = "LIGHTS SABOTAGED — crewmates must repair them.";
-        } else if ("repair".equals(action) && ("CREWMATE".equals(p.role)||soloTest) && lightsSabotaged) {
+        } else if ("repair".equals(action) && (lightsSabotaged||p.blindTicks>0)&&near(mapLightsSwitch,p)) {
+            for(var participant:PLAYERS.values())participant.blindTicks=0;
             lightsSabotaged = false; sabotageTicks = 0;
             note(p.name + " repaired the lights.");
             status = "Lights restored.";
-        } else if ("report".equals(action) && !meetingActive) {
-            meetingActive = true;meetingResolved=false;meetingReporter=p.id;meetingEjected="";meetingResult="";meetingFlashTicks=80;meetingTicks=20*30;votes.clear();
+        } else if ("report".equals(action) && !meetingActive&&(bodyNearby(p)||near(mapMeetingButton,p))) {
+            meetingActive = true;meetingResolved=false;meetingReporter=p.id;meetingEjected="";meetingResult="";meetingFlashTicks=24;meetingTicks=20*30;votes.clear();
             status = "MEETING CALLED — players may vote.";
             note(p.name + " called a meeting.");
             lightsSabotaged=false;PartyMapEditor.clearLightsTest();for(var participant:PLAYERS.values())participant.blindTicks=0;
@@ -959,7 +992,7 @@ public final class PartyMinigameState {
             target.alive=false;target.deadBody=true;target.deathTime=System.currentTimeMillis();p.eliminations++;playAmongUsSplat(target);note(target.name+" was killed by "+p.name+".");
         } else if ("blind".equals(action) && "IMPOSTOR".equals(p.role) && !meetingActive && data.has("target")) {
             PlayerState target=PLAYERS.get(data.get("target").getAsString());
-            if(target!=null&&target.alive&&"CREWMATE".equals(target.role)){target.blindTicks=100;note(p.name+" blinded "+target.name+" for five seconds.");}
+            if(target!=null&&target.alive&&"CREWMATE".equals(target.role)){target.blindTicks=Integer.MAX_VALUE;note(p.name+" blinded "+target.name+".");}
         }
     }
 
@@ -1278,6 +1311,7 @@ public final class PartyMinigameState {
     }
     public static synchronized boolean attackHunger(){
         if(PartyMystery.playing()){PartyMystery.input(false);return true;}
+        if(active&&game==Game.AMONG_US)return true;
         if(!active||game!=Game.HUNGER_GAMES)return false;
         if(hungerCountdownTicks>0||hungerInputCooldown>0)return true;
         var c=Minecraft.getInstance();var me=PLAYERS.get(localPlayerId());
@@ -1302,6 +1336,16 @@ public final class PartyMinigameState {
     }
     public static synchronized boolean useHungerItem(){
         if(PartyMystery.playing()){PartyMystery.input(true);return true;}
+        String prompt=contextAction();
+        if(!prompt.isEmpty()){
+            if(!active)PartyMapEditor.clearLightsTest();
+            else if(worldActionCooldown<=0){
+                worldActionCooldown=15;
+                requestAction(prompt.startsWith("REPAIR")?"repair":"report",null);
+            }
+            return true;
+        }
+        if(active&&game==Game.AMONG_US)return true;
         var c=Minecraft.getInstance();
         if(!active||game!=Game.HUNGER_GAMES||c.player==null||c.level==null)return false;
         if(hungerCountdownTicks>0||hungerInputCooldown>0)return true;
@@ -1734,12 +1778,12 @@ public final class PartyMinigameState {
             else if(alive<=1)end("KILLER WINS");
             return;
         }
-        if (alive <= 1) finishByRemaining();
+        if (alive <= 1&&game!=Game.AMONG_US) finishByRemaining();
         if (game == Game.AMONG_US) {
             long impostors = PLAYERS.values().stream().filter(p -> p.alive && "IMPOSTOR".equals(p.role)).count();
             long crew = PLAYERS.values().stream().filter(p -> p.alive && "CREWMATE".equals(p.role)).count();
             if (impostors == 0) end("CREWMATES WIN — impostor ejected!");
-            else if (crew==0||(!soloTest&&impostors >= crew)) end("IMPOSTOR WINS!");
+            else if (crew==0||(!soloTest&&PLAYERS.size()>2&&impostors >= crew)) end("IMPOSTOR WINS!");
         }
     }
 
@@ -1901,7 +1945,7 @@ public final class PartyMinigameState {
                         && java.util.Objects.equals(leftHungerLobby, PartyGamesRelayClient.lobbyCode())) return;
                 leftHungerRound = -1;
             }
-            if ("HUNGER_GAMES".equals(in.get("game").getAsString()) && in.get("active").getAsBoolean()
+            if (in.get("active").getAsBoolean()
                     && in.has("players") && !PartyGamesRelayClient.isHost()) {
                 boolean included = false;
                 for (var value : in.getAsJsonArray("players"))
@@ -1975,9 +2019,9 @@ public final class PartyMinigameState {
             mapMeetingButton=null;mapLightsSwitch=null;
             if(in.has("mapLightsSwitch")&&in.get("mapLightsSwitch").isJsonArray()){JsonArray lights=in.getAsJsonArray("mapLightsSwitch");if(lights.size()==3)mapLightsSwitch=new PartyMapEditor.Point(lights.get(0).getAsInt(),lights.get(1).getAsInt(),lights.get(2).getAsInt());}
             if(in.has("meetingButton")&&in.get("meetingButton").isJsonArray()){JsonArray b=in.getAsJsonArray("meetingButton");if(b.size()==3)mapMeetingButton=new PartyMapEditor.Point(b.get(0).getAsInt(),b.get(1).getAsInt(),b.get(2).getAsInt());}
-            if(!wasMeeting&&meetingActive)meetingFlashTicks=Math.max(meetingFlashTicks,80);
+            if(!wasMeeting&&meetingActive){PartyMapEditor.clearLightsTest();meetingFlashTicks=24;}
             roundWarp=in.has("roundWarp")?in.get("roundWarp").getAsString():"";
-            if(active&&game!=Game.HUNGER_GAMES&&(!wasActive||previousRound!=round||(!wasMeeting&&meetingActive)))travel();
+            if(active&&(!wasActive||previousRound!=round||(!wasMeeting&&meetingActive)))travel();
             if(wasActive&&!active)resultUntil=System.currentTimeMillis()+6000;
             lightsSabotaged=in.has("lightsSabotaged") && in.get("lightsSabotaged").getAsBoolean();
             sabotageTicks=in.has("sabotageTicks")?in.get("sabotageTicks").getAsInt():0;

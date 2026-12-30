@@ -333,6 +333,7 @@ public final class PartyGamesRelayClient {
     }
 
     public static void publishMinigameSnapshot(JsonObject snapshot) {
+        if (PartyMinigameState.soloTest()) return;
         WebSocket ws = socket;
         if (ws == null || !host || ws.isOutputClosed()) return;
         JsonObject message = new JsonObject();

@@ -67,7 +67,7 @@ public final class PartyGamesWorldRenderer {
         boolean hungerChests=HungerGamesMapManager.markersVisible()&&!PartyMinigameState.hungerTraining();
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
-        if(!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
+        if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
             && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
@@ -80,7 +80,17 @@ public final class PartyGamesWorldRenderer {
             drawNearbyFloorHolograms(context, poseStack, client, area);
         if(PartyMystery.playing())drawMystery(context,poseStack,client);
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
-        if (amongUs || amongUsPreview) drawAmongUsMapProps(context, poseStack);
+        if (amongUs || amongUsPreview || PartyMapEditor.lightsTest())drawAmongUsMapProps(context,poseStack);
+        var panel=PartyMinigameState.darkPanel();
+        if(panel!=null&&client.player!=null){
+            Vec3 start=client.player.getEyePosition(1f).add(0,-.48,0);
+            Vec3 end=new Vec3(panel.x()+.5,panel.y()+1.2,panel.z()+.5);
+            Vec3 d=end.subtract(start).normalize();
+            context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.lines(),(pose,out)->{
+                for(Vec3 v:List.of(start,end))out.addVertex(pose,(float)v.x,(float)v.y,(float)v.z)
+                    .setColor(255,222,70,255).setNormal(pose,(float)d.x,(float)d.y,(float)d.z).setLineWidth(5f);
+            });
+        }
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoCaller) drawBingoCaller(context, poseStack);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
@@ -747,10 +757,18 @@ public final class PartyGamesWorldRenderer {
     private static void drawAmongUsMapProps(LevelRenderContext context, PoseStack poseStack) {
         boolean playing=PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US;
         var meeting = playing?PartyMinigameState.meetingButtonPosition():PartyMapEditor.activeMeetingButton();
-        if (meeting != null) drawMapBeacon(context, poseStack, meeting, 255, 45, 45);
-        var lights = PartyMapEditor.activeLightsSwitch();
+        if(meeting!=null){
+            poseStack.pushPose();poseStack.translate(meeting.x()+.5,meeting.y()+1.01,meeting.z()+.5);
+            block(context,poseStack,"iron_block",.49f,.14f,.49f);
+            poseStack.translate(0,.14,0);block(context,poseStack,"black_wool",.38f,.08f,.38f);
+            poseStack.translate(0,.08,0);block(context,poseStack,"red_wool",.31f,.22f,.31f);
+            poseStack.translate(0,.22,0);block(context,poseStack,"redstone_block",.24f,.065f,.24f);
+            poseStack.popPose();
+            drawMapBeacon(context,poseStack,meeting,255,45,45);
+        }
+        var lights=playing?PartyMinigameState.lightsPanelPosition():PartyMapEditor.activeLightsSwitch();
         if (lights != null) {
-            boolean test = PartyMapEditor.lightsTest();
+            boolean test = PartyMinigameState.darkPanel()!=null;
             drawMapBeacon(context, poseStack, lights, test ? 255 : 80, test ? 55 : 220, test ? 45 : 255);
         }
         var tasks=playing?PartyMinigameState.mapTasks():PartyMapEditor.activeTasks();
@@ -855,7 +873,11 @@ public final class PartyGamesWorldRenderer {
                 poseStack.pushPose();
                 poseStack.translate(x, y + (player.deadBody ? 0.28 : 0.0), z);
                 poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
-                if (player.deadBody) poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
+                poseStack.scale(1.18f,1.18f,1.18f);
+                if(player.deadBody){
+                    float progress=Math.min(1f,Math.max(0f,(System.currentTimeMillis()-player.deathTime)/570f));
+                    poseStack.mulPose(Axis.XP.rotationDegrees(90*progress*progress));
+                }
                 Identifier bodyTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/" + wool + "_wool.png");
                 context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(bodyTexture),
                     (pose, out) -> {

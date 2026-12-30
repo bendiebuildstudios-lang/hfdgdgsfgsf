@@ -42,10 +42,78 @@ public final class PartyMinigameHud implements HudElement {
             0xFF777777,0xFF9A6846,0xFF292929,0xFFF2F2F2};
         return colours[Math.floorMod(index,colours.length)];
     }
+    private static void crewOverlay(GuiGraphicsExtractor g,Minecraft c){
+        int w=g.guiWidth(),h=g.guiHeight(),cx=w/2,cy=h/2;
+        var panel=PartyMinigameState.darkPanel();
+        if(panel!=null){
+            g.fill(0,0,w,h,0xd0000000);
+            double dx=panel.x()+.5-c.player.getX(),dz=panel.z()+.5-c.player.getZ();
+            double a=Math.atan2(-dx,dz)-Math.toRadians(c.player.getYRot());
+            double len=Math.min(85,Math.max(22,Math.hypot(dx,dz)*3));
+            for(int i=10;i<len;i++){
+                int x=cx+(int)(Math.sin(a)*i),y=cy-(int)(Math.cos(a)*i);
+                g.fill(x-1,y-1,x+2,y+2,0xffffd447);
+            }
+            int ex=cx+(int)(Math.sin(a)*len),ey=cy-(int)(Math.cos(a)*len);
+            g.fill(ex-4,ey-4,ex+5,ey+5,0xffffee92);
+            g.centeredText(c.font,Component.literal("LIGHTS OUT  •  "+Math.round(Math.hypot(dx,dz))+"m"),cx,15,0xffffda65);
+        }
+        String action=PartyMinigameState.contextAction();
+        if(!action.isEmpty()){
+            g.fill(cx-95,h-78,cx+95,h-58,0xed8a1d32);
+            g.centeredText(c.font,Component.literal("RIGHT CLICK  •  "+action),cx,h-72,0xffffffff);
+        }
+        if(PartyMinigameState.meetingActive()){
+            if(!(c.gui.screen() instanceof PartyMeetingScreen))
+                g.centeredText(c.font,Component.literal("F8 • VOTE   "+PartyMinigameState.meetingSeconds()+"s"),w-70,h-48,0xffd8edff);
+            if(!PartyMinigameState.meetingResolved())return;
+            var e=PartyMinigameState.player(PartyMinigameState.ejected());
+            if(e==null)return;
+            float t=PartyMinigameState.ejectionProgress();
+            g.fill(0,0,w,94,0xfd0b1124);
+            for(int i=0;i<70;i++){
+                int x=Math.floorMod(i*97-(int)(t*(35+i)),w),y=i*47%90;
+                g.fill(x,y,x+2,y+1,0xff8fa3cc);
+            }
+            g.pose().pushMatrix();
+            try{
+                g.pose().translate(-20+t*(w+40),40+(float)Math.sin(t*6)*12);
+                g.pose().rotate(t*12.56f);g.pose().scale(1.75f,1.75f);
+                PartyMeetingScreen.suit(g,0,0,suitColour(e.woolColour));
+            }finally{g.pose().popMatrix();}
+            g.centeredText(c.font,Component.literal(PartyMinigameState.meetingResult()),cx,76,0xffffffff);
+        }else if(PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US){
+            for(var p:PartyMinigameState.players()){
+                long elapsed=System.currentTimeMillis()-p.deathTime;
+                if(!p.deadBody||elapsed<0||elapsed>1450)continue;
+                boolean victim=p.id.equals(PartyMinigameState.localPlayerId());
+                var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());
+                if(!victim&&(me==null||!"IMPOSTOR".equals(me.role)))continue;
+                float t=Math.min(1,elapsed/550f);
+                g.fill(0,cy-43,w,cy+43,0xe4551021);
+                g.pose().pushMatrix();
+                try{
+                    g.pose().translate(cx,cy-7);g.pose().rotate(t*1.57f);g.pose().scale(2f,2f);
+                    PartyMeetingScreen.suit(g,0,0,suitColour(p.woolColour));
+                }finally{g.pose().popMatrix();}
+                for(int j=-35;j<35;j++){
+                    int x=cx+(int)(t*200)-100+j;
+                    g.fill(x,cy-j/2-4,x+5,cy-j/2,0xffffcd99);
+                }
+                g.centeredText(c.font,Component.literal(victim?"YOU WERE ELIMINATED":p.name+" eliminated"),cx,cy+27,0xffffffff);
+                break;
+            }
+        }
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
+        if(PartyMapEditor.lightsTest()||PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US){
+            crewOverlay(graphics,client);
+            if(PartyMinigameState.darkPanel()!=null||PartyMinigameState.meetingActive())return;
+        }
         if(PartyMystery.playing()){
             var p=PartyMinigameState.player(PartyMinigameState.localPlayerId());if(p==null)return;
             boolean killer=p.role.equals("KILLER");
@@ -137,7 +205,7 @@ public final class PartyMinigameHud implements HudElement {
         if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US) {
             int right=graphics.guiWidth()-10,y=10;
             for(PartyMinigameState.PlayerState member:PartyMinigameState.players()){
-                int colour=suitColour(member.woolColour);
+                int colour=member.alive?suitColour(member.woolColour):0xff858585;
                 String label=member.name+(member.id.equals(localMemberId)?" (YOU)":"");
                 int w=client.font.width(label);
                 graphics.fill(right-w-17,y-2,right,y+10,0xAA071019);
@@ -252,18 +320,6 @@ public final class PartyMinigameHud implements HudElement {
             graphics.centeredText(client.font, Component.literal("KILL"), right - 25, bottom - 20, 0xFFFFFFFF);
         }
         PartyMinigameState.PlayerState me = PartyMinigameState.player(localId);
-        if(me!=null&&me.blindTicks>0){
-            graphics.fill(0,0,graphics.guiWidth(),graphics.guiHeight(),0xDD000000);
-            graphics.centeredText(client.font,Component.literal("BLINDED"),graphics.guiWidth()/2,graphics.guiHeight()/2,0xFFFFFFFF);
-        }
-        if(PartyMinigameState.lightsSabotaged()){
-            graphics.fill(0,0,graphics.guiWidth(),graphics.guiHeight(),0x99000000);
-            graphics.centeredText(client.font,Component.literal("LIGHTS OUT"),graphics.guiWidth()/2,graphics.guiHeight()/2,0xFFFF5555);
-        }
-        if(PartyMinigameState.meetingFlashTicks()>0){
-            graphics.fill(graphics.guiWidth()/2-110,graphics.guiHeight()/2-24,graphics.guiWidth()/2+110,graphics.guiHeight()/2+18,0xEE9F1515);
-            graphics.centeredText(client.font,Component.literal("MEETING CALLED"),graphics.guiWidth()/2,graphics.guiHeight()/2-10,0xFFFFFFFF);
-        }
         if (me == null) return;
         graphics.fill(8, 8, 166, 56, 0xDD101A25);
         graphics.fill(8, 8, 166, 11, "IMPOSTOR".equals(me.role) ? 0xFFE34B59 : 0xFF55E58B);

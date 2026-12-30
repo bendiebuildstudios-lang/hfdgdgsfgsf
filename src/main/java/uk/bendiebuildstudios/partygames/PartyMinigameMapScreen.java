@@ -59,7 +59,7 @@ public final class PartyMinigameMapScreen extends Screen {
         super(Component.literal(mode(game).toUpperCase(java.util.Locale.ROOT)+" Maps"));
         this.game = game; this.view = view; this.maps = List.copyOf(maps); this.hostVote = hostVote; connectedAtOpen = PartyGamesRelayClient.isConnected(); current = this;
     }
-    private static String mode(PartyMinigameState.Game game) {
+    static String mode(PartyMinigameState.Game game) {
         return switch(game){case MURDER_MYSTERY->"murdermystery";case AMONG_US->"amongus";case HUNGER_GAMES->"hungergames";case HOT_POTATO->"hotpotato";default->"hidenseek";};
     }
     static List<String> mapsFor(PartyMinigameState.Game game){return game==PartyMinigameState.Game.HUNGER_GAMES?HungerGamesMapManager.mapNames():PartyMapEditor.savedMapNames(mode(game));}
@@ -219,7 +219,7 @@ public final class PartyMinigameMapScreen extends Screen {
         graphics.fill(left + panelWidth * 3 / 4, top, left + panelWidth, top + 5, 0xFF8BE36B);
         String title = switch(game){case MURDER_MYSTERY->"MURDER MYSTERY";case AMONG_US->"AMONG US";case HUNGER_GAMES->"HUNGER GAMES / BR";case HOT_POTATO->"HOT POTATO";default->"HIDE AND SEEK";};
         graphics.centeredText(font, Component.literal(title + (view == View.PLAY ? " • PLAY MAP" : view == View.CREATE ? " • CREATE MAP" : " • PARTY MAP VOTE")),
-            width / 2, 46, 0xFFFFD84D);
+            width / 2, 31, 0xFFFFD84D);
         if (view == View.PLAY) {
             graphics.centeredText(font, Component.literal(PartyGamesRelayClient.isConnected()
                 ? (PartyGamesRelayClient.isHost() ? "Choose a party vote, then everyone picks the map." : "Waiting for the party host to start a map vote.")

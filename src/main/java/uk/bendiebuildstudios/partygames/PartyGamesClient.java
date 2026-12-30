@@ -95,7 +95,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     String map=StringArgumentType.getString(c,"map");
                     if(PartyMinigameState.active()){c.getSource().sendFeedback(Component.literal("Leave your current round first."));return 0;}
                     boolean loaded=game==PartyMinigameState.Game.HUNGER_GAMES?HungerGamesMapManager.selectForMenu(map):
-                        PartyMapEditor.selectForMenu(map,game.name().toLowerCase(java.util.Locale.ROOT).replace("_",""));
+                        PartyMapEditor.selectForMenu(map,PartyMinigameMapScreen.mode(game));
                     if(!loaded){c.getSource().sendFeedback(Component.literal("No saved map for that game by this name."));return 0;}
                     PartyMinigameState.startSolo(game);return PartyMinigameState.active()?1:0;
                 }));
@@ -237,7 +237,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 1051;
+    public static final int VARIANT = 1052;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));

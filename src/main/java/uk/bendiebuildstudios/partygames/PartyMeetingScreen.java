@@ -33,10 +33,13 @@ public final class PartyMeetingScreen extends Screen {
 
     @Override protected void init(){
         clearWidgets();cards.clear();signature=signature();
-        panelWidth=Math.min(520,width-16);left=(width-panelWidth)/2;top=8;
+        panelWidth=Math.min(width-12,Math.max(252,Math.min(346,width*2/5)));
+        left=width-panelWidth-6;
+        int visibleRows=Math.min(5,Math.max(1,(PartyMinigameState.players().size()+1)/2));
+        top=Math.max(6,height-122-24*visibleRows);
         int gap=8;
-        int columns=panelWidth>=280?2:1;
-        int rows=Math.min(5,Math.max(1,(height-141)/31));
+        int columns=2;
+        int rows=Math.max(1,(height-top-122)/24);
         int capacity=rows*columns;
         List<PartyMinigameState.PlayerState> players=PartyMinigameState.players();
         pages=Math.max(1,(players.size()+capacity-1)/capacity);
@@ -46,7 +49,7 @@ public final class PartyMeetingScreen extends Screen {
         for(int index=page*capacity;index<Math.min(players.size(),(page+1)*capacity);index++){
             var player=players.get(index);
             int slot=index-page*capacity;
-            int x=left+12+(slot%columns)*(cardWidth+gap),y=top+43+(slot/columns)*31;
+            int x=left+12+(slot%columns)*(cardWidth+gap),y=top+26+(slot/columns)*24;
             cards.add(new Card(player,x,y,cardWidth));
             boolean picked=player.id.equals(selected)&&voting;
             String label=player.name;
@@ -55,14 +58,14 @@ public final class PartyMeetingScreen extends Screen {
             else if(PartyMinigameState.meetingReporter().equals(player.id))label+=" ★";
             if(resolved)label+=" ("+PartyMinigameState.meetingVotesFor(player.id)+")";
             else if(PartyMinigameState.hasVoted(player.id))label+=" ✓";
-            label=font.plainSubstrByWidth(label,Math.max(8,cardWidth-(picked?87:40)));
+            label=font.plainSubstrByWidth(label,Math.max(8,cardWidth-(picked?78:33)));
             Button target=Button.builder(Component.literal(label),b->{selected=player.id;init();})
-                .bounds(x+32,y+3,Math.max(1,cardWidth-(picked?83:36)),23).build();
+                .bounds(x+25,y+1,Math.max(1,cardWidth-(picked?72:27)),20).build();
             target.active=voting&&player.alive&&!player.id.equals(PartyMinigameState.localPlayerId());
             addRenderableWidget(target);
             if(picked){
-                button("§a✔",x+cardWidth-48,y+5,21,this::submit,true);
-                button("§c✘",x+cardWidth-25,y+5,21,()->{selected="";init();},true);
+                button("§a✔",x+cardWidth-46,y+2,21,this::submit,true);
+                button("§c✘",x+cardWidth-23,y+2,21,()->{selected="";init();},true);
             }
         }
         int footer=height-72;
@@ -86,6 +89,15 @@ public final class PartyMeetingScreen extends Screen {
         if(host)button("End game",left+18+segment*2,height-24,segment,()->{PartyMinigameState.endByHost();onClose();},true);
     }
 
+    static void suit(GuiGraphicsExtractor g,int x,int y,int colour){
+        g.fill(x-9,y-3,x+6,y+6,0xff142030);
+        g.fill(x-6,y-9,x+7,y+7,0xff142030);
+        g.fill(x-5,y-8,x+6,y+5,colour);
+        g.fill(x-8,y-2,x-5,y+4,colour);
+        g.fill(x-5,y+5,x-1,y+9,colour);g.fill(x+2,y+5,x+6,y+9,colour);
+        g.fill(x-2,y-6,x+8,y+1,0xff192e42);
+        g.fill(x-1,y-5,x+7,y,0xff7cceea);g.fill(x+2,y-5,x+6,y-3,0xffefffff);
+    }
     private void submit(){
         if(!canVote()||selected.isBlank())return;
         String target=selected;
@@ -114,48 +126,41 @@ public final class PartyMeetingScreen extends Screen {
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics,int mouseX,int mouseY,float delta){
         int right=left+panelWidth;
-        graphics.fill(0,0,width,height,0xE9101723);
+        graphics.fill(left-3,top-3,right+3,height-1,0xf4172537);
         graphics.fill(left,top,right,height-4,0xffbcdaf5);
         graphics.fill(left,top,right,top+3,0xff61788e);
-        graphics.centeredText(font,Component.literal("EMERGENCY COUNCIL"),width/2,top+10,0xff23394e);
+
         boolean resolved=PartyMinigameState.meetingResolved();
         String heading=resolved?PartyMinigameState.meetingResult():"Who Is The Impostor?";
-        graphics.centeredText(font,Component.literal(heading),width/2,top+25,0xff1c344f);
+        graphics.centeredText(font,Component.literal(heading),left+panelWidth/2,top+10,0xff1c344f);
         for(Card card:cards){
             var p=card.player();
             int x=card.x(),y=card.y(),r=x+card.width();
-            graphics.fill(x,y,r,y+29,p.alive?0xfff8fcff:0xff95a6b6);
-            graphics.fill(x,y,x+3,y+29,p.alive?COLOURS[Math.floorMod(p.woolColour,COLOURS.length)]:0xFF707782);
+            graphics.fill(x,y,r,y+22,p.alive?0xfff8fcff:0xff95a6b6);
+            graphics.fill(x,y,x+3,y+22,p.alive?COLOURS[Math.floorMod(p.woolColour,COLOURS.length)]:0xFF707782);
             if(p.id.equals(selected)){
                 graphics.fill(x,y,r,y+2,0xff276395);
-                graphics.fill(x,y+27,r,y+29,0xff276395);
+                graphics.fill(x,y+20,r,y+22,0xff276395);
             }
-            String uuid=PartyGamesRelayClient.players().stream().filter(member->member.id().equals(p.id))
-                .map(PartyGamesRelayClient.Player::uuid).findFirst().orElse("");
-            try{
-                PartyGamesMenuScreen.drawPlayerHead(graphics,new PartyGamesRelayClient.Player(p.id,p.name,false,uuid),x+5,y+2);
-            }catch(RuntimeException ignored){
-                graphics.fill(x+5,y+3,x+27,y+25,COLOURS[Math.floorMod(p.woolColour,COLOURS.length)]);
-                graphics.centeredText(font,Component.literal(p.name.isEmpty()?"?":p.name.substring(0,1)),x+16,y+9,0xFFFFFFFF);
-            }
+            suit(graphics,x+14,y+11,p.alive?COLOURS[Math.floorMod(p.woolColour,16)]:0xff737e87);
             if(PartyMinigameState.hasVoted(p.id)&&!resolved){
                 graphics.fill(x,y,x+25,y+8,0xffbd2b50);
                 graphics.centeredText(font,Component.literal("VOTE"),x+13,y,0xffffffff);
             }
             if(!p.alive){
-                graphics.fill(x+5,y+3,x+29,y+26,0xA0232730);
+                graphics.fill(x+5,y+3,x+24,y+21,0xA0232730);
                 graphics.centeredText(font,Component.literal("X"),x+17,y+9,0xFFFF7777);
             }
         }
         int footer=height-72;
         if(selected.isEmpty()&&!resolved)graphics.centeredText(font,Component.literal("★ Reporter"),left+panelWidth*3/4,footer+5,0xff334867);
-        if(pages>1)graphics.centeredText(font,Component.literal((page+1)+"/"+pages),width/2,footer-17,0xff203753);
+        if(pages>1)graphics.centeredText(font,Component.literal((page+1)+"/"+pages),left+panelWidth/2,footer-17,0xff203753);
         String status=resolved?"Results close in "+PartyMinigameState.meetingSeconds()+"s":
             PartyMinigameState.hasVoted(PartyMinigameState.localPlayerId())?"Vote locked • waiting for others":
             pendingTicks>0?"Submitting vote…":!canVote()?"Spectating":selected.isEmpty()?"Select a player or skip":"Confirm "+("SKIP".equals(selected)?"skip":PartyMinigameState.player(selected)==null?"vote":PartyMinigameState.player(selected).name);
-        graphics.centeredText(font,Component.literal(status),width/2,height-50,0xff223957);
+        graphics.centeredText(font,Component.literal(status),left+panelWidth/2,height-50,0xff223957);
         graphics.centeredText(font,Component.literal(resolved?"":PartyMinigameState.meetingVoteCount()+" votes • Voting ends in "+PartyMinigameState.meetingSeconds()+"s"),
-            width/2,height-38,0xff276395);
+            left+panelWidth/2,height-38,0xff276395);
         super.extractRenderState(graphics,mouseX,mouseY,delta);
     }
     @Override public boolean isPauseScreen(){return false;}
