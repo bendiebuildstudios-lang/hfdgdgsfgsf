@@ -77,6 +77,25 @@ public final class PartyMinigameState {
         return active && game == Game.HUNGER_GAMES && hungerCountdownTicks > 0 &&
             waitingForPads;
     }
+    private static final Map<Game,Set<String>> exclusions=new java.util.EnumMap<>(Game.class);
+    private static String rosterLobby="";
+    private static Set<String> skipped(Game mode){
+        String key=PartyGamesRelayClient.lobbyCode();
+        if(!java.util.Objects.equals(key,rosterLobby)){exclusions.clear();rosterLobby=key;}
+        return exclusions.computeIfAbsent(mode,k->new LinkedHashSet<>());
+    }
+    static synchronized String roster(Game mode){
+        var excluded=skipped(mode);
+        return String.join(", ",PartyGamesRelayClient.players().stream().filter(p->!excluded.contains(p.id())).map(p->p.name()).toList());
+    }
+    static synchronized int select(Game mode,String name,boolean include,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(active||!PartyGamesRelayClient.isHost()){source.sendFeedback(net.minecraft.network.chat.Component.literal("Only the party host can edit players before a round."));return 0;}
+        for(var member:PartyGamesRelayClient.players())if(member.name().equalsIgnoreCase(name)&&!member.host()){
+            if(include)skipped(mode).remove(member.id());else skipped(mode).add(member.id());
+            source.sendFeedback(net.minecraft.network.chat.Component.literal("Playing: "+roster(mode)));return 1;
+        }
+        source.sendFeedback(net.minecraft.network.chat.Component.literal("Choose another player in your party."));return 0;
+    }
     private static Game game;
     private static boolean active;
     private static String status = "Choose a minigame";
@@ -535,6 +554,7 @@ public final class PartyMinigameState {
             padPreviewUntil = 0;
         }
         for (PartyGamesRelayClient.Player p : party) {
+            if(!solo&&(selected==Game.AMONG_US||selected==Game.HIDE_AND_SEEK)&&skipped(selected).contains(p.id()))continue;
             if (selected == Game.HUNGER_GAMES && !solo && skipHungerMember(p)) continue;
             if (selected != Game.HOT_POTATO || !solo || p.id().equals(localPlayerId()) || p.id().equals("practice-bot"))
                 PLAYERS.put(p.id(), new PlayerState(p.id(), (selected==Game.HUNGER_GAMES||selected==Game.HOT_POTATO)?serverName(p):p.name()));

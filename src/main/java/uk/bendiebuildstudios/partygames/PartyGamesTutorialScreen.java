@@ -260,6 +260,14 @@ public final class PartyGamesTutorialScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         graphics.fill(0, 0, width, height, 0xFF171B3B);
+        if(mode==PartyGamesGameState.Mode.BRITISH_90){
+            britishLesson(graphics);super.extractRenderState(graphics,mouseX,mouseY,delta);return;
+        }
+        if(mode==PartyGamesGameState.Mode.IMAGE_5X5&&step==0&&theme!=null){
+            graphics.centeredText(font,Component.literal("NEXT GAME   /   IMAGE BINGO"),width/2,height/2-32,0xffffd84d);
+            graphics.centeredText(font,Component.literal(theme.displayName().toUpperCase(java.util.Locale.ROOT)),width/2,height/2,0xffffffff);
+            super.extractRenderState(graphics,mouseX,mouseY,delta);return;
+        }
         int centre = width / 2;
         int panelWidth = Math.min(560, width - 28);
         int left = centre - panelWidth / 2;
@@ -276,44 +284,7 @@ public final class PartyGamesTutorialScreen extends Screen {
 
         int grid = mode == PartyGamesGameState.Mode.BRITISH_90 ? 9 :
             mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
-        if (grid == 9) {
-            // Scale the three-ticket demo to the available height so its first
-            // ticket never collides with the instruction line on shorter screens.
-            int cell = Math.max(10, Math.min(28, (height - 230) / 9));
-            int gridWidth = grid * cell;
-            int startX = centre - gridWidth / 2;
-            int startY = Math.max(104, height - (9 * cell + 50) - 40);
-            int[] columnStart = {1, 10, 20, 30, 40, 50, 60, 70, 80};
-            int[] columnSize = {9, 10, 10, 10, 10, 10, 10, 10, 11};
-            boolean[][] occupied = {
-                {true, false, true, false, true, false, true, false, true},
-                {false, true, true, false, true, true, false, true, false},
-                {true, false, false, true, false, true, true, false, true}
-            };
-            for (int ticket = 0; ticket < 3; ticket++) {
-                int ticketY = startY + ticket * (3 * cell + 10);
-                graphics.fill(startX - 5, ticketY - 5, startX + gridWidth + 5,
-                    ticketY + 3 * cell + 5, 0xFF171B3B);
-                graphics.centeredText(font, Component.literal("TICKET " + (ticket + 1)),
-                    centre, ticketY - 13, ticket == 0 ? 0xFFFFE45C : 0xFFDAE4FF);
-                for (int row = 0; row < 3; row++) {
-                    for (int col = 0; col < 9; col++) {
-                        int x = startX + col * cell;
-                        int y = ticketY + row * cell;
-                        boolean hasNumber = occupied[row][col];
-                        boolean active = ticket == 0 && ((step == 1 && row == 0)
-                            || (step == 2 && row <= 1) || step == finalStep());
-                        graphics.fill(x, y, x + cell - 2, y + cell - 2,
-                            active ? 0xFFFFD84D : hasNumber ? 0xFF4656A0 : 0xFF292B5B);
-                        if (hasNumber) {
-                            int value = columnStart[col] + ((ticket * 3 + row) % columnSize[col]);
-                            graphics.centeredText(font, Component.literal(Integer.toString(value)),
-                                x + cell / 2, y + cell / 2 - 4, active ? 0xFF111827 : 0xFFFFFFFF);
-                        }
-                    }
-                }
-            }
-        } else {
+        {
             int desiredCell = grid == 4 ? 58 : mode == PartyGamesGameState.Mode.IMAGE_5X5 && theme == PartyGamesImageTheme.Theme.DISNEY ? 58 : 48;
             int cell = Math.max(20, Math.min(desiredCell, Math.min((height - 150) / grid, (width - 60) / grid)));
             int gridWidth = grid * cell;
@@ -358,6 +329,50 @@ public final class PartyGamesTutorialScreen extends Screen {
         }
         graphics.centeredText(font, Component.literal("AUTOMATIC DEMO  •  STEP " + (step + 1) + " OF " + (finalStep() + 1)),
             centre, height - 38, 0xFFFFE45C);
+    }
+
+    private PartyNpcPet tutor;
+    private final long entrance=System.currentTimeMillis();
+    private void britishLesson(GuiGraphicsExtractor g){
+        double t=(System.currentTimeMillis()-entrance)/1000d;
+        int margin=Math.max(12,width/18),area=width*2/3;
+        int size=Math.max(13,Math.min(42,Math.min(area/9,(height-142)/3)));
+        int x=width-margin-9*size,y=height/2-size*3/2;
+        int gold=0xffffd45e,white=0xffffffff;
+        g.fill(0,0,width,36,0xff242956);
+        g.centeredText(font,Component.literal("BRITISH BINGO   /   90 BALL"),width/2,13,gold);
+        for(int i=0;i<=finalStep();i++){
+            int span=(width-margin*2)/(finalStep()+1);
+            g.fill(margin+i*span,34,margin+(i+1)*span-4,37,i<=step?gold:0xff494e84);
+        }
+        g.centeredText(font,Component.literal(titleForStep()),x+9*size/2,y-20,white);
+        int[][] ticket={{4,0,21,0,43,0,63,0,82},{0,12,26,0,47,56,0,77,0},{8,0,0,38,0,59,68,0,90}};
+        g.fill(x-5,y-5,x+9*size+3,y+3*size+3,0xff7061c5);
+        for(int row=0;row<3;row++)for(int col=0;col<9;col++){
+            int n=ticket[row][col],l=x+col*size,b=y+row*size;
+            boolean marked=n>0&&row<step;
+            g.fill(l,b,l+size-2,b+size-2,n==0?0xff332e60:marked?gold:0xfffcf7ed);
+            if(n>0)g.centeredText(font,Component.literal(""+n),l+size/2-1,b+size/2-5,0xff171b3b);
+        }
+        var level=Minecraft.getInstance().level;
+        if(level!=null){
+            if(tutor==null||tutor.level()!=level){tutor=new PartyNpcPet(level,"tutorial_british");tutor.setId(-79003);}
+            int shift=(int)(Math.pow(Math.max(0,1-t/1.4),2)*x);
+            int hop=(int)(Math.abs(Math.sin(t*6))*(step>=3?11:shift>0?5:0));
+            tutor.attackAnim=step==0?.05f:step>=3?(float)(.48+.43*Math.sin(t*6)):.32f;
+            drawTutor(g,x-shift,hop,y+size*Math.max(0,step-1));
+        }
+        String caption=switch(step){
+            case 0->"Play three tickets. Watch for each number.";
+            case 1->"Mark all five numbers in a row.";
+            case 2->"Complete two rows on the same ticket.";
+            case 3->"Mark all 15 numbers on one ticket.";
+            default->"Press BINGO when you reach the target.";
+        };
+        g.centeredText(font,Component.literal(caption),width/2,height-58,white);
+    }
+    private void drawTutor(GuiGraphicsExtractor g,int right,int hop,int point){
+        PartyGamesGameScreen.drawPlayerPreviewSafe(g,right-width/4,43-hop,right-12,height-65-hop,Math.min(width/10,(height-125)/2),right+40,point,tutor);
     }
 
     public boolean isRemotePreview() { return remotePreview; }

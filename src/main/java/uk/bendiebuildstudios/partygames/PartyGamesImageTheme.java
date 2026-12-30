@@ -240,6 +240,7 @@ public final class PartyGamesImageTheme {
                 case "to" -> "Tony Stark / Iron Man";
                 case "tinkerbelle" -> "Tinker Bell";
                 case "bolt" -> "Bolt";
+                case "wishmaster" -> "Aladdin";
                 case "migueel" -> "Miguel";
                 case "peter_pan" -> "Peter Pan";
                 case "chefrat" -> "Remy";
@@ -265,6 +266,9 @@ public final class PartyGamesImageTheme {
                 return Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, "missingno");
             }
             String assetId=images.get(number-1);
+            if(id.equals("marvel")&&(assetId.equals("ca")||assetId.equals("sm")))assetId+="_updated";
+            if(id.equals("disney")&&assetId.equals("bolt")&&net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath("partygames","textures/bingo/disney/bolt.png")).isEmpty())
+                return Identifier.fromNamespaceAndPath("minecraft","textures/item/bone.png");
             if(id.equals("disney")&&assetId.equals("beauty"))assetId="belle";
             else if(id.equals("disney")&&assetId.equals("tapdancingrabbit"))assetId="beauty";
             return Identifier.fromNamespaceAndPath(

@@ -10,11 +10,11 @@ final class PartySetupGuides {
         "Walk the closed floor perimeter using /amap boundary paint, or mark opposite corners with /amap boundary pos1 and /amap boundary pos2. Run /amap boundary fillinside.",
         "Look at each room entrance: /amap amongus setroom <map> <room>. Look at each task block: /amap amongus settask <map> <room>. Hold the custom model, or use an empty hand for a marker. Repeat for every task.",
         "Aim at the meeting button block: /amap amongus meeting <map>. Test that it opens the voting panel during a round.",
-        "Aim at the lights repair panel: /amap amongus setlights <map>. Use /amap amongus testlights to preview the effect.",
+        "Aim at the lights repair panel: /amap amongus setlights <map>. Use /amongus testlights to preview the effect.",
         "For solo practice, aim at each bot's floor: /amap amongus setbot 1, then 2 and 3. Optional: /amap amongus placebot <1|2|3> during a test.",
         "Save /amap boundary done and /amap save. Use /amap preview <map> to check the layout. For edits, /amap amongus removetask <map> deletes the looked-at task; /amap amongus cleartasks <map> clears tasks.",
         "Save the server warp using /amap route warpmap <map> warp <warp-name>. At the destination, use /amap route waypoint and /amap route track to preview guidance.",
-        "Run /amap use <map>, then /amap test <map> amongus. Try /amap amongus role crewmate or impostor and /amap amongus colour <colour>. Complete tasks, sabotage/repair lights and call a meeting to test vote, skip and ejection."
+        "Run /amap use <map>, then /amap test <map> amongus. For party play use /amongus start. Try /amongus role crewmate or impostor and /amongus colour <colour>. Complete tasks, sabotage/repair lights and call a meeting to test vote, skip and ejection."
     );
     static final List<String> HIDE_SEEK = List.of(
         "Create /amap create <map> hidenseek, or reopen /amap edit <map>.",
@@ -22,7 +22,7 @@ final class PartySetupGuides {
         "Use /amap route warpmap <map> warp <warp-name>. Stand at the arena destination and run /amap route waypoint, then /amap route track to test the arrow.",
         "Optional solo bot positions: aim at a floor block and use /amap amongus setbot 1, 2 or 3 (the shared practice bot editor). No tasks or meeting button are needed.",
         "Finish with /amap boundary done and /amap save. Check /amap preview <map>, then /amap use <map>.",
-        "Run /amap test <map> hidenseek. Check boundary, seeker tagging and eliminated-player display."
+        "Run /amap test <map> hidenseek. Use /hidenseek start for a party. Check boundary, seeker tagging and eliminated-player display."
     );
     static final List<String> HOT_POTATO = List.of(
         "Create /amap create <map> hotpotato, or reopen /amap edit <map>.",

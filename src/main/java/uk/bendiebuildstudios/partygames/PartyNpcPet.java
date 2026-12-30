@@ -31,8 +31,23 @@ public final class PartyNpcPet extends RemotePlayer {
         super(level,new GameProfile(UUID.nameUUIDFromBytes(("party-pet:"+pet).getBytes(java.nio.charset.StandardCharsets.UTF_8)),pet.length()>16?pet.substring(0,16):pet));
         this.pet=pet;
     }
+    private String skinSource(){
+        if(pet.equals("tutorial_british"))return BRITISH;
+        if(pet.startsWith("caller_")){
+            String configured=PartyBingoNpc.skinUrl();
+            if(!configured.isBlank())return configured;
+            if(PartyBingoNpc.gameMode().equals("british"))return BRITISH;
+            if(PartyBingoNpc.gameMode().equals("image")&&PartyBingoNpc.imageTheme().equals("fortnite"))return FORTNITE;
+            return "";
+        }
+        String value=CosmeticProfile.npcSkin(pet);
+        return pet.equals("deadpool_pet")&&value.isBlank()?CosmeticProfile.npcSkin("deadpool"):value;
+    }
+    private static final String BRITISH="https://cdn.discordapp.com/attachments/1031835444226310196/1587937607562825940/aed9b4f551dec7c1.png?ex=6b36c1a4&is=6b357024&hm=ff998bfc6f24dc9cbaf745db95f8c6e2784562b0cda5f7987da38813540bff37&";
+    private static final String FORTNITE="https://cdn.discordapp.com/attachments/1031835444226310196/1587939750877204542/jonesythefirst.png?ex=6b36c3a3&is=6b357223&hm=19d25281dd951a62a12ce7ab0da3a057d13426fb5155b10f1bea4be7648e609f&";
     @Override public PlayerSkin getSkin(){
-        String url=pet.startsWith("caller_")?PartyBingoNpc.skinUrl():CosmeticProfile.npcSkin(pet);
+        if(pet==null)return super.getSkin();
+        String url=skinSource();
         if(url.isBlank())return super.getSkin();
         PlayerSkin cached=SKINS.get(url);
         if(cached!=null)return cached;

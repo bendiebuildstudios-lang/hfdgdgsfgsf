@@ -134,10 +134,18 @@ public final class PartyGamesClient implements ClientModInitializer {
             var cmd=ClientCommands.literal(game==PartyMinigameState.Game.AMONG_US?"amongus":"hidenseek");
             com.mojang.brigadier.Command<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> play=c->{PartyMinigameMapScreen.openPlay(game);return 1;};
             cmd.executes(play).then(ClientCommands.literal("start").executes(play)).then(ClientCommands.literal("startgame").executes(play))
-                .then(ClientCommands.literal("test").executes(c->{PartyMinigameState.startSolo(game);return 1;}))
+                .then(ClientCommands.literal("test").requires(src->developerMode).executes(c->{if(PartyMinigameState.active())return 0;PartyMinigameState.startSolo(game);return 1;}))
                 .then(ClientCommands.literal("end").executes(c->{if(PartyMinigameState.game()!=game)return 0;PartyMinigameState.endByHost();return 1;}))
                 .then(ClientCommands.literal("leave").executes(c->{if(PartyMinigameState.game()!=game)return 0;PartyMinigameState.leaveGame();return 1;}))
-                .then(ClientCommands.literal("players").executes(c->{c.getSource().sendFeedback(Component.literal(PartyGamesRelayClient.players().toString()));return 1;}));
+                .then(ClientCommands.literal("players").executes(c->{c.getSource().sendFeedback(Component.literal("Playing: "+PartyMinigameState.roster(game)));return 1;}));
+            cmd.then(ClientCommands.literal("create").executes(c->{
+                if(PartyGamesRelayClient.isConnected())return 0;
+                PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName());return 1;}));
+            for(boolean include:List.of(true,false)){
+                cmd.then(ClientCommands.literal(include?"addplayer":"removeplayer").then(ClientCommands.argument("player",StringArgumentType.word())
+                    .suggests((c,b)->SharedSuggestionProvider.suggest(PartyGamesRelayClient.players().stream().filter(p->!p.host()).map(p->p.name()).toList(),b))
+                    .executes(c->PartyMinigameState.select(game,StringArgumentType.getString(c,"player"),include,c.getSource()))));
+            }
             if(game==PartyMinigameState.Game.AMONG_US)cmd
                 .then(ClientCommands.literal("role").then(ClientCommands.argument("role",StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("crewmate","impostor"),builder))
@@ -205,7 +213,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 1046;
+    public static final int VARIANT = 1047;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -947,7 +955,8 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("npcpet").requires(source->authorizedDeveloper())
                 .then(ClientCommands.literal("skin").then(ClientCommands.argument("pet",StringArgumentType.word())
                     .then(ClientCommands.argument("url",StringArgumentType.greedyString()).executes(context->{
-                        String pet=StringArgumentType.getString(context,"pet"),url=StringArgumentType.getString(context,"url");
+                        String pet=StringArgumentType.getString(context,"pet").toLowerCase(java.util.Locale.ROOT),url=StringArgumentType.getString(context,"url");
+                        if(pet.equals("deadpool"))pet="deadpool_pet";
                         if(!CosmeticProfile.setNpcSkin(pet,url)){context.getSource().sendFeedback(Component.literal("§cUse an NPC identifier and direct HTTPS skin URL."));return 0;}
                         context.getSource().sendFeedback(Component.literal("§aNPC skin saved for "+pet+"."));return 1;
                     })))));

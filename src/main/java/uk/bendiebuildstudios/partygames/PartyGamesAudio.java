@@ -31,7 +31,12 @@ public final class PartyGamesAudio {
         volume = sliderPosition * 2.0F;
     }
 
+    private static int claimDelay;
     public static void tick() {
+        if(claimDelay>0&&--claimDelay==0){
+            if(isAnnouncementPlaying())claimDelay=1;
+            else if(PartyGamesGameState.active)playAnnouncement("we-have-a-bingo");
+        }
         if (pendingAmericanNumber == null) return;
         if (--pendingAmericanDelay <= 0) {
             var soundManager = Minecraft.getInstance().getSoundManager();
@@ -121,7 +126,8 @@ public final class PartyGamesAudio {
             case "toy_duck"->new String[]{"entity.chicken.egg","entity.chicken.hurt","entity.chicken.ambient"}[action];
             case "enderman"->new String[]{"entity.enderman.teleport","entity.enderman.scream","entity.enderman.ambient"}[action];
             case "party"->new String[]{"entity.firework_rocket.twinkle","entity.firework_rocket.blast","entity.firework_rocket.launch"}[action];
-            case "fox","panda","parrot","axolotl","turtle"->"entity."+pet+"."+(action==0?"step":action==1?"hurt":pet.equals("axolotl")?"idle_water":pet.equals("turtle")?"ambient_land":"ambient");
+            case "axolotl"->new String[]{"entity.axolotl.swim","entity.axolotl.hurt","entity.axolotl.idle_water"}[action];
+            case "fox","panda","parrot","turtle"->"entity."+pet+"."+(action==0?"step":action==1?"hurt":pet.equals("axolotl")?"idle_water":pet.equals("turtle")?"ambient_land":"ambient");
             default->"block.note_block."+new String[]{"bell","bass","bit"}[action];
         };
     }
@@ -143,7 +149,9 @@ public final class PartyGamesAudio {
         currentNumberCall = null;
         currentAnnouncement = null;
         currentCaption = "";
-        playAnnouncement("we-have-a-bingo");
+        var event=SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames","bingo/claim"));
+        currentAnnouncement=SimpleSoundInstance.forUI(event,volume,1.0f);
+        manager.play(currentAnnouncement);claimDelay=2;
     }
 
     public static void playWinnerFireworks() {
@@ -187,7 +195,7 @@ public final class PartyGamesAudio {
     }
 
     public static void stopNumberCall() {
-        danceUntil=0;
+        danceUntil=0;claimDelay=0;
         pendingAmericanNumber = null;
         pendingAmericanDelay = 0;
         if (currentNumberCall != null) {

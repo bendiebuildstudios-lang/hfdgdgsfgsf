@@ -784,11 +784,11 @@ public final class PartyGamesGameScreen extends Screen {
         boolean rendered=false;
         if(companion!=null&&!FAILED_PREVIEWS.contains("render:"+companion.getType())){
             try{
-                PartyPetHats.setHat(companion,accessory,pet);
+                PartyPetHats.setHat(companion,accessory.equals("party_host")||accessory.startsWith("wolf_dye_")?"":accessory,pet);
                 if(companion instanceof Villager)companion.setItemSlot(EquipmentSlot.MAINHAND,
                     accessory.equals("party_host")?PartyGamesGameState.icons.stack("mic"):card&&PartyGamesGameState.petEmeraldVisible()?PartyGamesGameState.gift():ItemStack.EMPTY);
                 if(companion instanceof Wolf wolf)wolf.setInSittingPose(PartyGamesGameState.petActionTicks>0&&PartyGamesGameState.petSittingReaction);
-                if(companion instanceof Slime slime)slime.setSize(PartyGamesGameState.petActionTicks>0?2:1,true);
+                if(companion instanceof Slime slime)slime.setSize(1,true);
                 animateCompanion(companion,1f,PartyGamesGameState.petActionTicks>0,pet);
                 if(companion instanceof PartyNpcPet){
                     double tick=System.currentTimeMillis()/450.0;

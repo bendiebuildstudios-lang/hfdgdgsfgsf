@@ -47,7 +47,7 @@ final class MenuIcons {
                 case "amongus"->net.minecraft.world.item.Items.COMPASS;
                 case "hidenseek"->net.minecraft.world.item.Items.OAK_LEAVES;
                 case "hotpotato"->net.minecraft.world.item.Items.BAKED_POTATO;
-                case "checkers"->net.minecraft.world.item.Items.RED_DYE;
+                case "checkers"->net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse("minecraft:red_dye"));
                 case "rockpaperscissors"->net.minecraft.world.item.Items.SHEARS;
                 case "emerald"->net.minecraft.world.item.Items.EMERALD;
                 default->net.minecraft.world.item.Items.AIR;
