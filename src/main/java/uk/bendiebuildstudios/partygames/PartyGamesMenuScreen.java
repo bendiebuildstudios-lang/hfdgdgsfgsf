@@ -1059,7 +1059,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private static String rewardName(String reward){
         if(reward.startsWith("wolf_dye_"))return new String[]{"RED","LIGHT BLUE","YELLOW","LIME","PINK","CYAN","PURPLE","BLUE","ORANGE","BLACK"}[Integer.parseInt(reward.substring(9))]+" COLLAR DYE";
         if(reward.startsWith("bingold:"))return reward.substring(8)+" BINGOLD";
-        if(reward.startsWith("crate:"))return reward.substring(12).replace('_',' ').toUpperCase(java.util.Locale.ROOT)+" CRATE";
+        if(reward.startsWith("crate:"))return reward.substring(6).replace('_',' ').toUpperCase(java.util.Locale.ROOT)+" CRATE";
         if(CosmeticProfile.isCustomHat(reward)){var hat=CosmeticProfile.customHat(reward);if(hat!=null)return hat.name().toUpperCase(java.util.Locale.ROOT);}
         return reward.replace('_',' ').toUpperCase(java.util.Locale.ROOT);
     }
