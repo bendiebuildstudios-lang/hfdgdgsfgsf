@@ -140,6 +140,25 @@ public final class PartyGamesClient implements ClientModInitializer {
             .toList();
     }
 
+    private static int exitHungerGames(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, boolean end) {
+        if (PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES ||
+                (end && !PartyMinigameState.active())) {
+            source.sendFeedback(Component.literal("§eNo active Hunger Games match."));
+            return 0;
+        }
+        boolean host = PartyMinigameState.soloTest() || PartyGamesRelayClient.isHost();
+        if (end && !host) {
+            source.sendFeedback(Component.literal("§eOnly the host can end the match. Use /hg leave to leave it."));
+            return 0;
+        }
+        boolean active = PartyMinigameState.active();
+        PartyMinigameState.leaveGame();
+        String message = !active ? "Hunger Games roster cleared." :
+            host ? "Hunger Games ended." : "You left Hunger Games.";
+        source.sendFeedback(Component.literal("§e" + message));
+        return 1;
+    }
+
     private static int startHungerGames(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         Minecraft.getInstance().execute(HungerGamesMapScreen::open);
         source.sendFeedback(Component.literal("§eChoose a saved Hunger Games / Battle Royale arena before starting."));
@@ -808,13 +827,13 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("kill").requires(src->authorizedDeveloper()).then(ClientCommands.argument("player",StringArgumentType.greedyString())
                     .executes(c->PartyMinigameState.killHungerTestSubject(StringArgumentType.getString(c,"player"),c.getSource()))))
                 .then(ClientCommands.literal("list").executes(context -> PartyMinigameState.listHungerGamesPlayers(context.getSource())))
-                .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearHungerGamesPlayers(context.getSource()))));
-            registerHungerGamesCommands.accept("hg");
-            registerHungerGamesCommands.accept("br");
-            dispatcher.register(ClientCommands.literal("hungergames")
-                .executes(context -> startHungerGames(context.getSource()))
-                .then(ClientCommands.literal("kill").requires(src->authorizedDeveloper()).then(ClientCommands.argument("player",StringArgumentType.greedyString())
-                    .executes(c->PartyMinigameState.killHungerTestSubject(StringArgumentType.getString(c,"player"),c.getSource()))))
+                .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearHungerGamesPlayers(context.getSource())))
+                .then(ClientCommands.literal("start").executes(context -> startHungerGames(context.getSource())))
+                .then(ClientCommands.literal("end").executes(context -> exitHungerGames(context.getSource(), true)))
+                .then(ClientCommands.literal("leave").executes(context -> exitHungerGames(context.getSource(), false)))
+                .then(ClientCommands.literal("removeplayer").then(ClientCommands.argument("player", StringArgumentType.word())
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
+                    .executes(context -> PartyMinigameState.removeHungerGamesPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
                 .then(ClientCommands.literal("addplayer").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.addHungerGamesPlayer(
@@ -822,12 +841,15 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
                     .executes(context -> HungerGamesMapManager.create(
                         StringArgumentType.getString(context, "name"), context.getSource()))))
-                .then(ClientCommands.literal("leave").executes(context->{PartyMinigameState.leaveGame();context.getSource().sendFeedback(Component.literal("§eYou left Hunger Games."));return 1;}))
+
                 .then(ClientCommands.literal("map").executes(context -> HungerGamesMapManager.list(context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(HungerGamesMapManager.mapNames(), builder))
                         .executes(context -> HungerGamesMapManager.use(
                             StringArgumentType.getString(context, "name"), context.getSource())))));
+            registerHungerGamesCommands.accept("hg");
+            registerHungerGamesCommands.accept("br");
+            registerHungerGamesCommands.accept("hungergames");
             dispatcher.register(ClientCommands.literal("partyminigames").executes(context -> {
                 var client = Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new PartyMinigameScreen()));
