@@ -137,6 +137,29 @@ export default {
       });
     }
 
+    // Cosmetic-only room shared by clients who explicitly opened a server party
+    // list. The room is a SHA-256 digest of the server and sorted roster.
+    // It confers no authority over gameplay, rewards, or party membership.
+    if (request.method === "POST" && url.pathname === "/api/party/presence") {
+      let payload: Record<string, unknown>;
+      try {
+        const body = await request.text();
+        if (body.length > 4096) return json({ error: "Request too large" }, 413);
+        payload = JSON.parse(body) as Record<string, unknown>;
+      } catch { return json({ error: "Invalid request" }, 400); }
+      if (!payload || typeof payload !== "object" || typeof payload.room !== "string" ||
+          !/^[a-f0-9]{64}$/.test(payload.room) || typeof payload.pet !== "string" ||
+          !/^[a-z0-9_]{0,80}$/.test(payload.pet) || typeof payload.dye !== "number" ||
+          !Number.isInteger(payload.dye) || payload.dye < 0 || payload.dye > 9)
+        return json({ error: "Invalid companion presence" }, 400);
+      if (!(await authenticatePlayer(payload))) return json({ error: "Minecraft account verification required" }, 403);
+      const room = env.BINGO_LOBBIES.idFromName("SERVER_PARTY_PRESENCE:" + payload.room);
+      return env.BINGO_LOBBIES.get(room).fetch("https://lobby.internal/party-presence", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ uuid: String(payload.uuid).toLowerCase(), pet: payload.pet, dye: payload.dye })
+      });
+    }
+
     if (request.method === "POST" && url.pathname === "/api/lobbies") {
       const code = Array.from(crypto.getRandomValues(new Uint8Array(6)))
         .map((n) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 32]).join("");
@@ -158,6 +181,8 @@ export default {
     return json({ error: "Not found" }, 404);
   },
 };
+
+type CompanionPresence = { pet: string; dye: number; expires: number };
 
 type ClientMessage =
   | { type: "hello"; name: string; uuid?: string }
@@ -276,6 +301,25 @@ export class BingoLobby {
       });
     }
 
+    if (url.pathname === "/party-presence" && request.method === "POST") {
+      const input = await request.json() as { uuid: string; pet: string; dye: number };
+      const now = Date.now();
+      const entries = await this.state.storage.transaction(async txn => {
+        const saved = await txn.get<Record<string, CompanionPresence>>("companionPresence") ?? {};
+        for (const [id, record] of Object.entries(saved)) {
+          if (record.expires <= now) delete saved[id];
+        }
+        if (!saved[input.uuid] && Object.keys(saved).length >= 80) return null;
+        saved[input.uuid] = { pet: input.pet, dye: input.dye, expires: now + 45_000 };
+        await txn.put("companionPresence", saved);
+        return saved;
+      });
+      if (!entries) return json({ error: "Party presence room full" }, 429);
+      // Delete all expired cosmetic presence even if nobody revisits the room.
+      await this.state.storage.setAlarm(now + 46_000);
+      return json({ companions: entries });
+    }
+
     if (url.pathname === "/create" && request.method === "POST") {
       const exists = await this.state.storage.get<boolean>("created");
       if (exists) return new Response("exists", { status: 409 });
@@ -307,6 +351,23 @@ export class BingoLobby {
     if (savedGameState) server.send(JSON.stringify({ type: "state", state: savedGameState }));
     this.broadcast({ type: "players", players: this.playerList() }, server);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async alarm(): Promise<void> {
+    const now = Date.now();
+    const next = await this.state.storage.transaction(async txn => {
+      const saved = await txn.get<Record<string, CompanionPresence>>("companionPresence") ?? {};
+      for (const [id, record] of Object.entries(saved)) {
+        if (record.expires <= now) delete saved[id];
+      }
+      if (Object.keys(saved).length === 0) {
+        await txn.delete("companionPresence");
+        return 0;
+      }
+      await txn.put("companionPresence", saved);
+      return Math.max(...Object.values(saved).map(record => record.expires));
+    });
+    if (next > now) await this.state.storage.setAlarm(next + 1000);
   }
 
   async webSocketMessage(socket: WebSocket, raw: string | ArrayBuffer): Promise<void> {
@@ -388,3 +449,4 @@ export class BingoLobby {
     }
   }
 }
+

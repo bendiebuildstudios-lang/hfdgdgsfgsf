@@ -33,7 +33,7 @@ public final class PartyRewardService {
         if(token!=null)b.header("Authorization","Bearer "+token);
         return b.POST(HttpRequest.BodyPublishers.ofString(data.toString())).build();
     }
-    private static CompletableFuture<HttpResponse<String>> authorizedRequest(String endpoint,JsonObject body){
+    static CompletableFuture<HttpResponse<String>> authorizedRequest(String endpoint,JsonObject body){
         var user=Minecraft.getInstance().getUser();String uuid=user.getProfileId().toString(),name=user.getName();
         byte[] bytes=new byte[20];RANDOM.nextBytes(bytes);String proof=HexFormat.of().formatHex(bytes);
         JsonObject join=new JsonObject();

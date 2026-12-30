@@ -24,7 +24,7 @@ final class PartyListParser {
         boolean changed=false;
         for(String line:raw.split("\\R")){
             String s=line.replaceAll("§[0-9A-FK-ORa-fk-or]","").strip();
-            s=s.replaceFirst("^[\\s|»›•*\\-]+","").replaceFirst("(?i)^\\[party\\]\\s*","");
+            s=s.replaceFirst("^[\\s|»›•*═─=\\-]+","").replaceFirst("[═─=\\-]+$","").strip().replaceFirst("(?i)^\\[party\\]\\s*","");
             String lower=s.toLowerCase(Locale.ROOT);
             if(lower.contains("not in a party")||lower.contains("not currently in a party")||lower.contains("aren't in a party")||lower.contains("do not have a party")||lower.contains("don't have a party")||lower.contains("no active party")){
                 recognized=true;noParty=true;names.clear();leader="";changed=true;continue;
@@ -45,13 +45,14 @@ final class PartyListParser {
                 if(!trimmed.contains(":")&&!trimmed.contains("<")&&!trimmed.contains(">")&&!trimmed.isBlank()){
                     var candidates=add(trimmed,false);
                     changed|=!candidates.isEmpty();
+                    if(!candidates.isEmpty()&&(lower.contains("(leader)")||lower.contains("[leader]")||lower.contains("(owner)")))leader=candidates.get(0);
                 }
             }
         }
         return changed;
     }
     private List<String> add(String source,boolean explicit){
-        String cleaned=source.replaceAll("\\[[^]]*]"," ").replaceAll("\\([^)]*\\)"," ").replaceAll("[✓✔✗✘●○★☆♛♚]"," ");
+        String cleaned=source.replaceAll("\\[[^]]*]"," ").replaceAll("\\([^)]*\\)"," ").replaceAll("[✓✔✗✘●○★☆♛♚|•·]"," ");
         var tokens=NAME.matcher(cleaned);List<String> found=new ArrayList<>();
         while(tokens.find()){
             String token=tokens.group(),key=token.toLowerCase(Locale.ROOT);

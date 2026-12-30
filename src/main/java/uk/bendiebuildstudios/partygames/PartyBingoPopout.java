@@ -73,13 +73,13 @@ public final class PartyBingoPopout {
         float raw=widget==0?petScale:widget==1?playersScale:cardScale;
         int[] size=sizes(widget);
         var window=Minecraft.getInstance().getWindow();
-        return Math.min(raw,Math.min((window.getGuiScaledWidth()-10f)/size[0],(window.getGuiScaledHeight()-34f)/size[1]));
+        return Math.max(.1f,Math.min(raw,Math.min((window.getGuiScaledWidth()-10f)/size[0],(window.getGuiScaledHeight()-34f)/size[1])));
     }
     private static int[] position(int width,int height,int widget,int widgetWidth,int widgetHeight){
         float s=widgetScale(widget);
         int x=widget==0?petX:widget==1?playersX:cardX,y=widget==0?petY:widget==1?playersY:cardY;
         if(x<0)x=widget==0?7:width-Math.round(widgetWidth*s)-8;
-        if(y<0)y=widget==2?height-Math.round(widgetHeight*s)-25:width<440?86:widget==0?26:30;
+        if(y<0)y=widget==2?height-Math.round(widgetHeight*s)-25:width<440?98:widget==0?26:30;
         x=Math.max(4,Math.min(x,Math.max(4,width-Math.round(widgetWidth*s)-4)));
         y=Math.max(4,Math.min(y,Math.max(4,height-Math.round(widgetHeight*s)-4)));
         return new int[]{x,y};
@@ -223,7 +223,7 @@ public final class PartyBingoPopout {
         if(!hideCountdown){
             int seconds=(PartyGamesGameState.ticksUntilNextCall()+19)/20;
             if(PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75)seconds=Math.min(10,seconds);
-            if(width<350)y=28;
+            if(width<440)y=28;
             PartyHudStyle.panel(g,centre-barWidth/2,y,barWidth,25,PartyHudStyle.MINT);
             String title=PartyGamesGameState.called.isEmpty()?"FIRST CALL":"NEXT CALL";
             g.text(mc.font,Component.literal(title),centre-barWidth/2+7,y+7,PartyHudStyle.MUTED);
@@ -237,7 +237,7 @@ public final class PartyBingoPopout {
         if(!hideRecentCalls){
             List<Integer> recent=PartyGamesGameState.recentCalls();
             int boxW=29,gap=4,stripW=5*boxW+4*gap,left=centre-stripW/2;
-            if(width<350&&hideCountdown)y=28;
+            if(width<440&&hideCountdown)y=28;
             PartyHudStyle.panel(g,left-5,y,stripW+10,31,0xff768cbe);
             for(int i=0;i<5;i++){
                 int x=left+i*(boxW+gap),index=i-(5-recent.size());

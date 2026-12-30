@@ -74,11 +74,11 @@ final class PartyServerLobbyScreen extends Screen {
         mob.setItemSlot(EquipmentSlot.MAINHAND,ItemStack.EMPTY);
         if(mob instanceof Wolf wolf)wolf.setInSittingPose(false);
         if(mob instanceof Slime slime)slime.setSize(1,true);
-        int size=Math.max(9,Math.min(20,slot/5));
+        int size=Math.max(6,Math.min(Math.min(20,slot/5),(floor-90)/2));
         if(id.equals("ender_dragon"))size=Math.max(4,size/4);
         if(id.equals("enderman"))size=Math.max(8,size*3/4);
         int x=cx+slot/4,y=floor-3;
-        PartyGamesGameScreen.drawPlayerPreviewSafe(g,x-slot/4,y-62,x+slot/4,y+2,size,x+(int)(Math.sin(phase+2)*9),y-29,mob);
+        PartyGamesGameScreen.drawPlayerPreviewSafe(g,x-slot/4,Math.max(94,y-62),x+slot/4,y+2,size,x+(int)(Math.sin(phase+2)*9),y-29,mob);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
         int ground=Math.max(90,height-65);
@@ -100,7 +100,7 @@ final class PartyServerLobbyScreen extends Screen {
         g.text(font,Component.literal(font.plainSubstrByWidth(detail,Math.max(50,width-24))),12,51,ICE);
         List<PartyServerLobby.Member> all=PartyServerLobby.members();
         int start=page*capacity(),count=Math.min(capacity(),Math.max(0,all.size()-start));
-        int slot=Math.min(168,(width-20)/Math.max(1,count)),modelSize=Math.max(14,Math.min(slot*5/12,(height-110)*4/9));
+        int slot=Math.min(168,(width-20)/Math.max(1,count)),modelSize=Math.max(8,Math.min(slot*5/12,(ground-98)*4/9));
         float time=(System.currentTimeMillis()%12000)/1000f;
         for(int i=0;i<count;i++){
             var member=all.get(start+i);
@@ -119,7 +119,9 @@ final class PartyServerLobbyScreen extends Screen {
             try{
                 var avatar=model(member);
                 int sway=(int)(Math.sin(time*.8+i)*12),bob=(int)Math.round(Math.sin(time*1.3+i));
-                PartyGamesGameScreen.drawPlayerPreviewSafe(g,cx-slot/2+5,94,cx+slot/2-5,floor+bob,modelSize,cx+sway,(94+floor)/2+9,avatar);
+                var companion=PartyServerLobby.companion(member);
+                int px=cx-(companion!=null&&!companion.pet().isBlank()?slot/9:0);
+                PartyGamesGameScreen.drawPlayerPreviewSafe(g,px-slot/2+8,94,px+slot/2-8,floor+bob,modelSize,px+sway,(94+floor)/2+9,avatar);
                 pet(g,member,cx,floor,slot,time+i);
             }catch(RuntimeException ignored){}
         }
@@ -127,7 +129,7 @@ final class PartyServerLobbyScreen extends Screen {
         g.fill(0,height-43,width,height,INK);
         if(pages()>1)centered(g,(page+1)+"/"+pages(),width/2,height-24,WHITE);
         if(PartyServerLobby.waiting())centered(g,"Refreshing...",width/2,height-51,GOLD);
-        else if(width>=400)centered(g,"Companions sync with members of your Bingo lobby",width/2,height-51,0xffa4c4d2);
+        else if(width>=400)centered(g,"Companions sync with others using this party screen",width/2,height-51,0xffa4c4d2);
         super.extractRenderState(g,mx,my,delta);
     }
 }
