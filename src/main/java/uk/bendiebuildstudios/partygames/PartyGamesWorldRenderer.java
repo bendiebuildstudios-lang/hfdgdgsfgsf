@@ -89,6 +89,22 @@ public final class PartyGamesWorldRenderer {
                 && PartyMinigameState.hungerCountdownSeconds() > 0) {
             var pads = List.copyOf(HungerGamesMapManager.activeArena().spawns());
             BlockPos standing = client.player.blockPosition();
+            BlockPos nearest = null;
+            double best = Double.POSITIVE_INFINITY;
+            if (!pads.contains(standing)) {
+                var occupied = new java.util.HashSet<BlockPos>();
+                var rosterNames = new java.util.HashSet<String>();
+                for (var member : PartyMinigameState.players()) rosterNames.add(member.name);
+                for (var p : client.level.players())
+                    if (rosterNames.contains(p.getName().getString())) occupied.add(p.blockPosition());
+                for (var pad : pads) {
+                    if (occupied.contains(pad)) continue;
+                    double distance = client.player.distanceToSqr(pad.getX()+.5,pad.getY(),pad.getZ()+.5);
+                    if (distance < best) { nearest = pad; best = distance; }
+                }
+            }
+            final BlockPos destination = nearest;
+            final double px = client.player.getX(), py = client.player.getY(), pz = client.player.getZ();
             int alpha = 175 + (int)(65 * Math.sin(client.level.getGameTime() * .18));
             context.submitNodeCollector().submitCustomGeometry(poseStack,
                 RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")), (pose,out) -> {
@@ -104,6 +120,15 @@ public final class PartyGamesWorldRenderer {
                             }
                         }
                         if (!pad.equals(standing)) podiumBeacon(out,pose,x+.5,y,z+.5,alpha);
+                        if (pad.equals(destination)) {
+                            double dx=x+.5-px, dy=y-py, dz=z+.5-pz;
+                            int steps=(int)Math.ceil(Math.sqrt(dx*dx+dy*dy+dz*dz)*2);
+                            for(int step=1;step<Math.min(steps,81);step++){
+                                double t=(double)step/steps;
+                                double tx=px+t*dx, ty=py+.1+t*dy, tz=pz+t*dz;
+                                floorQuad(out,pose,tx-.09,ty,tz-.09,tx+.09,ty,tz+.09,100,255,145,245);
+                            }
+                        }
                         floorQuad(out,pose,x+.16,y+.01,z+.16,x+.84,y,z+.84,255,230,55,235);
                     }
                 });

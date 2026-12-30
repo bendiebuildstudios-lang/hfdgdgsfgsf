@@ -91,7 +91,7 @@ public final class PartyMinigameHud implements HudElement {
         }
         if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
                 && PartyMinigameState.hungerCountdownSeconds() > 0) {
-            if (PartyMinigameState.status().startsWith("Waiting")) {
+            if (PartyMinigameState.waitingForHungerPlayers()) {
                 int cx = graphics.guiWidth()/2;
                 graphics.fill(cx-115, 26, cx+115, 58, 0xEC071621);
                 graphics.fill(cx-115, 26, cx+115, 28, 0xFF55FF88);
@@ -173,7 +173,7 @@ public final class PartyMinigameHud implements HudElement {
             if(dummy!=null)graphics.centeredText(client.font,Component.literal("Health "+dummy.health+"/20  •  Shield "+dummy.shield+"/20"),graphics.guiWidth()/2,38,0xFFFFFFFF);
         }
         if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
-            && PartyMinigameState.hungerCountdownSeconds() > 0 && !PartyMinigameState.status().startsWith("Waiting")) {
+            && PartyMinigameState.hungerCountdownSeconds() > 0 && !PartyMinigameState.waitingForHungerPlayers()) {
             int centre = graphics.guiWidth() / 2;
             int middle = graphics.guiHeight() / 2;
             int seconds = PartyMinigameState.hungerCountdownSeconds();
@@ -182,13 +182,13 @@ public final class PartyMinigameHud implements HudElement {
             graphics.fill(centre - 118, middle + 78, centre + 118, middle + 82, 0xFFFF3B3B);
             graphics.pose().pushMatrix();
             graphics.pose().scale(5.0F, 5.0F);
-            graphics.centeredText(client.font, Component.literal(PartyMinigameState.status().startsWith("Waiting")?"—":Integer.toString(seconds)),
+            graphics.centeredText(client.font, Component.literal(PartyMinigameState.waitingForHungerPlayers()?"—":Integer.toString(seconds)),
                 Math.round(centre / 5.0F), Math.round((middle - 43) / 5.0F),
                 seconds == 1 ? 0xFFFF5555 : 0xFFFFFFFF);
             graphics.pose().popMatrix();
             graphics.centeredText(client.font, Component.literal("THE HUNGER GAMES"),
                 centre, middle + 28, 0xFFFFD84D);
-            graphics.centeredText(client.font, Component.literal(PartyMinigameState.status().startsWith("Waiting")?"STAND ON YOUR PODIUM":"GET READY"),
+            graphics.centeredText(client.font, Component.literal(PartyMinigameState.waitingForHungerPlayers()?"STAND ON YOUR PODIUM":"GET READY"),
                 centre, middle + 46, 0xFFFFFFFF);
             return;
         }

@@ -64,6 +64,17 @@ public final class PartyMinigameState {
     private static final Map<String, PlayerState> PLAYERS = new LinkedHashMap<>();
     private static final Map<String, String> POTATO_SELECTION = new LinkedHashMap<>();
     private static final Map<String, String> HUNGER_GAMES_SELECTION = new LinkedHashMap<>();
+    private static final Set<String> skippedHungerMembers = new LinkedHashSet<>();
+    private static String clearedLobby = "";
+    private static boolean keepClearedRoster;
+    private static boolean skipHungerMember(PartyGamesRelayClient.Player member) {
+        return !member.id().equals(localPlayerId()) && skippedHungerMembers.contains(member.id())
+            && !HUNGER_GAMES_SELECTION.containsKey(member.uuid());
+    }
+    public static synchronized boolean waitingForHungerPlayers() {
+        return active && game == Game.HUNGER_GAMES && hungerCountdownTicks > 0 &&
+            (hungerCountdownTicks == 200 || status.startsWith("Waiting"));
+    }
     private static Game game;
     private static boolean active;
     private static String status = "Choose a minigame";
@@ -154,6 +165,7 @@ public final class PartyMinigameState {
         Set<String> ids = new LinkedHashSet<>();
         boolean changed = false;
         for (var member : members) {
+            if (skipHungerMember(member)) continue;
             ids.add(member.id());
             if (PLAYERS.containsKey(member.id())) continue;
             PLAYERS.remove("server:" + member.uuid());
@@ -296,6 +308,13 @@ public final class PartyMinigameState {
     }
 
     public static synchronized int clearHungerGamesPlayers(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        if (PartyGamesRelayClient.isHost()) {
+            clearedLobby = PartyGamesRelayClient.lobbyCode();
+            skippedHungerMembers.clear();
+            keepClearedRoster = true;
+            for (var member : PartyGamesRelayClient.players())
+                if (!member.id().equals(PartyGamesRelayClient.playerId())) skippedHungerMembers.add(member.id());
+        }
         if (!active || game == Game.HUNGER_GAMES) PartyGamesGameState.hideBingoHeadsForHunger = true;
         if (hungerTraining) stopTraining();
         if (game == Game.HUNGER_GAMES && active && !hungerTraining) {
@@ -465,7 +484,13 @@ public final class PartyMinigameState {
             mapLightsSwitch=PartyMapEditor.activeLightsSwitch();
         }
         botAwaitingPlacement = "";
+        if (selected == Game.HUNGER_GAMES && !solo) {
+            if (!keepClearedRoster || !java.util.Objects.equals(clearedLobby, PartyGamesRelayClient.lobbyCode()))
+                skippedHungerMembers.clear();
+            keepClearedRoster = false;
+        }
         for (PartyGamesRelayClient.Player p : party) {
+            if (selected == Game.HUNGER_GAMES && !solo && skipHungerMember(p)) continue;
             if (selected != Game.HOT_POTATO || !solo || p.id().equals(localPlayerId()) || p.id().equals("practice-bot"))
                 PLAYERS.put(p.id(), new PlayerState(p.id(), (selected==Game.HUNGER_GAMES||selected==Game.HOT_POTATO)?serverName(p):p.name()));
         }
@@ -728,6 +753,18 @@ public final class PartyMinigameState {
 
     public static synchronized void receiveAction(String from, JsonObject data) {
         if (!active || (!PartyGamesRelayClient.isHost()&&!soloTest) || data == null || (hungerTraining&&!from.equals(soloPlayerId))) return;
+        if (game == Game.HUNGER_GAMES && !soloTest && data.has("action")
+                && "leave_hunger".equals(data.get("action").getAsString()) && data.has("target")
+                && Integer.toString(round).equals(data.get("target").getAsString())
+                && !localPlayerId().equals(from) && PLAYERS.remove(from) != null) {
+            clearedLobby = PartyGamesRelayClient.lobbyCode();
+            skippedHungerMembers.add(from);
+            for (var p : PartyGamesRelayClient.players())
+                if (p.id().equals(from)) HUNGER_GAMES_SELECTION.remove(p.uuid());
+            if (hungerCountdownTicks == 0) checkWin();
+            if (active) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+            return;
+        }
         if((game==Game.HUNGER_GAMES&&hungerCountdownTicks>0)||(game==Game.AMONG_US&&amongUsCountdownTicks>0))return;
         PlayerState actor = PLAYERS.get(from);
         if (actor == null || !actor.alive || (game==Game.HUNGER_GAMES&&actor.health<=0)) return;
@@ -1582,6 +1619,7 @@ public final class PartyMinigameState {
     }
     public static synchronized void leaveGame(){
         if (game == Game.HUNGER_GAMES && active && !soloTest && !PartyGamesRelayClient.isHost()) {
+            PartyGamesRelayClient.sendMinigameAction("leave_hunger", Integer.toString(round));
             leftHungerRound = round;
             leftHungerLobby = PartyGamesRelayClient.lobbyCode();
         }
@@ -1670,6 +1708,19 @@ public final class PartyMinigameState {
                 if (in.has("round") && in.get("round").getAsInt() == leftHungerRound
                         && java.util.Objects.equals(leftHungerLobby, PartyGamesRelayClient.lobbyCode())) return;
                 leftHungerRound = -1;
+            }
+            if ("HUNGER_GAMES".equals(in.get("game").getAsString()) && in.get("active").getAsBoolean()
+                    && in.has("players") && !PartyGamesRelayClient.isHost()) {
+                boolean included = false;
+                for (var value : in.getAsJsonArray("players"))
+                    if (PartyGamesRelayClient.playerId().equals(value.getAsJsonObject().get("id").getAsString())) included = true;
+                if (!included) {
+                    if (active && !soloTest && game == Game.HUNGER_GAMES) {
+                        active = false;
+                        clearCancelledHungerMatch();
+                    }
+                    return;
+                }
             }
             boolean wasMeeting=meetingActive;int previousRound=round;
             game = Game.valueOf(in.get("game").getAsString());
