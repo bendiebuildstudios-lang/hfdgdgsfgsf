@@ -133,8 +133,11 @@ public final class PartyMinigameHud implements HudElement {
         }
         if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&PartyMinigameState.status().startsWith("Waiting")){
             boolean ready = client.player != null && HungerGamesMapManager.activeArena().spawns().contains(client.player.blockPosition());
-            String prompt = ready ? "WAITING FOR OTHER PLAYERS TO JOIN" : "STAND ON A GLOWING PODIUM";
-            graphics.centeredText(client.font,Component.literal(prompt),graphics.guiWidth()/2,38,ready ? 0xFF7CFF91 : 0xFFFFD84D);
+            int cx = graphics.guiWidth()/2;
+            graphics.fill(cx-110, 25, cx+110, 52, 0xE0071621);
+            graphics.centeredText(client.font,Component.literal("WAITING FOR OTHER PLAYERS TO JOIN"),cx,29,0xFFFFFFFF);
+            graphics.centeredText(client.font,Component.literal(ready ? "READY • STAY ON YOUR PODIUM" : "STAND ON A GLOWING PODIUM"),
+                cx,41,ready ? 0xFF7CFF91 : 0xFFFFD84D);
         }
         if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
             && PartyMinigameState.hungerCountdownSeconds() > 0 && !PartyMinigameState.status().startsWith("Waiting")) {

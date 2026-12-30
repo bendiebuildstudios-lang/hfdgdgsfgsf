@@ -242,13 +242,27 @@ public final class PartyMinigameState {
             .map(Map.Entry::getKey).findFirst().orElse("");
         if (key.isEmpty()) { source.sendFeedback(Component.literal("§cThat player is not in the Hunger Games / BR roster.")); return 0; }
         String removed = HUNGER_GAMES_SELECTION.remove(key);
+        if (active && game == Game.HUNGER_GAMES && (soloTest || PartyGamesRelayClient.isHost())
+                && PLAYERS.remove("server:" + key) != null) {
+            if (PLAYERS.size() < 2) endByHost();
+            else if (!soloTest) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+        }
         source.sendFeedback(Component.literal("§eRemoved " + removed + " from the Hunger Games / BR roster."));
         return 1;
     }
 
     public static synchronized int clearHungerGamesPlayers(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        if (game == Game.HUNGER_GAMES && active && !hungerTraining) {
+            if (!soloTest && !PartyGamesRelayClient.isHost()) {
+                source.sendFeedback(Component.literal("§eOnly the host can clear a running match. Use /hg leave to leave."));
+                return 0;
+            }
+            endByHost();
+        } else if (game == Game.HUNGER_GAMES && !active) {
+            clearCancelledHungerMatch();
+        }
         HUNGER_GAMES_SELECTION.clear();
-        source.sendFeedback(Component.literal("§eHunger Games / BR manual roster cleared. Party members will still be included."));
+        source.sendFeedback(Component.literal("§eHunger Games roster cleared. Your party is unchanged."));
         return 1;
     }
 

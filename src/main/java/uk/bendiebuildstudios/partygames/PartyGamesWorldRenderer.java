@@ -85,6 +85,19 @@ public final class PartyGamesWorldRenderer {
         if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
         if (hungerGamesRoute) drawHungerGamesRoute(context,poseStack,client);
         if (hungerChests) drawHungerGamesChests(context,poseStack,client);
+        if (activeGame && PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
+                && PartyMinigameState.hungerCountdownSeconds() > 0) {
+            var pads = List.copyOf(HungerGamesMapManager.activeArena().spawns());
+            int alpha = 175 + (int)(65 * Math.sin(client.level.getGameTime() * .18));
+            context.submitNodeCollector().submitCustomGeometry(poseStack,
+                RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")), (pose,out) -> {
+                    for (BlockPos pad : pads) {
+                        double x = pad.getX(), y = pad.getY() + .06, z = pad.getZ();
+                        floorQuad(out,pose,x,y,z,x+1,y,z+1,35,255,130,alpha);
+                        floorQuad(out,pose,x+.16,y+.01,z+.16,x+.84,y,z+.84,255,230,55,235);
+                    }
+                });
+        }
         if(PartyMinigameState.hungerTraining())drawTrainingMannequin(context,poseStack);
         if(PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES){
             drawHungerProjectiles(context,poseStack,client);
