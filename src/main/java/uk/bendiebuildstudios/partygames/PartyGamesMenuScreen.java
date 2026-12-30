@@ -741,6 +741,7 @@ public final class PartyGamesMenuScreen extends Screen {
         else PartyMinigameState.startSolo(game);
         if (!PartyMinigameState.active()) return;
         client.gui.setScreen(game == PartyMinigameState.Game.AMONG_US
+            || game == PartyMinigameState.Game.HUNGER_GAMES
             || game == PartyMinigameState.Game.ROCK_PAPER_SCISSORS ? null : new PartyMinigameScreen());
     }
 

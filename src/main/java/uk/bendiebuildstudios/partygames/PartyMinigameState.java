@@ -146,7 +146,26 @@ public final class PartyMinigameState {
         }
     }
 
+    private static void syncWaitingHungerParty() {
+        var members = PartyGamesRelayClient.players();
+        if (members.stream().noneMatch(p -> p.id().equals(localPlayerId()))) return;
+        Set<String> ids = new LinkedHashSet<>();
+        boolean changed = false;
+        for (var member : members) {
+            ids.add(member.id());
+            if (PLAYERS.containsKey(member.id())) continue;
+            PLAYERS.remove("server:" + member.uuid());
+            PlayerState joined = new PlayerState(member.id(), serverName(member));
+            joined.item = "EMPTY";
+            PLAYERS.put(member.id(), joined);
+            changed = true;
+        }
+        boolean departed = PLAYERS.keySet().removeIf(id -> !id.startsWith("server:") && !ids.contains(id));
+        if (changed || departed) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+    }
+
     private static boolean allOnHungerPodiums(){
+        if (PLAYERS.size() < 2) return false;
         var client=Minecraft.getInstance(); if(client.level==null)return false;
         List<BlockPos> occupied=new ArrayList<>();
         List<BlockPos> spawns=HungerGamesMapManager.activeArena().spawns();
@@ -479,7 +498,7 @@ public final class PartyMinigameState {
                 return;
             }
         }
-        if (PLAYERS.size() < 2) {
+        if (PLAYERS.size() < 2 && !(selected == Game.HUNGER_GAMES && !soloTest && PLAYERS.size() == 1)) {
             active = false;
             status = "At least two players are required.";
             if (Minecraft.getInstance().player != null)
@@ -589,6 +608,7 @@ public final class PartyMinigameState {
         if (game == Game.HUNGER_GAMES && hungerCountdownTicks > 0) {
             highlightStartingPads();
             if (PartyGamesRelayClient.isHost() || soloTest) {
+                if (!soloTest && status.startsWith("Waiting")) syncWaitingHungerParty();
                 if(!allOnHungerPodiums()){
                     if(!status.equals("Waiting for every player to stand on their podium.")){
                         status="Waiting for every player to stand on their podium.";

@@ -42,7 +42,9 @@ public final class PartyMinigameHud implements HudElement {
                 graphics.fill(centre-125,110,centre+125,126,0xDD07130D);
                 graphics.centeredText(client.font,Component.literal(arrows[sector]+"  MINIGAME MAP WAYPOINT  •  "+distance+"m"),centre,113,0xFFFFFFFF);
             }
-            if (!PartyBingoPopout.enabled())
+            boolean clearedHunger = PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
+                && PartyMinigameState.winner().isEmpty() && PartyMinigameState.players().isEmpty();
+            if (!clearedHunger && !PartyBingoPopout.enabled())
                 PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,relayMembers);
             return;
         }
