@@ -63,10 +63,11 @@ public final class PartyGamesWorldRenderer {
         boolean disneySnowWoman=PartyDisneySnowWoman.visible();
         boolean bingoHallRoute=BingoHallManager.waypointTracking();
         boolean hungerGamesRoute=HungerGamesMapManager.routeEnabled()&&(!activeGame||PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES);
+        boolean previewPads = PartyMinigameState.previewHungerPads();
         boolean hungerChests=HungerGamesMapManager.markersVisible()&&!PartyMinigameState.hungerTraining();
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
-        if(!editing&&!amongUs&&!hotPotato&&!bingoCaller&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
+        if(!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
             && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
@@ -85,8 +86,8 @@ public final class PartyGamesWorldRenderer {
         if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
         if (hungerGamesRoute) drawHungerGamesRoute(context,poseStack,client);
         if (hungerChests) drawHungerGamesChests(context,poseStack,client);
-        if (activeGame && PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
-                && PartyMinigameState.hungerCountdownSeconds() > 0) {
+        if (previewPads || (activeGame && PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
+                && PartyMinigameState.hungerCountdownSeconds() > 0)) {
             var pads = List.copyOf(HungerGamesMapManager.activeArena().spawns());
             BlockPos standing = client.player.blockPosition();
             BlockPos nearest = null;

@@ -66,7 +66,8 @@ public final class PartyMinigameState {
     private static final Map<String, String> HUNGER_GAMES_SELECTION = new LinkedHashMap<>();
     private static final Set<String> skippedHungerMembers = new LinkedHashSet<>();
     private static String clearedLobby = "";
-    private static boolean keepClearedRoster;
+    private static long padPreviewUntil;
+    public static boolean previewHungerPads() { return !active && System.currentTimeMillis() < padPreviewUntil; }
     private static boolean skipHungerMember(PartyGamesRelayClient.Player member) {
         return !member.id().equals(localPlayerId()) && skippedHungerMembers.contains(member.id())
             && !HUNGER_GAMES_SELECTION.containsKey(member.uuid());
@@ -293,15 +294,31 @@ public final class PartyMinigameState {
     }
 
     public static synchronized int removeHungerGamesPlayer(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String target = name == null ? "" : name.trim();
+        boolean live = active && game == Game.HUNGER_GAMES;
+        if (live && !soloTest && !PartyGamesRelayClient.isHost()) {
+            source.sendFeedback(Component.literal("§eOnly the host can remove players."));
+            return 0;
+        }
+        String id = live ? playerIdForName(target) : "";
+        if (!id.isEmpty() && id.equals(localPlayerId())) {
+            source.sendFeedback(Component.literal("§eUse /hg clear to end your match."));
+            return 0;
+        }
         String key = HUNGER_GAMES_SELECTION.entrySet().stream()
-            .filter(e -> e.getValue().equalsIgnoreCase(name == null ? "" : name.trim()))
-            .map(Map.Entry::getKey).findFirst().orElse("");
-        if (key.isEmpty()) { source.sendFeedback(Component.literal("§cThat player is not in the Hunger Games / BR roster.")); return 0; }
-        String removed = HUNGER_GAMES_SELECTION.remove(key);
-        if (active && game == Game.HUNGER_GAMES && (soloTest || PartyGamesRelayClient.isHost())
-                && PLAYERS.remove("server:" + key) != null) {
-            if (PLAYERS.size() < 2) endByHost();
-            else if (!soloTest) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+            .filter(e -> e.getValue().equalsIgnoreCase(target)).map(Map.Entry::getKey).findFirst().orElse("");
+        if (key.isEmpty() && id.isEmpty()) {
+            source.sendFeedback(Component.literal("§cThat player is not in the Hunger Games roster."));
+            return 0;
+        }
+        String removed = key.isEmpty() ? target : HUNGER_GAMES_SELECTION.remove(key);
+        if (!id.isEmpty() && PLAYERS.remove(id) != null) {
+            if (!soloTest) {
+                clearedLobby = PartyGamesRelayClient.lobbyCode();
+                skippedHungerMembers.add(id);
+            }
+            if (hungerCountdownTicks == 0) checkWin();
+            if (active && !soloTest) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
         }
         source.sendFeedback(Component.literal("§eRemoved " + removed + " from the Hunger Games / BR roster."));
         return 1;
@@ -311,10 +328,11 @@ public final class PartyMinigameState {
         if (PartyGamesRelayClient.isHost()) {
             clearedLobby = PartyGamesRelayClient.lobbyCode();
             skippedHungerMembers.clear();
-            keepClearedRoster = true;
+            padPreviewUntil = 0;
             for (var member : PartyGamesRelayClient.players())
                 if (!member.id().equals(PartyGamesRelayClient.playerId())) skippedHungerMembers.add(member.id());
         }
+        padPreviewUntil = 0;
         if (!active || game == Game.HUNGER_GAMES) PartyGamesGameState.hideBingoHeadsForHunger = true;
         if (hungerTraining) stopTraining();
         if (game == Game.HUNGER_GAMES && active && !hungerTraining) {
@@ -334,6 +352,19 @@ public final class PartyMinigameState {
 
     public static synchronized int listHungerGamesPlayers(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         String names = String.join(", ", HUNGER_GAMES_SELECTION.values());
+        source.sendFeedback(Component.literal("§6Hunger Games / BR selected players: " + (names.isEmpty() ? "none" : names)));
+        return 1;
+    }
+
+    public static synchronized int hungerStatus(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        boolean live = active && game == Game.HUNGER_GAMES;
+        if (!active) padPreviewUntil = System.currentTimeMillis() + 30000;
+        var arena = HungerGamesMapManager.activeArena();
+        source.sendFeedback(Component.literal("§aHG +" + PartyGamesClient.VARIANT + " • " + arena.name()
+            + " • " + arena.spawns().size() + " pads • " + (live ? PLAYERS.size() : 0) + " players"));
+        source.sendFeedback(Component.literal(live ? status : active ? "Hunger Games inactive" : "Starting pad preview • 30 seconds"));
+        String names = live ? String.join(", ", PLAYERS.values().stream().map(p -> p.name).toList())
+            : String.join(", ", HUNGER_GAMES_SELECTION.values());
         source.sendFeedback(Component.literal("§6Hunger Games / BR selected players: " + (names.isEmpty() ? "none" : names)));
         return 1;
     }
@@ -485,9 +516,9 @@ public final class PartyMinigameState {
         }
         botAwaitingPlacement = "";
         if (selected == Game.HUNGER_GAMES && !solo) {
-            if (!keepClearedRoster || !java.util.Objects.equals(clearedLobby, PartyGamesRelayClient.lobbyCode()))
+            if (!java.util.Objects.equals(clearedLobby, PartyGamesRelayClient.lobbyCode()))
                 skippedHungerMembers.clear();
-            keepClearedRoster = false;
+            padPreviewUntil = 0;
         }
         for (PartyGamesRelayClient.Player p : party) {
             if (selected == Game.HUNGER_GAMES && !solo && skipHungerMember(p)) continue;

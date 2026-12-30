@@ -64,7 +64,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 31;
+    public static final int VARIANT = 38;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -827,6 +827,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("kill").requires(src->authorizedDeveloper()).then(ClientCommands.argument("player",StringArgumentType.greedyString())
                     .executes(c->PartyMinigameState.killHungerTestSubject(StringArgumentType.getString(c,"player"),c.getSource()))))
                 .then(ClientCommands.literal("list").executes(context -> PartyMinigameState.listHungerGamesPlayers(context.getSource())))
+                .then(ClientCommands.literal("status").executes(context -> PartyMinigameState.hungerStatus(context.getSource())))
                 .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearHungerGamesPlayers(context.getSource())))
                 .then(ClientCommands.literal("start").executes(context -> startHungerGames(context.getSource())))
                 .then(ClientCommands.literal("end").executes(context -> exitHungerGames(context.getSource(), true)))

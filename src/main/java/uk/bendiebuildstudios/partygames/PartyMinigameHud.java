@@ -93,10 +93,12 @@ public final class PartyMinigameHud implements HudElement {
                 && PartyMinigameState.hungerCountdownSeconds() > 0) {
             if (PartyMinigameState.waitingForHungerPlayers()) {
                 int cx = graphics.guiWidth()/2;
-                graphics.fill(cx-115, 26, cx+115, 58, 0xEC071621);
+                graphics.fill(cx-115, 26, cx+115, 70, 0xEC071621);
                 graphics.fill(cx-115, 26, cx+115, 28, 0xFF55FF88);
                 graphics.centeredText(client.font, Component.literal("Waiting for other players to join"), cx, 32, 0xFFFFFFFF);
                 graphics.centeredText(client.font, Component.literal(podiumHint(client)), cx, 45, 0xFF70FF99);
+                graphics.centeredText(client.font, Component.literal(PartyMinigameState.players().size()
+                    + " players • " + HungerGamesMapManager.activeArena().spawns().size() + " starting pads"), cx, 57, 0xFFFFDC76);
                 return;
             }
         }
