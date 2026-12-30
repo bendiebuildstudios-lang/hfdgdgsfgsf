@@ -170,6 +170,16 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .suggests((c,b)->SharedSuggestionProvider.suggest(PartyGamesRelayClient.players().stream().filter(p->!p.host()).map(p->p.name()).toList(),b))
                     .executes(c->PartyMinigameState.select(game,StringArgumentType.getString(c,"player"),include,c.getSource()))));
             }
+            if(game==PartyMinigameState.Game.MURDER_MYSTERY)cmd.then(ClientCommands.literal("role")
+                .then(ClientCommands.argument("role",StringArgumentType.word())
+                    .suggests((c,b)->SharedSuggestionProvider.suggest(List.of("killer","innocent","random"),b))
+                    .executes(c->{
+                        String role=StringArgumentType.getString(c,"role").toLowerCase(java.util.Locale.ROOT);
+                        if(!List.of("killer","innocent","random").contains(role))return 0;
+                        PartyMystery.practiceRole=role;
+                        c.getSource().sendFeedback(Component.literal("Solo Murder Mystery role for future tests: "+role));
+                        return 1;
+                    })));
             if(game==PartyMinigameState.Game.AMONG_US)cmd
                 .then(ClientCommands.literal("role").then(ClientCommands.argument("role",StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("crewmate","impostor"),builder))
@@ -237,7 +247,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 1052;
+    public static final int VARIANT = 1053;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));

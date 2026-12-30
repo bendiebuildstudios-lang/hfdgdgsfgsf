@@ -125,6 +125,7 @@ public final class PartyMeetingScreen extends Screen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics,int mouseX,int mouseY,float delta){
+        if(PartyMinigameState.meetingResolved()&&!PartyMinigameState.ejected().isBlank())return;
         int right=left+panelWidth;
         graphics.fill(left-3,top-3,right+3,height-1,0xf4172537);
         graphics.fill(left,top,right,height-4,0xffbcdaf5);

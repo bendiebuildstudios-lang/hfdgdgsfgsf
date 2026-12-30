@@ -13,6 +13,7 @@ import uk.bendiebuildstudios.partygames.PartyMinigameState.PlayerState;
 final class PartyMystery {
     private static final List<PartyMapEditor.Point> floors=new ArrayList<>();
     private static final Set<PartyMapEditor.Point> drops=new LinkedHashSet<>();
+    static String practiceRole="random";
     private static int cursor,age;
     private static boolean held;
     static boolean playing(){return PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.MURDER_MYSTERY;}
@@ -24,7 +25,8 @@ final class PartyMystery {
     }
     static void begin(List<PlayerState> roster,List<PartyMapEditor.Point> floor,boolean solo){
         cursor=age=0;held=false;drops.clear();floors.clear();floors.addAll(floor);Collections.shuffle(floors);
-        var killer=roster.get(new Random().nextInt(roster.size()));
+        int local=roster.indexOf(PartyMinigameState.player(PartyMinigameState.localPlayerId()));
+        var killer=roster.get(PartyMysteryRules.killerIndex(roster.size(),local,solo,practiceRole,new Random()));
         for(var p:roster){
             p.role=p==killer?"KILLER":"INNOCENT";p.score=0;
             if(solo&&p.id.startsWith("practice-bot")&&!p.botPositionSet&&!floor.isEmpty()){
@@ -49,10 +51,10 @@ final class PartyMystery {
         age++;if(age%4!=0)return false;
         int before=drops.size();boolean changed=false;
         for(var p:roster){
-            if(!p.alive||p.botPositionSet||p.score>=10||!"INNOCENT".equals(p.role))continue;
+            if(!p.alive||p.botPositionSet||p.score>=PartyMysteryRules.PRICE||!"INNOCENT".equals(p.role))continue;
             Vec3 v=feet(p);if(v==null)continue;
             var it=drops.iterator();
-            while(it.hasNext()&&p.score<10){
+            while(it.hasNext()&&p.score<PartyMysteryRules.PRICE){
                 var f=it.next();
                 if(v.distanceToSqr(f.x()+.5,f.y()+1,f.z()+.5)<1.35){
                     it.remove();p.score++;changed=true;
@@ -68,14 +70,14 @@ final class PartyMystery {
         var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());
         if(me==null||!me.alive)return ItemStack.EMPTY;
         if("KILLER".equals(me.role))return new ItemStack(Items.IRON_SWORD);
-        return me.score==10?new ItemStack(Items.BOW):ItemStack.EMPTY;
+        return PartyMysteryRules.armed(me.role,me.score)?new ItemStack(Items.BOW):ItemStack.EMPTY;
     }
     static void release(){if(!Minecraft.getInstance().options.keyUse.isDown())held=false;}
     static void input(boolean bow){
         var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());
         if(me==null||!me.alive)return;
         if(bow){
-            if(held||me.score!=10)return;held=true;
+            if(held||!PartyMysteryRules.armed(me.role,me.score))return;held=true;
             PartyGamesAudio.playMinecraftSound("entity.arrow.shoot",1f);
         }else if(!"KILLER".equals(me.role))return;
         PartyMinigameState.requestAction(bow?"shoot":"slash",null);
@@ -83,7 +85,7 @@ final class PartyMystery {
     static void attack(PlayerState actor,String action,List<PlayerState> roster){
         boolean bow=action.equals("shoot");
         if(bow){
-            if(!"INNOCENT".equals(actor.role)||actor.score!=10)return;
+            if(!PartyMysteryRules.armed(actor.role,actor.score))return;
             actor.score=0;
         }else if(!action.equals("slash")||!"KILLER".equals(actor.role)||actor.weaponCooldown>0)return;
         var shooter=PartyMinigameState.matchEntity(actor);var world=Minecraft.getInstance().level;
@@ -101,7 +103,7 @@ final class PartyMystery {
             if(intercept.isPresent()){end=intercept.get();hit=p;}
         }
         if(bow){actor.hitX=end.x;actor.hitY=end.y;actor.hitZ=end.z;actor.hitSerial++;actor.shotTime=System.currentTimeMillis();}
-        if(hit==null||bow&&!"KILLER".equals(hit.role))return;
+        if(!PartyMysteryRules.lethal(bow,hit==null?null:hit.role))return;
         var point=feet(hit);if(point==null)return;
         hit.alive=false;hit.deadBody=true;hit.deadX=point.x;hit.deadY=point.y;hit.deadZ=point.z;
         actor.eliminations++;actor.weaponCooldown=20;

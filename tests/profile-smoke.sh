@@ -196,3 +196,28 @@ class CheckersTest {
 TEST
 javac -d "$p" "$p/PartyCheckersState.java" "$p/CheckersTest.java"
 java -cp "$p" uk.bendiebuildstudios.partygames.CheckersTest
+
+cp src/main/java/uk/bendiebuildstudios/partygames/PartyMysteryRules.java "$p/"
+cat > "$p/MysteryTest.java" <<'TEST'
+package uk.bendiebuildstudios.partygames;
+import static uk.bendiebuildstudios.partygames.PartyMysteryRules.*;
+public class MysteryTest {
+    public static void main(String[] args){
+        for(int coins=0;coins<=10;coins++){
+            if(armed("INNOCENT",coins)!=(coins==10)||armed("KILLER",coins))throw new AssertionError("bow rules");
+        }
+        if(lethal(true,null)||lethal(true,"INNOCENT")||!lethal(true,"KILLER")||!lethal(false,"INNOCENT"))
+            throw new AssertionError("hit rules");
+        for(int n=2;n<17;n++)for(int local=0;local<n;local++){
+            var rng=new java.util.Random(n);
+            if(killerIndex(n,local,true,"killer",rng)!=local||killerIndex(n,local,true,"innocent",rng)==local)
+                throw new AssertionError("practice role");
+            if(killerIndex(n,local,false,"killer",new java.util.Random(n))!=new java.util.Random(n).nextInt(n))
+                throw new AssertionError("party role override");
+        }
+        System.out.println("PASS Mystery gold, hit rules and practice roles");
+    }
+}
+TEST
+javac -d "$p" "$p/PartyMysteryRules.java" "$p/MysteryTest.java"
+java -cp "$p" uk.bendiebuildstudios.partygames.MysteryTest

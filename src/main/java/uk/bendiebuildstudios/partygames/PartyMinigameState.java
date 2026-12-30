@@ -107,6 +107,8 @@ public final class PartyMinigameState {
     private static boolean active;
     private static String status = "Choose a minigame";
     private static int round = 0, timer = 0, tasksRequired = 3;
+    private static int leftArenaRound=-1;
+    private static String leftArenaSession="";
     private static int leftHungerRound = -1;
     private static String leftHungerLobby = "";
     private static int hungerCountdownTicks;
@@ -888,6 +890,16 @@ public final class PartyMinigameState {
 
     public static synchronized void receiveAction(String from, JsonObject data) {
         if (!active || (!PartyGamesRelayClient.isHost()&&!soloTest) || data == null || (hungerTraining&&!from.equals(soloPlayerId))) return;
+        if(!soloTest && (game==Game.AMONG_US||game==Game.MURDER_MYSTERY||game==Game.HIDE_AND_SEEK)
+                && data.has("action")&&"leave_arena".equals(data.get("action").getAsString())
+                && data.has("target")&&Integer.toString(round).equals(data.get("target").getAsString())
+                && !localPlayerId().equals(from)&&PLAYERS.remove(from)!=null){
+            votes.remove(from);
+            votes.values().removeIf(from::equals);
+            checkWin();
+            if(active)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+            return;
+        }
         if (game == Game.HUNGER_GAMES && !soloTest && data.has("action")
                 && "leave_hunger".equals(data.get("action").getAsString()) && data.has("target")
                 && Integer.toString(round).equals(data.get("target").getAsString())
@@ -948,7 +960,7 @@ public final class PartyMinigameState {
             if (allCrewTasksDone) end("CREWMATES WIN — all tasks completed!");
         } else if ("sabotage".equals(action) && "IMPOSTOR".equals(p.role) && !lightsSabotaged && !meetingActive) {
             lightsSabotaged = true; sabotageTicks = 0;
-            note(p.name + " sabotaged the lights!");
+            note("The lights were sabotaged!");
             status = "LIGHTS SABOTAGED — crewmates must repair them.";
         } else if ("repair".equals(action) && (lightsSabotaged||p.blindTicks>0)&&near(mapLightsSwitch,p)) {
             for(var participant:PLAYERS.values())participant.blindTicks=0;
@@ -989,7 +1001,7 @@ public final class PartyMinigameState {
             if(soloTest&&target.id.startsWith("practice-bot")){
                 target.deadX=target.botX;target.deadY=target.botY;target.deadZ=target.botZ;
             }
-            target.alive=false;target.deadBody=true;target.deathTime=System.currentTimeMillis();p.eliminations++;playAmongUsSplat(target);note(target.name+" was killed by "+p.name+".");
+            target.alive=false;target.deadBody=true;target.deathTime=System.currentTimeMillis();p.eliminations++;playAmongUsSplat(target);note(target.name+" was eliminated.");
         } else if ("blind".equals(action) && "IMPOSTOR".equals(p.role) && !meetingActive && data.has("target")) {
             PlayerState target=PLAYERS.get(data.get("target").getAsString());
             if(target!=null&&target.alive&&"CREWMATE".equals(target.role)){target.blindTicks=Integer.MAX_VALUE;note(p.name+" blinded "+target.name+".");}
@@ -1842,6 +1854,10 @@ public final class PartyMinigameState {
         end("GAME ENDED BY HOST");
     }
     public static synchronized void leaveGame(){
+        if(active&&!soloTest&&!PartyGamesRelayClient.isHost()&&(game==Game.AMONG_US||game==Game.MURDER_MYSTERY||game==Game.HIDE_AND_SEEK)){
+            leftArenaRound=round;leftArenaSession=lastSession;
+            PartyGamesRelayClient.sendMinigameAction("leave_arena",Integer.toString(round));
+        }
         if (game == Game.HUNGER_GAMES && active && !soloTest && !PartyGamesRelayClient.isHost()) {
             PartyGamesRelayClient.sendMinigameAction("leave_hunger", Integer.toString(round));
             leftHungerRound = round;
@@ -1940,6 +1956,7 @@ public final class PartyMinigameState {
             String session = in.has("session") ? in.get("session").getAsString() : "";
             long sequence = in.has("sequence") ? in.get("sequence").getAsLong() : 0;
             if (!session.isEmpty() && session.equals(lastSession) && sequence <= lastSequence) return;
+            if(leftArenaRound>=0&&session.equals(leftArenaSession)&&in.has("round")&&in.get("round").getAsInt()==leftArenaRound)return;
             if (leftHungerRound >= 0 && "HUNGER_GAMES".equals(in.get("game").getAsString())) {
                 if (in.has("round") && in.get("round").getAsInt() == leftHungerRound
                         && java.util.Objects.equals(leftHungerLobby, PartyGamesRelayClient.lobbyCode())) return;

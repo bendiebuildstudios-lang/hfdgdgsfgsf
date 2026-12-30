@@ -64,7 +64,7 @@ public final class PartyMinigameHud implements HudElement {
             g.centeredText(c.font,Component.literal("RIGHT CLICK  •  "+action),cx,h-72,0xffffffff);
         }
         if(PartyMinigameState.meetingActive()){
-            if(!(c.gui.screen() instanceof PartyMeetingScreen))
+            if(!PartyMinigameState.meetingResolved()&&!(c.gui.screen() instanceof PartyMeetingScreen))
                 g.centeredText(c.font,Component.literal("F8 • VOTE   "+PartyMinigameState.meetingSeconds()+"s"),w-70,h-48,0xffd8edff);
             if(!PartyMinigameState.meetingResolved())return;
             var e=PartyMinigameState.player(PartyMinigameState.ejected());
@@ -116,6 +116,15 @@ public final class PartyMinigameHud implements HudElement {
         }
         if(PartyMystery.playing()){
             var p=PartyMinigameState.player(PartyMinigameState.localPlayerId());if(p==null)return;
+            int row=8;
+            for(var member:PartyMinigameState.players()){
+                if(row>graphics.guiHeight()-36)break;
+                int right=graphics.guiWidth()-6;
+                graphics.fill(right-101,row,right,row+12,0xda111628);
+                graphics.centeredText(client.font,Component.literal(client.font.plainSubstrByWidth(member.name,96)),right-51,row+2,member.alive?0xffffdb64:0xff999999);
+                if(!member.alive)graphics.fill(right-96,row+6,right-5,row+7,0xff888888);
+                row+=13;
+            }
             boolean killer=p.role.equals("KILLER");
             int colour=!p.alive?0xff999999:killer?0xffff5757:0xfffadd6e;
             graphics.fill(7,7,199,59,0xe2121831);graphics.fill(7,7,199,10,colour);
