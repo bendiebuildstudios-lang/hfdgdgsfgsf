@@ -133,6 +133,19 @@ public final class PartyMinigameState {
     public static synchronized String winner() { return winner; }
     public static synchronized boolean isHungerChestLooted(int index){return game==Game.HUNGER_GAMES&&active&&lootedHungerChests.contains(index);}
     public static synchronized boolean randomRareChest(int index){return game==Game.HUNGER_GAMES&&active&&randomRareChests.contains(index);}
+    private static void highlightStartingPads() {
+        var world = Minecraft.getInstance().level;
+        if (world == null || world.getGameTime() % 5 != 0) return;
+        for (BlockPos pad : HungerGamesMapManager.activeArena().spawns()) {
+            for (int i = 0; i < 8; i++) {
+                double angle = i * Math.PI / 4;
+                world.addParticle(ParticleTypes.END_ROD,
+                    pad.getX() + .5 + .48 * Math.cos(angle), pad.getY() + .12,
+                    pad.getZ() + .5 + .48 * Math.sin(angle), 0, .012, 0);
+            }
+        }
+    }
+
     private static boolean allOnHungerPodiums(){
         var client=Minecraft.getInstance(); if(client.level==null)return false;
         List<BlockPos> occupied=new ArrayList<>();
@@ -560,6 +573,7 @@ public final class PartyMinigameState {
             return;
         }
         if (game == Game.HUNGER_GAMES && hungerCountdownTicks > 0) {
+            highlightStartingPads();
             if (PartyGamesRelayClient.isHost() || soloTest) {
                 if(!allOnHungerPodiums()){
                     if(!status.equals("Waiting for every player to stand on their podium.")){
@@ -1457,6 +1471,7 @@ public final class PartyMinigameState {
         if(hungerTraining){stopTraining();return;}
         active = false; amongUsCountdownTicks=0;amongUsGoTicks=0;winner = result; status = result; note(result);
         if(game==Game.HUNGER_GAMES){restoreHiddenPlayers();pendingHungerWarp=true;winnerCelebrationTicks=20*12;projectiles.clear();}
+        if (game == Game.HUNGER_GAMES && "GAME ENDED BY HOST".equals(result)) clearCancelledHungerMatch();
         if (PartyGamesRelayClient.isHost() && !soloTest) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
     }
     private static void celebrateHungerWinner(){
@@ -1470,12 +1485,25 @@ public final class PartyMinigameState {
         if(podium!=null)for(int i=0;i<8;i++)c.level.addParticle(ParticleTypes.FIREWORK,podium.getX()+.5,podium.getY()+1.6,podium.getZ()+.5,(RANDOM.nextDouble()-.5)*.8,RANDOM.nextDouble()*.6,(RANDOM.nextDouble()-.5)*.8);
     }
 
+    private static void clearCancelledHungerMatch() {
+        restoreHiddenPlayers();
+        PLAYERS.clear();
+        HUNGER_GAMES_SELECTION.clear();
+        projectiles.clear();
+        explosions.clear();
+        hungerCountdownTicks = 0;
+        winnerCelebrationTicks = 0;
+        winner = "";
+    }
+
     public static synchronized void endByHost(){
         if(!active)return;
         if(!soloTest&&!PartyGamesRelayClient.isHost())return;
         end("GAME ENDED BY HOST");
     }
     public static synchronized void leaveGame(){
+        if (game == Game.HUNGER_GAMES && !hungerTraining &&
+                (!active || (!soloTest && !PartyGamesRelayClient.isHost()))) clearCancelledHungerMatch();
         if(soloTest||PartyGamesRelayClient.isHost())endByHost();
         else {active=false;restoreHiddenPlayers();status="You left the minigame.";}
     }
@@ -1575,6 +1603,8 @@ public final class PartyMinigameState {
             boolean wasActive=active;
             active = in.get("active").getAsBoolean(); status=in.get("status").getAsString();
             if(wasActive&&!active&&game==Game.HUNGER_GAMES){pendingHungerWarp=true;winnerCelebrationTicks=20*12;restoreHiddenPlayers();}
+            if (!active && game == Game.HUNGER_GAMES && "GAME ENDED BY HOST".equals(status))
+                clearCancelledHungerMatch();
             timer=in.get("timer").getAsInt(); winner=in.get("winner").getAsString();
             potatoHolder=in.get("potatoHolder").getAsString(); potatoTicks=in.get("potatoTicks").getAsInt();
             potatoPreviousHolder=in.has("potatoPreviousHolder") ? in.get("potatoPreviousHolder").getAsString() : "";
