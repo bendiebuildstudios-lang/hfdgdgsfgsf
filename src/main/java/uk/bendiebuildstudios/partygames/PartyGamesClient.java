@@ -35,6 +35,48 @@ public final class PartyGamesClient implements ClientModInitializer {
         source.sendFeedback(Component.literal("§aSaved crate model: "+type));return 1;
     }
 
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource>
+        menuIconCommand(String name, List<String> targets, boolean reset){
+        return ClientCommands.literal(name).requires(src->authorizedDeveloper())
+            .executes(c->{c.getSource().sendFeedback(Component.literal("§eChoose an icon: "+String.join(", ",targets)));return 0;})
+            .then(ClientCommands.argument("target",StringArgumentType.word())
+                .suggests((c,b)->SharedSuggestionProvider.suggest(targets,b))
+                .executes(c->changeMenuIcon(StringArgumentType.getString(c,"target"),targets,reset,c.getSource())));
+    }
+
+    private static int changeMenuIcon(String target,List<String> targets,boolean reset,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        String id=MenuIcons.canonical(target);
+        if(!authorizedDeveloper()||!targets.contains(id)){source.sendFeedback(Component.literal("§cUnknown icon. Choose: "+String.join(", ",targets)));return 0;}
+        String model="";
+        if(!reset){
+            var player=Minecraft.getInstance().player;
+            if(player==null||player.getMainHandItem().isEmpty()){
+                source.sendFeedback(Component.literal("§cHold the desired icon item in your main hand first."));return 0;
+            }
+            try{
+                var held=player.getMainHandItem().copyWithCount(1);
+                model=HeldModel.encode(held);
+                if(model.isBlank()||!net.minecraft.world.item.ItemStack.isSameItemSameComponents(held,HeldModel.decode(model,"minecraft:air"))){
+                    source.sendFeedback(Component.literal("§cCould not preserve the item model. The previous icon was not changed."));return 0;
+                }
+            }catch(RuntimeException ex){source.sendFeedback(Component.literal("§cCould not read the held item's components."));return 0;}
+        }
+        if(!CosmeticProfile.setMenuIconModel(id,model)){
+            source.sendFeedback(Component.literal("§cCould not save the icon. The previous icon was not changed."));return 0;
+        }
+        source.sendFeedback(Component.literal((reset?"§aDefault icon restored: ":"§aHeld menu icon saved: ")+id));
+        return 1;
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource>
+        menuIconList(List<String> targets){
+        return ClientCommands.literal("icons").requires(src->authorizedDeveloper()).executes(c->{
+            c.getSource().sendFeedback(Component.literal("§6MENU ICONS"));
+            for(String id:targets)c.getSource().sendFeedback(Component.literal("§e"+id+" §7— "+(CosmeticProfile.menuIconModel(id).isBlank()?"default":"custom")));
+            return 1;
+        });
+    }
+
     // Reuse the existing command nodes so aliases retain the same handlers,
     // permissions, argument types and tab-completion providers.
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> commandAlias(
@@ -47,6 +89,9 @@ public final class PartyGamesClient implements ClientModInitializer {
     private static void organizeCommands(com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> dispatcher) {
         var root = dispatcher.getRoot();
         var bmap = root.getChild("bmap");
+        bmap.addChild(menuIconCommand("seticon",MenuIcons.BINGO,false).build());
+        bmap.addChild(menuIconCommand("reseticon",MenuIcons.BINGO,true).build());
+        bmap.addChild(menuIconList(MenuIcons.BINGO).build());
         var hall = bmap.getChild("hall");
         for (String name : List.of("create","edit","use","list","waypoint","track","addwarp"))
             bmap.addChild(commandAlias(name, hall.getChild(name)).build());
@@ -61,6 +106,13 @@ public final class PartyGamesClient implements ClientModInitializer {
             .then(commandAlias("history", bmap.getChild("setbingohistory"))).build());
 
         var amap = root.getChild("amap");
+        amap.addChild(menuIconCommand("seticon",MenuIcons.GAMES,false).build());
+        amap.addChild(menuIconCommand("reseticon",MenuIcons.GAMES,true).build());
+        amap.addChild(menuIconList(MenuIcons.GAMES).build());
+        root.getChild("bingo").addChild(ClientCommands.literal("menu").requires(src->authorizedDeveloper())
+            .then(menuIconCommand("seticon",MenuIcons.ALL,false))
+            .then(menuIconCommand("reseticon",MenuIcons.ALL,true))
+            .then(menuIconList(MenuIcons.ALL)).build());
         var boundary = ClientCommands.literal("boundary")
             .then(ClientCommands.literal("pos1").executes(c->PartyMapEditor.pos1(c.getSource())))
             .then(ClientCommands.literal("pos2").executes(c->PartyMapEditor.pos2(c.getSource())));
@@ -133,7 +185,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 48;
+    public static final int VARIANT = 49;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));

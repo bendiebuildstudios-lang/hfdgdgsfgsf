@@ -37,6 +37,9 @@ public final class PartyGamesMenuScreen extends Screen {
     private static final String[] CRATE_ANIMATIONS={"animation_chest","animation_roll","animation_comet","animation_portal","animation_rain","animation_vault"};
     private static final String[] ANIMATION_NAMES={"Chest Shake","Reward Roll","Comet","Portal","Starfall","Vault"};
     private static final int[] ANIMATION_PRICES={0,450,550,650,750,900};
+    private final MenuIcons menuIcons=new MenuIcons();
+    private record MenuIconSlot(String id,int x,int y,int size){}
+    private final java.util.List<MenuIconSlot> menuIconSlots=new java.util.ArrayList<>();
     private int comingSoonPage = 0;
     private int minigamePage = 0;
     private boolean shopPopupOpen;
@@ -134,16 +137,17 @@ public final class PartyGamesMenuScreen extends Screen {
 
     @Override
     protected void init() {
+        menuIconSlots.clear();
         if(modern()||page==Page.BATTLE_PASS)return;
         int navX = 22;
         int navY = Math.max(42, this.height / 2 - 158);
         int navW = NAV_WIDTH - 42;
 
         if (page != Page.SHOP) {
-            addRenderableWidget(Button.builder(Component.literal("HOME"), b -> {
+            addMenuIconButton("home","HOME",b -> {
                 secretModesOpen = false;
                 show(Page.HOME);
-            }).bounds(navX, navY + 10, navW, 28).build());
+            },navX,navY+10,navW,28);
             addNavButton("PARTY", Page.PARTY, navX, navY + 58, navW);
             addNavButton("COMING SOON", Page.COMING_SOON, navX, navY + 96, navW);
             addNavButton("INVENTORY", Page.INVENTORY, navX, navY + 136, navW);
@@ -172,16 +176,16 @@ public final class PartyGamesMenuScreen extends Screen {
                 int sx=x+24, sy=100, step=buttonH+8;
                 addSecondaryButton(minigamePage==0?"PARTY GAMES →":"← BINGO GAMES",b->{minigamePage=1-minigamePage;show(Page.MINIGAMES);},x+w-154,52,142,24);
                 if(minigamePage==0){
-                    addPrimaryButton("BRITISH BINGO",b->start(PartyGamesGameState.Mode.BRITISH_90),sx,sy,buttonW,buttonH);
-                    addPrimaryButton("AMERICAN BINGO",b->start(PartyGamesGameState.Mode.AMERICAN_75),sx+buttonW+14,sy,buttonW,buttonH);
-                    addSecondaryButton("ARCADE BINGO",b->start(PartyGamesGameState.Mode.ARCADE_4X4),sx,sy+step,buttonW,buttonH);
-                    addSecondaryButton("IMAGE BINGO",b->PartyGamesImageVoteScreen.openHostVote(),sx+buttonW+14,sy+step,buttonW,buttonH);
+                    addMenuIconButton("british","BRITISH BINGO",b->start(PartyGamesGameState.Mode.BRITISH_90),sx,sy,buttonW,buttonH);
+                    addMenuIconButton("american","AMERICAN BINGO",b->start(PartyGamesGameState.Mode.AMERICAN_75),sx+buttonW+14,sy,buttonW,buttonH);
+                    addMenuIconButton("arcade","ARCADE BINGO",b->start(PartyGamesGameState.Mode.ARCADE_4X4),sx,sy+step,buttonW,buttonH);
+                    addMenuIconButton("image","IMAGE BINGO",b->PartyGamesImageVoteScreen.openHostVote(),sx+buttonW+14,sy+step,buttonW,buttonH);
                 }else{
-                    addPrimaryButton("HUNGER GAMES / BR",b->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HUNGER_GAMES),sx,sy,buttonW,buttonH);
-                    addPrimaryButton("AMONG US",b->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.AMONG_US),sx+buttonW+14,sy,buttonW,buttonH);
-                    addPrimaryButton("HIDE AND SEEK",b->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HIDE_AND_SEEK),sx,sy+step,buttonW,buttonH);
-                    addPrimaryButton("HOT POTATO",b->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HOT_POTATO),sx+buttonW+14,sy+step,buttonW,buttonH);
-                    addSecondaryButton("CHECKERS",b->PartyCheckersScreen.open(),sx,sy+2*step,buttonW,buttonH);
+                    addMenuIconButton("hungergames","HUNGER GAMES / BR",b->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HUNGER_GAMES),sx,sy,buttonW,buttonH);
+                    addMenuIconButton("amongus","AMONG US",b->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.AMONG_US),sx+buttonW+14,sy,buttonW,buttonH);
+                    addMenuIconButton("hidenseek","HIDE AND SEEK",b->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HIDE_AND_SEEK),sx,sy+step,buttonW,buttonH);
+                    addMenuIconButton("hotpotato","HOT POTATO",b->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HOT_POTATO),sx+buttonW+14,sy+step,buttonW,buttonH);
+                    addMenuIconButton("checkers","CHECKERS",b->PartyCheckersScreen.open(),sx,sy+2*step,buttonW,buttonH);
                 }
             }
             case MODES -> {
@@ -189,16 +193,16 @@ public final class PartyGamesMenuScreen extends Screen {
                 int cardY = Math.max(140, Math.min(174, this.height / 7 + 24));
                 int buttonH = this.height < 760 ? 20 : 22;
                 int rowStep = buttonH + compactGap;
-                addPrimaryButton("BRITISH BINGO  •  90 BALL", b -> start(PartyGamesGameState.Mode.BRITISH_90),
+                addMenuIconButton("british","BRITISH BINGO  •  90 BALL", b -> start(PartyGamesGameState.Mode.BRITISH_90),
                     x + 12, cardY, half, buttonH);
-                addSecondaryButton("AMERICAN BINGO  •  75 BALL", b -> start(PartyGamesGameState.Mode.AMERICAN_75),
+                addMenuIconButton("american","AMERICAN BINGO  •  75 BALL", b -> start(PartyGamesGameState.Mode.AMERICAN_75),
                     x + half + gap, cardY, half, buttonH);
-                addSecondaryButton("IMAGE GAME • THEME VOTE", b -> PartyGamesImageVoteScreen.openHostVote(),
+                addMenuIconButton("image","IMAGE GAME • THEME VOTE", b -> PartyGamesImageVoteScreen.openHostVote(),
                     x + 12, cardY + rowStep, half, buttonH);
-                addSecondaryButton("ARCADE BINGO  •  4 × 4", b -> start(PartyGamesGameState.Mode.ARCADE_4X4),
+                addMenuIconButton("arcade","ARCADE BINGO  •  4 × 4", b -> start(PartyGamesGameState.Mode.ARCADE_4X4),
                     x + half + gap, cardY + rowStep, half, buttonH);
                 int miniY = cardY + rowStep * 2 + 12;
-                addPrimaryButton("PARTY MINIGAMES  •  BROWSE GAME PAGES  ↓",
+                addMenuIconButton("minigames","PARTY MINIGAMES  •  BROWSE GAME PAGES  ↓",
                     b -> { minigamePage = 0; show(Page.MINIGAMES); },
                     x + 12, miniY, w - 24, Math.max(28, buttonH + 8));
             }
@@ -525,9 +529,29 @@ public final class PartyGamesMenuScreen extends Screen {
         }
     }
 
+    private static String pageIcon(Page p){
+        return switch(p){
+            case COMING_SOON -> "comingsoon";
+            case BATTLE_PASS -> "battlepass";
+            case CRATE_ROOM -> "crates";
+            case REDEEM,CODE -> "redeem";
+            case MODES -> "playbingo";
+            default -> p.name().toLowerCase(java.util.Locale.ROOT);
+        };
+    }
     private void addNavButton(String label, Page target, int x, int y, int width) {
-        addRenderableWidget(Button.builder(Component.literal(label), b -> show(target))
-            .bounds(x, y, width, 30).build());
+        addMenuIconButton(pageIcon(target),label,b->show(target),x,y,width,30);
+    }
+    private void addMenuIconButton(String id,String label,java.util.function.Consumer<Button> action,int x,int y,int w,int h){
+        var stack=menuIcons.stack(id);
+        if(!stack.isEmpty()&&w>=38&&h>=16){
+            int size=Math.min(18,h-4);
+            String prefix=" ";
+            while(font.width(prefix)<size+8)prefix+=" ";
+            label=prefix+font.plainSubstrByWidth(label,Math.max(1,w-font.width(prefix)-8));
+            menuIconSlots.add(new MenuIconSlot(id,x+4,y+(h-size)/2,size));
+        }
+        addRenderableWidget(Button.builder(Component.literal(label),b->action.accept(b)).bounds(x,y,w,h).build());
     }
 
     private void addPrimaryButton(String label, java.util.function.Consumer<Button> action,
@@ -1052,6 +1076,7 @@ public final class PartyGamesMenuScreen extends Screen {
         PartyGamesGameScreen.drawPartyHeads(graphics, this.width, 48, PartyGamesRelayClient.players());
         // Render controls after page backgrounds so buttons remain visible and clickable.
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        for(var slot:menuIconSlots)largeItem(graphics,menuIcons.stack(slot.id()),slot.x(),slot.y(),slot.size());
     }
 
     private float passScale(){return Math.min(width/836f,height/470f);}
@@ -1450,6 +1475,17 @@ public final class PartyGamesMenuScreen extends Screen {
         centered(g,font.plainSubstrByWidth(title,Math.max(1,w-4)),x+w/2,y+(h-8)/2,hover||active?INK:WHITE);
         zones.add(new Area(x,y,w,h,fn));
     }
+    private void menuKey(GuiGraphicsExtractor g,String id,String title,int x,int y,int w,int h,boolean active,Runnable fn){
+        var stack=menuIcons.stack(id);
+        if(stack.isEmpty()||w<25||h<15){key(g,title,x,y,w,h,active,fn);return;}
+        boolean hover=hit(pointerX,pointerY,x,y,x+w,y+h);
+        int bg=hover?WHITE:active?GOLD:0xff383357;
+        pad(g,x,y+2,w,h,0xff110f24);pad(g,x,y,w,h,bg);
+        int size=Math.min(17,Math.min(h-4,w/3)),start=x+size+6;
+        largeItem(g,stack,x+3,y+(h-size)/2,size);
+        centered(g,font.plainSubstrByWidth(title,Math.max(1,x+w-start-4)),(start+x+w)/2,y+(h-8)/2,hover||active?INK:WHITE);
+        zones.add(new Area(x,y,w,h,fn));
+    }
     @Override public void removed(){stopSample();super.removed();}
     private void head(){
         if(++secretHeadClicks>=10){secretHeadClicks=0;secretModesOpen=true;minigamePage=0;show(Page.MINIGAMES);}
@@ -1461,8 +1497,8 @@ public final class PartyGamesMenuScreen extends Screen {
         zones.add(new Area(4,3,28,28,this::head));
         int w=(width-104)/8;
         for(int i=0;i<8;i++){Page p=pages[i];if(page==Page.HOME&&i!=7)continue;
-            if(page==Page.HOME)key(g,"CRATES",width-139,6,66,21,false,()->go(p));
-            else key(g,w<38?new String[]{"H","BP","S","I","#","?","P","C"}[i]:nav[i],34+i*w,6,w-2,21,page==p,()->go(p));}
+            if(page==Page.HOME)menuKey(g,pageIcon(p),"CRATES",width-139,6,66,21,false,()->go(p));
+            else menuKey(g,pageIcon(p),w<38?new String[]{"H","BP","S","I","#","?","P","C"}[i]:nav[i],34+i*w,6,w-2,21,page==p,()->go(p));}
         centered(g,"◆ "+CosmeticProfile.bingold(),width-36,13,GOLD);
     }
     private void modernDraw(GuiGraphicsExtractor g,int mx,int my){
@@ -1479,7 +1515,7 @@ public final class PartyGamesMenuScreen extends Screen {
             int side=Math.min(176,width/3),h=Math.min(32,(height-54)/6);
             g.fill(0,35,side,height,0xeb15122d);cx=(width+side)/2;
             for(int i=0;i<6;i++){Page p=new Page[]{Page.HOME,Page.PARTY,Page.COMING_SOON,Page.INVENTORY,Page.SHOP,Page.REDEEM}[i];
-                key(g,p.name().replace('_',' ')+(i==5?" CODE":""),9,44+i*h,side-18,h-5,i==0,()->go(p));}
+                menuKey(g,pageIcon(p),p.name().replace('_',' ')+(i==5?" CODE":""),9,44+i*h,side-18,h-5,i==0,()->go(p));}
             for(int i=0;i<10;i++){int w=(10-i)*2;
                 g.fill(side+i*2,36,side+i*2+2,cy+w*2,i%3==0?0xffad285a:0xff761845);
                 g.fill(width-i*2-2,36,width-i*2,cy+w*2,i%3==0?0xffad285a:0xff761845);}
@@ -1487,9 +1523,9 @@ public final class PartyGamesMenuScreen extends Screen {
             pad(g,cx-half,cy-59,half*2,48,GOLD);pad(g,cx-half+3,cy-56,half*2-6,42,INK);
             for(int i=-half+8;i<half-4;i+=12)for(int y:new int[]{cy-54,cy-18})g.fill(cx+i,y,cx+i+3,y+3,((System.currentTimeMillis()/350+i/12)%3==0)?WHITE:GOLD);
             centered(g,"MINECRAFT",cx,cy-46,GOLD);centered(g,"★ PARTY GAMES ★",cx,cy-33,WHITE);
-            key(g,"PLAY BINGO",cx-half,cy+4,half-2,25,true,()->{minigamePage=0;show(Page.MINIGAMES);});
-            key(g,"MINIGAMES",cx+2,cy+4,half-2,25,false,()->{minigamePage=1;show(Page.MINIGAMES);});
-            key(g,"✦ BATTLE PASS ✦",cx-half,cy+36,half*2,24,false,()->go(Page.BATTLE_PASS));
+            menuKey(g,"playbingo","PLAY BINGO",cx-half,cy+4,half-2,25,true,()->{minigamePage=0;show(Page.MINIGAMES);});
+            menuKey(g,"minigames","MINIGAMES",cx+2,cy+4,half-2,25,false,()->{minigamePage=1;show(Page.MINIGAMES);});
+            menuKey(g,"battlepass","✦ BATTLE PASS ✦",cx-half,cy+36,half*2,24,false,()->go(Page.BATTLE_PASS));
         }else if(page==Page.PROFILE){
             int x=width/2;
             if(mc.player!=null)PartyGamesGameScreen.drawPlayerPreviewSafe(g,5,52,x-12,height-32,Math.min(78,(height-90)/3),x/2,cy,mc.player);
@@ -1513,7 +1549,8 @@ public final class PartyGamesMenuScreen extends Screen {
             int w=(width-46)/2,h=(height-54)/2;
             for(int i=0;i<4;i++){int n=i+4*comingSoonPage,x=9+i%2*w,y=43+i/2*h;
                 pad(g,x,y,w-6,h-6,PassArt.palette[n]);int size=Math.min(w-20,h-33);
-                largeItem(g,new net.minecraft.world.item.ItemStack(icons[n]),x+(w-size)/2,y+4,size);
+                var custom=menuIcons.stack(MenuIcons.GAMES.get(n));
+                largeItem(g,custom.isEmpty()?new net.minecraft.world.item.ItemStack(icons[n]):custom,x+(w-size)/2,y+4,size);
                 g.fill(x+3,y+h-26,x+w-9,y+h-7,INK);centered(g,names[n],x+w/2,y+h-20,WHITE);}
             arrows(g,comingSoonPage,2,n->comingSoonPage=n);
         }else if(page==Page.PARTY)lobby(g);

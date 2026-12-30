@@ -137,7 +137,23 @@ public final class ProfileSmoke {
     check(CosmeticProfile.applyRewardReceipt("gift-hat","custom_pet_hat_gift_test","CodeBendie")&&CosmeticProfile.isOwned("custom_pet_hat_gift_test"),"gift hat ownership");
     check(CosmeticProfile.customHat("custom_pet_hat_gift_test").model().equals("gift-model"),"gift model retained");
     check(CosmeticProfile.importGiftHat("custom_pet_hat_gift_test","Other","minecraft:stick","replacement")&&CosmeticProfile.customHat("custom_pet_hat_gift_test").model().equals("gift-model"),"gift never overwrites a local hat");
-    System.out.println("PASS: legacy saves, claims, Plunder, reusable keys, multi-hat catalogue, per-pet fits, crate rollback, reveal plans, gift receipts and inbox");
+    check(CosmeticProfile.setMenuIconModel("hungergames","held-model-hg"),"save HG menu model");
+    check(CosmeticProfile.setMenuIconModel("amongus","held-model-au"),"save AU menu model");
+    check(CosmeticProfile.menuIconModel("hungergames").equals("held-model-hg"),"distinct menu icon targets");
+    check(!CosmeticProfile.setMenuIconModel("../bad","model"),"invalid menu target rejected");
+    catalogLoaded.setBoolean(null,false);((Properties)catalog.get(null)).clear();
+    check(CosmeticProfile.menuIconModel("amongus").equals("held-model-au"),"menu icons survive catalog reload");
+    CosmeticProfile.setDeveloperUnlocks(true);
+    check(CosmeticProfile.menuIconModel("hungergames").equals("held-model-hg"),"developer sandbox shares visual icon catalog");
+    CosmeticProfile.setDeveloperUnlocks(false);
+    Path catalogBlock=path.resolveSibling("party-games-catalog.properties.tmp");
+    Files.createDirectory(catalogBlock);
+    check(!CosmeticProfile.setMenuIconModel("hungergames","replacement"),"failed icon save rejected");
+    check(CosmeticProfile.menuIconModel("hungergames").equals("held-model-hg"),"failed icon save retains model");
+    Files.delete(catalogBlock);
+    check(CosmeticProfile.setMenuIconModel("hungergames","")&&CosmeticProfile.menuIconModel("hungergames").isBlank(),"reset restores default");
+    check(CosmeticProfile.menuIconModel("amongus").equals("held-model-au"),"reset only selected icon");
+    System.out.println("PASS: legacy saves, claims, Plunder, reusable keys, multi-hat catalogue, per-pet fits, crate rollback, reveal plans, gift receipts, inbox and menu icons");
   }
 }
 TEST

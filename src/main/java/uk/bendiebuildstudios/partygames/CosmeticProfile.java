@@ -385,6 +385,18 @@ public final class CosmeticProfile {
         return hatProperty("petHatItem", "");
     }
 
+    /** Shared, local visual overrides; independent of wallet and developer sandbox. */
+    public static synchronized String menuIconModel(String id){
+        readCatalog();return CATALOG.getProperty("menuIcon."+id,"");
+    }
+    public static synchronized boolean setMenuIconModel(String id,String model){
+        if(id==null||!id.matches("[a-z0-9_]{1,48}")||model==null)return false;
+        readCatalog();String key="menuIcon."+id,previous=CATALOG.getProperty(key);
+        if(model.isBlank())CATALOG.remove(key);else CATALOG.setProperty(key,model);
+        if(saveCatalog())return true;
+        if(previous==null)CATALOG.remove(key);else CATALOG.setProperty(key,previous);
+        return false;
+    }
     public static synchronized boolean setCrateModel(String type, String model){
         load();readCatalog();
         if(!List.of("all","companion","rare","mythic").contains(type)||model.isBlank())return false;

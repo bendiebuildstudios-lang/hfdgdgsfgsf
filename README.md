@@ -105,3 +105,16 @@ Arena definitions are stored locally in `config/partygames-hg-maps.json`. Regist
 - Keep existing `/amap spawn` map setup, and set the distinct winner podium using the existing HG/BR podium command. `/hg kill <name>` is a developer test command.
 - For code creation and gifts, see [relay setup](relay/README.md). The deployed relay verifies the CodeBendie Minecraft account; no separate secret is needed. Old codes remain supported.
 - `tests/profile-smoke.sh` and `tests/hunger-smoke.sh` run the save/economy and match-rule regression tests in Actions. Actual rendering, resource-pack compatibility and live multiplayer still require Minecraft client tests; unmodded players cannot receive mod HUDs or client-only cosmetics, and a return punch from an unmodded player needs a server damage event.
+
+
+## Custom menu icons (build 49)
+
+Developer: hold the desired item in your main hand and run one of these commands.
+Tab completion lists valid targets.
+
+- `/amap seticon <game>` — Coming Soon and playable party game icons. Games: hungergames (also br), amongus, hidenseek, hotpotato, rockpaperscissors, checkers, chess, gofish.
+- `/bmap seticon <mode>` — British, American, Arcade, Image Bingo mode buttons.
+- `/bingo menu seticon <target>` — Any of the above, plus home, party, comingsoon, inventory, shop, redeem, battlepass, crates, playbingo and minigames.
+- Use the matching `reseticon <target>` subcommand to restore just that default. Run `/bingo menu icons` to list custom/default status.
+
+The full held ItemStack component snapshot is stored in the local `config/party-games-catalog.properties` model catalog; the item is not consumed. Icons use the currently active resource pack. If no custom model can be decoded, the default menu is used. These are local visual settings, not network-synced assets or changes to game availability.
