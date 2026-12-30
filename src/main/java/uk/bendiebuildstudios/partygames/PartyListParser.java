@@ -8,10 +8,13 @@ final class PartyListParser {
     private static final Pattern LABEL=Pattern.compile("(?i)^\\s*(?:party\\s+)?(leader|owner|host|members?|players?|online|offline)(?:\\s*\\([^)]*\\)|\\s+\\d+)?\\s*[:»›>-]\\s*(.*)$");
     private static final Pattern HEADER=Pattern.compile("(?i)^(?:your\\s+)?party(?:\\s+(?:list|members|players|information|info))?(?:\\s*\\([^)]*\\)|\\s+\\d+)?\\s*[:!]?\\s*$");
     private static final Pattern NAME=Pattern.compile("[A-Za-z0-9_]{1,16}");
+    private static final Pattern COUNTED_ROW=Pattern.compile("^\\s*\\((\\d{1,3})\\s*/\\s*(\\d{1,3})\\)\\s*(.*)$");
+    private static final Pattern FINAL_NAME=Pattern.compile("(?<![A-Za-z0-9_])([A-Za-z0-9_]{1,16})\\s*$");
+    private static final Pattern LEADER_STAR=Pattern.compile("[*★☆✦✧✩✪✫✬✭✮✯✰⋆✶✷✸✹✺✻✼✽✾♛♚]");
     private static final Set<String> STOP=Set.of("party","members","member","players","player","leader","owner","host","online","offline","you","none","and","with","is","are","your","in","a","no","not","the","currently","total","list","of","click","here","invite","joined","left","status","ready","count","size","unknown");
     private final LinkedHashMap<String,String> names=new LinkedHashMap<>();
     private final Map<String,String> online=new HashMap<>();
-    private boolean recognized, noParty;
+    private boolean recognized, noParty, countedRoster;
     private String leader="";
     PartyListParser(Collection<String> tab){
         for(String name:tab)online.put(name.toLowerCase(Locale.ROOT),name);
@@ -26,6 +29,20 @@ final class PartyListParser {
             String s=line.replaceAll("§[0-9A-FK-ORa-fk-or]","").strip();
             s=s.replaceFirst("^[\\s|»›•*═─=\\-]+","").replaceFirst("[═─=\\-]+$","").strip().replaceFirst("(?i)^\\[party\\]\\s*","");
             String lower=s.toLowerCase(Locale.ROOT);
+            // Party join/leave notices are independent of the command response.
+            if(lower.matches("^party\\s*:\\s*.*\\b(?:has|have)\\s+(?:joined|left|been kicked|been removed|been promoted)\\b.*"))continue;
+            // The server surrounds "Party Members" with horizontal chat dividers.
+            // Accept box-drawing characters, underscores, dashes and decorative symbols.
+            String headerText=s.replaceAll("^[\\s\\p{Pd}\\p{So}_=]+|[\\s\\p{Pd}\\p{So}_=]+$","").trim();
+            if(HEADER.matcher(headerText).matches()){
+                recognized=true;changed=true;continue;
+            }
+            var count=COUNTED_ROW.matcher(s);
+            if(recognized&&!noParty&&count.matches()){
+                if(readCountedRoster(count.group(3)))changed=true;
+                continue;
+            }
+            if(countedRoster)continue;
             if(lower.contains("not in a party")||lower.contains("not currently in a party")||lower.contains("aren't in a party")||lower.contains("do not have a party")||lower.contains("don't have a party")||lower.contains("no active party")){
                 recognized=true;noParty=true;names.clear();leader="";changed=true;continue;
             }
@@ -50,6 +67,29 @@ final class PartyListParser {
             }
         }
         return changed;
+    }
+    /** ImagineFun displays a count followed by comma-separated rank/name pairs.
+     * Each pair ends with the username, even when the player is not in tab.
+     * Read the leader symbol separately from the decorative rank badge. */
+    private boolean readCountedRoster(String source){
+        Map<String,String> parsed=new LinkedHashMap<>();
+        String parsedLeader="";
+        for(String field:source.split(",")){
+            String part=field.strip();
+            if(part.isEmpty())continue;
+            boolean isLeader=LEADER_STAR.matcher(part).find();
+            String cleaned=part.replaceAll("\\([^)]*\\)"," ").replaceAll("\\[[^]]*]"," ")
+                .replaceAll("[✓✔✗✘●○★☆✦✧✩✪✫✬✭✮✯✰⋆✶✷✸✹✺✻✼✽✾♛♚]"," ").trim();
+            var name=FINAL_NAME.matcher(cleaned);
+            if(!name.find())continue;
+            String token=name.group(1),key=token.toLowerCase(Locale.ROOT);
+            if(STOP.contains(key)||key.matches("\\d+"))continue;
+            String actual=online.getOrDefault(key,token);
+            if(parsed.size()<80)parsed.putIfAbsent(key,actual);
+            if(isLeader)parsedLeader=actual;
+        }
+        if(parsed.isEmpty())return false;
+        names.clear();names.putAll(parsed);leader=parsedLeader;countedRoster=true;return true;
     }
     private List<String> add(String source,boolean explicit){
         String cleaned=source.replaceAll("\\[[^]]*]"," ").replaceAll("\\([^)]*\\)"," ").replaceAll("[✓✔✗✘●○★☆♛♚|•·]"," ");

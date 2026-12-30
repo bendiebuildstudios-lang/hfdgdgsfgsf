@@ -244,6 +244,18 @@ public class PartyListTest {
         var inline=new PartyListParser(List.of("Alpha","Bravo"));
         inline.accept("Party: Alpha, Bravo");
         if(!inline.names().equals(List.of("Alpha","Bravo")))throw new AssertionError("inline "+inline.names());
+        // Exact layout from the supplied server screenshot (including plain rank labels).
+        var imagineFun=new PartyListParser(List.of("CodeBendie","ellaslive","TRAINEE","Unrelated"));
+        if(imagineFun.accept("PARTY: ellaslive has joined your party!"))throw new AssertionError("party notification");
+        imagineFun.accept("§b──────── Party Members ────────");
+        imagineFun.accept("§7(2/2) §f☆ §bDVC+ §aCodeBendie, §2TRAINEE §aellaslive");
+        imagineFun.accept("━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+        imagineFun.accept("Unrelated");
+        if(!imagineFun.names().equals(List.of("CodeBendie","ellaslive"))||!imagineFun.leader().equals("CodeBendie"))
+            throw new AssertionError("ImagineFun format "+imagineFun.names()+" leader "+imagineFun.leader());
+        var offline=new PartyListParser(List.of("CodeBendie"));
+        offline.accept("________ Party Members ________\n(2/2) ★ DVC+ CodeBendie, TRAINEE ellaslive");
+        if(!offline.names().equals(List.of("CodeBendie","ellaslive")))throw new AssertionError("offline list "+offline.names());
         System.out.println("PASS server party list formats, leader, and unrelated chat");
     }
 }
