@@ -636,7 +636,13 @@ public final class CosmeticProfile {
         if(save())return true;
         DATA.setProperty("nameTags",""+old);if(before==null)DATA.remove(key);else DATA.setProperty(key,before);return false;
     }
-    public static synchronized boolean dye(int n){if(!isOwned("wolf_dye_"+n)||PLUNDER_OWNED.contains("wolf_dye_"+n))return false;DATA.setProperty("wolfColour",""+n);return save();}
+    public static synchronized boolean dye(int n){if(!isOwned("wolf_dye_"+n)||PLUNDER_OWNED.contains("wolf_dye_"+n))return false;String previous=DATA.getProperty("wolfColour");
+        DATA.setProperty("wolfColour",Integer.toString(n));
+        if(save())return true;
+        if(previous==null)DATA.remove("wolfColour");
+        else DATA.setProperty("wolfColour",previous);
+        return false;
+    }
     public static synchronized int dye(){load();try{return Math.floorMod(Integer.parseInt(DATA.getProperty("wolfColour","0")),10);}catch(Exception e){return 0;}}
     public static synchronized int crateCount(String crateId) {
         load();expirePlunderTokenIfNeeded();
@@ -840,7 +846,14 @@ public final class CosmeticProfile {
     }
     /** Validated reward identifiers from the pass, gifts and redemption service. */
     public static synchronized boolean grantPermanentReward(String id){
-        load();if(!grantReward(id))return false;save();return true;
+        load();
+        Properties before=new Properties();before.putAll(DATA);
+        Set<String> ownedBefore=new HashSet<>(PLUNDER_OWNED);
+        if(!grantReward(id))return false;
+        if(save())return true;
+        DATA.clear();DATA.putAll(before);
+        PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(ownedBefore);
+        return false;
     }
     private static boolean incrementRewardCount(String key){
         int count=0;try{count=Math.max(0,Integer.parseInt(DATA.getProperty(key,"0")));}catch(NumberFormatException ignored){}
@@ -852,7 +865,9 @@ public final class CosmeticProfile {
         if(id.equals("name_tag"))return incrementRewardCount("nameTags");
         if(id.startsWith("bingold:")){
             try{int amount=Integer.parseInt(id.substring(8));if(amount<1||amount>1_000_000)return false;
-                DATA.setProperty("bingold",Integer.toString((int)Math.min(Integer.MAX_VALUE,(long)Integer.parseInt(DATA.getProperty("bingold","300"))+amount)));}
+                int balance=Integer.parseInt(DATA.getProperty("bingold","300"));
+                if(balance>Integer.MAX_VALUE-amount)return false;
+                DATA.setProperty("bingold",Integer.toString(balance+amount));}
             catch(NumberFormatException e){return false;}
         }else if(id.startsWith("crate:")){
             String crate=id.substring(6);
