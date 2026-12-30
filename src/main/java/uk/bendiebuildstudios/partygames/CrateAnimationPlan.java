@@ -7,7 +7,7 @@ public final class CrateAnimationPlan {
     public static final long DURATION_MS=3000;
     public static final int WINNING_TILE=24;
     private CrateAnimationPlan(){}
-    public static boolean usesCrate(String animation){return "animation_chest".equals(animation);}
+    public static boolean usesCrate(String animation){return "animation_chest".equals(animation)||"animation_open".equals(animation);}
     public static double progress(long elapsed){return Math.max(0,Math.min(1,(double)elapsed/DURATION_MS));}
     public static double rollPosition(double progress){
         double remaining=1-Math.max(0,Math.min(1,progress));

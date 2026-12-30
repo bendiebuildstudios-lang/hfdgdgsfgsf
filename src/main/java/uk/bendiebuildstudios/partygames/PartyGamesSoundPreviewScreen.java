@@ -22,6 +22,8 @@ public final class PartyGamesSoundPreviewScreen extends Screen {
         this.theme = theme;
     }
 
+    @Override public void removed(){PartyGamesAudio.stopNumberCall();super.removed();}
+
     private void layout() {
         int count = theme.imageCount();
         columns = Math.max(1, (int)Math.ceil(Math.sqrt(count * (width / (double)Math.max(1, height)))));

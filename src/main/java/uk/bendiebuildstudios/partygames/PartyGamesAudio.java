@@ -133,7 +133,12 @@ public final class PartyGamesAudio {
     }
     static void playPetReaction(int action){
         String pack=CosmeticProfile.equippedSoundPack();
-        if(pack.isBlank()||pack.equals("sound_default"))return;
+        if(pack.isBlank()||pack.equals("sound_default")){
+            String pet=CosmeticProfile.equipped();
+            if(pet.isBlank()||!CosmeticProfile.isOwned(pet))return;
+            if(pet.equals("wolf")&&!CosmeticProfile.isOwned("sound_wolf"))return;
+            pack=pet;
+        }
         playMinecraftSound(petClip(pack,action),1f);
     }
     public static void playPetInteract(){playPetReaction(2);}

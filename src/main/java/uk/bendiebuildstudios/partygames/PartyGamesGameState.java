@@ -772,6 +772,7 @@ public final class PartyGamesGameState {
     public static void interactWithPet() {
         // Pet clicks only toggle a sit/stand pose; number marks control hearts and angry reactions.
         if(CosmeticProfile.equipped().equals("slime"))splitSlime();
+        petMoodTicks=24;petHappyReaction=true;
         petActionTicks = 36;
         petSittingReaction = !petSittingReaction;
         PartyGamesAudio.playPetInteract();

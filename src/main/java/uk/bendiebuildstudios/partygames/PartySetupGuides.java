@@ -59,6 +59,7 @@ final class PartySetupGuides {
         "Open /bingo and run a practice round. Verify the caller, number and last-five displays, animations and route. Switch to another hall via /bmap use <hall> to check its settings remain separate."
     );
     static final List<String> COSMETICS = List.of(
+        "Hold your coin, villager reward and party microphone in turn. Run /bcosmetics setcoin, /bcosmetics setemerald and /bcosmetics setmic. For game icons use /amap seticon <game> or /bmap seticon <mode>.",
         "Hold the full item model for a hat: /bcosmetics createhat <name> shop <price>, or /bcosmetics createhat <name> battlepass <tier>. Use sethat or addhat as aliases.",
         "List with /bcosmetics hats. Adjust pet-specific fit with /bcosmetics hatfit <name> <pet> <height> <scale>. Preview the hat on a pet before offering it.",
         "Hold your crate model and run /bcosmetics setcrate <all|companion|rare|mythic>. /bcosmetics resetcrate restores defaults.",

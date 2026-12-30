@@ -932,6 +932,7 @@ public final class CosmeticProfile {
             if(!incrementRewardCount("crateKeys"))return false;
         }else if(id.matches("[a-z0-9_]{1,64}")){
             DATA.setProperty("owned."+id,"true");
+            if(id.equals("wolf"))DATA.setProperty("owned.sound_wolf","true");
             PLUNDER_OWNED.remove(id);DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));
         }else return false;
         return true;

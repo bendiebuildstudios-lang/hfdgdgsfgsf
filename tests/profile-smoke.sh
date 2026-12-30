@@ -112,13 +112,18 @@ public final class ProfileSmoke {
     Files.delete(block);
     check(CosmeticProfile.openCrate("crate_rare"),"opening works after save recovers");
     check(CosmeticProfile.crateKeyCount()==keys&&!CosmeticProfile.openCrate("invalid"),"reusable key and invalid crate guard");
-    for(String animation:CosmeticProfile.CRATE_ANIMATIONS)check(CrateAnimationPlan.usesCrate(animation)==animation.equals("animation_chest"),"only chest animation uses chest");
+    for(String animation:CosmeticProfile.CRATE_ANIMATIONS)check(CrateAnimationPlan.usesCrate(animation)==(animation.equals("animation_chest")||animation.equals("animation_open")),"only chest reveals use a chest");
     check(CrateAnimationPlan.progress(-1)==0&&CrateAnimationPlan.progress(99999)==1,"animation progress bounds");
     check(CrateAnimationPlan.rollPosition(0)==0&&CrateAnimationPlan.rollPosition(.5)<CrateAnimationPlan.rollPosition(1),"roll settles");
     check(CrateAnimationPlan.rollPosition(1)==CrateAnimationPlan.WINNING_TILE,"roll aligns winning tile");
     check(CrateAnimationPlan.rollReward(List.of("other"),"winner",CrateAnimationPlan.WINNING_TILE).equals("winner"),"roll lands on exact outcome");
     check(CrateAnimationPlan.rollReward(List.of(),"winner",-4).equals("winner"),"empty pool safe");
     int giftBalance=CosmeticProfile.bingold();
+    check(!CosmeticProfile.chargeGift(-1)&&!CosmeticProfile.chargeGift(giftBalance+1),"reject invalid and unaffordable gifts");
+    check(CosmeticProfile.chargeGift(1)&&CosmeticProfile.bingold()==giftBalance-1,"gift debit");
+    check(CosmeticProfile.addBingold(1)==giftBalance,"gift refund");
+    check(CosmeticProfile.passExclusive("accessory_hat")&&!CosmeticProfile.passExclusive("crate_key"),"pass exclusivity");
+    check(CosmeticProfile.CRATE_ANIMATIONS.contains("animation_open"),"second chest animation");
     check(CosmeticProfile.applyRewardReceipt("gift-present-1","bingold:125","CodeBendie"),"gift grant and presentation saved");
     check(CosmeticProfile.bingold()==giftBalance+125,"gift paid exactly once");
     check(CosmeticProfile.pendingGifts().size()==1&&CosmeticProfile.pendingGifts().get(0).sender().equals("CodeBendie"),"verified sender in inbox");
@@ -130,6 +135,7 @@ public final class ProfileSmoke {
     check(CosmeticProfile.dismissGift("gift-present-1")&&CosmeticProfile.pendingGifts().isEmpty(),"opening removes only presentation");
     check(CosmeticProfile.applyRewardReceipt("gift-present-1","bingold:125","CodeBendie")&&CosmeticProfile.pendingGifts().isEmpty(),"acked retry cannot reopen");
     Files.createDirectory(block);
+    check(!CosmeticProfile.chargeGift(1)&&CosmeticProfile.bingold()==giftBalance+125,"failed gift debit restores wallet");
     check(!CosmeticProfile.applyRewardReceipt("gift-failed","bingold:125","CodeBendie")&&CosmeticProfile.pendingGifts().isEmpty(),"failed save rolls back gift inbox");
     check(CosmeticProfile.bingold()==giftBalance+125,"failed save rolls back wallet");
     Files.delete(block);

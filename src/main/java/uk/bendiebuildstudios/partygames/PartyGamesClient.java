@@ -213,7 +213,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 1047;
+    public static final int VARIANT = 1048;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -1032,6 +1032,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return redeemed ? 1 : 0;
                 })));
             java.util.function.Consumer<String> registerImageTest = root -> dispatcher.register(ClientCommands.literal(root)
+                .executes(c->{Minecraft.getInstance().gui.setScreen(new BingoToolsScreen());return 1;})
                 .then(ClientCommands.literal("british").executes(c->{Minecraft.getInstance().gui.setScreen(new BingoToolsScreen(PartyGamesGameState.Mode.BRITISH_90));return 1;}))
                 .then(ClientCommands.literal("american").executes(c->{Minecraft.getInstance().gui.setScreen(new BingoToolsScreen(PartyGamesGameState.Mode.AMERICAN_75));return 1;}))
                 .then(ClientCommands.literal("arcade").executes(c->{Minecraft.getInstance().gui.setScreen(new BingoToolsScreen(PartyGamesGameState.Mode.ARCADE_4X4));return 1;}))
