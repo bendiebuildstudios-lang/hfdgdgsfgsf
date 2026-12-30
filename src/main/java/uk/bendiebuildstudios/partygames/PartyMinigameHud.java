@@ -42,9 +42,7 @@ public final class PartyMinigameHud implements HudElement {
                 graphics.fill(centre-125,110,centre+125,126,0xDD07130D);
                 graphics.centeredText(client.font,Component.literal(arrows[sector]+"  MINIGAME MAP WAYPOINT  •  "+distance+"m"),centre,113,0xFFFFFFFF);
             }
-            boolean clearedHunger = PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
-                && PartyMinigameState.winner().isEmpty() && PartyMinigameState.players().isEmpty();
-            if (!clearedHunger && !PartyBingoPopout.enabled())
+            if (PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES && !PartyBingoPopout.enabled())
                 PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,relayMembers);
             return;
         }
@@ -66,6 +64,7 @@ public final class PartyMinigameHud implements HudElement {
         String localMemberId=PartyMinigameState.localPlayerId();
         var connection=client.getConnection();
         for(PartyMinigameState.PlayerState member:PartyMinigameState.players()){
+            if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES && !member.alive) continue;
             PartyGamesRelayClient.Player relay=relayMembers.stream().filter(p->p.id().equals(member.id)).findFirst().orElse(null);
             String uuid=relay!=null?relay.uuid():(member.id.startsWith("server:")?member.id.substring(7):member.id.startsWith("solo:")?member.id.substring(5):"");
             boolean stillHere;

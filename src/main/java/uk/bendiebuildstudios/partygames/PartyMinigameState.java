@@ -68,6 +68,8 @@ public final class PartyMinigameState {
     private static boolean active;
     private static String status = "Choose a minigame";
     private static int round = 0, timer = 0, tasksRequired = 3;
+    private static int leftHungerRound = -1;
+    private static String leftHungerLobby = "";
     private static int hungerCountdownTicks;
     private static int amongUsCountdownTicks,amongUsGoTicks;
     private static boolean hungerTraining;
@@ -400,6 +402,7 @@ public final class PartyMinigameState {
     }
     private static synchronized void startRound(Game selected,List<PartyGamesRelayClient.Player> party,boolean solo) {
         hungerTraining=false;trainingLevel=null;amongUsCountdownTicks=0;amongUsGoTicks=0;
+        leftHungerRound = -1;
         soloTest=solo;
         if (party == null) party = List.of();
         restoreHiddenPlayers();
@@ -1552,6 +1555,10 @@ public final class PartyMinigameState {
         end("GAME ENDED BY HOST");
     }
     public static synchronized void leaveGame(){
+        if (game == Game.HUNGER_GAMES && active && !soloTest && !PartyGamesRelayClient.isHost()) {
+            leftHungerRound = round;
+            leftHungerLobby = PartyGamesRelayClient.lobbyCode();
+        }
         if (game == Game.HUNGER_GAMES && !hungerTraining &&
                 (!active || (!soloTest && !PartyGamesRelayClient.isHost()))) clearCancelledHungerMatch();
         if(soloTest||PartyGamesRelayClient.isHost())endByHost();
@@ -1633,6 +1640,11 @@ public final class PartyMinigameState {
     public static synchronized void applySnapshot(JsonObject in) {
         if (in == null||hungerTraining||(PartyGamesRelayClient.isHost()&&!soloTest&&in.has("game")&&"HUNGER_GAMES".equals(in.get("game").getAsString()))) return;
         try {
+            if (leftHungerRound >= 0 && "HUNGER_GAMES".equals(in.get("game").getAsString())) {
+                if (in.has("round") && in.get("round").getAsInt() == leftHungerRound
+                        && java.util.Objects.equals(leftHungerLobby, PartyGamesRelayClient.lobbyCode())) return;
+                leftHungerRound = -1;
+            }
             boolean wasMeeting=meetingActive;int previousRound=round;
             game = Game.valueOf(in.get("game").getAsString());
             int previousAmong=amongUsCountdownSeconds();
