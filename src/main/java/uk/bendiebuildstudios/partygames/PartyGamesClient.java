@@ -64,7 +64,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 44;
+    public static final int VARIANT = 45;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -337,6 +337,18 @@ public final class PartyGamesClient implements ClientModInitializer {
                     boolean ok=CosmeticProfile.rename(StringArgumentType.getString(c,"name"));c.getSource().sendFeedback(Component.literal(ok?"Pet renamed.":"Requires a Name Tag and a name of 1-24 characters."));return ok?1:0;})))
                 .then(ClientCommands.literal("dye").then(ClientCommands.argument("index",IntegerArgumentType.integer(0,9)).executes(c->{
                     boolean ok=CosmeticProfile.dye(IntegerArgumentType.getInteger(c,"index"));c.getSource().sendFeedback(Component.literal(ok?"Wolf collar dyed.":"Unlock this dye in the Battle Pass."));return ok?1:0;})))
+                .then(ClientCommands.literal("if").then(ClientCommands.argument("entry",StringArgumentType.greedyString()).executes(c->{
+                    String spec=StringArgumentType.getString(c,"entry");
+                    int slot=ParkItems.nextSlot();
+                    int split=spec.indexOf('|');
+                    if(split<1||spec.substring(0,split).isBlank()||spec.substring(split+1).isBlank()){
+                        c.getSource().sendFeedback(Component.literal("§eHold an item and use /bingo if <name> | <subtitle>"));return 0;
+                    }
+                    if(slot==0){c.getSource().sendFeedback(Component.literal("§eAll 40 IF slots are filled. Use /bingo imaginefun <slot> <name> | <subtitle> to replace one."));return 0;}
+                    boolean ok=ParkItems.put(slot,spec);
+                    c.getSource().sendFeedback(Component.literal(ok?"§aIF #"+slot+" • "+ParkItems.name(slot)+" • "+ParkItems.count()+"/40":"§cCould not save. Hold an item in your main hand."));
+                    return ok?1:0;
+                })))
                 .then(ClientCommands.literal("imaginefun").requires(src->authorizedDeveloper()).then(ClientCommands.argument("slot",IntegerArgumentType.integer(1,40)).then(ClientCommands.argument("name",StringArgumentType.greedyString()).executes(c->{
                     boolean ok=ParkItems.put(IntegerArgumentType.getInteger(c,"slot"),StringArgumentType.getString(c,"name"));c.getSource().sendFeedback(Component.literal(ok?"Model saved. "+ParkItems.count()+"/40":"Hold an item and supply a name."));return ok?1:0;}))))
                 .executes(context -> {
@@ -897,6 +909,9 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return redeemed ? 1 : 0;
                 })));
             java.util.function.Consumer<String> registerImageTest = root -> dispatcher.register(ClientCommands.literal(root)
+                .then(ClientCommands.literal("pokemon").executes(c -> testImage(c.getSource(), PartyGamesImageTheme.Theme.POKEMON)))
+                .then(ClientCommands.literal("imaginefun").executes(c -> testImage(c.getSource(), PartyGamesImageTheme.Theme.IMAGINEFUN)))
+                .then(ClientCommands.literal("if").executes(c -> testImage(c.getSource(), PartyGamesImageTheme.Theme.IMAGINEFUN)))
                 .then(ClientCommands.literal("food").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.FOOD)))
                 .then(ClientCommands.literal("fortnite").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.FORTNITE)))
                 .then(ClientCommands.literal("marvel").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.MARVEL)))

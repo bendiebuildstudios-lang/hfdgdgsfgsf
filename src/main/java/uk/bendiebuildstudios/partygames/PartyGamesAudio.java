@@ -104,7 +104,7 @@ public final class PartyGamesAudio {
             case FOOD -> "bbq";
             case FORTNITE -> "fortnite";
             case DISNEY -> "disney";
-            case IMAGINEFUN -> "imaginefun";case MARVEL -> "marvel";
+            case POKEMON -> "pokemon";case IMAGINEFUN -> "imaginefun";case MARVEL -> "marvel";
         };
     }
 
@@ -289,7 +289,8 @@ public final class PartyGamesAudio {
                 };
                 yield track > 0 ? "bingo/image/disney/" + track : null;
             }
-            case IMAGINEFUN -> "bingo/image/imaginefun/"+number;
+            case POKEMON -> "bingo/image/pokemon/"+number;
+            case IMAGINEFUN -> Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID,"sounds/bingo/image/imaginefun/"+number+".ogg")).isPresent() ? "bingo/image/imaginefun/"+number : null;
             case MARVEL -> {
                 int track = switch (theme.imageId(number)) {
                     case "sm" -> 4; case "am" -> 8; case "bp" -> 16; case "bw" -> 6; case "ca" -> 2;
@@ -314,6 +315,8 @@ public final class PartyGamesAudio {
             return path.endsWith("/26") ? "A tale as old as time! — Rose Princess / Snow White" : "Princess with seven mini men! — Snow Woman / Snow White";
         if (theme == PartyGamesImageTheme.Theme.MARVEL && theme.imageId(number).equals("to"))
             return path.endsWith("/31") ? "A pile of ash." : "Sorry Tony, too soon.";
+        if(theme==PartyGamesImageTheme.Theme.POKEMON)return theme.imageName(number);
+        if(theme==PartyGamesImageTheme.Theme.IMAGINEFUN)return ParkItems.caption(number);
         return PartyGamesCallouts.imageNumber(theme, number);
     }
 
@@ -341,6 +344,9 @@ public final class PartyGamesAudio {
             case IMAGE_5X5 -> imageNumberSoundPath(PartyGamesGameState.imageTheme, number);
             case ARCADE_4X4 -> number <= 60 ? "bingo/arcade/" + number : null;
         };
+        if(path==null && mode==PartyGamesGameState.Mode.IMAGE_5X5 && PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.IMAGINEFUN){
+            stopNumberCall();currentCaption=ParkItems.caption(number);return;
+        }
         if (path == null) return;
 
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, path);

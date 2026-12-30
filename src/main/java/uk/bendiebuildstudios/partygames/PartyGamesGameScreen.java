@@ -935,7 +935,7 @@ public final class PartyGamesGameScreen extends Screen {
             case BRITISH_90 -> "BINGO CALLER"; case AMERICAN_75 -> "GAME HOST";
             case IMAGE_5X5 -> switch(PartyGamesGameState.imageTheme){
                 case FOOD -> "CHEF HOST"; case FORTNITE -> "JONESY HOST";
-                case MARVEL -> "ALIVEPOOL"; case IMAGINEFUN -> "PARK HOST"; case DISNEY -> "MAGIC HOST";
+                case MARVEL -> "ALIVEPOOL"; case POKEMON -> "TRAINER"; case IMAGINEFUN -> "PARK HOST"; case DISNEY -> "MAGIC HOST";
             };
             case ARCADE_4X4 -> "PUPPET BINGO";
         };
@@ -943,14 +943,14 @@ public final class PartyGamesGameScreen extends Screen {
         int hair=switch(mode){
             case BRITISH_90 -> 0xFF4A2D25; case AMERICAN_75 -> 0xFF252B38;
             case IMAGE_5X5 -> switch(PartyGamesGameState.imageTheme){
-                case FOOD -> 0xFF5A3420; case FORTNITE -> 0xFFB87B36; case MARVEL -> 0xFF171B25; case IMAGINEFUN,DISNEY -> 0xFF6B3A73;
+                case FOOD -> 0xFF5A3420; case FORTNITE -> 0xFFB87B36; case MARVEL -> 0xFF171B25; case POKEMON -> 0xFF173B72; case IMAGINEFUN,DISNEY -> 0xFF6B3A73;
             };
             case ARCADE_4X4 -> 0xFF287B70;
         };
         int jacket=switch(mode){
             case BRITISH_90 -> 0xFF315F91; case AMERICAN_75 -> 0xFF8B303C;
             case IMAGE_5X5 -> switch(PartyGamesGameState.imageTheme){
-                case FOOD -> 0xFF9B4F2C; case FORTNITE -> 0xFF2C79B9; case MARVEL -> 0xFF7B253B; case IMAGINEFUN,DISNEY -> 0xFF7B54A5;
+                case FOOD -> 0xFF9B4F2C; case FORTNITE -> 0xFF2C79B9; case MARVEL -> 0xFF7B253B; case POKEMON -> 0xFFF1B92C; case IMAGINEFUN,DISNEY -> 0xFF7B54A5;
             };
             case ARCADE_4X4 -> 0xFF5D3E91;
         };

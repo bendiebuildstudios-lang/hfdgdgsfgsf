@@ -116,7 +116,7 @@ public final class PartyGamesImageVoteScreen extends Screen {
             int thumbWidth = (cardWidth - thumbGap * 2) / 3;
             for (int picture = 1; picture <= 3; picture++) {
                 int thumbX = imageX + (picture - 1) * (thumbWidth + thumbGap);
-                graphics.blit(theme.textureFor(picture), thumbX, imageY, thumbX + thumbWidth, imageY + cardHeight,
+                ParkItems.drawTheme(graphics,theme,picture, thumbX, imageY, thumbX + thumbWidth, imageY + cardHeight,
                     0.0F, 1.0F, 0.0F, 1.0F);
             }
         }

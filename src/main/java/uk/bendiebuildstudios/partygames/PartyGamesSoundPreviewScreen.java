@@ -53,7 +53,7 @@ public final class PartyGamesSoundPreviewScreen extends Screen {
 
             g.fill(x + 1, y + 1, right - 1, bottom - 1, hovered ? 0xFF52677D : 0xFF202B38);
             int imageBottom = y + Math.max(1, (int)(h * 0.48));
-            g.blit(theme.textureFor(number), x + 3, y + 3, right - 3, imageBottom,
+            ParkItems.drawTheme(g,theme,number, x + 3, y + 3, right - 3, imageBottom,
                 0.0F, 1.0F, 0.0F, 1.0F);
 
             int textY = imageBottom + 2;
@@ -66,7 +66,7 @@ public final class PartyGamesSoundPreviewScreen extends Screen {
             g.centeredText(font, Component.literal(hasSound ? "▶ PLAY SOUND" : "NO SOUND"),
                 x + w / 2, textY + 10, hasSound ? 0xFF8FFFB0 : 0xFFFF8888);
 
-            String subtitle = PartyGamesCallouts.imageNumber(theme, number);
+            String subtitle = theme==PartyGamesImageTheme.Theme.IMAGINEFUN ? ParkItems.caption(number) : PartyGamesCallouts.imageNumber(theme, number);
             var lines = font.split(Component.literal(subtitle), textWidth);
             int maxLines = Math.max(1, (bottom - (textY + 21) - 2) / 9);
             int lineCount = Math.min(Math.min(3, maxLines), lines.size());

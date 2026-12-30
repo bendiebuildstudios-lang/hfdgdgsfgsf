@@ -172,7 +172,8 @@ public final class PartyGamesImageTheme {
             "strongman",
             "tapdancingrabbit",
             "wishmaster"
-        ));
+        )),
+        POKEMON("pokemon","Pokémon",List.of("aipom", "ash_ketchum", "bulbasaur", "charmander", "chimchar", "diglett", "ditto", "eevee", "furret", "gardevoir", "gastly", "gengar", "glaceon", "jigglypuff", "lapras", "lucario", "meowth", "mew", "mewtwo", "mimikyu", "mudkip", "munna", "nurse_joy", "pancham", "psyduck", "pikachu", "piplup", "professor_oak", "snivy", "snorlax", "spheal", "squirtle", "sylveon", "team_rocket", "togepi", "torchic", "totodile", "vulpix", "wailord", "wooper"));
 
         private final String id;
         private final String displayName;

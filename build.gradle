@@ -21,6 +21,7 @@ dependencies {
 }
 
 processResources {
+    exclude "assets/partygames/sounds/bingo/image/ducks/**"
     // Keep the uploaded recordings untouched and package valid resource identifiers.
     filesMatching("assets/partygames/sounds/bingo/american/*.ogg") {
         if (name ==~ /(?:American-[0-9]+|[BINGO])\.ogg/) {
@@ -337,6 +338,10 @@ tasks.register("prepareBingoAudio") {
         // The numbered Disney calls already exist as flat OGGs in sounds/.
         // Stitch and Slinky have separate recordings despite sharing the original track number.
         copyAudio("disney", "disney/audio", "Disney- 20Stitch.ogg", "stitch.ogg")
+        def pokemonCalls = ["aipom","Ash Ketchum","Bulbasaur","Charmander","Chimchar","Diglett","Ditto","Eevee","Furret","Gardevoir","gastly","Gengar","Glaceon","Jigglypuff","Lapras","Lucario","Meowth","Mew","Mewtwo","mimikyu","Mudkip","Munna","NurseJoy","Pancham","Pcsyduck","Pikachu","Piplup","Prof Oak","Snivy]","Snorlax","Spheal","Squirtle","Sylveon","Team rocket","Togepi","Torchic","Totodile","Vulpix","Wailord","Wooper"]
+        pokemonCalls.eachWithIndex { name, index ->
+            copyAudio("pokemon", "pokemon/audio", "Pokemon- ${name}.ogg", "${index+1}/1.ogg")
+        }
         copyAudio("disney", "disney/audio", "Slinky.ogg", "20.ogg")
         copyAudio("disney", "disney/audio", "Disney- 18Tigger.ogg", "23.ogg")
         copyNumbered("marvel", "marvel/audio", /^Marvel- (\d+).*\.ogg$/)
@@ -399,6 +404,17 @@ tasks.register("prepareBingoAudio") {
             ]
         ]
 
+        announcements.pokemon = ["good-luck":"Pokemon- Theme Pokemon.ogg",
+            "here-we-go":"Pokemon- Here we go.ogg",
+            "first-a-line":"Pokemon- First a line.ogg",
+            "then-a-pattern":"Pokemon- Then a Pattern.ogg",
+            "full-house":"Pokemon- Then a full house.ogg",
+            "we-have-a-bingo":"Pokemon- We have a bingo!.ogg",
+            "anyone-else-have-a-bingo":"Pokemon- Anyone else have a bingo.ogg",
+            "eyes-down":"Pokemon- Eyes down.ogg",
+            "bingo-called":"Pokemon- Bingo Called.ogg",
+            "next-game-soon":"Pokemon- Start Soon.ogg",
+            "hang-tight":"Pokemon- Next start soon Hang tight.ogg"]
         announcements.each { theme, clips ->
             clips.each { clip, sourceName ->
                 def folder = theme == "bbq" ? "food/audio" : theme + "/audio"
