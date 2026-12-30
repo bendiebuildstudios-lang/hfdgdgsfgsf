@@ -1453,12 +1453,12 @@ public final class PartyGamesMenuScreen extends Screen {
         }else if(page==Page.PROFILE){
             int x=width/2;
             if(mc.player!=null)PartyGamesGameScreen.drawPlayerPreviewSafe(g,5,52,x-12,height-32,Math.min(78,(height-90)/3),x/2,cy,mc.player);
-            pet(g,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),x-44,height-78,.74f);
+            pet(g,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),Math.max(42,x-44),height-78,.74f);
             String[] info={"PLAYER PROFILE","Bingo wins   "+CosmeticProfile.wins(),"Pass tier   "+CosmeticProfile.battlePassTier()+" / 60","Pet   "+CosmeticProfile.petName(CosmeticProfile.equipped()),"Hat   "+rewardName(CosmeticProfile.equippedAccessory()),"Name tags   "+CosmeticProfile.tags()};
             for(int i=0;i<info.length;i++)label(g,info[i],x+5,48+i*16,i==0?GOLD:WHITE);
             for(int i=0;i<2;i++){boolean hud=i==1;key(g,(hud?"HUD":"MENU")+" COLOUR",x+5,146+i*23,x-15,19,false,()->CosmeticProfile.changeTint(hud));}
             key(g,"EDIT COSMETICS",x+5,height-32,x-15,23,true,()->go(Page.INVENTORY));
-            zones.add(new Area(4,height-128,x-4,96,()->{if(!PartyGamesGameState.collectPetEmerald())PartyGamesGameState.interactWithPet();}));
+            zones.add(new Area(Math.max(4,x-88),height-128,Math.min(88,x-4),96,()->{if(!PartyGamesGameState.collectPetEmerald())PartyGamesGameState.interactWithPet();PartyGamesGameState.petMoodTicks=24;PartyGamesGameState.petHappyReaction=true;}));
         }else if(page==Page.REDEEM){
             int y=cy-82;
             for(int i=0;i<5;i++){int x=cx-75+i*31;pad(g,x,y,26,24,i==redeemCodeValue.length()?GOLD:accent());centered(g,i<redeemCodeValue.length()?redeemCodeValue.substring(i,i+1):"–",x+13,y+8,WHITE);}
@@ -1654,6 +1654,7 @@ public final class PartyGamesMenuScreen extends Screen {
         wrappedLabel(g,notice.isEmpty()?shopItemDescription(id):notice,x+3,top+size+20,space-6,10,2,WHITE);
         if(section==2){key(g,"PLAY",x,height-57,space/2-2,19,false,()->listen(id));key(g,"STOP",cx,height-57,space/2-2,19,false,this::stopSample);}
         if(section==6)key(g,"PREVIEW",x,height-57,space,19,false,()->demo(id));
+        if(petReward(id))key(g,"PREVIEW INTERACTION",x,height-57,space,19,false,()->{PartyGamesGameState.petActionTicks=24;PartyGamesGameState.petMoodTicks=24;PartyGamesGameState.petHappyReaction=true;});
         key(g,"BACK",x,height-31,space/3,21,false,()->{chosen=-1;stopSample();});
         boolean owned=CosmeticProfile.isOwned(id)&&!id.startsWith("crate_");
         if(section!=2||sub==0)key(g,owned?"EQUIP":price>CosmeticProfile.bingold()?"NEED "+price:"BUY ◆ "+price,x+space/3+3,height-31,space*2/3-4,21,true,()->{
