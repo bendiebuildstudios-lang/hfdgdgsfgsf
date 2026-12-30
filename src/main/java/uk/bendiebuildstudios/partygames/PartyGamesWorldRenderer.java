@@ -95,6 +95,14 @@ public final class PartyGamesWorldRenderer {
                     for (BlockPos pad : pads) {
                         double x = pad.getX(), y = pad.getY() + .06, z = pad.getZ();
                         floorQuad(out,pose,x,y,z,x+1,y,z+1,35,255,130,alpha);
+                        // Keep a raised luminous border visible above slabs and around the player's feet.
+                        for (double lift : new double[]{.04, .54}) {
+                            double top = y + lift;
+                            for (double offset : new double[]{0, .91}) {
+                                floorQuad(out,pose,x+offset,top,z,x+offset+.09,top,z+1,100,255,145,245);
+                                floorQuad(out,pose,x,top,z+offset,x+1,top,z+offset+.09,100,255,145,245);
+                            }
+                        }
                         if (!pad.equals(standing)) podiumBeacon(out,pose,x+.5,y,z+.5,alpha);
                         floorQuad(out,pose,x+.16,y+.01,z+.16,x+.84,y,z+.84,255,230,55,235);
                     }

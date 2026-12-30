@@ -279,8 +279,9 @@ public final class PartyMinigameState {
     public static synchronized int clearHungerGamesPlayers(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         if (game == Game.HUNGER_GAMES && active && !hungerTraining) {
             if (!soloTest && !PartyGamesRelayClient.isHost()) {
-                source.sendFeedback(Component.literal("§eOnly the host can clear a running match. Use /hg leave to leave."));
-                return 0;
+                leaveGame();
+                source.sendFeedback(Component.literal("§eLeft Hunger Games and cleared your local roster. The host's match continues."));
+                return 1;
             }
             endByHost();
         } else if (game == Game.HUNGER_GAMES && !active) {
@@ -406,6 +407,7 @@ public final class PartyMinigameState {
         soloTest=solo;
         if (party == null) party = List.of();
         restoreHiddenPlayers();
+        if (selected == Game.HUNGER_GAMES) PartyGamesGameState.hideBingoHeadsForHunger = true;
         game = selected; active = true; round++; timer = selected == Game.ROCK_PAPER_SCISSORS ? 10 * 20 : 20 * 180; winner = ""; hungerCountdownTicks = 0;
         meetingActive = false;meetingFlashTicks=0;meetingTicks=0;lightsSabotaged = false; sabotageTicks = 0; votes.clear();
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
@@ -1539,6 +1541,7 @@ public final class PartyMinigameState {
     }
 
     private static void clearCancelledHungerMatch() {
+        PartyGamesGameState.hideBingoHeadsForHunger = true;
         restoreHiddenPlayers();
         PLAYERS.clear();
         HUNGER_GAMES_SELECTION.clear();
@@ -1647,6 +1650,7 @@ public final class PartyMinigameState {
             }
             boolean wasMeeting=meetingActive;int previousRound=round;
             game = Game.valueOf(in.get("game").getAsString());
+            if (game == Game.HUNGER_GAMES) PartyGamesGameState.hideBingoHeadsForHunger = true;
             int previousAmong=amongUsCountdownSeconds();
             amongUsCountdownTicks=in.has("amongUsCountdownTicks")?Math.max(0,in.get("amongUsCountdownTicks").getAsInt()):0;
             int nextAmong=amongUsCountdownSeconds();

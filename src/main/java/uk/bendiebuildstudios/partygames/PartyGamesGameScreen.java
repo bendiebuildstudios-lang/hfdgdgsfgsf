@@ -622,7 +622,7 @@ public final class PartyGamesGameScreen extends Screen {
     }
 
     public static void drawPartyHeads(GuiGraphicsExtractor graphics, int width, int y) {
-        drawPartyHeads(graphics,width,y,displayPlayers());
+        if (!PartyGamesGameState.hideBingoHeadsForHunger) drawPartyHeads(graphics,width,y,displayPlayers());
     }
 
     public static void drawPartyHeads(GuiGraphicsExtractor graphics, int width, int y, List<PartyGamesRelayClient.Player> players) {

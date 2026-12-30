@@ -68,7 +68,10 @@ public final class PartyGamesGameState {
         if (theme == PartyGamesImageTheme.Theme.DISNEY) PartyDisneySnowWoman.begin();
     }
 
+    static boolean hideBingoHeadsForHunger;
+
     public static void start(Mode selectedMode) {
+        hideBingoHeadsForHunger = false;
         BingoHallManager.selectPreset(selectedMode,imageTheme);BingoHallManager.announceBingoStart();
         gameId = UUID.randomUUID().toString();
         acceptedRemoteClaims.clear();

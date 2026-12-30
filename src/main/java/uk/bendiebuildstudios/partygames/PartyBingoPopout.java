@@ -87,7 +87,7 @@ public final class PartyBingoPopout {
                 int mx=pos[0]+Math.round(54*petScale),my=pos[1]+Math.round(45*petScale);
                 PartyGamesGameScreen.drawPetPreviewScaled(g,mc.font,pos[0],pos[1],mx,my,petScale);
             }
-            drawPlayers(g, mc, w, h);
+            if (!PartyGamesGameState.hideBingoHeadsForHunger) drawPlayers(g, mc, w, h);
             drawCard(g, mc, w, h);
             drawBingoButton(g, mc, w, h);
             if(popoutSettingsOpen)drawResizeHandles(g,w,h);

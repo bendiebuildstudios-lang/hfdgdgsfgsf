@@ -7,6 +7,34 @@ import net.minecraft.network.chat.Component;
 
 /** Direction guidance for the nearest unfinished Among Us task. */
 public final class PartyMinigameHud implements HudElement {
+    private static String podiumHint(Minecraft client) {
+        var player = client.player;
+        var pads = HungerGamesMapManager.activeArena().spawns();
+        if (pads.contains(player.blockPosition())) return "READY • Stay on your podium";
+        var occupied = new java.util.HashSet<net.minecraft.core.BlockPos>();
+        if (client.level != null) {
+            var names = new java.util.HashSet<String>();
+            for (var p : PartyMinigameState.players()) names.add(p.name);
+            for (var p : client.level.players()) {
+                if (names.contains(p.getName().getString())) occupied.add(p.blockPosition());
+            }
+        }
+        double best = Double.POSITIVE_INFINITY;
+        String hint = "No free podium • Check /hgmap spawn";
+        for (var pad : pads) {
+            if (occupied.contains(pad)) continue;
+            double dx = pad.getX()+.5-player.getX(), dz = pad.getZ()+.5-player.getZ();
+            double dy = pad.getY()-player.getY();
+            double distance = Math.sqrt(dx*dx + dy*dy + dz*dz);
+            if (distance >= best) continue;
+            best = distance;
+            double bearing = Math.toDegrees(Math.atan2(-dx,dz))-player.getYRot();
+            int sector = Math.floorMod((int)Math.round(bearing/45),8);
+            hint = "↑↗→↘↓↙←↖".charAt(sector) + " Stand on glowing podium • " + (int)Math.ceil(best) + "m";
+        }
+        return hint;
+    }
+
     private static int suitColour(int index) {
         int[] colours={0xFFE34B59,0xFF5599FF,0xFF55D878,0xFFFFD34E,0xFFB46BE8,0xFF35D8D0,
             0xFFFF9A42,0xFFFF83B8,0xFF9BDF48,0xFFFF55E5,0xFF8ADCF0,0xFFBFC7D2,
@@ -60,6 +88,17 @@ public final class PartyMinigameHud implements HudElement {
                 if(seconds>0)return;
             }
         }
+        if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
+                && PartyMinigameState.hungerCountdownSeconds() > 0) {
+            if (PartyMinigameState.status().startsWith("Waiting")) {
+                int cx = graphics.guiWidth()/2;
+                graphics.fill(cx-115, 26, cx+115, 58, 0xEC071621);
+                graphics.fill(cx-115, 26, cx+115, 28, 0xFF55FF88);
+                graphics.centeredText(client.font, Component.literal("Waiting for other players to join"), cx, 32, 0xFFFFFFFF);
+                graphics.centeredText(client.font, Component.literal(podiumHint(client)), cx, 45, 0xFF70FF99);
+                return;
+            }
+        }
         java.util.List<PartyGamesRelayClient.Player> visibleMembers=new java.util.ArrayList<>();
         String localMemberId=PartyMinigameState.localPlayerId();
         var connection=client.getConnection();
@@ -85,7 +124,7 @@ public final class PartyMinigameHud implements HudElement {
             }
         } else if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
             PartyGamesGameScreen.drawPartyHeadsCentered(graphics,graphics.guiWidth(),8,visibleMembers);
-        else if(!PartyMinigameState.hungerTraining())PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
+        else if(!PartyMinigameState.hungerTraining() && (PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES || PartyMinigameState.hungerCountdownSeconds()==0))PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
         if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES){
             var me=PartyMinigameState.player(localMemberId);
             if(me!=null){
@@ -131,14 +170,6 @@ public final class PartyMinigameHud implements HudElement {
             graphics.centeredText(client.font,Component.literal("/hgmap mannequin remove to exit"),graphics.guiWidth()/2,25,0xFFFFFFFF);
             var dummy=PartyMinigameState.players().stream().filter(p->p.botPositionSet).findFirst().orElse(null);
             if(dummy!=null)graphics.centeredText(client.font,Component.literal("Health "+dummy.health+"/20  •  Shield "+dummy.shield+"/20"),graphics.guiWidth()/2,38,0xFFFFFFFF);
-        }
-        if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&PartyMinigameState.status().startsWith("Waiting")){
-            boolean ready = client.player != null && HungerGamesMapManager.activeArena().spawns().contains(client.player.blockPosition());
-            int cx = graphics.guiWidth()/2;
-            graphics.fill(cx-110, 25, cx+110, 52, 0xE0071621);
-            graphics.centeredText(client.font,Component.literal("WAITING FOR OTHER PLAYERS TO JOIN"),cx,29,0xFFFFFFFF);
-            graphics.centeredText(client.font,Component.literal(ready ? "READY • STAY ON YOUR PODIUM" : "STAND ON A GLOWING PODIUM"),
-                cx,41,ready ? 0xFF7CFF91 : 0xFFFFD84D);
         }
         if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
             && PartyMinigameState.hungerCountdownSeconds() > 0 && !PartyMinigameState.status().startsWith("Waiting")) {
