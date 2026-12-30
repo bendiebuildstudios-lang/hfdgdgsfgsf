@@ -662,27 +662,46 @@ public final class CosmeticProfile {
 
     public static synchronized boolean buyCrate(String crateId, int price) {
         load();
-        if (!validCrate(crateId) || crateCount(crateId)==Integer.MAX_VALUE || price < 0 || (!plunderActive() && bingold() < price)) return false;
-        if (!plunderActive()) DATA.setProperty("bingold", Integer.toString(bingold() - price));
-        if (plunderActive()) {
-            int count = PLUNDER_CRATES.getOrDefault(crateId, 0) + 1;
-            PLUNDER_CRATES.put(crateId, count);
-            DATA.setProperty("plunderCrateCount." + crateId, Integer.toString(count));
-        } else DATA.setProperty("crateCount." + crateId, Integer.toString(crateCount(crateId) + 1));
-        save();
-        return true;
+        if (!validCrate(crateId) || price < 0 || crateCount(crateId) == Integer.MAX_VALUE) return false;
+        return purchaseCrateItem(crateId, price, false);
     }
 
     public static synchronized boolean buyCrateKey(int price) {
         load();
-        if (crateKeyCount()==Integer.MAX_VALUE || price < 0 || (!plunderActive() && bingold() < price)) return false;
-        if (!plunderActive()) DATA.setProperty("bingold", Integer.toString(bingold() - price));
-        if (plunderActive()) {
+        if (price < 0 || crateKeyCount() == Integer.MAX_VALUE) return false;
+        return purchaseCrateItem(null, price, true);
+    }
+
+    private static boolean purchaseCrateItem(String crateId, int price, boolean key) {
+        // Use one token decision for both payment and inventory.
+        boolean temporary = plunderActive();
+        int balance = bingold();
+        if (!temporary && balance < price) return false;
+
+        Properties before = new Properties();
+        before.putAll(DATA);
+        int oldKeys = PLUNDER_KEYS;
+        Integer oldCount = key ? null : PLUNDER_CRATES.get(crateId);
+        if (!temporary) {
+            if (!incrementRewardCount(key ? "crateKeys" : "crateCount." + crateId)) return false;
+            DATA.setProperty("bingold", Integer.toString(balance - price));
+        } else if (key) {
             PLUNDER_KEYS++;
             DATA.setProperty("plunderKeys", Integer.toString(PLUNDER_KEYS));
-        } else DATA.setProperty("crateKeys", Integer.toString(crateKeyCount() + 1));
-        save();
-        return true;
+        } else {
+            int count = oldCount == null ? 1 : oldCount + 1;
+            PLUNDER_CRATES.put(crateId, count);
+            DATA.setProperty("plunderCrateCount." + crateId, Integer.toString(count));
+        }
+        if (save()) return true;
+        DATA.clear();
+        DATA.putAll(before);
+        PLUNDER_KEYS = oldKeys;
+        if (!key) {
+            if (oldCount == null) PLUNDER_CRATES.remove(crateId);
+            else PLUNDER_CRATES.put(crateId, oldCount);
+        }
+        return false;
     }
 
     public static synchronized String lastCrateReward() { return lastCrateReward; }
