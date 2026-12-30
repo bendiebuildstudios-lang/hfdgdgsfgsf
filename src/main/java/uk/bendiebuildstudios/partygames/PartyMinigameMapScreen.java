@@ -44,7 +44,9 @@ public final class PartyMinigameMapScreen extends Screen {
     }
     public static void receiveVote(String voterId, String map) {
         if (current != null && current.view == View.VOTE && current.hostVote && current.maps.contains(map))
-            current.votes.put(voterId, map);
+            if (voterId != null && !voterId.isBlank() && Minecraft.getInstance().gui.screen() == current
+                    && PartyGamesRelayClient.players().stream().anyMatch(p -> p.id().equals(voterId)))
+                current.votes.putIfAbsent(voterId, map);
     }
     public static void receiveResult(String gameName, String map, String mapJson) {
         try {
@@ -147,7 +149,16 @@ public final class PartyMinigameMapScreen extends Screen {
             openPlay(game);
             return;
         }
-        if (view != View.VOTE || !hostVote || Minecraft.getInstance().gui.screen() != this) return;
+        if (view != View.VOTE || Minecraft.getInstance().gui.screen() != this) return;
+        if (connectedAtOpen && (!PartyGamesRelayClient.isConnected() || hostVote != PartyGamesRelayClient.isHost())) {
+            current = null;
+            openPlay(game);
+            return;
+        }
+        if (!hostVote) { ticksLeft = Math.max(0, ticksLeft-1); return; }
+        var members = PartyGamesRelayClient.players();
+        if (!members.isEmpty()) votes.keySet().removeIf(id -> !id.equals("HOST") &&
+            !id.equals(PartyGamesRelayClient.playerId()) && members.stream().noneMatch(p -> p.id().equals(id)));
         if (--ticksLeft <= 0) resolveVote();
     }
     private void resolveVote() {
@@ -190,7 +201,8 @@ public final class PartyMinigameMapScreen extends Screen {
         } else {
             graphics.centeredText(font, Component.literal(hostVote
                 ? "Voting closes in " + ((ticksLeft + 19) / 20) + "s • votes received: " + votes.size()
-                : (submitted ? "YOUR VOTE IS IN • WAITING FOR THE RESULT" : "PICK THE MAP FOR THIS ROUND")),
+                : (ticksLeft == 0 ? "WAITING FOR THE HOST RESULT" :
+                    (submitted ? "VOTE SUBMITTED" : "PICK A MAP") + " • " + ((ticksLeft + 19) / 20) + "s")),
                 width / 2, 82, 0xFFFFFFFF);
         }
         super.extractRenderState(graphics, mouseX, mouseY, delta);

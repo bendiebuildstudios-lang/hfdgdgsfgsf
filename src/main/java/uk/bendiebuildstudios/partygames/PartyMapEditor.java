@@ -320,10 +320,15 @@ public final class PartyMapEditor {
    int minX=Math.min(boundsPos1.x(),boundsPos2.x()),maxX=Math.max(boundsPos1.x(),boundsPos2.x());
    int minZ=Math.min(boundsPos1.z(),boundsPos2.z()),maxZ=Math.max(boundsPos1.z(),boundsPos2.z());
    int floorY=Math.min(boundsPos1.y(),boundsPos2.y());if((long)(maxX-minX+1)*(maxZ-minZ+1)>200000L){source.sendFeedback(Component.literal("§cSelected rectangle is too large (maximum 200,000 floor tiles)."));return 0;}
+   var oldArea=new LinkedHashSet<>(area);
+   int oldY=recordingY;
+   boolean wasRecording=recording,showingBeacons=beacons;
    area.clear();for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++)area.add(new Point(x,floorY,z));
    recordingY=floorY;recording=false;beacons=true;
    try{saveToDisk();source.sendFeedback(Component.literal("§aFilled the pos1/pos2 rectangle with "+area.size()+" floor tiles. You can still use /amap edit to walk-add or erase tiles."));completeGuide(1,source);return 1;}
-   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save filled rectangle."));return 0;}
+   catch(IOException ex){
+    area.clear();area.addAll(oldArea);recordingY=oldY;recording=wasRecording;beacons=showingBeacons;
+    source.sendFeedback(Component.literal("§cCould not save filled rectangle. Previous boundary restored."));return 0;}
   }
   if(mapName.isBlank()||area.size()<8){source.sendFeedback(Component.literal("§cRecord a closed outline first with /amap create <name>, then walk the complete perimeter."));return 0;}
   int minX=area.stream().mapToInt(Point::x).min().orElse(0),maxX=area.stream().mapToInt(Point::x).max().orElse(0);
@@ -488,10 +493,11 @@ public final class PartyMapEditor {
  public static int setBotSpawn(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   int id;try{id=Integer.parseInt(requested);}catch(Exception ex){id=0;}
   if(id<1||id>3||mapName.isBlank()){source.sendFeedback(Component.literal("§cUse /amap setbot 1, 2 or 3 while editing a map."));return 0;}
-  Minecraft client=Minecraft.getInstance();if(!(client.hitResult instanceof BlockHitResult hit)){source.sendFeedback(Component.literal("§cLook at the floor block where the bot should stand."));return 0;}
-  BlockPos p=hit.getBlockPos().relative(hit.getDirection());botSpawns.put(id,new Point(p.getX(),p.getY(),p.getZ()));
+  Minecraft client=Minecraft.getInstance();if(!(client.hitResult instanceof BlockHitResult hit) || hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK || hit.getDirection()!=net.minecraft.core.Direction.UP){source.sendFeedback(Component.literal("§cAim at the top of the floor block where the bot should stand."));return 0;}
+  BlockPos p=hit.getBlockPos().relative(hit.getDirection());Point previous=botSpawns.put(id,new Point(p.getX(),p.getY(),p.getZ()));
   try{saveToDisk();source.sendFeedback(Component.literal("§aPractice Bot "+id+" spawn saved. It will only appear in solo tests."));completeGuide(mapGameMode.equals("hidenseek")?3:5,source);return 1;}
-  catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save bot spawn: "+ex.getMessage()));return 0;}
+  catch(IOException ex){if(previous==null)botSpawns.remove(id);else botSpawns.put(id,previous);
+   source.sendFeedback(Component.literal("§cCould not save bot spawn: "+ex.getMessage()));return 0;}
  }
  public static int setWaypoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()||Minecraft.getInstance().player==null){source.sendFeedback(Component.literal("§cLoad or edit an Among Us/Hide and Seek map first, then use /amap waypoint."));return 0;}

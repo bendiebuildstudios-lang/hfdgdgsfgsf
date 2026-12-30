@@ -1306,7 +1306,12 @@ public final class PartyGamesMenuScreen extends Screen {
         }else largeItem(g,revealIcon(crateReveal),cx-32,cy-49,64);
         centered(g,rewardName(crateReveal),cx,Math.min(revealClaimY()-12,cy+34),0xFFFFFFFF);
         int y=revealClaimY();
-        g.fill(cx-60,y,cx+60,y+25,col);centered(g,preview?"CLOSE":"CLAIM",cx,y+8,0xFF1C1329);
+        if(preview){
+            g.fill(cx-60,y,cx-2,y+25,col);centered(g,"REPLAY",cx-31,y+8,0xFF1C1329);
+            g.fill(cx+2,y,cx+60,y+25,col);centered(g,"CLOSE",cx+31,y+8,0xFF1C1329);
+        }else{
+            g.fill(cx-60,y,cx+60,y+25,col);centered(g,"CLAIM",cx,y+8,0xFF1C1329);
+        }
     }
     private void beginCrateOpening(){
         crateRollPool=CosmeticProfile.cratePool(crateRoomId).stream().map(item->item[0]).toList();
@@ -1387,6 +1392,15 @@ public final class PartyGamesMenuScreen extends Screen {
     private final java.util.ArrayList<Area> zones=new java.util.ArrayList<>();
     private int layout=1,section,offset,contents=-1,chosen=-1,sub;
     private boolean confirm,locker,preview;
+    private long petBurstStart;
+    private String burstPet="";
+    private void previewPetInteraction(String id){
+        burstPet=id;
+        petBurstStart=System.currentTimeMillis();
+        PartyGamesGameState.petActionTicks=24;
+        PartyGamesGameState.petMoodTicks=24;
+        PartyGamesGameState.petHappyReaction=true;
+    }
     private String notice="";
     private long celebration;
     private int pointerX,pointerY;
@@ -1653,10 +1667,22 @@ public final class PartyGamesMenuScreen extends Screen {
         centered(g,item[1]+"  •  "+rarity(id),cx,top,WHITE);
         int size=Math.min(115,Math.max(24,height-top-104));
         model(g,id,cx,top+16+size/2,size);
+        if(petReward(id)){
+            zones.add(new Area(cx-size/2,top+16,size,size,()->previewPetInteraction(id)));
+            double phase=(System.currentTimeMillis()-petBurstStart)/900.0;
+            if(id.equals(burstPet)&&phase>=0&&phase<1){
+                for(int i=0;i<8;i++){
+                    double angle=i*Math.PI/4;
+                    int px=cx+(int)(Math.cos(angle)*size*(.18+.27*phase));
+                    int py=top+16+(int)(size*(.53+.26*Math.sin(angle)-.23*phase));
+                    centered(g,"♥",px,py,((int)(255-240*phase)<<24)|0xFF659A);
+                }
+            }
+        }
         wrappedLabel(g,notice.isEmpty()?shopItemDescription(id):notice,x+3,top+size+20,space-6,10,2,WHITE);
         if(section==2){key(g,"PLAY",x,height-57,space/2-2,19,false,()->listen(id));key(g,"STOP",cx,height-57,space/2-2,19,false,this::stopSample);}
         if(section==6)key(g,"PREVIEW",x,height-57,space,19,false,()->demo(id));
-        if(petReward(id))key(g,"PREVIEW INTERACTION",x,height-57,space,19,false,()->{PartyGamesGameState.petActionTicks=24;PartyGamesGameState.petMoodTicks=24;PartyGamesGameState.petHappyReaction=true;});
+        if(petReward(id))key(g,"PREVIEW INTERACTION",x,height-57,space,19,false,()->previewPetInteraction(id));
         key(g,"BACK",x,height-31,space/3,21,false,()->{chosen=-1;stopSample();});
         boolean owned=CosmeticProfile.isOwned(id)&&!id.startsWith("crate_");
         if(section!=2||sub==0)key(g,owned?"EQUIP":price>CosmeticProfile.bingold()?"NEED "+price:"BUY ◆ "+price,x+space/3+3,height-31,space*2/3-4,21,true,()->{
@@ -1698,6 +1724,8 @@ public final class PartyGamesMenuScreen extends Screen {
         if(e.button()!=0)return false;
         if(!crateReveal.isBlank()){
             if(System.currentTimeMillis()-crateRevealStart>=CrateAnimationPlan.DURATION_MS&&hit(e.x(),e.y(),width/2-60,revealClaimY(),width/2+60,revealClaimY()+25)){
+                if(preview && e.x()<width/2-2){crateRevealStart=System.currentTimeMillis();return true;}
+                if(preview && e.x()<width/2+2)return true;
                 preview=false;crateReveal="";crateRevealIcons.clear();
             }return true;
         }
