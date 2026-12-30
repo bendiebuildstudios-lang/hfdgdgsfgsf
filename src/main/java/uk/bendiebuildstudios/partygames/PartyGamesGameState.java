@@ -741,7 +741,13 @@ public final class PartyGamesGameState {
             case "wolf"->alternateGift?"bone":"cooked_beef";case "villager"->"emerald";case "enderman"->alternateGift?"ender_pearl":"ender_eye";
             case "ender_dragon"->"dragon_egg";case "toy_duck"->"egg";case "mini_bee"->"honeycomb";case "fox"->"sweet_berries";
             case "panda"->"bamboo";case "turtle"->"seagrass";case "axolotl"->"tropical_fish";case "parrot"->"wheat_seeds";case "slime"->"slime_ball";default->"air";};
-        return new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft",id)));
+        if ("air".equals(id) || Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) return net.minecraft.world.item.ItemStack.EMPTY;
+        try {
+            return new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft",id)));
+        } catch (NullPointerException notReady) {
+            // Item components may not be bound during startup or a registry reload.
+            return net.minecraft.world.item.ItemStack.EMPTY;
+        }
     }
     public static boolean petEmeraldVisible() { return petEmeraldVisible && !gift().isEmpty(); }
 
