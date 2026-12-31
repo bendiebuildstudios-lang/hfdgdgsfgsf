@@ -101,7 +101,11 @@ public final class PartyMinigameState {
     static boolean resultVisible(){return System.currentTimeMillis()<resultUntil;}
     private static String roundWarp="";
     private static void travel(){
-        if(roundWarp.matches("/?warp [A-Za-z0-9_\\-]{1,64}"))sendServerCommand(roundWarp);
+        if(!PartyMapEditor.validTravelCommand(roundWarp))return;
+        // Never execute arbitrary commands received from a remote lobby.
+        if(soloTest||PartyGamesRelayClient.isHost()||roundWarp.equals(PartyMapEditor.activeWarpCommand())||
+            roundWarp.matches("(?i)/?(?:warp|visit) [A-Za-z0-9_-]{1,64}")||roundWarp.matches("(?i)/?spawn"))
+            sendServerCommand(roundWarp);
     }
     private static Game game;
     private static boolean active;
