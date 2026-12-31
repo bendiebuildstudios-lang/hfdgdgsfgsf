@@ -99,6 +99,7 @@ final class BingoHallCommands {
         var snow=bmap.getChild("disney").getChild("snowwoman");
         extend(snow.getChild("set"),PartyDisneySnowWoman::setTarget);
         extend(snow.getChild("status"),PartyDisneySnowWoman::status);
+        extend(snow.getChild("preview"),PartyDisneySnowWoman::preview);
         snow.getChild("part").addChild(hall().executes(c->withHall(c,s->PartyDisneySnowWoman.setPart(StringArgumentType.getString(c,"part"),s))).build());
     }
 }

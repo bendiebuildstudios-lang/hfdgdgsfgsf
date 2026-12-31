@@ -47,6 +47,7 @@ public final class BingoCardTables {
     private static long sharedAt,lastLayout;
     private static Object level,previewLevel;
     private static final long KEEPALIVE=2000, EXPIRE=6500;
+    private static final int MAX_SHARED_TABLES=256;
     private BingoCardTables(){}
     private static String dimension(){var c=Minecraft.getInstance();return c.level==null?"":c.level.dimension().toString();}
     private static String key(String hall){return hall+"|"+dimension();}
@@ -83,11 +84,32 @@ public final class BingoCardTables {
     }
     private static String scope(){return PartyGamesRelayClient.lobbyCode()+"|"+PartyGamesGameState.currentGameId()+"|"+dimension();}
     private static boolean sharedValid(){return PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost()&&scope().equals(sharedScope)&&System.currentTimeMillis()-sharedAt<EXPIRE;}
-    private static String effectiveHall(){return sharedValid()?sharedHall:BingoHallManager.activeHallName();}
+    private static String layoutHall(){
+        String hall=BingoHallManager.activeHallName();
+        return hall.isBlank()?"all":hall;
+    }
+    private static String effectiveHall(){return sharedValid()?sharedHall:layoutHall();}
+    /** Active Bingo rules determine the card, not the hall that recorded its seat. */
+    private static List<Table> readUniversal(String preferred) throws Exception{
+        JsonObject data=root();String suffix="|"+dimension();
+        List<String> keys=BingoSeatLayout.orderedKeys(data.keySet(),suffix,key(preferred));
+        List<Table> result=new ArrayList<>();
+        for(String entry:keys){
+            if(!data.get(entry).isJsonArray())continue;
+            for(var raw:data.getAsJsonArray(entry)){
+                try{
+                    Table t=decodeTable(raw.getAsJsonObject());
+                    if(result.stream().noneMatch(old->sameBlock(old,t)||sameChair(old,t)))result.add(t);
+                }catch(RuntimeException ignored){}
+                if(result.size()>=MAX_SHARED_TABLES)return List.copyOf(result);
+            }
+        }
+        return List.copyOf(result);
+    }
     private static List<Table> activeTables(){
         if(sharedValid())return sharedTables;
-        String hall=BingoHallManager.activeHallName(),key=key(hall);
-        if(!loadedKey.equals(key)){loadedKey=key;try{saved=hall.isBlank()?List.of():List.copyOf(read(hall));}catch(Exception e){saved=List.of();}}
+        String hall=layoutHall(),key=key(hall);
+        if(!loadedKey.equals(key)){loadedKey=key;try{saved=readUniversal(hall);}catch(Exception e){saved=List.of();}}
         return saved;
     }
     private static int feedback(FabricClientCommandSource s,String m,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§c")+m));return ok?1:0;}
@@ -98,6 +120,9 @@ public final class BingoCardTables {
         return new Table(p.getX(),p.getY(),p.getZ(),Math.max(p.getY(),Math.min(p.getY()+1,hit.getLocation().y)),rot);
     }
     private static boolean sameBlock(Table a,Table b){return a.x()==b.x()&&a.y()==b.y()&&a.z()==b.z();}
+    private static boolean sameChair(Table a,Table b){
+        return a.linked()&&b.linked()&&a.chairX()==b.chairX()&&a.chairY()==b.chairY()&&a.chairZ()==b.chairZ();
+    }
     private static Table findLooked(List<Table> tables){
         var c=Minecraft.getInstance();if(!(c.hitResult instanceof BlockHitResult hit))return null;
         for(var t:tables)if(t.block().equals(hit.getBlockPos()))return t;return null;
@@ -121,7 +146,7 @@ public final class BingoCardTables {
         }
             Table selected=t;tables.removeIf(old->sameBlock(old,selected)||selected.linked()&&old.seat().equals(selected.seat()));if(tables.size()>=128)return feedback(s,"This hall has 128 tables already.",false);
             tables.add(t);write(hall,tables);
-            return feedback(s,"Card table saved for "+hall+" at "+t.x()+", "+t.y()+", "+t.z()+". "+(t.linked()?"Walk to chair "+t.seat()+" during Bingo for automatic display.":"Right-click during Bingo to display your card; click cells to mark; click the table side to hide."),true);
+            return feedback(s,"Card table saved for "+hall+" at "+t.x()+", "+t.y()+", "+t.z()+". "+(t.linked()?"Walk to chair "+t.seat()+" during any Bingo mode for automatic display.":"Right-click during Bingo to display your card; click cells to mark; click the table side to hide."),true);
         }catch(Exception e){return feedback(s,"Could not save card table: "+e.getMessage(),false);}
     }
     private static int remove(String requested,FabricClientCommandSource s){
@@ -277,7 +302,7 @@ public final class BingoCardTables {
     }
     private static void publishLayout(long now){
         if(!PartyGamesRelayClient.isHost()||now-lastLayout<KEEPALIVE)return;
-        lastLayout=now;String hall=BingoHallManager.activeHallName();if(hall.isBlank())return;
+        lastLayout=now;String hall=layoutHall();
         JsonObject v=new JsonObject();v.addProperty("kind","layout");v.addProperty("game",PartyGamesGameState.currentGameId());v.addProperty("dimension",dimension());v.addProperty("hall",hall);
         JsonArray arr=new JsonArray();for(Table t:activeTables())arr.add(encodeTable(t));v.add("tables",arr);PartyGamesRelayClient.sendBingoCardTable(v);
     }
@@ -296,8 +321,8 @@ public final class BingoCardTables {
             if(v.has("kind")&&v.get("kind").getAsString().equals("layout")){
                 if(PartyGamesRelayClient.isHost()||PartyGamesRelayClient.players().stream().noneMatch(p->p.host()&&p.id().equals(sender))||!dimension().equals(v.get("dimension").getAsString()))return;
                 String hall=v.get("hall").getAsString();if(!hall.matches("[A-Za-z0-9_-]{1,80}"))return;
-                JsonArray arr=v.getAsJsonArray("tables");if(arr.size()>128)return;List<Table> received=new ArrayList<>();
-                for(var value:arr){Table table=decodeTable(value.getAsJsonObject());if(received.stream().anyMatch(old->sameBlock(old,table)||old.linked()&&old.seat().equals(table.seat())))return;received.add(table);}
+                JsonArray arr=v.getAsJsonArray("tables");if(arr.size()>MAX_SHARED_TABLES)return;List<Table> received=new ArrayList<>();
+                for(var value:arr){Table table=decodeTable(value.getAsJsonObject());if(received.stream().anyMatch(old->sameBlock(old,table)||sameChair(old,table)))return;received.add(table);}
                 sharedTables=List.copyOf(received);sharedHall=hall;sharedScope=scope();sharedAt=System.currentTimeMillis();return;
             }
             if(!v.get("show").getAsBoolean()){remotes.remove(sender);return;}
@@ -336,13 +361,13 @@ public final class BingoCardTables {
     public static void tick(){
         var c=Minecraft.getInstance();long now=System.currentTimeMillis();
         if(!c.options.keyUse.isDown())lastUse=0;
-        if(c.level!=level){hide();remotes.clear();preview=null;sharedTables=List.of();sharedScope="";lastLayout=0;level=c.level;}
+        if(c.level!=level){hide();remotes.clear();preview=null;sharedTables=List.of();sharedScope="";lastLayout=0;loadedKey="";manuallyHidden=null;level=c.level;}
         if(preview!=null&&(previewLevel!=c.level||now>previewUntil))preview=null;
         if(!PartyGamesRelayClient.hasPartyMembership()||!PartyGamesGameState.active||c.player==null||c.level==null){hide();manuallyHidden=null;remotes.clear();return;}
         if(local!=null&&(!localGame.equals(PartyGamesGameState.currentGameId())||!localHall.equals(effectiveHall())
             ||!localLobby.equals(PartyGamesRelayClient.lobbyCode())||c.player.distanceToSqr(local.x()+.5,local.surface(),local.z()+.5)>64))hide();
         String scope=scope();
-        if(!scope.equals(remoteScope)){remotes.clear();remoteScope=scope;}
+        if(!scope.equals(remoteScope)){remotes.clear();remoteScope=scope;manuallyHidden=null;lastLayout=0;}
         publishLayout(now);autoSeat();
         if(local!=null){int h;
             // Compare visible ticket data, not unused backing rows/columns.

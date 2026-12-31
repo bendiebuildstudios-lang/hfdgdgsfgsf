@@ -21,9 +21,12 @@ public final class PartyDisneySnowWoman {
     private static BlockPos target;
     private static float targetYaw;
     private static int animationTicks = -1;
-    private static boolean assembled;
+    private static boolean assembled, previewing;
+    private static Object animationLevel;
     private static String loadedHall;
     private static final int FLIGHT_TICKS = 100;
+    private static final int ASSEMBLY_TICKS = FLIGHT_TICKS + (PARTS.length-1)*5;
+    private static final int PREVIEW_TICKS = ASSEMBLY_TICKS + 20*15;
 
     private PartyDisneySnowWoman() {}
 
@@ -38,7 +41,7 @@ public final class PartyDisneySnowWoman {
         hall = hall == null ? "" : hall;
         if (hall.equals(loadedHall)) return;
         loadedHall = hall;
-        SOURCES.clear(); target = null; targetYaw = 0; animationTicks = -1; assembled = false;
+        SOURCES.clear(); target = null; targetYaw = 0; resetAnimation();
         try {
             JsonObject data = JsonParser.parseString(Files.readString(file(), StandardCharsets.UTF_8)).getAsJsonObject();
             for (String part : PARTS) {
@@ -110,35 +113,53 @@ public final class PartyDisneySnowWoman {
         return configured == 7 && target != null ? 1 : 0;
     }
 
-    public static synchronized void begin() {
+    private static void resetAnimation(){
+        animationTicks=-1;assembled=false;previewing=false;animationLevel=null;
+    }
+
+    public static synchronized int preview(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(BingoHallManager.resolveTarget("",source).isBlank())return 0;
         load();
-        if (SOURCES.size() != PARTS.length || target == null) return;
+        var client=Minecraft.getInstance();
+        if(client.level==null||client.player==null)return 0;
+        if(PartyGamesGameState.active){source.sendFeedback(Component.literal("§cFinish Bingo before previewing the snow-woman."));return 0;}
+        if(SOURCES.size()!=PARTS.length||target==null){status(source);return 0;}
+        animationTicks=0;assembled=false;previewing=true;animationLevel=client.level;
+        source.sendFeedback(Component.literal("§aSnow-woman rehearsal started. No Bingo game started. /bmap disney snowwoman stop hides it."));
+        return 1;
+    }
+
+    public static synchronized int stopPreview(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(!previewing){source.sendFeedback(Component.literal("§eNo snow-woman preview is active."));return 0;}
+        resetAnimation();source.sendFeedback(Component.literal("§aSnow-woman preview hidden."));return 1;
+    }
+
+    public static synchronized void begin() {
+        load();resetAnimation();
+        if (SOURCES.size() != PARTS.length || target == null||Minecraft.getInstance().level==null) return;
         animationTicks = 0;
-        assembled = false;
+        animationLevel=Minecraft.getInstance().level;
     }
 
     public static synchronized void tick() {
         if (animationTicks < 0) return;
+        load();
+        if(animationTicks<0)return;
         Minecraft client = Minecraft.getInstance();
-        if (!PartyGamesGameState.active || PartyGamesGameState.mode != PartyGamesGameState.Mode.IMAGE_5X5
-                || PartyGamesGameState.imageTheme != PartyGamesImageTheme.Theme.DISNEY) {
-            animationTicks = -1;
-            assembled = false;
-            return;
+        boolean disney=PartyGamesGameState.active&&PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5
+            &&PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.DISNEY;
+        if(client.level==null||client.level!=animationLevel||client.player==null||
+                (previewing?(PartyGamesGameState.active||animationTicks>=PREVIEW_TICKS):!disney)){
+            resetAnimation();return;
         }
-        animationTicks++;
-        if (animationTicks >= FLIGHT_TICKS) assembled = true;
-        if (client.level != null && animationTicks < FLIGHT_TICKS && animationTicks % 2 == 0) {
+        if(!assembled||previewing)animationTicks++;
+        if (animationTicks >= ASSEMBLY_TICKS) assembled = true;
+        if (!assembled && animationTicks % 2 == 0) {
             for (String part : PARTS) {
-                double t = Math.min(1.0, Math.max(0.0, (animationTicks - PARTS_INDEX(part) * 5) / (double) FLIGHT_TICKS));
-                BlockPos from = SOURCES.get(part);
-                if (from == null) continue;
-                double[] end = destination(part);
-                double x = lerp(from.getX() + 0.5, target.getX() + end[0], t);
-                double y = lerp(from.getY() + 0.5, target.getY() + end[1], t) + Math.sin(t * Math.PI) * 1.1;
-                double z = lerp(from.getZ() + 0.5, target.getZ() + end[2], t);
-                client.level.addParticle(ParticleTypes.SNOWFLAKE, x, y, z, 0, 0.025, 0);
-                client.level.addParticle(ParticleTypes.END_ROD, x, y, z, 0, 0.012, 0);
+                if(!SOURCES.containsKey(part))continue;
+                double[] point=position(part);
+                client.level.addParticle(ParticleTypes.SNOWFLAKE,point[0],point[1],point[2],0,0.025,0);
+                client.level.addParticle(ParticleTypes.END_ROD,point[0],point[1],point[2],0,0.012,0);
             }
         }
     }
@@ -161,7 +182,7 @@ public final class PartyDisneySnowWoman {
         };
     }
 
-    public static synchronized boolean visible() { return animationTicks >= 0 && target != null; }
+    public static synchronized boolean visible() { load(); return animationTicks >= 0 && target != null; }
     public static synchronized boolean assembled() { return assembled; }
     public static synchronized double x(String part) {
         load(); BlockPos from = SOURCES.get(part); if (from == null || target == null) return 0;

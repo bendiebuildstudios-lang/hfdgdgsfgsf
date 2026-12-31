@@ -1037,6 +1037,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("disney").then(ClientCommands.literal("snowwoman")
                     .then(ClientCommands.literal("set").executes(context -> PartyDisneySnowWoman.setTarget(context.getSource())))
                     .then(ClientCommands.literal("status").executes(context -> PartyDisneySnowWoman.status(context.getSource())))
+                    .then(ClientCommands.literal("preview").executes(context -> PartyDisneySnowWoman.preview(context.getSource())))
+                    .then(ClientCommands.literal("stop").executes(context -> PartyDisneySnowWoman.stopPreview(context.getSource())))
                     .then(ClientCommands.argument("part", StringArgumentType.word())
                         .suggests((context,builder) -> SharedSuggestionProvider.suggest(List.of("wool1","wool2","stick1","stick2","carrot","button1","button2"), builder))
                         .executes(context -> PartyDisneySnowWoman.setPart(StringArgumentType.getString(context,"part"), context.getSource())))))
