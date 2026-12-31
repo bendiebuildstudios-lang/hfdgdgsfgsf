@@ -89,7 +89,10 @@ final class PartyMystery {
         if(me==null||!me.alive)return;
         if(bow){
             if(held||!PartyMysteryRules.armed(me.role,me.score))return;held=true;drawTicks=0;return;
-        }else if(!"KILLER".equals(me.role))return;
+        }else{
+            if(!held)PartyMinigameState.swingVirtualWeapon();
+            if(!"KILLER".equals(me.role))return;
+        }
         PartyMinigameState.requestAction(bow?"shoot":"slash",null);
     }
     static void attack(PlayerState actor,String action,List<PlayerState> roster){

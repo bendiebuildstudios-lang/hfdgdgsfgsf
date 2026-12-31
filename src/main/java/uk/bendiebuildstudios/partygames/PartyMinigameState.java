@@ -1336,13 +1336,21 @@ public final class PartyMinigameState {
         var p=PLAYERS.get(playerIdForName(entity.getName().getString()));
         return p!=null&&!p.alive;
     }
+    // startAttack is cancelled for virtual weapons. Use the inherited two-argument
+    // animation path to avoid LocalPlayer.swing(hand)'s outgoing swing packet.
+    static void swingVirtualWeapon(){
+        var player=Minecraft.getInstance().player;
+        if(player!=null)player.swing(net.minecraft.world.InteractionHand.MAIN_HAND,false);
+    }
     public static synchronized boolean attackHunger(){
         if(PartyMystery.playing()){PartyMystery.input(false);return true;}
         if(active&&game==Game.AMONG_US)return true;
         if(!active||game!=Game.HUNGER_GAMES)return false;
-        if(hungerCountdownTicks>0||hungerInputCooldown>0)return true;
+        if(hungerCountdownTicks>0)return true;
         var c=Minecraft.getInstance();var me=PLAYERS.get(localPlayerId());
         if(c.player==null||c.level==null||me==null||!me.alive||me.health<=0)return true;
+        if(me.consumeRemaining<=0)swingVirtualWeapon();
+        if(hungerInputCooldown>0)return true;
         syncHungerSelection(c);
         if(me.weaponCooldown>0||me.consumeRemaining>0)return true;
         var model=HungerArsenal.roundModel(me.item);
