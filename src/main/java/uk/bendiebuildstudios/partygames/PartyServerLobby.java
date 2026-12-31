@@ -70,7 +70,7 @@ final class PartyServerLobby {
         localParticle=new Activity(UUID.randomUUID().toString(),kind,System.currentTimeMillis());nextPresence=0;
     }
     static Activity action(Member member,boolean pet){
-        Activity activity=member.local()?(pet?localParticle:localEmote):(pet?remoteParticles:remoteEmotes).get(member.uuid());
+        Activity activity=member.local()?(pet?localParticle:localEmote):(pet?remoteParticles:remoteEmotes).get(PartyLobbySkins.uuid(member));
         return activity!=null&&activity.visible(pet)?activity:null;
     }
     private static void receiveAction(JsonObject item,UUID player,boolean pet){
@@ -101,9 +101,12 @@ final class PartyServerLobby {
     }
     static Companion companion(Member member){
         if(member.local())return new Companion(CosmeticProfile.equipped(),CosmeticProfile.dye(),Long.MAX_VALUE);
-        if(member.uuid()==null)return null;
-        var value=serverCompanions.get(member.uuid());
-        if(value==null||value.expires()<=System.currentTimeMillis())value=companions.get(member.uuid());
+        UUID id=PartyLobbySkins.uuid(member);
+        if(id==null)return null;
+        var value=serverCompanions.get(id);
+        if(value==null||value.expires()<=System.currentTimeMillis())value=companions.get(id);
+        if((value==null||value.expires()<=System.currentTimeMillis())&&member.uuid()!=null&&!id.equals(member.uuid()))
+            value=companions.get(member.uuid());
         return value!=null&&value.expires()>System.currentTimeMillis()?value:null;
     }
     static void acceptPet(String sender,JsonObject data){
@@ -164,19 +167,21 @@ final class PartyServerLobby {
                 var entries=json.getAsJsonObject("companions");
                 serverCompanions.clear();
                 for(var member:members){
-                    if(member.uuid()==null||member.local())continue;
-                    var raw=entries.get(member.uuid().toString());
+                    UUID id=PartyLobbySkins.uuid(member);
+                    if(id==null||member.local())continue;
+                    var raw=entries.get(id.toString());
+                    if(raw==null&&member.uuid()!=null)raw=entries.get(member.uuid().toString());
                     if(raw==null||!raw.isJsonObject()){
-                        remoteEmotes.remove(member.uuid());remoteParticles.remove(member.uuid());continue;
+                        remoteEmotes.remove(id);remoteParticles.remove(id);continue;
                     }
                     var item=raw.getAsJsonObject();
                     String selected=item.get("pet").getAsString();
                     if(knownPet(selected)){
                         int dye=Math.max(0,Math.min(9,item.get("dye").getAsInt()));
                         long expires=Math.min(System.currentTimeMillis()+45000,item.get("expires").getAsLong());
-                        serverCompanions.put(member.uuid(),new Companion(selected,dye,expires));
+                        serverCompanions.put(id,new Companion(selected,dye,expires));
                     }
-                    if(mc.gui.screen() instanceof PartyServerLobbyScreen){receiveAction(item,member.uuid(),false);receiveAction(item,member.uuid(),true);}
+                    if(mc.gui.screen() instanceof PartyServerLobbyScreen){receiveAction(item,id,false);receiveAction(item,id,true);}
                 }
             }catch(RuntimeException ignored){}
         }));

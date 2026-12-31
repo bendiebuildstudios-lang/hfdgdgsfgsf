@@ -31,7 +31,15 @@ final class PartyLobbyLayout {
                 list.add(new Slot(i+4,x,rearFloor,rr,Math.max(3,rr/6),rs,true));
             }
         }
-        for(int i=0;i<4;i++)list.add(new Slot(i,centers[i],frontFloor,fr,Math.max(4,fr/5),fs,false));
+        // The lead bay sits slightly forward, with the three other front bays
+        // staggered behind it to give the circular platforms visible depth.
+        int depth=Math.min(12,Math.max(0,frontSpace/12));
+        for(int i:new int[]{3,2,1,0}){
+            int offset=i==0?0:i==3?depth+depth/3:depth;
+            int radius=i==0?fr:Math.max(10,Math.round(fr*.90f));
+            int size=i==0?fs:Math.max(6,Math.round(fs*.90f));
+            list.add(new Slot(i,centers[i],frontFloor-offset,radius,Math.max(4,radius/5),size,false));
+        }
         return List.copyOf(list);
     }
     static int overflowInset(int width,int members){return members>8?Math.min(136,Math.max(64,width/5)):0;}

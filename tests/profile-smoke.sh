@@ -276,6 +276,11 @@ public class PartyLobbyLayoutTest {
                     throw new AssertionError("stage bounds "+s);
                 if(!s.petHit(s.petX(),s.floor()-s.petSize()/2.0))throw new AssertionError("pet click");
             }
+            var lead=slots.stream().filter(s->s.index()==0).findFirst().orElseThrow();
+            for(var s:slots)if(!s.rear()&&s.index()!=0){
+                if(s.floor()>lead.floor()||s.radiusX()>lead.radiusX())throw new AssertionError("stage perspective");
+                if(Math.abs(s.x()-lead.x())<s.radiusX()+lead.radiusX())throw new AssertionError("overlapping front pads");
+            }
             if(count>4){
                 var rear=slots.stream().filter(s->s.index()==4).findFirst().orElseThrow();
                 var front=slots.stream().filter(s->s.index()==0).findFirst().orElseThrow();

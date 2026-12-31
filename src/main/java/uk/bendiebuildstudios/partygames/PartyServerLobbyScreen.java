@@ -7,7 +7,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.RemotePlayer;
-import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -80,30 +80,57 @@ final class PartyServerLobbyScreen extends Screen {
             g.fill(cx-span,cy+y,cx+span+1,cy+y+1,color);
         }
     }
+    private void gradientEllipse(GuiGraphicsExtractor g,int x,int y,int rx,int ry,int upper,int lower){
+        rx=Math.max(1,rx);ry=Math.max(1,ry);
+        for(int dy=-ry;dy<=ry;dy++){
+            float fraction=dy/(float)ry;
+            int span=Math.round(rx*(float)Math.sqrt(Math.max(0,1-fraction*fraction)));
+            g.fill(x-span,y+dy,x+span+1,y+dy+1,blend(upper,lower,(fraction+1)*.5f));
+        }
+    }
+    private void podiumGlow(GuiGraphicsExtractor g,PartyLobbyLayout.Slot s,float time){
+        int x=s.x(),y=s.floor(),rx=s.radiusX(),ry=s.radiusY(),height=Math.max(14,s.modelSize()*2/3);
+        int pulse=3+(int)(Math.sin(time*2+s.index())*3);
+        // Soft light behind the character's feet. Empty bays never emit light.
+        for(int row=0;row<height;row+=3){
+            float t=1-row/(float)height;
+            int alpha=Math.max(2,(int)(t*t*(30+pulse)));
+            int half=Math.max(2,(int)((rx*.60f)*(1-row/(float)height*.18f)));
+            g.fill(x-half,y-row-2,x+half+1,y-row+1,(alpha<<24)|0x26cfe8);
+            g.fill(x-half/2,y-row-2,x+half/2+1,y-row+1,((alpha/2)<<24)|0x76ebff);
+        }
+        ellipse(g,x,y+ry+3,rx+4,ry+4,0x162fe5ff);
+        ellipse(g,x,y+ry+4,rx*2/3,Math.max(2,ry/2),0x1941ccff);
+    }
     private void podium(GuiGraphicsExtractor g,PartyLobbyLayout.Slot s,boolean occupied,boolean local,float time){
         int x=s.x(),y=s.floor(),rx=s.radiusX(),ry=s.radiusY();
-        ellipse(g,x,y+5,rx+3,ry+2,0x99101928);
-        ellipse(g,x,y+3,rx,ry+2,0xff101923);
-        ellipse(g,x,y+1,rx,ry+1,occupied?0xff578e98:0xff65717e);
-        ellipse(g,x,y,rx-2,ry,occupied?0xff378b8b:0xff253849);
-        ellipse(g,x,y-1,rx-5,ry-2,occupied?(local?0xffb1f7dc:0xff83cfc6):0xff142331);
+        int thick=Math.max(3,Math.min(7,rx/8)),rim=Math.max(3,rx/10);
+        // Thick, bevelled graphite housing with a brushed-alloy face.
+        ellipse(g,x,y+thick+2,rx+3,ry+2,0x76101a28);
+        gradientEllipse(g,x,y+thick,rx,ry,0xff263e58,0xff080f1d);
+        gradientEllipse(g,x,y+thick/2,rx,ry,0xff7995ac,0xff273c53);
+        gradientEllipse(g,x,y,rx,ry,0xff4c647c,0xff15283e);
+        gradientEllipse(g,x,y-1,rx-2,ry-1,0xffa4b8c9,0xff3b566d);
+        gradientEllipse(g,x,y-1,rx-rim,ry-2,0xff0c1b2a,0xff354c60);
         if(occupied){
-            int glow=18+(int)(Math.sin(time*2+s.index())*12);
-            ellipse(g,x,y-1,rx+2,ry+3,(Math.max(6,glow)<<24)|0x85ffe9);
-            ellipse(g,x,y-1,rx-11,ry-3,0x239effdf);
+            int pulse=10+(int)(Math.sin(time*2+s.index())*8);
+            ellipse(g,x,y-1,rx-rim-1,ry-2,0xff128eae);
+            gradientEllipse(g,x,y-1,rx-rim-3,ry-3,0xffe3ffff,0xff15d2f1);
+            gradientEllipse(g,x,y-1,rx-2*rim,ry-4,local?0xfff1ffff:0xffcefbff,0xff69eaff);
+            ellipse(g,x,y-1,rx+1,ry+1,((Math.max(4,pulse))<<24)|0x21d8ff);
+        }else{
+            gradientEllipse(g,x,y-1,rx-rim-2,ry-3,0xff354a5d,0xff1c2c40);
+            gradientEllipse(g,x,y-1,rx-2*rim,ry-4,0xff4b6579,0xff293c50);
         }
     }
     private RemotePlayer model(PartyServerLobby.Member member){
         var mc=Minecraft.getInstance();if(mc.level==null)return null;
-        UUID id=member.uuid()!=null?member.uuid():UUID.nameUUIDFromBytes(("party:"+member.name()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        UUID id=PartyLobbySkins.previewId(member);
         var existing=avatars.get(member.name());
         if(existing!=null&&existing.level()==mc.level&&existing.getUUID().equals(id))return existing;
         var avatar=new PartySkinPlayer(mc.level,new GameProfile(id,member.name())){
             @Override public PlayerSkin getSkin(){
-                var client=Minecraft.getInstance();
-                if(member.local()&&client.player!=null)return client.player.getSkin();
-                var info=client.getConnection()==null?null:client.getConnection().getPlayerInfo(id);
-                return info!=null?info.getSkin():DefaultPlayerSkin.get(id);
+                return PartyLobbySkins.skin(member);
             }
         };
         avatar.setId(-22000-avatars.size());avatars.put(member.name(),avatar);return avatar;
@@ -177,8 +204,7 @@ final class PartyServerLobbyScreen extends Screen {
         g.text(font,Component.literal("+"+(all.size()-8)+" members"),10,69,ICE);
         for(int i=start;i<end;i++){
             var m=all.get(i);int y=83+(i-start)*17;
-            String id=m.uuid()==null?"":m.uuid().toString();
-            PartyGamesGameScreen.drawCompactHead(g,new PartyGamesRelayClient.Player(id,m.name(),m.leader(),id),10,y,12);
+            PlayerFaceExtractor.extractRenderState(g,PartyLobbySkins.skin(m),10,y,12);
             g.text(font,Component.literal(font.plainSubstrByWidth(m.name(),inset-34)),25,y+2,m.leader()?GOLD:WHITE);
         }
         if(overflowPages()>1)centered(g,(overflowPage+1)+"/"+overflowPages(),inset/2,height-72,WHITE);
@@ -199,6 +225,7 @@ final class PartyServerLobbyScreen extends Screen {
         for(var slot:slots()){
             boolean occupied=slot.index()<all.size();
             var member=occupied?all.get(slot.index()):null;
+            if(occupied)podiumGlow(g,slot,time);
             podium(g,slot,occupied,member!=null&&member.local(),time);
             if(member==null)continue;
             try{avatar(g,member,slot,time);pet(g,member,slot,time+slot.index());}catch(RuntimeException ignored){}
