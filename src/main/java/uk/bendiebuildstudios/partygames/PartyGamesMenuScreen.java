@@ -1320,8 +1320,10 @@ public final class PartyGamesMenuScreen extends Screen {
         centered(g,"Bingold "+CosmeticProfile.bingold()+"   •   Keys "+CosmeticProfile.crateKeyCount(),cx,31,col);
         g.fill(12,12,82,34,0xFF312A48);centered(g,"LOCKER",47,19,0xFFFFFFFF);
         centered(g,crateRoomId.substring(6).toUpperCase(java.util.Locale.ROOT)+" CRATE",cx,54,col);
-        largeItem(g,crateDisplayStack(crateRoomId),cx-44,cy-55,88);
-        wrappedLabel(g,shopItemDescription(crateRoomId),Math.max(12,cx-135),cy+40,270,12,3,0xFFD9D6E9);
+        int descriptionY=Math.max(83,height-102);
+        int previewSize=Math.max(1,Math.min(220,Math.min(width*2/3,descriptionY-70)));
+        largeItem(g,crateDisplayStack(crateRoomId),cx-previewSize/2,65+Math.max(0,(descriptionY-70-previewSize)/2),previewSize);
+        wrappedLabel(g,shopItemDescription(crateRoomId),Math.max(12,cx-135),descriptionY,Math.min(270,width-24),12,3,0xFFD9D6E9);
         int y=height-44,cardW=Math.max(42,Math.min(87,(width-136)/3-5));
         for(int i=0;i<3;i++){
             int x=12+i*(cardW+5);
@@ -1940,12 +1942,23 @@ public final class PartyGamesMenuScreen extends Screen {
         }
         int w=(width-12)/3;
         for(int i=0;i<3;i++){String id=CRATES[i];key(g,id.substring(6).toUpperCase(java.util.Locale.ROOT)+" ×"+CosmeticProfile.crateCount(id),6+i*w,44,w-3,22,id.equals(crateRoomId),()->{crateRoomId=id;crateStatus="";});}
-        int size=Math.min(90,height-162);largeItem(g,crateDisplayStack(crateRoomId),cx-size/2,72,size);
-        centered(g,crateStatus.isEmpty()?"Reusable keys  "+CosmeticProfile.crateKeyCount():crateStatus,cx,height-84,GOLD);
-        key(g,"PREVIEW CONTENTS",7,height-64,width-14,22,false,()->{contents=0;notice="Select a reward for details.";});
-        
-        key(g,"BUY KEY • 750",7,height-34,cx-10,23,false,()->crateStatus=CosmeticProfile.buyCrateKey(750)?"Key added":"Insufficient Bingold");
-        key(g,"OPEN CRATE",cx+3,height-34,cx-10,23,true,this::beginCrateOpening);
+        // Scale the selected crate to the available stage instead of capping it at 90 px.
+        // On wider screens a single footer row frees more room for the model.
+        boolean compactFooter=width>=320;
+        int statusY=height-(compactFooter?49:84),stageTop=70,stageBottom=statusY-5;
+        int size=Math.max(1,Math.min(220,Math.min(width*2/3,stageBottom-stageTop)));
+        largeItem(g,crateDisplayStack(crateRoomId),cx-size/2,stageTop+Math.max(0,(stageBottom-stageTop-size)/2),size);
+        centered(g,crateStatus.isEmpty()?"Reusable keys  "+CosmeticProfile.crateKeyCount():crateStatus,cx,statusY,GOLD);
+        if(compactFooter){
+            int buttonW=(width-26)/3;
+            key(g,"CONTENTS",7,height-34,buttonW,23,false,()->{contents=0;notice="Select a reward for details.";});
+            key(g,"BUY KEY • 750",13+buttonW,height-34,buttonW,23,false,()->crateStatus=CosmeticProfile.buyCrateKey(750)?"Key added":"Insufficient Bingold");
+            key(g,"OPEN CRATE",19+2*buttonW,height-34,width-26-2*buttonW,23,true,this::beginCrateOpening);
+        }else{
+            key(g,"PREVIEW CONTENTS",7,height-64,width-14,22,false,()->{contents=0;notice="Select a reward for details.";});
+            key(g,"BUY KEY • 750",7,height-34,cx-10,23,false,()->crateStatus=CosmeticProfile.buyCrateKey(750)?"Key added":"Insufficient Bingold");
+            key(g,"OPEN CRATE",cx+3,height-34,cx-10,23,true,this::beginCrateOpening);
+        }
     }
     private boolean modernClick(MouseButtonEvent e){
         if(e.button()!=0)return false;
