@@ -354,8 +354,9 @@ public final class PartyParade {
     /** An optional supplied clip is local, non-looping, and tied to this show. */
     private static final class OneShotCue extends AbstractTickableSoundInstance {
         private final String sid=session;
-        OneShotCue(String id,ParadeTimeline.Pose pose){
-            super(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames",id)),
+        OneShotCue(String id,ParadeTimeline.Pose pose){this("partygames",id,pose);}
+        OneShotCue(String namespace,String id,ParadeTimeline.Pose pose){
+            super(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(namespace,id)),
                 net.minecraft.sounds.SoundSource.RECORDS,net.minecraft.util.RandomSource.create());
             looping=false;delay=0;relative=false;attenuation=SoundInstance.Attenuation.LINEAR;
             x=pose.x();y=pose.y()+1;z=pose.z();volume=1;pitch=1;
@@ -391,6 +392,11 @@ public final class PartyParade {
         oneShot(ms,start+ParadeFinaleTiming.SPELL,"spell","events/parade_clubhouse_spell",club);
         oneShot(ms,start+ParadeFinaleTiming.DESCENT,"magic","events/parade_magic",club);
         oneShot(ms,start+ParadeFinaleTiming.BALLOON_IN,"balloon","events/parade_balloon",club);
+        long barkAt=start+ParadeFinaleTiming.ROLL_CALL+3*ParadeFinaleTiming.ROLL_STEP;
+        if(ParadeAudioTiming.consume(ms,barkAt,PLAYED_CUES,"pluto_bark")&&audible(club)){
+            try{var bark=new OneShotCue("minecraft","entity.wolf.ambient",club);ONE_SHOTS.put("pluto_bark",bark);Minecraft.getInstance().getSoundManager().play(bark);}
+            catch(RuntimeException ignored){}
+        }
     }
     private static void tickAudio(long ms){
         if(!show.audio()||ms<0)return;
@@ -612,6 +618,11 @@ public final class PartyParade {
                 var pos=PartyParadeFinale.actorPosition(new net.minecraft.world.phys.Vec3(anchor.x(),anchor.y(),anchor.z()));
                 float heading=PartyParadeFinale.mickeyHeading(anchor.yaw());
                 if(pos!=null)cast.add(new Actor("mickey","mickey",new ParadeTimeline.Pose(pos.x,pos.y,pos.z,heading),heading,0,PartyParadeFinale.mickeyWaving()?(float)(.5+.48*Math.sin(beat*2)):0,""));
+                for(var friend:PartyParadeFinale.gangActors()){
+                    if(friend.role().equals("pluto"))continue; // rendered as a dog in the finale geometry
+                    var at=friend.position();
+                    cast.add(new Actor("club_"+friend.role(),friend.role(),new ParadeTimeline.Pose(at.x,at.y,at.z,friend.heading()),friend.heading(),0,friend.swing(),""));
+                }
             }
         }
         var pad=poseAt(ms,FINALE_OFFSET);

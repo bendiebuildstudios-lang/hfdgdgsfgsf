@@ -1626,7 +1626,7 @@ public final class PartyGamesMenuScreen extends Screen {
             if(System.currentTimeMillis()<celebration)for(int i=0;i<36;i++){int x=i*73%width,py=40+(int)((System.currentTimeMillis()/6+i*41)%(height-40));g.fill(x,py,x+3,py+5,i%2==0?GOLD:WHITE);}
         }else if(page==Page.MINIGAMES){
             centered(g,"PARTY MINIGAMES",cx,54,GOLD);
-            String[] names={"BRITISH BINGO","AMERICAN BINGO","ARCADE BINGO","IMAGE BINGO","HUNGER GAMES / BR","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MURDER MYSTERY","MEMORY BUILDERS","CONNECT FOUR","TIC-TAC-TOE","MEMORY MATCH","DRAW & GUESS","GARTIC PHONE","HANGMAN","PARTY CARDS","BUILD & GUESS","KEYBOARD HERO"};
+            String[] names={"BRITISH BINGO","AMERICAN BINGO","ARCADE BINGO","IMAGE BINGO","HUNGER GAMES / BR","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MURDER MYSTERY","MEMORY BUILDERS","CONNECT FOUR","TIC-TAC-TOE","MEMORY MATCH","DRAW & GUESS","GARTIC PHONE","HANGMAN","PARTY CARDS","BUILD & GUESS","KEYBOARD HERO","RHYTHM RIDE"};
             var ids=new java.util.ArrayList<String>(MenuIcons.BINGO);ids.addAll(MenuIcons.GAMES);
             int cols=width>=480?3:2,rows=Math.max(1,Math.min(4,(height-92)/27)),per=cols*rows,pagesCount=Math.max(1,(names.length+per-1)/per);
             minigamePage=Math.max(0,Math.min(minigamePage,pagesCount-1));
@@ -1657,6 +1657,7 @@ public final class PartyGamesMenuScreen extends Screen {
                         case "partycards"->PartyFamilyCards.open();
                         case "buildguess"->BuildGuess.open();
                         case "rhythm"->PartyRhythm.open();
+                        case "ride"->PartyRhythmRide.open();
                     }
                 });
             }

@@ -42,6 +42,31 @@ class FinaleSmoke {
    close(ParadeFinaleTiming.climb(ParadeFinaleTiming.CLIMB_END),1);
    close(ParadeFinaleTiming.basketDoor(ParadeFinaleTiming.BASKET_CLOSED),0);
    check(ParadeFinaleTiming.BASKET_CLOSED<ParadeFinaleTiming.BALLOON_DEPART&&!ParadeFinaleTiming.balloon(ParadeFinaleTiming.BALLOON_GONE),"door shuts before takeoff, balloon disappears at exit");
+   close(ParadeFinaleTiming.buildProgress(ParadeFinaleTiming.DESCENT),0);
+   close(ParadeFinaleTiming.buildProgress(ParadeFinaleTiming.LANDED),1);
+   close(ParadeFinaleTiming.buildProgress(ParadeFinaleTiming.END),0);
+   for(int j=0;j<6;j++){close(ParadeFinaleTiming.pieceProgress(ParadeFinaleTiming.LANDED,j),1);close(ParadeFinaleTiming.pieceProgress(ParadeFinaleTiming.END,j),0);}
+   int[] roll={2,3,4,5,1,0};
+   for(int j=0;j<roll.length;j++)check(ParadeFinaleTiming.rollCaller(ParadeFinaleTiming.ROLL_CALL+j*ParadeFinaleTiming.ROLL_STEP)==roll[j],"roll-call order");
+   check(!ParadeFinaleTiming.castVisible(ParadeFinaleTiming.SPELL+1000,0)&&ParadeFinaleTiming.castVisible(ParadeFinaleTiming.gangIn(0),0),"Mickey vanishes, then reappears");
+   check(ParadeFinaleTiming.CAST_COUNT==6,"six core gang members");
+   java.util.Set<String> seats=new java.util.HashSet<>();
+   for(int i=0;i<ParadeFinaleTiming.CAST_COUNT;i++){
+     var seat=ParadeFinaleTiming.seat(i);
+     check(seats.add(seat.x()+":"+seat.z()),"boarding seats must be distinct");
+     check(Math.abs(seat.x())<.84*ParadeFinaleTiming.BASKET_SCALE_X&&Math.abs(seat.z())<.71*ParadeFinaleTiming.BASKET_SCALE_Z,"seat inside basket");
+     long start=ParadeFinaleTiming.boardStart(i),end=ParadeFinaleTiming.boardEnd(i);
+     if(i>0){
+       check(start>ParadeFinaleTiming.boardStart(i-1),"staggered boarding");
+       check(!ParadeFinaleTiming.castVisible(ParadeFinaleTiming.gangIn(i)-1,i)&&ParadeFinaleTiming.castVisible(ParadeFinaleTiming.gangIn(i),i),"staggered entrance");
+     }
+     check(end<=ParadeFinaleTiming.CLIMB_END&&ParadeFinaleTiming.basketDoor(start)==1&&ParadeFinaleTiming.basketDoor(end)==1,"each cast actor boards while gate open");
+     var boarded=ParadeFinaleTiming.castPose(end,i);close(boarded.x(),parked.x()+seat.x());close(boarded.z(),parked.z()+seat.z());
+     long departing=ParadeFinaleTiming.BALLOON_DEPART+1800;
+     var flight=ParadeFinaleTiming.castPose(departing,i);var balloon=ParadeFinaleTiming.balloonPose(departing);
+     close(flight.x(),balloon.x()+seat.x());close(flight.z(),balloon.z()+seat.z());close(flight.y(),balloon.y()+ParadeFinaleTiming.BASKET_FLOOR);
+     check(ParadeFinaleTiming.castWaving(departing,i)&&!ParadeFinaleTiming.castVisible(ParadeFinaleTiming.BALLOON_GONE,i),"all wave and leave together");
+   }
    System.out.println("Parade finale timeline tests passed");
  }
 }

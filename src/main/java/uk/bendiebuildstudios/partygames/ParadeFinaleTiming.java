@@ -6,9 +6,15 @@ final class ParadeFinaleTiming {
     static final double DOOR_HALF_WIDTH=1.15,FLOOR_HEIGHT=.70,DOOR_HEIGHT=3.25,BASKET_FLOOR=.36;
     static final long BURST_SPACING=1200,LAUNCH=550,BURST_LIFE=3200;
     static final long WALK=4200,DOORS=4200,SPELL=6100,DESCENT=7600,LANDED=11500;
-    static final long DOORS_GONE=13500,BALLOON_IN=12300,BALLOON_LANDED=17300,
-        BASKET_OPEN=17800,CLIMB_START=18000,CLIMB_END=20800,BASKET_CLOSED=21500,
-        BALLOON_DEPART=21800,BALLOON_GONE=26500;
+    static final long DOORS_GONE=13500,BALLOON_IN=10300,BALLOON_LANDED=15300,
+        BASKET_OPEN=16000,ROLL_CALL=21500,ROLL_STEP=1800,CLIMB_START=33000,BOARD_SPACING=750,BOARD_TIME=2800,
+        CLIMB_END=CLIMB_START+5*BOARD_SPACING+BOARD_TIME,BASKET_CLOSED=CLIMB_END+700,
+        BALLOON_DEPART=BASKET_CLOSED+300,BALLOON_GONE=BALLOON_DEPART+4700;
+    static final int CAST_COUNT=6;
+    static final double BASKET_SCALE_X=2.4,BASKET_SCALE_Z=1.8;
+    static final long GANG_IN=12200,GANG_SPACING=350,GANG_WALK=2100;
+    private static final int[] ROLL_ORDER={2,3,4,5,1,0};
+    static final String[] GANG_ROLES={"mickey","minnie","donald","daisy","goofy","pluto"};
     static final long CLUBHOUSE_HOLD=180_000,REVERSE=LANDED+CLUBHOUSE_HOLD,
         END=REVERSE+(LANDED-DESCENT);
     private ParadeFinaleTiming(){}
@@ -34,6 +40,78 @@ final class ParadeFinaleTiming {
     static double basketDoor(long age){return smooth((age-BALLOON_LANDED)/(double)(BASKET_OPEN-BALLOON_LANDED))*
         (1-smooth((age-CLIMB_END)/(double)(BASKET_CLOSED-CLIMB_END)));}
     static double climb(long age){return smooth((age-CLIMB_START)/(double)(CLIMB_END-CLIMB_START));}
+    record CastPose(double x,double y,double z){}
+    static long boardStart(int i){return CLIMB_START+i*BOARD_SPACING;}
+    static long boardEnd(int i){return boardStart(i)+BOARD_TIME;}
+    static long gangIn(int i){return i==2||i==4?BALLOON_IN:i==3?LANDED+300:i==0?LANDED+250:GANG_IN+(i-1)*GANG_SPACING;}
+    static CastPose stage(int i){
+        return switch(i){case 0->new CastPose(0,0,5.4);case 1->new CastPose(-1.6,0,6.2);
+            case 2->new CastPose(1.6,0,6.2);case 3->new CastPose(-3.1,0,6.7);
+            case 4->new CastPose(3.1,0,6.7);default->new CastPose(3.95,0,8.15);};
+    }
+    static CastPose seat(int i){
+        return switch(i){case 0->new CastPose(0,0,.72);case 1->new CastPose(-1.28,0,.72);
+            case 2->new CastPose(1.28,0,.72);case 3->new CastPose(-1.28,0,-.72);
+            case 4->new CastPose(0,0,-.72);default->new CastPose(1.28,0,-.72);};
+    }
+    static boolean castVisible(long age,int i){return age<BALLOON_GONE&&(i==0?(age<SPELL+1000||age>=gangIn(0)):age>=gangIn(i));}
+    static boolean castWaving(long age,int i){return castVisible(age,i)&&
+        (age>=boardEnd(i)||rollCaller(age)==i||i==0&&(wand(age)||age>=LANDED&&age<boardStart(i))||i!=0&&age>=gangIn(i)+GANG_WALK&&age<boardStart(i));}
+    static double buildProgress(long age){
+        if(age>=REVERSE)return 1-unit((age-REVERSE)/(double)(END-REVERSE));
+        return unit((age-DESCENT)/(double)(LANDED-DESCENT));
+    }
+    static double pieceProgress(long age,int piece){return smooth((buildProgress(age)-piece*.15)/.25);}
+    static int rollCaller(long age){
+        long i=(age-ROLL_CALL)/ROLL_STEP;
+        return age<ROLL_CALL||i>=ROLL_ORDER.length?-1:ROLL_ORDER[(int)i];
+    }
+    static boolean tippingHat(long age){return rollCaller(age)==4;}
+    private static CastPose mix(CastPose a,CastPose b,double q){
+        return new CastPose(a.x+(b.x-a.x)*q,a.y+(b.y-a.y)*q,a.z+(b.z-a.z)*q);
+    }
+    static CastPose castPose(long age,int i){
+        CastPose stage=stage(i);
+        if(i==2||i==4){
+            if(age<BASKET_OPEN){
+                var b=balloonPose(age);var s=seat(i);
+                return new CastPose(b.x+s.x,BASKET_FLOOR+b.y,b.z+s.z);
+            }
+            long end=BASKET_OPEN+GANG_WALK;
+            if(age<end){
+                var b=balloonPose(age);var s=seat(i);
+                double q=smooth((age-BASKET_OPEN)/(double)GANG_WALK);
+                var aboard=new CastPose(b.x+s.x,BASKET_FLOOR+b.y,b.z+s.z);
+                var entry=new CastPose(b.x,0,b.z+2.1);
+                return q<.4?mix(aboard,entry,q/.4):mix(entry,stage,(q-.4)/.6);
+            }
+        }else if(i==3&&age<gangIn(i)+GANG_WALK){
+            double q=smooth((age-gangIn(i))/(double)GANG_WALK);
+            var top=new CastPose(-4.65,2.85,-.2);var bottom=new CastPose(-4.65,0,5.0);
+            return q<.72?mix(top,bottom,q/.72):mix(bottom,stage,(q-.72)/.28);
+        }else if(i==5&&age<ROLL_CALL){
+            double q=unit((age-gangIn(i))/(double)(ROLL_CALL-gangIn(i)));
+            double angle=q*Math.PI*2;
+            var edge=new CastPose(5.4*Math.sin(angle),.06*Math.abs(Math.sin(age*.014)),5.5*Math.cos(angle));
+            return q<.86?edge:mix(edge,stage,(q-.86)/.14);
+        }else if(age<gangIn(i)+GANG_WALK){
+            double q=smooth((age-gangIn(i))/(double)GANG_WALK);
+            return mix(new CastPose(0,0,3.72),stage,q);
+        }
+        if(age<boardStart(i))return stage;
+        BalloonPose p=balloonPose(age);
+        CastPose seat=seat(i);
+        CastPose aboard=new CastPose(p.x+seat.x,BASKET_FLOOR+p.y,p.z+seat.z);
+        if(age>=boardEnd(i))return aboard;
+        double q=unit((age-boardStart(i))/(double)BOARD_TIME);
+        CastPose entry=new CastPose(p.x,0,p.z+2.1);
+        CastPose step=new CastPose(p.x,BASKET_FLOOR,p.z+1.13);
+        CastPose lane=new CastPose(stage.x,0,p.z+2.65);
+        if(q<.18)return mix(stage,lane,smooth(q/.18));
+        if(q<.54)return mix(lane,entry,smooth((q-.18)/.36));
+        if(q<.78)return mix(entry,step,smooth((q-.54)/.24));
+        return mix(step,aboard,smooth((q-.78)/.22));
+    }
     static boolean spell(long age){return age>=SPELL&&age<DESCENT+1600;}
     static boolean wand(long age){return age>=WALK&&age<DESCENT+1200;}
     static boolean building(long age){return age>=DESCENT&&age<END;}

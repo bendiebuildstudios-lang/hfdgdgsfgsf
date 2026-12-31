@@ -168,6 +168,7 @@ public final class PartyGamesClient implements ClientModInitializer {
 
         var amap = root.getChild("amap");
         amap.addChild(MemoryBuilders.commands().build());
+        amap.addChild(PartyRhythmRide.setupCommands().build());
         amap.addChild(PartyBoardTables.commands().requires(src->authorizedDeveloper()).build());
         amap.addChild(PartyHangmanDisplay.commands().build());
         amap.addChild(PartyParade.commands().build());
@@ -1288,6 +1289,8 @@ public final class PartyGamesClient implements ClientModInitializer {
             registerImageTest.accept("bingosoundpreview");
             dispatcher.register(PartyRhythm.commands("rhythm"));
             dispatcher.register(PartyRhythm.commands("guitarhero"));
+            dispatcher.register(PartyRhythmRide.commands("ride"));
+            dispatcher.register(PartyRhythmRide.commands("rhythmride"));
             organizeCommands(dispatcher);
         });
 
@@ -1305,6 +1308,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         );
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_builders_hud"),(g,d)->MemoryBuilders.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"rhythm_hud"),(g,d)->PartyRhythm.render(g));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"ride_hud"),(g,d)->PartyRhythmRide.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"parade_hud"),(g,d)->{PartyParadeFinale.renderHud(g);PartyParadeBoundary.hud(g);});
 
         ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
@@ -1362,6 +1366,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyNightShowSetup.tick();
             PartyNightShow.tick();
             PartyRhythm.tick(client);
+            PartyRhythmRide.tick(client);
             PartyFamilyCards.tick();
             PartyFamilyCardPopout.tick(client);
             SharedPartyGame.tick();

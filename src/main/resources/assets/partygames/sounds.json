@@ -8558,5 +8558,181 @@
         "stream": true
       }
     ]
+  },
+  "ride_bs_1d38a": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_1d38a",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_4b1c7": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_4b1c7",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_6ee0": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_6ee0",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_487aa": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_487aa",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_53397": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_53397",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_101b0": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_101b0",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_29464": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_29464",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_2b70f": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_2b70f",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_167ec": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_167ec",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_3db3b": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_3db3b",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_4228a": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_4228a",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_623c": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_623c",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_383e9": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_383e9",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_54a47": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_54a47",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_4324c": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_4324c",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_d91b": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_d91b",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_306fe": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_306fe",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_3fd67": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_3fd67",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_770": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_770",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_3742e": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_3742e",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_461f9": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_461f9",
+        "stream": true
+      }
+    ]
+  },
+  "ride_bs_8092": {
+    "sounds": [
+      {
+        "name": "partygames:events/ride_bs_8092",
+        "stream": true
+      }
+    ]
   }
 }

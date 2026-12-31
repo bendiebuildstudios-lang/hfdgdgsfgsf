@@ -1,0 +1,302 @@
+package uk.bendiebuildstudios.partygames;
+
+import com.google.gson.*;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import org.lwjgl.glfw.GLFW;
+
+/** Stationary, client-only ride. All track motion, notes and hit bursts are virtual geometry. */
+public final class PartyRhythmRide {
+    private PartyRhythmRide(){}
+    static final String MOD="partygames";
+    private static final Path MAP_FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride-arenas.json");
+    private static final Path CHART_DIR=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride");
+    private static final int RED=0xffff355b,BLUE=0xff31b8ff,WHITE=0xfff4eafa;
+    private static final int FULL_BRIGHT=15728880;
+    private static final long LEAD_MS=2400,COUNTDOWN_MS=3000;
+    private record Arena(String name,String scope,double x,double y,double z,float yaw,String warp){}
+    enum Difficulty { EASY, NORMAL, HARD, EXPERT, EXPERTPLUS; RhythmEngine.Difficulty timing(){return switch(this){case EASY->RhythmEngine.Difficulty.EASY;case NORMAL->RhythmEngine.Difficulty.NORMAL;default->RhythmEngine.Difficulty.HARD;};} static Difficulty parse(String s){return valueOf(s.toUpperCase(Locale.ROOT));} }
+    private record Song(String id,String title,String artist,String audio,long duration,Map<Difficulty,RhythmEngine.Chart> charts){}
+    private record Invite(String session,String host,String id,Difficulty difficulty,long wall,int signature){}
+    private record Result(int score,double accuracy,int combo){}
+    private record Burst(int side,long at,boolean hit){}
+    private record RenderBox(float x,float y,float z,float w,float h,float d,int color){}
+    private static final Map<String,Arena> ARENAS=new LinkedHashMap<>();
+    private static final Map<String,Song> SONGS=new LinkedHashMap<>();
+    private static final Map<String,Result> SCORES=new LinkedHashMap<>();
+    private static final List<Burst> BURSTS=new ArrayList<>();
+    private static String selectedArena="",selectedSong="",session="",sessionHost="";
+    private static Invite invitation;
+    private static boolean mapsLoaded,preview,immersive=false,audioStarted;
+    private static int down,consumed;
+    private static long startNano,finishedAt,lastPublish;
+    private static Object world;
+    private static Arena arena;
+    private static RhythmEngine game;
+    private static SimpleSoundInstance audio;
+    private static final Gson GSON=new GsonBuilder().setPrettyPrinting().create();
+    private static String scope(){return PartyNightShowSetup.scope();}
+    private static String key(String name){return scope()+"|"+name.toLowerCase(Locale.ROOT);}
+    private static String safe(String id){if(id==null||!id.matches("[a-zA-Z0-9_-]{1,40}"))throw new IllegalArgumentException("Use a name with letters, digits, _ or -.");return id.toLowerCase(Locale.ROOT);}
+    private static String str(JsonObject j,String k,String d){return j.has(k)&&!j.get(k).isJsonNull()?j.get(k).getAsString():d;}
+    private static int message(FabricClientCommandSource s,String m,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§c")+m));return ok?1:0;}
+    private static void notice(String text){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§d[Rhythm Ride] §r"+text));}
+    private static void loadMaps(){
+        if(mapsLoaded)return;mapsLoaded=true;
+        try{if(!Files.isRegularFile(MAP_FILE))return;
+            if(Files.size(MAP_FILE)>262144)return;
+            JsonObject root=JsonParser.parseString(Files.readString(MAP_FILE)).getAsJsonObject();
+            for(JsonElement e:root.getAsJsonArray("arenas")){
+                Arena a=GSON.fromJson(e,Arena.class);
+                if(a.name()!=null&&a.scope()!=null&&a.scope().length()<512&&Double.isFinite(a.x())&&Double.isFinite(a.y())&&Double.isFinite(a.z())&&Float.isFinite(a.yaw())&&Math.abs(a.x())<=30_000_000&&Math.abs(a.z())<=30_000_000&&ARENAS.size()<128)ARENAS.put(a.scope()+"|"+safe(a.name()),a);
+            }
+            selectedArena=str(root,"selected","");
+        }catch(Exception ignored){}
+    }
+    private static void saveMaps()throws Exception{
+        Files.createDirectories(MAP_FILE.getParent());JsonObject j=new JsonObject();j.add("arenas",GSON.toJsonTree(ARENAS.values()));j.addProperty("selected",selectedArena);
+        Path tmp=MAP_FILE.resolveSibling(MAP_FILE.getFileName()+".tmp");Files.writeString(tmp,GSON.toJson(j));
+        try{Files.move(tmp,MAP_FILE,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(tmp,MAP_FILE,StandardCopyOption.REPLACE_EXISTING);}
+    }
+    private static Arena current(){loadMaps();Arena a=ARENAS.get(selectedArena);if(a!=null&&a.scope().equals(scope()))return a;return ARENAS.values().stream().filter(v->v.scope().equals(scope())).findFirst().orElse(null);}
+    private static Arena capture(String name,String warp){
+        var c=Minecraft.getInstance();if(c.player==null||c.level==null)throw new IllegalStateException("Join the world first.");
+        var p=c.player.getEyePosition(1f);return new Arena(safe(name),scope(),p.x,p.y,p.z,c.player.getYRot(),warp==null?"":warp);
+    }
+    private static int setArena(String name,boolean replace,FabricClientCommandSource src){
+        try{loadMaps();name=safe(name);String k=key(name);Arena old=ARENAS.get(k);
+            if(!replace&&old!=null)return message(src,"That ride exists. Use anchor to reposition it.",false);
+            if(old==null&&ARENAS.size()>=128)return message(src,"Arena limit reached.",false);
+            Arena a=capture(name,old==null?"":old.warp());String before=selectedArena;ARENAS.put(k,a);selectedArena=k;
+            try{saveMaps();}catch(Exception ex){if(old==null)ARENAS.remove(k);else ARENAS.put(k,old);selectedArena=before;throw ex;}
+            preview=true;return message(src,"Saved "+a.name()+". Face down the empty room while seated. Virtual track preview enabled.",true);
+        }catch(Exception e){return message(src,"Could not save ride: "+e.getMessage(),false);}
+    }
+    static String arenaName(){Arena a=current();return a==null?"Temporary practice seat":a.name();}
+    static boolean warp(){Arena a=current();var p=Minecraft.getInstance().player;if(a==null||a.warp().isBlank()||p==null){notice("No warp set for this ride.");return false;}p.connection.sendCommand("warp "+a.warp());return true;}
+    static void nextArena(){loadMaps();List<Arena> list=ARENAS.values().stream().filter(v->v.scope().equals(scope())).toList();if(list.isEmpty())return;int i=list.indexOf(current());selectedArena=key(list.get((i+1)%list.size()).name());}
+    static boolean active(){return game!=null;}
+    public static boolean controlsActive(){return game!=null&&finishedAt==0&&Minecraft.getInstance().gui.screen()==null;}
+    static boolean visible(){return game!=null&&!immersive||preview&&current()!=null;}
+    static boolean immersive(){return immersive;}
+    static void toggleView(){immersive=!immersive;}
+    static void open(){Minecraft.getInstance().execute(()->{if(finishedAt>0)stop(false);reloadSongs();Minecraft.getInstance().gui.setScreen(new PartyRhythmRideScreen());});}
+    private static void decode(JsonObject j,String expected,boolean local){
+        String id=safe(str(j,"id",expected)),title=str(j,"title",id),artist=str(j,"artist","");
+        if(!id.equals(expected)||title.isBlank()||title.length()>80||artist.length()>100)throw new IllegalArgumentException("Invalid song metadata");
+        long duration=j.get("durationMs").getAsLong();String sound=str(j,"audio","");
+        if(!sound.isBlank()&&!sound.matches("[a-z0-9_/.-]{1,90}"))throw new IllegalArgumentException("Invalid audio ID");
+        JsonObject charts=j.getAsJsonObject("charts");if(charts==null)throw new IllegalArgumentException("Missing charts");
+        EnumMap<Difficulty,RhythmEngine.Chart> variants=new EnumMap<>(Difficulty.class);
+        for(var d:Difficulty.values()){
+            String k=d.name().toLowerCase(Locale.ROOT);if(!charts.has(k))continue;JsonArray notes=charts.getAsJsonArray(k);
+            ArrayList<RhythmEngine.Note> list=new ArrayList<>();if(notes.size()>5000)throw new IllegalArgumentException("Too many notes");
+            for(JsonElement e:notes){JsonObject n=e.getAsJsonObject();int side=n.get("side").getAsInt();if(side<0||side>1)throw new IllegalArgumentException("Invalid side");list.add(new RhythmEngine.Note(n.get("ms").getAsLong(),side));}
+            list.sort(Comparator.comparingLong(RhythmEngine.Note::ms).thenComparingInt(RhythmEngine.Note::lane));
+            variants.put(d,new RhythmEngine.Chart(id,title,120,duration,d.timing(),list));
+        }
+        if(variants.isEmpty())throw new IllegalArgumentException("No supported difficulty");
+        SONGS.put(id,new Song(id,title,artist,sound,duration,Map.copyOf(variants)));
+    }
+    private static void loadResource(String id){
+        try{if(SONGS.size()>=100)return;id=safe(id);var resource=Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath(MOD,"ride/"+id+".json"));
+            if(resource.isPresent())try(var reader=new InputStreamReader(resource.get().open(),StandardCharsets.UTF_8)){decode(JsonParser.parseReader(reader).getAsJsonObject(),id,false);}
+        }catch(Exception ignored){}
+    }
+    private static void reloadSongs(){
+        SONGS.clear();
+        try{var r=Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath(MOD,"ride/catalog.json"));
+            if(r.isPresent())try(var reader=new InputStreamReader(r.get().open(),StandardCharsets.UTF_8)){JsonElement root=JsonParser.parseReader(reader);JsonArray ids=root.isJsonArray()?root.getAsJsonArray():root.getAsJsonObject().getAsJsonArray("songs");
+                for(JsonElement e:ids){if(e.isJsonPrimitive())loadResource(e.getAsString());else loadResource(e.getAsJsonObject().get("id").getAsString());}}
+        }catch(Exception ignored){}
+        try{if(Files.isDirectory(CHART_DIR))try(var files=Files.list(CHART_DIR)){for(Path file:files.filter(p->p.getFileName().toString().endsWith(".json")).sorted().limit(100).toList()){
+                if(!Files.isRegularFile(file)||Files.size(file)>2_000_000)continue;String id=file.getFileName().toString().replaceFirst("\\.json$","");try{decode(JsonParser.parseString(Files.readString(file)).getAsJsonObject(),id,true);}catch(Exception ignored){}
+            }}
+        }catch(Exception ignored){}
+        if(SONGS.isEmpty()){
+            ArrayList<RhythmEngine.Note> drill=new ArrayList<>();for(int i=0;i<40;i++)drill.add(new RhythmEngine.Note(1500L+i*500,i%2));
+            EnumMap<Difficulty,RhythmEngine.Chart> variants=new EnumMap<>(Difficulty.class);
+            for(var d:Difficulty.values())variants.put(d,new RhythmEngine.Chart("practice","Silent Ride Practice",120,22000,d.timing(),drill));
+            SONGS.put("practice",new Song("practice","Silent Ride Practice","","",22000,Map.copyOf(variants)));
+        }
+        if(!SONGS.containsKey(selectedSong))selectedSong=SONGS.keySet().iterator().next();
+    }
+    static String selectedTitle(){if(SONGS.isEmpty())reloadSongs();Song s=SONGS.get(selectedSong);if(s==null)return "No song";return s.title()+(SONGS.values().stream().filter(v->v.title().equals(s.title())).count()>1?" • "+s.id():"");}
+    static String selectedArtist(){Song s=SONGS.get(selectedSong);return s==null?"":s.artist();}
+    static void nextSong(int direction){if(SONGS.isEmpty())reloadSongs();var ids=new ArrayList<>(SONGS.keySet());selectedSong=ids.get(Math.floorMod(ids.indexOf(selectedSong)+direction,ids.size()));}
+    static Difficulty availableDifficulty(Difficulty wanted){if(hasDifficulty(wanted))return wanted;Song s=SONGS.get(selectedSong);return s==null?Difficulty.NORMAL:s.charts().keySet().stream().min(Comparator.comparingInt(Difficulty::ordinal)).orElse(Difficulty.NORMAL);}
+    static boolean hasDifficulty(Difficulty d){Song s=SONGS.get(selectedSong);return s!=null&&s.charts().containsKey(d);}
+    static boolean inviteAvailable(){return invitation!=null&&invitation.wall()>System.currentTimeMillis();}
+    private static int signature(RhythmEngine.Chart c){return Objects.hash(c.id(),c.durationMs(),c.difficulty().name(),c.notes());}
+    private static boolean host(String actor){return PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(actor)&&p.host());}
+    private static boolean member(String actor){return PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(actor));}
+    private static boolean inSeat(Arena a){var p=Minecraft.getInstance().player;if(p==null||a==null)return false;var e=p.getEyePosition(1f);double dx=e.x-a.x(),dy=e.y-a.y(),dz=e.z-a.z();return dx*dx+dy*dy+dz*dz<=16;}
+    static boolean launch(Difficulty d,boolean shared){
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return false;if(SONGS.isEmpty())reloadSongs();
+        Song s=SONGS.get(selectedSong);if(s==null||!s.charts().containsKey(d)){notice("Choose a supported difficulty.");return false;}
+        if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){notice("Leave the other minigame first.");return false;}
+        if(shared&&(!PartyGamesRelayClient.isConnected()||!host(PartyGamesRelayClient.playerId()))){notice("Only the connected party host may start.");return false;}
+        Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Sit at the selected ride anchor first. Use its configured warp if needed.");return false;}
+        stop(true);long start=System.currentTimeMillis()+(shared?15000:COUNTDOWN_MS);String id=shared?UUID.randomUUID().toString():"",h=shared?PartyGamesRelayClient.playerId():"";
+        install(s,d,a,id,h,start);
+        if(shared){JsonObject j=new JsonObject();j.addProperty("kind","start");j.addProperty("session",id);j.addProperty("song",s.id());j.addProperty("difficulty",d.name());j.addProperty("start",start);j.addProperty("signature",signature(s.charts().get(d)));PartyGamesRelayClient.sendRideEvent(j,true);notice("Invite sent. Riders have 15 seconds to /ride join.");}
+        return true;
+    }
+    static boolean join(){if(!inviteAvailable()){notice("No active ride invitation.");return false;}
+        Invite i=invitation;if(SONGS.isEmpty())reloadSongs();Song s=SONGS.get(i.id());if(s==null||!s.charts().containsKey(i.difficulty())||signature(s.charts().get(i.difficulty()))!=i.signature()){notice("You need the same song pack and chart version as the host.");return false;}
+        if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){notice("Leave the other minigame first.");return false;}
+        Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Sit at your ride anchor first.");return false;}
+        stop(true);install(s,i.difficulty(),a,i.session(),i.host(),i.wall());invitation=null;return true;
+    }
+    private static void install(Song s,Difficulty d,Arena a,String id,String host,long wall){
+        var mc=Minecraft.getInstance();arena=a;game=new RhythmEngine(s.charts().get(d));world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;finishedAt=lastPublish=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
+    }
+    static void stop(boolean announce){
+        if(announce&&!session.isBlank()&&sessionHost.equals(PartyGamesRelayClient.playerId())&&PartyGamesRelayClient.isConnected()){JsonObject j=new JsonObject();j.addProperty("kind","stop");j.addProperty("session",session);PartyGamesRelayClient.sendRideEvent(j,true);}
+        if(audio!=null){try{Minecraft.getInstance().getSoundManager().stop(audio);}catch(RuntimeException ignored){}audio=null;}
+        game=null;arena=null;world=null;session=sessionHost="";finishedAt=0;BURSTS.clear();SCORES.clear();consumed=down=0;
+    }
+    static long elapsed(){return game==null?0:(System.nanoTime()-startNano)/1_000_000;}
+    private static int mouseMask(){long handle=GLFW.glfwGetCurrentContext();if(handle==0||GLFW.glfwGetWindowAttrib(handle,GLFW.GLFW_FOCUSED)==0)return 0;return (GLFW.glfwGetMouseButton(handle,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS?1:0)|(GLFW.glfwGetMouseButton(handle,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS?2:0);}
+    /** Called by vanilla mouse attack/use mixin. Never sends an attack, item, block or swing packet. */
+    public static boolean intercept(int side){
+        if(!controlsActive())return false;
+        int bit=1<<side;
+        if((consumed&bit)==0){consumed|=bit;press(side);}
+        return true;
+    }
+    private static void press(int side){
+        if(!controlsActive()||elapsed()<0)return;
+        RhythmEngine.Hit hit=game.press(side,elapsed());if(hit==null)return;
+        BURSTS.add(new Burst(side,elapsed(),hit.value>0));
+        if(BURSTS.size()>24)BURSTS.remove(0);
+        var p=Minecraft.getInstance().player;if(p!=null)p.swing(side==0?net.minecraft.world.InteractionHand.MAIN_HAND:net.minecraft.world.InteractionHand.OFF_HAND,false);
+    }
+    private static void pollMouse(){
+        int mask=mouseMask();int fresh=mask&~down;down=mask;consumed&=mask;
+        if(!controlsActive()){consumed|=mask;return;}
+        for(int side=0;side<2;side++){int bit=1<<side;if((fresh&bit)!=0&&(consumed&bit)==0){consumed|=bit;press(side);}}
+    }
+    static void tick(Minecraft mc){
+        if(game==null)return;
+        if(mc.level!=world||mc.player==null||!inSeat(arena)||!session.isBlank()&&(!PartyGamesRelayClient.isConnected()||!host(sessionHost))){stop(false);notice("Ride ended because you left the seat or party.");return;}
+        if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){stop(false);return;}
+        pollMouse();long t=elapsed();
+        if(t>=0&&!audioStarted){audioStarted=true;Song song=SONGS.get(game.chart().id());if(song!=null&&!song.audio().isBlank()){
+            try{audio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(MOD,song.audio())),1f,.95f);mc.getSoundManager().play(audio);}catch(Exception e){notice("Sound could not play.");}
+        }}
+        if(t>=0&&finishedAt==0){game.tick(t);BURSTS.removeIf(b->t-b.at()>400);if(game.finished()){finishedAt=System.currentTimeMillis();publish(true);}else if(t-lastPublish>=1000){lastPublish=t;publish(false);}}
+        if(finishedAt>0&&System.currentTimeMillis()-finishedAt>30000)stop(false);
+    }
+    private static void publish(boolean finish){
+        if(session.isBlank()||!PartyGamesRelayClient.isConnected()||game==null)return;
+        JsonObject j=new JsonObject();j.addProperty("kind","score");j.addProperty("session",session);j.addProperty("score",game.score());j.addProperty("accuracy",game.accuracy());j.addProperty("combo",game.bestCombo());j.addProperty("finished",finish);PartyGamesRelayClient.sendRideEvent(j,false);
+    }
+    public static void receive(String actor,JsonObject j){
+        try{if(!PartyGamesRelayClient.isConnected()||!member(actor)||j==null)return;String kind=j.get("kind").getAsString(),id=j.get("session").getAsString();UUID.fromString(id);
+            if(kind.equals("start")){if(!host(actor)||active())return;long wall=j.get("start").getAsLong(),now=System.currentTimeMillis();if(wall<=now||wall>now+20000)return;invitation=new Invite(id,actor,safe(j.get("song").getAsString()),Difficulty.parse(j.get("difficulty").getAsString()),wall,j.get("signature").getAsInt());notice("Party ride ready. Use /ride join before countdown ends.");}
+            else if(kind.equals("stop")&&id.equals(session)&&actor.equals(sessionHost))stop(false);
+            else if(kind.equals("score")&&game!=null&&id.equals(session)){int score=j.get("score").getAsInt(),combo=j.get("combo").getAsInt();double acc=j.get("accuracy").getAsDouble();if(score>=0&&score<=5_500_000&&combo>=0&&combo<=5000&&Double.isFinite(acc)&&acc>=0&&acc<=100&&SCORES.size()<65)SCORES.put(actor,new Result(score,acc,combo));}
+        }catch(RuntimeException ignored){}
+    }
+    public static LiteralArgumentBuilder<FabricClientCommandSource> commands(String rootName){
+        var root=ClientCommands.literal(rootName).executes(c->{open();return 1;});
+        for(boolean shared:new boolean[]{false,true}){
+            var play=ClientCommands.literal(shared?"party":"start").executes(c->launch(availableDifficulty(Difficulty.NORMAL),shared)?1:0);
+            for(var d:Difficulty.values())play.then(ClientCommands.literal(d.name().toLowerCase(Locale.ROOT)).executes(c->launch(d,shared)?1:0));root.then(play);
+        }
+        root.then(ClientCommands.literal("warp").executes(c->warp()?1:0));
+        root.then(ClientCommands.literal("stop").executes(c->{stop(true);return 1;})).then(ClientCommands.literal("join").executes(c->join()?1:0));
+        root.then(ClientCommands.literal("songs").executes(c->{reloadSongs();for(Song s:SONGS.values())c.getSource().sendFeedback(Component.literal("§e"+s.id()+" §7— "+s.title()));return 1;}));
+        root.then(ClientCommands.literal("song").then(ClientCommands.argument("id",StringArgumentType.word()).executes(c->{reloadSongs();try{String id=safe(StringArgumentType.getString(c,"id"));if(!SONGS.containsKey(id))return message(c.getSource(),"Unknown song.",false);selectedSong=id;return message(c.getSource(),"Selected "+selectedTitle(),true);}catch(Exception ex){return message(c.getSource(),"Invalid song.",false);}})));
+        root.then(ClientCommands.literal("view").then(ClientCommands.literal("immersive").executes(c->{immersive=true;return message(c.getSource(),"Full black tunnel view enabled.",true);})).then(ClientCommands.literal("world").executes(c->{immersive=false;return message(c.getSource(),"Virtual track in world enabled.",true);})));
+        return root;
+    }
+    public static LiteralArgumentBuilder<FabricClientCommandSource> setupCommands(){
+        var root=ClientCommands.literal("ride").requires(s->PartyGamesClient.authorizedDeveloper());
+        for(boolean replace:new boolean[]{false,true})root.then(ClientCommands.literal(replace?"anchor":"create").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->setArena(StringArgumentType.getString(c,"name"),replace,c.getSource()))));
+        root.then(ClientCommands.literal("select").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->{loadMaps();String k=key(StringArgumentType.getString(c,"name"));if(!ARENAS.containsKey(k))return message(c.getSource(),"Unknown ride arena in this world.",false);selectedArena=k;return message(c.getSource(),"Selected "+current().name(),true);})));
+        root.then(ClientCommands.literal("list").executes(c->{loadMaps();for(Arena a:ARENAS.values())if(a.scope().equals(scope()))c.getSource().sendFeedback(Component.literal("§e"+a.name()+" §7"+Math.round(a.x())+" "+Math.round(a.y())+" "+Math.round(a.z())));return 1;}));
+        root.then(ClientCommands.literal("warp").then(ClientCommands.argument("warp",StringArgumentType.word()).executes(c->{Arena a=current();if(a==null)return message(c.getSource(),"Create/select an arena first.",false);String w=StringArgumentType.getString(c,"warp");if(!w.matches("[A-Za-z0-9_-]{1,80}"))return message(c.getSource(),"Invalid warp name.",false);
+            ARENAS.put(key(a.name()),new Arena(a.name(),a.scope(),a.x(),a.y(),a.z(),a.yaw(),w));try{saveMaps();}catch(Exception ex){ARENAS.put(key(a.name()),a);return message(c.getSource(),"Could not save warp.",false);}return message(c.getSource(),"Saved warp "+w,true);})));
+        root.then(ClientCommands.literal("test").executes(c->{open();return 1;}));
+        root.then(ClientCommands.literal("preview").executes(c->{preview=!preview;return message(c.getSource(),"Preview "+(preview?"on":"off"),true);}));
+        root.then(ClientCommands.literal("chartfolder").executes(c->{try{Files.createDirectories(CHART_DIR);return message(c.getSource(),"Local chart folder: "+CHART_DIR,true);}catch(Exception ex){return message(c.getSource(),"Could not create chart folder.",false);}}));
+        root.then(ClientCommands.literal("guide").executes(c->{c.getSource().sendFeedback(Component.literal("§6Ride setup: §fSit in your cart facing the track. /amap ride create <name>; /amap ride warp <warp>; /amap ride preview; /amap ride test. Repeat for multiple arenas. /amap ride anchor <name> moves a seat."));return 1;}));
+        return root;
+    }
+
+    private static void rect(GuiGraphicsExtractor g,int x,int y,int w,int h,int color){if(w>0&&h>0)g.fill(x,y,x+w,y+h,color);}
+    private static int color(int lane){return lane==0?RED:BLUE;}
+    private static double depth(long ms,long t){return Math.max(0,Math.min(1,(ms-t)/(double)LEAD_MS));}
+    /** Perspective tunnel HUD, independent of wall occlusion. No camera movement or world packets. */
+    private static void tunnel(GuiGraphicsExtractor g,int w,int h,long t){
+        g.fill(0,0,w,h,0xff020309);
+        int cx=w/2,hy=h*35/100,nearY=h*78/100;double max=Math.min(w*.45,h*.69);
+        for(int i=17;i>=0;i--){double z=(i-(Math.max(0,t)%190)/190.0)/18.0;double p=1-z;int y=hy+(int)((nearY-hy)*p*p),width=(int)(max*(.04+.96*p*p));int thick=Math.max(1,(int)(5*p));rect(g,cx-width,y,width*2,thick,0xff252a36);for(int side=-1;side<=1;side+=2)rect(g,cx+side*width/2-2,y,4,thick+4,0xff777a8e);}
+        // rails and neon lane lines via perspective strips
+        for(int y=hy;y<nearY+20;y++){double p=(y-hy)/(double)Math.max(1,nearY-hy);int spread=(int)(max*(.04+.96*p));int rail=Math.max(1,(int)(2*p));rect(g,cx-spread/2-rail,y,rail*2,1,0xff9c9eb1);rect(g,cx+spread/2-rail,y,rail*2,1,0xff9c9eb1);rect(g,cx-spread-1,y,2,1,0xff692136);rect(g,cx+spread-1,y,2,1,0xff135b82);}
+        var visible=game.visible(t,LEAD_MS);for(int i=visible.size()-1;i>=0;i--){var n=visible.get(i);double p=1-depth(n.ms(),t);double k=.035+.965*p*p;int y=hy+(int)((nearY-hy)*k),x=cx+(int)((n.lane()==0?-1:1)*max*.55*k),s=Math.max(3,(int)(Math.min(62,h*.20)*k));int c=color(n.lane());rect(g,x-s/2-2,y-s/2-2,s+4,s+4,0xff1c1e2d);rect(g,x-s/2,y-s/2,s,s,c);rect(g,x-s/2+2,y-s/2+2,Math.max(1,s-4),Math.max(1,s/6),WHITE);}
+        for(int side=0;side<2;side++){int x=cx+(int)((side==0?-1:1)*max*.55),s=Math.max(14,(int)Math.min(68,h*.23));rect(g,x-s/2,nearY+s/2,s,3,color(side));}
+        for(Burst b:BURSTS){long age=t-b.at();if(age<0||age>400)continue;int x=cx+(int)((b.side()==0?-1:1)*max*.55),s=10+(int)(age/12);int c=b.hit()?color(b.side()):0xff626076;rect(g,x-s,nearY-s,2*s,2,c);rect(g,x-s,nearY+s,2*s,2,c);rect(g,x-s,nearY-s,2,2*s,c);rect(g,x+s,nearY-s,2,2*s,c);
+            // Animated virtual punch arc along the matching side.
+            rect(g,x-8,nearY+25-(int)(12*Math.sin(Math.PI*age/400)),16,18,b.hit()?c:0xff655d6b);}
+        rect(g,cx-24,h-15,48,15,0xff2b2936);rect(g,cx-28,h-18,56,4,0xff5c5a6c);
+    }
+    static void hud(GuiGraphicsExtractor g){
+        if(game==null)return;pollMouse();var mc=Minecraft.getInstance();long t=elapsed();int w=g.guiWidth(),h=g.guiHeight(),cx=w/2;
+        if(immersive&&mc.gui.screen()==null)tunnel(g,w,h,t);
+        g.fill(0,0,w,32,0xe3121320);g.centeredText(mc.font,Component.literal("RHYTHM RIDE • "+game.chart().title()),cx,3,WHITE);
+        g.centeredText(mc.font,Component.literal("SCORE "+game.score()+"    COMBO "+game.combo()+"    "+String.format(Locale.ROOT,"%.1f%%",game.accuracy())+"    MISS "+game.misses()),cx,15,WHITE);
+        int progress=(int)(w*Math.max(0,Math.min(1,(double)t/game.chart().durationMs())));rect(g,0,29,progress,3,BLUE);
+        if(t<0)g.centeredText(mc.font,Component.literal("STARTING IN "+Math.max(1,(long)Math.ceil(-t/1000.0))),cx,h/2,0xffffd36b);
+        else if(finishedAt>0){g.fill(cx-90,h/2-28,cx+90,h/2+45,0xf0181626);g.centeredText(mc.font,Component.literal("RIDE COMPLETE"),cx,h/2-22,0xffffd36b);g.centeredText(mc.font,Component.literal("Score: "+game.score()+"  Best streak: "+game.bestCombo()),cx,h/2-8,WHITE);g.centeredText(mc.font,Component.literal("Accuracy: "+String.format(Locale.ROOT,"%.1f%%",game.accuracy())+"  Misses: "+game.misses()),cx,h/2+6,WHITE);g.centeredText(mc.font,Component.literal("/ride to choose another song"),cx,h/2+23,0xffb7bfd8);}
+        else if(game.feedback()!=null&&t-game.feedbackAt()<500)g.centeredText(mc.font,Component.literal(game.feedback().label),cx,h/3,game.feedback().value>0?color(game.feedbackLane()):0xfff0a1a1);
+        if(!session.isBlank()){int y=38;var rows=new ArrayList<>(SCORES.entrySet());rows.sort((a,b)->Integer.compare(b.getValue().score(),a.getValue().score()));for(var row:rows.stream().limit(5).toList()){String n=PartyGamesRelayClient.players().stream().filter(p->p.id().equals(row.getKey())).map(p->p.name()).findFirst().orElse("Rider");g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(n+" "+row.getValue().score(),w/3)),4,y,WHITE);y+=11;}}
+        g.centeredText(mc.font,Component.literal("LEFT CLICK • RED      RIGHT CLICK • BLUE"),cx,h-10,WHITE);
+    }
+    /** Real world mode: geometry is camera-relative via the existing render stack. */
+    public static void render(LevelRenderContext context,PoseStack stack){
+        Arena a=game!=null&&!immersive?arena:preview?current():null;if(a==null)return;long t=game==null?0:elapsed();
+        List<RenderBox> boxes=new ArrayList<>();for(int i=0;i<15;i++){float z=1.4f+i*1.35f-(float)(Math.max(0,t)%200/200.0*1.35);boxes.add(new RenderBox(-1.3f,-1.60f,z,2.6f,.11f,.25f,0xff45424d));}
+        for(float x:new float[]{-.62f,.54f})boxes.add(new RenderBox(x,-1.49f,.4f,.09f,.10f,21,0xffb0a6b6));
+        for(int lane=0;lane<2;lane++){float x=lane==0?.95f:-1.45f;boxes.add(new RenderBox(x,-1.35f,2.1f,.50f,.08f,.85f,color(lane)));}
+        if(game!=null){for(var n:game.visible(t,LEAD_MS)){float z=2.4f+(float)(depth(n.ms(),t)*18);float x=n.lane()==0?.95f:-1.45f;boxes.add(new RenderBox(x,-.58f,z,.50f,.50f,.50f,color(n.lane())));}
+            for(Burst b:BURSTS){long age=t-b.at();if(age<0||age>400)continue;float x=b.side()==0?1.2f:-1.2f;int c=b.hit()?color(b.side()):0xff77727e;for(int i=0;i<8;i++){double angle=i*Math.PI/4;float r=.15f+age*.0016f;boxes.add(new RenderBox(x+(float)Math.cos(angle)*r,-.35f+(float)Math.sin(angle)*r,2.35f,.09f,.09f,.09f,c));}}
+        }
+        stack.pushPose();stack.translate(a.x(),a.y(),a.z());stack.mulPose(Axis.YP.rotationDegrees(-a.yaw()));
+        context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{for(RenderBox b:boxes)box(out,pose,b);});
+        stack.popPose();
+    }
+    private static void box(VertexConsumer out,PoseStack.Pose pose,RenderBox b){
+        float x=b.x(),y=b.y(),z=b.z(),X=x+b.w(),Y=y+b.h(),Z=z+b.d();int c=b.color();
+        face(out,pose,x,y,Z,X,y,Z,X,Y,Z,x,Y,Z,0,0,1,c);face(out,pose,X,y,z,x,y,z,x,Y,z,X,Y,z,0,0,-1,c);
+        face(out,pose,x,y,z,x,y,Z,x,Y,Z,x,Y,z,-1,0,0,c);face(out,pose,X,y,Z,X,y,z,X,Y,z,X,Y,Z,1,0,0,c);
+        face(out,pose,x,Y,Z,X,Y,Z,X,Y,z,x,Y,z,0,1,0,c);face(out,pose,x,y,z,X,y,z,X,y,Z,x,y,Z,0,-1,0,c);
+    }
+    private static void face(VertexConsumer o,PoseStack.Pose p,float x,float y,float z,float a,float b,float c,float d,float e,float f,float g,float h,float i,float nx,float ny,float nz,int color){
+        vertex(o,p,x,y,z,0,1,nx,ny,nz,color);vertex(o,p,a,b,c,1,1,nx,ny,nz,color);vertex(o,p,d,e,f,1,0,nx,ny,nz,color);vertex(o,p,g,h,i,0,0,nx,ny,nz,color);
+    }
+    private static void vertex(VertexConsumer o,PoseStack.Pose p,float x,float y,float z,float u,float v,float nx,float ny,float nz,int color){
+        o.addVertex(p,x,y,z).setColor(color).setUv(u,v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(p,nx,ny,nz);
+    }
+}

@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** One saved held-item snapshot per menu target, with a per-screen render cache. */
 final class MenuIcons {
-    static final List<String> GAMES=List.of("hungergames","amongus","hidenseek","hotpotato","rockpaperscissors","checkers","murdermystery","memorybuilders","connectfour","tictactoe","memorymatch","drawguess","garticphone","hangman","partycards","buildguess","rhythm");
+    static final List<String> GAMES=List.of("hungergames","amongus","hidenseek","hotpotato","rockpaperscissors","checkers","murdermystery","memorybuilders","connectfour","tictactoe","memorymatch","drawguess","garticphone","hangman","partycards","buildguess","rhythm","ride");
     static final List<String> BINGO=List.of("british","american","arcade","image");
     static final List<String> PAGES=List.of("home","party","comingsoon","inventory","shop","redeem","battlepass","crates","playbingo","minigames","coin","emerald","mic");
     static final List<String> ALL;
@@ -29,6 +29,7 @@ final class MenuIcons {
             case "familycards","cardsagainsthumanity" -> "partycards";
             case "buildandguess" -> "buildguess";
             case "guitarhero","keyboardhero" -> "rhythm";
+            case "rhythmride" -> "ride";
             case "britishbingo","90ball" -> "british";
             case "americanbingo","75ball" -> "american";
             case "arcadebingo" -> "arcade";
@@ -65,6 +66,7 @@ final class MenuIcons {
                 case "partycards"->net.minecraft.world.item.Items.PAPER;
                 case "buildguess"->net.minecraft.world.item.Items.OAK_PLANKS;
                 case "rhythm"->net.minecraft.world.item.Items.NOTE_BLOCK;
+                case "ride"->net.minecraft.world.item.Items.MINECART;
                 case "emerald"->net.minecraft.world.item.Items.EMERALD;
                 default->net.minecraft.world.item.Items.AIR;
             };
