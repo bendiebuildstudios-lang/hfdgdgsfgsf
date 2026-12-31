@@ -1384,6 +1384,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             registerImageTest.accept("bingotestsound");
             registerImageTest.accept("bingosoundpreview");
             dispatcher.register(PartyRhythm.commands("rhythm"));
+            dispatcher.register(PartyRhythm.commands("keyboardwarrior"));
             dispatcher.register(PartyRhythm.commands("guitarhero"));
             dispatcher.register(PartyRhythmRide.commands("ride"));
             dispatcher.register(PartyRhythmRide.commands("rhythmride"));

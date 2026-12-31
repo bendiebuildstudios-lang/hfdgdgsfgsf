@@ -61,7 +61,7 @@ public final class PartyRhythm {
     static int feedback(FabricClientCommandSource source,String value,boolean ok){
         source.sendFeedback(Component.literal((ok?"§a":"§e")+value));return ok?1:0;
     }
-    private static void notice(String value){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§d[Rhythm] §r"+value));}
+    private static void notice(String value){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§d[Keyboard Warrior] §r"+value));}
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(String commandName){
         var root=ClientCommands.literal(commandName).executes(c->{open();return 1;});
         root.then(ClientCommands.literal("open").executes(c->{open();return 1;}));

@@ -22,7 +22,7 @@ final class SharedPartyGame {
         case "hungergames"->"HUNGER GAMES / BR";case "amongus"->"AMONG US";case "hidenseek"->"HIDE AND SEEK";case "hotpotato"->"HOT POTATO";
         case "rockpaperscissors"->"ROCK PAPER SCISSORS";case "murdermystery"->"MURDER MYSTERY";case "memorybuilders"->"MEMORY BUILDERS";
         case "connectfour"->"CONNECT FOUR";case "tictactoe"->"TIC-TAC-TOE";case "memorymatch"->"MEMORY MATCH";
-        case "drawguess"->"DRAW & GUESS";case "garticphone"->"GARTIC PHONE";case "hangman"->"HANGMAN";case "partycards"->"PARTY CARDS";case "buildguess"->"BUILD & GUESS";case "rhythm"->"KEYBOARD HERO";default->"CHECKERS";};}
+        case "drawguess"->"DRAW & GUESS";case "garticphone"->"GARTIC PHONE";case "hangman"->"HANGMAN";case "partycards"->"PARTY CARDS";case "buildguess"->"BUILD & GUESS";case "rhythm"->"KEYBOARD WARRIOR";default->"CHECKERS";};}
     static boolean host(){return !PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost();}
     static boolean busy(){return QuickDuelState.active()||PartyCheckersState.active()||PartyRhythm.active()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
     static String current(){

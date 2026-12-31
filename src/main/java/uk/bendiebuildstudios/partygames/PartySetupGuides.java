@@ -274,7 +274,7 @@ final class PartySetupGuides {
         case "amongus"->"Among Us";case "hidenseek"->"Hide and Seek";case "hungergames"->"Hunger Games / BR";case "hotpotato"->"Hot Potato";case "murdermystery"->"Murder Mystery";
         case "checkers"->"Checkers";case "rockpaperscissors"->"Rock Paper Scissors";case "connectfour"->"Connect Four";case "tictactoe"->"Tic-Tac-Toe";case "memorymatch"->"Memory Match";
         case "drawguess"->"Draw & Guess";case "garticphone"->"Gartic Phone";case "hangman"->"Hangman";case "partycards"->"Party Cards";
-        case "memorybuilders"->"Memory Builders";case "buildguess"->"Build & Guess";case "keyboardhero"->"Keyboard Hero";case "rhythmride"->"Rhythm Ride";
+        case "memorybuilders"->"Memory Builders";case "buildguess"->"Build & Guess";case "keyboardhero"->"Keyboard Warrior";case "rhythmride"->"Rhythm Ride";
         case "memoryfour"->"Memory Four";case "gametable"->"Board Tables";case "hangmandisplay"->"Hangman Display";case "parade"->"Parade";case "show"->"Nighttime Show";case "stageshow"->"Stage Show";case "cosmetics"->"Cosmetics";case "imaginefun"->"ImagineFun";case "bendielauncher"->"Bendie Firework Launcher";case "playerscan"->"Network Player Scanner";default->"All tutorials";
     };}
     static List<String> suggestions(){java.util.ArrayList<String> out=new java.util.ArrayList<>(modes());out.addAll(List.of("all","current","br","if","rhythm","guitarhero","ride","insideout","nightshow"));return List.copyOf(out);}

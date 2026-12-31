@@ -15,7 +15,7 @@ public final class PartyRhythmScreen extends Screen {
     private boolean choosingPlayer;
     private int playerPage;
     public PartyRhythmScreen(){this(RhythmEngine.Difficulty.NORMAL,false);}
-    PartyRhythmScreen(RhythmEngine.Difficulty difficulty,boolean choosingPlayer){super(Component.literal("Keyboard Hero"));this.difficulty=difficulty;this.choosingPlayer=choosingPlayer;}
+    PartyRhythmScreen(RhythmEngine.Difficulty difficulty,boolean choosingPlayer){super(Component.literal("Keyboard Warrior"));this.difficulty=difficulty;this.choosingPlayer=choosingPlayer;}
     private void label(GuiGraphicsExtractor g,String text,int y,int color){g.centeredText(font,Component.literal(font.plainSubstrByWidth(text,width-8)),width/2,y,color);}
     private void button(GuiGraphicsExtractor g,String label,int x,int y,int w,int h,boolean active,int mx,int my,Runnable action){
         QuickDuelUi.stone(g,label,x,y,w,h,active,QuickDuelUi.hit(mx,my,x,y,w,h));buttons.add(new Button(x,y,w,h,action));
@@ -26,7 +26,7 @@ public final class PartyRhythmScreen extends Screen {
         int size=Math.max(16,Math.min(40,width/10));
         for(int y=0;y<height;y+=size)for(int x=0;x<width;x+=size)if(((x/size+y/size)&1)==0)g.fill(x,y,Math.min(width,x+size),Math.min(height,y+size),0xff1b1a2f);
         g.fill(0,0,width,35,0xff111723);g.fill(0,33,width,35,QuickDuelUi.GOLD);
-        label(g,"KEYBOARD HERO",8,QuickDuelUi.GOLD);label(g,"Press D, F, J or K as the falling notes reach the line.",21,0xfff1e5d3);
+        label(g,"KEYBOARD WARRIOR",8,QuickDuelUi.GOLD);label(g,"Press D, F, J or K as the falling notes reach the line.",21,0xfff1e5d3);
         int w=Math.max(90,Math.min(300,width-16)),x=(width-w)/2,top=43;
         if(PartyRhythm.active()){
             label(g,"The timer continues while menus are open.",top+4,0xffffd56b);
@@ -58,7 +58,7 @@ public final class PartyRhythmScreen extends Screen {
             button(g,PartyRhythm.localNotes()?"LOCAL PRACTICE":"SERVER KEYBOARD",x,y,half,row,PartyRhythm.localNotes(),mx,my,PartyRhythm::toggleLocalNotes);
             button(g,"REGISTER KEYBOARD",x+half+4,y,half,row,PartyRhythm.keyboardReady(),mx,my,PartyRhythm::registerKeyboard);
             y+=row+2;
-            label(g,"D     F     J     K",y,0xffd9d7eb);
+            label(g,PartyRhythm.localNotes()?"Local practice • no keyboard needed":PartyRhythm.keyboardReady()?"Keyboard ready • D F J K":"Hold your keyboard, then register it.",y,PartyRhythm.keyboardReady()?0xffb6e8cc:0xffffd56b);
             y+=10;
             button(g,"PLAY SOLO",x,y,w,row,true,mx,my,()->PartyRhythm.launch(difficulty,false));y+=row+2;
             button(g,"CHALLENGE A PLAYER",x,y,w,row,false,mx,my,()->{choosingPlayer=true;playerPage=0;});

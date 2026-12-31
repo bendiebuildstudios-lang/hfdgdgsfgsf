@@ -47,7 +47,7 @@ public final class PartyRhythmRide {
     private static String selectedArena="",selectedSong="",session="",sessionHost="";
     private static Invite invitation;
     private static boolean mapsLoaded,preview,immersive=false,audioStarted;
-    private static int down,consumed;
+    private static int down,consumed,countdownCue=-1;
     private static long startNano,finishedAt,lastPublish;
     private static Object world;
     private static Arena arena;
@@ -117,9 +117,9 @@ public final class PartyRhythmRide {
             list.sort(Comparator.comparingLong(RhythmEngine.Note::ms).thenComparingInt(RhythmEngine.Note::lane));
             if(list.size()>lightingTimes.size())lightingTimes=list.stream().map(RhythmEngine.Note::ms).filter(ms->ms<=duration).toList();
             // Preserve source timestamps and remove only too-close same-side hits, not opposite-side pairs.
-            long gap=switch(d){case EASY->240;case NORMAL->210;case HARD->180;case EXPERT->160;case EXPERTPLUS->150;};
-            long[] last={-1000,-1000};ArrayList<RhythmEngine.Note> spaced=new ArrayList<>();
-            for(RhythmEngine.Note n:list){if(n.ms()-last[n.lane()]>=gap){spaced.add(n);last[n.lane()]=n.ms();}}
+            long gap=switch(d){case EASY->650;case NORMAL->210;case HARD->180;case EXPERT->160;case EXPERTPLUS->150;};
+            long[] last={-1000,-1000};long previous=-1000;ArrayList<RhythmEngine.Note> spaced=new ArrayList<>();
+            for(RhythmEngine.Note n:list){if(n.ms()-last[n.lane()]>=gap&&(d!=Difficulty.EASY||n.ms()-previous>=550)){spaced.add(n);last[n.lane()]=n.ms();previous=n.ms();}}
             variants.put(d,new RhythmEngine.Chart(id,title,120,duration,d.timing(),spaced));
         }
         if(variants.isEmpty())throw new IllegalArgumentException("No supported difficulty");
@@ -186,10 +186,15 @@ public final class PartyRhythmRide {
         }
         return 30.9f;
     }
+    private static Integer previousRideFov;
+    private static void restoreRideFov(Minecraft mc){
+        if(previousRideFov!=null){mc.options.fov().set(previousRideFov);previousRideFov=null;}
+    }
     private static void install(Song s,Difficulty d,Arena a,String id,String host,long wall){
-        var mc=Minecraft.getInstance();arena=a;game=new RhythmEngine(s.charts().get(d));lightTimeline=s.lighting();endGlowZ=visibleGlowEnd(a);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;finishedAt=lastPublish=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
+        var mc=Minecraft.getInstance();restoreRideFov(mc);previousRideFov=mc.options.fov().get();mc.options.fov().set(90);arena=a;game=new RhythmEngine(s.charts().get(d));lightTimeline=s.lighting();endGlowZ=visibleGlowEnd(a);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
     }
     static void stop(boolean announce){
+        restoreRideFov(Minecraft.getInstance());
         if(announce&&!session.isBlank()&&sessionHost.equals(PartyGamesRelayClient.playerId())&&PartyGamesRelayClient.isConnected()){JsonObject j=new JsonObject();j.addProperty("kind","stop");j.addProperty("session",session);PartyGamesRelayClient.sendRideEvent(j,true);}
         if(audio!=null){try{Minecraft.getInstance().getSoundManager().stop(audio);}catch(RuntimeException ignored){}audio=null;}
         game=null;lightTimeline=RhythmRideEffects.Timeline.EMPTY;arena=null;world=null;session=sessionHost="";finishedAt=0;BURSTS.clear();SCORES.clear();consumed=down=0;
@@ -218,11 +223,13 @@ public final class PartyRhythmRide {
         if(game==null)return;
         if(mc.level!=world||mc.player==null||!inSeat(arena)||!session.isBlank()&&(!PartyGamesRelayClient.isConnected()||!host(sessionHost))){stop(false);notice("Ride ended because you left the seat or party.");return;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){stop(false);return;}
+        if(finishedAt==0&&mc.options.fov().get()!=90)mc.options.fov().set(90);
         pollMouse();long t=elapsed();
+        if(t>=-3000){int cue=t<0?(int)((-t+999)/1000):0;if(cue!=countdownCue&&countdownCue!=0){countdownCue=cue;mc.player.playSound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING.value(),.85f,cue==0?1.8f:1.1f);}}
         if(t>=0&&!audioStarted){audioStarted=true;Song song=SONGS.get(game.chart().id());if(song!=null&&!song.audio().isBlank()){
             try{audio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(MOD,song.audio())),1f,.95f);mc.getSoundManager().play(audio);}catch(Exception e){notice("Sound could not play.");}
         }}
-        if(t>=0&&finishedAt==0){game.tick(t);BURSTS.removeIf(b->t-b.at()>400);if(game.finished()){finishedAt=System.currentTimeMillis();PartyGamesClient.triggerBingoFireworks();publish(true);}else if(t-lastPublish>=1000){lastPublish=t;publish(false);}}
+        if(t>=0&&finishedAt==0){game.tick(t);BURSTS.removeIf(b->t-b.at()>400);if(game.finished()){finishedAt=System.currentTimeMillis();restoreRideFov(mc);PartyGamesClient.triggerBingoFireworks();publish(true);}else if(t-lastPublish>=1000){lastPublish=t;publish(false);}}
         if(finishedAt>0&&System.currentTimeMillis()-finishedAt>30000)stop(false);
     }
     private static void publish(boolean finish){

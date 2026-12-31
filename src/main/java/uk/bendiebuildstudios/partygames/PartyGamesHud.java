@@ -40,6 +40,34 @@ public final class PartyGamesHud implements HudElement {
         }
     }
 
+    /** Compact persistent status; the list reflects actual active sessions, including simultaneous games. */
+    private static void renderNowPlaying(GuiGraphicsExtractor g){
+        var c=Minecraft.getInstance();if(c.player==null)return;
+        var games=new java.util.LinkedHashSet<String>();
+        if(PartyGamesGameState.active)games.add(switch(PartyGamesGameState.mode){
+            case AMERICAN_75->"American Bingo";case BRITISH_90->"British Bingo";case IMAGE_5X5->"Image Bingo";case ARCADE_4X4->"Arcade Bingo";});
+        if(PartyMinigameState.active())games.add(switch(PartyMinigameState.game()){
+            case MURDER_MYSTERY->"Murder Mystery";case AMONG_US->"Among Us";case HIDE_AND_SEEK->"Hide & Seek";
+            case HOT_POTATO->"Hot Potato";case HUNGER_GAMES->"Hunger Games / BR";case ROCK_PAPER_SCISSORS->"Rock Paper Scissors";});
+        if(MemoryBuilders.active())games.add("Memory Builders");
+        if(BuildGuess.active())games.add("Build & Guess");
+        if(PartyRhythm.active())games.add("Keyboard Warrior");
+        if(PartyRhythmRide.active())games.add("Rhythm Ride");
+        if(PartyCheckersState.active())games.add("Checkers");
+        if(QuickDuelState.active())games.add(switch(QuickDuelState.game()){
+            case CONNECT_FOUR->"Connect Four";case TIC_TAC_TOE->"Tic-Tac-Toe";case ROCK_PAPER_SCISSORS->"Rock Paper Scissors";case MEMORY_MATCH->"Memory Match";});
+        if(PartyMemoryFour.active())games.add("Memory Four");
+        if(PartyDrawingGames.active())games.add(PartyDrawingGames.game()==PartyDrawingGames.Game.GARTIC_PHONE?"Gartic Phone":"Draw & Guess");
+        if(PartyHangman.active())games.add("Hangman");
+        if(PartyFamilyCards.active())games.add("Party Cards");
+        if(games.isEmpty())return;
+        int maxWidth=Math.max(40,Math.min(150,g.guiWidth()/3)),x=6,y=5;
+        int w=Math.min(maxWidth,Math.max(c.font.width("NOW PLAYING"),games.stream().mapToInt(c.font::width).max().orElse(0))+12);
+        g.fill(x,y,x+w,y+14+11*games.size(),0xB5121824);
+        g.text(c.font,Component.literal("NOW PLAYING"),x+5,y+3,0xFFFFD84D);
+        int line=y+15;for(var name:games){g.text(c.font,Component.literal(c.font.plainSubstrByWidth(name,w-10)),x+5,line,0xFFFFFFFF);line+=11;}
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft walletClient = Minecraft.getInstance();
@@ -48,6 +76,7 @@ public final class PartyGamesHud implements HudElement {
             int right=compact?graphics.guiWidth()-81:graphics.guiWidth()-6;
             drawWallet(graphics,right,5);
         }
+        renderNowPlaying(graphics);
         PartyPlunderHud.render(graphics);
         PartyRewardService.render(graphics);
         if(walletClient.gui.screen()==null){PartyCheckersPopout.render(graphics);QuickDuelPopout.render(graphics);PartyFamilyCardPopout.render(graphics);}

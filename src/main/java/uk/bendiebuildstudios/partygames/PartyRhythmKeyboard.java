@@ -67,5 +67,5 @@ final class PartyRhythmKeyboard {
         }
     }
     private static void syncSlot(Minecraft mc){if(mc.gameMode!=null)((KeyboardHeroHotbarInvoker)(Object)mc.gameMode).partyGames$syncKeyboardSlot();}
-    private static void warn(Minecraft mc,String message){long now=System.currentTimeMillis();if(now-warningAt>2500&&mc.player!=null){warningAt=now;mc.player.sendSystemMessage(Component.literal("§e[Keyboard Hero] "+message));}}
+    private static void warn(Minecraft mc,String message){long now=System.currentTimeMillis();if(now-warningAt>2500&&mc.player!=null){warningAt=now;mc.player.sendSystemMessage(Component.literal("§e[Keyboard Warrior] "+message));}}
 }
