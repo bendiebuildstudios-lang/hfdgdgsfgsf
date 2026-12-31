@@ -274,7 +274,34 @@ public final class PartyRhythmRide {
     /** Real world mode: geometry is camera-relative via the existing render stack. */
     public static void render(LevelRenderContext context,PoseStack stack){
         Arena a=game!=null&&!immersive?arena:preview?current():null;if(a==null)return;long t=game==null?0:elapsed();
-        List<RenderBox> boxes=new ArrayList<>();for(int i=0;i<15;i++){float z=1.4f+i*1.35f-(float)(Math.max(0,t)%200/200.0*1.35);boxes.add(new RenderBox(-1.3f,-1.60f,z,2.6f,.11f,.25f,0xff45424d));}
+        List<RenderBox> boxes=new ArrayList<>();
+        // Scenic walls and meadows are made of virtual geometry, never server blocks.
+        // Keep the rail and all incoming targets inside an unobstructed central corridor.
+        for(int side:new int[]{-1,1}){
+            float wallX=side<0?-3.65f:3.50f;
+            boxes.add(new RenderBox(wallX,-1.64f,.1f,.15f,5.6f,22f,0xff66baf4));
+            float grassX=side<0?-3.50f:1.55f;
+            boxes.add(new RenderBox(grassX,-1.70f,.1f,1.95f,.10f,22f,0xff67b44e));
+            // Slower cloud motion creates parallax, while grass details pass at rail speed.
+            float cloudTravel=(float)(Math.max(0,t)%9000L/9000.0*24.0);
+            for(int i=0;i<4;i++){
+                float z=(float)(((i*6.0-cloudTravel+(side<0?0:3.2))+24)%24);
+                if(z<.55f||z>20.0f)continue;
+                float cx=side<0?-3.46f:3.30f;
+                float cy=1.55f+(i%2)*.80f;
+                boxes.add(new RenderBox(cx,cy,z,.16f,.48f,2.30f,0xfff2f9ff));
+                boxes.add(new RenderBox(cx,cy+.36f,z+.42f,.16f,.43f,1.22f,0xfff9fcff));
+                boxes.add(new RenderBox(cx,cy+.14f,z+1.85f,.16f,.46f,.88f,0xffe9f3ff));
+            }
+            float grassTravel=(float)(Math.max(0,t)%400L/400.0*2.70);
+            for(int i=0;i<9;i++){
+                float z=.15f+i*2.70f-grassTravel;if(z<.15f||z>21.5f)continue;
+                float gx=side<0?-2.95f:2.80f;
+                boxes.add(new RenderBox(gx,-1.60f,z,.30f,.26f,.25f,0xff428e42));
+                boxes.add(new RenderBox(gx+(side<0?.28f:-.28f),-1.60f,z+.31f,.17f,.13f,.18f,0xff79c65b));
+            }
+        }
+        for(int i=0;i<15;i++){float z=1.4f+i*1.35f-(float)(Math.max(0,t)%200/200.0*1.35);boxes.add(new RenderBox(-1.3f,-1.60f,z,2.6f,.11f,.25f,0xff45424d));}
         for(float x:new float[]{-.62f,.54f})boxes.add(new RenderBox(x,-1.49f,.4f,.09f,.10f,21,0xffb0a6b6));
         for(int lane=0;lane<2;lane++){float x=lane==0?.95f:-1.45f;boxes.add(new RenderBox(x,-1.35f,2.1f,.50f,.08f,.85f,color(lane)));}
         if(game!=null){for(var n:game.visible(t,LEAD_MS)){float z=2.4f+(float)(depth(n.ms(),t)*18);float x=n.lane()==0?.95f:-1.45f;boxes.add(new RenderBox(x,-.58f,z,.50f,.50f,.50f,color(n.lane())));}
