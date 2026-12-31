@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
 public final class PartyFamilyCardPopout {
     private PartyFamilyCardPopout(){}
     private static boolean enabled,hidden,dragging,scoreView;
-    private static double anchorX=1,anchorY=.2;
+    private static double anchorX=1,anchorY=1;
     private static Object world;
     private static int page;
     private static String pageKey="";

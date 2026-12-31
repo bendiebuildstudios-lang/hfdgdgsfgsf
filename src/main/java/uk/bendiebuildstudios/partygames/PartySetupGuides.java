@@ -96,10 +96,10 @@ final class PartySetupGuides {
         "Correct guesses and successful builders earn points. Leave or end using /amap buildguess end; no actual server blocks or inventory are modified.");
     static final List<String> GAME_TABLES=List.of(
         "Choose a real table or flat block surface. Face the direction you want the board to face and look at its top.",
-        "Use /amap gametable set <checkers|connectfour|memorymatch|tictactoe> <name>. Each named board is separate; no real Minecraft blocks change.",
+        "Use /amap gametable set all <name> on a tabletop. Existing named tables automatically support Connect Four, Checkers, Memory Match and Tic-Tac-Toe; no server blocks change.",
         "Set an arrival destination with /amap gametable warp <game> <name> <warp-name>. Use /gametable goto <game> <name> to travel explicitly.",
         "Use /amap gametable preview <game> <name> to check the board position, or list to inspect saved tables. Remove an entry using /amap gametable remove <game> <name>.",
-        "Start a solo match or invite a party member. Right-click the configured table to activate it, then right-click board cells to play. The full-screen and compact boards continue to share the same match.");
+        "Start a solo match or invite a party member. Right-click the table to activate it. One active party match occupies each table; use another when busy. Connect Four stands upright: right-click any column; other boards stay flat. The compact and full-screen views stay synchronized.");
     static final List<String> HANGMAN_DISPLAY=List.of(
         "Look at the floor where the three-by-two slab platform should stand; face the intended direction.",
         "Use /amap hangmandisplay set <name>. Set a distinct name for every location.",

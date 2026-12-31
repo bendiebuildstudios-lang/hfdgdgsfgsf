@@ -109,6 +109,12 @@ final class QuickDuelUi {
                 label(g,choiceName(n),left+2,y+h-12,cw-4,WHITE);
             }return;
         }
+        boolean[] winning=new boolean[42];
+        if(b.game()==QuickDuelState.Game.CONNECT_FOUR&&!QuickDuelState.active()){
+            int[] cells=new int[42];for(int i=0;i<42;i++)cells[i]=QuickDuelState.cell(i);
+            int[] line=ConnectFourTableGeometry.winningLine(cells,1);if(line.length==0)line=ConnectFourTableGeometry.winningLine(cells,2);
+            if((System.currentTimeMillis()/420)%2==0)for(int i:line)winning[i]=true;
+        }
         for(int row=0;row<b.rows();row++)for(int col=0;col<b.cols();col++){
             int n=row*b.cols()+col,px=x+col*c,py=y+row*c;
             if(b.game()==QuickDuelState.Game.MEMORY_MATCH){memory(g,n,px,py,c,hover);continue;}
@@ -118,6 +124,7 @@ final class QuickDuelUi {
                 g.fill(px,py,px+c,py+c,over?0xff5d88ca:0xff304f93);
                 int r=Math.max(1,c/2-2);circle(g,px+c/2,py+c/2,r+1,0xff18305d);circle(g,px+c/2,py+c/2,r,value==0?0xff101d31:sideColour(value-1));
                 if(value>0&&r>4)circle(g,px+c/2,py+c/2,Math.max(1,r-3),value==1?0xffc74a52:0xffe1a624);
+                if(winning[n]){circle(g,px+c/2,py+c/2,r+1,0xfffff0ab);circle(g,px+c/2,py+c/2,Math.max(1,r-2),sideColour(value-1));}
             }else{
                 int bg=n==hover&&QuickDuelState.canAct()?0xff527089:0xff25384d;
                 g.fill(px+1,py+1,px+c-1,py+c-1,bg);

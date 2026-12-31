@@ -192,11 +192,10 @@ public final class PartyRhythmRide {
         return true;
     }
     private static void press(int side){
-        if(!controlsActive()||elapsed()<0)return;
+        if(!controlsActive())return;PartyRhythmRideCosmetics.swing(side);if(elapsed()<0)return;
         RhythmEngine.Hit hit=game.press(side,elapsed());if(hit==null)return;
         BURSTS.add(new Burst(side,elapsed(),hit.value>0));
         if(BURSTS.size()>24)BURSTS.remove(0);
-        PartyRhythmRideCosmetics.swing(side);
     }
     private static void pollMouse(){
         int mask=mouseMask();int fresh=mask&~down;down=mask;consumed&=mask;

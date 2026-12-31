@@ -39,12 +39,16 @@ public final class PartyBoardTables {
     public record Table(Game game,String name,int x,int y,int z,double surface,int turning,String warp){
         Table(Game game,String name,int x,int y,int z,double surface,int turning){this(game,name,x,y,z,surface,turning,"");}
         Table withWarp(String value){return new Table(game,name,x,y,z,surface,turning,value);}
+        Table forGame(Game value){return new Table(value,name,x,y,z,surface,turning,warp);}
         BlockPos block(){return new BlockPos(x,y,z);}
     }
     public record View(Table table,int[] cells,boolean[] matched,String[] pieces,String redBoard,String blackBoard,
                        String redPiece,String blackPiece,int selected,int chain,boolean[] recent,PartyCheckersState.BotMotion motion,
                        boolean canAct,int turn,boolean sample){}
     private record Placement(Table table,String match,String peer,boolean local,long received){}
+    private record Claim(Table table,String match,String peer,boolean transmit,long sent,String scope){}
+    private static final Map<Game,Claim> pendingClaims=new EnumMap<>(Game.class);
+    private static final Map<Game,Claim> heldLeases=new EnumMap<>(Game.class);
     private static final Map<Game,Placement> placements=new EnumMap<>(Game.class);
     private static final Map<Game,Placement> offers=new EnumMap<>(Game.class);
     private static final Map<Game,String> muted=new EnumMap<>(Game.class);
@@ -61,7 +65,7 @@ public final class PartyBoardTables {
     public static void register(){
         if(registered)return;registered=true;
         ClientTickEvents.END_CLIENT_TICK.register(c->tick());
-        LevelRenderEvents.AFTER_SOLID_FEATURES.register(PartyBoardTableRenderer::render);
+        LevelRenderEvents.COLLECT_SUBMITS.register(PartyBoardTableRenderer::render);
     }
     private static String dimension(){var c=Minecraft.getInstance();return c.level==null?"":c.level.dimension().toString();}
     private static String scope(){
@@ -106,43 +110,44 @@ public final class PartyBoardTables {
         var p=hit.getBlockPos();double h=Math.max(p.getY(),Math.min(p.getY()+1,hit.getLocation().y));int facing=Math.floorMod(Math.round(c.player.getYRot()/90f),4);
         Table t=new Table(g,name,p.getX(),p.getY(),p.getZ(),h,facing);
         try{var list=read();
-            // One board per physical block: do not silently overlap unrelated game tables.
-            if(list.stream().anyMatch(old->old.block().equals(t.block())&&!(old.game()==g&&old.name().equalsIgnoreCase(name))))return feedback(s,"That block already has a named game table; remove it first.",false);
-            String oldWarp=list.stream().filter(old->old.game()==g&&old.name().equalsIgnoreCase(name)).map(Table::warp).findFirst().orElse("");
-            list.removeIf(old->old.game()==g&&old.name().equalsIgnoreCase(name));
+            // Every saved table supports every board game; keep exactly one location per block.
+            if(list.stream().anyMatch(old->old.block().equals(t.block())&&!old.name().equalsIgnoreCase(name)))return feedback(s,"That block already has a named table. Reuse its existing name for any game.",false);
+            String oldWarp=list.stream().filter(old->old.name().equalsIgnoreCase(name)&&(old.block().equals(t.block())||old.game()==g)).map(Table::warp).findFirst().orElse("");
+            list.removeIf(old->old.name().equalsIgnoreCase(name)&&(old.block().equals(t.block())||old.game()==g));
             if(list.size()>=128)return feedback(s,"Too many saved game tables here.",false);
-            list.add(t.withWarp(oldWarp));write(list);return feedback(s,"Saved "+g.id+" table "+name+". Start a match and right-click this block to place its board.",true);
+            list.add(t.withWarp(oldWarp));write(list);return feedback(s,"Saved shared game table "+name+". Start any supported match and right-click this block.",true);
         }catch(Exception ex){return feedback(s,"Could not save game table: "+ex.getMessage(),false);}
     }
+    private static Table named(Game g,String name){if(g==null)return null;var found=tables().stream().filter(v->v.name().equalsIgnoreCase(name)).toList();Table t=found.stream().filter(v->v.game()==g).findFirst().orElse(found.size()==1?found.get(0):null);return t==null?null:t.forGame(g);}
     private static int preview(Game g,String name,FabricClientCommandSource s){
         if(g==null)return feedback(s,"Unknown game.",false);
-        Table t=tables().stream().filter(v->v.game()==g&&v.name().equalsIgnoreCase(name)).findFirst().orElse(null);
+        Table t=named(g,name);
         if(t==null)return feedback(s,"No saved "+g.id+" table named "+name+" in this world.",false);
         preview=t;previewWorld=Minecraft.getInstance().level;previewUntil=System.currentTimeMillis()+60_000;
         return feedback(s,"Previewing "+name+" for 60 seconds; this does not modify a game.",true);
     }
     private static int remove(Game g,String name,FabricClientCommandSource s){
         if(g==null)return feedback(s,"Unknown game.",false);
-        try{var list=read();if(!list.removeIf(t->t.game()==g&&t.name().equalsIgnoreCase(name)))return feedback(s,"No matching saved game table in this world.",false);
-            write(list);Placement p=placements.get(g);if(p!=null&&p.table().name().equalsIgnoreCase(name))clear(g,true);
-            if(preview!=null&&preview.game()==g&&preview.name().equalsIgnoreCase(name))preview=null;
-            return feedback(s,"Removed "+g.id+" table "+name+".",true);
+        try{var list=read();Table target=named(g,name);if(target==null||!list.removeIf(t->t.block().equals(target.block())&&t.name().equalsIgnoreCase(name)))return feedback(s,"No matching saved game table in this world.",false);
+            write(list);for(Game game:Game.values()){Placement p=placements.get(game);if(p!=null&&p.table().block().equals(target.block()))clear(game,true);}
+            if(preview!=null&&preview.block().equals(target.block()))preview=null;
+            return feedback(s,"Removed shared table "+name+".",true);
         }catch(Exception ex){return feedback(s,"Could not remove game table: "+ex.getMessage(),false);}
     }
     private static int warp(Game g,String name,String value,FabricClientCommandSource s){
         if(g==null||!value.matches("[A-Za-z0-9_-]{1,48}"))return feedback(s,"Choose a named table and a valid warp name.",false);
         if(value.equalsIgnoreCase("none"))value="";
         try{var list=read();for(int i=0;i<list.size();i++){
-            Table t=list.get(i);if(t.game()!=g||!t.name().equalsIgnoreCase(name))continue;
+            Table t=list.get(i);Table wanted=named(g,name);if(wanted==null||!t.block().equals(wanted.block())||!t.name().equalsIgnoreCase(name))continue;
             Table next=t.withWarp(value);list.set(i,next);write(list);
-            Placement current=placements.get(g);if(current!=null&&authority(g)&&isCurrent(g,current)&&current.table().name().equalsIgnoreCase(name)){place(next,true);}
+            Placement current=placements.get(g);if(current!=null&&authority(g)&&isCurrent(g,current)&&current.table().name().equalsIgnoreCase(name)){place(next.forGame(g),true);}
             return feedback(s,"Arrival warp for "+name+": "+(value.isBlank()?"none":"/warp "+value)+". Players choose whether to travel.",true);
         }return feedback(s,"No matching saved game table in this world.",false);}
         catch(Exception ex){return feedback(s,"Could not save table warp: "+ex.getMessage(),false);}
     }
     public static int go(String game,String name,FabricClientCommandSource s){
         Game g=Game.parse(game);if(g==null)return feedback(s,"Unknown game.",false);
-        Table t=tables().stream().filter(v->v.game()==g&&v.name().equalsIgnoreCase(name)).findFirst().orElse(null);
+        Table t=named(g,name);
         if(t==null||t.warp().isBlank()){Placement offer=offers.get(g);if(offer!=null&&isCurrent(g,offer)&&offer.table().name().equalsIgnoreCase(name))t=offer.table();}
         if(t==null||t.warp().isBlank())return feedback(s,"No arrival warp configured for that table.",false);
         var c=Minecraft.getInstance();if(c.player==null||c.getConnection()==null)return feedback(s,"Join the server first.",false);
@@ -150,20 +155,20 @@ public final class PartyBoardTables {
         c.player.connection.sendCommand("warp "+t.warp());return feedback(s,"Requested /warp "+t.warp()+" for "+t.name()+".",true);
     }
     private static int list(Game game,FabricClientCommandSource s){
-        var found=tables().stream().filter(t->game==null||t.game()==game).toList();
+        var found=game==null?tables():tables().stream().map(t->t.forGame(game)).toList();
         if(found.isEmpty())return feedback(s,"No saved game tables in this world.",false);
-        for(Table t:found)s.sendFeedback(Component.literal("§e"+t.game().id+" "+t.name()+" §f"+t.x()+", "+t.y()+", "+t.z()+" §7• arrival "+(t.warp().isBlank()?"not set":"/warp "+t.warp())));
+        for(Table t:found)s.sendFeedback(Component.literal("§eShared table "+t.name()+" §f"+t.x()+", "+t.y()+", "+t.z()+" §7• arrival "+(t.warp().isBlank()?"not set":"/warp "+t.warp())));
         return found.size();
     }
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         var root=ClientCommands.literal("gametable");
         for(String op:List.of("set","preview","remove"))root.then(ClientCommands.literal(op)
             .then(ClientCommands.argument("game",StringArgumentType.word())
-                .suggests((c,b)->SharedSuggestionProvider.suggest(List.of("checkers","connectfour","memorymatch","tictactoe"),b))
+                .suggests((c,b)->SharedSuggestionProvider.suggest(List.of("all","checkers","connectfour","memorymatch","tictactoe"),b))
                 .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->{
                     Game game=Game.parse(StringArgumentType.getString(c,"game"));
-                    return SharedSuggestionProvider.suggest(tables().stream().filter(t->t.game()==game).map(Table::name).toList(),b);
-                }).executes(c->{Game g=Game.parse(StringArgumentType.getString(c,"game"));String name=StringArgumentType.getString(c,"name");return switch(op){case "set"->set(g,name,c.getSource());case "preview"->preview(g,name,c.getSource());default->remove(g,name,c.getSource());};}))));
+                    return SharedSuggestionProvider.suggest(tables().stream().map(Table::name).distinct().toList(),b);
+                }).executes(c->{String raw=StringArgumentType.getString(c,"game");Game g=raw.equalsIgnoreCase("all")?Game.CONNECT_FOUR:Game.parse(raw);String name=StringArgumentType.getString(c,"name");return switch(op){case "set"->set(g,name,c.getSource());case "preview"->preview(g,name,c.getSource());default->remove(g,name,c.getSource());};}))));
         root.then(ClientCommands.literal("list").executes(c->list(null,c.getSource()))
             .then(ClientCommands.argument("game",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(List.of("checkers","connectfour","memorymatch","tictactoe"),b))
                 .executes(c->{Game game=Game.parse(StringArgumentType.getString(c,"game"));return game==null?feedback(c.getSource(),"Unknown game.",false):list(game,c.getSource());})));
@@ -181,7 +186,7 @@ public final class PartyBoardTables {
             .then(ClientCommands.argument("game",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(List.of("checkers","connectfour","memorymatch","tictactoe"),b))
                 .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->{
                     Game game=Game.parse(StringArgumentType.getString(c,"game"));var names=new java.util.LinkedHashSet<String>();
-                    for(Table t:tables())if(t.game()==game&&!t.warp().isBlank())names.add(t.name());
+                    for(Table t:tables())if(!t.warp().isBlank())names.add(t.name());
                     Placement offer=offers.get(game);if(offer!=null&&isCurrent(game,offer)&&!offer.table().warp().isBlank())names.add(offer.table().name());
                     return SharedSuggestionProvider.suggest(names,b);
                 }).executes(c->go(StringArgumentType.getString(c,"game"),StringArgumentType.getString(c,"name"),c.getSource())))));
@@ -213,13 +218,58 @@ public final class PartyBoardTables {
         data.addProperty("target",peer(g));data.addProperty("dimension",dimension());if(t!=null)data.add("table",encode(t));
         PartyGamesRelayClient.sendPartyBoardTable(data);
     }
+    private static void notice(String text){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal(text));}
+    private static boolean occupied(Table table){
+        for(var e:placements.entrySet())if(e.getKey()!=table.game()&&isCurrent(e.getKey(),e.getValue())&&running(e.getKey())&&e.getValue().table().block().equals(table.block()))return true;
+        for(var e:pendingClaims.entrySet())if(e.getKey()!=table.game()&&e.getValue().table().block().equals(table.block()))return true;
+        return false;
+    }
+    private static void leasePacket(Claim c,String action){
+        JsonObject data=new JsonObject();data.addProperty("action",action);data.addProperty("game",c.table().game().id);data.addProperty("match",c.match());data.addProperty("scope",c.scope());data.addProperty("x",c.table().x());data.addProperty("y",c.table().y());data.addProperty("z",c.table().z());
+        PartyGamesRelayClient.sendPartyBoardClaim(data);
+    }
+    private static void releaseLease(Game g){
+        Claim pending=pendingClaims.remove(g),held=heldLeases.remove(g);
+        if(pending!=null)leasePacket(pending,"release");if(held!=null&&(pending==null||!pending.table().block().equals(held.table().block())||!pending.match().equals(held.match())))leasePacket(held,"release");
+    }
     private static void place(Table t,boolean transmit){
-        Game g=t.game();placements.put(g,new Placement(t,matchId(g),peer(g),!multiplayer(g)||authority(g),System.currentTimeMillis()));
+        Game g=t.game();
+        if(occupied(t)){notice("§cThis table is currently occupied by another game.");return;}
+        if(!PartyGamesRelayClient.isConnected()||multiplayer(g)&&!authority(g)){placeNow(t,transmit);return;}
+        Claim current=heldLeases.get(g);
+        if(current!=null&&current.match().equals(matchId(g))&&current.table().block().equals(t.block())){placeNow(t,transmit);return;}
+        Claim waiting=pendingClaims.get(g);
+        if(waiting!=null&&waiting.match().equals(matchId(g))&&waiting.table().block().equals(t.block()))return;
+        if(waiting!=null){pendingClaims.remove(g);leasePacket(waiting,"release");}
+        Claim c=new Claim(t,matchId(g),peer(g),transmit,System.currentTimeMillis(),scope());pendingClaims.put(g,c);leasePacket(c,"claim");
+    }
+    private static void placeNow(Table t,boolean transmit){
+        Game g=t.game();
+        for(Game other:Game.values()){Placement old=placements.get(other);if(other!=g&&old!=null&&old.table().block().equals(t.block())&&!running(other)){clear(other,true);}}
+        placements.put(g,new Placement(t,matchId(g),peer(g),!multiplayer(g)||authority(g),System.currentTimeMillis()));
         muted.remove(g);if(g==Game.CHECKERS){selected=-1;selectedMatch=matchId(g);}
         if(transmit)send(g,"place",t);
     }
+    public static void receiveClaim(JsonObject data){
+        try{
+            Game g=Game.parse(data.get("game").getAsString());if(g==null)return;String id=data.get("match").getAsString(),claimScope=data.get("scope").getAsString();
+            BlockPos block=new BlockPos(data.get("x").getAsInt(),data.get("y").getAsInt(),data.get("z").getAsInt());boolean granted=data.get("granted").getAsBoolean();
+            Claim pending=pendingClaims.get(g),held=heldLeases.get(g);
+            if(pending!=null&&pending.match().equals(id)&&pending.scope().equals(claimScope)&&pending.table().block().equals(block)){
+                pendingClaims.remove(g);
+                if(!granted){notice("§cThat table is occupied by another party match.");return;}
+                if(!running(g)||!matchId(g).equals(id)||!scope().equals(claimScope)||!closeTo(pending.table(),32)||occupied(pending.table())){leasePacket(pending,"release");return;}
+                if(held!=null&&(!held.table().block().equals(block)||!held.match().equals(id)))leasePacket(held,"release");
+                heldLeases.put(g,pending);placeNow(pending.table(),pending.transmit());
+                notice("§a"+g.id+" board placed. Right-click to play.");return;
+            }
+            if(held!=null&&held.match().equals(id)&&held.scope().equals(claimScope)&&held.table().block().equals(block)&&!granted){
+                heldLeases.remove(g);clear(g,true);notice("§cThe table is occupied by another party match.");
+            }
+        }catch(RuntimeException ignored){}
+    }
     private static void clear(Game g,boolean transmit){
-        Placement p=placements.get(g);if(g==Game.CHECKERS)selected=-1;
+        releaseLease(g);Placement p=placements.get(g);if(g==Game.CHECKERS)selected=-1;
         if(p!=null&&transmit&&isCurrent(g,p)&&multiplayer(g)&&!authority(g)){muted.put(g,p.match());return;}
         placements.remove(g);
         if(p!=null&&transmit&&isCurrent(g,p)&&authority(g))send(g,"clear",null);
@@ -232,7 +282,7 @@ public final class PartyBoardTables {
             String action=data.get("action").getAsString();
             if(action.equals("clear")&&!authority(g)){clear(g,false);offers.remove(g);return;}
             if(!action.equals("place")&&!action.equals("request"))return;
-            Table t=decode(data.getAsJsonObject("table"));var mc=Minecraft.getInstance();if(t.game()!=g||mc.level==null)return;
+            Table t=decode(data.getAsJsonObject("table"));var mc=Minecraft.getInstance();if(t.game()!=g||mc.level==null||occupied(t))return;
             // Accepted peer can offer the warp name from far away; attachment/rendering still
             // requires the exact peer's player entity to be near the actual table in this world.
             if(action.equals("place")&&!authority(g)&&!t.warp().isBlank()){
@@ -247,14 +297,15 @@ public final class PartyBoardTables {
                 place(t,true);
             }else if(action.equals("place")&&!authority(g)){
                 Placement old=placements.get(g);boolean same=old!=null&&old.table().equals(t)&&isCurrent(g,old);
+                for(Game other:Game.values()){Placement prev=placements.get(other);if(other!=g&&prev!=null&&prev.table().block().equals(t.block())&&!running(other))clear(other,true);}
                 placements.put(g,new Placement(t,matchId(g),peer(g),false,System.currentTimeMillis()));
                 if(!same){muted.remove(g);if(g==Game.CHECKERS)selected=-1;}
             }
         }catch(RuntimeException ignored){}
     }
     private static Table lookedActive(BlockHitResult hit){
-        for(var e:placements.entrySet())if(isCurrent(e.getKey(),e.getValue())&&e.getValue().table().block().equals(hit.getBlockPos()))return e.getValue().table();
-        for(Table t:tables())if(match(t.game())&&t.block().equals(hit.getBlockPos()))return t;
+        for(var e:placements.entrySet())if(isCurrent(e.getKey(),e.getValue())&&running(e.getKey())&&e.getValue().table().block().equals(hit.getBlockPos()))return e.getValue().table();
+        for(Table t:tables())if(t.block().equals(hit.getBlockPos())){for(Game g:Game.values())if(running(g))return t.forGame(g);}
         return null;
     }
     /** Exact inverse from recorded facing to canonical grid cell. Both peers see the same board. */
@@ -273,15 +324,38 @@ public final class PartyBoardTables {
         double f=(plane-eye.y)/dy;if(f<0||f>1)return -1;
         return cellAt(t,eye.x+(end.x-eye.x)*f,eye.z+(end.z-eye.z)*f);
     }
+    private record BoardAim(Table table,int column,double distance){}
+    /** Hit the actual upright board plane before considering a real block behind it.
+     * Only the local participant's current, visible placement is interactive. */
+    private static BoardAim activeConnectFourAim(){
+        var c=Minecraft.getInstance();if(c.player==null||c.level==null)return null;
+        Game g=Game.CONNECT_FOUR;Placement p=placements.get(g);
+        if(p==null||!isCurrent(g,p)||p.match().equals(muted.get(g))||!closeTo(p.table(),6))return null;
+        var eye=c.player.getEyePosition(1f);var ray=c.player.getLookAngle();
+        double reach=Math.min(6.0,c.player.blockInteractionRange());
+        // Respect occlusion by any genuine nearer hit. A MISS or the block behind the board is fine.
+        if(c.hitResult!=null&&c.hitResult.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)
+            reach=Math.min(reach,eye.distanceTo(c.hitResult.getLocation())+.035);
+        Table t=p.table();
+        var hit=ConnectFourTableGeometry.aim(t.x(),t.surface(),t.z(),t.turning(),eye.x,eye.y,eye.z,ray.x,ray.y,ray.z,reach);
+        return hit==null?null:new BoardAim(t,hit.column(),hit.distance());
+    }
     public static boolean interact(){
         var c=Minecraft.getInstance();
-        if(c.player==null||c.level==null||!(c.hitResult instanceof BlockHitResult hit))return false;
+        if(c.player==null||c.level==null)return false;
+        BoardAim aim=activeConnectFourAim();
+        if(aim!=null){
+            long now=System.currentTimeMillis(),since=now-lastUse;lastUse=now;
+            if(since>=160&&running(Game.CONNECT_FOUR)&&QuickDuelState.canAct())QuickDuelState.move(aim.column());
+            return true; // Never forward virtual board clicks to the Minecraft server.
+        }
+        if(!(c.hitResult instanceof BlockHitResult hit)||hit.getType()==net.minecraft.world.phys.HitResult.Type.MISS)return false;
         Table t=lookedActive(hit);if(t==null||!closeTo(t,6))return false;
         Game g=t.game();long now=System.currentTimeMillis(),since=now-lastUse;lastUse=now;if(since<160)return true;
         Placement p=placements.get(g);boolean here=p!=null&&isCurrent(g,p)&&p.table().block().equals(t.block());
         if(!here){
             if(hit.getDirection()!=Direction.UP)return true;
-            if(!multiplayer(g)||authority(g)){place(t,true);c.player.sendSystemMessage(Component.literal("§a"+g.id+" board placed. Right-click its cells to play."));}
+            if(!multiplayer(g)||authority(g)){place(t,true);if(!PartyGamesRelayClient.isConnected()&&!occupied(t))notice("§a"+g.id+" board placed. Right-click its cells to play.");}
             else{send(g,"request",t);c.player.sendSystemMessage(Component.literal("§eRequested this table from your opponent."));}
             return true;
         }
@@ -290,6 +364,7 @@ public final class PartyBoardTables {
             if(authority(g))clear(g,true);else muted.put(g,p.match());
             c.player.sendSystemMessage(Component.literal("§eTable board hidden. The match is still running."));return true;
         }
+        if(g==Game.CONNECT_FOUR)return true; // Upright ray only; no overlapping flat clicks.
         int cell=pointedCell(t,hit);if(cell<0||!running(g))return true;
         if(g==Game.CHECKERS){
             if(!selectedMatch.equals(matchId(g))){selected=-1;selectedMatch=matchId(g);}
@@ -303,12 +378,16 @@ public final class PartyBoardTables {
     }
     public static void tick(){
         var c=Minecraft.getInstance();long now=System.currentTimeMillis();
-        if(c.level!=level){placements.clear();offers.clear();muted.clear();preview=null;selected=-1;selectedMatch="";level=c.level;}
+        if(c.level!=level){for(Game g:Game.values())releaseLease(g);placements.clear();offers.clear();muted.clear();preview=null;selected=-1;selectedMatch="";level=c.level;}
         if(!c.options.keyUse.isDown())lastUse=0;
         if(preview!=null&&(c.level!=previewWorld||now>=previewUntil))preview=null;
         for(Game g:Game.values()){
+            Claim pending=pendingClaims.get(g);if(pending!=null&&(now-pending.sent()>5000||!running(g)||!matchId(g).equals(pending.match()))) {pendingClaims.remove(g);leasePacket(pending,"release");if(running(g))notice("§cTable reservation timed out. Right-click to try again.");}
             Placement p=placements.get(g);if(p==null)continue;
-            if(!isCurrent(g,p)||c.level==null||!closeTo(p.table(),32)||!p.local()&&now-p.received()>6500){placements.remove(g);muted.remove(g);if(g==Game.CHECKERS)selected=-1;continue;}
+            if(!isCurrent(g,p)||c.level==null||!closeTo(p.table(),32)||!p.local()&&now-p.received()>6500){releaseLease(g);placements.remove(g);muted.remove(g);if(g==Game.CHECKERS)selected=-1;continue;}
+            Claim held=heldLeases.get(g);
+            if(held!=null&&!running(g))releaseLease(g);
+            else if(held!=null&&now-lastPublish>=2000)leasePacket(held,"claim");
             if(p.local()&&multiplayer(g)&&now-lastPublish>=2000)send(g,"place",p.table());
         }
         if(now-lastPublish>=2000)lastPublish=now;

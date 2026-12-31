@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 
-/** Flat decorative game boards over real blocks; submitted geometry is entirely client-side. */
+/** Client-only tabletop game geometry; Connect Four stands upright on a small frame. */
 final class PartyBoardTableRenderer {
     static final double CARD_SIZE=.92,SURFACE_OFFSET=.018;
     private static final int LIGHT=15728880;
@@ -19,7 +19,8 @@ final class PartyBoardTableRenderer {
     static void render(LevelRenderContext ctx){
         var c=Minecraft.getInstance();if(c.level==null||c.player==null)return;
         var views=PartyBoardTables.views();if(views.isEmpty())return;
-        var cam=ctx.gameRenderer().mainCamera().position();var stack=new PoseStack();stack.pushPose();stack.translate(-cam.x,-cam.y,-cam.z);
+        var cameraState=ctx.levelState().cameraRenderState;if(cameraState==null||cameraState.pos==null)return;
+        var cam=cameraState.pos;var stack=new PoseStack();stack.pushPose();stack.translate(-cam.x,-cam.y,-cam.z);
         for(var v:views){var t=v.table();if(c.player.distanceToSqr(t.x()+.5,t.surface(),t.z()+.5)>1024)continue;
             draw(ctx,stack,v);
         }
@@ -79,7 +80,7 @@ final class PartyBoardTableRenderer {
         for(int i=0;i<9;i++){double p=-r+2*r*i/8;rect(out,pose,cx+p-t,.007,cz+p-t,cx+p+t,cz+p+t,color);rect(out,pose,cx+p-t,.007,cz-p-t,cx+p+t,cz-p+t,color);}
     }
     private static void draw(LevelRenderContext ctx,PoseStack stack,PartyBoardTables.View v){
-        var t=v.table();var game=t.game();int rows=game.rows,cols=game.cols;
+        var t=v.table();var game=t.game();if(game==PartyBoardTables.Game.CONNECT_FOUR){drawConnectFour(ctx,stack,v);return;}int rows=game.rows,cols=game.cols;
         double cell=CARD_SIZE/Math.max(rows,cols),w=cell*cols,h=cell*rows,left=-w/2,top=-h/2;
         stack.pushPose();stack.translate(t.x()+.5,t.surface()+SURFACE_OFFSET,t.z()+.5);stack.mulPose(Axis.YP.rotationDegrees(180f-t.turning()*90f));
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(WHITE),(pose,out)->{
@@ -94,10 +95,6 @@ final class PartyBoardTableRenderer {
                     if(v.recent()[i])base=0xffb48b62;
                     if(v.selected()==i||v.chain()==i)base=0xffefbf55;
                     rect(out,pose,x,.003,z,x+cell,z+cell,base);
-                }else if(game==PartyBoardTables.Game.CONNECT_FOUR){
-                    rect(out,pose,x+.001,.003,z+.001,x+cell-.001,z+cell-.001,0xff355d9d);
-                    circle(out,pose,cx,.004,cz,cell*.43,0xff142c52);int n=v.cells()[i];
-                    circle(out,pose,cx,.006,cz,cell*.37,n==0?0xff101b2e:side(n));if(n>0)circle(out,pose,cx,.007,cz,cell*.25,n==1?0xffb93b49:0xffe8a936);
                 }else if(game==PartyBoardTables.Game.TIC_TAC_TOE){
                     rect(out,pose,x+.004,.003,z+.004,x+cell-.004,z+cell-.004,0xff31475c);
                     int n=v.cells()[i];if(n==1)cross(out,pose,cx,cz,cell,side(1));
@@ -126,4 +123,88 @@ final class PartyBoardTableRenderer {
         }
         stack.popPose();
     }
+    // One opaque draw submission. Each opening is an eight-sided through-hole, not stacked circles.
+    private static final int SEGMENTS=8;
+    private static final double[] CX={1,0.7071067811865476,0,-0.7071067811865476,-1,-0.7071067811865476,0,0.7071067811865476,1};
+    private static final double[] CY={0,0.7071067811865476,1,0.7071067811865476,0,-0.7071067811865476,-1,-0.7071067811865476,0};
+    private static void vertex(VertexConsumer out,PoseStack.Pose pose,double x,double y,double z,float u,float v,float nx,float ny,float nz,int color){
+        out.addVertex(pose,(float)x,(float)y,(float)z).setColor(color).setUv(u,v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LIGHT).setNormal(pose,nx,ny,nz);
+    }
+    private static void quad(VertexConsumer out,PoseStack.Pose pose,double x,double y,double z,double a,double b,double c,double d,double e,double f,double g,double h,double i,float nx,float ny,float nz,int color){
+        vertex(out,pose,x,y,z,0,0,nx,ny,nz,color);vertex(out,pose,a,b,c,1,0,nx,ny,nz,color);vertex(out,pose,d,e,f,1,1,nx,ny,nz,color);vertex(out,pose,g,h,i,0,1,nx,ny,nz,color);
+    }
+    private static void cuboid(VertexConsumer out,PoseStack.Pose p,double x,double y,double z,double X,double Y,double Z,int color){
+        quad(out,p,x,y,Z,X,y,Z,X,Y,Z,x,Y,Z,0,0,1,color);
+        quad(out,p,X,y,z,x,y,z,x,Y,z,X,Y,z,0,0,-1,color);
+        quad(out,p,x,y,z,x,y,Z,x,Y,Z,x,Y,z,-1,0,0,color);
+        quad(out,p,X,y,Z,X,y,z,X,Y,z,X,Y,Z,1,0,0,color);
+        quad(out,p,x,Y,Z,X,Y,Z,X,Y,z,x,Y,z,0,1,0,color);
+        quad(out,p,x,y,z,X,y,z,X,y,Z,x,y,Z,0,-1,0,color);
+    }
+    private static void aperture(VertexConsumer out,PoseStack.Pose p,double cx,double cy,double cell,int n,boolean blink){
+        double half=cell*.5,r=ConnectFourTableGeometry.HOLE_RADIUS,z=ConnectFourTableGeometry.HALF_DEPTH;
+        for(int i=0;i<SEGMENTS;i++){
+            double ax=CX[i],ay=CY[i],bx=CX[i+1],by=CY[i+1];
+            double as=half/Math.max(Math.abs(ax),Math.abs(ay)),bs=half/Math.max(Math.abs(bx),Math.abs(by));
+            double oux=cx+ax*as,ouy=cy+ay*as,ovx=cx+bx*bs,ovy=cy+by*bs;
+            double iux=cx+ax*r,iuy=cy+ay*r,ivx=cx+bx*r,ivy=cy+by*r;
+            // CCW outside faces. Hole interior has inward normals and a dark recessed blue wall.
+            quad(out,p,oux,ouy,z,ovx,ovy,z,ivx,ivy,z,iux,iuy,z,0,0,1,0xff3765ac);
+            quad(out,p,ovx,ovy,-z,oux,ouy,-z,iux,iuy,-z,ivx,ivy,-z,0,0,-1,0xff2d5595);
+            float nx=(float)(-(ax+bx)*.5),ny=(float)(-(ay+by)*.5);
+            quad(out,p,iux,iuy,z,ivx,ivy,z,ivx,ivy,-z,iux,iuy,-z,nx,ny,0,0xff172e56);
+        }
+        if(n!=1&&n!=2)return;
+        // Coin sits inside the tube. Four paired wedges per face, with a raised central disc.
+        int base=n==1?0xffe25255:0xffffcf47;
+        int center=n==1?0xffbc3948:0xffe9ac37;
+        if(blink){base=0xfffff4c4;center=n==1?0xffff8791:0xfffff28f;}
+        token(out,p,cx,cy,z-.013,r*.94,base,true);
+        token(out,p,cx,cy,z-.011,r*.70,center,true);
+        token(out,p,cx,cy,-z+.013,r*.94,base,false);
+        token(out,p,cx,cy,-z+.011,r*.70,center,false);
+    }
+    private static void token(VertexConsumer out,PoseStack.Pose p,double x,double y,double z,double r,int color,boolean front){
+        for(int i=0;i<SEGMENTS;i+=2){
+            int a=i,b=i+1,c=i+2;
+            if(front)quad(out,p,x,y,z,x+CX[a]*r,y+CY[a]*r,z,x+CX[b]*r,y+CY[b]*r,z,x+CX[c]*r,y+CY[c]*r,z,0,0,1,color);
+            else quad(out,p,x,y,z,x+CX[c]*r,y+CY[c]*r,z,x+CX[b]*r,y+CY[b]*r,z,x+CX[a]*r,y+CY[a]*r,z,0,0,-1,color);
+        }
+    }
+    private static void drawConnectFour(LevelRenderContext ctx,PoseStack stack,PartyBoardTables.View v){
+        var t=v.table();double w=ConnectFourTableGeometry.WIDTH,h=ConnectFourTableGeometry.HEIGHT,cell=ConnectFourTableGeometry.CELL;
+        double left=-w/2,bottom=ConnectFourTableGeometry.BOTTOM,top=bottom+h,z=ConnectFourTableGeometry.HALF_DEPTH;
+        int[] win=v.sample()?new int[0]:ConnectFourTableGeometry.winningLine(v.cells(),1);
+        if(!v.sample()&&win.length==0)win=ConnectFourTableGeometry.winningLine(v.cells(),2);
+        int winner=win.length==4?v.cells()[win[0]]-1:-1;
+        boolean[] flash=new boolean[ConnectFourTableGeometry.ROWS*ConnectFourTableGeometry.COLS];
+        if((System.currentTimeMillis()/450)%2==0)for(int i:win)flash[i]=true;
+        stack.pushPose();stack.translate(t.x()+.5,t.surface()+SURFACE_OFFSET,t.z()+.5);
+        stack.mulPose(Axis.YP.rotationDegrees(180f-t.turning()*90f));
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(WHITE),(pose,out)->{
+            int frame=0xff21477c,foot=0xff18385d;
+            // Wide, low feet on the table; board is three-dimensional and viewable from both sides.
+            for(int side:new int[]{-1,1}){
+                double x=side*w*.34;
+                cuboid(out,pose,x-.080,0,-.17,x+.080,.045,.17,foot);
+                cuboid(out,pose,x-.045,.045,-.06,x+.045,bottom,.06,frame);
+            }
+            cuboid(out,pose,left-.025,bottom-.022,-z-.006,left,top+.022,z+.006,frame);
+            cuboid(out,pose,left+w,bottom-.022,-z-.006,left+w+.025,top+.022,z+.006,frame);
+            cuboid(out,pose,left,bottom-.022,-z-.006,left+w,bottom,z+.006,frame);
+            cuboid(out,pose,left,top,-z-.006,left+w,top+.022,z+.006,frame);
+            if(!v.sample()){
+                int turnColor=v.canAct()?0xff65e28f:0xffecc975;
+                if(winner>=0)turnColor=side(winner+1);
+                cuboid(out,pose,left+.03,top+.024,-z-.002,left+w-.03,top+.034,z+.002,turnColor);
+            }
+            for(int row=0;row<ConnectFourTableGeometry.ROWS;row++)for(int col=0;col<ConnectFourTableGeometry.COLS;col++){
+                int i=row*ConnectFourTableGeometry.COLS+col;
+                double cx=left+(col+.5)*cell,cy=top-(row+.5)*cell;
+                aperture(out,pose,cx,cy,cell,v.cells()[i],flash[i]);
+            }
+        });
+        stack.popPose();
+    }
+
 }

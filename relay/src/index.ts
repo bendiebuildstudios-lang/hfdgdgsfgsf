@@ -637,6 +637,31 @@ export class BingoLobby {
     }
     if (message.type === "event" && typeof message.event === "string" && message.event.length <= 40) {
       const event = message.event;
+      // Party-wide table reservation; the relay alone grants a lease, avoiding simultaneous claims.
+      // These are virtual game locations, not server blocks; expiry protects disconnects.
+      if(event === "party_board_claim_result") return;
+      if(event === "party_board_claim"){
+        if(!message.data||typeof message.data!=="object"||Array.isArray(message.data))return;
+        const d=message.data as Record<string,unknown>;
+        const action=d.action,game=d.game,match=d.match,scope=d.scope,x=d.x,y=d.y,z=d.z;
+        if((action!=="claim"&&action!=="release")||typeof game!=="string"||!["checkers","connectfour","memorymatch","tictactoe"].includes(game)||
+          typeof match!=="string"||match.length<1||match.length>128||typeof scope!=="string"||scope.length<1||scope.length>256||
+          typeof x!=="number"||!Number.isInteger(x)||Math.abs(x)>30000000||typeof z!=="number"||!Number.isInteger(z)||Math.abs(z)>30000000||
+          typeof y!=="number"||!Number.isInteger(y)||Math.abs(y)>2048)return;
+        const key=JSON.stringify([scope,x,y,z]); const now=Date.now();
+        type Lease={owner:string;game:string;match:string;expires:number};
+        const granted=await this.state.storage.transaction(async txn=>{
+          const leases=(await txn.get<Record<string,Lease>>("boardTableLeases"))??{};
+          for(const k of Object.keys(leases))if(!leases[k]||leases[k].expires<=now)delete leases[k];
+          const current=leases[key],own=current?.owner===session.id&&current.game===game&&current.match===match;
+          if(action==="release"){if(own)delete leases[key];await txn.put("boardTableLeases",leases);return false;}
+          if(current&&!own){await txn.put("boardTableLeases",leases);return false;}
+          if(!current&&Object.keys(leases).length>=128)return false;
+          leases[key]={owner:session.id,game,match,expires:now+9000};await txn.put("boardTableLeases",leases);return true;
+        });
+        if(action==="claim"){try{socket.send(JSON.stringify({type:"event",event:"party_board_claim_result",from:"relay",data:{game,match,scope,x,y,z,granted}}));}catch{}}
+        return;
+      }
       const packet = { type: "event", event, data: message.data ?? null, from: session.id };
       // Secret prompts, answer hands and private duel views must not be sent to
       // unrelated party members, even if they inspect their own WebSocket stream.
