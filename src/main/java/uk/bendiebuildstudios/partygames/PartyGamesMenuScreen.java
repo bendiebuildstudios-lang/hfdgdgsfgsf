@@ -1592,8 +1592,8 @@ public final class PartyGamesMenuScreen extends Screen {
                 g.fill(side+i*2,36,side+i*2+2,cy+w*2,i%3==0?0xffad285a:0xff761845);
                 g.fill(width-i*2-2,36,width-i*2,cy+w*2,i%3==0?0xffad285a:0xff761845);}
             int half=Math.min((width-side)/2-23,158);
-            int bh=Math.max(14,Math.min(25,(height-35-48-16)/3));
-            int titleTop=Math.max(37,(height+35-(48+12+3*bh))/2);
+            int bh=Math.max(12,Math.min(25,(height-35-48-20)/4));
+            int titleTop=Math.max(37,(height+35-(48+16+4*bh))/2);
             pad(g,cx-half,titleTop,half*2,48,GOLD);pad(g,cx-half+3,titleTop+3,half*2-6,42,INK);
             for(int i=-half+8;i<half-4;i+=12)for(int y:new int[]{titleTop+5,titleTop+41})g.fill(cx+i,y,cx+i+3,y+3,((System.currentTimeMillis()/350+i/12)%3==0)?WHITE:GOLD);
             centered(g,"MINECRAFT",cx,titleTop+13,GOLD);centered(g,"★ PARTY GAMES ★",cx,titleTop+26,WHITE);
@@ -1601,6 +1601,7 @@ public final class PartyGamesMenuScreen extends Screen {
             menuKey(g,pageIcon(Page.PARTY),"PARTY",cx-half,buttonY,half*2,bh,false,()->go(Page.PARTY));
             menuKey(g,"minigames","PARTY MINIGAMES",cx-half,buttonY+bh+4,half*2,bh,true,()->{minigamePage=0;show(Page.MINIGAMES);});
             menuKey(g,"battlepass","✦ BATTLE PASS ✦",cx-half,buttonY+2*(bh+4),half*2,bh,false,()->go(Page.BATTLE_PASS));
+            menuKey(g,pageIcon(Page.INVENTORY),"LOCKER",cx-half,buttonY+3*(bh+4),half*2,bh,false,()->go(Page.INVENTORY));
         }else if(page==Page.PROFILE){
             int x=width/2;
             if(mc.player!=null)PartyGamesGameScreen.drawPlayerPreviewSafe(g,5,52,x-12,height-32,Math.min(78,(height-90)/3),x/2,cy,mc.player);

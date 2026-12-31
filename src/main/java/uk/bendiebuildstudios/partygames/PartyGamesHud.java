@@ -52,7 +52,7 @@ public final class PartyGamesHud implements HudElement {
         PartyRewardService.render(graphics);
         if (PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS
             && (PartyMinigameState.active() || !PartyMinigameState.winner().isEmpty())) {
-            renderRockPaperScissors(graphics);
+            if(!PartyGamesClient.gameScreenMinimized())renderRockPaperScissors(graphics);
             return;
         }
         if (!PartyGamesGameState.active) return;

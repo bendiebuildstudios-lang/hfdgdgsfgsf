@@ -192,19 +192,21 @@ class PartyGamesRelayClient {
     static boolean isConnected(){return true;}
     static boolean isHost(){return false;}
     static String playerId(){return "guest";}
-    static List<Seat> players(){return List.of(new Seat("guest",false));}
+    static List<Seat> players(){return List.of(new Seat("host",true),new Seat("guest",false));}
     static void publishCheckersSnapshot(String s){}
     static void sendCheckersAction(String s){}
 }
 class CheckersTest {
-    public static void main(String[] args){
+    public static void main(String[] args)throws Exception{
         PartyCheckersState.startSolo();
+        var turn=PartyCheckersState.class.getDeclaredField("redTurn");turn.setAccessible(true);turn.setBoolean(null,true);
         for(int i=0;i<64;i++)if(!PartyCheckersState.pieceAt(i).equals(".")&&(i/8+i%8)%2!=1)throw new AssertionError(i);
         if(!PartyCheckersState.canMove(40,33)||PartyCheckersState.canMove(40,32))throw new AssertionError("opening");
         PartyCheckersState.move(40,33);
         if(!PartyCheckersState.active())throw new AssertionError("reply");
         char[] cells=new char[64];Arrays.fill(cells,'.');cells[17]='B';cells[26]='r';cells[28]='r';cells[1]='b';
-        PartyCheckersState.applyRemoteSnapshot(new String(cells)+"B:17:3:17:guest:");
+        PartyCheckersState.stop();
+        PartyCheckersState.applyRemoteSnapshot("v2|"+new String(cells)+"B|17|3|17|guest||11111111-1111-1111-1111-111111111111|1|1|0|0|checker_board_classic|checker_board_classic|checker_piece_classic|checker_piece_classic||");
         if(!PartyCheckersState.canMove(17,35)||PartyCheckersState.canSelect(1))throw new AssertionError("forced jump");
         System.out.println("PASS Checkers opening, bot and forced jump");
     }

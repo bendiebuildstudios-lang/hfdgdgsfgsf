@@ -245,10 +245,15 @@ public final class MemoryBuilders {
         if(!active())return;var mc=Minecraft.getInstance();var me=PLAYERS.get(localId);if(me==null||mc.player==null)return;
         int cx=g.guiWidth()/2,y=g.guiHeight()-28;
         String title=switch(phase){case MEMORISE->"MEMORISE THE BUILD";case BUILD->me.alive?"RECREATE THE BUILD • PLOT "+(me.plot+1):"SPECTATING";case RESULT->"ACCURACY RESULTS";case FINISHED->winner;default->"";};
-        g.fill(cx-115,6,cx+115,35,0xe81a1930);g.centeredText(mc.font,Component.literal(title),cx,10,0xffffcf58);
-        g.centeredText(mc.font,Component.literal("ROUND "+round+" • "+((ticks+19)/20)+"s"),cx,23,0xffffffff);
-        int row=47;
-        for(var b:PLAYERS.values()){String label=b.name+(phase==Phase.RESULT||phase==Phase.FINISHED?" "+b.score+"%":b.alive?"":" OUT");g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(label,130)),7,row,b.alive?0xffffffff:0xffff9999);row+=13;}
+        boolean minimized=PartyGamesClient.gameScreenMinimized();
+        if(minimized){
+            g.centeredText(mc.font,Component.literal(title+" • "+((ticks+19)/20)+"s • F8"),cx,7,0xffffcf58);
+        }else{
+            g.fill(cx-115,6,cx+115,35,0xe81a1930);g.centeredText(mc.font,Component.literal(title),cx,10,0xffffcf58);
+            g.centeredText(mc.font,Component.literal("ROUND "+round+" • "+((ticks+19)/20)+"s"),cx,23,0xffffffff);
+            int row=47;
+            for(var b:PLAYERS.values()){String label=b.name+(phase==Phase.RESULT||phase==Phase.FINISHED?" "+b.score+"%":b.alive?"":" OUT");g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(label,130)),7,row,b.alive?0xffffffff:0xffff9999);row+=13;}
+        }
         if(phase==Phase.BUILD&&me.alive){
             int i=0;var blocks=new ArrayList<>(palette.keySet());
             for(int slot=0;slot<9;slot++){int x=cx-90+slot*20;g.fill(x,y,x+19,y+25,slot==mc.player.getInventory().getSelectedSlot()?0xffffcf58:0xff34304b);g.fill(x+1,y+1,x+18,y+19,0xff19172b);

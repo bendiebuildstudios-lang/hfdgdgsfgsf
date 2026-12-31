@@ -362,6 +362,46 @@ public final class PartyGamesClient implements ClientModInitializer {
         new KeyMapping("key.partygames.toggle_board", InputConstants.Type.KEYSYM, InputConstants.KEY_F8, BOARD_CATEGORY)
     );
 
+    // F8 only changes game screens, never the game or party/session itself.
+    private static String minimizedGameSheet="";
+    private static boolean screenToggleRequested;
+    private static long lastGameSheetToggle;
+    private static boolean isGameSheet(net.minecraft.client.gui.screens.Screen screen){
+        return screen instanceof PartyCheckersScreen||screen instanceof PartyMinigameScreen
+            ||screen instanceof PartyMeetingScreen||screen instanceof PartyGamesGameScreen;
+    }
+    private static String gameSheetKind(){
+        if(PartyCheckersState.active())return "checkers";
+        if(PartyMinigameState.active())return "minigame";
+        if(MemoryBuilders.active())return "memorybuilders";
+        if(PartyGamesGameState.active&&!PartyGamesGameState.won)return "bingo";
+        // Completed Checkers matches include rematch voting; don't discard that screen.
+        if(PartyCheckersState.hasMatch())return "checkers";
+        if(PartyMinigameState.game()!=null&&!PartyMinigameState.winner().isBlank())return "minigame";
+        if(PartyGamesGameState.active)return "bingo";
+        return "";
+    }
+    public static boolean gameScreenMinimized(){
+        return !minimizedGameSheet.isEmpty()&&minimizedGameSheet.equals(gameSheetKind());
+    }
+    private static void toggleGameSheet(Minecraft client){
+        if(client.level==null||client.player==null)return;
+        String kind=gameSheetKind();if(kind.isEmpty())return;
+        var current=client.gui.screen();
+        if(current!=null&&!isGameSheet(current))return; // don't replace chat, inventory, or unrelated screens
+        long now=System.currentTimeMillis();if(now-lastGameSheetToggle<200)return;lastGameSheetToggle=now;
+        if(current!=null){minimizedGameSheet=kind;client.gui.setScreen(null);return;}
+        // Memory Builders is played directly in-world without a modal board. Toggle only its optional HUD.
+        if(kind.equals("memorybuilders")){minimizedGameSheet=gameScreenMinimized()?"":kind;return;}
+        minimizedGameSheet="";
+        switch(kind){
+            case "checkers" -> PartyCheckersScreen.open();
+            case "minigame" -> client.gui.setScreen(PartyMinigameState.meetingActive()?new PartyMeetingScreen():new PartyMinigameScreen());
+            case "bingo" -> client.gui.setScreen(new PartyGamesGameScreen());
+            default -> {}
+        }
+    }
+
     private static int testImage(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source,
                                  PartyGamesImageTheme.Theme theme) {
         Minecraft.getInstance().execute(() ->
@@ -1192,6 +1232,12 @@ public final class PartyGamesClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_builders_hud"),(g,d)->MemoryBuilders.hud(g));
 
         ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            // Key mappings normally route through gameplay input, not an open Screen.
+            // Consume the same rebindable key from active game screens as well.
+            if(isGameSheet(screen))net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.allowKeyPress(screen).register((current,event)->{
+                if(TOGGLE_BOARD.matches(event)&&!gameSheetKind().isEmpty()){screenToggleRequested=true;return false;}
+                return true;
+            });
             if (screen instanceof ChatScreen) {
                 ScreenEvents.afterExtract(screen).register((currentScreen, graphics, mouseX, mouseY, tickProgress) -> PartyBingoPopout.render(graphics));
                 ScreenMouseEvents.afterMouseClick(screen).register((currentScreen, click, doubleClick) ->
@@ -1207,17 +1253,11 @@ public final class PartyGamesClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active()||MemoryBuilders.active())&&client.player.getAbilities().flying)client.player.getAbilities().flying=false;
             if(client.level==null)ParkItems.cache.clear();PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);
-            while (TOGGLE_BOARD.consumeClick()) {
-                if(PartyMinigameState.active() || (PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&!PartyMinigameState.winner().isBlank())){
-                    if(client.gui.screen() instanceof PartyMinigameScreen || client.gui.screen() instanceof PartyMeetingScreen)client.gui.setScreen(null);
-                    else if(PartyMinigameState.meetingActive())client.gui.setScreen(new PartyMeetingScreen());
-                    else client.gui.setScreen(new PartyMinigameScreen());
-                } else if (client.gui.screen() instanceof PartyGamesGameScreen) {
-                    client.gui.setScreen(null);
-                } else if (client.gui.screen() == null && PartyGamesGameState.active) {
-                    client.gui.setScreen(new PartyGamesGameScreen());
-                }
-            }
+            if(client.level==null)minimizedGameSheet="";
+            else if(!minimizedGameSheet.isBlank()&&(!minimizedGameSheet.equals(gameSheetKind())||isGameSheet(client.gui.screen())))minimizedGameSheet="";
+            boolean toggleRequested=screenToggleRequested;screenToggleRequested=false;
+            while(TOGGLE_BOARD.consumeClick())toggleRequested=true;
+            if(toggleRequested)toggleGameSheet(client);
             tickBingoFireworks(client);
             PartyGamesAudio.tick();
             PartyCharactersTracker.tick(client);
@@ -1229,7 +1269,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyProfiles.tick();
             PartyMinigameState.tick();
             boolean meetingNow=PartyMinigameState.meetingActive()&&client.level!=null;
-            if(meetingNow&&(!meetingWasOpen||client.gui.screen() instanceof PartyMinigameScreen))
+            if(meetingNow&&!gameScreenMinimized()&&(!meetingWasOpen||client.gui.screen() instanceof PartyMinigameScreen))
                 client.gui.setScreen(new PartyMeetingScreen());
             else if(!meetingNow&&client.gui.screen() instanceof PartyMeetingScreen)client.gui.setScreen(null);
             meetingWasOpen=meetingNow;

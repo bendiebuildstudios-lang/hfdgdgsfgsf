@@ -10,12 +10,14 @@ package uk.bendiebuildstudios.partygames;
 import java.util.List;
 final class PartyGamesRelayClient {
   record Player(boolean host,String id){}
-  static List<Player> players(){return List.of();}
-  static boolean isConnected(){return false;}
-  static boolean isHost(){return false;}
-  static String playerId(){return "";}
-  static void publishCheckersSnapshot(String value){}
-  static void sendCheckersAction(String value){}
+  static boolean connected,host;
+  static String local="",sent="",published="";
+  static List<Player> players(){return connected?List.of(new Player(true,"host"),new Player(false,"guest"),new Player(false,"spectator")):List.of();}
+  static boolean isConnected(){return connected;}
+  static boolean isHost(){return host;}
+  static String playerId(){return local;}
+  static void publishCheckersSnapshot(String value){published=value;}
+  static void sendCheckersAction(String value){sent=value;}
 }
 JAVA
 cat > "$P/SharedPartyGame.java" <<'JAVA'
@@ -34,7 +36,7 @@ final class CheckersSmoke {
   static void ensure(boolean value,String message){if(!value)throw new AssertionError(message);}
   static char[] empty(){char[] board=new char[64];Arrays.fill(board,'.');return board;}
   public static void main(String[] args)throws Exception{
-    PartyCheckersState.startSolo();
+    PartyCheckersState.startSolo();set("redTurn",true);
     char[] b=empty();b[42]='r';b[46]='r';b[33]='b';
     set("board",b);
     ensure(PartyCheckersState.canMove(42,24),"legal capture");
@@ -46,7 +48,7 @@ final class CheckersSmoke {
     ensure(!PartyCheckersState.canMove(42,24),"blocked landing");
     PartyCheckersState.startSolo();
     b=empty();b[8]='b';b[17]='r';b[35]='r';b[56]='r';
-    set("board",b);set("redTurn",false);
+    set("board",b);set("redTurn",false);set("botReadyAt",0L);
     PartyCheckersState.tick();
     var first=PartyCheckersState.botMotion();
     ensure(first!=null&&first.from()==8&&first.to()==26,"first jump queued");
@@ -62,6 +64,48 @@ final class CheckersSmoke {
     ensure(second!=null&&second.from()==26&&second.to()==44,"same piece continues chain");
     set("botMoveStarted",0L);PartyCheckersState.tick();
     ensure(PartyCheckersState.pieceAt(35).equals(".")&&PartyCheckersState.pieceAt(44).equals("b")&&PartyCheckersState.chain()==-1,"second jump completed");
+    ensure(PartyCheckersState.capturedPieces(false).equals("rr"),"capture history keeps each captured pawn");
+    PartyCheckersState.stop();
+    boolean sawRed=false,sawBlack=false;
+    for(int i=0;i<64;i++){
+      PartyCheckersState.startSolo();
+      String[] state=PartyCheckersState.snapshot().split("\\|",-1);
+      if(state[1].endsWith("R"))sawRed=true;else sawBlack=true;
+    }
+    ensure(sawRed&&sawBlack,"both starting colors possible");
+    PartyCheckersState.stop();
+    PartyGamesRelayClient.connected=true;PartyGamesRelayClient.host=true;PartyGamesRelayClient.local="host";
+    PartyCheckersState.setLocalStyles("checker_board_royal","checker_piece_heart");
+    PartyCheckersState.startMultiplayer();
+    String id=PartyCheckersState.snapshot().split("\\|",-1)[7];
+    PartyCheckersState.receiveRemoteAction("spectator","restart:"+id);
+    ensure(PartyCheckersState.restartVotes()==0,"spectator cannot vote");
+    PartyCheckersState.restart();
+    ensure(PartyCheckersState.restartVotes()==1&&PartyCheckersState.snapshot().contains(id),"host alone cannot restart");
+    PartyCheckersState.receiveRemoteAction("guest","style:"+id+":checker_board_candy:checker_piece_gummy");
+    ensure(PartyCheckersState.opponentBoard().equals("checker_board_candy")&&PartyCheckersState.pieceStyle(false).equals("checker_piece_gummy"),"remote style synchronized");
+    PartyCheckersState.receiveRemoteAction("guest","style:"+id+":unexpected:checker_piece_gummy");
+    ensure(PartyCheckersState.opponentBoard().equals("checker_board_candy"),"invalid style ignored");
+    PartyCheckersState.receiveRemoteAction("guest","restart:"+id);
+    String newId=PartyCheckersState.snapshot().split("\\|",-1)[7];
+    ensure(!newId.equals(id)&&PartyCheckersState.restartVotes()==0&&PartyCheckersState.count(true)==12,"two votes start fresh match");
+    PartyCheckersState.receiveRemoteAction("guest","restart:"+id);
+    ensure(PartyCheckersState.restartVotes()==0,"old-match vote ignored");
+    set("active",false);set("message","Red wins!");
+    ensure(PartyCheckersState.hasMatch(),"finished match remains visible");
+    PartyCheckersState.receiveRemoteAction("guest","restart:"+newId);
+    ensure(PartyCheckersState.restartVotes()==1,"guest can vote after game ends");
+    PartyCheckersState.restart();
+    ensure(PartyCheckersState.active()&&PartyCheckersState.restartVotes()==0,"both players can rematch after finish");
+    String hostSnapshot=PartyCheckersState.snapshot();
+    set("hasMatch",false);set("multiplayer",false);set("matchId","");set("revision",-1L);
+    PartyGamesRelayClient.host=false;PartyGamesRelayClient.local="guest";
+    PartyCheckersState.applyRemoteSnapshot(hostSnapshot);
+    ensure(PartyCheckersState.hasMatch()&&PartyCheckersState.opponentBoard().equals("checker_board_royal"),"guest sees host board style");
+    PartyCheckersState.restart();
+    ensure(PartyGamesRelayClient.sent.startsWith("restart:")&&PartyCheckersState.active(),"guest asks host rather than restarting locally");
+    PartyCheckersState.stop();
+    ensure(!PartyCheckersState.hasMatch(),"close clears match view");
     System.out.println("Checkers smoke tests passed");
   }
 }

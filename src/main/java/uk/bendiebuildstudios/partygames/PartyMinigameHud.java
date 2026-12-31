@@ -163,7 +163,7 @@ public final class PartyMinigameHud implements HudElement {
         if(PartyMystery.playing()){
             var p=PartyMinigameState.player(PartyMinigameState.localPlayerId());if(p==null)return;
             int row=8;
-            for(var member:PartyMinigameState.players()){
+            if(!PartyGamesClient.gameScreenMinimized())for(var member:PartyMinigameState.players()){
                 if(row>graphics.guiHeight()-36)break;
                 int right=graphics.guiWidth()-6;
                 graphics.fill(right-101,row,right,row+12,0xda111628);
@@ -258,6 +258,7 @@ public final class PartyMinigameHud implements HudElement {
             else stillHere=member.id.startsWith("practice-bot")||member.id.equals(localMemberId)||relay!=null;
             if(stillHere)visibleMembers.add(new PartyGamesRelayClient.Player(member.id,member.name,relay!=null&&relay.host(),uuid));
         }
+        if(!PartyGamesClient.gameScreenMinimized()){
         if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US) {
             int right=graphics.guiWidth()-10,y=10;
             for(PartyMinigameState.PlayerState member:PartyMinigameState.players()){
@@ -272,6 +273,7 @@ public final class PartyMinigameHud implements HudElement {
         } else if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
             PartyGamesGameScreen.drawPartyHeadsCentered(graphics,graphics.guiWidth(),8,visibleMembers);
         else if(PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES)PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
+        }
         if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES){
             var me=PartyMinigameState.player(localMemberId);
             if(me!=null){

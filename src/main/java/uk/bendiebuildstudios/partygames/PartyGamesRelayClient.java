@@ -176,7 +176,7 @@ public final class PartyGamesRelayClient {
                     Minecraft.getInstance().execute(() -> {
                         if(PartyMinigameState.hungerTraining())return;
                         PartyMinigameState.applySnapshot(data);
-                        if (Minecraft.getInstance().gui.screen() == null && PartyMinigameState.active()
+                        if (Minecraft.getInstance().gui.screen() == null && PartyMinigameState.active() && !PartyGamesClient.gameScreenMinimized()
                             && PartyMinigameState.game() != PartyMinigameState.Game.MURDER_MYSTERY
                             && PartyMinigameState.game() != PartyMinigameState.Game.AMONG_US
                             && PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES)
@@ -227,7 +227,7 @@ public final class PartyGamesRelayClient {
                     String board = message.getAsJsonObject("data").get("board").getAsString();
                     Minecraft.getInstance().execute(() -> {
                         PartyCheckersState.applyRemoteSnapshot(board);
-                        if (!(Minecraft.getInstance().gui.screen() instanceof PartyCheckersScreen))
+                        if (PartyCheckersState.hasMatch() && !PartyGamesClient.gameScreenMinimized() && !(Minecraft.getInstance().gui.screen() instanceof PartyCheckersScreen))
                             Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
                     });
                 }
