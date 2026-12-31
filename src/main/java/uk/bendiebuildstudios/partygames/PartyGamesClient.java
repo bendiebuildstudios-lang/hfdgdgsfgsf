@@ -151,6 +151,15 @@ public final class PartyGamesClient implements ClientModInitializer {
         bmap.addChild(menuIconCommand("reseticon",MenuIcons.BINGO,true).build());
         bmap.addChild(menuIconList(MenuIcons.BINGO).build());
         BingoHallCommands.attach(bmap);
+        bmap.addChild(ClientCommands.literal("developers").requires(src->authorizedDeveloper())
+            .executes(c->PartyDeveloperRoles.list(c.getSource()))
+            .then(ClientCommands.literal("list").executes(c->PartyDeveloperRoles.list(c.getSource())))
+            .then(ClientCommands.literal("grant").requires(src->PartyDeveloperRoles.isOwner())
+                .then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->PartyDeveloperRoles.manage("grant",StringArgumentType.getString(c,"name"),c.getSource()))))
+            .then(ClientCommands.literal("revoke").requires(src->PartyDeveloperRoles.isOwner())
+                .then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->PartyDeveloperRoles.manage("revoke",StringArgumentType.getString(c,"name"),c.getSource()))))
+            .then(ClientCommands.literal("kick").requires(src->PartyDeveloperRoles.isOwner())
+                .then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->PartyDeveloperRoles.manage("revoke",StringArgumentType.getString(c,"name"),c.getSource())))).build());
 
         var amap = root.getChild("amap");
         amap.addChild(MemoryBuilders.commands().build());
@@ -319,10 +328,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         "(?i)(?:bingold\\s*[:=]\\s*|reward\\s*[:=]\\s*\\+?)([0-9][0-9,]*)");
     private static String lastDailyRewardMessage = "";
     private static boolean developerMode;
-    public static boolean authorizedDeveloper(){
-        var client=Minecraft.getInstance();
-        return client.getUser()!=null&&"CodeBendie".equalsIgnoreCase(client.getUser().getName());
-    }
+    public static boolean authorizedDeveloper(){return PartyDeveloperRoles.localDeveloper();}
     private static int setDevMode(String setting,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
         if(!authorizedDeveloper()){source.sendFeedback(Component.literal("§cDeveloper access is restricted."));return 0;}
         if(!List.of("on","off").contains(setting.toLowerCase(java.util.Locale.ROOT))){source.sendFeedback(Component.literal("§eUse /amap devmode on or off."));return 0;}
@@ -1213,6 +1219,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyPlunderHud.tick();
             CosmeticProfile.tick();
             PartyRewardService.tick();
+            PartyDeveloperRoles.tick();
             PartyCatalogueSync.tick();
             Runnable commandScreen=COMMAND_SCREEN.getAndSet(null);
             if(commandScreen!=null&&client.player!=null&&client.level!=null)commandScreen.run();

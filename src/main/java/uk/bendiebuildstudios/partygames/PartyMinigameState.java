@@ -727,6 +727,7 @@ public final class PartyMinigameState {
                 Minecraft.getInstance().player.sendSystemMessage(Component.literal("§cThis game needs at least two players. Add another player or configure practice bots if the mode supports solo testing."));
             return;
         }
+        profileHumanParticipants=(int)PLAYERS.values().stream().filter(p->!p.id.startsWith("practice-bot")).count();
         switch (selected) {
             case MURDER_MYSTERY -> {
                 var floors=PartyMapEditor.activeArea();
@@ -1897,8 +1898,32 @@ public final class PartyMinigameState {
         }
         end(alive.isEmpty() ? "ROUND DRAW!" : alive.get(0).name + " WINS!");
     }
+    // Record completed real party games only; cancelled rounds and training do not count.
+    private static int profileHumanParticipants;
+    private static void recordProfileResult(String session, String result) {
+        if (soloTest || hungerTraining || game==null || session.isBlank() ||
+                !PartyGamesRelayClient.isConnected() || profileHumanParticipants<2) return;
+        PlayerState me=PLAYERS.get(localPlayerId());
+        if(me==null)return;
+        if(game==Game.ROCK_PAPER_SCISSORS&&!me.id.equals(rpsPlayerA)&&!me.id.equals(rpsPlayerB))return;
+        boolean draw=result.equals("ROUND DRAW!")||result.equals("ROCK PAPER SCISSORS DRAW!");
+        boolean win=false,recognized=draw;
+        if(game==Game.AMONG_US){
+            if(result.startsWith("CREWMATES WIN")){recognized=true;win="CREWMATE".equals(me.role);}
+            else if(result.startsWith("IMPOSTOR WINS")){recognized=true;win="IMPOSTOR".equals(me.role);}
+        }else if(game==Game.MURDER_MYSTERY){
+            if(result.startsWith("INNOCENTS WIN")){recognized=true;win=!"KILLER".equals(me.role);}
+            else if(result.startsWith("KILLER WINS")){recognized=true;win="KILLER".equals(me.role);}
+        }
+        if(!recognized && !result.isBlank()){
+            PlayerState champ=PLAYERS.values().stream().filter(p->result.startsWith(p.name+" WINS")).findFirst().orElse(null);
+            if(champ!=null){recognized=true;win=me.id.equals(champ.id)||(game==Game.HUNGER_GAMES&&hungerAllies(champ,me));}
+        }
+        if(recognized)PartyProfileStats.record(game.name(),session+":"+round,win,game==Game.HUNGER_GAMES?me.eliminations:0);
+    }
     private static void end(String result) {
         if(hungerTraining){stopTraining();return;}
+        if(active)recordProfileResult(snapshotSession,result);
         resultUntil=System.currentTimeMillis()+6000;
         restoreHiddenPlayers();
         active = false; amongUsCountdownTicks=0;amongUsGoTicks=0;meetingActive=false;meetingResolved=false;meetingTicks=0;votes.clear();winner = result; status = result; note(result);
@@ -2201,6 +2226,8 @@ public final class PartyMinigameState {
                 PLAYERS.put(p.id,p);
                 if(game==Game.HUNGER_GAMES && oldAlive.contains(p.id) && !p.alive)playHungerCannon(p);
             }
+            if(active&&(!wasActive||previousRound!=round||!session.equals(lastSession)))profileHumanParticipants=(int)PLAYERS.values().stream().filter(p->!p.id.startsWith("practice-bot")).count();
+            if(!PartyGamesRelayClient.isHost()&&wasActive&&!active&&previousRound==round&&session.equals(lastSession))recordProfileResult(session,winner);
             if(game==Game.HUNGER_GAMES&&active&&hungerCountdownTicks>0&&(!wasActive||previousRound!=round))Minecraft.getInstance().gui.setScreen(new PartyServerLobbyScreen(true));
             if(game==Game.ROCK_PAPER_SCISSORS&&active&&(!wasActive||previousRound!=round))Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
             if(game==Game.ROCK_PAPER_SCISSORS&&wasActive&&!active){var me=PLAYERS.get(localPlayerId());if(me!=null&&!PartyGamesRelayClient.isHost()&&winner.startsWith(me.name+" WINS"))playRpsResult(true);}

@@ -140,6 +140,40 @@ async function authenticatePlayer(payload: Record<string, unknown>): Promise<boo
   } catch { return false; }
 }
 
+
+const OWNER_UUID="fc07f665-4187-42de-bcc9-fa13eef49145";
+const OWNER_NAME="CodeBendie";
+type DeveloperEntry={uuid:string;username:string;owner:boolean};
+const DEVELOPER_ROLE_KEY="developers.roles.v1";
+const DEVELOPER_REV_KEY="developers.revision.v1";
+const developerOwner=(uuid:unknown)=>String(uuid??"").toLowerCase()===OWNER_UUID;
+const ownerEntry:DeveloperEntry={uuid:OWNER_UUID,username:OWNER_NAME,owner:true};
+function allDevelopers(roles:DeveloperEntry[]|undefined):DeveloperEntry[]{
+  return [ownerEntry,...(roles??[]).filter(r=>r.uuid!==OWNER_UUID)];
+}
+async function resolveMinecraftUsername(name:string):Promise<DeveloperEntry|undefined>{
+  if(!/^[A-Za-z0-9_]{3,16}$/.test(name))return undefined;
+  try{
+    const res=await fetch("https://api.mojang.com/users/profiles/minecraft/"+encodeURIComponent(name));
+    if(!res.ok)return undefined;
+    const p=await res.json() as {id?:string;name?:string};
+    if(!p.id||!/^[0-9a-f]{32}$/i.test(p.id)||!p.name||p.name.toLowerCase()!==name.toLowerCase())return undefined;
+    const uuid=p.id.toLowerCase().replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,"$1-$2-$3-$4-$5");
+    return {uuid,username:p.name,owner:uuid===OWNER_UUID};
+  }catch{return undefined;}
+}
+function globalCatalogStub(env:Env){
+  return env.BINGO_LOBBIES.get(env.BINGO_LOBBIES.idFromName("GLOBAL_COSMETIC_CATALOG_V1"));
+}
+async function isVerifiedRole(env:Env,uuid:string):Promise<boolean>{
+  if(developerOwner(uuid))return true;
+  try{
+    const res=await globalCatalogStub(env).fetch("https://lobby.internal/developers/allowed?uuid="+encodeURIComponent(uuid));
+    if(!res.ok)return false;
+    return (await res.json() as {allowed?:boolean}).allowed===true;
+  }catch{return false;}
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -147,6 +181,23 @@ export default {
       return json({ ok: true, service: "minecraft-party-games-relay", protocol: 1 });
     }
 
+    if(request.method==="GET"&&url.pathname==="/api/developers"){
+      return globalCatalogStub(env).fetch("https://lobby.internal/developers");
+    }
+    if(request.method==="POST"&&url.pathname==="/api/admin/developers"){
+      let payload:Record<string,unknown>;
+      try{payload=await request.json() as Record<string,unknown>;}catch{return json({error:"Invalid request"},400);}
+      if(!payload||typeof payload!=="object"||!developerOwner(payload.uuid)||!await authenticatePlayer(payload))
+        return json({error:"Verified owner account required"},403);
+      const action=String(payload.action??""),target=String(payload.target??"").trim();
+      if(!["grant","revoke"].includes(action)||(!/^[A-Za-z0-9_]{3,16}$/.test(target)&&!validUuid(target.toLowerCase())))
+        return json({error:"Use a Minecraft username"},400);
+      const resolved=await resolveMinecraftUsername(target);
+      if(action==="grant"&&!resolved)return json({error:"Minecraft account lookup failed"},404);
+      return globalCatalogStub(env).fetch("https://lobby.internal/developers",{
+        method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action,target,resolved})
+      });
+    }
     if (request.method==="GET" && url.pathname==="/api/catalog") {
       const id=env.BINGO_LOBBIES.idFromName("GLOBAL_COSMETIC_CATALOG_V1");
       return env.BINGO_LOBBIES.get(id).fetch("https://lobby.internal/catalog?rev="+encodeURIComponent(url.searchParams.get("rev")??"-1"));
@@ -158,14 +209,14 @@ export default {
       try { const body=await request.text(); if(body.length>1_100_000)return json({error:"Catalogue exceeds size limit"},413); payload=JSON.parse(body); }
       catch {return json({error:"Invalid catalogue"},400);}
       if(!payload || typeof payload!=="object" || Array.isArray(payload))return json({error:"Invalid catalogue"},400);
-      if(String(payload.username).toLowerCase()!=="codebendie" || !await authenticatePlayer(payload))
+      if(!await authenticatePlayer(payload))
         return json({error:"Verified developer account required"},403);
       const entries=catalogEntries(payload.entries);
       if(!entries||typeof payload.baseRevision!=="number"||!Number.isSafeInteger(payload.baseRevision)||payload.baseRevision<0)
         return json({error:"Invalid catalogue or revision"},400);
       const id=env.BINGO_LOBBIES.idFromName("GLOBAL_COSMETIC_CATALOG_V1");
       return env.BINGO_LOBBIES.get(id).fetch("https://lobby.internal/catalog",{
-        method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({baseRevision:payload.baseRevision,entries})
+        method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({baseRevision:payload.baseRevision,entries,publisherUuid:String(payload.uuid).toLowerCase()})
       });
     }
 
@@ -179,7 +230,7 @@ export default {
       if (!payload || typeof payload !== "object") return json({ error: "Invalid request" }, 400);
       const admin = url.pathname.startsWith("/api/admin/");
       const verified = await authenticatePlayer(payload);
-      const developerAccount = verified && String(payload.username).toLowerCase() === "codebendie";
+      const developerAccount = verified && developerOwner(payload.uuid);
       const tokenFallback = !!env.ADMIN_TOKEN && request.headers.get("Authorization") === "Bearer " + env.ADMIN_TOKEN;
       if (admin && !developerAccount && !tokenFallback)
         return json({ error: "Verified CodeBendie account required" }, 403);
@@ -268,13 +319,15 @@ function validPartyAction(value: unknown, kinds: string[]): ActionInput | undefi
 
 type ClientMessage =
   | { type: "hello"; name: string; uuid?: string }
+  | { type: "developer_verify"; username: string; uuid: string; proof: string }
   | { type: "state"; state: Record<string, unknown> }
   | { type: "event"; event: string; data?: unknown }
   | { type: "ping" };
 
 export class BingoLobby {
   private state: DurableObjectState;
-  private sessions = new Map<WebSocket, { id: string; name: string; host: boolean; uuid: string }>();
+  private sessions = new Map<WebSocket, { id: string; name: string; host: boolean; uuid: string; developerVerified?: boolean }>();
+  private env?:Env;
 
   /**
    * Durable Object hibernation clears ordinary in-memory fields. Rehydrate
@@ -285,7 +338,7 @@ export class BingoLobby {
       if (this.sessions.has(socket)) continue;
       try {
         const saved = socket.deserializeAttachment() as
-          | { id?: unknown; name?: unknown; host?: unknown; uuid?: unknown }
+          | { id?: unknown; name?: unknown; host?: unknown; uuid?: unknown; developerVerified?: unknown }
           | null;
         if (!saved || typeof saved.id !== "string") continue;
         this.sessions.set(socket, {
@@ -293,6 +346,7 @@ export class BingoLobby {
           name: typeof saved.name === "string" ? saved.name : "Player",
           host: saved.host === true,
           uuid: typeof saved.uuid === "string" ? saved.uuid : "",
+          developerVerified:saved.developerVerified===true,
         });
       } catch {
         // Ignore malformed attachments; a fresh hello can establish identity.
@@ -305,17 +359,47 @@ export class BingoLobby {
     if (session) socket.serializeAttachment(session);
   }
 
-  constructor(state: DurableObjectState) {
-    this.state = state;
+  constructor(state: DurableObjectState,env?:Env) {
+    this.state = state;this.env=env;
   }
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if(url.pathname==="/developers/allowed"&&request.method==="GET"){
+      const uuid=String(url.searchParams.get("uuid")??"").toLowerCase();
+      const roles=await this.state.storage.get<DeveloperEntry[]>(DEVELOPER_ROLE_KEY);
+      return json({allowed:allDevelopers(roles).some(role=>role.uuid===uuid)});
+    }
+    if(url.pathname==="/developers"&&(request.method==="GET"||request.method==="POST")){
+      if(request.method==="GET")return json({developers:allDevelopers(await this.state.storage.get<DeveloperEntry[]>(DEVELOPER_ROLE_KEY)),revision:await this.state.storage.get<number>(DEVELOPER_REV_KEY)??0});
+      let body:{action?:string;target?:string;resolved?:DeveloperEntry};
+      try{body=await request.json() as typeof body;}catch{return json({error:"Invalid developer operation"},400);}
+      return this.state.storage.transaction(async txn=>{
+        const roles=await txn.get<DeveloperEntry[]>(DEVELOPER_ROLE_KEY)??[];
+        const revision=await txn.get<number>(DEVELOPER_REV_KEY)??0;
+        if(body.action==="grant"){
+          const player=body.resolved;
+          if(!player||!validUuid(player.uuid)||player.owner||developerOwner(player.uuid))return json({error:"Owner role cannot be duplicated"},400);
+          if(roles.some(role=>role.uuid===player.uuid))return json({developers:allDevelopers(roles),revision});
+          if(roles.length>=50)return json({error:"Developer list is full"},409);
+          roles.push({uuid:player.uuid,username:player.username,owner:false});
+        }else if(body.action==="revoke"){
+          const target=String(body.target??"").toLowerCase(),uuid=body.resolved?.uuid;
+          if(developerOwner(target)||developerOwner(uuid)||target===OWNER_NAME.toLowerCase())return json({error:"The owner cannot be revoked"},403);
+          const index=roles.findIndex(role=>role.uuid===target||role.uuid===uuid||role.username.toLowerCase()===target);
+          if(index<0)return json({error:"Developer not found"},404);
+          roles.splice(index,1);
+        }else return json({error:"Unknown developer operation"},400);
+        await txn.put(DEVELOPER_ROLE_KEY,roles);
+        await txn.put(DEVELOPER_REV_KEY,revision+1);
+        return json({developers:allDevelopers(roles),revision:revision+1});
+      });
+    }
     if(url.pathname==="/catalog"&&(request.method==="GET"||request.method==="POST")){
-      let submitted:Record<string,string>|undefined,base=-1;
+      let submitted:Record<string,string>|undefined,base=-1,publisher="";
       if(request.method==="POST"){
-        try {const body=await request.json() as {baseRevision?:number;entries?:unknown};
-          base=Number(body.baseRevision);submitted=catalogEntries(body.entries);
+        try {const body=await request.json() as {baseRevision?:number;entries?:unknown;publisherUuid?:string};
+          base=Number(body.baseRevision);submitted=catalogEntries(body.entries);publisher=String(body.publisherUuid??"").toLowerCase();
           if(!submitted||!Number.isSafeInteger(base)||base<0)return json({error:"Invalid catalogue"},400);
         }catch{return json({error:"Invalid catalogue"},400);}
       }
@@ -328,6 +412,7 @@ export class BingoLobby {
         for(let i=0;i<count;i++)oldParts.push(await txn.get<string>("catalog.part."+i)??"");
         const old=oldParts.join("")||"{}";
         if(!submitted)return json({revision,entries:JSON.parse(old)});
+        if(!allDevelopers(await txn.get<DeveloperEntry[]>(DEVELOPER_ROLE_KEY)).some(role=>role.uuid===publisher))return json({error:"Developer access revoked or not granted"},403);
         if(base!==revision)return json({error:"Catalogue revision conflict",revision},409);
         const encoded=JSON.stringify(submitted);
         if(encoded===old)return json({revision,unchanged:true});
@@ -520,9 +605,21 @@ export class BingoLobby {
 
     if (message.type === "hello" && typeof message.name === "string") {
       session.name = message.name.replace(/[\u0000-\u001f]/g, "").slice(0, 24) || "Player";
-      session.uuid = typeof message.uuid === "string" && /^[0-9a-f-]{36}$/i.test(message.uuid) ? message.uuid : "";
+      const nextUuid=typeof message.uuid==="string"&&validUuid(message.uuid.toLowerCase())?message.uuid.toLowerCase():"";
+      if(nextUuid!==session.uuid)session.developerVerified=false;
+      session.uuid=nextUuid;
       this.saveSession(socket);
       this.broadcast({ type: "players", players: this.playerList() });
+      return;
+    }
+    if(message.type==="developer_verify"){
+      const payload={uuid:message.uuid,username:message.username,proof:message.proof};
+      const uuid=String(payload.uuid??"").toLowerCase();
+      // Proof is bound to this exact WebSocket session. Profile events cannot set this flag.
+      const verified=!!this.env&&session.uuid===uuid&&await authenticatePlayer(payload)&&await isVerifiedRole(this.env,uuid);
+      session.developerVerified=verified&&session.uuid===uuid&&this.sessions.get(socket)===session;
+      this.saveSession(socket);
+      this.broadcast({type:"players",players:this.playerList()});
       return;
     }
     if (message.type === "ping") {
@@ -577,7 +674,7 @@ export class BingoLobby {
 
   private playerList() {
     this.restoreSessions();
-    return [...this.sessions.values()].map((p) => ({ id: p.id, name: p.name, host: p.host, uuid: p.uuid }));
+    return [...this.sessions.values()].map((p) => ({ id: p.id, name: p.name, host: p.host, uuid: p.uuid, developerVerified:p.developerVerified===true }));
   }
 
   private broadcast(message: unknown, except?: WebSocket) {

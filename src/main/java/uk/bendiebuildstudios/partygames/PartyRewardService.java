@@ -33,20 +33,25 @@ public final class PartyRewardService {
         if(token!=null)b.header("Authorization","Bearer "+token);
         return b.POST(HttpRequest.BodyPublishers.ofString(data.toString())).build();
     }
-    static CompletableFuture<HttpResponse<String>> authorizedRequest(String endpoint,JsonObject body){
+    static CompletableFuture<JsonObject> verifiedProof(){
         var user=Minecraft.getInstance().getUser();String uuid=user.getProfileId().toString(),name=user.getName();
         byte[] bytes=new byte[20];RANDOM.nextBytes(bytes);String proof=HexFormat.of().formatHex(bytes);
         JsonObject join=new JsonObject();
         join.addProperty("accessToken",user.getAccessToken());
         join.addProperty("selectedProfile",uuid.replace("-",""));
         join.addProperty("serverId",proof);
-        body.addProperty("uuid",uuid);body.addProperty("username",name);body.addProperty("proof",proof);
-        // Account token is sent only to the official Minecraft session server.
+        // Only Mojang receives the Minecraft access token; the relay receives the challenge.
         return HTTP.sendAsync(post("https://sessionserver.mojang.com/session/minecraft/join",join,null),HttpResponse.BodyHandlers.ofString())
-            .thenCompose(verified->{
+            .thenApply(verified->{
                 if(verified.statusCode()!=204)throw new IllegalStateException("Minecraft session verification failed");
-                return HTTP.sendAsync(post(BASE+endpoint,body,null),HttpResponse.BodyHandlers.ofString());
+                JsonObject body=new JsonObject();body.addProperty("uuid",uuid);body.addProperty("username",name);body.addProperty("proof",proof);return body;
             });
+    }
+    static CompletableFuture<HttpResponse<String>> authorizedRequest(String endpoint,JsonObject body){
+        return verifiedProof().thenCompose(proof->{
+            for(var entry:proof.entrySet())body.add(entry.getKey(),entry.getValue());
+            return HTTP.sendAsync(post(BASE+endpoint,body,null),HttpResponse.BodyHandlers.ofString());
+        });
     }
     static CompletableFuture<HttpResponse<String>> partyPresence(JsonObject body,String ticket){
         if(ticket==null||ticket.isBlank())return authorizedRequest("/api/party/presence",body);
@@ -127,7 +132,7 @@ public final class PartyRewardService {
     }
     private static String label(String reward){return reward.startsWith("bingold:")?"+"+reward.substring(8)+" Bingold":reward.replace("crate:","").replace('_',' ');}
     private static boolean allowed(Consumer<Result> callback){
-        if(!PartyGamesClient.authorizedDeveloper()){callback.accept(new Result(403,"Developer access required."));return false;}
+        if(!PartyDeveloperRoles.isOwner()){callback.accept(new Result(403,"Verified owner access required to create codes or gifts."));return false;}
         if(CosmeticProfile.anyPlunderActive()){callback.accept(new Result(403,"Wait until Plunder expires before creating codes or gifting."));return false;}
         return true;
     }

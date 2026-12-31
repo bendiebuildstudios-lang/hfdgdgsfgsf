@@ -1603,7 +1603,7 @@ public final class PartyGamesMenuScreen extends Screen {
             int x=width/2;
             if(mc.player!=null)PartyGamesGameScreen.drawPlayerPreviewSafe(g,5,52,x-12,height-32,Math.min(78,(height-90)/3),x/2,cy,mc.player);
             pet(g,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),Math.max(42,x-44),height-78,.84f);
-            String[] info={"PLAYER PROFILE","Bingo wins   "+CosmeticProfile.wins(),"Pass tier   "+CosmeticProfile.battlePassTier()+" / 60","Pet   "+CosmeticProfile.petName(CosmeticProfile.equipped()),"Hat   "+rewardName(CosmeticProfile.equippedAccessory()),"Name tags   "+CosmeticProfile.tags()};
+            String[] info={PartyDeveloperRoles.localDeveloper()?"PLAYER PROFILE • DEVELOPER":"PLAYER PROFILE","Bingo wins   "+CosmeticProfile.wins(),"Pass tier   "+CosmeticProfile.battlePassTier()+" / 60","Pet   "+CosmeticProfile.petName(CosmeticProfile.equipped()),"Hat   "+rewardName(CosmeticProfile.equippedAccessory()),"Name tags   "+CosmeticProfile.tags()};
             for(int i=0;i<info.length;i++)label(g,info[i],x+5,44+i*14,i==0?GOLD:WHITE);
             for(int i=0;i<2;i++){boolean hud=i==1;key(g,(hud?"HUD":"MENU")+" COLOUR",x+5,130+i*22,x-15,19,false,()->CosmeticProfile.changeTint(hud));}
             pad(g,x+5,175,x-15,13,CosmeticProfile.hud());

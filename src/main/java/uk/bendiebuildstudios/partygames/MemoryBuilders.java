@@ -167,10 +167,15 @@ public final class MemoryBuilders {
         switch(phase){
             case MEMORISE->{phase=Phase.BUILD;ticks=MemoryBuildersRules.buildTicks(round);publish();}
             case BUILD->finishRound();
-            case RESULT->{var remain=PLAYERS.values().stream().filter(b->b.alive).toList();if(!solo&&remain.size()<=1){winner=remain.isEmpty()?"DRAW":remain.get(0).name+" WINS!";phase=Phase.FINISHED;ticks=100;publish();}else{round++;beginRound();}}
+            case RESULT->{var remain=PLAYERS.values().stream().filter(b->b.alive).toList();if(!solo&&remain.size()<=1){winner=remain.isEmpty()?"DRAW":remain.get(0).name+" WINS!";phase=Phase.FINISHED;ticks=100;recordProfileResult(session);publish();}else{round++;beginRound();}}
             case FINISHED->stop();
             default->{}
         }
+    }
+    private static void recordProfileResult(String sid){
+        if(solo||sid.isBlank()||PLAYERS.size()<2||!PLAYERS.containsKey(localId))return;
+        var survivors=PLAYERS.values().stream().filter(b->b.alive).toList();
+        if(survivors.size()<=1)PartyProfileStats.record("MEMORY_BUILDERS",sid,survivors.size()==1&&survivors.get(0).id.equals(localId),0);
     }
     private static void clear(){phase=Phase.IDLE;arena=null;PLAYERS.clear();target=Map.of();palette=Map.of();ticks=0;preview=false;}
     static synchronized void stop(){if(!active())return;if(solo||PartyGamesRelayClient.isHost()){phase=Phase.IDLE;publish();}clear();}
@@ -225,7 +230,9 @@ public final class MemoryBuilders {
             var roster=new LinkedHashMap<String,Builder>();for(var v:j.getAsJsonArray("players")){var p=v.getAsJsonObject();int n=p.get("plot").getAsInt();if(n<0||n>=4||roster.size()>=4)return;var b=new Builder(p.get("id").getAsString(),p.get("name").getAsString(),n);b.alive=p.get("alive").getAsBoolean();b.score=p.get("score").getAsInt();b.blocks.putAll(blocks(p.getAsJsonObject("blocks")));roster.put(b.id,b);}
             String local=PartyGamesRelayClient.playerId();if(!roster.containsKey(local))return;
             Map<String,Integer> items=new LinkedHashMap<>();for(var e:j.getAsJsonObject("palette").entrySet())if(BLOCKS.contains(e.getKey()))items.put(e.getKey(),Math.max(0,Math.min(125,e.getValue().getAsInt())));
+            boolean participated=active()&&sid.equals(lastSession)&&PLAYERS.containsKey(localId);
             arena=a;PLAYERS.clear();PLAYERS.putAll(roster);world=mc.level;localId=local;solo=false;phase=next;round=j.get("round").getAsInt();ticks=Math.max(0,j.get("ticks").getAsInt());winner=j.get("winner").getAsString();palette=items;target=j.has("target")?blocks(j.getAsJsonObject("target")):Map.of();lastSession=sid;lastSequence=seq;
+            if(participated&&next==Phase.FINISHED)recordProfileResult(sid);
         }catch(RuntimeException ignored){}
     }
     static synchronized List<BlockPos> floorPlots(){Arena a=active()?arena:selectedArena();if(a==null||!visible())return List.of();var list=new ArrayList<BlockPos>();list.add(a.reference());list.addAll(a.plots());return List.copyOf(list);}

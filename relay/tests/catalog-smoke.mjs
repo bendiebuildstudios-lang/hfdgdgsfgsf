@@ -4,9 +4,10 @@ const state=new Map();
 const storage={async get(key){return state.get(key)},async put(key,value){state.set(key,value)},async delete(key){return state.delete(key)},async transaction(callback){return await callback(this)}};
 const lobby=new BingoLobby({storage});
 const env={BINGO_LOBBIES:{idFromName(name){assert.equal(name,"GLOBAL_COSMETIC_CATALOG_V1");return name},get(){return {fetch(url,opts){return lobby.fetch(new Request(url,opts))}}}}};
-const owner="01234567-89ab-cdef-0123-456789abcdef",guest="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+const owner="fc07f665-4187-42de-bcc9-fa13eef49145",guest="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 globalThis.fetch=async input=>{
  const url=new URL(input);
+ if(url.hostname==="api.mojang.com")return Response.json({id:guest.replaceAll("-",""),name:"GuestPlayer"});
  assert.equal(url.hostname,"sessionserver.mojang.com");
  const name=url.searchParams.get("username");
  if(url.searchParams.get("serverId")!=="a".repeat(40))return new Response("",{status:404});
@@ -28,3 +29,28 @@ assert.equal((await (await call("/api/admin/catalog",{...first,...auth,baseRevis
 assert.equal((await (await call("/api/admin/catalog",{...first,...auth,baseRevision:1,entries:{"cosmeticPrice.wolf":"450"}})).json()).revision,2);
 assert.deepEqual(await (await call("/api/catalog")).json(),{revision:2,entries:{"cosmeticPrice.wolf":"450"}});
 console.log("PASS: developer authentication, private-key rejection, revision conflicts, public read and exact replacement");
+
+const guestAuth={...auth,uuid:guest,username:"GuestPlayer"};
+assert.equal((await call("/api/admin/developers",{...guestAuth,action:"grant",target:"GuestPlayer"})).status,403);
+assert.equal((await call("/api/admin/developers",{...auth,action:"grant",target:"GuestPlayer"})).status,200);
+const listed=await (await call("/api/developers")).json();
+assert.deepEqual(listed.developers.map(x=>[x.username,x.owner]),[["CodeBendie",true],["GuestPlayer",false]]);
+assert.equal((await call("/api/admin/catalog",{...guestAuth,baseRevision:2,entries:{"cosmeticPrice.wolf":"500"}})).status,200);
+assert.equal((await call("/api/admin/developers",{...auth,action:"revoke",target:"GuestPlayer"})).status,200);
+assert.equal((await call("/api/admin/catalog",{...guestAuth,baseRevision:3,entries:{"cosmeticPrice.wolf":"999"}})).status,403);
+assert.equal((await call("/api/admin/developers",{...auth,action:"revoke",target:"CodeBendie"})).status,403);
+console.log("PASS: immutable owner, delegated role publication, revoked developer immediately rejected");
+
+let attachment={id:"test-player",uuid:owner,name:"Player",host:false};
+let sent=[];
+const fakeSocket={deserializeAttachment(){return attachment},serializeAttachment(value){attachment=value},send(data){sent.push(JSON.parse(data))}};
+const socketLobby=new BingoLobby({storage,getWebSockets(){return [fakeSocket]}},env);
+await socketLobby.webSocketMessage(fakeSocket,JSON.stringify({type:"hello",name:"CodeBendie",uuid:owner}));
+assert.equal(sent.at(-1).players[0].developerVerified,false);
+await socketLobby.webSocketMessage(fakeSocket,JSON.stringify({type:"developer_verify",username:"CodeBendie",uuid:owner,proof:"b".repeat(40)}));
+assert.equal(sent.at(-1).players[0].developerVerified,false);
+await socketLobby.webSocketMessage(fakeSocket,JSON.stringify({type:"developer_verify",...auth}));
+assert.equal(sent.at(-1).players[0].developerVerified,true);
+await socketLobby.webSocketMessage(fakeSocket,JSON.stringify({type:"hello",name:"GuestPlayer",uuid:guest}));
+assert.equal(sent.at(-1).players[0].developerVerified,false);
+console.log("PASS: a client hello cannot forge developer badge; verified proof is tied to socket identity");

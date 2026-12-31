@@ -34,6 +34,7 @@ public final class PartyCheckersState {
     private record Move(int from,int to,int captured) {}
     public static synchronized boolean active(){return active;}
     public static synchronized boolean multiplayer(){return multiplayer;}
+    static synchronized boolean profileParticipant(){return multiplayer&&(PartyGamesRelayClient.isHost()||opponent.equals(PartyGamesRelayClient.playerId()));}
     public static synchronized String message(){return message;}
     public static synchronized boolean localRed(){return !multiplayer||PartyGamesRelayClient.isHost();}
     public static synchronized String snapshot(){return new String(board)+(redTurn?"R":"B")+":"+forcedFrom+":"+lastFrom+":"+lastTo+":"+opponent+":"+(active?"":message);}

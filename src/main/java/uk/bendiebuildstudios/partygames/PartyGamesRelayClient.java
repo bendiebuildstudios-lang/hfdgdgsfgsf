@@ -25,6 +25,9 @@ public final class PartyGamesRelayClient {
     private static volatile String playerId = "";
     private static volatile boolean host;
     private static volatile List<Player> players = List.of();
+    private static volatile java.util.Set<String> verifiedDeveloperIds=java.util.Set.of();
+    private static volatile boolean verifyingDeveloper;
+    private static volatile long nextDeveloperVerify;
 
     public record Player(String id, String name, boolean host, String uuid) {}
     private PartyGamesRelayClient() {}
@@ -70,7 +73,7 @@ public final class PartyGamesRelayClient {
             }
             @Override public CompletableFuture<?> onClose(WebSocket ws, int code, String reason) {
                 if (socket == ws) socket = null;
-                host = false; status = "Disconnected"; players = List.of();
+                host = false; status = "Disconnected"; players = List.of();verifiedDeveloperIds=java.util.Set.of();
                 return CompletableFuture.completedFuture(null);
             }
             @Override public void onError(WebSocket ws, Throwable error) {
@@ -229,15 +232,17 @@ public final class PartyGamesRelayClient {
     private static void readPlayers(JsonArray array) {
         List<Player> previous = players;
         List<Player> parsed = new ArrayList<>();
+        java.util.Set<String> verified=new java.util.HashSet<>();
         if (array != null) array.forEach(element -> {
             if (!element.isJsonObject()) return;
             JsonObject item = element.getAsJsonObject();
+            if(item.has("id")&&item.has("developerVerified")&&item.get("developerVerified").getAsBoolean())verified.add(item.get("id").getAsString());
             parsed.add(new Player(item.has("id") ? item.get("id").getAsString() : "",
                 "Player",
                 item.has("host") && item.get("host").getAsBoolean(),
                 item.has("uuid") ? item.get("uuid").getAsString() : ""));
         });
-        players = List.copyOf(parsed);
+        players = List.copyOf(parsed);verifiedDeveloperIds=java.util.Set.copyOf(verified);
         host = players.stream().anyMatch(player -> player.id().equals(playerId) && player.host());
         if (socket != null) status = host ? "Connected • Party host" : "Connected • Party member";
         List<String> disconnected = previous.stream().map(Player::id)
@@ -527,12 +532,12 @@ public final class PartyGamesRelayClient {
     public static void leave() {
         String leavingId = playerId;
         leaveSocketOnly();
-        lobbyCode = ""; playerId = ""; host = false; players = List.of(); status = "Not connected";
+        lobbyCode = ""; playerId = ""; host = false; players = List.of();verifiedDeveloperIds=java.util.Set.of(); status = "Not connected";
         if (leavingId != null && !leavingId.isBlank())
             Minecraft.getInstance().execute(() -> PartyMinigameState.handlePlayerDisconnect(leavingId));
     }
     private static void leaveSocketOnly() {
-        WebSocket ws = socket; socket = null;
+        WebSocket ws = socket; socket = null;verifiedDeveloperIds=java.util.Set.of();nextDeveloperVerify=0;
         if (ws != null && !ws.isOutputClosed()) ws.sendClose(WebSocket.NORMAL_CLOSURE, "Leaving party");
     }
     public static boolean isConnected() { WebSocket ws = socket; return ws != null && !ws.isOutputClosed(); }
@@ -543,5 +548,19 @@ public final class PartyGamesRelayClient {
     }
     public static String lobbyCode() { return lobbyCode; }
     public static String status() { return status; }
+    public static boolean isVerifiedDeveloper(String actorId){
+        return isConnected()&&verifiedDeveloperIds.contains(actorId)&&players.stream().anyMatch(p->p.id().equals(actorId)&&PartyDeveloperRoles.isDeveloperUuid(p.uuid()));
+    }
+    static void verifyDeveloperIdentity(){
+        var ws=socket;
+        if(ws==null||ws.isOutputClosed()||playerId.isBlank()||!PartyDeveloperRoles.localDeveloper()||isVerifiedDeveloper(playerId)||verifyingDeveloper||System.currentTimeMillis()<nextDeveloperVerify)return;
+        verifyingDeveloper=true;nextDeveloperVerify=System.currentTimeMillis()+25_000;
+        PartyRewardService.verifiedProof().whenComplete((proof,error)->{
+            verifyingDeveloper=false;
+            if(error==null&&proof!=null&&socket==ws&&!ws.isOutputClosed()){
+                proof.addProperty("type","developer_verify");ws.sendText(proof.toString(),true);
+            }
+        });
+    }
     public static List<Player> players() { return players; }
 }
