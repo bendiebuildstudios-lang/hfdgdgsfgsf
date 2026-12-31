@@ -2049,7 +2049,7 @@ public final class PartyMinigameState {
         out.add("players",people);
         if(game==Game.MURDER_MYSTERY)PartyMystery.write(out);
         if(game==Game.HUNGER_GAMES){
-            out.addProperty("hungerArena",hungerArenaSnapshot);out.add("arsenal",HungerArsenal.snapshot());
+            out.addProperty("hungerArena",hungerArenaSnapshot);out.add("arsenal",HungerArsenal.snapshot());out.addProperty("bulletCosmetic",HungerBulletCosmetic.snapshot());
             JsonArray shots=new JsonArray();
             for(Projectile p:projectiles){JsonObject shot=new JsonObject();shot.addProperty("owner",p.owner());shot.addProperty("model",p.model());shot.addProperty("x",p.pos().x);shot.addProperty("y",p.pos().y);shot.addProperty("z",p.pos().z);shot.addProperty("age",p.age());shot.addProperty("traveled",p.traveled());shots.add(shot);}
             out.add("projectiles",shots);out.addProperty("grenadeEventId",grenadeEventId);out.addProperty("grenadeX",grenadeX);out.addProperty("grenadeY",grenadeY);out.addProperty("grenadeZ",grenadeZ);
@@ -2144,6 +2144,7 @@ public final class PartyMinigameState {
             if(game==Game.HUNGER_GAMES){
                 if(in.has("hungerArena"))HungerGamesMapManager.applyMatchArena(activeMapName,in.get("hungerArena").getAsString());
                 if(in.has("arsenal"))HungerArsenal.applySnapshot(in.getAsJsonArray("arsenal"));
+                HungerBulletCosmetic.applySnapshot(in.has("bulletCosmetic")&&in.get("bulletCosmetic").isJsonPrimitive()&&in.get("bulletCosmetic").getAsJsonPrimitive().isString()?in.get("bulletCosmetic").getAsString():"");
                 projectiles.clear();
                 if(in.has("projectiles"))for(var v:in.getAsJsonArray("projectiles")){
                     JsonObject shot=v.getAsJsonObject();projectiles.add(new Projectile(shot.get("owner").getAsString(),shot.get("model").getAsString(),new net.minecraft.world.phys.Vec3(shot.get("x").getAsDouble(),shot.get("y").getAsDouble(),shot.get("z").getAsDouble()),net.minecraft.world.phys.Vec3.ZERO,shot.get("age").getAsInt(),shot.has("traveled")?shot.get("traveled").getAsDouble():0));

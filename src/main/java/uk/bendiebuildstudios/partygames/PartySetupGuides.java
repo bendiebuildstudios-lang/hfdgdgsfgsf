@@ -40,7 +40,7 @@ final class PartySetupGuides {
         "Stand at the winner display and run /amap hungergames podium. This is separate from each player's starting pad.",
         "Set the end-of-match warp: /amap hungergames warp warp <warp-name>. Stand where the warp lands: /amap hungergames warppoint. At the arena entrance: /amap hungergames startpoint. Run /amap hungergames track.",
         "Use /amap hungergames rarechance <0-100> to configure random rare loot. Inspect arena positions with /amap hungergames info.",
-        "Hold your melee item: /amap hungergames arsenal createweapon <name>. Hold the gun model: /amap hungergames arsenal creategun <name>. Capture each different model separately.",
+        "Hold your melee item: /amap hungergames arsenal createweapon <name>. Hold the gun model: /amap hungergames arsenal creategun <name>. Capture each different model separately. Hold the bullet cosmetic and run /hgmap createbullet to set it for all guns; /hgmap resetbullet restores the default.",
         "Hold a grenade: /amap hungergames arsenal creategrenade <name>. Hold a frisbee: /amap hungergames arsenal createfrisbee <name>. For a throwable shield: /amap hungergames arsenal createthrowableshield <name>.",
         "Hold food: /amap hungergames arsenal createfood <name>. Hold a shield or shield drink: /amap hungergames arsenal createshield <name> or createdrink <name>. Register every shield/health item you intend to use.",
         "Open /amap hungergames arsenal models. Configure rarities, damage, health or shield value, range, cooldown, knockback, consumption time and stack size as applicable. Check that your custom models preview correctly.",

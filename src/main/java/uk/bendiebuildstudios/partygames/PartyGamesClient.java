@@ -250,7 +250,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             arena.then(ClientCommands.literal("check").executes(c->HungerGamesMapManager.check(c.getSource())));
             var arsenal = ClientCommands.literal("arsenal");
             for (var child : hgmap.getChildren())
-                if (child.getName().startsWith("create") && !child.getName().equals("create") || child.getName().equals("models") || child.getName().equals("mannequin"))
+                if (child.getName().startsWith("create") && !child.getName().equals("create") || child.getName().equals("models") || child.getName().equals("mannequin") || child.getName().equals("setbullet") || child.getName().equals("resetbullet"))
                     arsenal.then(child);
             arena.then(arsenal);
             amap.addChild(arena.build());
@@ -785,6 +785,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .executes(c->HungerGamesMapManager.clear(StringArgumentType.getString(c,"section"),c.getSource())))));
             java.util.function.Consumer<String> arsenalCommands=root->{
                 var branch=ClientCommands.literal(root);
+                for(String bulletCommand:List.of("createbullet","setbullet"))branch.then(ClientCommands.literal(bulletCommand).requires(src->authorizedDeveloper()).executes(c->HungerBulletCosmetic.capture(c.getSource())));
+                branch.then(ClientCommands.literal("resetbullet").requires(src->authorizedDeveloper()).executes(c->HungerBulletCosmetic.reset(c.getSource())));
                 branch.then(ClientCommands.literal("models").requires(src->authorizedDeveloper()).executes(c->{
                     Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new HungerArsenalScreen()));return 1;
                 }));

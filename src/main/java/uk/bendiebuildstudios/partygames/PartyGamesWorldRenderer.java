@@ -447,10 +447,13 @@ public final class PartyGamesWorldRenderer {
     private static void drawHungerProjectiles(LevelRenderContext context,PoseStack pose,Minecraft c){
         for(var shot:PartyMinigameState.hungerProjectiles()){
             var model=HungerArsenal.roundModel(shot.model());if(model==null)continue;
+            boolean bullet=model.type()==HungerArsenal.Type.GUN;
+            ItemStack displayed=bullet?HungerBulletCosmetic.preview():model.preview();
+            if(displayed.isEmpty())continue;
             var item=new ItemStackRenderState();
-            c.getItemModelResolver().updateForTopItem(item,model.preview(),ItemDisplayContext.FIXED,c.level,null,0);
+            c.getItemModelResolver().updateForTopItem(item,displayed,ItemDisplayContext.FIXED,c.level,null,0);
             pose.pushPose();pose.translate(shot.pos().x,shot.pos().y,shot.pos().z);
-            pose.mulPose(Axis.YP.rotationDegrees(shot.age()*24));pose.scale(.5f,.5f,.5f);
+            pose.mulPose(Axis.YP.rotationDegrees(shot.age()*24));float scale=bullet?.24f:.5f;pose.scale(scale,scale,scale);
             item.submit(pose,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);pose.popPose();
         }
     }

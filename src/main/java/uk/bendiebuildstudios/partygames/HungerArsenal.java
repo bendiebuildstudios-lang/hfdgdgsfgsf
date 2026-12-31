@@ -98,7 +98,7 @@ public final class HungerArsenal {
         if(save())return true;CATALOG.put(id,previous);return false;
     }
     public static synchronized void startRound(){
-        load();ROUND.clear();ROUND.putAll(CATALOG);
+        load();ROUND.clear();ROUND.putAll(CATALOG);HungerBulletCosmetic.beginRound();
         if(ROUND.isEmpty()){
             defaults().forEach(m->ROUND.put(m.id(),m));
         }
