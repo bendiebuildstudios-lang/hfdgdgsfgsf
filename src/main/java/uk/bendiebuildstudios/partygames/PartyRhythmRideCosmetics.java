@@ -46,14 +46,14 @@ public final class PartyRhythmRideCosmetics {
     public static int capture(int side,FabricClientCommandSource src){
         if(!PartyGamesClient.authorizedDeveloper()||side<0||side>1)return feedback(src,"Developer access required.",false);
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return feedback(src,"Join the world first.",false);
-        ItemStack stack=mc.player.getMainHandItem();if(stack.isEmpty())return feedback(src,"Hold the actual custom saber item first.",false);
+        ItemStack stack=mc.player.getMainHandItem();if(stack.isEmpty())return feedback(src,"Hold the actual custom ride cosmetic item first.",false);
         var snapshot=RideCosmeticSnapshot.capture(stack);if(!snapshot.ok())return feedback(src,snapshot.error(),false);
         String model=snapshot.model();if(model.length()>MAX_MODEL)return feedback(src,"The complete item snapshot exceeds the cosmetic size limit.",false);
         load();String before=models[side],beforeName=names[side];String name=stack.getHoverName().getString();if(name.length()>256)name=name.substring(0,256);
         models[side]=model;names[side]=name;
         try{save();}catch(Exception ex){models[side]=before;names[side]=beforeName;return feedback(src,"Could not save the cosmetic.",false);}
         refreshWorld(mc);decoded[side]=snapshot.live();retryAt[side]=0;
-        return feedback(src,"Saved "+SIDES[side]+" saber: "+name+". Its full resource-pack item model will render during Rhythm Ride.",true);
+        return feedback(src,"Saved "+SIDES[side]+" ride cosmetic: "+name+". Its full resource-pack item model will render during Rhythm Ride.",true);
     }
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(){return commands("setcosmetic");}
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(String literal){
