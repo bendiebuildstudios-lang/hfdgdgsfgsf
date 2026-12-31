@@ -715,7 +715,7 @@ public final class PartyGamesGameState {
                     stageWinners.put(stage, ids);
                 });
             }
-            if(!wasWon&&won&&PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost())rewardCompletedGame();
+            if(!wasWon&&won&&PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost()){winTicks=20*8;rewardCompletedGame();}
             transitionTicks = snapshot.get("transitionTicks").getAsInt();
             countdownTicks = snapshot.has("countdownTicks") ? snapshot.get("countdownTicks").getAsInt() : countdownTicks;
             if (newGame && active) {

@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
@@ -47,6 +48,7 @@ public final class PartyGamesWorldRenderer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->BingoCardTables.tick());
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
+            extractTablePets(context.levelState());
             extractHungerBots(context.levelState());extractMystery(context.levelState());
         });
     }
@@ -96,7 +98,6 @@ public final class PartyGamesWorldRenderer {
             });
         }
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
-        if (bingoCaller) drawBingoCaller(context, poseStack);
         if (bingoHolograms) drawBingoHolograms(context,poseStack);
         for(var tableCard:tableCards)drawTableCard(context,poseStack,tableCard);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
@@ -530,18 +531,66 @@ public final class PartyGamesWorldRenderer {
         out.addVertex(pose,(float)x2,(float)y2,(float)z2).setColor(255,45,45,255).setNormal(pose,0,1,0).setLineWidth(6.0f);
     }
 
-    /** Client-only stage caller preview: blocky animated host and a bright seven-segment number hologram. */
+    /** Client-only humanoid stage caller; configured hall skin or vanilla default. */
     private static net.minecraft.world.entity.LivingEntity presenter;
     private static String presenterHall="";
-    private static boolean puppet(){return PartyBingoNpc.gameMode().equals("arcade");}
+    private record TablePet(String type,int dye,net.minecraft.world.entity.LivingEntity mob){}
+    private static final java.util.Map<String,TablePet> TABLE_PETS=new java.util.HashMap<>();
+    private static Object tablePetLevel;
+    private static net.minecraft.world.entity.LivingEntity createTablePet(BingoCardTables.Display d,String key){
+        var c=Minecraft.getInstance();if(c.level==null)return null;
+        if(d.pet().equals("wolf")){
+            @SuppressWarnings("unchecked")
+            var type=(net.minecraft.world.entity.EntityType<net.minecraft.world.entity.animal.wolf.Wolf>)(net.minecraft.world.entity.EntityType<?>)net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+                .get(Identifier.fromNamespaceAndPath("minecraft","wolf")).orElseThrow().value();
+            final int dye=d.dye();
+            var wolf=new net.minecraft.world.entity.animal.wolf.Wolf(type,c.level){
+                @Override public net.minecraft.world.item.DyeColor getCollarColor(){return net.minecraft.world.item.DyeColor.values()[new int[]{14,3,4,5,6,9,10,11,1,15}[dye]];}
+            };wolf.setTame(true,true);return wolf;
+        }
+        return PartyGamesGameScreen.previewMob(d.pet(),"table_"+key);
+    }
+    /** Extract isolated pet render states; never spawn, track or tick these models in a server world. */
+    private static void extractTablePets(net.minecraft.client.renderer.state.level.LevelRenderState state){
+        var c=Minecraft.getInstance();if(c.level!=tablePetLevel){TABLE_PETS.clear();tablePetLevel=c.level;}
+        if(c.level==null||c.player==null){TABLE_PETS.clear();return;}
+        var visible=new java.util.HashSet<String>();
+        int count=0;
+        for(var d:BingoCardTables.displays()){
+            var t=d.table();
+            if(d.pet().isBlank()||d.pet().equals("ender_dragon")||c.player.distanceToSqr(t.x()+.5,t.surface(),t.z()+.5)>256||count>=16)continue;
+            String key=d.owner()+"|"+t.x()+"|"+t.y()+"|"+t.z();visible.add(key);count++;
+            try{
+                var stored=TABLE_PETS.get(key);
+                if(stored==null||!stored.type().equals(d.pet())||stored.dye()!=d.dye()){
+                    var mob=createTablePet(d,key);if(mob==null)continue;
+                    var scale=mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+                    if(scale==null)continue; // Never submit a full-size unsupported model.
+                    double factor=Math.max(.0625,Math.min(.25,Math.min(.18/Math.max(.01,mob.getBbWidth()),.29/Math.max(.01,mob.getBbHeight()))));
+                    scale.setBaseValue(factor);mob.setId(-105000-Math.floorMod(key.hashCode(),50000));
+                    stored=new TablePet(d.pet(),d.dye(),mob);TABLE_PETS.put(key,stored);
+                }
+                var mob=stored.mob();double angle=Math.toRadians(180-t.turning()*90);
+                double x=t.x()+.5+.41*Math.cos(angle)-.41*Math.sin(angle),z=t.z()+.5-.41*Math.sin(angle)-.41*Math.cos(angle);
+                double y=t.surface()+.022;float yaw=(float)(180-t.turning()*90);
+                mob.setPos(x,y,z);mob.setYRot(yaw);mob.yBodyRot=yaw;
+                mob.setYHeadRot(yaw+(float)Math.sin(System.currentTimeMillis()*.002)*17);mob.setXRot((float)Math.sin(System.currentTimeMillis()*.003)*5);
+                PartyPetHats.setHat(mob,d.hat(),d.pet());
+                var render=c.getEntityRenderDispatcher().extractEntity(mob,1f);
+                render.x=x;render.y=y;render.z=z;render.lightCoords=FULL_BRIGHT;render.nameTag=null;
+                state.entityRenderStates.add(render);
+            }catch(RuntimeException ignored){} // A malformed cosmetic must not suppress the card.
+        }
+        TABLE_PETS.keySet().retainAll(visible);
+    }
+
     private static void extractCaller(net.minecraft.client.renderer.state.level.LevelRenderState state){
         var c=Minecraft.getInstance();
-        if(c.level==null||!PartyBingoNpc.visible()||puppet()){presenter=null;return;}
+        if(c.level==null||!PartyBingoNpc.visible()){presenter=null;return;}
         String hall=BingoHallManager.activeHallName()+"_"+PartyBingoNpc.gameMode()+"_"+PartyBingoNpc.imageTheme();
         if(presenter==null||presenter.level()!=c.level||!presenterHall.equals(hall)){
             presenterHall=hall;
-            presenter=PartyBingoNpc.gameMode().equals("image")&&PartyBingoNpc.imageTheme().equals("food")?
-                PartyGamesGameScreen.previewMob("villager","caller"):new PartyNpcPet(c.level,"caller_"+hall);
+            presenter=new PartyNpcPet(c.level,"caller_"+hall);
             if(presenter instanceof PartyNpcPet)presenter.setId(-79002);
         }
         if(presenter==null)return;
@@ -551,112 +600,88 @@ public final class PartyGamesWorldRenderer {
             double beat=System.currentTimeMillis()*.012;
             x+=.24*Math.sin(beat);y+=.32*Math.abs(Math.cos(beat));
             presenter.setPos(x,y,z);presenter.yBodyRot=yaw+(float)Math.sin(beat)*55;
-            presenter.setXRot((float)Math.cos(beat*2)*22);
+            presenter.setXRot(PartyBingoNpc.isSpeaking()?PartyBingoNpc.headPitch():(float)Math.cos(beat*2)*22);
             presenter.attackAnim=(float)(.5+.48*Math.sin(beat*2));
         }else presenter.attackAnim=0;
         var render=c.getEntityRenderDispatcher().extractEntity(presenter,1f);
         render.x=x;render.y=y;render.z=z;render.lightCoords=FULL_BRIGHT;render.nameTag=null;state.entityRenderStates.add(render);
     }
-    private static void drawBingoCaller(LevelRenderContext context, PoseStack poseStack) {
-        double x = PartyBingoNpc.x(), y = PartyBingoNpc.y(), z = PartyBingoNpc.z();
-        float swing = PartyBingoNpc.armSwing();
-        if(puppet()){
-        Identifier cloth = Identifier.fromNamespaceAndPath("minecraft", "textures/block/cyan_wool.png");
-        poseStack.pushPose();
-        poseStack.translate(x, y, z);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-PartyBingoNpc.yaw()));
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(cloth), (pose, out) -> {
-            box(out, pose, -0.28f, 0.82f, -0.16f, 0.28f, 1.42f, 0.16f);
-            box(out, pose, -0.22f, 0.18f, -0.13f, -0.03f, 0.82f, 0.13f);
-            box(out, pose, 0.03f, 0.18f, -0.13f, 0.22f, 0.82f, 0.13f);
-        });
-        poseStack.pushPose();
-        poseStack.translate(0.0, 1.42, 0.0);
-        poseStack.mulPose(Axis.XP.rotationDegrees(PartyBingoNpc.headPitch()));
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(cloth),
-            (pose, out) -> box(out, pose, -0.22f, 0.0f, -0.18f, 0.22f, 0.44f, 0.18f));
-        Identifier eyeWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/black_wool.png");
-        Identifier mouthWool = Identifier.fromNamespaceAndPath("minecraft", "textures/block/red_wool.png");
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(eyeWool),
-            (pose, out) -> {
-                box(out, pose, -0.145f, 0.245f, 0.181f, -0.065f, 0.325f, 0.205f);
-                box(out, pose, 0.065f, 0.245f, 0.181f, 0.145f, 0.325f, 0.205f);
-            });
-        float mouthOpen = PartyBingoNpc.isSpeaking() && (System.currentTimeMillis() / 120L % 2L == 0L) ? 0.105f : 0.045f;
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(mouthWool),
-            (pose, out) -> box(out, pose, -0.085f, 0.07f, 0.182f, 0.085f, 0.07f + mouthOpen, 0.207f));
-        poseStack.popPose();
-        poseStack.pushPose();
-        poseStack.translate(-0.28, 1.34, 0.0);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(swing));
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(cloth),
-            (pose, out) -> box(out, pose, -0.10f, -0.62f, -0.12f, 0.10f, 0.04f, 0.12f));
-        poseStack.popPose();
-        poseStack.pushPose();
-        poseStack.translate(0.28, 1.34, 0.0);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(-swing));
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(cloth),
-            (pose, out) -> box(out, pose, -0.10f, -0.62f, -0.12f, 0.10f, 0.04f, 0.12f));
-        poseStack.popPose();
-        poseStack.popPose();
-
-        }else if(PartyBingoNpc.isSpeaking()&&!PartyBingoNpc.imageTheme().equals("marvel")){
-            poseStack.pushPose();poseStack.translate(x,y,z);poseStack.mulPose(Axis.YP.rotationDegrees(-PartyBingoNpc.yaw()));
-            float base=PartyBingoNpc.gameMode().equals("image")&&PartyBingoNpc.imageTheme().equals("food")?1.55f:1.56f;
-            float opening=(float)(.026+.035*Math.abs(Math.sin(System.currentTimeMillis()/83.0)));
-            context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.entitySolid(Identifier.fromNamespaceAndPath("minecraft","textures/block/black_wool.png")),
-                (pose,out)->box(out,pose,-.085f,base,.253f,.085f,base+opening,.263f));
-            poseStack.popPose();
-        }
+    private static void billboard(LevelRenderContext context,PoseStack stack,BingoHologramManager.Position p){
+        Vec3 camera=context.gameRenderer().mainCamera().position();
+        stack.translate(p.x(),p.y(),p.z());
+        // Our textured quads face +Z. Orient them toward the actual camera, not the player's look direction.
+        float yaw=(float)Math.toDegrees(Math.atan2(camera.x-p.x(),camera.z-p.z()));
+        stack.mulPose(Axis.YP.rotationDegrees(yaw));
     }
 
+    private static Identifier bingoWinnerFace(){
+        if(!PartyGamesGameState.active||(!PartyGamesGameState.roundClaimed&&!(PartyGamesGameState.won&&PartyGamesGameState.winTicks>0)))return null;
+        var ids=PartyGamesGameState.winnersForStage(PartyGamesGameState.roundStage);
+        if(ids.isEmpty())return null;
+        var mc=Minecraft.getInstance();String id=ids.get((int)((System.currentTimeMillis()/2500)%ids.size()));
+        if(mc.player!=null&&(id.equals(PartyGamesRelayClient.playerId())||id.equals("local")||id.equals("local:"+mc.getUser().getProfileId())))return mc.player.getSkin().body().texturePath();
+        for(var p:PartyGamesRelayClient.players())if(p.id().equals(id)){
+            UUID uuid=null;try{uuid=UUID.fromString(p.uuid());}catch(RuntimeException ignored){}
+            var member=new PartyServerLobby.Member(SharedPartyGame.memberName(p),uuid,p.host(),false);
+            return PartyLobbySkins.skin(member).body().texturePath();
+        }
+        return null;
+    }
+    private static void hologramRect(VertexConsumer out,PoseStack.Pose pose,float x,float y,float w,float h,float z,int r,int g,int b,int alpha,float u1,float v1,float u2,float v2){
+        out.addVertex(pose,x,y,z).setColor(r,g,b,alpha).setUv(u1,v2).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
+        out.addVertex(pose,x+w,y,z).setColor(r,g,b,alpha).setUv(u2,v2).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
+        out.addVertex(pose,x+w,y+h,z).setColor(r,g,b,alpha).setUv(u2,v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
+        out.addVertex(pose,x,y+h,z).setColor(r,g,b,alpha).setUv(u1,v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,0,0,1);
+    }
+    private static void holoPixel(VertexConsumer out,PoseStack.Pose pose,float x,float y,float w,float h,int r,int g,int b){
+        hologramRect(out,pose,x,y,w,h,0,r,g,b,255,0,0,1,1);
+    }
+    private static void holoNumber(VertexConsumer out,PoseStack.Pose pose,int value,float center,float pixel,int r,int g,int b){
+        String digits=Integer.toString(Math.max(0,value));
+        float left=center-(digits.length()*4-1)*pixel/2f;
+        for(int d=0;d<digits.length();d++){
+            String bitmap=tableGlyph(digits.charAt(d));
+            for(int row=0;row<5;row++)for(int col=0;col<3;col++)if(bitmap.charAt(row*3+col)=='1'){
+                float x=left+(d*4+col)*pixel,y=(4-row)*pixel;
+                holoPixel(out,pose,x,y,pixel,pixel,r,g,b);
+            }
+        }
+    }
     private static void drawBingoHolograms(LevelRenderContext context,PoseStack poseStack){
-        // Both holograms billboard horizontally toward the active camera, readable from every side.
-        Minecraft client = Minecraft.getInstance();
-        float facingYaw = client.player == null ? PartyBingoNpc.yaw() : client.player.getYRot();
         boolean preview=BingoHologramManager.previewing();
-        List<Integer> called = preview?List.of(7,12,23,44,BingoHologramManager.previewValue()):List.copyOf(PartyGamesGameState.called);
-        if (!called.isEmpty()) {
-            BingoHologramManager.Position current = preview?BingoHologramManager.previewNumber():BingoHologramManager.currentPosition();
-            if(current!=null){
-            poseStack.pushPose();
-            poseStack.translate(current.x(), current.y(), current.z());
-            poseStack.mulPose(Axis.YP.rotationDegrees(-facingYaw));
-            float digitWidth = 1.6f, digitHeight = 3.4f, digitGap = 0.35f;
-            float numberWidth = digitWidth * 2 + digitGap;
-            poseStack.translate(-numberWidth / 2.0, 0, 0);
-            context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(),
-                (pose, out) -> drawSevenSegmentNumber(out, pose, called.get(called.size() - 1),
-                    digitWidth, digitHeight, digitGap, 8.0f, 45, 245, 255));
+        List<Integer> called=preview?List.of(7,12,23,44,BingoHologramManager.previewValue()):List.copyOf(PartyGamesGameState.called);
+        if(called.isEmpty())return;
+        Identifier white=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_concrete.png");
+        BingoHologramManager.Position current=preview?BingoHologramManager.previewNumber():BingoHologramManager.currentPosition();
+        if(current!=null){
+            poseStack.pushPose();billboard(context,poseStack,current);
+            Identifier face=preview?null:bingoWinnerFace();
+            if(face!=null){
+                // A real 8x8 Minecraft head front, including its transparent hat layer.
+                context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.entitySolid(face),(pose,out)->
+                    hologramRect(out,pose,-1.7f,0,3.4f,3.4f,0,255,255,255,255,8f/64,8f/64,16f/64,16f/64));
+                context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.entityTranslucent(face),(pose,out)->
+                    hologramRect(out,pose,-1.7f,0,3.4f,3.4f,.005f,255,255,255,255,40f/64,8f/64,48f/64,16f/64));
+            }else context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.entitySolid(white),(pose,out)->
+                holoNumber(out,pose,called.get(called.size()-1),0,.56f,45,245,255));
             poseStack.popPose();
-
-            }
-            BingoHologramManager.Position history = preview?BingoHologramManager.previewHistory():BingoHologramManager.historyPosition();
-            if (history != null) {
-                List<Integer> latest = called.subList(Math.max(0, called.size() - 5), called.size());
-                poseStack.pushPose();
-                poseStack.translate(history.x(), history.y(), history.z());
-                poseStack.mulPose(Axis.YP.rotationDegrees(-facingYaw));
-                float smallWidth = 0.52f, smallHeight = 1.12f, smallGap = 0.12f;
-                float oneNumberWidth = smallWidth * 2 + smallGap;
-                float slotGap = 0.24f;
-                float totalWidth = latest.size() * oneNumberWidth + Math.max(0, latest.size() - 1) * slotGap;
-                poseStack.translate(-totalWidth / 2.0, 0, 0);
-                context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
-                    for (int i = 0; i < latest.size(); i++) {
-                        float left = i * (oneNumberWidth + slotGap);
-                        float right = left + oneNumberWidth;
-                        float bottom = -0.08f, top = smallHeight + 0.08f;
-                        addHologramLine(out, pose, left, bottom, right, bottom, 3.0f, 255, 210, 75);
-                        addHologramLine(out, pose, right, bottom, right, top, 3.0f, 255, 210, 75);
-                        addHologramLine(out, pose, right, top, left, top, 3.0f, 255, 210, 75);
-                        addHologramLine(out, pose, left, top, left, bottom, 3.0f, 255, 210, 75);
-                        drawSevenSegmentNumber(out, pose, latest.get(i), smallWidth, smallHeight,
-                            smallGap, 3.5f, 255, 255, 255, left);
-                    }
-                });
-                poseStack.popPose();
-            }
+        }
+        BingoHologramManager.Position history=preview?BingoHologramManager.previewHistory():BingoHologramManager.historyPosition();
+        if(history!=null){
+            List<Integer> latest=called.subList(Math.max(0,called.size()-5),called.size());
+            poseStack.pushPose();billboard(context,poseStack,history);
+            context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.entitySolid(white),(pose,out)->{
+                float step=1.68f,border=.045f;
+                for(int i=0;i<latest.size();i++){
+                    float center=(i-(latest.size()-1)/2f)*step,left=center-.76f;
+                    holoPixel(out,pose,left,-.10f,1.52f,border,255,210,75);
+                    holoPixel(out,pose,left,1.13f,1.52f,border,255,210,75);
+                    holoPixel(out,pose,left,-.10f,border,1.28f,255,210,75);
+                    holoPixel(out,pose,left+1.52f-border,-.10f,border,1.28f,255,210,75);
+                    holoNumber(out,pose,latest.get(i),center,.195f,255,255,255);
+                }
+            });
+            poseStack.popPose();
         }
     }
 
@@ -665,6 +690,8 @@ public final class PartyGamesWorldRenderer {
         var t=d.table();int tickets=d.cards().length,rows=d.cards()[0].length,cols=d.cards()[0][0].length;
         double size=.92,left=-size/2,top=-size/2,gap=tickets>1?.025:0;
         double cw=size/cols,ch=(size-gap*(tickets-1))/(tickets*rows);
+        var calls=List.copyOf(PartyGamesGameState.called);var recent=calls.subList(Math.max(0,calls.size()-5),calls.size());
+        boolean gameActive=PartyGamesGameState.active,allCalled=calls.size()>=PartyGamesGameState.maximumCalls();
         var white=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_concrete.png");
         stack.pushPose();stack.translate(t.x()+.5,t.surface()+.012,t.z()+.5);stack.mulPose(Axis.YP.rotationDegrees(180f-t.turning()*90f));
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(white),(pose,out)->{
@@ -673,8 +700,10 @@ public final class PartyGamesWorldRenderer {
             for(int ticket=0;ticket<tickets;ticket++)for(int row=0;row<rows;row++)for(int col=0;col<cols;col++){
                 double x=left+col*cw,z=top+ticket*(rows*ch+gap)+row*ch,margin=Math.min(cw,ch)*.055;
                 int value=d.cards()[ticket][row][col];boolean marked=d.marks()[ticket][row][col];
+                boolean missed=gameActive&&value>0&&!marked&&calls.contains(value)&&(!recent.contains(value)||allCalled);
                 int red=247,green=241,blue=222;
                 if(d.mode()==PartyGamesGameState.Mode.ARCADE_4X4){int[][] colors={{245,132,124},{246,216,110},{126,195,246},{245,245,245}};red=colors[col][0];green=colors[col][1];blue=colors[col][2];}
+                if(missed){red=255;green=228;blue=92;}
                 if(marked){red=70;green=191;blue=110;}
                 floorQuad(out,pose,x+margin,.002,z+margin,x+cw-margin,.002,z+ch-margin,red,green,blue,255);
                 boolean image=d.mode()==PartyGamesGameState.Mode.IMAGE_5X5;
@@ -688,6 +717,35 @@ public final class PartyGamesWorldRenderer {
             var texture=d.theme().textureFor(value);
             ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(texture),(pose,out)->
                 floorQuad(out,pose,x+margin,.004,z+margin,x+cw-margin,.004,z+ch-margin,255,255,255,255));
+        }
+        var stamp=d.stamp();
+        if(stamp!=null){
+            double age=(System.currentTimeMillis()-stamp.started())/(double)BingoCardTables.STAMP_MS;
+            if(age>=0&&age<1){
+                var cell=stamp.cell();double x=left+(cell.column()+.5)*cw,z=top+cell.ticket()*(rows*ch+gap)+(cell.row()+.5)*ch;
+                // A small marking stick dips to the surface and scribbles across the marked square.
+                double phase=Math.sin(Math.PI*age),strokeX=Math.sin(age*Math.PI*5)*cw*.18,strokeZ=(age-.5)*ch*.32;
+                stack.pushPose();stack.translate(x+strokeX,.016+.09*(1-phase),z+strokeZ);
+                stack.mulPose(Axis.ZP.rotationDegrees(-24f));stack.mulPose(Axis.XP.rotationDegrees(20f));
+                var wood=Identifier.fromNamespaceAndPath("minecraft","textures/block/oak_planks.png");
+                var tip=Identifier.fromNamespaceAndPath("minecraft","textures/block/black_concrete.png");
+                ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(wood),(pose,out)->box(out,pose,-.012f,.025f,-.012f,.012f,.17f,.012f));
+                ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(tip),(pose,out)->box(out,pose,-.009f,0,-.009f,.009f,.031f,.009f));
+                stack.popPose();
+                ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(white),(pose,out)->{
+                    double w=cw*.32*phase,z0=z-ch*.11;
+                    for(int i=0;i<3;i++)floorQuad(out,pose,x-w,.009,z0+(i-1)*ch*.08,x+w,.009,z0+(i-1)*ch*.08+ch*.045,20,83,52,255);
+                });
+            }
+        }
+        // Vanilla dragons ignore the normal living mob scale path. Keep a tiny head token
+        // instead of accidentally rendering a full-sized dragon in a crowded hall.
+        if(d.pet().equals("ender_dragon")){
+            var mc=Minecraft.getInstance();if(mc.level!=null){
+                var model=new ItemStackRenderState();mc.getItemModelResolver().updateForTopItem(model,new ItemStack(net.minecraft.world.item.Items.DRAGON_HEAD),ItemDisplayContext.FIXED,mc.level,null,0);
+                stack.pushPose();stack.translate(.41,.115,-.41);stack.scale(.12f,.12f,.12f);
+                model.submit(stack,ctx.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);stack.popPose();
+            }
         }
         stack.popPose();
     }
@@ -706,54 +764,6 @@ public final class PartyGamesWorldRenderer {
                 floorQuad(out,pose,x,.006,z,x+p,.006,z+p,22,30,45,255);
             }
         }
-    }
-
-    private static void drawSevenSegmentNumber(VertexConsumer out, PoseStack.Pose pose, int value,
-                                                float digitWidth, float digitHeight, float digitGap,
-                                                float lineWidth, int red, int green, int blue) {
-        drawSevenSegmentNumber(out, pose, value, digitWidth, digitHeight, digitGap,
-            lineWidth, red, green, blue, 0.0f);
-    }
-
-    private static void drawSevenSegmentNumber(VertexConsumer out, PoseStack.Pose pose, int value,
-                                                float digitWidth, float digitHeight, float digitGap,
-                                                float lineWidth, int red, int green, int blue, float xOffset) {
-        boolean[][] map = {
-            {true,true,true,true,true,true,false}, {false,true,true,false,false,false,false},
-            {true,true,false,true,true,false,true}, {true,true,true,true,false,false,true},
-            {false,true,true,false,false,true,true}, {true,false,true,true,false,true,true},
-            {true,false,true,true,true,true,true}, {true,true,true,false,false,false,false},
-            {true,true,true,true,true,true,true}, {true,true,true,true,false,true,true}
-        };
-        float[][] seg = {
-            {0,digitHeight, digitWidth,digitHeight}, {digitWidth,digitHeight, digitWidth,digitHeight*0.52f},
-            {digitWidth,digitHeight*0.52f, digitWidth,0}, {0,0, digitWidth,0},
-            {0,digitHeight*0.52f, 0,0}, {0,digitHeight, 0,digitHeight*0.52f},
-            {0,digitHeight*0.52f, digitWidth,digitHeight*0.52f}
-        };
-        String digits = Integer.toString(Math.max(0, value));
-        float start = xOffset + (digits.length() == 1 ? digitWidth + digitGap : 0.0f);
-        for (int d = 0; d < digits.length(); d++) {
-            int digit = digits.charAt(d) - '0';
-            float ox = start + d * (digitWidth + digitGap);
-            for (int s = 0; s < 7; s++) if (map[digit][s]) {
-                float x1 = ox + seg[s][0], y1 = seg[s][1];
-                float x2 = ox + seg[s][2], y2 = seg[s][3];
-                out.addVertex(pose, x1, y1, 0).setColor(red, green, blue, 255)
-                    .setNormal(pose, 0, 0, 1).setLineWidth(lineWidth);
-                out.addVertex(pose, x2, y2, 0).setColor(red, green, blue, 255)
-                    .setNormal(pose, 0, 0, 1).setLineWidth(lineWidth);
-            }
-        }
-    }
-
-    private static void addHologramLine(VertexConsumer out, PoseStack.Pose pose,
-                                        float x1, float y1, float x2, float y2,
-                                        float width, int red, int green, int blue) {
-        out.addVertex(pose, x1, y1, 0).setColor(red, green, blue, 255)
-            .setNormal(pose, 0, 0, 1).setLineWidth(width);
-        out.addVertex(pose, x2, y2, 0).setColor(red, green, blue, 255)
-            .setNormal(pose, 0, 0, 1).setLineWidth(width);
     }
 
     /** Disney-only assembly animation: seven saved ingredients fly into a block-built snow-woman. */

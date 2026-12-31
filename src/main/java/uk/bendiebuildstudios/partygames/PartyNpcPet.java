@@ -39,10 +39,8 @@ public final class PartyNpcPet extends PartySkinPlayer {
             return "";
         }
         if(pet.startsWith("caller_")){
-            String configured=PartyBingoNpc.skinUrl();
+            String configured=PartyBingoNpc.callerSkin();
             if(!configured.isBlank())return configured;
-            if(PartyBingoNpc.gameMode().equals("british"))return BRITISH;
-            if(PartyBingoNpc.gameMode().equals("image")&&PartyBingoNpc.imageTheme().equals("fortnite"))return FORTNITE;
             return "";
         }
         if(pet.startsWith("launcher_"))return GameLaunchers.skinSource(pet.substring(9));

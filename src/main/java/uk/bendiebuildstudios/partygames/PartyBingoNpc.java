@@ -32,7 +32,7 @@ public final class PartyBingoNpc {
             case BRITISH_90->"british";case AMERICAN_75->"american";case IMAGE_5X5->"image";case ARCADE_4X4->"arcade";
         };
         String key=profileKey(mode,PartyGamesGameState.imageTheme.id());
-        return profiles.has(key)?profiles.get(key).getAsString():profiles.size()==1?skinUrl:"";
+        return profiles.has(key)?profiles.get(key).getAsString():callerSkin();
     }
     private static String hallKey() {
         String hall=BingoHallManager.activeHallName();
@@ -161,7 +161,7 @@ public final class PartyBingoNpc {
         if(!requireHall(source))return 0;load(); number=value; startTalk(); return saveFeedback(source,"Bingo hologram number set to "+number+".");
     }
     public static synchronized void onNumberCalled(int value) {
-        load(); number=Math.max(1,Math.min(90,value)); startTalk();
+        load(); number=Math.max(1,Math.min(90,value)); talkTicks=0;
     }
     public static synchronized int preview(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         if(!requireHall(source))return 0;load(); if(!configured){source.sendFeedback(Component.literal("§cUse /bmap setupnpc first."));return 0;}
@@ -187,8 +187,8 @@ public final class PartyBingoNpc {
         source.sendFeedback(Component.literal("§aPlaying the recorded caller walk for "+hallKey()+"."));
         return 1;
     }
-    /** Short, built-in mouth/nod cue; never replays a user-recorded gesture. */
-    private static void startTalk() { talkTicks = 8; }
+    /** Only a manual hologram-number preview needs a timed cue. Real calls follow sound playback. */
+    private static void startTalk() { talkTicks = 60; }
 
     private static int saveFeedback(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source,String message) {
         try { save(); source.sendFeedback(Component.literal("§a["+hallKey()+"] "+message)); return 1; }
@@ -216,11 +216,26 @@ public final class PartyBingoNpc {
     public static synchronized float yaw(){load();return yaw;}
     public static synchronized String name(){load();return name;}
     public static synchronized String skinUrl(){load();return skinUrl;}
-    public static synchronized int number(){load();return number;}
-    public static synchronized boolean isSpeaking(){ return talkTicks > 0||PartyGamesAudio.isAnnouncementPlaying(); }
-    public static synchronized float headPitch(){
-        if(talkTicks<=0)return isSpeaking()?(float)Math.sin(System.currentTimeMillis()/135d)*7:0;
-        return (float)Math.sin((8 - talkTicks) * 0.72D) * 9.0F;
+    /** Use the selected hall's explicit profile rather than the last skin saved to another mode. */
+    public static synchronized String callerSkin(){
+        load();
+        String key=profileKey(gameMode,imageTheme);
+        if(profiles.has(key)){
+            String configuredSkin=profiles.get(key).getAsString();
+            if(!configuredSkin.isBlank())return configuredSkin;
+        }
+        return skinUrl;
     }
-    public static synchronized float armSwing(){return talkTicks>0?0.0f:(float)Math.sin((System.currentTimeMillis()%1600L)/1600.0*Math.PI*2.0)*32.0f;}
+    public static synchronized boolean hasConfiguredSkin(){return !callerSkin().isBlank();}
+    public static synchronized boolean walking(){load();return playingWalk;}
+    public static synchronized int number(){load();return number;}
+    /** SoundManager tracks the true lifetime of both prerecorded number calls and announcements. */
+    public static synchronized boolean isSpeaking(){load();return talkTicks > 0||PartyGamesAudio.isAnnouncementPlaying();}
+    public static synchronized float headPitch(){
+        if(!isSpeaking())return 0;
+        double phase=System.nanoTime()/1_000_000_000.0*Math.PI*2.0;
+        // A repeated, visible 2 Hz downward nod throughout the entire current audio clip.
+        return (float)(11.0-11.0*Math.cos(phase*2.0));
+    }
+    public static synchronized float armSwing(){return isSpeaking()?0.0f:(float)Math.sin((System.currentTimeMillis()%1600L)/1600.0*Math.PI*2.0)*32.0f;}
 }

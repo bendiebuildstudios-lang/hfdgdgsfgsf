@@ -21,7 +21,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.BlockHitResult;
 
-/** Opt-in, read-only client-side cards on configured hall tables. No block or inventory packets. */
+/** Opt-in client-side cards on configured hall tables; only the owner can mark cells. No block or inventory packets. */
 public final class BingoCardTables {
     public record Table(int x,int y,int z,double surface,int turning,String seat, int chairX,int chairY,int chairZ) {
         Table(int x,int y,int z,double surface,int turning){this(x,y,z,surface,turning,"",0,0,0);}
@@ -30,7 +30,10 @@ public final class BingoCardTables {
         BlockPos block(){return new BlockPos(x,y,z);}
     }
     public record Display(Table table,PartyGamesGameState.Mode mode,PartyGamesImageTheme.Theme theme,
-                          int[][][] cards,boolean[][][] marks,String owner){}
+                          int[][][] cards,boolean[][][] marks,String owner,String pet,int dye,String hat,Stamp stamp){}
+    public record Stamp(Cell cell,long started){}
+    private static Stamp localStamp;
+    public static final long STAMP_MS=420;
     private record Remote(Display display,long updated){}
     private static final Map<String,Remote> remotes=new LinkedHashMap<>();
     private static List<Table> saved=List.of();
@@ -118,7 +121,7 @@ public final class BingoCardTables {
         }
             Table selected=t;tables.removeIf(old->sameBlock(old,selected)||selected.linked()&&old.seat().equals(selected.seat()));if(tables.size()>=128)return feedback(s,"This hall has 128 tables already.",false);
             tables.add(t);write(hall,tables);
-            return feedback(s,"Card table saved for "+hall+" at "+t.x()+", "+t.y()+", "+t.z()+". "+(t.linked()?"Walk to chair "+t.seat()+" during Bingo for automatic display.":"Right-click during Bingo to show/hide your card."),true);
+            return feedback(s,"Card table saved for "+hall+" at "+t.x()+", "+t.y()+", "+t.z()+". "+(t.linked()?"Walk to chair "+t.seat()+" during Bingo for automatic display.":"Right-click during Bingo to display your card; click cells to mark; click the table side to hide."),true);
         }catch(Exception e){return feedback(s,"Could not save card table: "+e.getMessage(),false);}
     }
     private static int remove(String requested,FabricClientCommandSource s){
@@ -147,13 +150,73 @@ public final class BingoCardTables {
         root.then(ClientCommands.literal("stop").executes(c->{preview=null;manuallyHidden=local;hide();return feedback(c.getSource(),"Table card hidden.",true);}));
         return root;
     }
+    /** Exact inverse of the renderer's 180 - turning*90 degree Y rotation. */
+    public record Cell(int ticket,int row,int column){}
+    public static Cell cellAt(Table table,double worldX,double worldZ,int tickets,int rows,int columns){
+        if(tickets<1||rows<1||columns<1)return null;
+        double dx=worldX-table.x()-.5,dz=worldZ-table.z()-.5;
+        double x,z;
+        switch(table.turning()){
+            case 0 -> {x=-dx;z=-dz;}
+            case 1 -> {x=-dz;z=dx;}
+            case 2 -> {x=dx;z=dz;}
+            case 3 -> {x=dz;z=-dx;}
+            default -> {return null;}
+        }
+        // These dimensions are the printed face in PartyGamesWorldRenderer.drawTableCard.
+        final double size=.92,gap=tickets>1?.025:0;
+        double bx=x+size/2,bz=z+size/2;
+        if(!Double.isFinite(bx)||!Double.isFinite(bz)||bx<0||bx>=size||bz<0||bz>=size)return null;
+        double cw=size/columns,ch=(size-gap*(tickets-1))/(tickets*rows),ticketStep=rows*ch+gap;
+        int ticket=(int)Math.floor(bz/ticketStep),column=(int)Math.floor(bx/cw);
+        if(ticket<0||ticket>=tickets||column<0||column>=columns)return null;
+        double within=bz-ticket*ticketStep;
+        if(within<0||within>=rows*ch)return null; // inter-ticket gap is not a cell
+        int row=(int)Math.floor(within/ch);
+        if(row<0||row>=rows)return null;
+        double margin=Math.min(cw,ch)*.055,insideX=bx-column*cw,insideZ=within-row*ch;
+        // Ignore cell borders rather than accidentally marking the adjacent number.
+        if(insideX<margin||insideX>=cw-margin||insideZ<margin||insideZ>=ch-margin)return null;
+        return new Cell(ticket,row,column);
+    }
+    private static Cell pointedCell(Table table,BlockHitResult hit){
+        var client=Minecraft.getInstance();
+        if(client.player==null||hit.getDirection()!=Direction.UP||!table.block().equals(hit.getBlockPos()))return null;
+        var eye=client.player.getEyePosition(1f);var end=hit.getLocation();
+        // The actual vanilla crosshair must already have reached this table's top.
+        // Intersect the same (unoccluded) ray with the printed face just above the recorded surface.
+        double plane=table.surface()+.014,dy=end.y-eye.y;
+        if(Math.abs(end.y-table.surface())>.08||eye.y<=plane||dy>=-1e-7||eye.distanceToSqr(end)>36)return null;
+        double f=(plane-eye.y)/dy;if(f<0||f>1)return null;
+        return cellAt(table,eye.x+(end.x-eye.x)*f,eye.z+(end.z-eye.z)*f,
+            PartyGamesGameState.ticketCount(),PartyGamesGameState.rows(),PartyGamesGameState.columns());
+    }
     public static boolean interact(){
-        var c=Minecraft.getInstance();if(c.player==null||!PartyGamesGameState.active||PartyMinigameState.active())return false;
-        Table t=findLooked(activeTables());if(t==null)return false;
-        long now=System.currentTimeMillis(),since=now-lastUse;lastUse=now;if(since<400)return true;
-        if(local!=null&&sameBlock(local,t)){manuallyHidden=t;hide();c.player.sendSystemMessage(Component.literal("§eBingo table card hidden."));return true;}
-        if(remotes.values().stream().anyMatch(r->sameBlock(r.display().table(),t))){c.player.sendSystemMessage(Component.literal("§eThis table already displays another player's card."));return true;}
-        manuallyHidden=null;show(t);c.player.sendSystemMessage(Component.literal("§aYour current Bingo card is displayed. Right-click again to hide."));return true;
+        var c=Minecraft.getInstance();
+        if(c.player==null||!PartyGamesGameState.active||PartyMinigameState.active()||!(c.hitResult instanceof BlockHitResult hit))return false;
+        Table t=findLooked(activeTables());
+        if(t==null&&local!=null&&local.block().equals(hit.getBlockPos()))t=local;
+        if(t==null){for(var remote:remotes.values())if(remote.display().table().block().equals(hit.getBlockPos())){t=remote.display().table();break;}}
+        if(t==null)return false;
+        long now=System.currentTimeMillis(),since=now-lastUse;lastUse=now;if(since<150)return true;
+        if(local!=null&&sameBlock(local,t)){
+            // A side click is an intentional hide; top-face clicks never toggle the card off.
+            if(hit.getDirection()!=Direction.UP){manuallyHidden=t;hide();c.player.sendSystemMessage(Component.literal("§eBingo table card hidden."));return true;}
+            if(!PartyGamesGameState.won&&localGame.equals(PartyGamesGameState.currentGameId())&&localHall.equals(effectiveHall())){
+                Cell cell=pointedCell(local,hit);
+                if(cell!=null){boolean before=PartyGamesGameState.markedCards[cell.ticket()][cell.row()][cell.column()];
+                    PartyGamesGameState.markCell(cell.ticket(),cell.row(),cell.column());
+                    if(!before&&PartyGamesGameState.markedCards[cell.ticket()][cell.row()][cell.column()])localStamp=new Stamp(cell,System.currentTimeMillis());
+                }
+            }
+            return true; // always consume the virtual interaction; never send a vanilla placement/use packet
+        }
+        for(var remote:remotes.values())if(sameBlock(remote.display().table(),t)){
+            c.player.sendSystemMessage(Component.literal("§eOnly the owner can mark this Bingo card."));return true;
+        }
+        // Do not make an inspection preview interactive; it is not a live owned card.
+        if(preview!=null&&sameBlock(preview,t))return true;
+        manuallyHidden=null;show(t);c.player.sendSystemMessage(Component.literal("§aYour Bingo card is displayed. Right-click a cell to mark it; right-click the table side to hide."));return true;
     }
     private static void show(Table t){
         hide();local=t;localHall=effectiveHall();localGame=PartyGamesGameState.currentGameId();localLobby=PartyGamesRelayClient.lobbyCode();publish();
@@ -183,7 +246,7 @@ public final class BingoCardTables {
         if(local!=null&&PartyGamesRelayClient.isConnected()&&localLobby.equals(PartyGamesRelayClient.lobbyCode())){
             JsonObject v=new JsonObject();v.addProperty("show",false);v.addProperty("game",localGame);PartyGamesRelayClient.sendBingoCardTable(v);
         }
-        local=null;localGame="";localHall="";localLobby="";
+        local=null;localStamp=null;localGame="";localHall="";localLobby="";
     }
     private static Display localDisplay(Table t,boolean sample){
         var mode=PartyGamesGameState.mode;var theme=PartyGamesGameState.imageTheme;
@@ -194,18 +257,23 @@ public final class BingoCardTables {
             marks[i][r][col]=!sample&&PartyGamesGameState.markedCards[i][r][col];
         }
         if(sample&&(mode==PartyGamesGameState.Mode.IMAGE_5X5||mode==PartyGamesGameState.Mode.AMERICAN_75))cards[0][2][2]=0;
-        return new Display(t,mode,theme,cards,marks,"");
+        boolean owned=local!=null&&sameBlock(local,t)&&!sample;
+        String pet=owned?CosmeticProfile.equipped():"",hat=owned?CosmeticProfile.equippedAccessory():"";
+        return new Display(t,mode,theme,cards,marks,"",safePet(pet),Math.max(0,Math.min(9,CosmeticProfile.dye())),safeHat(hat),owned?localStamp:null);
     }
+    private static String safePet(String pet){return PartyServerLobby.knownPet(pet)?pet:"";}
+    private static String safeHat(String hat){return hat!=null&&hat.matches("[a-z0-9_]{1,80}")&&(hat.startsWith("accessory_")||CosmeticProfile.isCustomHat(hat)&&CosmeticProfile.customHat(hat)!=null)?hat:"";}
+    private static int displayHash(Display d){return java.util.Objects.hash(java.util.Arrays.deepHashCode(d.cards()),java.util.Arrays.deepHashCode(d.marks()),d.pet(),d.dye(),d.hat());}
     private static void publish(){
         if(local==null)return;lastPublished=System.currentTimeMillis();
         if(!PartyGamesRelayClient.isConnected())return;
-        Display d=localDisplay(local,false);lastCardHash=java.util.Arrays.deepHashCode(d.cards())*31+java.util.Arrays.deepHashCode(d.marks());JsonObject v=new JsonObject();v.addProperty("show",true);v.addProperty("game",localGame);
+        Display d=localDisplay(local,false);lastCardHash=displayHash(d);JsonObject v=new JsonObject();v.addProperty("show",true);v.addProperty("game",localGame);
         v.addProperty("hall",localHall);v.addProperty("dimension",dimension());v.addProperty("mode",d.mode().name());v.addProperty("theme",d.theme().name());v.add("table",encodeTable(d.table()));
         JsonArray tickets=new JsonArray(),marks=new JsonArray();
         for(int i=0;i<d.cards().length;i++){JsonArray ticket=new JsonArray(),mark=new JsonArray();for(int r=0;r<d.cards()[i].length;r++){
             JsonArray row=new JsonArray(),mrow=new JsonArray();for(int col=0;col<d.cards()[i][r].length;col++){row.add(d.cards()[i][r][col]);mrow.add(d.marks()[i][r][col]);}ticket.add(row);mark.add(mrow);
         }tickets.add(ticket);marks.add(mark);}
-        v.add("cards",tickets);v.add("marks",marks);PartyGamesRelayClient.sendBingoCardTable(v);
+        v.add("cards",tickets);v.add("marks",marks);v.addProperty("pet",d.pet());v.addProperty("dye",d.dye());v.addProperty("hat",d.hat());PartyGamesRelayClient.sendBingoCardTable(v);
     }
     private static void publishLayout(long now){
         if(!PartyGamesRelayClient.isHost()||now-lastLayout<KEEPALIVE)return;
@@ -251,11 +319,21 @@ public final class BingoCardTables {
                     }
                 }
             }
-            if(remotes.size()<64||remotes.containsKey(sender))remotes.put(sender,new Remote(new Display(t,mode,theme,a,b,PartyGamesRelayClient.playerName(sender)),System.currentTimeMillis()));
+            String pet=safePet(v.has("pet")?v.get("pet").getAsString():"");
+            String hat=safeHat(v.has("hat")?v.get("hat").getAsString():"");
+            int dye=Math.max(0,Math.min(9,v.has("dye")?v.get("dye").getAsInt():0));long now=System.currentTimeMillis();
+            Stamp stamp=null;var previous=remotes.get(sender);
+            if(previous!=null&&sameBlock(previous.display().table(),t)&&java.util.Arrays.deepEquals(previous.display().cards(),a)){
+                stamp=previous.display().stamp();var old=previous.display().marks();
+                for(int i=0;i<n;i++)for(int r=0;r<rows;r++)for(int col=0;col<cols;col++)if(!old[i][r][col]&&b[i][r][col])
+                    stamp=new Stamp(new Cell(i,r,col),now);
+            }
+            if(remotes.size()<64||remotes.containsKey(sender))remotes.put(sender,new Remote(new Display(t,mode,theme,a,b,PartyGamesRelayClient.playerName(sender),pet,dye,hat,stamp),now));
         }catch(RuntimeException ignored){}
     }
     public static void tick(){
         var c=Minecraft.getInstance();long now=System.currentTimeMillis();
+        if(!c.options.keyUse.isDown())lastUse=0;
         if(c.level!=level){hide();remotes.clear();preview=null;sharedTables=List.of();sharedScope="";lastLayout=0;level=c.level;}
         if(preview!=null&&(previewLevel!=c.level||now>previewUntil))preview=null;
         if(!PartyGamesGameState.active||c.player==null||c.level==null){hide();manuallyHidden=null;remotes.clear();return;}
@@ -266,7 +344,7 @@ public final class BingoCardTables {
         publishLayout(now);autoSeat();
         if(local!=null){int h;
             // Compare visible ticket data, not unused backing rows/columns.
-            Display d=localDisplay(local,false);h=java.util.Arrays.deepHashCode(d.cards())*31+java.util.Arrays.deepHashCode(d.marks());
+            Display d=localDisplay(local,false);h=displayHash(d);
             if(now-lastPublished>=KEEPALIVE||h!=lastCardHash&&now-lastPublished>=150)publish();}
         if(!PartyGamesRelayClient.isConnected())remotes.clear();
         else remotes.entrySet().removeIf(e->now-e.getValue().updated()>EXPIRE||!member(e.getKey())||!nearbyOwner(e.getKey(),e.getValue().display().table()));
