@@ -302,7 +302,7 @@ public final class PartyParadeFinale {
             }
         }
         if(ParadeFinaleTiming.building(age)){
-            stack.pushPose();stack.translate(0,ParadeFinaleTiming.drop(age),0);
+            stack.pushPose();stack.translate(0,ParadeFinaleTiming.drop(age)-ParadeFinaleTiming.FLOOR_HEIGHT,0);
             drawClubhouse(ctx,stack);stack.popPose();
         }
         if(ParadeFinaleTiming.balloon(age)){
@@ -368,12 +368,12 @@ public final class PartyParadeFinale {
         }
         boxes(ctx,stack,"red",red.toArray(float[][]::new));
         boxes(ctx,stack,"white",b(-1.75,1.65,3.51,-1.26,2.44,3.60),b(1.26,1.65,3.51,1.75,2.44,3.60),
-            b(-1.30,.7,3.51,-1.15,2.8,3.67),b(1.15,.7,3.51,1.30,2.8,3.67),b(-1.30,2.64,3.51,1.30,2.80,3.67));
+            b(-1.30,.7,3.51,-1.15,3.43,3.67),b(1.15,.7,3.51,1.30,3.43,3.67),b(-1.30,3.25,3.51,1.30,3.43,3.67));
         boxes(ctx,stack,"light_blue",b(-1.68,1.75,3.60,-1.32,2.35,3.66),b(1.32,1.75,3.60,1.68,2.35,3.66),
             b(-3.27,1.6,-1.1,-3.19,2.38,-.10),b(3.19,1.6,-1.1,3.27,2.38,-.10));
         // Yellow arch trim and steps, intentionally no closing door or solid centre block.
-        boxes(ctx,stack,"yellow",b(-1.36,.70,3.48,-1.19,2.62,3.63),b(1.19,.70,3.48,1.36,2.62,3.63),
-            b(-1.36,2.62,3.48,1.36,2.82,3.66),b(-1.32,.42,3.60,1.32,.70,4.48),b(-1.50,.24,4.48,1.50,.45,4.87));
+        boxes(ctx,stack,"yellow",b(-1.36,.70,3.48,-1.19,3.25,3.63),b(1.19,.70,3.48,1.36,3.25,3.63),
+            b(-1.36,3.25,3.48,1.36,3.43,3.66),b(-1.32,.42,3.60,1.32,.70,4.48),b(-1.50,.24,4.48,1.50,.45,4.87));
         // Interior benches and a small bright table leave the central walkway free.
         boxes(ctx,stack,"cyan",b(-2.76,.70,-1.6,-2.01,1.05,.6),b(-2.76,1.05,-1.6,-2.56,1.55,.6),
             b(2.01,.70,-1.6,2.76,1.05,.6),b(2.56,1.05,-1.6,2.76,1.55,.6));

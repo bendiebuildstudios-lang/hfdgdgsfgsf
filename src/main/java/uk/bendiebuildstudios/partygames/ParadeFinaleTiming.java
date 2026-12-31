@@ -3,7 +3,7 @@ package uk.bendiebuildstudios.partygames;
 /** Deterministic, renderer-independent finale timing. */
 final class ParadeFinaleTiming {
     static final int BURSTS=5;
-    static final double DOOR_HALF_WIDTH=1.15,DOOR_HEIGHT=2.65,BASKET_FLOOR=.36;
+    static final double DOOR_HALF_WIDTH=1.15,FLOOR_HEIGHT=.70,DOOR_HEIGHT=3.25,BASKET_FLOOR=.36;
     static final long BURST_SPACING=1200,LAUNCH=550,BURST_LIFE=3200;
     static final long WALK=4200,DOORS=4200,SPELL=6100,DESCENT=7600,LANDED=11500;
     static final long DOORS_GONE=13500,BALLOON_IN=12300,BALLOON_LANDED=17300,

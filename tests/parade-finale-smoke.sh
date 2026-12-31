@@ -27,7 +27,7 @@ class FinaleSmoke {
    close(ParadeFinaleTiming.drop((ParadeFinaleTiming.REVERSE+ParadeFinaleTiming.END)/2),6);
    close(ParadeFinaleTiming.drop(ParadeFinaleTiming.END),12);
    check(ParadeFinaleTiming.building(ParadeFinaleTiming.LANDED)&&ParadeFinaleTiming.building(ParadeFinaleTiming.END-1)&&!ParadeFinaleTiming.building(ParadeFinaleTiming.END),"disappears only after reverse descent");
-   check(ParadeFinaleTiming.DOOR_HALF_WIDTH*2>=2&&ParadeFinaleTiming.DOOR_HEIGHT>=2.4,"walk-in doorway");
+   check(ParadeFinaleTiming.DOOR_HALF_WIDTH*2>=2&&ParadeFinaleTiming.DOOR_HEIGHT-ParadeFinaleTiming.FLOOR_HEIGHT>=2.4,"walk-in doorway");
    close(ParadeFinaleTiming.doorsFly(ParadeFinaleTiming.LANDED),0);
    close(ParadeFinaleTiming.doorsFly(ParadeFinaleTiming.DOORS_GONE),1);
    var airborne=ParadeFinaleTiming.balloonPose(ParadeFinaleTiming.BALLOON_IN);
