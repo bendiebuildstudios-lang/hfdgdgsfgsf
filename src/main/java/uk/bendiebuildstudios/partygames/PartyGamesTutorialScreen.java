@@ -387,6 +387,7 @@ public final class PartyGamesTutorialScreen extends Screen {
             if(tutor==null||tutor.level()!=level){tutor=new PartyNpcPet(level,"tutorial_british");tutor.setId(-79003);}
             int shift=(int)(Math.pow(Math.max(0,1-t/1.4),2)*x);
             int hop=(int)(Math.abs(Math.sin(t*6))*(step>=3?11:shift>0?5:0));
+            tutor.syncCallerHat();
             tutor.attackAnim=step==0?.05f:step>=3?(float)(.48+.43*Math.sin(t*6)):.32f;
             drawTutor(g,x-26-shift,hop,y+3*size+gap+size*Math.min(2,Math.max(0,step-1)));
         }

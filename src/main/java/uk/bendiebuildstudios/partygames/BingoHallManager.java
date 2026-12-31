@@ -82,11 +82,15 @@ public final class BingoHallManager {
     public static boolean waypointTracking() { loadPreference();return waypointTracking && waypoint != null && warpPoint != null; }
 
     static final java.util.List<String> PRESETS=java.util.List.of("british","american","arcade","food","disney","marvel","fortnite","pokemon","imaginefun");
-    static void selectPreset(PartyGamesGameState.Mode mode,PartyGamesImageTheme.Theme theme){
+    static String hallForPreset(PartyGamesGameState.Mode mode,PartyGamesImageTheme.Theme theme){
         loadPreference();
-        if(!preferredHall.isBlank()&&readVenue(preferredHall))return;
+        if(!preferredHall.isBlank()&&!savedHall(preferredHall).isBlank())return preferredHall;
         String id=switch(mode){case BRITISH_90->"british";case AMERICAN_75->"american";case ARCADE_4X4->"arcade";case IMAGE_5X5->theme.id();};
-        readVenue(id);
+        String matched=savedHall(id);
+        return matched.isBlank()?activeHall:matched;
+    }
+    static void selectPreset(PartyGamesGameState.Mode mode,PartyGamesImageTheme.Theme theme){
+        readVenue(hallForPreset(mode,theme));
     }
     static void selectRemoteHall(String requested,PartyGamesGameState.Mode mode,PartyGamesImageTheme.Theme theme){
         loadPreference();String name=savedHall(requested);

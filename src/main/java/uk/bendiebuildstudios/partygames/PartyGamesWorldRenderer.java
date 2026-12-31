@@ -648,17 +648,22 @@ public final class PartyGamesWorldRenderer {
 
     private static void extractCaller(net.minecraft.client.renderer.state.level.LevelRenderState state){
         var c=Minecraft.getInstance();
-        if(c.level==null||!PartyBingoNpc.visible()){presenter=null;return;}
-        String hall=BingoHallManager.activeHallName()+"_"+PartyBingoNpc.gameMode()+"_"+PartyBingoNpc.imageTheme();
+        boolean snow=PartyDisneySnowWoman.visible();
+        if(c.level==null||(!snow&&!PartyBingoNpc.visible())){presenter=null;return;}
+        String hall=BingoHallManager.activeHallName()+"_"+(snow?"snowwoman_olaf":PartyBingoNpc.gameMode()+"_"+PartyBingoNpc.imageTheme());
         if(presenter==null||presenter.level()!=c.level||!presenterHall.equals(hall)){
             presenterHall=hall;
-            presenter=new PartyNpcPet(c.level,"caller_"+hall);
+            presenter=new PartyNpcPet(c.level,snow?"snowwoman_olaf":"caller_"+hall);
             if(presenter instanceof PartyNpcPet)presenter.setId(-79002);
         }
         if(presenter==null)return;
-        double x=PartyBingoNpc.x(),y=PartyBingoNpc.y(),z=PartyBingoNpc.z();float yaw=PartyBingoNpc.yaw();
+        // Preload an optional user-selected skin while the ingredients assemble, but do not show the caller yet.
+        if(snow&&!PartyDisneySnowWoman.assembled()){if(presenter instanceof PartyNpcPet npc)npc.getSkin();return;}
+        if(presenter instanceof PartyNpcPet npc)npc.syncCallerHat();
+        double x=snow?PartyDisneySnowWoman.callerX():PartyBingoNpc.x(),y=snow?PartyDisneySnowWoman.callerY():PartyBingoNpc.y(),z=snow?PartyDisneySnowWoman.callerZ():PartyBingoNpc.z();
+        float yaw=snow?PartyDisneySnowWoman.yaw():PartyBingoNpc.yaw();
         presenter.setPos(x,y,z);presenter.setYRot(yaw);presenter.setYHeadRot(yaw);presenter.yBodyRot=yaw;presenter.setXRot(PartyBingoNpc.headPitch());
-        if(PartyGamesAudio.danceUntil>System.currentTimeMillis()&&PartyBingoNpc.gameMode().equals("image")&&PartyBingoNpc.imageTheme().equals("fortnite")){
+        if(!snow&&PartyGamesAudio.danceUntil>System.currentTimeMillis()&&PartyBingoNpc.gameMode().equals("image")&&PartyBingoNpc.imageTheme().equals("fortnite")){
             double beat=System.currentTimeMillis()*.012;
             x+=.24*Math.sin(beat);y+=.32*Math.abs(Math.cos(beat));
             presenter.setPos(x,y,z);presenter.yBodyRot=yaw+(float)Math.sin(beat)*55;
@@ -830,14 +835,17 @@ public final class PartyGamesWorldRenderer {
 
     /** Disney-only assembly animation: seven saved ingredients fly into a block-built snow-woman. */
     private static void drawDisneySnowWoman(LevelRenderContext context, PoseStack poseStack) {
+        if(PartyDisneySnowWoman.assembled())return; // native Olaf avatar takes over at the marker
         for (String part : PartyDisneySnowWoman.parts()) {
             poseStack.pushPose();
             poseStack.translate(PartyDisneySnowWoman.x(part), PartyDisneySnowWoman.y(part), PartyDisneySnowWoman.z(part));
+            poseStack.mulPose(Axis.YP.rotationDegrees(-PartyDisneySnowWoman.yaw()));
+            poseStack.scale(PartyDisneySnowWoman.PART_SCALE,PartyDisneySnowWoman.PART_SCALE,PartyDisneySnowWoman.PART_SCALE);
             Identifier texture;
             switch (part) {
                 case "wool1", "wool2" -> texture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
-                case "stick1", "stick2" -> texture = Identifier.fromNamespaceAndPath("minecraft", "textures/item/stick.png");
-                case "carrot" -> texture = Identifier.fromNamespaceAndPath("minecraft", "textures/item/carrot.png");
+                case "stick1", "stick2" -> texture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/oak_planks.png");
+                case "carrot" -> texture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/orange_wool.png");
                 default -> texture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/stone.png");
             }
             context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entitySolid(texture), (pose, out) -> {
@@ -847,8 +855,8 @@ public final class PartyGamesWorldRenderer {
                     case "stick1" -> box(out, pose, -0.48f, -0.035f, -0.035f, 0.48f, 0.035f, 0.035f);
                     case "stick2" -> box(out, pose, -0.48f, -0.035f, -0.035f, 0.48f, 0.035f, 0.035f);
                     case "carrot" -> {
-                        box(out, pose, -0.055f, -0.055f, -0.20f, 0.055f, 0.055f, 0.17f);
-                        box(out, pose, -0.035f, -0.035f, -0.31f, 0.035f, 0.035f, -0.16f);
+                        box(out, pose, -0.055f, -0.055f, -0.17f, 0.055f, 0.055f, 0.20f);
+                        box(out, pose, -0.035f, -0.035f, 0.16f, 0.035f, 0.035f, 0.31f);
                     }
                     default -> box(out, pose, -0.075f, -0.075f, -0.045f, 0.075f, 0.075f, 0.045f);
                 }

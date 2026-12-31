@@ -1036,6 +1036,7 @@ public final class PartyGamesGameScreen extends Screen {
             caller.setId(-79004);
         }
         double t=System.currentTimeMillis()/440.0;
+        caller.syncCallerHat();
         caller.attackAnim=PartyGamesAudio.isAnnouncementPlaying()?(float)(.35+.3*Math.sin(t*4)):0f;
         drawPlayerPreviewSafe(graphics,x-7,y+3,x+78,height-49,54,x+35+(int)(Math.sin(t)*13),y+36,caller);
     }

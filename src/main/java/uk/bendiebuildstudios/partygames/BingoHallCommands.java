@@ -79,7 +79,11 @@ final class BingoHallCommands {
             .executes(c->withHall(c,s->PartyBingoNpc.setNameAndMode(PartyBingoNpc.name(),StringArgumentType.getString(c,"mode"),PartyBingoNpc.imageTheme(),s)))
             .then(choice("theme","food","disney","marvel","fortnite","pokemon","imaginefun")
                 .executes(c->withHall(c,s->PartyBingoNpc.setNameAndMode(PartyBingoNpc.name(),StringArgumentType.getString(c,"mode"),StringArgumentType.getString(c,"theme"),s)))))));
-        npc.then(ClientCommands.literal("remove").then(hall().then(choice("part","position","walk","skin","all")
+        npc.then(ClientCommands.literal("hat").executes(c->PartyBingoNpc.setHat(c.getSource()))
+            .then(hall().executes(c->withHall(c,PartyBingoNpc::setHat))));
+        npc.then(ClientCommands.literal("clearhat").executes(c->PartyBingoNpc.clearHat(c.getSource()))
+            .then(hall().executes(c->withHall(c,PartyBingoNpc::clearHat))));
+        npc.then(ClientCommands.literal("remove").then(hall().then(choice("part","position","walk","skin","hat","all")
             .executes(c->withHall(c,s->PartyBingoNpc.remove(StringArgumentType.getString(c,"part"),s))))));
         bmap.addChild(npc.build());
 
@@ -104,6 +108,7 @@ final class BingoHallCommands {
         bmap.addChild(hologram.build());
 
         var snow=bmap.getChild("disney").getChild("snowwoman");
+        snow.addChild(ClientCommands.literal("skin").then(ClientCommands.argument("url",StringArgumentType.greedyString()).executes(context -> PartyDisneySnowWoman.setSkin(StringArgumentType.getString(context,"url"), context.getSource()))).build());
         extend(snow.getChild("set"),PartyDisneySnowWoman::setTarget);
         extend(snow.getChild("status"),PartyDisneySnowWoman::status);
         extend(snow.getChild("preview"),PartyDisneySnowWoman::preview);

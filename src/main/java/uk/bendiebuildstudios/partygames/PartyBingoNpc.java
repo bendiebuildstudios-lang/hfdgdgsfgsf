@@ -24,16 +24,59 @@ public final class PartyBingoNpc {
     private static final List<WalkFrame> walkFrames = new ArrayList<>();
     
     private PartyBingoNpc() {}
-    private static JsonObject profiles=new JsonObject();
+    private static JsonObject profiles=new JsonObject(), hats=new JsonObject();
+    private static final java.util.Map<String,JsonObject> OTHER_HALLS=new java.util.HashMap<>();
     private static String profileKey(String mode,String theme){return mode.equals("image")?"image_"+theme:mode;}
-    static synchronized String screenSkin(){
-        load();
-        String mode=switch(PartyGamesGameState.mode){
+    private static String liveMode(){
+        return switch(PartyGamesGameState.mode){
             case BRITISH_90->"british";case AMERICAN_75->"american";case IMAGE_5X5->"image";case ARCADE_4X4->"arcade";
         };
-        String key=profileKey(mode,PartyGamesGameState.imageTheme.id());
-        String selected=validSkinValue(profiles.get(key));
-        return selected.isBlank()?callerSkin():selected;
+    }
+    private static String liveTheme(){return PartyGamesGameState.imageTheme.id();}
+    private static String presetProfile(String hall){
+        if(!BingoHallManager.PRESETS.contains(hall))return "";
+        return List.of("british","american","arcade").contains(hall)?hall:profileKey("image",hall);
+    }
+    private static String configuredProfile(){return profileKey(gameMode,imageTheme);}
+    private static JsonObject profileData(String hall) {
+        if(hall.equals(hallKey())){
+            JsonObject data=new JsonObject();data.add("skins",profiles);data.add("hats",hats);
+            data.addProperty("skinUrl",skinUrl);data.addProperty("gameMode",gameMode);data.addProperty("imageTheme",imageTheme);return data;
+        }
+        return OTHER_HALLS.computeIfAbsent(hall,id->{
+            try{return JsonParser.parseString(Files.readString(file(id),StandardCharsets.UTF_8)).getAsJsonObject();}
+            catch(Exception ignored){return new JsonObject();}
+        });
+    }
+    private static JsonObject nested(JsonObject object,String name){
+        return object.has(name)&&object.get(name).isJsonObject()?object.getAsJsonObject(name):new JsonObject();
+    }
+    private static String savedText(JsonObject object,String name,String fallback){
+        var value=object.get(name);return value!=null&&value.isJsonPrimitive()&&value.getAsJsonPrimitive().isString()?value.getAsString():fallback;
+    }
+    private static String savedSkin(String hall,String key) {
+        var data=profileData(hall);
+        String selected=validSkinValue(nested(data,"skins").get(key));
+        if(!selected.isBlank())return selected;
+        // Legacy single-skin files belong to their preset or explicitly saved mode only.
+        if(!key.equals(presetProfile(hall))&&!key.equals(profileKey(savedText(data,"gameMode","british"),savedText(data,"imageTheme","food"))))return "";
+        return validSkinValue(data.get("skinUrl"));
+    }
+    private record CallerLook(String skin,String hatModel){}
+    private static CallerLook gameLook(){
+        load();
+        String mode=liveMode(),theme=liveTheme(),key=profileKey(mode,theme);
+        // The tutorial exists before start()/selectPreset(). Resolve the same preferred/exact hall without switching editor state.
+        String hall=PartyGamesGameState.active?BingoHallManager.activeHallName():BingoHallManager.hallForPreset(PartyGamesGameState.mode,PartyGamesGameState.imageTheme);
+        if(hall==null)hall="";
+        var data=profileData(hall);String skin=savedSkin(hall,key),hat=savedText(nested(data,"hats"),key,"");
+        return new CallerLook(skin,hat);
+    }
+    static synchronized String screenSkin(){return gameLook().skin();}
+    static synchronized String screenHat(){return gameLook().hatModel();}
+    static synchronized String snowwomanHat(){load();return savedText(hats,"image_disney","");}
+    static synchronized String callerHat(){
+        load();return PartyGamesGameState.active?screenHat():savedText(hats,configuredProfile(),"");
     }
     private static boolean validSkinUrl(String url){
         if(url==null||url.isBlank()||url.length()>2048)return false;
@@ -50,8 +93,8 @@ public final class PartyBingoNpc {
         String hall=BingoHallManager.activeHallName();
         return hall==null||hall.isBlank()?"":hall.trim().replaceAll("[^A-Za-z0-9_-]","_");
     }
-    private static Path file() {
-        String hall=hallKey();
+    private static Path file(){return file(hallKey());}
+    private static Path file(String hall) {
         String filename=hall.isBlank()?"bingo-npc.json":"bingo-npc-"+hall+".json";
         return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/"+filename);
     }
@@ -61,7 +104,7 @@ public final class PartyBingoNpc {
         if (loaded && hall.equals(loadedForMap)) return;
         loaded = true;
         loadedForMap = hall;
-        profiles=new JsonObject();
+        profiles=new JsonObject();hats=new JsonObject();OTHER_HALLS.clear();
         configured=false; x=0; y=0; z=0; yaw=0; name="Bingo Caller"; skinUrl="";
         gameMode="british"; imageTheme="food"; number=1; walkFrames.clear();
         recordingWalk=false; playingWalk=false; walkIndex=0; talkTicks=0; previewTicks=0;
@@ -76,6 +119,7 @@ public final class PartyBingoNpc {
             skinUrl = validSkinValue(data.get("skinUrl"));
             gameMode = data.has("gameMode") ? data.get("gameMode").getAsString() : "british";
             imageTheme = data.has("imageTheme") ? data.get("imageTheme").getAsString() : "food";
+            hats=nested(data,"hats");
             if(data.has("skins")&&data.get("skins").isJsonObject())profiles=data.getAsJsonObject("skins");
             else if(!skinUrl.isBlank())profiles.addProperty(profileKey(gameMode,imageTheme),skinUrl);
             number = data.has("number") ? Math.max(1, Math.min(90, data.get("number").getAsInt())) : 1;
@@ -97,23 +141,25 @@ public final class PartyBingoNpc {
     public static synchronized int remove(String part,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
         if(!requireHall(source))return 0;load();
         if(recordingWalk){source.sendFeedback(Component.literal("§cStop the walk recording before removing it."));return 0;}
-        if(!List.of("position","walk","skin","all").contains(part))return 0;
+        if(!List.of("position","walk","skin","hat","all").contains(part))return 0;
         if(part.equals("position")||part.equals("all")){configured=false;previewTicks=0;}
         if(part.equals("walk")||part.equals("all")){walkFrames.clear();playingWalk=false;walkIndex=0;}
         if(part.equals("skin")||part.equals("all")){skinUrl="";profiles=new JsonObject();}
+        if(part.equals("all"))hats=new JsonObject();
+        if(part.equals("hat"))return clearHat(source);
         return saveFeedback(source,"Removed caller "+part+".");
     }
     private static synchronized void save() throws IOException {
         Path path = file(); Files.createDirectories(path.getParent());
         JsonObject data = new JsonObject();
-        data.add("skins",profiles);
+        data.add("skins",profiles);data.add("hats",hats);
         data.addProperty("configured", configured); data.addProperty("x", x); data.addProperty("y", y); data.addProperty("z", z);
         data.addProperty("yaw", yaw); data.addProperty("name", name); data.addProperty("skinUrl", skinUrl); data.addProperty("number", number);
         data.addProperty("gameMode", gameMode); data.addProperty("imageTheme", imageTheme);
         JsonArray walk = new JsonArray();
         for (WalkFrame f : walkFrames) { JsonArray a = new JsonArray(); a.add(f.x()); a.add(f.y()); a.add(f.z()); a.add(f.yaw()); walk.add(a); }
         data.add("walkFrames", walk);
-        Files.writeString(path, data.toString(), StandardCharsets.UTF_8);
+        Files.writeString(path, data.toString(), StandardCharsets.UTF_8);OTHER_HALLS.clear();
     }
 
     static boolean hasPokemonSkin(){
@@ -168,6 +214,30 @@ public final class PartyBingoNpc {
         if(!requireHall(source))return 0; load(); String url=value==null?"":value.trim();
         if(!validSkinUrl(url)){source.sendFeedback(Component.literal("§cUse a valid direct HTTP(S) skin-image URL."));return 0;}
         profiles.addProperty(profileKey(gameMode,imageTheme),url);skinUrl=url; return saveFeedback(source,"Skin image URL saved for "+name+".");
+    }
+    public static synchronized int setHat(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(!requireHall(source))return 0;load();
+        var player=Minecraft.getInstance().player;
+        if(player==null||player.getMainHandItem().isEmpty()){
+            source.sendFeedback(Component.literal("§cHold the desired NPC hat, then use /bmap npc hat [hall]."));return 0;
+        }
+        String model;
+        try{
+            var held=player.getMainHandItem().copyWithCount(1);
+            model=HeldModel.encode(held);
+            if(model.isBlank()||!net.minecraft.world.item.ItemStack.isSameItemSameComponents(held,HeldModel.decode(model,""))){
+                source.sendFeedback(Component.literal("§cHat data could not round-trip. The previous NPC hat is unchanged."));return 0;
+            }
+        }catch(RuntimeException ex){source.sendFeedback(Component.literal("§cCould not read the NPC hat components."));return 0;}
+        var old=hats.deepCopy();hats.addProperty(configuredProfile(),model);
+        int result=saveFeedback(source,"Caller hat saved for "+configuredProfile()+".");
+        if(result==0)hats=old;return result;
+    }
+    public static synchronized int clearHat(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(!requireHall(source))return 0;load();
+        var old=hats.deepCopy();hats.remove(configuredProfile());
+        int result=saveFeedback(source,"Removed caller hat for "+configuredProfile()+".");
+        if(result==0)hats=old;return result;
     }
     public static synchronized int setNumber(int value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         if(!requireHall(source))return 0;load(); number=value; startTalk(); return saveFeedback(source,"Bingo hologram number set to "+number+".");
@@ -231,8 +301,8 @@ public final class PartyBingoNpc {
     /** Use the selected hall's explicit profile rather than the last skin saved to another mode. */
     public static synchronized String callerSkin(){
         load();
-        String key=profileKey(gameMode,imageTheme);
-        String configuredSkin=validSkinValue(profiles.get(key));
+        if(PartyGamesGameState.active)return screenSkin();
+        String configuredSkin=validSkinValue(profiles.get(configuredProfile()));
         return configuredSkin.isBlank()?skinUrl:configuredSkin;
     }
     public static synchronized boolean hasConfiguredSkin(){return !callerSkin().isBlank();}

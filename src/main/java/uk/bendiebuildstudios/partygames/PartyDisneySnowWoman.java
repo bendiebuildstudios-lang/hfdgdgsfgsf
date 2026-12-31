@@ -20,6 +20,8 @@ public final class PartyDisneySnowWoman {
     private static final Map<String, BlockPos> SOURCES = new LinkedHashMap<>();
     private static BlockPos target;
     private static float targetYaw;
+    private static String olafSkinUrl="";
+    public static final float PART_SCALE=1.65f;
     private static int animationTicks = -1;
     private static boolean assembled, previewing;
     private static Object animationLevel;
@@ -41,7 +43,7 @@ public final class PartyDisneySnowWoman {
         hall = hall == null ? "" : hall;
         if (hall.equals(loadedHall)) return;
         loadedHall = hall;
-        SOURCES.clear(); target = null; targetYaw = 0; resetAnimation();
+        SOURCES.clear(); target = null; targetYaw = 0; olafSkinUrl=""; resetAnimation();
         try {
             JsonObject data = JsonParser.parseString(Files.readString(file(), StandardCharsets.UTF_8)).getAsJsonObject();
             for (String part : PARTS) {
@@ -54,6 +56,8 @@ public final class PartyDisneySnowWoman {
                 if (a.size() == 3) target = new BlockPos(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt());
             }
             targetYaw = data.has("yaw") ? data.get("yaw").getAsFloat() : 0;
+            String skin=data.has("olafSkinUrl")?data.get("olafSkinUrl").getAsString():"";
+            if(validSkin(skin))olafSkinUrl=skin;
         } catch (Exception ignored) { }
     }
 
@@ -68,6 +72,7 @@ public final class PartyDisneySnowWoman {
             }
             if (target != null) data.add("target", array(target));
             data.addProperty("yaw", targetYaw);
+            data.addProperty("olafSkinUrl",olafSkinUrl);
             Files.writeString(path, data.toString(), StandardCharsets.UTF_8);
             source.sendFeedback(Component.literal("§a[" + BingoHallManager.activeHallName() + "] " + message));
             return 1;
@@ -105,6 +110,26 @@ public final class PartyDisneySnowWoman {
         targetYaw = client.player.getYRot();
         return save(source, "Disney snow-woman assembly position and facing saved.");
     }
+
+    private static boolean validSkin(String value){
+        try{var uri=java.net.URI.create(value);return value.length()<=2048&&uri.getHost()!=null&&("https".equalsIgnoreCase(uri.getScheme())||"http".equalsIgnoreCase(uri.getScheme()));}
+        catch(RuntimeException e){return false;}
+    }
+    /** Optional authorized 64x64 direct skin URL; default is the bundled original snowman pixel art. */
+    public static synchronized int setSkin(String value,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(BingoHallManager.resolveTarget("",source).isBlank())return 0;
+        load();String previous=olafSkinUrl;
+        if("default".equalsIgnoreCase(value))olafSkinUrl="";
+        else if(validSkin(value))olafSkinUrl=value;
+        else{source.sendFeedback(Component.literal("§cUse a direct HTTP(S) 64×64 skin image URL, or default."));return 0;}
+        int result=save(source,"Snow-woman Olaf caller skin saved for this hall.");
+        if(result==0)olafSkinUrl=previous;
+        return result;
+    }
+    public static synchronized String olafSkinUrl(){load();return olafSkinUrl;}
+    public static synchronized double callerX(){return target==null?0:target.getX()+.5;}
+    public static synchronized double callerY(){return target==null?0:target.getY();}
+    public static synchronized double callerZ(){return target==null?0:target.getZ()+.5;}
 
     public static synchronized int status(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load();
@@ -153,7 +178,15 @@ public final class PartyDisneySnowWoman {
             resetAnimation();return;
         }
         if(!assembled||previewing)animationTicks++;
-        if (animationTicks >= ASSEMBLY_TICKS) assembled = true;
+        if (!assembled&&animationTicks >= ASSEMBLY_TICKS){
+            assembled = true;
+            for(int i=0;i<28;i++){
+                double angle=i*Math.PI*2/28;
+                double dx=Math.cos(angle),dz=Math.sin(angle),y=target.getY()+.3+(i%7)*.29;
+                client.level.addParticle(ParticleTypes.SNOWFLAKE,callerX()+dx*.65,y,callerZ()+dz*.65,dx*.10,.10,dz*.10);
+                if(i%3==0)client.level.addParticle(ParticleTypes.END_ROD,callerX()+dx*.45,y,callerZ()+dz*.45,dx*.06,.09,dz*.06);
+            }
+        }
         if (!assembled && animationTicks % 2 == 0) {
             for (String part : PARTS) {
                 if(!SOURCES.containsKey(part))continue;
@@ -205,10 +238,10 @@ public final class PartyDisneySnowWoman {
         double t = assembled ? 1.0 : Math.min(1.0, Math.max(0.0, (animationTicks - PARTS_INDEX(part) * 5) / (double) FLIGHT_TICKS));
         double arc = assembled ? 0 : Math.sin(t * Math.PI) * 1.1;
         double a = from.getX() + 0.5, b = from.getY() + 0.5, c = from.getZ() + 0.5;
-        double dy = target.getY() + end[1];
+        double dy = target.getY() + end[1]*PART_SCALE;
         double angle = Math.toRadians(targetYaw);
-        double rx = end[0] * Math.cos(angle) - end[2] * Math.sin(angle);
-        double rz = end[0] * Math.sin(angle) + end[2] * Math.cos(angle);
+        double rx = PART_SCALE*(end[0] * Math.cos(angle) - end[2] * Math.sin(angle));
+        double rz = PART_SCALE*(end[0] * Math.sin(angle) + end[2] * Math.cos(angle));
         return new double[]{lerp(a, target.getX() + 0.5 + rx, t), lerp(b, dy, t) + arc, lerp(c, target.getZ() + 0.5 + rz, t)};
     }
 }
