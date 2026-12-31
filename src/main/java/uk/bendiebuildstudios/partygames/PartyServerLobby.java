@@ -52,7 +52,7 @@ final class PartyServerLobby {
         if(parser!=null&&parser.accept(line))quiet=0;
         if(Minecraft.getInstance().gui.screen() instanceof PartyServerLobbyScreen){
             String plain=line.toLowerCase(Locale.ROOT).strip();
-            if(plain.startsWith("party:")&&(plain.contains("joined your party")||plain.contains("left your party")||
+            if(plain.startsWith("party:")&&(plain.contains("joined your party")||plain.contains("left your party")||plain.contains("joined the party")||plain.contains("left the party")||
                 plain.contains("disbanded")||plain.contains("removed from")||plain.contains("kicked from")))
                 refreshAt=System.currentTimeMillis()+1000;
         }

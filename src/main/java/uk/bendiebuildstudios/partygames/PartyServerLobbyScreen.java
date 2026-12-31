@@ -37,7 +37,7 @@ final class PartyServerLobbyScreen extends Screen {
         init();
     }
     void inviteRequested(String name){notice="Invite requested for "+name;noticeUntil=System.currentTimeMillis()+6000;}
-    private void openInvite(){Minecraft.getInstance().gui.setScreen(new PartyServerInviteScreen(this));}
+    private void openInvite(){emoteMenu=false;Minecraft.getInstance().gui.setScreen(new PartyServerInviteScreen(this));}
     @Override protected void init(){
         clearWidgets();
         int bw=Math.max(44,Math.min(96,(width-34)/4));
@@ -46,7 +46,7 @@ final class PartyServerLobbyScreen extends Screen {
         add("Emote",width-14-2*bw,height-32,bw,22,()->{emoteMenu=!emoteMenu;init();});
         add("Back",width-8-bw,height-32,bw,22,this::onClose);
         int count=PartyServerLobby.members().size();
-        for(var slot:slots())if(slot.index()>=count){
+        for(var slot:slots())if(!emoteMenu&&slot.index()>=count){
             int size=slot.rear()?17:23;
             add("+",slot.x()-size/2,slot.floor()-size-9,size,size,this::openInvite);
         }
@@ -95,9 +95,9 @@ final class PartyServerLobbyScreen extends Screen {
     }
     private RemotePlayer model(PartyServerLobby.Member member){
         var mc=Minecraft.getInstance();if(mc.level==null)return null;
-        var existing=avatars.get(member.name());
-        if(existing!=null&&existing.level()==mc.level)return existing;
         UUID id=member.uuid()!=null?member.uuid():UUID.nameUUIDFromBytes(("party:"+member.name()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var existing=avatars.get(member.name());
+        if(existing!=null&&existing.level()==mc.level&&existing.getUUID().equals(id))return existing;
         var avatar=new PartySkinPlayer(mc.level,new GameProfile(id,member.name())){
             @Override public PlayerSkin getSkin(){
                 var client=Minecraft.getInstance();

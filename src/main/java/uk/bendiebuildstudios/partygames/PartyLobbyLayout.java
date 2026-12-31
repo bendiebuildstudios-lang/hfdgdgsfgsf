@@ -6,7 +6,7 @@ import java.util.*;
 final class PartyLobbyLayout {
     record Slot(int index,int x,int floor,int radiusX,int radiusY,int modelSize,boolean rear) {
         int feet(){return floor;}
-        int avatarTop(){return floor-Math.round(modelSize*1.9f);}
+        int avatarTop(){return floor-Math.round(modelSize*1.82f);}
         int nameY(){return avatarTop()-12;}
         int petX(){return x+Math.round(radiusX*.64f);}
         int petSize(){return Math.max(7,Math.min(Math.round(modelSize*.78f),radiusX));}
