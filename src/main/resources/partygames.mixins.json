@@ -11,7 +11,8 @@
     "NightShowRenderRegionMixin",
     "NightShowBlockEntityMixin",
     "KeyboardHeroClickInvoker",
-    "KeyboardHeroHotbarInvoker"
+    "KeyboardHeroHotbarInvoker",
+    "HungerBowVisualMixin"
   ],
   "injectors": {
     "defaultRequire": 1

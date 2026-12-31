@@ -1587,6 +1587,7 @@ public final class PartyMinigameState {
         c.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft","entity.generic.explode")),1f,.95f));
     }
     /** Handle explicit right-click use, even on an air-block model. */
+    public static synchronized boolean hungerVirtualBowActive(){var me=PLAYERS.get(localPlayerId());return active&&game==Game.HUNGER_GAMES&&hungerCountdownTicks<=0&&me!=null&&me.alive&&me.health>0;}
     public static synchronized net.minecraft.world.item.ItemStack hungerHeldStack(){
         if(PartyMystery.playing())return PartyMystery.hand();
         if(!active||game!=Game.HUNGER_GAMES)return null;

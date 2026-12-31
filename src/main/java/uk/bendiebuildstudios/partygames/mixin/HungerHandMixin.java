@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import uk.bendiebuildstudios.partygames.PartyMinigameState;
+import uk.bendiebuildstudios.partygames.HungerBowVisual;
 import uk.bendiebuildstudios.partygames.PartyRhythmRideCosmetics;
 import uk.bendiebuildstudios.partygames.BendieLauncherModel;
 @Mixin(ItemInHandRenderer.class)
@@ -30,6 +31,7 @@ public abstract class HungerHandMixin {
     @Unique private boolean partyGames$replaceOff;
     @Inject(method="submitHandsWithItems",at=@At("HEAD"),cancellable=true)
     private void partyGames$heldModel(float partial,PoseStack pose,SubmitNodeCollector collector,LocalPlayer player,int light,CallbackInfo ci){
+        HungerBowVisual.end();
         if(PartyMinigameState.hungerSpectating()){ci.cancel();return;}
         if(PartyRhythmRideCosmetics.overrideHands()){
             partyGames$originalMain=mainHandItem;partyGames$originalOff=offHandItem;partyGames$replaceMain=partyGames$replaceOff=true;
@@ -38,6 +40,7 @@ public abstract class HungerHandMixin {
         ItemStack actual=uk.bendiebuildstudios.partygames.MemoryBuilders.heldStack();
         if(actual==null)actual=PartyMinigameState.hungerHeldStack();
         if(actual!=null){partyGames$originalMain=mainHandItem;partyGames$replaceMain=true;mainHandItem=actual;}
+        HungerBowVisual.begin(player,actual);
     }
     /** Vanilla 26.2 uses this private renderer once per hand. Substitute the independent
      * physical swing progress in-place, retaining the actual vanilla attack transform. */
@@ -76,6 +79,7 @@ public abstract class HungerHandMixin {
     }
     @Inject(method="submitHandsWithItems",at=@At("RETURN"))
     private void partyGames$restoreHand(float partial,PoseStack pose,SubmitNodeCollector collector,LocalPlayer player,int light,CallbackInfo ci){
+        HungerBowVisual.end();
         if(partyGames$replaceMain){mainHandItem=partyGames$originalMain;partyGames$originalMain=null;partyGames$replaceMain=false;}
         if(partyGames$replaceOff){offHandItem=partyGames$originalOff;partyGames$originalOff=null;partyGames$replaceOff=false;}
     }
