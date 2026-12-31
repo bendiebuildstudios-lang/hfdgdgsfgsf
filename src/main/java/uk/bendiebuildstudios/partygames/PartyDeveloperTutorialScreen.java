@@ -12,11 +12,11 @@ import net.minecraft.network.chat.Component;
  * tutorial and one start path because they are aliases for the same mode.
  */
 public final class PartyDeveloperTutorialScreen extends Screen {
-    private static final String[] SECTIONS = {"Among Us", "Hide and Seek", "Bingo Hall", "Hunger Games / BR", "Hot Potato", "Cosmetics", "ImagineFun", "Memory Builders", "Build & Guess", "Board Tables", "Hangman Display"};
-    private static final String[] MODES = {"amongus","hidenseek","bingo","hungergames","hotpotato","cosmetics","imaginefun","memorybuilders","buildguess","gametable","hangmandisplay"};
+    private static final String[] SECTIONS = {"Among Us", "Hide and Seek", "Bingo Hall", "Hunger Games / BR", "Hot Potato", "Cosmetics", "ImagineFun", "Memory Builders", "Build & Guess", "Board Tables", "Hangman Display", "Parade"};
+    private static final String[] MODES = {"amongus","hidenseek","bingo","hungergames","hotpotato","cosmetics","imaginefun","memorybuilders","buildguess","gametable","hangmandisplay","parade"};
     private static final List<List<String>> PAGES = List.of(PartySetupGuides.AMONG_US, PartySetupGuides.HIDE_SEEK,
         PartySetupGuides.BINGO, PartySetupGuides.HUNGER_GAMES, PartySetupGuides.HOT_POTATO,
-        PartySetupGuides.COSMETICS, PartySetupGuides.IMAGINE_FUN, PartySetupGuides.MEMORY_BUILDERS,PartySetupGuides.BUILD_GUESS,PartySetupGuides.GAME_TABLES,PartySetupGuides.HANGMAN_DISPLAY);
+        PartySetupGuides.COSMETICS, PartySetupGuides.IMAGINE_FUN, PartySetupGuides.MEMORY_BUILDERS,PartySetupGuides.BUILD_GUESS,PartySetupGuides.GAME_TABLES,PartySetupGuides.HANGMAN_DISPLAY,PartySetupGuides.PARADE);
 
     private static final int[] RESUME_PAGES = new int[SECTIONS.length];
     private int section = -1;

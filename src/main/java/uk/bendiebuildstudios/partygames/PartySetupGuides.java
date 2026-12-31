@@ -106,6 +106,16 @@ final class PartySetupGuides {
         "Use /amap hangmandisplay preview <name> 6 to inspect every piece, or preview stop to hide it. Set zero through six for the reveal stage.",
         "Configure its arrival destination with /amap hangmandisplay warp <name> <warp-name>. Use /amap hangmandisplay goto <name> to travel.",
         "Play with /hangman. The chosen virtual Steve display reveals one part per wrong guess; the usual GUI letter buttons are still available.");
+    static final List<String> PARADE=List.of(
+        "Create a named parade with /amap parade create <name>. Use /amap parade use <name> to select it later.",
+        "Stand at the beginning of your street. Use /amap parade record <name>, walk the whole route, then /amap parade stop to save the walk.",
+        "For a straight street, use /amap parade pos1 <name> and pos2 <name>. Use add <name> to insert an ordered waypoint if needed.",
+        "To record the offstage exit, use /amap parade exitrecord <name>, walk to the exit and stop. For a closed route, /amap parade loop <name> on; off disables looping.",
+        "Preview the saved route with /amap parade preview <name>. Save the server arrival warp using /amap parade setwarp <name> <warp-name>. Use /amap parade warp <name> to travel.",
+        "At the chosen finale centre, use /amap parade clubhouse and middle-click the desired block, or /amap parade clubhouse here to use the block you are looking at.",
+        "Duration defaults to ten minutes. Use /amap parade duration <name> <minutes> (3–20) to change it. /amap parade test <name> rehearses locally, start <name> starts the synchronized party parade, and stop ends it.",
+        "Use /amap parade audio <name> on or off. Original music is included; optional replacement audio you are permitted to use goes in the named OGG sound slots in the mod resources."
+    );
     static List<String> forMode(String mode) {
         return switch (mode) {
             case "murdermystery" -> List.of("Create with /amap create <name> murdermystery.",
@@ -116,6 +126,7 @@ final class PartySetupGuides {
             case "buildguess" -> BUILD_GUESS;
             case "gametable" -> GAME_TABLES;
             case "hangmandisplay" -> HANGMAN_DISPLAY;
+            case "parade" -> PARADE;
             case "amongus" -> AMONG_US;
             case "hidenseek" -> HIDE_SEEK;
             case "hotpotato" -> HOT_POTATO;

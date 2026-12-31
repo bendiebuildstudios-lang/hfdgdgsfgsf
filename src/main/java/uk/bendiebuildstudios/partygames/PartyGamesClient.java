@@ -170,6 +170,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         amap.addChild(MemoryBuilders.commands().build());
         amap.addChild(PartyBoardTables.commands().requires(src->authorizedDeveloper()).build());
         amap.addChild(PartyHangmanDisplay.commands().build());
+        amap.addChild(PartyParade.commands().build());
         amap.addChild(BuildGuess.commands().build());
         amap.addChild(GameLaunchers.commands().build());
         amap.addChild(menuIconCommand("seticon",MenuIcons.GAMES,false).build());
@@ -1181,7 +1182,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§aOpening the Party Games developer tutorials."));
                 return 1;
             }).then(ClientCommands.argument("mode",StringArgumentType.word())
-                .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("bingo","amongus","hidenseek","hungergames","br","hotpotato","murdermystery","cosmetics","imaginefun","if","memorybuilders","buildguess","gametable","hangmandisplay"),builder))
+                .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("bingo","amongus","hidenseek","hungergames","br","hotpotato","murdermystery","cosmetics","imaginefun","if","memorybuilders","buildguess","gametable","hangmandisplay","parade"),builder))
                 .executes(context -> {
                     String mode=StringArgumentType.getString(context,"mode").toLowerCase(java.util.Locale.ROOT);
                     Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.setScreen(new PartyDeveloperTutorialScreen(mode)));
@@ -1299,6 +1300,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             new PartyMinigameHud()
         );
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_builders_hud"),(g,d)->MemoryBuilders.hud(g));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"parade_hud"),(g,d)->PartyParadeFinale.renderHud(g));
 
         ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             // Key mappings normally route through gameplay input, not an open Screen.
@@ -1324,6 +1326,10 @@ public final class PartyGamesClient implements ClientModInitializer {
             }
         });
 
+        ClientTickEvents.START_CLIENT_TICK.register(client->{
+            if(client.player!=null&&client.gui.screen()==null&&client.options.keyPickItem.isDown()&&PartyParadeFinale.handleMiddleClick())
+                while(client.options.keyPickItem.consumeClick()){}
+        });
         ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||QuickDuelState.active())&&client.player.getAbilities().flying){client.player.getAbilities().flying=false;}});
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||QuickDuelState.active())&&client.player.getAbilities().flying)client.player.getAbilities().flying=false;
@@ -1347,6 +1353,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyDrawingGames.tick();
             PartyHangman.tick();
             PartyHangmanDisplay.tick();
+            PartyParade.tick();
             PartyFamilyCards.tick();
             PartyFamilyCardPopout.tick(client);
             SharedPartyGame.tick();

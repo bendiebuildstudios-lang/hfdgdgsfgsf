@@ -205,7 +205,8 @@ public final class MemoryBuilders {
     private static boolean selectNamed(String name){
         load();if(editingBlocked()||!MAPS.containsKey(name))return false;draft=null;return persist(new LinkedHashMap<>(MAPS),name);
     }
-    private static int select(String name,FabricClientCommandSource source){boolean ok=selectNamed(name);return feedback(source,ok?"Selected "+name+". "+(valid(selectedArena())?"Ready.":problem(selectedArena())):"Unknown arena, round active, or configuration unavailable.",ok);}
+    private static String readyMessage(Arena a){String issue=problem(a);if(!issue.isEmpty())return issue;return a.warp().isBlank()?"Plot layout ready for solo. Set warp <name> before multiplayer.":"Ready • /warp "+a.warp();}
+    private static int select(String name,FabricClientCommandSource source){boolean ok=selectNamed(name);return feedback(source,ok?"Selected "+name+". "+readyMessage(selectedArena()):"Unknown arena, round active, or configuration unavailable.",ok);
     private static int delete(String name,FabricClientCommandSource s){
         load();if(editingBlocked()||!MAPS.containsKey(name))return feedback(s,"Unknown arena or a building round is active.",false);
         var next=new LinkedHashMap<>(MAPS);next.remove(name);String pick=selected.equals(name)?"":selected;
@@ -248,7 +249,7 @@ public final class MemoryBuilders {
         @Override protected void init(){
             int x=width/2-108,y=54,perPage=Math.max(1,(height-125)/25);var all=names();int pages=Math.max(1,(all.size()+perPage-1)/perPage);page=Math.min(page,pages-1);
             for(int i=page*perPage;i<Math.min(all.size(),(page+1)*perPage);i++){String name=all.get(i);
-                addRenderableWidget(Button.builder(Component.literal((name.equals(selected)?"✓ ":"")+name+" • "+MAPS.get(name).plots().size()+" plots"),b->{if(!selectNamed(name))menuStatus="Couldn't select arena.";else menuStatus=problem(selectedArena());clearWidgets();init();}).bounds(x,y,216,22).build());y+=25;}
+                addRenderableWidget(Button.builder(Component.literal((name.equals(selected)?"✓ ":"")+name+" • "+MAPS.get(name).plots().size()+" plots"),b->{if(!selectNamed(name))menuStatus="Couldn't select arena.";else menuStatus=readyMessage(selectedArena());clearWidgets();init();}).bounds(x,y,216,22).build());y+=25;}
             if(pages>1){addRenderableWidget(Button.builder(Component.literal("<"),b->{page=Math.max(0,page-1);clearWidgets();init();}).bounds(x,height-74,30,19).build());addRenderableWidget(Button.builder(Component.literal(">"),b->{page=Math.min(pages-1,page+1);clearWidgets();init();}).bounds(x+186,height-74,30,19).build());}
             addRenderableWidget(Button.builder(Component.literal("SOLO VS NPCs"),b->{if(start(true))onClose();}).bounds(x,height-53,104,22).build());
             addRenderableWidget(Button.builder(Component.literal("START PARTY"),b->{if(start(false))onClose();}).bounds(x+112,height-53,104,22).build());

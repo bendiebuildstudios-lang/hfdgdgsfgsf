@@ -8318,5 +8318,149 @@
         "type": "file"
       }
     ]
+  },
+  "events/parade": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade",
+        "stream": true
+      }
+    ]
+  },
+  "events/parade_ship": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_ship",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_heroes": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_heroes",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_space": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_space",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_fun": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_fun",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_finale": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_finale",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_float_01": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_float_01",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_float_02": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_float_02",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_float_03": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_float_03",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_float_04": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_float_04",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_float_05": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_float_05",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_float_06": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_float_06",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_float_07": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_float_07",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_float_08": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_float_08",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_float_09": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_float_09",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_float_10": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_float_10",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_float_11": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_float_11",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_float_12": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_float_12",
+        "stream": false
+      }
+    ]
   }
 }

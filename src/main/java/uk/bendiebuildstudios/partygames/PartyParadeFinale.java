@@ -1,0 +1,331 @@
+package uk.bendiebuildstudios.partygames;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** Client-only parade visuals. No entities, particles, blocks, or fireworks are sent to the server. */
+public final class PartyParadeFinale {
+    private static final int LIGHT=15728880;
+    private static final double MYSTERY_SCALE=1.0;
+    private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-parade-clubhouse.properties");
+    private static final Properties CENTERS=new Properties();
+    private static boolean loaded,armed;
+    private static String armedRoute="",armedWorld="",remoteRoute="",remoteWorld="",remoteSession="",remoteValue="";
+    private static String actorSession="",faceSession="";
+    private static Vec3 actorStart;
+    private static List<UUID> faces=List.of();
+    private PartyParadeFinale(){}
+    private static synchronized void load(){if(loaded)return;loaded=true;try(var in=Files.newInputStream(FILE)){CENTERS.load(in);}catch(Exception ignored){}}
+    private static String key(String route,String world){return Base64.getUrlEncoder().withoutPadding().encodeToString((route+"\n"+world).getBytes(StandardCharsets.UTF_8));}
+    private static Vec3 parseCenter(String value){
+        if(value==null||value.length()>110)return null;
+        try{String[] a=value.split(",",-1);if(a.length!=3)return null;
+            double x=Double.parseDouble(a[0]),y=Double.parseDouble(a[1]),z=Double.parseDouble(a[2]);
+            if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z)||Math.abs(x)>30_000_000||Math.abs(z)>30_000_000||Math.abs(y)>4096)return null;
+            return new Vec3(x,y,z);
+        }catch(RuntimeException e){return null;}
+    }
+    public static synchronized String exportCenter(String route,String world){
+        load();String value=CENTERS.getProperty(key(route,world),"");return parseCenter(value)==null?"":value;
+    }
+    /** Called only from the validated parade-host snapshot. Never overwrite the developer's local save. */
+    static synchronized void applyCenter(String route,String world,String value){
+        remoteRoute=route;remoteWorld=world;remoteSession=PartyParade.sessionId();remoteValue=parseCenter(value)==null?"":value;
+    }
+    private static synchronized Vec3 center(){
+        String route=PartyParade.routeName(),world=PartyParade.worldKey();
+        if(route.equals(remoteRoute)&&world.equals(remoteWorld)&&PartyParade.sessionId().equals(remoteSession)&&!remoteSession.isBlank())return parseCenter(remoteValue);
+        return parseCenter(exportCenter(route,world));
+    }
+    public static synchronized int armClubhouse(FabricClientCommandSource source){
+        if(!PartyGamesClient.authorizedDeveloper())return 0;
+        String route=PartyParade.routeName(),world=PartyParade.worldKey();
+        if(route==null||route.isBlank()||world==null||world.isBlank()){source.sendFeedback(Component.literal("§cSelect a parade route in this world first."));return 0;}
+        armed=true;armedRoute=route;armedWorld=world;
+        source.sendFeedback(Component.literal("§eMiddle-click the ground block for the clubhouse centre."));return 1;
+    }
+    public static synchronized int setClubhouse(FabricClientCommandSource source){
+        if(!PartyGamesClient.authorizedDeveloper())return 0;
+        String message=saveLookedAt(PartyParade.routeName(),PartyParade.worldKey());
+        source.sendFeedback(Component.literal(message));return message.startsWith("§a")?1:0;
+    }
+    public static synchronized boolean handleMiddleClick(){
+        if(!armed)return false;
+        if(!PartyGamesClient.authorizedDeveloper()){armed=false;return false;}
+        var mc=Minecraft.getInstance();
+        if(!armedRoute.equals(PartyParade.routeName())||!armedWorld.equals(PartyParade.worldKey())){armed=false;return false;}
+        String message=saveLookedAt(armedRoute,armedWorld);
+        if(message.startsWith("§a"))armed=false;
+        if(mc.player!=null)mc.player.sendSystemMessage(Component.literal(message));return true;
+    }
+    private static String saveLookedAt(String route,String world){
+        var mc=Minecraft.getInstance();
+        if(route==null||route.isBlank()||world==null||world.isBlank())return "§cSelect a parade route first.";
+        if(!(mc.hitResult instanceof BlockHitResult hit)||hit.getType()!=HitResult.Type.BLOCK)return "§cLook at a ground block first.";
+        var p=hit.getBlockPos();String value=(p.getX()+.5)+","+(p.getY()+1.0)+","+(p.getZ()+.5);
+        load();CENTERS.setProperty(key(route,world),value);remoteSession="";
+        try{Files.createDirectories(FILE.getParent());try(var out=Files.newOutputStream(FILE)){CENTERS.store(out,"Party Games parade clubhouse centres");}}
+        catch(Exception e){return "§cCould not save clubhouse centre.";}
+        return "§aClubhouse centre saved for "+route+" at "+p.getX()+", "+(p.getY()+1)+", "+p.getZ()+".";
+    }
+    private static long clubAge(){return PartyParade.elapsed()-PartyParade.clubhouseStartMs();}
+    public static synchronized boolean clubhouseActive(){return PartyParade.active()&&center()!=null&&clubAge()>=0;}
+    /** First fallback is Mickey's position at the shared clubhouse start time. */
+    public static synchronized Vec3 actorPosition(Vec3 fallback){
+        if(!clubhouseActive())return fallback;
+        Vec3 c=center();String session=PartyParade.sessionId();
+        if(actorStart==null||!session.equals(actorSession)){actorStart=fallback;actorSession=session;}
+        // Mickey stops a few blocks in front of the entrance, leaving room for the structure.
+        Vec3 stop=approach(c,actorStart);double q=ParadeFinaleTiming.walk(clubAge());
+        return lerp(actorStart,stop,q);
+    }
+    public static synchronized boolean mickeyWaving(){return clubhouseActive()&&ParadeFinaleTiming.wand(clubAge());}
+    public static synchronized float mickeyHeading(float fallback){
+        if(!clubhouseActive()||actorStart==null||!actorSession.equals(PartyParade.sessionId()))return fallback;
+        Vec3 c=center();if(c==null)return fallback;
+        return (float)(-Math.toDegrees(Math.atan2(c.x-actorStart.x,c.z-actorStart.z)));
+    }
+    private static Vec3 approach(Vec3 c,Vec3 from){
+        double dx=from.x-c.x,dz=from.z-c.z,d=Math.hypot(dx,dz);
+        if(d<.01){dx=0;dz=1;d=1;}
+        return new Vec3(c.x+dx/d*5.4,c.y,c.z+dz/d*5.4);
+    }
+    private static Vec3 lerp(Vec3 a,Vec3 b,double t){return new Vec3(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t);}
+    public static boolean visible(){return PartyParade.active();}
+    public static synchronized void render(LevelRenderContext ctx,PoseStack stack){
+        if(!PartyParade.active())return;
+        long elapsed=PartyParade.elapsed();
+        double offset=PartyParade.mysteryOffset();
+        if(PartyParade.progressAt(elapsed,offset)>0){
+            var p=PartyParade.poseAt(elapsed,offset);
+            // Keep the float at the terminus while its last cosmetic bursts are visible.
+            if(p==null&&elapsed>=PartyParade.fireworksStartMs()&&elapsed<PartyParade.fireworksStartMs()+8000)p=PartyParade.endPose();
+            if(p!=null){stack.pushPose();stack.translate(p.x(),p.y(),p.z());stack.mulPose(Axis.YP.rotationDegrees((float)-p.yaw()));
+            drawSurpriseFloat(ctx,stack);stack.popPose();}
+        }
+        long start=PartyParade.fireworksStartMs();
+        for(int n=0;n<ParadeFinaleTiming.BURSTS;n++){
+            long age=ParadeFinaleTiming.burstAge(elapsed,start,n);
+            if(ParadeFinaleTiming.burstVisible(age))drawBurst(ctx,stack,age,n,start+n*ParadeFinaleTiming.BURST_SPACING,offset);
+        }
+        if(clubhouseActive())drawClubhouseScene(ctx,stack,center(),clubAge());
+    }
+    public static synchronized void renderHud(GuiGraphicsExtractor g){
+        if(!clubhouseActive()||!ParadeFinaleTiming.spell(clubAge()))return;
+        var mc=Minecraft.getInstance();
+        int w=g.guiWidth(),h=g.guiHeight();
+        String phrase="miska muska Mickey Mouse";
+        float scale=Math.max(1.0f,Math.min(3.3f,(w-18f)/Math.max(1,mc.font.width(phrase))));
+        g.pose().pushMatrix();g.pose().translate(w*.5f,h*.30f);g.pose().scale(scale,scale);
+        // Crisp pale gold lettering with a dark shadow, not a musical or spoken clip.
+        g.centeredText(mc.font,Component.literal(phrase),1,1,0xff252047);
+        g.centeredText(mc.font,Component.literal(phrase),0,0,0xffffdf75);
+        g.pose().popMatrix();
+    }
+    private static Identifier wool(String color){return Identifier.fromNamespaceAndPath("minecraft","textures/block/"+color+"_wool.png");}
+    private static void boxes(LevelRenderContext ctx,PoseStack stack,String color,float[]... shapes){
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(wool(color)),(pose,out)->{for(var b:shapes)box(out,pose,b[0],b[1],b[2],b[3],b[4],b[5]);});
+    }
+    private static float[] b(double x,double y,double z,double X,double Y,double Z){return new float[]{(float)x,(float)y,(float)z,(float)X,(float)Y,(float)Z};}
+    /** The identity of this float's costumed guest is intentionally not announced. */
+    private static void drawSurpriseFloat(LevelRenderContext ctx,PoseStack stack){
+        stack.scale((float)MYSTERY_SCALE,(float)MYSTERY_SCALE,(float)MYSTERY_SCALE);
+        boxes(ctx,stack,"cyan",b(-2.2,.35,-3.2,2.2,1.0,3.2),b(-1.9,1,-2.8,1.9,1.22,2.8));
+        boxes(ctx,stack,"yellow",b(-2.3,.98,-3.3,2.3,1.15,3.3),b(-2.15,.22,-3.15,2.15,.36,3.15),
+            b(-2.05,1.15,-2.85,-1.85,1.55,2.85),b(1.85,1.15,-2.85,2.05,1.55,2.85));
+        boxes(ctx,stack,"black",b(-2.45,.0,-2.35,-2.05,.78,-1.35),b(2.05,0,-2.35,2.45,.78,-1.35),
+            b(-2.45,0,1.35,-2.05,.78,2.35),b(2.05,0,1.35,2.45,.78,2.35));
+        boxes(ctx,stack,"light_blue",b(-1.5,1.22,-2.3,1.5,1.48,2.2),b(-.75,1.5,-.8,.75,1.75,.8));
+        // Star-shaped lanterns and theatrical riser.
+        for(int side:new int[]{-1,1})for(int i=0;i<3;i++){
+            double x=side*1.7,z=-2+i*2;
+            boxes(ctx,stack,"white",b(x-.11,1.4,z-.11,x+.11,1.92,z+.11),b(x-.25,1.61,z-.1,x+.25,1.73,z+.10));
+        }
+        stack.pushPose();stack.translate(0,1.65,0);
+        // Handcrafted wool costume and facial silhouette; no external skin downloads.
+        boxes(ctx,stack,"brown",b(-.37,0,-.25,-.05,.25,.44),b(.05,0,-.25,.37,.25,.44),b(-.34,1.82,-.24,.34,2.18,.27));
+        boxes(ctx,stack,"orange",b(-.27,.22,-.13,-.07,.70,.13),b(.07,.22,-.13,.27,.70,.13),b(-.3,1.75,-.21,.3,2.24,.22),b(-.09,1.91,.19,.09,2.01,.55));
+        boxes(ctx,stack,"red",b(-.38,.68,-.24,.38,1.08,.24),b(-.23,1.04,-.23,-.11,1.5,-.16),b(.11,1.04,-.23,.23,1.5,-.16),b(.20,2.40,-.03,.28,2.83,.10));
+        boxes(ctx,stack,"yellow",b(-.34,1.08,-.23,.34,1.75,.23),b(-.50,1.28,-.17,-.32,1.62,.18),b(.32,1.28,-.17,.50,1.62,.18),
+            b(-.40,2.19,-.34,.40,2.31,.34),b(-.28,2.31,-.23,.28,2.49,.23));
+        boxes(ctx,stack,"blue",b(-.22,1.54,.23,-.04,1.72,.30),b(.04,1.54,.23,.22,1.72,.30),b(-.05,1.59,.22,.05,1.67,.33),b(-.29,2.30,-.24,.29,2.35,.24));
+        boxes(ctx,stack,"white",b(-.53,1.12,-.16,-.30,1.30,.18),b(.30,1.12,-.16,.53,1.30,.18),b(-.22,2.04,.221,-.09,2.16,.255),b(.09,2.04,.221,.22,2.16,.255));
+        boxes(ctx,stack,"black",b(-.16,2.06,.256,-.10,2.14,.275),b(.10,2.06,.256,.16,2.14,.275),b(-.12,1.79,.224,.12,1.83,.25));
+        stack.popPose();
+    }
+
+    private static void resolveFaces(){
+        var mc=Minecraft.getInstance();String session=PartyParade.sessionId();
+        if(faceSession.equals(session)&&!faces.isEmpty())return;
+        LinkedHashSet<UUID> found=new LinkedHashSet<>();
+        if(PartyGamesRelayClient.isConnected())for(var p:PartyGamesRelayClient.players())try{
+            if(p.id().equals(PartyGamesRelayClient.playerId())&&mc.player!=null)found.add(mc.player.getUUID());
+            else if(p.uuid()!=null)found.add(UUID.fromString(p.uuid()));
+        }catch(IllegalArgumentException ignored){}
+        if(found.isEmpty()&&mc.player!=null)found.add(mc.player.getUUID());
+        faces=List.copyOf(found);faceSession=session;
+    }
+    private static Identifier skin(int index){
+        resolveFaces();var mc=Minecraft.getInstance();if(faces.isEmpty())return null;
+        UUID id=faces.get(index%faces.size());
+        if(mc.player!=null&&mc.player.getUUID().equals(id))return mc.player.getSkin().body().texturePath();
+        if(mc.level!=null)for(var p:mc.level.players())if(p.getUUID().equals(id))return p.getSkin().body().texturePath();
+        if(mc.getConnection()!=null){var info=mc.getConnection().getPlayerInfo(id);if(info!=null)return info.getSkin().body().texturePath();}
+        // Profile IDs are enough for the local vanilla default; never call an external skin service.
+        return DefaultPlayerSkin.get(id).body().texturePath();
+    }
+    private static void drawBurst(LevelRenderContext ctx,PoseStack stack,long age,int index,long launch,double offset){
+        var p=PartyParade.poseAt(launch,offset);if(p==null)p=PartyParade.endPose();if(p==null)return;
+        double heading=Math.toRadians(p.yaw()),side=(index%2==0?-1:1)*(1.25+(index/2)*.9);
+        double x=p.x()+Math.cos(heading)*side,z=p.z()-Math.sin(heading)*side,y=p.y()+4.2;
+        double top=8.0+(index%2)*1.5;
+        if(age<ParadeFinaleTiming.LAUNCH){
+            double t=age/(double)ParadeFinaleTiming.LAUNCH;
+            stack.pushPose();stack.translate(x,y+top*t,z);
+            for(int i=0;i<5;i++)boxes(ctx,stack,i%2==0?"yellow":"white",b(-.07,-i*.24,-.07,.07,.15-i*.24,.07));
+            stack.popPose();return;
+        }
+        Identifier tex=skin(index);if(tex==null)return;
+        double spread=ParadeFinaleTiming.pixelSpread(age),fade=ParadeFinaleTiming.fade(age);
+        stack.pushPose();stack.translate(x,y+top,z);
+        Vec3 camera=ctx.gameRenderer().mainCamera().position();
+        stack.mulPose(Axis.YP.rotationDegrees((float)Math.toDegrees(Math.atan2(camera.x-x,camera.z-z))));
+        // 64 individually spaced wool-like cubes sampling exactly one pixel of the player's face.
+        float step=(float)(.45*(.15+.85*spread)),tile=(float)(step*.90*Math.max(.02,fade));
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(tex),(pose,out)->{
+            for(int row=0;row<8;row++)for(int col=0;col<8;col++){
+                float px=(col-3.5f)*step,py=(3.5f-row)*step;
+                float q=(float)((1-spread)*Math.sin((col+row*8)*1.71)*.38);
+                float u1=(8+col+.07f)/64f,v1=(8+row+.07f)/64f,u2=(9+col-.07f)/64f,v2=(9+row-.07f)/64f;
+                pixelCube(out,pose,px-tile/2,py-tile/2,q,px+tile/2,py+tile/2,q+tile*.48f,u1,v1,u2,v2);
+            }
+        });
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(tex),(pose,out)->{
+            for(int row=0;row<8;row++)for(int col=0;col<8;col++){
+                float px=(col-3.5f)*step,py=(3.5f-row)*step,q=(float)((1-spread)*Math.sin((col+row*8)*1.71)*.38)+tile*.48f+.005f;
+                quad(out,pose,px-tile/2,py-tile/2,q,px+tile/2,py+tile/2,q,(40+col+.07f)/64f,(8+row+.07f)/64f,(41+col-.07f)/64f,(9+row-.07f)/64f,255);
+            }
+        });
+        stack.popPose();
+        // A ring of decorative sparkling block fragments expands around each head.
+        for(int i=0;i<12;i++){
+            double a=i*Math.PI/6,r=.6+3.1*spread;
+            stack.pushPose();stack.translate(x+Math.cos(a)*r,y+top+Math.sin(a)*r,z);
+            float q=(float)(.10*fade);boxes(ctx,stack,i%3==0?"yellow":i%3==1?"pink":"light_blue",b(-q,-q,-q,q,q,q));stack.popPose();
+        }
+    }
+
+    private static void drawClubhouseScene(LevelRenderContext ctx,PoseStack stack,Vec3 c,long age){
+        Vec3 from=actorStart!=null&&actorSession.equals(PartyParade.sessionId())?actorStart:new Vec3(c.x,c.y,c.z+8);
+        float angle=(float)Math.toDegrees(Math.atan2(from.x-c.x,from.z-c.z));
+        if(ParadeFinaleTiming.wand(age)){
+            Vec3 m=lerp(from,approach(c,from),ParadeFinaleTiming.walk(age));
+            stack.pushPose();stack.translate(m.x,m.y+1.05,m.z);stack.mulPose(Axis.YP.rotationDegrees(angle+180));
+            stack.translate(.35,.15,.12);stack.mulPose(Axis.ZP.rotationDegrees((float)(-30+27*Math.sin(age/110.0))));
+            boxes(ctx,stack,"white",b(-.025,0,-.025,.025,.75,.025));
+            boxes(ctx,stack,"yellow",b(-.11,.70,-.05,.11,.77,.05),b(-.04,.62,-.05,.04,.88,.05));
+            stack.popPose();
+        }
+        stack.pushPose();stack.translate(c.x,c.y,c.z);stack.mulPose(Axis.YP.rotationDegrees(angle));
+        if(age>=ParadeFinaleTiming.DOORS){
+            double q=ParadeFinaleTiming.doors(age),open=ParadeFinaleTiming.smooth((age-ParadeFinaleTiming.SPELL)/1400.0);
+            for(int side:new int[]{-1,1}){
+                stack.pushPose();stack.translate(side*(8.5-7.15*q),.15+1.1*(1-q),3.4+2.6*(1-q));
+                stack.mulPose(Axis.YP.rotationDegrees((float)(side*78*open)));
+                boxes(ctx,stack,side<0?"yellow":"light_blue",b(-.65,0,-.12,.65,2.6,.12));
+                boxes(ctx,stack,"white",b(-.73,0,-.17,-.57,2.72,.17),b(.57,0,-.17,.73,2.72,.17),b(-.73,2.58,-.17,.73,2.74,.17));
+                boxes(ctx,stack,"orange",b(side*.35-.07,1.12,.12,side*.35+.07,1.26,.25));
+                stack.popPose();
+            }
+        }
+        if(ParadeFinaleTiming.spell(age)||ParadeFinaleTiming.building(age)&&age<ParadeFinaleTiming.LANDED){
+            for(int i=0;i<18;i++){
+                double angle2=i*Math.PI/9+age/340.0,ring=3.2+1.9*Math.sin(age/4000.0),yy=.8+(i%3)*1.2+Math.sin(age/250.0+i)*.6;
+                stack.pushPose();stack.translate(Math.cos(angle2)*ring,yy,Math.sin(angle2)*ring);
+                boxes(ctx,stack,i%2==0?"yellow":"white",b(-.08,-.08,-.08,.08,.08,.08));stack.popPose();
+            }
+        }
+        if(ParadeFinaleTiming.building(age)){
+            stack.pushPose();stack.translate(0,ParadeFinaleTiming.drop(age),0);
+            drawClubhouse(ctx,stack);stack.popPose();
+        }
+        stack.popPose();
+    }
+
+    /** An original, toy-like block-built clubhouse: stepped round body, black domed roof,
+     * oversized ears, colorful entrance, windows, trim and a little yellow shoe-shaped stoop. */
+    private static void drawClubhouse(LevelRenderContext ctx,PoseStack stack){
+        boxes(ctx,stack,"lime",b(-4.5,0,-3.8,4.5,.28,3.8),b(-3.9,.28,-4.2,3.9,.42,4.2));
+        boxes(ctx,stack,"yellow",b(-3.4,.42,-2.75,3.4,.70,2.75),b(-1.5,.42,2.75,1.5,.70,4.15));
+        List<float[]> red=new ArrayList<>();
+        for(int z=-3;z<=3;z++){
+            double width=Math.abs(z)==3?1.8:Math.abs(z)==2?2.7:3.25;
+            // Leave a full doorway in the front strip.
+            if(z==3){red.add(b(-width,.7,z-.5,-.76,3.6,z+.5));red.add(b(.76,.7,z-.5,width,3.6,z+.5));red.add(b(-.76,2.6,z-.5,.76,3.6,z+.5));}
+            else red.add(b(-width,.7,z-.5,width,3.6,z+.5));
+        }
+        boxes(ctx,stack,"red",red.toArray(float[][]::new));
+        boxes(ctx,stack,"white",b(-1.75,1.65,3.51,-.96,2.44,3.60),b(.96,1.65,3.51,1.75,2.44,3.60),
+            b(-.90,.7,3.51,-.72,2.7,3.67),b(.72,.7,3.51,.90,2.7,3.67),b(-.90,2.54,3.51,.90,2.74,3.67));
+        boxes(ctx,stack,"light_blue",b(-1.66,1.75,3.60,-1.05,2.35,3.66),b(1.05,1.75,3.60,1.66,2.35,3.66),
+            b(-3.27,1.6,-1.1,-3.19,2.38,-.10),b(3.19,1.6,-1.1,3.27,2.38,-.10));
+        boxes(ctx,stack,"yellow",b(-.67,.70,3.49,.67,2.50,3.61),b(-.95,.42,3.60,.95,.70,4.48),b(-1.2,.24,4.48,1.2,.45,4.87));
+        boxes(ctx,stack,"orange",b(.43,1.55,3.62,.54,1.66,3.76));
+        // Stepped black cap and round-profile ear volumes.
+        boxes(ctx,stack,"black",b(-3.5,3.58,-2.96,3.5,4.15,2.96),b(-2.85,4.15,-2.55,2.85,4.75,2.55),
+            b(-2.0,4.75,-1.75,2.0,5.18,1.75),b(-1.25,5.18,-1.10,1.25,5.40,1.10));
+        for(int side:new int[]{-1,1}){
+            double x=side*2.35;
+            boxes(ctx,stack,"black",b(x-.72,4.66,-.58,x+.72,6.95,.58),b(x-1.10,5.05,-.58,x+1.10,6.57,.58),
+                b(x-.96,4.84,-.58,x+.96,6.79,.58));
+        }
+        boxes(ctx,stack,"orange",b(-.18,5.40,-.18,.18,6.0,.18));
+        boxes(ctx,stack,"yellow",b(-.38,5.9,-.05,.38,6.08,.05),b(-.09,5.65,-.05,.09,6.3,.05));
+    }
+
+    private static void pixelCube(VertexConsumer out,PoseStack.Pose pose,float x,float y,float z,float X,float Y,float Z,float u1,float v1,float u2,float v2){
+        quad(out,pose,x,y,Z,X,Y,Z,u1,v1,u2,v2,255);
+        textureFace(out,pose,X,y,z,x,y,z,x,Y,z,X,Y,z,0,0,-1,u1,v1,u2,v2,160);
+        textureFace(out,pose,x,y,z,x,y,Z,x,Y,Z,x,Y,z,-1,0,0,u1,v1,u2,v2,175);
+        textureFace(out,pose,X,y,Z,X,y,z,X,Y,z,X,Y,Z,1,0,0,u1,v1,u2,v2,175);
+        textureFace(out,pose,x,Y,Z,X,Y,Z,X,Y,z,x,Y,z,0,1,0,u1,v1,u2,v2,215);
+        textureFace(out,pose,x,y,z,X,y,z,X,y,Z,x,y,Z,0,-1,0,u1,v1,u2,v2,150);
+    }
+    private static void quad(VertexConsumer out,PoseStack.Pose pose,float x,float y,float z,float X,float Y,float Z,float u1,float v1,float u2,float v2,int shade){
+        textureFace(out,pose,x,y,z,X,y,Z,X,Y,Z,x,Y,z,0,0,1,u1,v1,u2,v2,shade);
+    }
+    private static void box(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float X,float Y,float Z){
+        textureFace(out,p,x,y,Z,X,y,Z,X,Y,Z,x,Y,Z,0,0,1,0,0,1,1,255);
+        textureFace(out,p,X,y,z,x,y,z,x,Y,z,X,Y,z,0,0,-1,0,0,1,1,255);
+        textureFace(out,p,x,y,z,x,y,Z,x,Y,Z,x,Y,z,-1,0,0,0,0,1,1,220);
+        textureFace(out,p,X,y,Z,X,y,z,X,Y,z,X,Y,Z,1,0,0,0,0,1,1,220);
+        textureFace(out,p,x,Y,Z,X,Y,Z,X,Y,z,x,Y,z,0,1,0,0,0,1,1,255);
+        textureFace(out,p,x,y,z,X,y,z,X,y,Z,x,y,Z,0,-1,0,0,0,1,1,190);
+    }
+    private static void textureFace(VertexConsumer out,PoseStack.Pose p,
+            float x,float y,float z,float X,float Y,float Z,float a,float b,float c,float A,float B,float C,
+            float nx,float ny,float nz,float u1,float v1,float u2,float v2,int shade){
+        vertex(out,p,x,y,z,u1,v2,nx,ny,nz,shade);vertex(out,p,X,Y,Z,u2,v2,nx,ny,nz,shade);
+        vertex(out,p,a,b,c,u2,v1,nx,ny,nz,shade);vertex(out,p,A,B,C,u1,v1,nx,ny,nz,shade);
+    }
+    private static void vertex(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float u,float v,float nx,float ny,float nz,int shade){
+        out.addVertex(p,x,y,z).setColor(shade,shade,shade,255).setUv(u,v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LIGHT).setNormal(p,nx,ny,nz);
+    }
+}
