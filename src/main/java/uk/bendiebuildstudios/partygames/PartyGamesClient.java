@@ -465,6 +465,12 @@ public final class PartyGamesClient implements ClientModInitializer {
         // the same name. Registering both causes sendCommand("characters") to be intercepted
         // by the client command dispatcher again, recursively executing until StackOverflowError.
         ClientSendMessageEvents.ALLOW_COMMAND.register(command->{
+            String rootCommand=command.strip().toLowerCase(java.util.Locale.ROOT);
+            if((rootCommand.equals("bmap")||rootCommand.startsWith("bmap "))&&!authorizedDeveloper()){
+                var client=Minecraft.getInstance();
+                if(client.player!=null)client.player.sendSystemMessage(Component.literal("§cDeveloper access is restricted."));
+                return false;
+            }
             var destination=MenuCommandRouting.route(command);
             if(destination==null)return true;
             openCommandDestination(destination);return false;
@@ -811,7 +817,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("save").executes(context -> PartyMapEditor.save(context.getSource())))
                 .then(ClientCommands.literal("stop").executes(context -> PartyMapEditor.stop(context.getSource()))));
 
-            dispatcher.register(ClientCommands.literal("bmap")
+            dispatcher.register(ClientCommands.literal("bmap").requires(source->authorizedDeveloper())
                 .then(ClientCommands.literal("setcrate")
                     .executes(context -> setCrateModel("all",context.getSource()))
                     .then(ClientCommands.argument("type",StringArgumentType.word())
