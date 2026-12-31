@@ -38,6 +38,8 @@ public final class PartyGamesGameScreen extends Screen {
     private static final int BRITISH_TICKET_GAP = 8;
     private static final int STANDARD_CELL_WIDTH = 48;
     private static final int STANDARD_CELL_HEIGHT = 31;
+    private int americanCellHeight(){return Math.max(16,Math.min(STANDARD_CELL_HEIGHT,(this.height-136)/5));}
+    private int americanStartY(int h){return Math.min(Math.max(105,(this.height-120-5*h)/2)+8,Math.max(76,this.height-5*h-26));}
     private static final int IMAGE_CELL_WIDTH = 58;
     private static final int IMAGE_CELL_HEIGHT = 48;
     private static final int ARCADE_CELL_WIDTH = 62;
@@ -323,15 +325,6 @@ public final class PartyGamesGameScreen extends Screen {
             graphics.fill(startX - 3, startY + 5 * cellH - 3, startX + 5 * cellW, startY + 5 * cellH, 0xFFE2E8FF);
             graphics.fill(startX - 3, startY, startX, startY + 5 * cellH - 3, 0xFFE2E8FF);
             graphics.fill(startX + 5 * cellW - 3, startY, startX + 5 * cellW, startY + 5 * cellH - 3, 0xFFE2E8FF);
-            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75) {
-                String[] bingoLetters={"B","I","N","G","O"};
-                for(int c=0;c<5;c++){
-                    int lx=startX+c*cellW+2,ly=startY-18;
-                    graphics.fill(lx,ly,lx+cellW-6,ly+15,0xFF26354B);
-                    graphics.fill(lx,ly,lx+cellW-6,ly+2,0xFFFFD84D);
-                    graphics.centeredText(this.font,Component.literal(bingoLetters[c]),lx+(cellW-6)/2,ly+3,0xFFFFFFFF);
-                }
-            }
             for (int r = 0; r < 5; r++) for (int c = 0; c < 5; c++) {
                 int x = startX + c * cellW;
                 int y = startY + r * cellH;
@@ -367,11 +360,22 @@ public final class PartyGamesGameScreen extends Screen {
                 }
             }
         } else {
+            boolean american=PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75;
             int cellW = STANDARD_CELL_WIDTH;
-            int cellH = STANDARD_CELL_HEIGHT;
+            int cellH = american?americanCellHeight():STANDARD_CELL_HEIGHT;
             int startX = centre - (5 * cellW) / 2;
-            int startY = Math.max(105, (this.height - 120 - 5 * cellH) / 2)
-                + (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75 ? 8 : 0);
+            int startY = american?americanStartY(cellH):Math.max(105,(this.height-120-5*cellH)/2);
+            if(american)boardBottomForCaption=startY+5*cellH;
+            if (PartyGamesGameState.mode == PartyGamesGameState.Mode.AMERICAN_75) {
+                String[] bingoLetters={"B","I","N","G","O"};
+                for(int c=0;c<5;c++){
+                    int lx=startX+c*cellW+2,ly=startY-18;
+                    graphics.fill(lx,ly,lx+cellW-6,ly+15,0xFF26354B);
+                    graphics.fill(lx,ly,lx+cellW-6,ly+2,0xFFFFD84D);
+                    graphics.centeredText(this.font,Component.literal(bingoLetters[c]),lx+(cellW-6)/2,ly+3,0xFFFFFFFF);
+                }
+            }
+
             graphics.fill(startX, startY, startX + 5 * cellW, startY + 5 * cellH, CosmeticProfile.cardColour());
             graphics.fill(startX - 3, startY - 3, startX + 5 * cellW, startY, 0xFFE2E8FF);
             graphics.fill(startX - 3, startY + 5 * cellH - 3, startX + 5 * cellW, startY + 5 * cellH, 0xFFE2E8FF);
@@ -426,15 +430,17 @@ public final class PartyGamesGameScreen extends Screen {
                 }
             }
             if(!line.isEmpty())lines.add(line.toString());
-            if(lines.size()>6){
-                lines=new java.util.ArrayList<>(lines.subList(0,6));
-                String last=lines.get(5);
-                while(this.font.width(last+"...")>captionWidth&&last.length()>8)last=last.substring(0,last.length()-1);
-                lines.set(5,last+"...");
-            }
             int lineHeight=11;
+            boolean americanCaption=PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75&&boardBottomForCaption>0;
+            int maxLines=americanCaption?Math.max(1,Math.min(6,(this.height-boardBottomForCaption-16)/lineHeight)):6;
+            if(lines.size()>maxLines){
+                lines=new java.util.ArrayList<>(lines.subList(0,maxLines));
+                String last=lines.get(maxLines-1);
+                while(this.font.width(last+"...")>captionWidth&&!last.isEmpty())last=last.substring(0,last.length()-1);
+                lines.set(maxLines-1,last+"...");
+            }
             int captionBase=boardBottomForCaption>0?Math.min(this.height-58,boardBottomForCaption+18):88;
-            int captionY=captionBase-(lines.size()-1)*lineHeight;
+            int captionY=americanCaption?boardBottomForCaption+10:captionBase-(lines.size()-1)*lineHeight;
             // Keep short captions snug around their actual text, not a fixed screen-wide banner.
             int actualWidth=Math.min(captionWidth,lines.stream().mapToInt(this.font::width).max().orElse(0))+12;
             int left=centre-actualWidth/2;
@@ -1091,11 +1097,11 @@ public final class PartyGamesGameScreen extends Screen {
                 int cellW = grid == 4 ? ARCADE_CELL_WIDTH : PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5
                     ? Math.max(16, Math.round(Math.max(20, Math.min(IMAGE_CELL_WIDTH, (this.width - 150) / 5)) * 0.8F)) : STANDARD_CELL_WIDTH;
                 int cellH = grid == 4 ? ARCADE_CELL_HEIGHT : PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5
-                    ? Math.max(12, Math.round(Math.max(14, Math.min(IMAGE_CELL_HEIGHT, (this.height - 100) / 5)) * 0.8F)) : STANDARD_CELL_HEIGHT;
+                    ? Math.max(12, Math.round(Math.max(14, Math.min(IMAGE_CELL_HEIGHT, (this.height - 100) / 5)) * 0.8F)) : PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75?americanCellHeight():STANDARD_CELL_HEIGHT;
                 int startX = centre - (grid * cellW) / 2;
                 int startY = PartyGamesGameState.mode == PartyGamesGameState.Mode.IMAGE_5X5
-                    ? Math.max(88,(this.height-105-grid*cellH)/2)
-                    : Math.max(105, (this.height - 120 - grid * cellH) / 2);
+                    ? Math.max(96,(this.height-105-grid*cellH)/2)+8
+                    : PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75?americanStartY(cellH):Math.max(105,(this.height-120-grid*cellH)/2);
                 int col = (int) ((mouseX - startX) / cellW);
                 int row = (int) ((mouseY - startY) / cellH);
                 if (col >= 0 && col < grid && row >= 0 && row < grid &&
