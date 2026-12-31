@@ -82,12 +82,22 @@ public final class BingoHallManager {
     public static boolean waypointTracking() { loadPreference();return waypointTracking && waypoint != null && warpPoint != null; }
 
     static final java.util.List<String> PRESETS=java.util.List.of("british","american","arcade","food","disney","marvel","fortnite","pokemon","imaginefun");
+    static List<String> themes(){return PRESETS;}
+    private static String validTheme(String value){String id=value==null?"":value.toLowerCase(Locale.ROOT).strip();return PRESETS.contains(id)?id:"";}
+    /** Templates are identifiers only; saved halls are independently named JSON files. */
+    static String themeOf(String hall){
+        if(hall==null||hall.isBlank()||!Files.isRegularFile(file(hall)))return "";
+        try{JsonObject j=JsonParser.parseString(Files.readString(file(hall))).getAsJsonObject();if(j.has("theme")){String theme=validTheme(j.get("theme").getAsString());if(!theme.isBlank())return theme;}}catch(Exception ignored){}
+        return validTheme(hall);
+    }
     static String hallForPreset(PartyGamesGameState.Mode mode,PartyGamesImageTheme.Theme theme){
         loadPreference();
         if(!preferredHall.isBlank()&&!savedHall(preferredHall).isBlank())return preferredHall;
         String id=switch(mode){case BRITISH_90->"british";case AMERICAN_75->"american";case ARCADE_4X4->"arcade";case IMAGE_5X5->theme.id();};
-        String matched=savedHall(id);
-        return matched.isBlank()?activeHall:matched;
+        if(id.equals(themeOf(activeHall)))return activeHall;
+        String named=hallNames().stream().filter(h->id.equals(themeOf(h))).findFirst().orElse("");
+        if(!named.isBlank())return named;
+        return !savedHall(activeHall).isBlank()?activeHall:hallNames().stream().findFirst().orElse("");
     }
     static void selectPreset(PartyGamesGameState.Mode mode,PartyGamesImageTheme.Theme theme){
         readVenue(hallForPreset(mode,theme));
@@ -139,7 +149,11 @@ public final class BingoHallManager {
         if(!travel.isBlank())client.player.sendSystemMessage(Component.literal("§eGoing to the hall is OPTIONAL. To join in person, use "+travel+"."));
     }
     public static int create(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        loadPreference();String name = safeName(requested);
+        String legacy=validTheme(requested);return create(requested,legacy.isBlank()?"british":legacy,source);
+    }
+    public static int create(String requested,String template,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        loadPreference();String name = safeName(requested),theme=validTheme(template);
+        if(theme.isBlank()){source.sendFeedback(Component.literal("§cChoose a theme: "+String.join(", ",PRESETS)));return 0;}
         if (name.isBlank()) { source.sendFeedback(Component.literal("§cChoose a Bingo hall name.")); return 0; }
         if(!name.equals(activeHall)&&PartyBingoNpc.isRecordingWalk()){
             source.sendFeedback(Component.literal("§cStop the caller walk recording before creating another hall."));return 0;
@@ -153,10 +167,10 @@ public final class BingoHallManager {
                 source.sendFeedback(Component.literal("§c" + PartyMapNameRegistry.conflictMessage(name))); return 0;
             }
             JsonObject data = new JsonObject();
-            data.addProperty("name", name);
+            data.addProperty("name", name);data.addProperty("theme",theme);
             Files.writeString(target, data.toString(), StandardCharsets.UTF_8);
             activeHall = name; waypoint = null; warpPoint = null; activeWarpCommand=""; waypointTracking = false;prefer(name);
-            source.sendFeedback(Component.literal("§aCreated Bingo hall " + name + ". Bingo NPC setup and animations will be saved separately for this hall."));
+            source.sendFeedback(Component.literal("§aCreated Bingo hall "+name+" linked to "+theme+". Any Bingo theme can be played here."));
             return 1;
         } catch (IOException ex) {
             source.sendFeedback(Component.literal("§cCould not create Bingo hall: " + ex.getMessage())); return 0;
@@ -179,9 +193,8 @@ public final class BingoHallManager {
         if(!name.equals(activeHall)&&PartyGamesGameState.active){
             source.sendFeedback(Component.literal("§cFinish the active Bingo round before switching halls."));return 0;
         }
-        if(PRESETS.contains(name)&&!Files.exists(file(name)))return create(name,source);
         if (name.isBlank() || !Files.isRegularFile(file(name))) {
-            source.sendFeedback(Component.literal("§cBingo hall not found. Create it with /bmap hall create " + name + ".")); return 0;
+            source.sendFeedback(Component.literal("§cBingo hall not found. Create it with /bmap hall create "+name+" <theme>.")); return 0;
         }
         try {
             JsonObject data = JsonParser.parseString(Files.readString(file(name), StandardCharsets.UTF_8)).getAsJsonObject();
@@ -190,14 +203,14 @@ public final class BingoHallManager {
             warpPoint = readPoint(data.get("warpPoint"));
             activeWarpCommand=readWarpCommand(data);
             waypointTracking = false;prefer(name);
-            source.sendFeedback(Component.literal("§a" + (editing ? "Editing" : "Active Bingo hall") + ": " + name + ". Minigame maps are unchanged."));
+            String template=themeOf(name);source.sendFeedback(Component.literal("§a"+(editing?"Editing":"Active Bingo hall")+": "+name+(template.isBlank()?"":" • "+template)+" • all themes supported."));
             return 1;
         } catch (Exception ex) {
             source.sendFeedback(Component.literal("§cCould not load Bingo hall " + name + ": " + ex.getMessage())); return 0;
         }
     }
     public static List<String> hallNames() {
-        var names = new java.util.LinkedHashSet<String>(PRESETS);
+        var names = new java.util.LinkedHashSet<String>();
         try {
             if (Files.isDirectory(directory())) try (var files = Files.list(directory())) {
                 files.filter(p -> p.getFileName().toString().endsWith(".json"))
@@ -217,9 +230,19 @@ public final class BingoHallManager {
             source.sendFeedback(Component.literal("§cCould not list Bingo halls: " + ex.getMessage())); return 0;
         }
         names.sort(String.CASE_INSENSITIVE_ORDER);
-        source.sendFeedback(Component.literal("§eSaved Bingo halls: " + (names.isEmpty() ? "none" : String.join(", ", names))
+        source.sendFeedback(Component.literal("§eSaved Bingo halls: " + (names.isEmpty() ? "none" : String.join(", ", names.stream().map(n->{String theme=themeOf(n);return theme.isBlank()?n:n+" ("+theme+")";}).toList()))
             + (activeHall.isBlank() ? "" : " • Active: " + activeHall)));
         return names.isEmpty() ? 0 : 1;
+    }
+    /** Change only the association; keep positions, route, NPC files and all other data untouched. */
+    static int changeTheme(String requested,String newTheme,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        String hall=resolveTarget(requested,source),theme=validTheme(newTheme);if(hall.isBlank())return 0;
+        if(theme.isBlank()){source.sendFeedback(Component.literal("§cChoose a theme: "+String.join(", ",PRESETS)));return 0;}
+        if(PartyGamesGameState.active){source.sendFeedback(Component.literal("§cFinish Bingo before changing the hall theme."));return 0;}
+        try{Path path=file(hall);JsonObject data=JsonParser.parseString(Files.readString(path)).getAsJsonObject();data.addProperty("theme",theme);Path tmp=path.resolveSibling(path.getFileName()+".tmp");Files.writeString(tmp,data.toString(),StandardCharsets.UTF_8);
+            try{Files.move(tmp,path,java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}catch(java.nio.file.AtomicMoveNotSupportedException e){Files.move(tmp,path,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+            source.sendFeedback(Component.literal("§a"+hall+" is now linked to "+theme+". Existing setup kept; all themes remain playable."));return 1;
+        }catch(Exception e){source.sendFeedback(Component.literal("§cCould not change the hall theme: "+e.getMessage()));return 0;}
     }
     /** Save the block where the server's /warp command deposits players. */
     public static int setWarpPoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
@@ -281,7 +304,7 @@ public final class BingoHallManager {
         String hall=resolveTarget(requested,source); if(hall.isBlank())return 0;
         try{
             JsonObject data=JsonParser.parseString(Files.readString(file(hall),StandardCharsets.UTF_8)).getAsJsonObject();
-            source.sendFeedback(Component.literal("§e"+hall+(hall.equals(activeHall)?" (active)":"")+": warp "+readPoint(data.get("warpPoint"))+" • waypoint "+readPoint(data.get("waypoint"))+" • travel command "+(readWarpCommand(data).isBlank()?globalWarp():readWarpCommand(data))));
+            source.sendFeedback(Component.literal("§e"+hall+(hall.equals(activeHall)?" (active)":"")+" • theme "+(themeOf(hall).isBlank()?"unlinked":themeOf(hall))+": warp "+readPoint(data.get("warpPoint"))+" • waypoint "+readPoint(data.get("waypoint"))+" • travel command "+(readWarpCommand(data).isBlank()?globalWarp():readWarpCommand(data))));
             return BingoHologramManager.status(hall,source);
         }catch(Exception e){source.sendFeedback(Component.literal("§cCould not read hall "+hall+": "+e.getMessage()));return 0;}
     }

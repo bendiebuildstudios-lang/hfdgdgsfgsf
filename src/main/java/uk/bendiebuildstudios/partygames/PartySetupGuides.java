@@ -48,7 +48,7 @@ final class PartySetupGuides {
         "Run /amap hungergames check to review setup. Use /hg, select the arena, add players with /hg add <player> if needed and stand on the pads. Test loot, shields, eliminations, winner podium and return warp. /hg end ends the match; /hg clear clears the selection."
     );
     static final List<String> BINGO = List.of(
-        "Create /bmap create <hall> or use /bmap use <hall>. /bmap edit <hall> reopens a hall and /bmap list lists saved halls. Keep one hall per venue or preset.",
+        "Create /bmap hall create <hall> <theme>. /bmap hall themes lists background templates; /bmap hall list shows actual saved halls. Use /bmap hall use <hall> to play any theme there. /bmap hall convert <hall> <theme> changes its link without deleting the setup.",
         "Stand where the server warp drops players and run /bmap warp <hall>. Walk to the Bingo arrival point and run /bmap waypoint <hall>. Set the announced travel command with /bmap warpcommand <hall|all> /visit YourName.",
         "Return to the warp landing, then use /bmap track <hall>. Follow the glowing route and toggle it off with the same command. Check /bmap hall status <hall>.",
         "Stand where the caller should appear: /bmap npc setup <hall>. /bmap npc name <hall> <name> sets its name and /bmap npc skin <hall> <url> sets its skin.",
@@ -57,8 +57,8 @@ final class PartySetupGuides {
         "Preview both displays with /bmap hologram preview <hall>, or preview one type with /bmap hologram preview <hall> <number|history> [sample]. Use /bmap hologram stop to stop the preview; /bmap hologram remove <hall> <number|history|all> and /bmap hologram status <hall> manage saved locations.",
         "For each card table, look at the chair top and run /bmap cardtable chair <hall> <seat>. Then face the same way as a seated player, look at the table top, and run /bmap cardtable set <hall> <seat>. Repeat for each chair, using distinct seat names. During Bingo the closest chair displays your live card; party members can see it while you remain there.",
         "Check the table with /bmap cardtable preview <hall> while looking at it. /bmap cardtable remove <hall> removes the looked-at table. Players right-click their own card cells to mark called numbers, or right-click the table side to hide it. Other players' cards are read-only. Missed calls glow yellow, and an equipped pet sits beside the card.",
-        "For Disney only: look at each ingredient and run /bmap disney snowwoman <part> <hall> for wool1, wool2, stick1, stick2, carrot, button1 and button2.",
-        "For Disney, stand at the assembly point facing the right direction: /bmap disney snowwoman set <hall>. Check /bmap disney snowwoman status <hall>. Rehearse with /bmap disney snowwoman preview <hall>; stop hides the preview.",
+        "For Disney in any hall, the seven snowman pieces spawn and fly together automatically around the saved caller anchor. No separate piece setup is needed.",
+        "For Disney, rehearse with /bmap disney snowwoman preview <hall>; stop hides the preview. Optionally override the assembly point with /bmap disney snowwoman set <hall>. Check /bmap disney snowwoman status <hall>.",
         "Open /bingo and run a practice round. Verify the caller, displays, animations and route. Switch to another hall via /bmap use <hall> to check its settings remain separate."
     );
     static final List<String> COSMETICS = List.of(

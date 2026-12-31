@@ -42,6 +42,9 @@ final class BingoHallCommands {
         bmap.addChild(BingoCardTables.commands().build());
         var venue=bmap.getChild("hall");
         venue.addChild(ClientCommands.literal("auto").executes(c->BingoHallManager.auto(c.getSource())).build());
+        venue.addChild(ClientCommands.literal("themes").executes(c->{c.getSource().sendFeedback(net.minecraft.network.chat.Component.literal("§eBingo theme templates: "+String.join(", ",BingoHallManager.themes())));return 1;}).build());
+        for(String verb:List.of("theme","convert"))venue.addChild(ClientCommands.literal(verb).then(hall().then(ClientCommands.argument("theme",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(BingoHallManager.themes(),b)).executes(c->BingoHallManager.changeTheme(target(c),StringArgumentType.getString(c,"theme"),c.getSource())))).build());
+        venue.getChild("create").getChild("name").addChild(ClientCommands.argument("theme",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(BingoHallManager.themes(),b)).executes(c->BingoHallManager.create(StringArgumentType.getString(c,"name"),StringArgumentType.getString(c,"theme"),c.getSource())).build());
         extend(venue.getChild("addwarp"),BingoHallManager::setWarpPoint);
         extend(venue.getChild("waypoint"),BingoHallManager::setWaypoint);
         extend(venue.getChild("track"),BingoHallManager::toggleWaypoint);

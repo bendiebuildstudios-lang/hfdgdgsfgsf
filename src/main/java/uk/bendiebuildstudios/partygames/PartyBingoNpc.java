@@ -34,8 +34,8 @@ public final class PartyBingoNpc {
     }
     private static String liveTheme(){return PartyGamesGameState.imageTheme.id();}
     private static String presetProfile(String hall){
-        if(!BingoHallManager.PRESETS.contains(hall))return "";
-        return List.of("british","american","arcade").contains(hall)?hall:profileKey("image",hall);
+        String template=BingoHallManager.themeOf(hall);if(template.isBlank())return "";
+        return List.of("british","american","arcade").contains(template)?template:profileKey("image",template);
     }
     private static String configuredProfile(){return profileKey(gameMode,imageTheme);}
     private static JsonObject profileData(String hall) {
@@ -59,7 +59,8 @@ public final class PartyBingoNpc {
         String selected=validSkinValue(nested(data,"skins").get(key));
         if(!selected.isBlank())return selected;
         // Legacy single-skin files belong to their preset or explicitly saved mode only.
-        if(!key.equals(presetProfile(hall))&&!key.equals(profileKey(savedText(data,"gameMode","british"),savedText(data,"imageTheme","food"))))return "";
+        String legacyKey=data.has("gameMode")?profileKey(savedText(data,"gameMode","british"),savedText(data,"imageTheme","food")):presetProfile(hall);
+        if(!key.equals(legacyKey))return "";
         return validSkinValue(data.get("skinUrl"));
     }
     private record CallerLook(String skin,String hatModel){}
@@ -107,6 +108,7 @@ public final class PartyBingoNpc {
         profiles=new JsonObject();hats=new JsonObject();OTHER_HALLS.clear();
         configured=false; x=0; y=0; z=0; yaw=0; name="Bingo Caller"; skinUrl="";
         gameMode="british"; imageTheme="food"; number=1; walkFrames.clear();
+        String template=BingoHallManager.themeOf(hall);if(!template.isBlank()){gameMode=List.of("british","american","arcade").contains(template)?template:"image";if(gameMode.equals("image"))imageTheme=template;}
         recordingWalk=false; playingWalk=false; walkIndex=0; talkTicks=0; previewTicks=0;
         try {
             JsonObject data = JsonParser.parseString(Files.readString(file(), StandardCharsets.UTF_8)).getAsJsonObject();
@@ -117,8 +119,8 @@ public final class PartyBingoNpc {
             yaw = data.has("yaw") ? data.get("yaw").getAsFloat() : 0;
             name = data.has("name") ? data.get("name").getAsString() : "Bingo Caller";
             skinUrl = validSkinValue(data.get("skinUrl"));
-            gameMode = data.has("gameMode") ? data.get("gameMode").getAsString() : "british";
-            imageTheme = data.has("imageTheme") ? data.get("imageTheme").getAsString() : "food";
+            gameMode = data.has("gameMode") ? data.get("gameMode").getAsString() : gameMode;
+            imageTheme = data.has("imageTheme") ? data.get("imageTheme").getAsString() : imageTheme;
             hats=nested(data,"hats");
             if(data.has("skins")&&data.get("skins").isJsonObject())profiles=data.getAsJsonObject("skins");
             else if(!skinUrl.isBlank())profiles.addProperty(profileKey(gameMode,imageTheme),skinUrl);
@@ -167,10 +169,11 @@ public final class PartyBingoNpc {
     }
     public static synchronized int setup(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         Minecraft c = Minecraft.getInstance(); if (c.player == null || !requireHall(source)) return 0; load();
-        String preset=hallKey();
+        String preset=BingoHallManager.themeOf(hallKey());
         if(BingoHallManager.PRESETS.contains(preset)){
             gameMode=java.util.List.of("british","american","arcade").contains(preset)?preset:"image";
             if(gameMode.equals("image"))imageTheme=preset;
+            skinUrl=validSkinValue(profiles.get(configuredProfile()));
         }
         x=c.player.getX(); y=c.player.getY(); z=c.player.getZ(); yaw=c.player.getYRot(); configured=true; previewTicks=120;
         return saveFeedback(source, "Bingo caller position saved. Record a walk with /bmap recordwalk.");
@@ -290,6 +293,18 @@ public final class PartyBingoNpc {
         }
         if (talkTicks > 0) talkTicks--;
         if (previewTicks>0) previewTicks--;
+    }
+    /** Immutable saved caller anchor for automatic snow-woman assembly, not a transient walk frame. */
+    static synchronized PartyDisneySnowWoman.Anchor savedAssemblyAnchor(){
+        load();if(!configured)return null;
+        try{
+            JsonObject data=JsonParser.parseString(Files.readString(file(),StandardCharsets.UTF_8)).getAsJsonObject();
+            if(!data.has("configured")||!data.get("configured").getAsBoolean())return null;
+            double ax=data.get("x").getAsDouble(),ay=data.get("y").getAsDouble(),az=data.get("z").getAsDouble();
+            float facing=data.get("yaw").getAsFloat();
+            if(!Double.isFinite(ax)||!Double.isFinite(ay)||!Double.isFinite(az)||!Float.isFinite(facing))return null;
+            return new PartyDisneySnowWoman.Anchor(ax,ay,az,facing);
+        }catch(Exception ignored){return null;}
     }
     public static synchronized boolean visible(){load();return configured&&(previewTicks>0||playingWalk||PartyGamesGameState.active);}
     public static synchronized double x(){load();return x;}

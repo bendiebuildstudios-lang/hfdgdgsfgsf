@@ -18,7 +18,10 @@ import net.minecraft.network.chat.Component;
 public final class PartyDisneySnowWoman {
     private static final String[] PARTS = {"wool1","wool2","stick1","stick2","carrot","button1","button2"};
     private static final Map<String, BlockPos> SOURCES = new LinkedHashMap<>();
-    private static BlockPos target;
+    private static BlockPos target; // optional manual override, never written by automatic layout
+    record Anchor(double x,double y,double z,float yaw){}
+    private static Anchor animationAnchor;
+    private static final Map<String,double[]> ANIMATION_SOURCES=new LinkedHashMap<>();
     private static float targetYaw;
     private static String olafSkinUrl="";
     public static final float PART_SCALE=1.65f;
@@ -127,19 +130,43 @@ public final class PartyDisneySnowWoman {
         return result;
     }
     public static synchronized String olafSkinUrl(){load();return olafSkinUrl;}
-    public static synchronized double callerX(){return target==null?0:target.getX()+.5;}
-    public static synchronized double callerY(){return target==null?0:target.getY();}
-    public static synchronized double callerZ(){return target==null?0:target.getZ()+.5;}
+    public static synchronized double callerX(){return animationAnchor==null?0:animationAnchor.x();}
+    public static synchronized double callerY(){return animationAnchor==null?0:animationAnchor.y();}
+    public static synchronized double callerZ(){return animationAnchor==null?0:animationAnchor.z();}
+    private static Anchor configuredAnchor(){
+        if(target!=null)return new Anchor(target.getX()+.5,target.getY(),target.getZ()+.5,targetYaw);
+        return PartyBingoNpc.savedAssemblyAnchor();
+    }
+    /** A compact floating fan in front of the caller. It is virtual; the hall requires no floor ingredients. */
+    static double[] automaticSource(Anchor anchor,int index){
+        double[] horizontal={-2.15,2.15,-2.55,2.55,0,-1.15,1.15};
+        double[] height={2.1,2.7,1.15,1.15,3.4,2.95,2.95};
+        double[] depth={1.35,1.35,1.15,1.15,1.9,2.2,2.2};
+        double angle=Math.toRadians(anchor.yaw()),x=horizontal[index],z=depth[index];
+        return new double[]{anchor.x()+x*Math.cos(angle)-z*Math.sin(angle),
+            anchor.y()+height[index],anchor.z()+x*Math.sin(angle)+z*Math.cos(angle)};
+    }
+    private static boolean prepareAnimation(){
+        animationAnchor=configuredAnchor();ANIMATION_SOURCES.clear();
+        if(animationAnchor==null)return false;
+        for(int i=0;i<PARTS.length;i++){
+            String part=PARTS[i];BlockPos source=SOURCES.get(part);
+            ANIMATION_SOURCES.put(part,source==null?automaticSource(animationAnchor,i):
+                new double[]{source.getX()+.5,source.getY()+.5,source.getZ()+.5});
+        }
+        return true;
+    }
 
     public static synchronized int status(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load();
         int configured = SOURCES.size();
-        source.sendFeedback(Component.literal("§eDisney snow-woman setup [" + BingoHallManager.activeHallName() + "]: " + configured + "/7 ingredients saved; assembly position " + (target == null ? "not set" : target.toShortString()) + "."));
-        return configured == 7 && target != null ? 1 : 0;
+        Anchor anchor=configuredAnchor();
+        source.sendFeedback(Component.literal("§eDisney snow-woman setup ["+BingoHallManager.activeHallName()+"]: "+configured+"/7 manual ingredients; "+(7-configured)+" automatic. Assembly anchor: "+(target!=null?"manual "+target.toShortString():anchor!=null?"saved caller":"not set — /bmap setupnpc")+"."));
+        return anchor!=null?1:0;
     }
 
     private static void resetAnimation(){
-        animationTicks=-1;assembled=false;previewing=false;animationLevel=null;
+        animationTicks=-1;assembled=false;previewing=false;animationLevel=null;animationAnchor=null;ANIMATION_SOURCES.clear();
     }
 
     public static synchronized int preview(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -148,7 +175,7 @@ public final class PartyDisneySnowWoman {
         var client=Minecraft.getInstance();
         if(client.level==null||client.player==null)return 0;
         if(PartyGamesGameState.active){source.sendFeedback(Component.literal("§cFinish Bingo before previewing the snow-woman."));return 0;}
-        if(SOURCES.size()!=PARTS.length||target==null){status(source);return 0;}
+        resetAnimation();if(!prepareAnimation()){status(source);return 0;}
         animationTicks=0;assembled=false;previewing=true;animationLevel=client.level;
         source.sendFeedback(Component.literal("§aSnow-woman rehearsal started. No Bingo game started. /bmap disney snowwoman stop hides it."));
         return 1;
@@ -161,7 +188,7 @@ public final class PartyDisneySnowWoman {
 
     public static synchronized void begin() {
         load();resetAnimation();
-        if (SOURCES.size() != PARTS.length || target == null||Minecraft.getInstance().level==null) return;
+        if (Minecraft.getInstance().level==null||!prepareAnimation()) return;
         animationTicks = 0;
         animationLevel=Minecraft.getInstance().level;
     }
@@ -182,14 +209,14 @@ public final class PartyDisneySnowWoman {
             assembled = true;
             for(int i=0;i<28;i++){
                 double angle=i*Math.PI*2/28;
-                double dx=Math.cos(angle),dz=Math.sin(angle),y=target.getY()+.3+(i%7)*.29;
+                double dx=Math.cos(angle),dz=Math.sin(angle),y=callerY()+.3+(i%7)*.29;
                 client.level.addParticle(ParticleTypes.SNOWFLAKE,callerX()+dx*.65,y,callerZ()+dz*.65,dx*.10,.10,dz*.10);
                 if(i%3==0)client.level.addParticle(ParticleTypes.END_ROD,callerX()+dx*.45,y,callerZ()+dz*.45,dx*.06,.09,dz*.06);
             }
         }
         if (!assembled && animationTicks % 2 == 0) {
             for (String part : PARTS) {
-                if(!SOURCES.containsKey(part))continue;
+                if(!ANIMATION_SOURCES.containsKey(part))continue;
                 double[] point=position(part);
                 client.level.addParticle(ParticleTypes.SNOWFLAKE,point[0],point[1],point[2],0,0.025,0);
                 client.level.addParticle(ParticleTypes.END_ROD,point[0],point[1],point[2],0,0.012,0);
@@ -215,33 +242,33 @@ public final class PartyDisneySnowWoman {
         };
     }
 
-    public static synchronized boolean visible() { load(); return animationTicks >= 0 && target != null; }
+    public static synchronized boolean visible() { load(); return animationTicks >= 0 && animationAnchor != null; }
     public static synchronized boolean assembled() { return assembled; }
     public static synchronized double x(String part) {
-        load(); BlockPos from = SOURCES.get(part); if (from == null || target == null) return 0;
+        load(); if (!ANIMATION_SOURCES.containsKey(part) || animationAnchor == null) return 0;
         return position(part)[0];
     }
     public static synchronized double y(String part) {
-        load(); BlockPos from = SOURCES.get(part); if (from == null || target == null) return 0;
+        load(); if (!ANIMATION_SOURCES.containsKey(part) || animationAnchor == null) return 0;
         return position(part)[1];
     }
     public static synchronized double z(String part) {
-        load(); BlockPos from = SOURCES.get(part); if (from == null || target == null) return 0;
+        load(); if (!ANIMATION_SOURCES.containsKey(part) || animationAnchor == null) return 0;
         return position(part)[2];
     }
-    public static synchronized float yaw() { load(); return targetYaw; }
+    public static synchronized float yaw() { load(); return animationAnchor==null?targetYaw:animationAnchor.yaw(); }
     public static synchronized String[] parts() { return PARTS.clone(); }
 
     private static double[] position(String part) {
-        BlockPos from = SOURCES.get(part);
+        double[] from = ANIMATION_SOURCES.get(part);
         double[] end = destination(part);
         double t = assembled ? 1.0 : Math.min(1.0, Math.max(0.0, (animationTicks - PARTS_INDEX(part) * 5) / (double) FLIGHT_TICKS));
         double arc = assembled ? 0 : Math.sin(t * Math.PI) * 1.1;
-        double a = from.getX() + 0.5, b = from.getY() + 0.5, c = from.getZ() + 0.5;
-        double dy = target.getY() + end[1]*PART_SCALE;
-        double angle = Math.toRadians(targetYaw);
+        double a=from[0],b=from[1],c=from[2];
+        double dy=animationAnchor.y()+end[1]*PART_SCALE;
+        double angle=Math.toRadians(animationAnchor.yaw());
         double rx = PART_SCALE*(end[0] * Math.cos(angle) - end[2] * Math.sin(angle));
         double rz = PART_SCALE*(end[0] * Math.sin(angle) + end[2] * Math.cos(angle));
-        return new double[]{lerp(a, target.getX() + 0.5 + rx, t), lerp(b, dy, t) + arc, lerp(c, target.getZ() + 0.5 + rz, t)};
+        return new double[]{lerp(a, animationAnchor.x()+rx, t), lerp(b, dy, t)+arc, lerp(c, animationAnchor.z()+rz, t)};
     }
 }
