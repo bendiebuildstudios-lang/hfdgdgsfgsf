@@ -279,7 +279,36 @@ public final class PartyCheckersScreen extends Screen {
             g.fill(left+col*cell,top+row*cell,left+(col+1)*cell,top+(row+1)*cell,((row+col)&1)==0?light:dark);
     }
 
+    private static final net.minecraft.resources.Identifier PIECE_ART=net.minecraft.resources.Identifier.fromNamespaceAndPath("partygames","textures/gui/checkers/pieces.png");
     private static void drawCheckerPiece(GuiGraphicsExtractor g,int x,int y,int cell,boolean red,boolean king,String style){
+        int icon=switch(style){
+            case "checker_piece_gummy"->0;
+            case "checker_piece_lollipop"->1;
+            case "checker_piece_jellybean"->2;
+            case "checker_piece_star"->3;
+            case "checker_piece_heart"->4;
+            default->-1;
+        };
+        if(icon>=0){
+            int inset=Math.max(1,cell/12),size=Math.max(1,cell-2*inset);
+            int left=x+(cell-size)/2,top=y+(cell-size)/2;
+            int team=red?0:1;
+            // Atlas contains two colour variants of five transparent illustrated emojis.
+            // Sample slightly inside each tile to avoid adjacent icon bleed.
+            g.blit(PIECE_ART,left,top,left+size,top+size,
+                (icon*96+.5f)/480f,((icon+1)*96-.5f)/480f,
+                (team*96+.5f)/192f,((team+1)*96-.5f)/192f);
+            if(king){
+                int w=Math.max(5,cell/3),h=Math.max(4,w*2/3),bx=x+cell-w-1,by=y+cell-h-1;
+                g.fill(bx-1,by-1,bx+w+1,by+h+1,0xff281d2b);
+                int gold=0xffffd84d;
+                g.fill(bx,by+h-2,bx+w,by+h,gold);
+                g.fill(bx,by,bx+Math.max(1,w/4),by+h,gold);
+                g.fill(bx+w/2-1,by,bx+w/2+1,by+h,gold);
+                g.fill(bx+w-Math.max(1,w/4),by,bx+w,by+h,gold);
+            }
+            return;
+        }
         int cx=x+cell/2,cy=y+cell/2+1,r=Math.max(5,cell/2-4);
         int edge=0xFF171717;
         int base=style.equals("checker_piece_gummy")?(red?0xFFFF6B9B:0xFF5CD6E8)
