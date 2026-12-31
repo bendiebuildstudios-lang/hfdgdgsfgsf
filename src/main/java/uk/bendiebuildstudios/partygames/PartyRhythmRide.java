@@ -433,6 +433,24 @@ public final class PartyRhythmRide {
             g.centeredText(font,Component.literal(text),0,0,color);g.pose().popMatrix();
         }
     }
+    /** Front-on timing strip: both lanes share one horizontal hit line, so depth can never disguise a double hit. */
+    private static void timingGuide(GuiGraphicsExtractor g,long t){
+        if(recording||finishedAt>0||t<0)return;
+        int w=g.guiWidth(),h=g.guiHeight(),cx=w/2,y=h-68,line=h-23;
+        if(h<120)return;
+        int lw=16;g.fill(cx-21,y-1,cx+22,line+5,0x90101624);
+        for(int lane=0;lane<2;lane++){int x=cx+(lane==0?-18:2);g.fill(x,y,x+lw,line+4,lane==0?0x773d1925:0x77122d45);}
+        long[] nearest={Long.MAX_VALUE,Long.MAX_VALUE};long now=chartTime(t);
+        for(var n:game.visible(now,700)){
+            long dt=n.ms()-now;if(dt< -120||dt>700)continue;
+            int x=cx+(n.lane()==0?-18:2),ny=line-(int)Math.round(dt*(line-y)/700.0);
+            nearest[n.lane()]=Math.min(nearest[n.lane()],n.ms());
+            g.fill(x+1,ny-2,x+lw-1,ny+3,0xff111520);g.fill(x+2,ny-1,x+lw-2,ny+2,color(n.lane()));
+        }
+        g.fill(cx-21,line,cx+22,line+1,0xfff7f1da);
+        if(nearest[0]!=Long.MAX_VALUE&&nearest[1]!=Long.MAX_VALUE&&Math.abs(nearest[0]-nearest[1])<=30&&Math.min(nearest[0],nearest[1])-now<=280)
+            g.centeredText(Minecraft.getInstance().font,Component.literal("BOTH"),cx,y-10,0xffffe18a);
+    }
     static void hud(GuiGraphicsExtractor g){
         if(game==null)return;pollMouse();var mc=Minecraft.getInstance();long t=elapsed();int w=g.guiWidth(),h=g.guiHeight(),cx=w/2;
         if(immersive&&mc.gui.screen()==null)tunnel(g,w,h,t);
@@ -457,6 +475,7 @@ public final class PartyRhythmRide {
         }
         if(t>=0&&t<700&&finishedAt==0)countdownTitle(g,cx,h,t);
         if(t>=0)lyricHud(g,t);
+        if(t>=0)timingGuide(g,t);
         if(!session.isBlank()){int y=38;var rows=new ArrayList<>(SCORES.entrySet());rows.sort((a,b)->Integer.compare(b.getValue().score(),a.getValue().score()));for(var row:rows.stream().limit(5).toList()){String n=PartyGamesRelayClient.players().stream().filter(p->p.id().equals(row.getKey())).map(p->p.name()).findFirst().orElse("Rider");g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(n+" "+row.getValue().score(),w/3)),4,y,WHITE);y+=11;}}
         g.centeredText(mc.font,Component.literal(recording?"CLICK RED OR BLUE ON THE BEAT • ENTER SAVE":calibrating?"←/→ delay • ↑/↓ speed • R reset • ENTER save":"LEFT CLICK • RED    HIT AT THE RINGS    RIGHT CLICK • BLUE"),cx,h-10,WHITE);
     }
@@ -516,7 +535,11 @@ public final class PartyRhythmRide {
             boxes.add(new RenderBox(l,b,z,th,h,.07f,col));boxes.add(new RenderBox(l+w-th,b,z,th,h,.07f,col));}
         if(game!=null){long noteTime=chartTime(t);float travel=Math.max(1f,Math.min(28f,endGlowZ-HIT_PLANE-.35f));
             float cubeDepth=Math.max(.035f,Math.min(.50f,travel*150f/lead()*.75f));
-            for(var n:recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead())){float z=HIT_PLANE-cubeDepth*.5f+(float)((n.ms()-noteTime)*travel/lead());float x=n.lane()==0?.95f:-1.45f;boxes.add(new RenderBox(x,-.58f,z,.50f,.50f,cubeDepth,color(n.lane())));}
+            for(var n:recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead())){float z=HIT_PLANE-cubeDepth*.5f+(float)((n.ms()-noteTime)*travel/lead());float x=n.lane()==0?.95f:-1.45f;int col=color(n.lane());boxes.add(new RenderBox(x,-.58f,z,.50f,.50f,cubeDepth,col));
+                // Contrasting front rim reads as a separate cube even when a second follows close behind.
+                float rim=.045f,front=z-.005f;boxes.add(new RenderBox(x,-.58f,front,.50f,rim,.008f,0xff303044));
+                boxes.add(new RenderBox(x,-.58f+.50f-rim,front,.50f,rim,.008f,0xffe6edff));
+                boxes.add(new RenderBox(x,-.58f,front,rim,.50f,.008f,0xff303044));boxes.add(new RenderBox(x+.50f-rim,-.58f,front,rim,.50f,.008f,0xffb9c8ec));}
             for(Burst b:BURSTS){long age=t-b.at();if(age<0||age>400)continue;float x=b.side()==0?1.2f:-1.2f;int c=b.hit()?color(b.side()):0xff77727e;for(int i=0;i<8;i++){double angle=i*Math.PI/4;float r=.15f+age*.0016f;boxes.add(new RenderBox(x+(float)Math.cos(angle)*r,-.35f+(float)Math.sin(angle)*r,2.35f,.09f,.09f,.09f,c));}}
         }
         // Fullbright, translucent light and streaks, independent from hit/miss particles.
