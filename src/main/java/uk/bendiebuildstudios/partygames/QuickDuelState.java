@@ -136,13 +136,16 @@ public final class QuickDuelState {
         botAt=now()+650;
     }
     private static void prepareMemory(){
-        List<Integer> images=new ArrayList<>();for(var theme:PartyGamesImageTheme.Theme.values())for(int n=1;n<=theme.imageCount();n++)if(ParkItems.hasPicture(theme,n))images.add(theme.ordinal()*1000+n);
-        if(images.size()<8)for(var theme:PartyGamesImageTheme.Theme.values())if(!theme.id().equals("imaginefun"))for(int n=1;n<=theme.imageCount();n++){
-            int code=theme.ordinal()*1000+n;if(!images.contains(code))images.add(code);
+        List<List<Integer>> pools=new ArrayList<>();
+        for(var theme:PartyGamesImageTheme.Theme.values()){
+            List<Integer> images=new ArrayList<>();
+            for(int n=1;n<=theme.imageCount();n++)if(ParkItems.hasPicture(theme,n))images.add(theme.ordinal()*1000+n);
+            if(images.size()>=8)pools.add(images);
         }
-        Collections.shuffle(images,RNG);
-        List<Integer> pairs=new ArrayList<>();for(int i=0;i<8;i++){int code=images.get(i%images.size());pairs.add(code);pairs.add(code);}
-        Collections.shuffle(pairs,RNG);deck=pairs.stream().mapToInt(Integer::intValue).toArray();
+        if(pools.isEmpty())for(var theme:PartyGamesImageTheme.Theme.values())if(!theme.id().equals("imaginefun")&&theme.imageCount()>=8){
+            List<Integer> images=new ArrayList<>();for(int n=1;n<=theme.imageCount();n++)images.add(theme.ordinal()*1000+n);pools.add(images);
+        }
+        deck=MemoryThemeDeck.build(pools,RNG);
         visible=new int[16];remembered=new int[16];Arrays.fill(visible,-1);Arrays.fill(remembered,-1);matched=new boolean[16];
     }
     private static String turnText(){return turn==localSide()?"Your turn":playerName(turn)+"'s turn";}

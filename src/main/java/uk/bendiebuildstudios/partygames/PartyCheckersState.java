@@ -368,7 +368,13 @@ public final class PartyCheckersState {
         else publish();
     }
     private static void update(){
-        if(allMoves(redTurn).isEmpty()){active=false;message=(redTurn?"Black":"Red")+" wins!";return;}
+        if(allMoves(redTurn).isEmpty()){
+            active=false;boolean redExists=false,blackExists=false;
+            for(char piece:board){redExists|=isRed(piece);blackExists|=isBlack(piece);}
+            // House rule: a genuinely blocked board is a draw, not an arbitrary turn-order win.
+            boolean mutual=forcedFrom<0&&redExists&&blackExists&&allMoves(!redTurn).isEmpty();
+            message=mutual?"Draw • both players blocked":(redTurn?"Black":"Red")+" wins!";return;
+        }
         message=(redTurn?"RED":"BLACK")+" TO MOVE"+(multiplayer?(redTurn==localRed()?" • YOUR TURN":" • OPPONENT'S TURN"):"");
     }
     public static synchronized void restart(){

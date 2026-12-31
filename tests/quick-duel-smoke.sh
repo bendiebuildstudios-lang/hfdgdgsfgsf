@@ -5,6 +5,8 @@ trap 'rm -rf "$DIR"' EXIT
 P="$DIR/uk/bendiebuildstudios/partygames"
 mkdir -p "$P"
 cp src/main/java/uk/bendiebuildstudios/partygames/QuickDuelState.java "$P/"
+cp src/main/java/uk/bendiebuildstudios/partygames/MemoryThemeDeck.java "$P/"
+cp tests/MemoryThemeDeckSmoke.java "$P/"
 cat > "$P/PartyGamesRelayClient.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
 import java.util.List;
@@ -103,3 +105,4 @@ final class QuickDuelSmoke {
 JAVA
 javac -d "$DIR" "$P/"*.java
 java -cp "$DIR" uk.bendiebuildstudios.partygames.QuickDuelSmoke
+java -cp "$DIR" uk.bendiebuildstudios.partygames.MemoryThemeDeckSmoke

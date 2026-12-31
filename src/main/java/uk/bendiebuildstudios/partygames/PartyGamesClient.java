@@ -1317,6 +1317,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"rhythm_hud"),(g,d)->PartyRhythm.render(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"ride_hud"),(g,d)->PartyRhythmRide.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_four_hud"),(g,d)->PartyMemoryFour.hud(g));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"board_result_hud"),(g,d)->PartyBoardResults.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"parade_hud"),(g,d)->{PartyParadeFinale.renderHud(g);PartyParadeBoundary.hud(g);});
 
         ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
@@ -1365,6 +1366,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyCheckersState.tick();
             PartyCheckersPopout.tick(client);
             QuickDuelState.tick();
+            PartyBoardResults.tick(client);
             QuickDuelPopout.tick(client);
             MemoryBuilders.tick();
             BuildGuess.tick();

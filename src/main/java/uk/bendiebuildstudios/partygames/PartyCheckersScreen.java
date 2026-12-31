@@ -180,6 +180,7 @@ public final class PartyCheckersScreen extends Screen {
             boolean hover=mx>=button.x()&&mx<button.x()+button.w()&&my>=button.y()&&my<button.y()+button.h();
             stoneKey(g,button.label().equals("RESTART")?restartLabel():button.label(),button.x(),button.y(),button.w(),button.h(),button.label().equals("RESTART")&&PartyCheckersState.localRestartVoted(),hover);
         }
+        PartyBoardResults.screen(g,"checkers");
     }
 
     private int boardSize(){

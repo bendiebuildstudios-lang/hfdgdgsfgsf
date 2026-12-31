@@ -49,6 +49,7 @@ public final class PartyBoardTables {
     private record Claim(Table table,String match,String peer,boolean transmit,long sent,String scope){}
     private static final Map<Game,Claim> pendingClaims=new EnumMap<>(Game.class);
     private static final Map<Game,Claim> heldLeases=new EnumMap<>(Game.class);
+    private static final Map<Game,Long> finishedAt=new EnumMap<>(Game.class);
     private static final Map<Game,Placement> placements=new EnumMap<>(Game.class);
     private static final Map<Game,Placement> offers=new EnumMap<>(Game.class);
     private static final Map<Game,String> muted=new EnumMap<>(Game.class);
@@ -246,7 +247,7 @@ public final class PartyBoardTables {
     private static void placeNow(Table t,boolean transmit){
         Game g=t.game();
         for(Game other:Game.values()){Placement old=placements.get(other);if(other!=g&&old!=null&&old.table().block().equals(t.block())&&!running(other)){clear(other,true);}}
-        placements.put(g,new Placement(t,matchId(g),peer(g),!multiplayer(g)||authority(g),System.currentTimeMillis()));
+        finishedAt.remove(g);placements.put(g,new Placement(t,matchId(g),peer(g),!multiplayer(g)||authority(g),System.currentTimeMillis()));
         muted.remove(g);if(g==Game.CHECKERS){selected=-1;selectedMatch=matchId(g);}
         if(transmit)send(g,"place",t);
     }
@@ -269,7 +270,7 @@ public final class PartyBoardTables {
         }catch(RuntimeException ignored){}
     }
     private static void clear(Game g,boolean transmit){
-        releaseLease(g);Placement p=placements.get(g);if(g==Game.CHECKERS)selected=-1;
+        releaseLease(g);finishedAt.remove(g);Placement p=placements.get(g);if(g==Game.CHECKERS)selected=-1;
         if(p!=null&&transmit&&isCurrent(g,p)&&multiplayer(g)&&!authority(g)){muted.put(g,p.match());return;}
         placements.remove(g);
         if(p!=null&&transmit&&isCurrent(g,p)&&authority(g))send(g,"clear",null);
@@ -378,17 +379,18 @@ public final class PartyBoardTables {
     }
     public static void tick(){
         var c=Minecraft.getInstance();long now=System.currentTimeMillis();
-        if(c.level!=level){for(Game g:Game.values())releaseLease(g);placements.clear();offers.clear();muted.clear();preview=null;selected=-1;selectedMatch="";level=c.level;}
+        if(c.level!=level){for(Game g:Game.values())releaseLease(g);placements.clear();offers.clear();muted.clear();finishedAt.clear();preview=null;selected=-1;selectedMatch="";level=c.level;}
         if(!c.options.keyUse.isDown())lastUse=0;
         if(preview!=null&&(c.level!=previewWorld||now>=previewUntil))preview=null;
         for(Game g:Game.values()){
             Claim pending=pendingClaims.get(g);if(pending!=null&&(now-pending.sent()>5000||!running(g)||!matchId(g).equals(pending.match()))) {pendingClaims.remove(g);leasePacket(pending,"release");if(running(g))notice("§cTable reservation timed out. Right-click to try again.");}
             Placement p=placements.get(g);if(p==null)continue;
-            if(!isCurrent(g,p)||c.level==null||!closeTo(p.table(),32)||!p.local()&&now-p.received()>6500){releaseLease(g);placements.remove(g);muted.remove(g);if(g==Game.CHECKERS)selected=-1;continue;}
+            if(!isCurrent(g,p)||c.level==null||!closeTo(p.table(),32)||!p.local()&&now-p.received()>6500){releaseLease(g);placements.remove(g);muted.remove(g);finishedAt.remove(g);if(g==Game.CHECKERS)selected=-1;continue;}
+            if(!running(g)){long finished=finishedAt.computeIfAbsent(g,unused->now);if(now-finished>=6200){clear(g,true);continue;}}else finishedAt.remove(g);
             Claim held=heldLeases.get(g);
             if(held!=null&&!running(g))releaseLease(g);
             else if(held!=null&&now-lastPublish>=2000)leasePacket(held,"claim");
-            if(p.local()&&multiplayer(g)&&now-lastPublish>=2000)send(g,"place",p.table());
+            if(p.local()&&multiplayer(g)&&running(g)&&now-lastPublish>=2000)send(g,"place",p.table());
         }
         if(now-lastPublish>=2000)lastPublish=now;
         offers.entrySet().removeIf(e->!isCurrent(e.getKey(),e.getValue())||now-e.getValue().received()>30000);
@@ -415,6 +417,7 @@ public final class PartyBoardTables {
         }
         return new View(t,cells,matched,pieces,redBoard,blackBoard,redPiece,blackPiece,sel,chain,recent,motion,!sample&&running(g)&&(g==Game.CHECKERS?turn>=0:QuickDuelState.canAct()),turn,sample);
     }
+    public static boolean memoryTableVisible(){Placement p=placements.get(Game.MEMORY_MATCH);return p!=null&&isCurrent(Game.MEMORY_MATCH,p)&&!p.match().equals(muted.get(Game.MEMORY_MATCH));}
     public static List<View> views(){
         var result=new ArrayList<View>();
         for(var e:placements.entrySet())if(isCurrent(e.getKey(),e.getValue())&&!e.getValue().match().equals(muted.get(e.getKey())))result.add(view(e.getValue().table(),false));

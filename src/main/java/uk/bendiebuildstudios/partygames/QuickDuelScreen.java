@@ -47,6 +47,7 @@ public final class QuickDuelScreen extends Screen {
         text(g,QuickDuelUi.title(game),10,QuickDuelUi.GOLD);text(g,QuickDuelUi.instructions(game),25,QuickDuelUi.WHITE);
         if(QuickDuelState.hasMatch())drawMatch(g,game,mx,my);else drawPicker(g,game,mx,my);
         super.extractRenderState(g,mx,my,delta);
+        PartyBoardResults.screen(g,"duel");
     }
     private void drawMatch(GuiGraphicsExtractor g,QuickDuelState.Game game,int mx,int my){
         text(g,QuickDuelUi.scores(),48,QuickDuelUi.WHITE);

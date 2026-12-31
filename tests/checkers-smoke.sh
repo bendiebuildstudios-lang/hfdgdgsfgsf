@@ -89,6 +89,12 @@ final class CheckersSmoke {
       ensure(Arrays.equals(b,before),"bot search never mutates real board");
     }
     ensure(chosen.size()>1&&mistake&&strong,"casual bot sometimes chooses a weaker move and sometimes a strong move");
+    PartyCheckersState.startSolo();
+    b=("........"+"b.b.b.b."+".b.b.b.b"+"r.b.b.b."+".r.b.r.r"+"r.r.r.r."+".r.r.r.."+"r.......").toCharArray();
+    set("board",b);set("redTurn",true);set("forcedFrom",-1);set("active",true);
+    ensure(((List<?>)all.invoke(null,true)).isEmpty()&&((List<?>)all.invoke(null,false)).isEmpty(),"mutually blocked position has no legal moves");
+    var blockedUpdate=PartyCheckersState.class.getDeclaredMethod("update");blockedUpdate.setAccessible(true);blockedUpdate.invoke(null);
+    ensure(!PartyCheckersState.active()&&PartyCheckersState.message().startsWith("Draw"),"mutually blocked board ends as draw");
     PartyCheckersState.stop();
     boolean sawRed=false,sawBlack=false;
     for(int i=0;i<64;i++){
