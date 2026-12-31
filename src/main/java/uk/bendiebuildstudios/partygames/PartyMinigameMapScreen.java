@@ -23,7 +23,6 @@ public final class PartyMinigameMapScreen extends Screen {
     private final List<String> maps;
     private final Map<String, String> votes = new LinkedHashMap<>();
     private EditBox mapNameInput;
-    private EditBox inviteCodeInput;
     private boolean connectedAtOpen;
     private int ticksLeft = 20 * 15;
     private boolean submitted;
@@ -100,24 +99,12 @@ public final class PartyMinigameMapScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("← BACK"), b -> {
             leaveVote();
             if (view == View.CREATE) show(View.PLAY, mapsFor(game), false);
-            else Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());
+            else PartyGamesMenuScreen.openMinigames();
         }).bounds(left + 10, 18, 88, 24).build());
         if (view == View.PLAY) {
             addRenderableWidget(Button.builder(Component.literal("+ CREATE MAP"), b -> show(View.CREATE, List.of(), false))
                 .bounds(left + panelWidth - 132, 18, 122, 24).build());
-            int y = 104;
-            if (!PartyGamesRelayClient.isConnected()) {
-                addRenderableWidget(Button.builder(Component.literal(panelWidth<334?"CREATE PARTY":"CREATE PRIVATE PARTY"), b ->
-                    PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()))
-                    .bounds(left + 14, 56, Math.min(154,panelWidth-180), 28).build());
-                inviteCodeInput = new EditBox(font, left + 24 + Math.min(154,panelWidth-180), 56, Math.max(66, panelWidth - 284), 28, Component.literal("Invite code"));
-                inviteCodeInput.setMaxLength(6);
-                addRenderableWidget(inviteCodeInput);
-                addRenderableWidget(Button.builder(Component.literal("JOIN"), b ->
-                    PartyGamesRelayClient.joinLobby(inviteCodeInput.getValue(), Minecraft.getInstance().getUser().getName()))
-                    .bounds(left + panelWidth - 96, 56, 82, 28).build());
-                y = 104;
-            }
+            int y = 74;
             if (PartyGamesRelayClient.isConnected() && PartyGamesRelayClient.isHost() && !maps.isEmpty()) {
                 addRenderableWidget(Button.builder(Component.literal("START PARTY MAP VOTE"), b -> startVote())
                     .bounds(left + 14, 56, panelWidth - 28, 28).build());
@@ -223,7 +210,7 @@ public final class PartyMinigameMapScreen extends Screen {
         if (view == View.PLAY) {
             graphics.centeredText(font, Component.literal(PartyGamesRelayClient.isConnected()
                 ? (PartyGamesRelayClient.isHost() ? "Choose an arena or start a party map vote." : "Waiting for the party host to start a map vote.")
-                : "Choose a saved arena or create a new one."), width / 2, 90, 0xFFFFFFFF);
+                : "Choose a saved arena or create a new one."), width / 2, PartyGamesRelayClient.isConnected()&&PartyGamesRelayClient.isHost()&&!maps.isEmpty()?90:58, 0xFFFFFFFF);
             if (maps.isEmpty()) graphics.centeredText(font, Component.literal("NO SAVED MAPS YET • CREATE ONE TO GET STARTED"),
                 width / 2, 138, 0xFFFFC56B);
         } else if (view == View.CREATE) {

@@ -126,6 +126,7 @@ public final class PartyGamesMenuScreen extends Screen {
         super(Component.literal("Bingo"));
     }
 
+    static void openMinigames(){var screen=new PartyGamesMenuScreen();screen.page=Page.MINIGAMES;screen.minigamePage=0;Minecraft.getInstance().gui.setScreen(screen);}
     static void openSeatedParty(){var screen=new PartyGamesMenuScreen();screen.page=Page.PARTY;Minecraft.getInstance().gui.setScreen(screen);}
     static void openJoinParty(){var screen=new PartyGamesMenuScreen();screen.page=Page.CODE;Minecraft.getInstance().gui.setScreen(screen);}
     static void startBingoMode(PartyGamesGameState.Mode mode){new PartyGamesMenuScreen().start(mode);}
@@ -1580,19 +1581,23 @@ public final class PartyGamesMenuScreen extends Screen {
             for(int i=0;i<2;i++){int x=i*width-shift%width;
                 g.blit(Identifier.fromNamespaceAndPath("minecraft","textures/gui/title/background/panorama_"+((face+i)%4)+".png"),x,35,x+width,height,0,1,.17f,.83f);}
             g.fill(0,35,width,height,0x61090725);
-            int side=Math.min(176,width/3),h=Math.min(32,(height-54)/6);
+            int side=Math.min(176,width/3),h=Math.min(32,(height-54)/5);
             g.fill(0,35,side,height,0xeb15122d);cx=(width+side)/2;
-            for(int i=0;i<6;i++){Page p=new Page[]{Page.HOME,Page.COMING_SOON,Page.INVENTORY,Page.SHOP,Page.PARTY,Page.REDEEM}[i];
-                menuKey(g,pageIcon(p),(p==Page.INVENTORY?"LOCKER":p.name().replace('_',' '))+(i==5?" CODE":""),9,44+i*h,side-18,h-5,i==0,()->go(p));}
+            for(int i=0;i<5;i++){Page p=new Page[]{Page.HOME,Page.COMING_SOON,Page.INVENTORY,Page.SHOP,Page.REDEEM}[i];
+                menuKey(g,pageIcon(p),(p==Page.INVENTORY?"LOCKER":p.name().replace('_',' '))+(p==Page.REDEEM?" CODE":""),9,44+i*h,side-18,h-5,i==0,()->go(p));}
             for(int i=0;i<10;i++){int w=(10-i)*2;
                 g.fill(side+i*2,36,side+i*2+2,cy+w*2,i%3==0?0xffad285a:0xff761845);
                 g.fill(width-i*2-2,36,width-i*2,cy+w*2,i%3==0?0xffad285a:0xff761845);}
             int half=Math.min((width-side)/2-23,158);
-            pad(g,cx-half,cy-59,half*2,48,GOLD);pad(g,cx-half+3,cy-56,half*2-6,42,INK);
-            for(int i=-half+8;i<half-4;i+=12)for(int y:new int[]{cy-54,cy-18})g.fill(cx+i,y,cx+i+3,y+3,((System.currentTimeMillis()/350+i/12)%3==0)?WHITE:GOLD);
-            centered(g,"MINECRAFT",cx,cy-46,GOLD);centered(g,"★ PARTY GAMES ★",cx,cy-33,WHITE);
-            menuKey(g,"minigames","PARTY MINIGAMES",cx-half,cy+4,half*2,25,true,()->{minigamePage=0;show(Page.MINIGAMES);});
-            menuKey(g,"battlepass","✦ BATTLE PASS ✦",cx-half,cy+36,half*2,24,false,()->go(Page.BATTLE_PASS));
+            int bh=Math.max(14,Math.min(25,(height-35-48-16)/3));
+            int titleTop=Math.max(37,(height+35-(48+12+3*bh))/2);
+            pad(g,cx-half,titleTop,half*2,48,GOLD);pad(g,cx-half+3,titleTop+3,half*2-6,42,INK);
+            for(int i=-half+8;i<half-4;i+=12)for(int y:new int[]{titleTop+5,titleTop+41})g.fill(cx+i,y,cx+i+3,y+3,((System.currentTimeMillis()/350+i/12)%3==0)?WHITE:GOLD);
+            centered(g,"MINECRAFT",cx,titleTop+13,GOLD);centered(g,"★ PARTY GAMES ★",cx,titleTop+26,WHITE);
+            int buttonY=titleTop+52;
+            menuKey(g,pageIcon(Page.PARTY),"PARTY",cx-half,buttonY,half*2,bh,false,()->go(Page.PARTY));
+            menuKey(g,"minigames","PARTY MINIGAMES",cx-half,buttonY+bh+4,half*2,bh,true,()->{minigamePage=0;show(Page.MINIGAMES);});
+            menuKey(g,"battlepass","✦ BATTLE PASS ✦",cx-half,buttonY+2*(bh+4),half*2,bh,false,()->go(Page.BATTLE_PASS));
         }else if(page==Page.PROFILE){
             int x=width/2;
             if(mc.player!=null)PartyGamesGameScreen.drawPlayerPreviewSafe(g,5,52,x-12,height-32,Math.min(78,(height-90)/3),x/2,cy,mc.player);

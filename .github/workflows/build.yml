@@ -37,6 +37,7 @@ jobs:
           bash tests/hunger-smoke.sh
           bash tests/checkers-smoke.sh
           bash tests/memory-smoke.sh
+          bash tests/menu-command-smoke.sh
 
       - name: Build (retry transient dependency-download failures)
         shell: bash
