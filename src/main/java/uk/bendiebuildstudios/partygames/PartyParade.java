@@ -414,6 +414,7 @@ public final class PartyParade {
         }
     }
     private static void clearShow(){
+        PartyParadeBoundary.clearRuntime();
         retire(session);stopAudio();resetGreetings();show=null;timeline=null;mainPath=null;drainMs=-1;session="";owner="";shared=remote=false;playingWorld=null;MODELS.clear();soundStarted=false;
     }
     private static int stop(FabricClientCommandSource s){
@@ -427,7 +428,7 @@ public final class PartyParade {
     private static void publish(boolean running){
         if(!shared||remote||!PartyGamesRelayClient.isConnected()||!PartyGamesRelayClient.isHost()||session.isBlank())return;
         JsonObject data=new JsonObject();data.addProperty("id",session);data.addProperty("seq",++seq);data.addProperty("running",running);
-        if(running){data.add("route",json(show));data.addProperty("elapsed",System.currentTimeMillis()-startAt);data.addProperty("drain",drainMs);data.addProperty("clubhouse",PartyParadeFinale.exportCenter(show.name(),show.dimension()));}
+        if(running){data.add("route",json(show));data.addProperty("elapsed",System.currentTimeMillis()-startAt);data.addProperty("drain",drainMs);data.addProperty("clubhouse",PartyParadeFinale.exportCenter(show.name(),show.dimension()));data.add("boundary",PartyParadeBoundary.export(show.name(),show.dimension()));}
         PartyGamesRelayClient.sendParadeEvent(data);
     }
     /** Relay handler must be dispatched on the client thread, using the authenticated actor. */
@@ -450,9 +451,11 @@ public final class PartyParade {
             else startAt=corrected;
             drainMs=drain;lastSequence=next;
             PartyParadeFinale.applyCenter(r.name(),r.dimension(),data.has("clubhouse")?data.get("clubhouse").getAsString():"");
+            PartyParadeBoundary.applyRemote(r.name(),r.dimension(),id,data.has("boundary")?data.getAsJsonObject("boundary"):new JsonObject());
         }catch(RuntimeException ignored){}
     }
     public static void tick(){
+        PartyParadeBoundary.tick();
         var c=Minecraft.getInstance();
         if(editing()&&(!Objects.equals(recordWorld,c.level)||c.player==null||System.currentTimeMillis()-recordStarted>1_200_000)){
             recordFinish();preview="";previewWorld=null;
@@ -487,7 +490,7 @@ public final class PartyParade {
         }
         if(!remote&&++publishTicks>=80){publishTicks=0;publish(true);}
     }
-    public static boolean visible(){return show!=null||!preview.isBlank();}
+    public static boolean visible(){return show!=null||!preview.isBlank()||PartyParadeBoundary.visible();}
     public static boolean active(){return show!=null;}
     private static int guide(FabricClientCommandSource s){
         Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new PartyDeveloperTutorialScreen("parade")));return 1;
@@ -500,6 +503,7 @@ public final class PartyParade {
     }
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         return ClientCommands.literal("parade").executes(c->guide(c.getSource()))
+            .then(PartyParadeBoundary.commands())
             .then(ClientCommands.literal("guide").executes(c->guide(c.getSource())))
             .then(ClientCommands.literal("create").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->create(StringArgumentType.getString(c,"name"),c.getSource()))))
             .then(routeCommand("use",false,PartyParade::use)).then(routeCommand("add",true,PartyParade::add))
@@ -538,6 +542,11 @@ public final class PartyParade {
                 })));
     }
 
+    static List<ParadeTimeline.Point> boundaryPath(String name){Route r=show!=null&&show.name().equals(name)?show:named(name);return r==null||!sameWorld(r)?List.of():mainPoints(r);}
+    static List<String> boundaryNames(){return names();}
+    static String boundarySession(){return show==null?"":session;}
+    static boolean boundaryRemote(){return remote;}
+    static boolean boundaryEditing(){return editing();}
     static long elapsed(){return System.currentTimeMillis()-startAt;}
     static String sessionId(){return session;}
     static String routeName(){return show==null?selected:show.name();}
@@ -730,6 +739,7 @@ public final class PartyParade {
         LIVE_ACTORS.clear();
         for(var actor:actors(elapsed()))renderActor(state,actor.key(),actor.role(),actor.pose(),actor.bodyYaw(),actor.pitch(),actor.swing(),actor.hat());
         PartyParadeExtraFloats.extract(state);
+        PartyParadeBoundary.extract(state);
         MODELS.keySet().retainAll(LIVE_ACTORS);
     }
     private static final Set<String> LIVE_ACTORS=new HashSet<>();
@@ -885,6 +895,7 @@ public final class PartyParade {
     }
     /** Called with the renderer's world-translated private pose stack. Geometry submissions are batched per prop. */
     public static void render(LevelRenderContext ctx,PoseStack stack){
+        PartyParadeBoundary.render(ctx,stack);
         if(!preview.isBlank())drawPreview(ctx,stack);
         if(show==null||timeline==null)return;long ms=elapsed();if(ms<0)return;
         var vessel=poseAt(ms,SHIP_OFFSET);if(vessel!=null)draw(ctx,stack,vessel.local(0,.08*Math.sin(ms*.0042),0),ship(ms));

@@ -112,6 +112,7 @@ final class PartySetupGuides {
         "For a straight street, use /amap parade pos1 <name> and pos2 <name>. Use add <name> to insert an ordered waypoint if needed.",
         "To record the offstage exit, use /amap parade exitrecord <name>, walk to the exit and stop. For a closed route, /amap parade loop <name> on; off disables looping.",
         "Preview the saved route with /amap parade preview <name>. Save the server arrival warp using /amap parade setwarp <name> <warp-name>. Use /amap parade warp <name> to travel.",
+        "To mark the spectator boundary, /amap parade boundary record left <name> or right <name>, walk the edge, then /amap parade boundary stop. Preview with /amap parade boundary preview <name>; clear a side with boundary clear left, right or all. The warning is visual only; step back to dismiss it.",
         "At the chosen finale centre, use /amap parade clubhouse and middle-click the desired block, or /amap parade clubhouse here to use the block you are looking at.",
         "Duration defaults to ten minutes. Use /amap parade duration <name> <minutes> (3–20) to change it. /amap parade test <name> rehearses locally, start <name> starts the synchronized party parade, and stop ends it.",
         "Use /amap parade audio <name> on or off. Original music is included; optional replacement audio you are permitted to use goes in the named OGG sound slots in the mod resources."
