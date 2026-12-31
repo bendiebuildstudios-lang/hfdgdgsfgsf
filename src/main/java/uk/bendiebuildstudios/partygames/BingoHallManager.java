@@ -31,6 +31,27 @@ public final class BingoHallManager {
     }
     private static Path file(String name) { return directory().resolve(safeName(name) + ".json"); }
     public static String activeHallName() { return activeHall; }
+    /** Resolve a saved name exactly or by unambiguous case-insensitive match. Never silently create a hall. */
+    public static String savedHall(String requested) {
+        if (requested == null || !requested.matches("[A-Za-z0-9_-]+")) return "";
+        if (Files.isRegularFile(file(requested))) return requested;
+        var matches = hallNames().stream().filter(n -> n.equalsIgnoreCase(requested) && Files.isRegularFile(file(n))).toList();
+        return matches.size() == 1 ? matches.getFirst() : "";
+    }
+    static String resolveTarget(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String name = savedHall(requested == null || requested.isBlank() ? activeHall : requested);
+        if(name.isBlank()) source.sendFeedback(Component.literal("§cChoose an existing Bingo hall by name. /bmap hall list • /bmap hall create <name>"));
+        return name;
+    }
+    /** Named setup selects the requested hall explicitly for NPC recording and route preview. */
+    static boolean selectForSetup(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String name=resolveTarget(requested,source);
+        if(name.isBlank())return false;
+        if(name.equals(activeHall))return true;
+        if(PartyGamesGameState.active){source.sendFeedback(Component.literal("§cFinish the active Bingo round before switching halls for setup."));return false;}
+        if(PartyBingoNpc.isRecordingWalk()){source.sendFeedback(Component.literal("§cStop the caller walk recording for "+activeHall+" before switching halls."));return false;}
+        return activate(name,source,true)==1;
+    }
     public static Point activeWaypoint() { return waypoint; }
     public static Point activeWarpPoint() { return warpPoint; }
     public static boolean waypointTracking() { return waypointTracking && waypoint != null && warpPoint != null; }
@@ -54,6 +75,10 @@ public final class BingoHallManager {
     public static int create(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         String name = safeName(requested);
         if (name.isBlank()) { source.sendFeedback(Component.literal("§cChoose a Bingo hall name.")); return 0; }
+        if(!name.equals(activeHall)&&PartyBingoNpc.isRecordingWalk()){
+            source.sendFeedback(Component.literal("§cStop the caller walk recording before creating another hall."));return 0;
+        }
+        if(PartyGamesGameState.active){source.sendFeedback(Component.literal("§cFinish the active Bingo round before creating a hall."));return 0;}
         try {
             Files.createDirectories(directory());
             Path target = file(name);
@@ -80,6 +105,14 @@ public final class BingoHallManager {
     }
     private static int activate(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, boolean editing) {
         String name = safeName(requested);
+        String existing=savedHall(requested);
+        if(!existing.isBlank())name=existing;
+        if(!name.equals(activeHall)&&PartyBingoNpc.isRecordingWalk()){
+            source.sendFeedback(Component.literal("§cStop the caller walk recording for "+activeHall+" before switching halls."));return 0;
+        }
+        if(!name.equals(activeHall)&&PartyGamesGameState.active){
+            source.sendFeedback(Component.literal("§cFinish the active Bingo round before switching halls."));return 0;
+        }
         if(PRESETS.contains(name)&&!Files.exists(file(name)))return create(name,source);
         if (name.isBlank() || !Files.isRegularFile(file(name))) {
             source.sendFeedback(Component.literal("§cBingo hall not found. Create it with /bmap hall create " + name + ".")); return 0;
@@ -128,13 +161,14 @@ public final class BingoHallManager {
             return 0;
         }
         BlockPos pos = Minecraft.getInstance().player.blockPosition();
-        warpPoint = new Point(pos.getX(), pos.getY() - 1, pos.getZ());
+        Point newPoint = new Point(pos.getX(), pos.getY() - 1, pos.getZ());
         try {
             JsonObject data = JsonParser.parseString(Files.readString(file(activeHall), StandardCharsets.UTF_8)).getAsJsonObject();
-            JsonArray p = new JsonArray(); p.add(warpPoint.x()); p.add(warpPoint.y()); p.add(warpPoint.z());
+            JsonArray p = new JsonArray(); p.add(newPoint.x()); p.add(newPoint.y()); p.add(newPoint.z());
             data.add("warpPoint", p);
             Files.writeString(file(activeHall), data.toString(), StandardCharsets.UTF_8);
-            source.sendFeedback(Component.literal("§aWarp starting point saved. Now stand at the Bingo hall and run /bmap hall waypoint."));
+            warpPoint=newPoint;
+            source.sendFeedback(Component.literal("§aWarp starting point saved for " + activeHall + ". Run /bmap hall waypoint " + activeHall + " at the hall."));
             return 1;
         } catch (Exception ex) {
             source.sendFeedback(Component.literal("§cCould not save warp point: " + ex.getMessage()));
@@ -147,18 +181,40 @@ public final class BingoHallManager {
             source.sendFeedback(Component.literal("§cSelect a Bingo hall first with /bmap hall use <name>.")); return 0;
         }
         BlockPos pos = Minecraft.getInstance().player.blockPosition();
-        waypoint = new Point(pos.getX(), pos.getY() - 1, pos.getZ());
+        Point newPoint = new Point(pos.getX(), pos.getY() - 1, pos.getZ());
         try {
             JsonObject data = JsonParser.parseString(Files.readString(file(activeHall), StandardCharsets.UTF_8)).getAsJsonObject();
-            JsonArray p = new JsonArray(); p.add(waypoint.x()); p.add(waypoint.y()); p.add(waypoint.z());
+            JsonArray p = new JsonArray(); p.add(newPoint.x()); p.add(newPoint.y()); p.add(newPoint.z());
             data.add("waypoint", p);
             if (warpPoint != null) { JsonArray start = new JsonArray(); start.add(warpPoint.x()); start.add(warpPoint.y()); start.add(warpPoint.z()); data.add("warpPoint", start); }
             Files.writeString(file(activeHall), data.toString(), StandardCharsets.UTF_8);
+            waypoint=newPoint;
             source.sendFeedback(Component.literal("§aBingo waypoint saved for " + activeHall + "."));
             return 1;
         } catch (Exception ex) {
             source.sendFeedback(Component.literal("§cCould not save Bingo waypoint: " + ex.getMessage())); return 0;
         }
+    }
+    public static int removeRoutePoint(String requested,String kind,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String hall=resolveTarget(requested,source);if(hall.isBlank())return 0;
+        if(!List.of("waypoint","warp","all").contains(kind))return 0;
+        try{
+            JsonObject data=JsonParser.parseString(Files.readString(file(hall),StandardCharsets.UTF_8)).getAsJsonObject();
+            if(kind.equals("waypoint")||kind.equals("all"))data.remove("waypoint");
+            if(kind.equals("warp")||kind.equals("all"))data.remove("warpPoint");
+            Files.writeString(file(hall),data.toString(),StandardCharsets.UTF_8);
+            if(hall.equals(activeHall)){waypoint=readPoint(data.get("waypoint"));warpPoint=readPoint(data.get("warpPoint"));waypointTracking=false;}
+            source.sendFeedback(Component.literal("§aRemoved "+kind+" route point(s) for "+hall+"."));
+            return 1;
+        }catch(Exception e){source.sendFeedback(Component.literal("§cCould not edit "+hall+": "+e.getMessage()));return 0;}
+    }
+    public static int status(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        String hall=resolveTarget(requested,source); if(hall.isBlank())return 0;
+        try{
+            JsonObject data=JsonParser.parseString(Files.readString(file(hall),StandardCharsets.UTF_8)).getAsJsonObject();
+            source.sendFeedback(Component.literal("§e"+hall+(hall.equals(activeHall)?" (active)":"")+": warp "+readPoint(data.get("warpPoint"))+" • waypoint "+readPoint(data.get("waypoint"))));
+            return BingoHologramManager.status(hall,source);
+        }catch(Exception e){source.sendFeedback(Component.literal("§cCould not read hall "+hall+": "+e.getMessage()));return 0;}
     }
     /** Prints the complete Bingo-hall setup walkthrough, including the optional Disney-only snow-woman. */
     public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
@@ -176,7 +232,7 @@ public final class BingoHallManager {
     public static int toggleWaypoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         if (waypoint == null || warpPoint == null) { source.sendFeedback(Component.literal("§cSave both ends first: /bmap hall addwarp at the warp landing, then /bmap hall waypoint at the hall.")); return 0; }
         waypointTracking = !waypointTracking;
-        source.sendFeedback(Component.literal(waypointTracking ? "§aBingo hall waypoint guidance enabled." : "§eBingo hall waypoint guidance hidden."));
+        source.sendFeedback(Component.literal(waypointTracking ? "§aBingo hall waypoint guidance enabled for "+activeHall+"." : "§eBingo hall waypoint guidance hidden for "+activeHall+"."));
         return 1;
     }
     private static Point readPoint(com.google.gson.JsonElement value) {

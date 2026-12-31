@@ -38,7 +38,7 @@ public final class PartyDisneySnowWoman {
         hall = hall == null ? "" : hall;
         if (hall.equals(loadedHall)) return;
         loadedHall = hall;
-        SOURCES.clear(); target = null; targetYaw = 0;
+        SOURCES.clear(); target = null; targetYaw = 0; animationTicks = -1; assembled = false;
         try {
             JsonObject data = JsonParser.parseString(Files.readString(file(), StandardCharsets.UTF_8)).getAsJsonObject();
             for (String part : PARTS) {
@@ -66,7 +66,7 @@ public final class PartyDisneySnowWoman {
             if (target != null) data.add("target", array(target));
             data.addProperty("yaw", targetYaw);
             Files.writeString(path, data.toString(), StandardCharsets.UTF_8);
-            source.sendFeedback(Component.literal("§a" + message));
+            source.sendFeedback(Component.literal("§a[" + BingoHallManager.activeHallName() + "] " + message));
             return 1;
         } catch (IOException ex) {
             source.sendFeedback(Component.literal("§cCould not save Disney snow-woman setup: " + ex.getMessage()));
@@ -79,6 +79,7 @@ public final class PartyDisneySnowWoman {
     }
 
     public static synchronized int setPart(String part, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
+        if(BingoHallManager.resolveTarget("",source).isBlank()) return 0;
         load();
         if (!java.util.List.of(PARTS).contains(part)) {
             source.sendFeedback(Component.literal("§cUnknown part. Use wool1, wool2, stick1, stick2, carrot, button1 or button2."));
@@ -95,6 +96,7 @@ public final class PartyDisneySnowWoman {
     public static synchronized int setTarget(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return 0;
+        if(BingoHallManager.resolveTarget("",source).isBlank()) return 0;
         load();
         target = client.player.blockPosition();
         targetYaw = client.player.getYRot();
@@ -104,7 +106,7 @@ public final class PartyDisneySnowWoman {
     public static synchronized int status(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load();
         int configured = SOURCES.size();
-        source.sendFeedback(Component.literal("§eDisney snow-woman setup: " + configured + "/7 ingredients saved; assembly position " + (target == null ? "not set" : target.toShortString()) + "."));
+        source.sendFeedback(Component.literal("§eDisney snow-woman setup [" + BingoHallManager.activeHallName() + "]: " + configured + "/7 ingredients saved; assembly position " + (target == null ? "not set" : target.toShortString()) + "."));
         return configured == 7 && target != null ? 1 : 0;
     }
 

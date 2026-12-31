@@ -60,6 +60,7 @@ public final class PartyGamesWorldRenderer {
         boolean editing=!activeGame&&(PartyMapEditor.beacons()||PartyMapEditor.recording());
         boolean amongUsPreview=editing&&"amongus".equals(PartyMapEditor.activeGameMode());
         boolean bingoCaller=PartyBingoNpc.visible();
+        boolean bingoHolograms=BingoHologramManager.previewing()||(PartyGamesGameState.active&&!PartyGamesGameState.called.isEmpty()&&(BingoHologramManager.currentPosition()!=null||BingoHologramManager.historyPosition()!=null));
         boolean disneySnowWoman=PartyDisneySnowWoman.visible();
         boolean bingoHallRoute=BingoHallManager.waypointTracking();
         boolean hungerGamesRoute=HungerGamesMapManager.routeEnabled()&&(!activeGame||PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES);
@@ -67,7 +68,7 @@ public final class PartyGamesWorldRenderer {
         boolean hungerChests=HungerGamesMapManager.markersVisible()&&!PartyMinigameState.hungerTraining();
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
-        if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
+        if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
             && !MemoryBuilders.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
@@ -94,6 +95,7 @@ public final class PartyGamesWorldRenderer {
         }
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoCaller) drawBingoCaller(context, poseStack);
+        if (bingoHolograms) drawBingoHolograms(context,poseStack);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
         if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
         if (hungerGamesRoute) drawHungerGamesRoute(context,poseStack,client);
@@ -603,12 +605,17 @@ public final class PartyGamesWorldRenderer {
                 (pose,out)->box(out,pose,-.085f,base,.253f,.085f,base+opening,.263f));
             poseStack.popPose();
         }
+    }
+
+    private static void drawBingoHolograms(LevelRenderContext context,PoseStack poseStack){
         // Both holograms billboard horizontally toward the active camera, readable from every side.
         Minecraft client = Minecraft.getInstance();
         float facingYaw = client.player == null ? PartyBingoNpc.yaw() : client.player.getYRot();
-        List<Integer> called = PartyGamesGameState.called;
+        boolean preview=BingoHologramManager.previewing();
+        List<Integer> called = preview?List.of(7,12,23,44,BingoHologramManager.previewValue()):List.copyOf(PartyGamesGameState.called);
         if (!called.isEmpty()) {
-            BingoHologramManager.Position current = BingoHologramManager.currentPosition();
+            BingoHologramManager.Position current = preview?BingoHologramManager.previewNumber():BingoHologramManager.currentPosition();
+            if(current!=null){
             poseStack.pushPose();
             poseStack.translate(current.x(), current.y(), current.z());
             poseStack.mulPose(Axis.YP.rotationDegrees(-facingYaw));
@@ -620,7 +627,8 @@ public final class PartyGamesWorldRenderer {
                     digitWidth, digitHeight, digitGap, 8.0f, 45, 245, 255));
             poseStack.popPose();
 
-            BingoHologramManager.Position history = BingoHologramManager.historyPosition();
+            }
+            BingoHologramManager.Position history = preview?BingoHologramManager.previewHistory():BingoHologramManager.historyPosition();
             if (history != null) {
                 List<Integer> latest = called.subList(Math.max(0, called.size() - 5), called.size());
                 poseStack.pushPose();

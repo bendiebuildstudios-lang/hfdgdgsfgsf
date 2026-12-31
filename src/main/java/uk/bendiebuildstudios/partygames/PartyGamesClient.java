@@ -150,18 +150,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         bmap.addChild(menuIconCommand("seticon",MenuIcons.BINGO,false).build());
         bmap.addChild(menuIconCommand("reseticon",MenuIcons.BINGO,true).build());
         bmap.addChild(menuIconList(MenuIcons.BINGO).build());
-        var hall = bmap.getChild("hall");
-        for (String name : List.of("create","edit","use","list","waypoint","track","addwarp"))
-            bmap.addChild(commandAlias(name, hall.getChild(name)).build());
-        bmap.addChild(commandAlias("warp", hall.getChild("addwarp")).build());
-        var npc = ClientCommands.literal("npc");
-        for (String[] pair : new String[][]{{"setup","setupnpc"},{"name","setnpcname"},{"skin","setnpcskin"},
-                {"recordwalk","recordwalk"},{"stopwalk","stopwalk"},{"playwalk","playwalk"},{"preview","preview"}})
-            npc.then(commandAlias(pair[0], bmap.getChild(pair[1])));
-        bmap.addChild(npc.build());
-        bmap.addChild(ClientCommands.literal("hologram")
-            .then(commandAlias("number", bmap.getChild("setbingonumber")))
-            .then(commandAlias("history", bmap.getChild("setbingohistory"))).build());
+        BingoHallCommands.attach(bmap);
 
         var amap = root.getChild("amap");
         amap.addChild(MemoryBuilders.commands().build());

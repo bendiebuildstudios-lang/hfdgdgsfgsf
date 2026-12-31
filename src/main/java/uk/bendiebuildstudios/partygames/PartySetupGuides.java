@@ -49,14 +49,15 @@ final class PartySetupGuides {
     );
     static final List<String> BINGO = List.of(
         "Create /bmap create <hall> or use /bmap use <hall>. /bmap edit <hall> reopens a hall and /bmap list lists saved halls. Keep one hall per venue or preset.",
-        "Stand exactly where the server warp drops players and run /bmap warp. Walk to where players should arrive at the Bingo hall and run /bmap waypoint.",
-        "Return to the warp landing, then use /bmap track. Follow the glowing route to the hall and toggle it off with the same command.",
-        "Stand where the Bingo caller should appear: /bmap npc setup. /bmap npc name <name> sets its name and /bmap npc skin <url> sets its skin.",
-        "Run /bmap npc recordwalk, walk the path, then /bmap npc stopwalk. Use /bmap npc playwalk and /bmap npc preview to verify the saved animation.",
-        "Stand at the large number display position: /bmap hologram number. Stand at the latest-five display position: /bmap hologram history. Preview a call with /bmap hologram number <1-90>.",
-        "For the Disney hall only: look at each ingredient and run /bmap disney snowwoman wool1, wool2, stick1, stick2, carrot, button1 and button2 (one command per part).",
-        "For Disney, stand at the assembly location facing the right direction: /bmap disney snowwoman set. Check /bmap disney snowwoman status.",
-        "Open /bingo and run a practice round. Verify the caller, number and last-five displays, animations and route. Switch to another hall via /bmap use <hall> to check its settings remain separate."
+        "Stand where the server warp drops players and run /bmap warp <hall>. Walk to the Bingo arrival point and run /bmap waypoint <hall>.",
+        "Return to the warp landing, then use /bmap track <hall>. Follow the glowing route and toggle it off with the same command. Check /bmap hall status <hall>.",
+        "Stand where the caller should appear: /bmap npc setup <hall>. /bmap npc name <hall> <name> sets its name and /bmap npc skin <hall> <url> sets its skin.",
+        "Run /bmap npc recordwalk <hall>, walk the path, then /bmap npc stopwalk <hall>. Use /bmap npc playwalk <hall> and /bmap npc preview <hall> to verify. /bmap npc remove <hall> <position|walk|skin|all> clears only that hall.",
+        "Stand at the large number display position: /bmap hologram number <hall>. Stand at the latest-five display position: /bmap hologram history <hall>.",
+        "Preview both displays with /bmap hologram preview <hall>, or preview one type with /bmap hologram preview <hall> <number|history> [sample]. Use /bmap hologram stop to stop the preview; /bmap hologram remove <hall> <number|history|all> and /bmap hologram status <hall> manage saved locations.",
+        "For Disney only: look at each ingredient and run /bmap disney snowwoman <part> <hall> for wool1, wool2, stick1, stick2, carrot, button1 and button2.",
+        "For Disney, stand at the assembly point facing the right direction: /bmap disney snowwoman set <hall>. Check /bmap disney snowwoman status <hall>.",
+        "Open /bingo and run a practice round. Verify the caller, displays, animations and route. Switch to another hall via /bmap use <hall> to check its settings remain separate."
     );
     static final List<String> COSMETICS = List.of(
         "Hold your coin, villager reward and party microphone in turn. Run /bcosmetics setcoin, /bcosmetics setemerald and /bcosmetics setmic. For game icons use /amap seticon <game> or /bmap seticon <mode>.",

@@ -52,7 +52,7 @@ public final class PartyBingoNpc {
         profiles=new JsonObject();
         configured=false; x=0; y=0; z=0; yaw=0; name="Bingo Caller"; skinUrl="";
         gameMode="british"; imageTheme="food"; number=1; walkFrames.clear();
-        recordingWalk=false; playingWalk=false; walkIndex=0; talkTicks=0;
+        recordingWalk=false; playingWalk=false; walkIndex=0; talkTicks=0; previewTicks=0;
         try {
             JsonObject data = JsonParser.parseString(Files.readString(file(), StandardCharsets.UTF_8)).getAsJsonObject();
             configured = data.has("configured") && data.get("configured").getAsBoolean();
@@ -76,6 +76,21 @@ public final class PartyBingoNpc {
         } catch (Exception ignored) { configured = false; }
     }
 
+    public static synchronized boolean isRecordingWalk(){load();return recordingWalk;}
+    private static boolean requireHall(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(!hallKey().isBlank())return true;
+        source.sendFeedback(Component.literal("§cSelect a Bingo hall first: /bmap hall use <name>"));
+        return false;
+    }
+    public static synchronized int remove(String part,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(!requireHall(source))return 0;load();
+        if(recordingWalk){source.sendFeedback(Component.literal("§cStop the walk recording before removing it."));return 0;}
+        if(!List.of("position","walk","skin","all").contains(part))return 0;
+        if(part.equals("position")||part.equals("all")){configured=false;previewTicks=0;}
+        if(part.equals("walk")||part.equals("all")){walkFrames.clear();playingWalk=false;walkIndex=0;}
+        if(part.equals("skin")||part.equals("all")){skinUrl="";profiles=new JsonObject();}
+        return saveFeedback(source,"Removed caller "+part+".");
+    }
     private static synchronized void save() throws IOException {
         Path path = file(); Files.createDirectories(path.getParent());
         JsonObject data = new JsonObject();
@@ -93,7 +108,7 @@ public final class PartyBingoNpc {
         try{return !JsonParser.parseString(Files.readString(file().resolveSibling("bingo-npc-pokemon.json"))).getAsJsonObject().get("skinUrl").getAsString().isBlank();}catch(Exception ignored){return false;}
     }
     public static synchronized int setup(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        Minecraft c = Minecraft.getInstance(); if (c.player == null) return 0; load();
+        Minecraft c = Minecraft.getInstance(); if (c.player == null || !requireHall(source)) return 0; load();
         String preset=hallKey();
         if(BingoHallManager.PRESETS.contains(preset)){
             gameMode=java.util.List.of("british","american","arcade").contains(preset)?preset:"image";
@@ -103,11 +118,11 @@ public final class PartyBingoNpc {
         return saveFeedback(source, "Bingo caller position saved. Record a walk with /bmap recordwalk.");
     }
     public static synchronized int setName(String value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        load(); if(value==null||value.isBlank()||value.length()>32){source.sendFeedback(Component.literal("§cNPC name must be 1–32 characters."));return 0;}
+        if(!requireHall(source))return 0; load(); if(value==null||value.isBlank()||value.length()>32){source.sendFeedback(Component.literal("§cNPC name must be 1–32 characters."));return 0;}
         name=value.trim(); return saveFeedback(source,"Bingo caller named "+name+".");
     }
     public static synchronized int setNameAndMode(String value, String mode, String theme, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        load();
+        if(!requireHall(source))return 0; load();
         if (value == null || value.isBlank() || value.length() > 32) { source.sendFeedback(Component.literal("§cNPC name must be 1–32 characters.")); return 0; }
         String selected = mode == null ? "" : mode.toLowerCase(java.util.Locale.ROOT);
         if (!List.of("british","american","arcade","image").contains(selected)) { source.sendFeedback(Component.literal("§cChoose british, american, arcade or image.")); return 0; }
@@ -116,7 +131,7 @@ public final class PartyBingoNpc {
         return saveFeedback(source, "Caller " + name + " configured for " + gameMode + (gameMode.equals("image") ? " / " + imageTheme : "") + ".");
     }
     public static synchronized int setSkinProfile(String url, String mode, String theme, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        load();
+        if(!requireHall(source))return 0; load();
         String selected = mode == null ? "" : mode.toLowerCase(java.util.Locale.ROOT);
         if (!List.of("british","american","arcade","image").contains(selected)) { source.sendFeedback(Component.literal("§cChoose british, american, arcade or image.")); return 0; }
         if (theme != null && !theme.isBlank()) imageTheme = theme.trim().toLowerCase(java.util.Locale.ROOT);
@@ -138,45 +153,45 @@ public final class PartyBingoNpc {
         return setSkinProfile(parts[0], parts[1], parts.length > 2 ? parts[2] : "", source);
     }
     public static synchronized int setSkinUrl(String value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        load(); String url=value==null?"":value.trim();
+        if(!requireHall(source))return 0; load(); String url=value==null?"":value.trim();
         if(!(url.startsWith("https://")||url.startsWith("http://"))||url.length()>2048){source.sendFeedback(Component.literal("§cUse a direct HTTP(S) skin-image URL."));return 0;}
         profiles.addProperty(profileKey(gameMode,imageTheme),url);skinUrl=url; return saveFeedback(source,"Skin image URL saved for "+name+".");
     }
     public static synchronized int setNumber(int value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        load(); number=value; startTalk(); return saveFeedback(source,"Bingo hologram number set to "+number+".");
+        if(!requireHall(source))return 0;load(); number=value; startTalk(); return saveFeedback(source,"Bingo hologram number set to "+number+".");
     }
     public static synchronized void onNumberCalled(int value) {
         load(); number=Math.max(1,Math.min(90,value)); startTalk();
     }
     public static synchronized int preview(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        load(); if(!configured){source.sendFeedback(Component.literal("§cUse /bmap setupnpc first."));return 0;}
-        previewTicks=20*60; source.sendFeedback(Component.literal("§aCaller preview enabled for 60 seconds.")); return 1;
+        if(!requireHall(source))return 0;load(); if(!configured){source.sendFeedback(Component.literal("§cUse /bmap setupnpc first."));return 0;}
+        previewTicks=20*60; source.sendFeedback(Component.literal("§aCaller preview enabled for "+hallKey()+" for 60 seconds.")); return 1;
     }
     public static synchronized int recordWalk(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        Minecraft c=Minecraft.getInstance(); if(c.player==null)return 0; load();
+        Minecraft c=Minecraft.getInstance(); if(c.player==null||!requireHall(source))return 0; load();
         configured=true; recordingWalk=true; playingWalk=false; walkFrames.clear(); captureDivider=0;
         walkFrames.add(new WalkFrame(c.player.getX(),c.player.getY(),c.player.getZ(),c.player.getYRot()));
-        source.sendFeedback(Component.literal("§eRecording caller walk. Walk the route, then use /bmap stopwalk."));
+        source.sendFeedback(Component.literal("§eRecording caller walk for "+hallKey()+". Walk the route, then use /bmap npc stopwalk "+hallKey()+"."));
         return 1;
     }
     public static synchronized int stopWalk(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        load(); recordingWalk=false;
+        if(!requireHall(source))return 0;load(); if(!recordingWalk){source.sendFeedback(Component.literal("§cNo walk recording is active for "+hallKey()+"."));return 0;} recordingWalk=false;
         if(walkFrames.size()<2){source.sendFeedback(Component.literal("§cWalk recording too short. Record at least a few steps."));return 0;}
         x=walkFrames.get(0).x(); y=walkFrames.get(0).y(); z=walkFrames.get(0).z(); yaw=walkFrames.get(0).yaw();
         int result=saveFeedback(source,"Saved "+walkFrames.size()+" walk frames. Use /bmap playwalk to preview the route.");
         return result;
     }
     public static synchronized int playWalk(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        load(); if(walkFrames.size()<2){source.sendFeedback(Component.literal("§cRecord a route first with /bmap recordwalk."));return 0;}
+        if(!requireHall(source))return 0;load(); if(walkFrames.size()<2){source.sendFeedback(Component.literal("§cRecord a route first with /bmap recordwalk."));return 0;}
         walkIndex=0; playbackDivider=0; playingWalk=true; previewTicks=Math.max(20*60,walkFrames.size()*2+40);
-        source.sendFeedback(Component.literal("§aPlaying the recorded caller walk."));
+        source.sendFeedback(Component.literal("§aPlaying the recorded caller walk for "+hallKey()+"."));
         return 1;
     }
     /** Short, built-in mouth/nod cue; never replays a user-recorded gesture. */
     private static void startTalk() { talkTicks = 8; }
 
     private static int saveFeedback(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source,String message) {
-        try { save(); source.sendFeedback(Component.literal("§a"+message)); return 1; }
+        try { save(); source.sendFeedback(Component.literal("§a["+hallKey()+"] "+message)); return 1; }
         catch(IOException e){source.sendFeedback(Component.literal("§cCould not save Bingo caller: "+e.getMessage()));return 0;}
     }
 
