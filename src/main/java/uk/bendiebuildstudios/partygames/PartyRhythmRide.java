@@ -267,7 +267,17 @@ public final class PartyRhythmRide {
         int progress=(int)(w*Math.max(0,Math.min(1,(double)t/game.chart().durationMs())));rect(g,0,29,progress,3,BLUE);
         if(t<0)g.centeredText(mc.font,Component.literal("STARTING IN "+Math.max(1,(long)Math.ceil(-t/1000.0))),cx,h/2,0xffffd36b);
         else if(finishedAt>0){g.fill(cx-90,h/2-28,cx+90,h/2+45,0xf0181626);g.centeredText(mc.font,Component.literal("RIDE COMPLETE"),cx,h/2-22,0xffffd36b);g.centeredText(mc.font,Component.literal("Score: "+game.score()+"  Best streak: "+game.bestCombo()),cx,h/2-8,WHITE);g.centeredText(mc.font,Component.literal("Accuracy: "+String.format(Locale.ROOT,"%.1f%%",game.accuracy())+"  Misses: "+game.misses()),cx,h/2+6,WHITE);g.centeredText(mc.font,Component.literal("/ride to choose another song"),cx,h/2+23,0xffb7bfd8);}
-        else if(game.feedback()!=null&&t-game.feedbackAt()<500)g.centeredText(mc.font,Component.literal(game.feedback().label),cx,h/3,game.feedback().value>0?color(game.feedbackLane()):0xfff0a1a1);
+        else {
+            int offset=Math.max(31,Math.min(w/4,85));
+            for(int lane=0;lane<2;lane++){
+                RhythmEngine.Hit feedback=game.feedback(lane);
+                long age=t-game.feedbackAt(lane);
+                if(feedback!=null&&age>=0&&age<600){
+                    int x=cx+(lane==0?-offset:offset);
+                    g.centeredText(mc.font,Component.literal(feedback.label),x,h/3,color(lane));
+                }
+            }
+        }
         if(!session.isBlank()){int y=38;var rows=new ArrayList<>(SCORES.entrySet());rows.sort((a,b)->Integer.compare(b.getValue().score(),a.getValue().score()));for(var row:rows.stream().limit(5).toList()){String n=PartyGamesRelayClient.players().stream().filter(p->p.id().equals(row.getKey())).map(p->p.name()).findFirst().orElse("Rider");g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(n+" "+row.getValue().score(),w/3)),4,y,WHITE);y+=11;}}
         g.centeredText(mc.font,Component.literal("LEFT CLICK • RED      RIGHT CLICK • BLUE"),cx,h-10,WHITE);
     }

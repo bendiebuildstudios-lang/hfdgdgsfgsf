@@ -16,6 +16,9 @@ class KeyboardHeroSmoke {
         check(r.press(0,1100)==RhythmEngine.Hit.WRONG&&r.lastHitNote()==null);
         check(r.press(3,1500)==RhythmEngine.Hit.PERFECT&&r.lastHitNote().slot()==8&&!r.lastHitNote().high());
         check(r.hits()==2&&r.wrong()==2);
+        var duel=new RhythmEngine(new RhythmEngine.Chart("dual","Dual",120,2500,RhythmEngine.Difficulty.NORMAL,List.of(new RhythmEngine.Note(1000,0),new RhythmEngine.Note(1000,1))));
+        check(duel.press(0,1000)==RhythmEngine.Hit.PERFECT);check(duel.press(1,1000)==RhythmEngine.Hit.PERFECT);
+        check(duel.feedback(0)==RhythmEngine.Hit.PERFECT&&duel.feedback(1)==RhythmEngine.Hit.PERFECT&&duel.feedbackAt(0)==1000&&duel.feedbackAt(1)==1000);
         var legacy=new RhythmEngine.Note(2000,1);
         check(legacy.slot()==1&&!legacy.high());
         var ride=new RhythmEngine(new RhythmEngine.Chart("ride","Ride",120,3000,RhythmEngine.Difficulty.NORMAL,List.of(legacy)));

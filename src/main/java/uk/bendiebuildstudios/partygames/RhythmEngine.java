@@ -35,6 +35,8 @@ final class RhythmEngine {
     private long now=-1,feedbackAt=-10_000;
     private int feedbackLane=-1;
     private Hit feedback;
+    private final Hit[] laneFeedback=new Hit[9];
+    private final long[] laneFeedbackAt=new long[9];
     private Note lastHitNote;
     RhythmEngine(Chart chart){this.chart=chart;state=new byte[chart.notes().size()];}
     Chart chart(){return chart;}
@@ -63,7 +65,7 @@ final class RhythmEngine {
         state[pick]=1;lastHitNote=chart.notes().get(pick);award(h,lane,now);return h;
     }
     private void award(Hit result,int lane,long ms){
-        feedback=result;feedbackLane=lane;feedbackAt=ms;
+        feedback=result;feedbackLane=lane;feedbackAt=ms;laneFeedback[lane]=result;laneFeedbackAt[lane]=ms;
         if(result==Hit.WRONG)wrong++;
         else judged++;
         if(result.value>0){hit++;if(result==Hit.PERFECT)perfect++;combo++;best=Math.max(best,combo);score+=result.value+Math.min(100,combo*5);weight+=result.weight;}
@@ -78,5 +80,6 @@ final class RhythmEngine {
     int score(){return score;} int combo(){return combo;} int bestCombo(){return best;} int hits(){return hit;} int misses(){return miss;} int wrong(){return wrong;} int perfect(){return perfect;}
     double accuracy(){return judged+wrong==0?100.0:((double)weight)/(judged+wrong);}
     Note lastHitNote(){return lastHitNote;}
+    Hit feedback(int lane){return laneFeedback[lane];} long feedbackAt(int lane){return laneFeedbackAt[lane];}
     Hit feedback(){return feedback;} int feedbackLane(){return feedbackLane;} long feedbackAt(){return feedbackAt;}
 }
