@@ -59,7 +59,7 @@ public final class PartyRhythmRide {
     private static String safe(String id){if(id==null||!id.matches("[a-zA-Z0-9_-]{1,40}"))throw new IllegalArgumentException("Use a name with letters, digits, _ or -.");return id.toLowerCase(Locale.ROOT);}
     private static String str(JsonObject j,String k,String d){return j.has(k)&&!j.get(k).isJsonNull()?j.get(k).getAsString():d;}
     private static int message(FabricClientCommandSource s,String m,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§c")+m));return ok?1:0;}
-    private static void notice(String text){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§d[Rhythm Ride] §r"+text));}
+    private static void notice(String text){var mc=Minecraft.getInstance();if(mc.gui.screen() instanceof PartyRhythmRideScreen screen){screen.showNotice(text);return;}var p=mc.player;if(p!=null)p.sendSystemMessage(Component.literal("§d[Rhythm Ride] §r"+text));}
     private static void loadMaps(){
         if(mapsLoaded)return;mapsLoaded=true;
         try{if(!Files.isRegularFile(MAP_FILE))return;
@@ -155,7 +155,7 @@ public final class PartyRhythmRide {
         Song s=SONGS.get(selectedSong);if(s==null||!s.charts().containsKey(d)){notice("Choose a supported difficulty.");return false;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){notice("Leave the other minigame first.");return false;}
         if(shared&&(!PartyGamesRelayClient.isConnected()||!host(PartyGamesRelayClient.playerId()))){notice("Only the connected party host may start.");return false;}
-        Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Sit at the selected ride anchor first. Use its configured warp if needed.");return false;}
+        Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat first.");return false;}
         stop(true);long start=System.currentTimeMillis()+(shared?15000:COUNTDOWN_MS);String id=shared?UUID.randomUUID().toString():"",h=shared?PartyGamesRelayClient.playerId():"";
         install(s,d,a,id,h,start);
         if(shared){JsonObject j=new JsonObject();j.addProperty("kind","start");j.addProperty("session",id);j.addProperty("song",s.id());j.addProperty("difficulty",d.name());j.addProperty("start",start);j.addProperty("signature",signature(s.charts().get(d)));PartyGamesRelayClient.sendRideEvent(j,true);notice("Invite sent. Riders have 15 seconds to /ride join.");}
@@ -164,7 +164,7 @@ public final class PartyRhythmRide {
     static boolean join(){if(!inviteAvailable()){notice("No active ride invitation.");return false;}
         Invite i=invitation;if(SONGS.isEmpty())reloadSongs();Song s=SONGS.get(i.id());if(s==null||!s.charts().containsKey(i.difficulty())||signature(s.charts().get(i.difficulty()))!=i.signature()){notice("You need the same song pack and chart version as the host.");return false;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){notice("Leave the other minigame first.");return false;}
-        Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Sit at your ride anchor first.");return false;}
+        Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat first.");return false;}
         stop(true);install(s,i.difficulty(),a,i.session(),i.host(),i.wall());invitation=null;return true;
     }
     private static void install(Song s,Difficulty d,Arena a,String id,String host,long wall){
@@ -224,7 +224,6 @@ public final class PartyRhythmRide {
             var play=ClientCommands.literal(shared?"party":"start").executes(c->launch(availableDifficulty(Difficulty.NORMAL),shared)?1:0);
             for(var d:Difficulty.values())play.then(ClientCommands.literal(d.name().toLowerCase(Locale.ROOT)).executes(c->launch(d,shared)?1:0));root.then(play);
         }
-        root.then(ClientCommands.literal("warp").executes(c->warp()?1:0));
         root.then(ClientCommands.literal("stop").executes(c->{stop(true);return 1;})).then(ClientCommands.literal("join").executes(c->join()?1:0));
         root.then(ClientCommands.literal("songs").executes(c->{reloadSongs();for(Song s:SONGS.values())c.getSource().sendFeedback(Component.literal("§e"+s.id()+" §7— "+s.title()));return 1;}));
         root.then(ClientCommands.literal("song").then(ClientCommands.argument("id",StringArgumentType.word()).executes(c->{reloadSongs();try{String id=safe(StringArgumentType.getString(c,"id"));if(!SONGS.containsKey(id))return message(c.getSource(),"Unknown song.",false);selectedSong=id;return message(c.getSource(),"Selected "+selectedTitle(),true);}catch(Exception ex){return message(c.getSource(),"Invalid song.",false);}})));
@@ -236,12 +235,10 @@ public final class PartyRhythmRide {
         for(boolean replace:new boolean[]{false,true})root.then(ClientCommands.literal(replace?"anchor":"create").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->setArena(StringArgumentType.getString(c,"name"),replace,c.getSource()))));
         root.then(ClientCommands.literal("select").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->{loadMaps();String k=key(StringArgumentType.getString(c,"name"));if(!ARENAS.containsKey(k))return message(c.getSource(),"Unknown ride arena in this world.",false);selectedArena=k;return message(c.getSource(),"Selected "+current().name(),true);})));
         root.then(ClientCommands.literal("list").executes(c->{loadMaps();for(Arena a:ARENAS.values())if(a.scope().equals(scope()))c.getSource().sendFeedback(Component.literal("§e"+a.name()+" §7"+Math.round(a.x())+" "+Math.round(a.y())+" "+Math.round(a.z())));return 1;}));
-        root.then(ClientCommands.literal("warp").then(ClientCommands.argument("warp",StringArgumentType.word()).executes(c->{Arena a=current();if(a==null)return message(c.getSource(),"Create/select an arena first.",false);String w=StringArgumentType.getString(c,"warp");if(!w.matches("[A-Za-z0-9_-]{1,80}"))return message(c.getSource(),"Invalid warp name.",false);
-            ARENAS.put(key(a.name()),new Arena(a.name(),a.scope(),a.x(),a.y(),a.z(),a.yaw(),w));try{saveMaps();}catch(Exception ex){ARENAS.put(key(a.name()),a);return message(c.getSource(),"Could not save warp.",false);}return message(c.getSource(),"Saved warp "+w,true);})));
         root.then(ClientCommands.literal("test").executes(c->{open();return 1;}));
         root.then(ClientCommands.literal("preview").executes(c->{preview=!preview;return message(c.getSource(),"Preview "+(preview?"on":"off"),true);}));
         root.then(ClientCommands.literal("chartfolder").executes(c->{try{Files.createDirectories(CHART_DIR);return message(c.getSource(),"Local chart folder: "+CHART_DIR,true);}catch(Exception ex){return message(c.getSource(),"Could not create chart folder.",false);}}));
-        root.then(ClientCommands.literal("guide").executes(c->{c.getSource().sendFeedback(Component.literal("§6Ride setup: §fSit in your cart facing the track. /amap ride create <name>; /amap ride warp <warp>; /amap ride preview; /amap ride test. Repeat for multiple arenas. /amap ride anchor <name> moves a seat."));return 1;}));
+        root.then(ClientCommands.literal("guide").executes(c->{c.getSource().sendFeedback(Component.literal("§6Ride setup: §fSit in your cart facing the track. /amap ride create <name>; /amap ride preview; /amap ride test. Repeat for multiple arenas. /amap ride anchor <name> moves a seat."));return 1;}));
         return root;
     }
 

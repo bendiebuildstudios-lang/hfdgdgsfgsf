@@ -11,6 +11,8 @@ import net.minecraft.network.chat.Component;
 public final class PartyRhythmRideScreen extends Screen {
     private record Button(int x,int y,int w,int h,boolean enabled,Runnable action){}
     private final ArrayList<Button> buttons=new ArrayList<>();
+    private String notice="";
+    void showNotice(String text){notice=text;}
     private PartyRhythmRide.Difficulty difficulty=PartyRhythmRide.Difficulty.NORMAL;
     public PartyRhythmRideScreen(){super(Component.literal("Rhythm Ride"));}
     private void label(GuiGraphicsExtractor g,String text,int y,int color,int max){g.centeredText(font,Component.literal(font.plainSubstrByWidth(text,max)),width/2,y,color);}
@@ -26,7 +28,7 @@ public final class PartyRhythmRideScreen extends Screen {
             button(g,"RETURN TO RIDE",x,y,w,20,true,true,mx,my,()->Minecraft.getInstance().gui.setScreen(null));y+=24;
             button(g,"STOP RIDE",x,y,w,20,false,true,mx,my,()->PartyRhythmRide.stop(true));
         }else{
-            int row=Math.max(12,Math.min(19,(height-y-32)/8));difficulty=PartyRhythmRide.availableDifficulty(difficulty);
+            int row=Math.max(12,Math.min(19,(height-y-58)/7));difficulty=PartyRhythmRide.availableDifficulty(difficulty);
             label(g,PartyRhythmRide.selectedTitle(),y+1,0xffb6e8cc,w-50);
             button(g,"<",x,y-2,22,row,false,true,mx,my,()->PartyRhythmRide.nextSong(-1));
             button(g,">",x+w-22,y-2,22,row,false,true,mx,my,()->PartyRhythmRide.nextSong(1));y+=row+1;
@@ -36,19 +38,24 @@ public final class PartyRhythmRideScreen extends Screen {
             y+=row+2;int half=(w-4)/2;
             for(int i=0;i<2;i++){var d=PartyRhythmRide.Difficulty.values()[i+3];button(g,i==0?"EXPERT":"EXPERT +",x+i*(half+4),y,half,row,d==difficulty,PartyRhythmRide.hasDifficulty(d),mx,my,()->difficulty=d);}
             y+=row+2;
-            button(g,"ARENA: "+font.plainSubstrByWidth(PartyRhythmRide.arenaName(),w-45),x,y,w,row,false,true,mx,my,PartyRhythmRide::nextArena);y+=row+2;
-            button(g,"WARP",x,y,half,row,false,true,mx,my,PartyRhythmRide::warp);
-            button(g,PartyRhythmRide.immersive()?"VIEW: TUNNEL":"VIEW: WORLD",x+half+4,y,half,row,false,true,mx,my,PartyRhythmRide::toggleView);y+=row+2;
+            button(g,PartyRhythmRide.immersive()?"VIEW: TUNNEL":"VIEW: WORLD",x,y,w,row,false,true,mx,my,PartyRhythmRide::toggleView);y+=row+2;
             button(g,"PLAY SOLO",x,y,w,row,true,true,mx,my,()->PartyRhythmRide.launch(difficulty,false));y+=row+2;
             if(PartyRhythmRide.inviteAvailable())button(g,"JOIN PARTY RIDE",x,y,w,row,true,true,mx,my,PartyRhythmRide::join);
             else if(!PartyGamesRelayClient.hasPartyMembership())button(g,"OPEN SHARED PARTY",x,y,w,row,false,true,mx,my,SharedPartyGame::open);
             else button(g,"START PARTY RIDE",x,y,w,row,false,true,mx,my,()->PartyRhythmRide.launch(difficulty,true));
         }
+        if(!notice.isBlank()){
+            String first=font.plainSubstrByWidth(notice,w-10);
+            String remainder=notice.substring(first.length()).stripLeading();
+            g.fill(x,height-50,x+w,height-25,0xff332834);
+            label(g,first,height-47,0xffffd56b,w-10);
+            if(!remainder.isBlank())label(g,remainder,height-36,0xffffd56b,w-10);
+        }
         button(g,"BACK TO PARTY GAMES",x,height-23,w,19,false,true,mx,my,()->Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen()));
         super.extractRenderState(g,mx,my,delta);
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubleClick){
-        if(e.button()==0)for(int i=buttons.size()-1;i>=0;i--){Button b=buttons.get(i);if(QuickDuelUi.hit(e.x(),e.y(),b.x(),b.y(),b.w(),b.h())){if(b.enabled()){buttons.clear();b.action().run();}return true;}}
+        if(e.button()==0)for(int i=buttons.size()-1;i>=0;i--){Button b=buttons.get(i);if(QuickDuelUi.hit(e.x(),e.y(),b.x(),b.y(),b.w(),b.h())){if(b.enabled()){buttons.clear();notice="";b.action().run();}return true;}}
         return super.mouseClicked(e,doubleClick);
     }
     @Override public boolean isPauseScreen(){return false;}

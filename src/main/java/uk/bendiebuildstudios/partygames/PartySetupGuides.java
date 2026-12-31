@@ -192,8 +192,8 @@ final class PartySetupGuides {
     static final List<String> RHYTHM_RIDE=List.of(
         "Build a dark room with a stationary seat or minecart. Sit where the rider should be and face the clear track direction.",
         "Run /amap ride create <name> from that seated view to save the anchor. Repeat under different names for more rooms. Use /amap ride select <name> or /amap ride anchor <name> to reposition.",
-        "Configure the room warp using /amap ride warp <warp-name>. /ride warp travels to it; /amap ride preview toggles the track preview.",
-        "Open /ride or /amap ride test. Choose a song, arena and available difficulty: Easy, Normal, Hard, Expert or Expert+.",
+        "Return to the saved seat to play. /amap ride preview toggles the track preview; it hides automatically when a game starts.",
+        "Open /ride or /amap ride test. Choose a song and available difficulty: Easy, Normal, Hard, Expert or Expert+.",
         "Press Play Solo or /ride start <difficulty>. Left click the red notes and right click blue notes at the hit zone. The virtual rails move; the real cart and server do not.",
         "If room walls hide the track, choose Tunnel View or /ride view immersive. /ride view world restores physical world rendering.",
         "The shared-party host uses /ride party <difficulty>. Other players sit at their own matching ride seat and /ride join before the countdown ends. Use identical song packs.",

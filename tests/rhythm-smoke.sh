@@ -43,7 +43,7 @@ java -cp "$tmp" uk.bendiebuildstudios.partygames.RhythmSmoke
 python3 - "$root" <<'PY'
 import pathlib, sys, json
 folder=pathlib.Path(sys.argv[1])/'src/main/resources/assets/partygames/rhythm'
-files=list(folder.glob('*.json'))
+files=[f for f in folder.glob('*.json') if f.name!='catalog.json']
 assert files, 'No rhythm charts'
 for f in files:
     j=json.loads(f.read_text()); assert 30<=j['bpm']<=300
