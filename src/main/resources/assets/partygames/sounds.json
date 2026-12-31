@@ -8542,5 +8542,13 @@
         "stream": true
       }
     ]
+  },
+  "events/nightshow_avengers": {
+    "sounds": [
+      {
+        "name": "partygames:events/nightshow_avengers",
+        "stream": true
+      }
+    ]
   }
 }

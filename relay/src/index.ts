@@ -643,7 +643,7 @@ export class BingoLobby {
       const directedDuel = event === "quick_duel_action" || event === "quick_duel_view" || event === "party_board_table";
       const hostView = event === "drawing_view" || event === "family_cards_view" || event === "build_guess_prompt";
       const toHost = event === "drawing_action" || event === "family_cards_action" || event === "hangman_action" || event === "build_guess_action";
-      const publicHostView = event === "hangman_snapshot" || event === "build_guess_snapshot" || event === "hangman_display" || event === "parade_view";
+      const publicHostView = event === "hangman_snapshot" || event === "build_guess_snapshot" || event === "hangman_display" || event === "parade_view" || event === "nightshow_view";
       if ((hostView || publicHostView) && !session.host) return;
       if (directedDuel || hostView || toHost) {
         if (!message.data || typeof message.data !== "object" || Array.isArray(message.data)) return;

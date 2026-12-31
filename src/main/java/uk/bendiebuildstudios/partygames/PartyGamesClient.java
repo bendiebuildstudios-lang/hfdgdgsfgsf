@@ -171,6 +171,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         amap.addChild(PartyBoardTables.commands().requires(src->authorizedDeveloper()).build());
         amap.addChild(PartyHangmanDisplay.commands().build());
         amap.addChild(PartyParade.commands().build());
+        amap.addChild(PartyNightShowSetup.commands().then(PartyNightShow.startCommand()).then(PartyNightShow.testCommand()).then(PartyNightShow.stopCommand()).then(PartyNightShow.statusCommand()).then(PartyNightShow.effectsCommand()).build());
         amap.addChild(BuildGuess.commands().build());
         amap.addChild(GameLaunchers.commands().build());
         amap.addChild(menuIconCommand("seticon",MenuIcons.GAMES,false).build());
@@ -1182,7 +1183,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§aOpening the Party Games developer tutorials."));
                 return 1;
             }).then(ClientCommands.argument("mode",StringArgumentType.word())
-                .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("bingo","amongus","hidenseek","hungergames","br","hotpotato","murdermystery","cosmetics","imaginefun","if","memorybuilders","buildguess","gametable","hangmandisplay","parade"),builder))
+                .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("bingo","amongus","hidenseek","hungergames","br","hotpotato","murdermystery","cosmetics","imaginefun","if","memorybuilders","buildguess","gametable","hangmandisplay","parade","show"),builder))
                 .executes(context -> {
                     String mode=StringArgumentType.getString(context,"mode").toLowerCase(java.util.Locale.ROOT);
                     Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.setScreen(new PartyDeveloperTutorialScreen(mode)));
@@ -1354,6 +1355,8 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyHangman.tick();
             PartyHangmanDisplay.tick();
             PartyParade.tick();
+            PartyNightShowSetup.tick();
+            PartyNightShow.tick();
             PartyFamilyCards.tick();
             PartyFamilyCardPopout.tick(client);
             SharedPartyGame.tick();

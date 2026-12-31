@@ -106,6 +106,13 @@ final class PartySetupGuides {
         "Use /amap hangmandisplay preview <name> 6 to inspect every piece, or preview stop to hide it. Set zero through six for the reveal stage.",
         "Configure its arrival destination with /amap hangmandisplay warp <name> <warp-name>. Use /amap hangmandisplay goto <name> to travel.",
         "Play with /hangman. The chosen virtual Steve display reveals one part per wrong guess; the usual GUI letter buttons are still available.");
+    static final List<String> NIGHT_SHOW=List.of(
+        "Create a named nighttime show with /amap show create <name>. Look at opposite corners of the target facade and set /amap show pos1 <name> and pos2 <name>.",
+        "Use /amap show facing north|east|south|west <name> for its front direction. Move the outline with /amap show move forward|backward|left|right|up|down <blocks> <name> and resize with /amap show expand width|height|depth <blocks> <name>.",
+        "Use /amap show preview <name> to check the hologram, /amap show center <name> to set the looked-at center, and /amap show viewer <name> while standing at the intended viewing location.",
+        "Load the chunks containing the facade and run /amap show scan <name>. Use /amap show export <name> to save its coordinates. No server blocks are changed.",
+        "When the placement is ready, /amap show test <name> rehearses locally. /amap show start <name> begins a synchronized party performance. /amap show stop ends it. All visual effects are virtual."
+    );
     static final List<String> PARADE=List.of(
         "Create a named parade with /amap parade create <name>. Use /amap parade use <name> to select it later.",
         "Stand at the beginning of your street. Use /amap parade record <name>, walk the whole route, then /amap parade stop to save the walk.",
@@ -128,6 +135,7 @@ final class PartySetupGuides {
             case "gametable" -> GAME_TABLES;
             case "hangmandisplay" -> HANGMAN_DISPLAY;
             case "parade" -> PARADE;
+            case "show","nightshow" -> NIGHT_SHOW;
             case "amongus" -> AMONG_US;
             case "hidenseek" -> HIDE_SEEK;
             case "hotpotato" -> HOT_POTATO;

@@ -245,6 +245,10 @@ public final class PartyGamesRelayClient {
                     String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
                     if(players().stream().noneMatch(p->p.host()&&p.id().equals(actor)))return;
                     Minecraft.getInstance().execute(()->PartyParade.receive(actor,data));
+                } else if(event.equals("nightshow_view")&&message.has("data")){
+                    String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
+                    if(players().stream().noneMatch(p->p.host()&&p.id().equals(actor)))return;
+                    Minecraft.getInstance().execute(()->PartyNightShow.receive(actor,data));
                 } else if(event.equals("hangman_display")&&message.has("data")){
                     String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
                     if(players().stream().noneMatch(p->p.host()&&p.id().equals(actor)))return;
@@ -614,6 +618,7 @@ public final class PartyGamesRelayClient {
     public static void sendWordGameEvent(String event,JsonObject data){memoryEvent(event,data,event.equals("hangman_snapshot")||event.equals("hangman_display"));}
     public static void sendPartyBoardTable(JsonObject data){memoryEvent("party_board_table",data,false);}
     public static void sendParadeEvent(JsonObject data){memoryEvent("parade_view",data,true);}
+    public static void sendNightShowEvent(JsonObject data){memoryEvent("nightshow_view",data,true);}
     public static void sendFamilyCardEvent(String event,JsonObject data){memoryEvent(event,data,event.equals("family_cards_view"));}
     public static void sendBuildGuessEvent(String event,JsonObject data){memoryEvent(event,data,!event.equals("build_guess_action"));}
     public static void sendBingoCardTable(JsonObject data){memoryEvent("bingo_card_table",data,false);}
