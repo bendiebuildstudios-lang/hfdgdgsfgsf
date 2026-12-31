@@ -6,6 +6,7 @@ P="$DIR/uk/bendiebuildstudios/partygames"
 mkdir -p "$P"
 cp src/main/java/uk/bendiebuildstudios/partygames/PartyParadeClawMotion.java "$P/"
 cp src/main/java/uk/bendiebuildstudios/partygames/PartyParadeSkyText.java "$P/"
+cp src/main/java/uk/bendiebuildstudios/partygames/ParadeRalphMotion.java "$P/"
 cat > "$P/ParadeExtraSmoke.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
 import java.util.HashSet;
@@ -42,6 +43,23 @@ final class ParadeExtraSmoke {
             check(PartyParadeSkyText.arrival(i,.70).arrived()&&PartyParadeSkyText.arrival(i,1).progress()==1,"stable text");
             if(i>0)check(start[i]>start[i-1],"not staggered");
         }
+        check(ParadeRalphMotion.phase(0,240,2)==0&&ParadeRalphMotion.phase(1,240,2)==1,"cycle endpoints");
+        check(Math.abs(ParadeRalphMotion.phase(.375,240,2)-.875)<1e-9,"repeated stage cycle");
+        check(ParadeRalphMotion.hulkY(.25)>ParadeRalphMotion.ralphY(.25)&&ParadeRalphMotion.ralphY(.25)>ParadeRalphMotion.felixY(.25),"staggered climb");
+        check(ParadeRalphMotion.hulkY(.85)<2&&ParadeRalphMotion.ralphY(.85)>2&&ParadeRalphMotion.felixY(.85)>7,"staggered jump");
+        check(ParadeRalphMotion.ralphY(.91)<2&&ParadeRalphMotion.felixY(.91)>2,"Felix follows last");
+        for(int floor=0;floor<ParadeRalphMotion.FLOORS;floor++){
+            check(ParadeRalphMotion.brickBreak(floor)<ParadeRalphMotion.windowBreak(floor)&&ParadeRalphMotion.windowBreak(floor)<ParadeRalphMotion.brickRepair(floor),"damage before repair");
+            check(ParadeRalphMotion.brickMissing(ParadeRalphMotion.brickBreak(floor)+.001,floor)&&!ParadeRalphMotion.brickMissing(ParadeRalphMotion.brickRepair(floor),floor),"brick repairs");
+            check(ParadeRalphMotion.windowMissing(ParadeRalphMotion.windowBreak(floor)+.001,floor)&&!ParadeRalphMotion.windowMissing(ParadeRalphMotion.windowRepair(floor),floor),"window repairs");
+            check(!ParadeRalphMotion.windowMissing(0,floor)&&!ParadeRalphMotion.windowMissing(1,floor),"intact at loop seam");
+        }
+        for(double edge:new double[]{0,.02,.11,.22,.42,.44,.48,.50,.52,.56,.75,.78,.80,.81,.83,.85,.88,.91,.99,1}){
+            double l=Math.max(0,edge-1e-7),r=Math.min(1,edge+1e-7);
+            check(Math.abs(ParadeRalphMotion.hulkY(l)-ParadeRalphMotion.hulkY(r))<.001&&Math.abs(ParadeRalphMotion.ralphY(l)-ParadeRalphMotion.ralphY(r))<.001&&Math.abs(ParadeRalphMotion.felixY(l)-ParadeRalphMotion.felixY(r))<.001,"no vertical snap at "+edge);
+            check(Math.abs(ParadeRalphMotion.hulkZ(l)-ParadeRalphMotion.hulkZ(r))<.001&&Math.abs(ParadeRalphMotion.ralphZ(l)-ParadeRalphMotion.ralphZ(r))<.001&&Math.abs(ParadeRalphMotion.felixZ(l)-ParadeRalphMotion.felixZ(r))<.001,"no horizontal snap at "+edge);
+        }
+        check(Math.abs(ParadeRalphMotion.hulkY(0)-ParadeRalphMotion.hulkY(1))<1e-9&&Math.abs(ParadeRalphMotion.ralphY(0)-ParadeRalphMotion.ralphY(1))<1e-9&&Math.abs(ParadeRalphMotion.felixY(0)-ParadeRalphMotion.felixY(1))<1e-9,"all back on deck");
         System.out.println("Parade extra choreography tests passed");
     }
 }

@@ -30,6 +30,8 @@ public final class PartyParadeFinale {
     private static String armedRoute="",armedWorld="",remoteRoute="",remoteWorld="",remoteSession="",remoteValue="";
     private static String actorSession="",faceSession="";
     private static Vec3 actorStart;
+    private static boolean previewArrival;
+    private static String previewRoute="",previewWorld="",remoteArrivalValue="";
     private static List<UUID> faces=List.of();
     private PartyParadeFinale(){}
     private static synchronized void load(){if(loaded)return;loaded=true;try(var in=Files.newInputStream(FILE)){CENTERS.load(in);}catch(Exception ignored){}}
@@ -42,12 +44,51 @@ public final class PartyParadeFinale {
             return new Vec3(x,y,z);
         }catch(RuntimeException e){return null;}
     }
-    public static synchronized String exportCenter(String route,String world){
-        load();String value=CENTERS.getProperty(key(route,world),"");return parseCenter(value)==null?"":value;
+    private static String arrivalKey(String route,String world){return key(route,world)+".arrival";}
+    static synchronized String exportArrival(String route,String world){
+        load();var marker=ParadeArrival.parse(CENTERS.getProperty(arrivalKey(route,world),""));return marker==null?"":marker.encode();
     }
+    private static synchronized ParadeArrival arrival(){
+        String route=PartyParade.routeName(),world=PartyParade.worldKey();
+        if(route.equals(remoteRoute)&&world.equals(remoteWorld)&&PartyParade.sessionId().equals(remoteSession)&&!remoteSession.isBlank())return ParadeArrival.parse(remoteArrivalValue);
+        return ParadeArrival.parse(exportArrival(route,world));
+    }
+    static synchronized String finaleWarp(){var a=arrival();return a==null?"":a.warp();}
+    public static synchronized String exportCenter(String route,String world){
+        load();var a=ParadeArrival.parse(exportArrival(route,world));if(a!=null)return a.center();
+        String value=CENTERS.getProperty(key(route,world),"");return parseCenter(value)==null?"":value;
+    }
+    private static void persist() throws java.io.IOException{
+        Files.createDirectories(FILE.getParent());try(var out=Files.newOutputStream(FILE)){CENTERS.store(out,"Party Games parade clubhouse centres");}
+    }
+    static synchronized int setArrival(FabricClientCommandSource s){
+        var p=Minecraft.getInstance().player;String route=PartyParade.routeName(),world=PartyParade.worldKey();
+        if(p==null||route.isBlank()||world.isBlank()||PartyParade.active())return feedback(s,"Stop and select a parade route first.",false);
+        load();try{var old=ParadeArrival.parse(exportArrival(route,world));
+            var a=new ParadeArrival(p.getX(),p.getY(),p.getZ(),p.getYRot(),old==null?8:old.distance(),old==null?"castle":old.warp());
+            CENTERS.setProperty(arrivalKey(route,world),a.encode());persist();previewArrival=true;previewRoute=route;previewWorld=world;
+            return feedback(s,"Finale arrival saved. Centre is "+a.distance()+" blocks ahead. /parade clubhouse distance <4-64> adjusts it.",true);
+        }catch(Exception e){return feedback(s,"Could not save finale arrival.",false);}
+    }
+    private static int feedback(FabricClientCommandSource s,String msg,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§e")+msg));return ok?1:0;}
+    static synchronized int updateArrival(FabricClientCommandSource s,Double distance,String warp){
+        String route=PartyParade.routeName(),world=PartyParade.worldKey();var a=ParadeArrival.parse(exportArrival(route,world));
+        if(a==null||PartyParade.active())return feedback(s,"Mark the finale arrival while stopped first: /parade clubhouse arrival",false);
+        try{a=distance!=null?a.withDistance(distance):a.withWarp(warp);CENTERS.setProperty(arrivalKey(route,world),a.encode());persist();
+            return feedback(s,"Finale arrival updated. Centre "+a.distance()+" blocks ahead, /warp "+a.warp()+".",true);
+        }catch(Exception e){return feedback(s,"Invalid arrival setting.",false);}
+    }
+    static synchronized int togglePreview(FabricClientCommandSource s){
+        if(PartyParade.active()||arrival()==null)return feedback(s,"Mark the finale arrival while stopped first.",false);
+        previewRoute=PartyParade.routeName();previewWorld=PartyParade.worldKey();previewArrival=!previewArrival;
+        return feedback(s,previewArrival?"Finale marker preview visible.":"Finale marker preview hidden.",true);
+    }
+    static synchronized void hidePreview(){previewArrival=false;}
+    static synchronized boolean arrivalPreview(){return previewArrival&&!PartyParade.active()&&previewRoute.equals(PartyParade.routeName())&&previewWorld.equals(PartyParade.worldKey());}
     /** Called only from the validated parade-host snapshot. Never overwrite the developer's local save. */
-    static synchronized void applyCenter(String route,String world,String value){
+    static synchronized void applyCenter(String route,String world,String value,String arrival){
         remoteRoute=route;remoteWorld=world;remoteSession=PartyParade.sessionId();remoteValue=parseCenter(value)==null?"":value;
+        var mark=ParadeArrival.parse(arrival);remoteArrivalValue=mark==null?"":mark.encode();if(mark!=null)remoteValue=mark.center();
     }
     private static synchronized Vec3 center(){
         String route=PartyParade.routeName(),world=PartyParade.worldKey();
@@ -81,7 +122,7 @@ public final class PartyParadeFinale {
         if(!PartyGamesClient.authorizedDeveloper())return 0;
         String route=PartyParade.routeName(),world=PartyParade.worldKey();
         if(route==null||route.isBlank()||world==null||world.isBlank()){source.sendFeedback(Component.literal("§cSelect a parade route first."));return 0;}
-        load();CENTERS.remove(key(route,world));armed=false;
+        load();CENTERS.remove(key(route,world));CENTERS.remove(arrivalKey(route,world));armed=false;previewArrival=false;
         if(route.equals(remoteRoute)&&world.equals(remoteWorld)){remoteValue="";remoteSession="";}
         try{Files.createDirectories(FILE.getParent());try(var out=Files.newOutputStream(FILE)){CENTERS.store(out,"Party Games parade clubhouse centres");}}
         catch(Exception e){source.sendFeedback(Component.literal("§cCould not clear the clubhouse centre."));return 0;}
@@ -95,7 +136,7 @@ public final class PartyParadeFinale {
         if(route==null||route.isBlank()||world==null||world.isBlank())return "§cSelect a parade route first.";
         if(!(mc.hitResult instanceof BlockHitResult hit)||hit.getType()!=HitResult.Type.BLOCK)return "§cLook at a ground block first.";
         var p=hit.getBlockPos();String value=(p.getX()+.5)+","+(p.getY()+1.0)+","+(p.getZ()+.5);
-        load();CENTERS.setProperty(key(route,world),value);remoteSession="";
+        load();CENTERS.setProperty(key(route,world),value);CENTERS.remove(arrivalKey(route,world));previewArrival=false;remoteSession="";
         try{Files.createDirectories(FILE.getParent());try(var out=Files.newOutputStream(FILE)){CENTERS.store(out,"Party Games parade clubhouse centres");}}
         catch(Exception e){return "§cCould not save clubhouse centre.";}
         return "§aClubhouse centre saved for "+route+" at "+p.getX()+", "+(p.getY()+1)+", "+p.getZ()+".";
@@ -106,17 +147,18 @@ public final class PartyParadeFinale {
     public static synchronized Vec3 actorPosition(Vec3 fallback){
         if(!clubhouseActive())return fallback;
         Vec3 c=center();String session=PartyParade.sessionId();
-        if(actorStart==null||!session.equals(actorSession)){actorStart=fallback;actorSession=session;}
+        if(actorStart==null||!session.equals(actorSession)){var a=arrival();actorStart=a==null?fallback:new Vec3(a.x(),a.y(),a.z());actorSession=session;}
         long age=clubAge();
         if(!ParadeFinaleTiming.castVisible(age,0))return null; // magical vanish or departed basket
         return mickeyPosition(c,actorStart,age);
     }
-    public static synchronized boolean mickeyWaving(){return clubhouseActive()&&ParadeFinaleTiming.castWaving(clubAge(),0);}
+    public static synchronized boolean mickeyWaving(){long age=clubAge();return clubhouseActive()&&(ParadeFinaleTiming.castWaving(age,0)||age>=ParadeFinaleTiming.SWITCH_PULL-400&&age<ParadeFinaleTiming.SWITCH_PULL+700);}
     public static synchronized float mickeyHeading(float fallback){
         if(!clubhouseActive()||actorStart==null||!actorSession.equals(PartyParade.sessionId()))return fallback;
         Vec3 c=center();if(c==null)return fallback;
         long age=clubAge();Vec3 pos=mickeyPosition(c,actorStart,age);
         float angle=clubAngle(c,actorStart);
+        if(age>=ParadeFinaleTiming.SWITCH_ENTER&&age<ParadeFinaleTiming.REVERSE){Vec3 next=castWorld(c,actorStart,age+75,0);if(Math.hypot(next.x-pos.x,next.z-pos.z)>.001)return (float)-Math.toDegrees(Math.atan2(next.x-pos.x,next.z-pos.z));return -angle-90;}
         if(age>=ParadeFinaleTiming.boardEnd(0)||age>=ParadeFinaleTiming.gangIn(0)+ParadeFinaleTiming.GANG_WALK&&age<ParadeFinaleTiming.boardStart(0))return -angle;
         Vec3 target=age>=ParadeFinaleTiming.boardStart(0)
             ?localWorld(c,angle,7.1,.35,5.7):c;
@@ -163,9 +205,17 @@ public final class PartyParadeFinale {
         return new Vec3(c.x+dx/d*5.4,c.y,c.z+dz/d*5.4);
     }
     private static Vec3 lerp(Vec3 a,Vec3 b,double t){return new Vec3(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t);}
-    public static boolean visible(){return PartyParade.active();}
+    public static boolean visible(){return PartyParade.active()||arrivalPreview();}
     public static synchronized void render(LevelRenderContext ctx,PoseStack stack){
-        if(!PartyParade.active())return;
+        if(!PartyParade.active()){
+            if(arrivalPreview()){
+                var a=arrival();if(a!=null){var c=parseCenter(a.center());
+                    stack.pushPose();stack.translate(a.x(),a.y()+.08,a.z());boxes(ctx,stack,"lime",b(-.5,0,-.5,.5,.08,.5),b(-.08,0,-.08,.08,2,.08));stack.popPose();
+                    stack.pushPose();stack.translate(c.x,c.y+.06,c.z);stack.mulPose(Axis.YP.rotationDegrees(180-a.yaw()));for(int side:new int[]{-1,1}){boxes(ctx,stack,"yellow",b(-4.5,0,side*3.8-.08,4.5,.10,side*3.8+.08),b(side*4.5-.08,0,-3.8,side*4.5+.08,.10,3.8));}boxes(ctx,stack,"red",b(-.1,0,-.1,.1,2,.1));stack.popPose();
+                    for(int n=1;n<a.distance();n++){double q=n/a.distance();stack.pushPose();stack.translate(a.x()+(c.x-a.x())*q,a.y()+.15,a.z()+(c.z-a.z())*q);boxes(ctx,stack,"light_blue",b(-.10,0,-.10,.10,.10,.10));stack.popPose();}
+                }
+            }return;
+        }
         long elapsed=PartyParade.elapsed();
         double offset=PartyParade.mysteryOffset();
         if(PartyParade.progressAt(elapsed,offset)>0){
@@ -290,7 +340,8 @@ public final class PartyParadeFinale {
     }
 
     private static void drawClubhouseScene(LevelRenderContext ctx,PoseStack stack,Vec3 c,long age){
-        Vec3 from=actorStart!=null&&actorSession.equals(PartyParade.sessionId())?actorStart:new Vec3(c.x,c.y,c.z+8);
+        var marker=arrival();
+        Vec3 from=actorStart!=null&&actorSession.equals(PartyParade.sessionId())?actorStart:marker!=null?new Vec3(marker.x(),marker.y(),marker.z()):new Vec3(c.x,c.y,c.z+8);
         float angle=clubAngle(c,from);
         if(ParadeFinaleTiming.wand(age)&&ParadeFinaleTiming.castVisible(age,0)){
             Vec3 m=lerp(from,approach(c,from),ParadeFinaleTiming.walk(age));
@@ -323,6 +374,18 @@ public final class PartyParadeFinale {
         if(ParadeFinaleTiming.building(age)){
             stack.pushPose();stack.translate(0,-ParadeFinaleTiming.FLOOR_HEIGHT,0);
             drawClubhouse(ctx,stack,age);stack.popPose();
+        }
+        if(age>=ParadeFinaleTiming.SWITCH_PULL-400&&age<ParadeFinaleTiming.REVERSE){
+            boolean pulled=age>=ParadeFinaleTiming.SWITCH_PULL;
+            stack.pushPose();stack.translate(2.7,1.35,1.9);
+            boxes(ctx,stack,"light_gray",b(-.13,-.25,-.18,.10,.25,.18));stack.mulPose(Axis.ZP.rotationDegrees(pulled?-48:48));boxes(ctx,stack,"black",b(-.05,0,-.05,.05,.32,.05));boxes(ctx,stack,"red",b(-.095,.27,-.095,.095,.39,.095));stack.popPose();
+            if(age>=ParadeFinaleTiming.SWITCH_FLASH){
+                double q=ParadeFinaleTiming.unit((age-ParadeFinaleTiming.SWITCH_FLASH)/(double)(ParadeFinaleTiming.REVERSE-ParadeFinaleTiming.SWITCH_FLASH));
+                // Original deterministic, bounded coloured ribbons, stars and radiating rings.
+                String[] colors={"light_blue","pink","yellow","lime","white"};
+                for(int n=0;n<128;n++){double a=n*2.399963+q*2.3,ring=(2.2+n%5*.55)*(1+q*2.0),y=.8+Math.sin(q*Math.PI)*(2+n%7*.55);
+                    stack.pushPose();stack.translate(Math.cos(a)*ring,y,Math.sin(a)*ring);double size=.06+.075*Math.abs(Math.sin(a+q*9));boxes(ctx,stack,colors[n%5],b(-size,-size,-size,size,size,size));stack.popPose();}
+            }
         }
         // Pluto is a small four-legged virtual parade dog, rather than a player-shaped costume.
         if(ParadeFinaleTiming.castVisible(age,5)){

@@ -4,7 +4,7 @@ D=$(mktemp -d)
 trap 'rm -rf "$D"' EXIT
 P="$D/uk/bendiebuildstudios/partygames"
 mkdir -p "$P"
-cp src/main/java/uk/bendiebuildstudios/partygames/ParadeFinaleTiming.java "$P/"
+cp src/main/java/uk/bendiebuildstudios/partygames/{ParadeFinaleTiming,ParadeArrival}.java "$P/"
 cat > "$P/FinaleSmoke.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
 class FinaleSmoke {
@@ -24,9 +24,9 @@ class FinaleSmoke {
    check(ParadeFinaleTiming.REVERSE-ParadeFinaleTiming.LANDED==180000,"exact three-minute landed hold");
    close(ParadeFinaleTiming.drop(ParadeFinaleTiming.REVERSE-1),0);
    close(ParadeFinaleTiming.drop(ParadeFinaleTiming.REVERSE),0);
-   close(ParadeFinaleTiming.drop((ParadeFinaleTiming.REVERSE+ParadeFinaleTiming.END)/2),6);
-   close(ParadeFinaleTiming.drop(ParadeFinaleTiming.END),12);
-   check(ParadeFinaleTiming.building(ParadeFinaleTiming.LANDED)&&ParadeFinaleTiming.building(ParadeFinaleTiming.END-1)&&!ParadeFinaleTiming.building(ParadeFinaleTiming.END),"disappears only after reverse descent");
+   close(ParadeFinaleTiming.drop((ParadeFinaleTiming.REVERSE+ParadeFinaleTiming.REVERSE_END)/2),6);
+   close(ParadeFinaleTiming.drop(ParadeFinaleTiming.REVERSE_END),12);
+   check(ParadeFinaleTiming.building(ParadeFinaleTiming.LANDED)&&ParadeFinaleTiming.building(ParadeFinaleTiming.REVERSE_END-1)&&!ParadeFinaleTiming.building(ParadeFinaleTiming.REVERSE_END),"disappears only after reverse descent");
    check(ParadeFinaleTiming.DOOR_HALF_WIDTH*2>=2&&ParadeFinaleTiming.DOOR_HEIGHT-ParadeFinaleTiming.FLOOR_HEIGHT>=2.4,"walk-in doorway");
    close(ParadeFinaleTiming.doorsFly(ParadeFinaleTiming.LANDED),0);
    close(ParadeFinaleTiming.doorsFly(ParadeFinaleTiming.DOORS_GONE),1);
@@ -44,8 +44,8 @@ class FinaleSmoke {
    check(ParadeFinaleTiming.BASKET_CLOSED<ParadeFinaleTiming.BALLOON_DEPART&&!ParadeFinaleTiming.balloon(ParadeFinaleTiming.BALLOON_GONE),"door shuts before takeoff, balloon disappears at exit");
    close(ParadeFinaleTiming.buildProgress(ParadeFinaleTiming.DESCENT),0);
    close(ParadeFinaleTiming.buildProgress(ParadeFinaleTiming.LANDED),1);
-   close(ParadeFinaleTiming.buildProgress(ParadeFinaleTiming.END),0);
-   for(int j=0;j<6;j++){close(ParadeFinaleTiming.pieceProgress(ParadeFinaleTiming.LANDED,j),1);close(ParadeFinaleTiming.pieceProgress(ParadeFinaleTiming.END,j),0);}
+   close(ParadeFinaleTiming.buildProgress(ParadeFinaleTiming.REVERSE_END),0);
+   for(int j=0;j<6;j++){close(ParadeFinaleTiming.pieceProgress(ParadeFinaleTiming.LANDED,j),1);close(ParadeFinaleTiming.pieceProgress(ParadeFinaleTiming.REVERSE_END,j),0);}
    int[] roll={2,3,4,5,1,0};
    for(int j=0;j<roll.length;j++)check(ParadeFinaleTiming.rollCaller(ParadeFinaleTiming.ROLL_CALL+j*ParadeFinaleTiming.ROLL_STEP)==roll[j],"roll-call order");
    check(!ParadeFinaleTiming.castVisible(ParadeFinaleTiming.SPELL+1000,0)&&ParadeFinaleTiming.castVisible(ParadeFinaleTiming.gangIn(0),0),"Mickey vanishes, then reappears");
@@ -67,6 +67,20 @@ class FinaleSmoke {
      close(flight.x(),balloon.x()+seat.x());close(flight.z(),balloon.z()+seat.z());close(flight.y(),balloon.y()+ParadeFinaleTiming.BASKET_FLOOR);
      check(ParadeFinaleTiming.castWaving(departing,i)&&!ParadeFinaleTiming.castVisible(ParadeFinaleTiming.BALLOON_GONE,i),"all wave and leave together");
    }
+   check(ParadeFinaleTiming.SWITCH_ENTER<ParadeFinaleTiming.SWITCH_PULL&&ParadeFinaleTiming.SWITCH_FLASH<ParadeFinaleTiming.REVERSE,"switch before reverse");
+   check(ParadeFinaleTiming.REVERSE_END<ParadeFinaleTiming.RETURN_IN&&ParadeFinaleTiming.RETURN_LANDED<ParadeFinaleTiming.CLIMB_START,"balloon returns only after clubhouse vanishes");
+   check(!ParadeFinaleTiming.balloon(ParadeFinaleTiming.REVERSE-1)&&ParadeFinaleTiming.balloon(ParadeFinaleTiming.RETURN_IN),"balloon absent during visit and returns");
+   check(!ParadeFinaleTiming.castVisible(ParadeFinaleTiming.REVERSE-1,2)&&ParadeFinaleTiming.castVisible(ParadeFinaleTiming.RETURN_IN,2),"Donald returns aboard");
+   check(!ParadeFinaleTiming.castVisible(ParadeFinaleTiming.REVERSE-1,4)&&ParadeFinaleTiming.castVisible(ParadeFinaleTiming.RETURN_IN,4),"Goofy returns aboard");
+   var mark=new ParadeArrival(100,64,200,90,8,"castle");
+   close(mark.centerX(),92);close(mark.centerZ(),200);
+   check(ParadeArrival.parse(mark.encode()).equals(mark),"arrival roundtrip");
+   check(ParadeArrival.parse("100,64,200,90,8,castle;op")==null,"reject command injection");
+   check(ParadeArrival.parse("100,64,200,90,9999,castle")==null,"reject unbounded distance");
+   close(mark.withDistance(12).centerX(),88);
+   check(!ParadeArrival.due(false,false,10000,10000),"opt-in required");
+   check(!ParadeArrival.due(true,true,10000,10000),"one warp per session");
+   check(!ParadeArrival.due(true,false,7999,10000)&&ParadeArrival.due(true,false,8000,10000),"warp at pre-finale cue");
    System.out.println("Parade finale timeline tests passed");
  }
 }

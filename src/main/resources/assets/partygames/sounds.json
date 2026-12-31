@@ -8734,5 +8734,21 @@
         "stream": true
       }
     ]
+  },
+  "events/parade_clubhouse_intro": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_clubhouse_intro",
+        "stream": true
+      }
+    ]
+  },
+  "events/parade_clubhouse_switch": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_clubhouse_switch",
+        "stream": true
+      }
+    ]
   }
 }

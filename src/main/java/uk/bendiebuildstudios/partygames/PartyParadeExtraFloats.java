@@ -1593,6 +1593,106 @@ final class PartyParadeExtraFloats {
         PartyParade.draw(ctx,stack,p,a);
     }
 
+    /** An original moving apartment facade, with all props rendered virtually. */
+    private static void wreckItRalph(LevelRenderContext ctx,PoseStack stack,ParadeTimeline.Pose p,long ms,double progress){
+        if(p==null||!PartyParade.near(p))return;
+        double q=ParadeRalphMotion.phase(progress,PartyParade.mainLength(),PartyParade.speed());
+        int brick=0xffa85247,mortar=0xffd9ae96,shadow=0xff623939,glass=0xff6ab7de,frame=0xffeee8cd;
+        var a=new ArrayList<PartyParade.Box>();
+        platform(a,5.5,6.5,0xff7b3440,0xffd16649,GOLD,ms);
+        cub(a,0,1.10,-.10,4.50,.25,4.8,shadow);
+        // Side and rear walls, visible from both pavements; window openings on the main facade.
+        cub(a,-2.05,1.35,-.12,.32,6.10,4.32,brick);cub(a,2.05,1.35,-.12,.32,6.10,4.32,brick);
+        cub(a,0,1.35,-2.24,4.16,6.10,.28,shadow);
+        cub(a,0,1.34,2.10,4.42,.57,.33,brick);
+        for(int floor=0;floor<ParadeRalphMotion.FLOORS;floor++){
+            double y=1.90+floor*1.76;
+            cub(a,0,y+1.37,2.10,4.42,.39,.37,mortar);
+            for(int side:new int[]{-1,0,1}){
+                double x=side*1.55;
+                cub(a,x,y,2.10,.35,1.36,.31,brick);
+            }
+            cub(a,-2.13,y,2.10,.31,1.36,.31,shadow);
+            cub(a,2.13,y,2.10,.31,1.36,.31,shadow);
+            boolean missing=ParadeRalphMotion.brickMissing(q,floor),window=ParadeRalphMotion.windowMissing(q,floor);
+            if(!missing){cub(a,-1.28,y+.15,2.24,.71,1.00,.23,brick);
+                for(int row=0;row<3;row++)cub(a,-1.28,y+.26+row*.30,2.37,.68,.035,.055,mortar);}
+            else cub(a,-1.28,y+.15,2.01,.74,1.0,.12,shadow);
+            // Opposite-side single window, with intact panes or broken edge shards.
+            cub(a,.89,y+.13,2.02,1.12,1.12,.14,BLACK);
+            for(int s:new int[]{-1,1})cub(a,.89+s*.60,y+.14,2.30,.11,1.12,.17,frame);
+            cub(a,.89,y+.13,2.30,1.28,.11,.17,frame);cub(a,.89,y+1.16,2.30,1.28,.11,.17,frame);
+            if(!window){cub(a,.89,y+.24,2.21,1.04,.89,.15,glass);
+                cub(a,.89,y+.23,2.34,.075,.91,.06,frame);cub(a,.89,y+.66,2.34,1.03,.07,.06,frame);
+                cub(a,.69,y+.80,2.36,.18,.24,.035,0xffc3e9f9);}
+            else{cub(a,.46,y+.24,2.22,.18,.26,.14,glass);cub(a,1.30,y+.96,2.22,.16,.16,.14,glass);}
+            double fall=ParadeRalphMotion.debris(q,ParadeRalphMotion.brickBreak(floor));
+            if(fall>=0&&fall<1)for(int j=0;j<6;j++){
+                double x=-1.28+(j-2.5)*.14*fall,z=2.35+.55*fall+.10*Math.sin(j),by=Math.max(1.24,y+.70-fall*fall*(y-1.1));
+                cub(a,x,by,z,.17,.13,.20,j%2==0?brick:mortar);
+            }
+            double shards=ParadeRalphMotion.debris(q,ParadeRalphMotion.windowBreak(floor));
+            if(shards>=0&&shards<1)for(int j=0;j<6;j++){
+                double x=.89+(j-2.5)*.16*shards,z=2.36+.45*shards,by=Math.max(1.21,y+.75-shards*shards*(y-.9));
+                cub(a,x,by,z,.10,.13,.08,j%2==0?glass:0xffc3e9f9);
+            }
+            if(ParadeRalphMotion.repairFlash(q,floor))for(int j=0;j<6;j++){
+                double angle=j*Math.PI/3+ms*.009;star(a,-.20+Math.cos(angle)*1.45,y+.63+Math.sin(angle)*.60,2.52,.19,GOLD);
+            }
+            for(int side:new int[]{-1,1})for(int n=0;n<4;n++)cub(a,side*2.225,y+n*.34,-1.85,.04,.055,3.8,mortar);
+        }
+        cub(a,0,7.39,-.12,4.65,.18,4.80,shadow);cub(a,0,7.53,-.12,4.78,.21,4.90,brick);
+        for(int side:new int[]{-1,1})cub(a,side*2.32,7.74,-.12,.18,.39,4.80,mortar);
+        cub(a,0,7.74,-2.45,4.58,.39,.18,mortar);
+        // Characters climb in a stagger; position stays relative to the moving float.
+        double hy=ParadeRalphMotion.hulkY(q),ry=ParadeRalphMotion.ralphY(q),fy=ParadeRalphMotion.felixY(q);
+        double hz=ParadeRalphMotion.hulkZ(q),rz=ParadeRalphMotion.ralphZ(q),fz=ParadeRalphMotion.felixZ(q);
+        hulk(a,-1.38,hy+.06,hz,ms);
+        ralphFigure(a,1.28,ry+.04,rz,ms);
+        felixFigure(a,-.05,fy+.04,fz,ms);
+        // A bounded rooftop celebration, synchronized with the repair sequence.
+        double fx=ParadeRalphMotion.roofEffect(q);
+        if(fx>.01){
+            for(int j=0;j<18;j++){double angle=j*2.399963+ms*.0035;
+                double radius=(.6+j%3*.30)*fx;int[] palette={GOLD,CYAN,PINK,CREAM,WHITE};
+                cub(a,Math.cos(angle)*radius,8.0+j%5*.42+Math.sin(angle)*.13,Math.sin(angle)*radius, .08+.12*fx,.08+.12*fx,.08+.12*fx,palette[j%palette.length]);
+            }
+            for(int j=0;j<5;j++)star(a,-1.8+j*.88,8.10+j%2*.22,-1.8,.30*fx,blend(GOLD,WHITE,beat(ms,800,j)));
+        }
+        PartyParade.draw(ctx,stack,p,a);
+    }
+    private static void ralphFigure(List<PartyParade.Box> a,double x,double y,double z,long ms){
+        int skin=0xffe9a275,hair=0xff63352b,shirt=0xffd64d31,overalls=0xff884f36;
+        for(int side:new int[]{-1,1}){
+            cub(a,x+side*.29,y,z,.53,.23,.70,0xff633c31);
+            cub(a,x+side*.27,y+.23,z,.49,.62,.53,overalls);
+        }
+        cub(a,x,y+.78,z,1.14,.92,.67,shirt);cub(a,x,y+.79,z+.17,1.10,.57,.42,overalls);
+        for(int i=0;i<3;i++){cub(a,x-.43+i*.41,y+1.35,z+.35,.10,.30,.035,0xfff08b52);}
+        for(int side:new int[]{-1,1}){
+            double swing=.30*beat(ms,800,side*2.2);
+            cub(a,x+side*.70,y+1.37,z,.38,.42,.49,shirt);
+            cub(a,x+side*.76,y+.92+swing,z+.22,.48,.54,.55,skin);
+        }
+        cub(a,x,y+1.68,z,.83,.72,.73,skin);cub(a,x,y+2.33,z,.87,.19,.76,hair);
+        cub(a,x,y+2.41,z-.07,.68,.12,.68,hair);
+        for(int side:new int[]{-1,1}){cub(a,x+side*.21,y+2.13,z+.38,.18,.11,.035,WHITE);cub(a,x+side*.21,y+2.14,z+.405,.075,.085,.025,BLACK);}
+        cub(a,x,y+1.91,z+.38,.30,.09,.045,0xff7c4133);
+    }
+    private static void felixFigure(List<PartyParade.Box> a,double x,double y,double z,long ms){
+        int skin=0xffffcf9f,blue=0xff3d83bd,dark=0xff244f83,khaki=0xffcba776;
+        for(int side:new int[]{-1,1}){cub(a,x+side*.17,y,z,.32,.17,.40,dark);cub(a,x+side*.17,y+.17,z,.28,.46,.31,khaki);}
+        cub(a,x,y+.60,z,.64,.63,.42,blue);cub(a,x,y+.63,z+.23,.64,.11,.06,dark);
+        cub(a,x-.43,y+.67,z,.22,.50,.25,skin);
+        double swing=.32*beat(ms,600,.6);cub(a,x+.43,y+.72+swing,z+.12,.24,.46,.28,skin);
+        // Oversized gold toy hammer used only as a visual repair prop.
+        cub(a,x+.43,y+1.03+swing,z+.18,.075,.40,.075,0xff8a633c);
+        cub(a,x+.43,y+1.36+swing,z+.18,.38,.16,.20,GOLD);
+        cub(a,x,y+1.22,z,.56,.57,.56,skin);cub(a,x,y+1.74,z,.60,.17,.60,dark);
+        cub(a,x,y+1.70,z+.24,.60,.08,.30,blue);
+        for(int side:new int[]{-1,1}){cub(a,x+side*.13,y+1.52,z+.291,.13,.09,.03,WHITE);cub(a,x+side*.13,y+1.53,z+.313,.05,.07,.02,BLACK);}
+    }
+
     static void render(LevelRenderContext ctx,PoseStack stack){
         if(!PartyParade.active())return;
         long ms=PartyParade.elapsed();
@@ -1606,6 +1706,7 @@ final class PartyParadeExtraFloats {
         tech(ctx,stack,PartyParade.poseAt(ms,TECH),ms,PartyParade.progressAt(ms,TECH));
         nemo(ctx,stack,PartyParade.poseAt(ms,NEMO),ms,PartyParade.progressAt(ms,NEMO));up(ctx,stack,PartyParade.poseAt(ms,UP),ms);
         heroesSix(ctx,stack,PartyParade.poseAt(ms,HEROES_SIX),ms,PartyParade.progressAt(ms,HEROES_SIX));
+        wreckItRalph(ctx,stack,PartyParade.fillerPoseBetween(ms,176,192,.5),ms,PartyParade.fillerProgressBetween(ms,176,192,.5));
         var pickup=clawPose==null?null:clawPose.local(0,1.42,-1.55);
         var delivery=deadpoolPose==null?null:deadpoolPose.local(0,1.56,.15);
         var transfer=PartyParadeClawMotion.at(point(pickup),point(delivery),PartyParade.progressAt(ms,DEADPOOL));

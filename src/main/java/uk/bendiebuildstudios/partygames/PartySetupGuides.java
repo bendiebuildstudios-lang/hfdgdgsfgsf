@@ -121,7 +121,8 @@ final class PartySetupGuides {
         "To record the offstage exit, use /amap parade exitrecord <name>, walk to the exit and stop. For a closed route, /amap parade loop <name> on; off disables looping.",
         "Preview the saved route with /amap parade preview <name>. Save the server arrival warp using /amap parade setwarp <name> <warp-name>. Use /amap parade warp <name> to travel.",
         "To mark the spectator boundary, /amap parade boundary record left <name> or right <name>, walk the edge, then /amap parade boundary stop. Preview with /amap parade boundary preview <name>; clear a side with boundary clear left, right or all. The warning is visual only; step back to dismiss it.",
-        "At the chosen finale centre, use /amap parade clubhouse and middle-click the desired block, or /amap parade clubhouse here to use the block you are looking at.",
+        "At the castle warp arrival spot, face the clubhouse direction and use /parade clubhouse arrival. The centre is eight blocks ahead; /parade clubhouse distance <4-64> adjusts it. Set /parade clubhouse warp <name> (default castle). Toggle /parade clubhouse preview to check the marker. Legacy /amap parade clubhouse or clubhouse here still sets a direct centre without a finale warp.",
+        "Only opted-in players see the shared event. Use /parade join to view and opt into the configured finale warp, or /parade leave to opt out. The host and solo test automatically opt in.",
         "Duration defaults to ten minutes. Use /amap parade duration <name> <minutes> (3–20) to change it. /amap parade test <name> rehearses locally, start <name> starts the synchronized party parade, and stop ends it.",
         "Use /amap parade audio <name> on or off. Original music is included; optional replacement audio you are permitted to use goes in the named OGG sound slots in the mod resources."
     );
