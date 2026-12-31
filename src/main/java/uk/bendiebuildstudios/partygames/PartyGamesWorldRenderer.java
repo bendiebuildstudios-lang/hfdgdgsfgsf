@@ -526,24 +526,21 @@ public final class PartyGamesWorldRenderer {
         }
     }
 
-    /** Draws the passable potato as a small 3D item floating clearly above the holder's head. */
+    /** Render vanilla potato item model above the actual UUID-resolved holder; fallback red outline is independent of native glowing. */
     private static void drawFloatingPotato(LevelRenderContext context, PoseStack poseStack, Minecraft client) {
-        PartyMinigameState.PlayerState holder = PartyMinigameState.player(PartyMinigameState.potatoHolder());
-        if (holder == null || !holder.alive) return;
-        var entity = client.level.players().stream()
-            .filter(p -> p.getName().getString().equals(holder.name)).findFirst().orElse(null);
-        if (entity == null) return;
-
-        float bob = (float)Math.sin(client.level.getGameTime() * 0.12) * 0.06f;
+        var entity=PartyMinigameState.potatoCarrierEntity();
+        if(entity==null)return;
+        // A first-person camera cannot see the model above its own head. The HUD shows the potato and red border instead.
+        if(entity==client.player&&client.options.getCameraType().isFirstPerson())return;
+        drawPotatoHolderOutline(context,poseStack,entity);
+        float bob=(float)Math.sin(client.level.getGameTime()*.12)*.08f;
+        var model=new ItemStackRenderState();
+        client.getItemModelResolver().updateForTopItem(model,new ItemStack(net.minecraft.world.item.Items.POTATO),ItemDisplayContext.FIXED,client.level,null,0);
         poseStack.pushPose();
-        poseStack.translate(entity.getX(), entity.getY() + 2.22 + bob, entity.getZ());
-        poseStack.mulPose(Axis.YP.rotationDegrees((client.level.getGameTime() * 2.5f) % 360.0f));
-        Identifier potatoTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/item/potato.png");
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(potatoTexture),
-            (pose, out) -> {
-                box(out, pose, -0.40f, -0.16f, -0.015f, 0.40f, 0.64f, 0.015f);
-
-            });
+        poseStack.translate(entity.getX(),entity.getY()+2.4+bob,entity.getZ());
+        poseStack.mulPose(Axis.YP.rotationDegrees((client.level.getGameTime()*2.5f)%360f));
+        poseStack.scale(1.55f,1.55f,1.55f);
+        model.submit(poseStack,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);
         poseStack.popPose();
     }
 

@@ -350,7 +350,7 @@ public final class PartyMinigameHud implements HudElement {
             PartyMinigameState.PlayerState holder = PartyMinigameState.player(PartyMinigameState.potatoHolder());
             String holderName = holder == null ? "Waiting for holder" : holder.name;
             int seconds = PartyMinigameState.potatoSeconds();
-            int barWidth = 250;
+            int barWidth = Math.min(250,Math.max(100,graphics.guiWidth()-28));
             int left = centre - barWidth / 2;
             graphics.fill(left - 8, 7, left + barWidth + 8, 53, 0xDD171018);
             graphics.centeredText(client.font, Component.literal("HOT POTATO  •  " + holderName),
@@ -362,6 +362,12 @@ public final class PartyMinigameHud implements HudElement {
             if (remaining > 0) graphics.fill(left, 40, left + remaining, 48, 0xFFFF3030);
             String localId = PartyMinigameState.localPlayerId();
             if (localId.equals(PartyMinigameState.potatoHolder())) {
+                int w=graphics.guiWidth(),h=graphics.guiHeight(),red=0xAAFF3030;
+                graphics.fill(0,0,w,3,red);graphics.fill(0,h-3,w,h,red);
+                graphics.fill(0,3,3,h-3,red);graphics.fill(w-3,3,w,h-3,red);
+                graphics.pose().pushMatrix();graphics.pose().scale(2f,2f);
+                graphics.item(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.POTATO),centre/2-8,35);
+                graphics.pose().popMatrix();
                 graphics.centeredText(client.font, Component.literal("YOU HAVE THE POTATO — PASS IT!"),
                     centre, 58, 0xFFFFD65A);
             } else {

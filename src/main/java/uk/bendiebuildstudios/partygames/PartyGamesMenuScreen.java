@@ -811,21 +811,26 @@ public final class PartyGamesMenuScreen extends Screen {
                 Component.literal("§cCould not load " + mapName + " for " + mode + ". Make sure the map is saved and registered for that mode."));
             return;
         }
-        startMinigameNow(game);
+        startMinigameNow(game,game==PartyMinigameState.Game.HOT_POTATO?mapName:"");
     }
 
-    private static void startMinigameNow(PartyMinigameState.Game game) {
+    private static void startMinigameNow(PartyMinigameState.Game game){startMinigameNow(game,"");}
+    private static void startMinigameNow(PartyMinigameState.Game game,String hotPotatoMap) {
         if(game==PartyMinigameState.Game.ROCK_PAPER_SCISSORS){QuickDuelScreen.open(QuickDuelState.Game.ROCK_PAPER_SCISSORS);return;}
         Minecraft client = Minecraft.getInstance();
         if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) {
             if (client.player != null) client.player.sendSystemMessage(Component.literal("§cOnly the party host can start a minigame."));
             return;
         }
-        if (PartyGamesRelayClient.isConnected()) PartyMinigameState.start(game, PartyGamesRelayClient.players());
+        if(game==PartyMinigameState.Game.HOT_POTATO&&!hotPotatoMap.isBlank()){
+            if(PartyGamesRelayClient.isConnected())PartyMinigameState.startHotPotatoMap(hotPotatoMap,PartyGamesRelayClient.players());
+            else PartyMinigameState.startSoloHotPotatoMap(hotPotatoMap);
+        }else if (PartyGamesRelayClient.isConnected()) PartyMinigameState.start(game, PartyGamesRelayClient.players());
         else if (game == PartyMinigameState.Game.HUNGER_GAMES) PartyMinigameState.startLocalHungerLobby();
         else PartyMinigameState.startSolo(game);
         if (!PartyMinigameState.active()) return;
         if(game==PartyMinigameState.Game.HUNGER_GAMES){client.gui.setScreen(new PartyServerLobbyScreen(true));return;}
+        if(game==PartyMinigameState.Game.HOT_POTATO){client.gui.setScreen(null);return;}
         if(game==PartyMinigameState.Game.ROCK_PAPER_SCISSORS){client.gui.setScreen(new PartyMinigameScreen());return;}
         client.gui.setScreen(game == PartyMinigameState.Game.MURDER_MYSTERY || game == PartyMinigameState.Game.AMONG_US
             || game == PartyMinigameState.Game.HUNGER_GAMES

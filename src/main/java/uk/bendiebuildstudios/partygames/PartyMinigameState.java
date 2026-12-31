@@ -154,6 +154,7 @@ public final class PartyMinigameState {
     private static final Map<String,String> votes = new LinkedHashMap<>();
     private static final Map<net.minecraft.world.entity.player.Player,Boolean> originalInvisibility = new LinkedHashMap<>();
     private static final Map<UUID,Boolean> originalPotatoGlow = new LinkedHashMap<>();
+    private static Object potatoGlowLevel;
     private static final List<String> log = new ArrayList<>();
     private static final List<PartyMapEditor.Point> mapTasks = new ArrayList<>();
     private static final List<PartyMapEditor.Point> mapArea = new ArrayList<>();
@@ -576,9 +577,12 @@ public final class PartyMinigameState {
         return PLAYERS.values().stream().filter(p -> p.name.equalsIgnoreCase(name.trim()))
             .map(p -> p.id).findFirst().orElse("");
     }
-    public static synchronized boolean carriesPotato(net.minecraft.world.entity.player.Player player){
+    public static synchronized net.minecraft.world.entity.player.Player potatoCarrierEntity(){
         PlayerState holder=PLAYERS.get(potatoHolder);
-        return active&&game==Game.HOT_POTATO&&holder!=null&&holder.alive&&holder.name.equalsIgnoreCase(player.getName().getString());
+        return active&&game==Game.HOT_POTATO&&holder!=null&&holder.alive?matchEntity(holder):null;
+    }
+    public static synchronized boolean carriesPotato(net.minecraft.world.entity.player.Player player){
+        return player!=null&&potatoCarrierEntity()==player;
     }
     public static synchronized String potatoHolder() { return potatoHolder; }
     public static synchronized int potatoSeconds() { return Math.max(0, (potatoTicks + 19) / 20); }
@@ -650,7 +654,10 @@ public final class PartyMinigameState {
             soloPlayerId, player.getName().getString(), true, uuid)), true);
     }
 
-    public static synchronized void startSolo(Game selected) {
+    public static synchronized void startSolo(Game selected){startSolo(selected,"");}
+    public static synchronized void startSoloHotPotatoMap(String map){startSolo(Game.HOT_POTATO,map);}
+    public static synchronized void startHotPotatoMap(String map,List<PartyGamesRelayClient.Player> party){startRound(Game.HOT_POTATO,party,false,map);}
+    private static void startSolo(Game selected,String hotPotatoMap) {
         Minecraft client=Minecraft.getInstance();if(client.player==null)return;
         if(selected==Game.HIDE_AND_SEEK){
             if(PartyMapEditor.activeMapName().isBlank()||(!PartyMapEditor.activeGameModes().isEmpty()&&!PartyMapEditor.activeGameModes().contains("hidenseek")&&!"hidenseek".equals(PartyMapEditor.activeGameMode()))){
@@ -677,7 +684,7 @@ public final class PartyMinigameState {
             practice=List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid),
                 new PartyGamesRelayClient.Player("practice-bot","Practice Bot",false,""));
         }
-        startRound(selected,practice,true);
+        startRound(selected,practice,true,hotPotatoMap);
     }
     private static String serverName(PartyGamesRelayClient.Player member){
         var client=Minecraft.getInstance();
@@ -690,8 +697,15 @@ public final class PartyMinigameState {
         }
         return member.name();
     }
-    private static synchronized void startRound(Game selected,List<PartyGamesRelayClient.Player> party,boolean solo) {
+    private static synchronized void startRound(Game selected,List<PartyGamesRelayClient.Player> party,boolean solo){startRound(selected,party,solo,"");}
+    private static synchronized void startRound(Game selected,List<PartyGamesRelayClient.Player> party,boolean solo,String hotPotatoMap) {
         if(active||WorldGameExclusivity.otherWorld()){WorldGameExclusivity.notice();return;}
+        // Only an explicit named Hot Potato start may use a saved map.
+        hotPotatoMap=hotPotatoMap==null?"":hotPotatoMap.trim();
+        if(selected==Game.HOT_POTATO&&!hotPotatoMap.isBlank()&&!PartyMapEditor.selectForMenu(hotPotatoMap,"hotpotato")){
+            var client=Minecraft.getInstance();if(client.player!=null)client.player.sendSystemMessage(Component.literal("§cNo saved Hot Potato map named "+hotPotatoMap+"."));
+            return;
+        }
         hungerTraining=false;trainingShooter="";trainingLevel=null;amongUsCountdownTicks=0;amongUsGoTicks=0;
         leftHungerRound = -1;
         soloTest=solo;
@@ -710,6 +724,10 @@ public final class PartyMinigameState {
         if(selected==Game.HUNGER_GAMES){HungerGamesMapManager.beginMatch();HungerArsenal.startRound();hungerArenaSnapshot=HungerGamesMapManager.exportArenaJson(HungerGamesMapManager.activeName());}
         PartyMapEditor.clearLightsTest();
         activeMapName=selected==Game.HUNGER_GAMES?HungerGamesMapManager.activeName():PartyMapEditor.activeMapName();mapMeetingButton=PartyMapEditor.activeMeetingButton();
+        if(selected==Game.HOT_POTATO){
+            activeMapName=HotPotatoMapPolicy.selectedMap(hotPotatoMap,PartyMapEditor.activeMapName());
+            mapMeetingButton=null;
+        }
         if ((PartyGamesRelayClient.isHost()||soloTest) && (selected == Game.AMONG_US || selected == Game.HIDE_AND_SEEK)) {
             if (selected == Game.AMONG_US) {
                 mapTasks.addAll(PartyMapEditor.activeTasks());
@@ -906,6 +924,7 @@ public final class PartyMinigameState {
         roundWarp=selected==Game.HUNGER_GAMES?HungerGamesMapManager.warpCommand():
             selected==Game.ROCK_PAPER_SCISSORS?"":PartyMapEditor.activeWarpCommand().trim();
         if(roundWarp.isBlank()&&selected==Game.AMONG_US&&!activeMapName.isBlank())roundWarp="warp "+activeMapName;
+        if(selected==Game.HOT_POTATO)roundWarp=HotPotatoMapPolicy.travel(activeMapName,roundWarp);
         WorldGameExclusivity.tick();
         travel();
         if(PartyGamesRelayClient.isHost()&&!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
@@ -1289,8 +1308,8 @@ public final class PartyMinigameState {
         if (attacker == null || !attacker.alive || attacker.id.equals(p.id)) return;
         var client=Minecraft.getInstance();
         if(client.level==null)return;
-        var a=client.level.players().stream().filter(v->v.getName().getString().equalsIgnoreCase(p.name)).findFirst().orElse(null);
-        var b=client.level.players().stream().filter(v->v.getName().getString().equalsIgnoreCase(attacker.name)).findFirst().orElse(null);
+        var a=matchEntity(p);
+        var b=matchEntity(attacker);
         if(a==null||b==null||a.distanceToSqr(b)>36)return;
         potatoPreviousHolder = p.id;
         potatoHolder = attacker.id;
@@ -1906,7 +1925,7 @@ public final class PartyMinigameState {
     public static synchronized void onPlayerPunch(net.minecraft.world.entity.player.Player attacker,net.minecraft.world.entity.Entity target){
         var client=Minecraft.getInstance();
         if(hungerTraining||!active||attacker!=client.player||!(target instanceof net.minecraft.world.entity.player.Player victim)||worldActionCooldown>0)return;
-        String id=playerIdForName(victim.getName().getString());
+        String id=game==Game.HOT_POTATO?PLAYERS.values().stream().filter(p->matchEntity(p)==victim).map(p->p.id).findFirst().orElse(""):playerIdForName(victim.getName().getString());
         if(id.isBlank()||id.equals(localPlayerId()))return;
         if(game==Game.HOT_POTATO&&localPlayerId().equals(potatoHolder)){
             worldActionCooldown=6;requestAction("hitpass",id);
@@ -1915,18 +1934,15 @@ public final class PartyMinigameState {
 
     private static void applyPotatoGlow() {
         Minecraft client = Minecraft.getInstance();
+        if(client.level!=potatoGlowLevel){originalPotatoGlow.clear();potatoGlowLevel=client.level;}
         if (client.level == null) return;
         Set<UUID> glowingNow = new LinkedHashSet<>();
-        if (active && game == Game.HOT_POTATO && PLAYERS.containsKey(potatoHolder)) {
-            String holderName = PLAYERS.get(potatoHolder).name;
-            for (var entity : client.level.players()) {
-                if (!entity.getName().getString().equals(holderName)) continue;
-                UUID id = entity.getUUID();
-                originalPotatoGlow.putIfAbsent(id, entity.isCurrentlyGlowing());
-                entity.setGlowingTag(true);
-                glowingNow.add(id);
-                break;
-            }
+        var carrier=potatoCarrierEntity();
+        if(carrier!=null){
+            UUID id=carrier.getUUID();
+            originalPotatoGlow.putIfAbsent(id,carrier.isCurrentlyGlowing());
+            carrier.setGlowingTag(true);
+            glowingNow.add(id);
         }
         for (var entry : new ArrayList<>(originalPotatoGlow.entrySet())) {
             if (glowingNow.contains(entry.getKey())) continue;
@@ -2295,6 +2311,7 @@ public final class PartyMinigameState {
         JsonObject out = new JsonObject();
         out.addProperty("game", game == null ? "" : game.name());
         out.addProperty("roundWarp",roundWarp);
+        if(game==Game.HOT_POTATO)out.addProperty("hotPotatoMapChosen",!activeMapName.isBlank());
         out.addProperty("session", snapshotSession);
         out.addProperty("sequence", ++outgoingSequence);
         out.addProperty("hungerCountdownTicks", hungerCountdownTicks);
@@ -2453,6 +2470,10 @@ public final class PartyMinigameState {
             if(in.has("meetingButton")&&in.get("meetingButton").isJsonArray()){JsonArray b=in.getAsJsonArray("meetingButton");if(b.size()==3)mapMeetingButton=new PartyMapEditor.Point(b.get(0).getAsInt(),b.get(1).getAsInt(),b.get(2).getAsInt());}
             if(!wasMeeting&&meetingActive){PartyMapEditor.clearLightsTest();meetingFlashTicks=24;}
             roundWarp=in.has("roundWarp")?in.get("roundWarp").getAsString():"";
+            // Older hosts did not distinguish an explicit selection from a stale editor map.
+            if(game==Game.HOT_POTATO&&!HotPotatoMapPolicy.remoteSelected(in.has("hotPotatoMapChosen")&&in.get("hotPotatoMapChosen").getAsBoolean(),activeMapName)){
+                roundWarp="";activeMapName="";
+            }
             if(active&&(!wasActive||previousRound!=round||(!wasMeeting&&meetingActive)))travel();
             if(wasActive&&!active)resultUntil=System.currentTimeMillis()+6000;
             lightsSabotaged=in.has("lightsSabotaged") && in.get("lightsSabotaged").getAsBoolean();

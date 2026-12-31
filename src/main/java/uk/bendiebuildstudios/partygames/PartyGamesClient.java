@@ -134,7 +134,9 @@ public final class PartyGamesClient implements ClientModInitializer {
                     boolean loaded=game==PartyMinigameState.Game.HUNGER_GAMES?HungerGamesMapManager.selectForMenu(map):
                         PartyMapEditor.selectForMenu(map,PartyMinigameMapScreen.mode(game));
                     if(!loaded){c.getSource().sendFeedback(Component.literal("No saved map for that game by this name."));return 0;}
-                    PartyMinigameState.startSolo(game);return PartyMinigameState.active()?1:0;
+                    if(game==PartyMinigameState.Game.HOT_POTATO)PartyMinigameState.startSoloHotPotatoMap(map);
+                    else PartyMinigameState.startSolo(game);
+                    return PartyMinigameState.active()?1:0;
                 }));
     }
 
@@ -978,6 +980,9 @@ public final class PartyGamesClient implements ClientModInitializer {
                                 default -> null;
                             };
                             if(selected==null){context.getSource().sendFeedback(Component.literal("§cChoose amongus, hidenseek, hungergames/br or hotpotato."));return 0;}
+                            if(selected==PartyMinigameState.Game.HOT_POTATO){
+                                PartyMinigameState.startSoloHotPotatoMap(map);return PartyMinigameState.active()?1:0;
+                            }
                             if(PartyMapEditor.use(map,context.getSource())==0)return 0;
                             PartyMinigameState.startSolo(selected);
                             return 1;
@@ -993,7 +998,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                                 case "hotpotato" -> PartyMinigameState.Game.HOT_POTATO;
                             default -> PartyMinigameState.Game.AMONG_US;
                         };
-                        PartyMinigameState.startSolo(selected);
+                        if(selected==PartyMinigameState.Game.HOT_POTATO)PartyMinigameState.startSoloHotPotatoMap(map);
+                        else PartyMinigameState.startSolo(selected);
                         return 1;
                     })))
                 .then(ClientCommands.literal("setmeetingbutton").executes(context->PartyMapEditor.setButton("",context.getSource())).then(ClientCommands.argument("name", StringArgumentType.word())
@@ -1204,7 +1210,9 @@ public final class PartyGamesClient implements ClientModInitializer {
                         })))));
             dispatcher.register(ClientCommands.literal("potato")
                 .executes(context->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;})
-                .then(ClientCommands.literal("start").executes(context->{PartyGamesMenuScreen.startPartyMode(PartyMinigameState.Game.HOT_POTATO);return 1;}))
+                .then(ClientCommands.literal("start").executes(context->{PartyGamesMenuScreen.startPartyMode(PartyMinigameState.Game.HOT_POTATO);return 1;})
+                    .then(ClientCommands.argument("map",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyMinigameMapScreen.mapsFor(PartyMinigameState.Game.HOT_POTATO),b))
+                        .executes(c->{PartyGamesMenuScreen.startMinigameWithMap(PartyMinigameState.Game.HOT_POTATO,StringArgumentType.getString(c,"map"));return PartyMinigameState.active()?1:0;})))
                 .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.addPotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
@@ -1215,7 +1223,9 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearPotatoPlayers(context.getSource()))));
             java.util.function.Consumer<String> registerHotPotatoCommand = root -> dispatcher.register(ClientCommands.literal(root)
                 .executes(context -> {Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;})
-                .then(ClientCommands.literal("start").executes(context->{PartyGamesMenuScreen.startPartyMode(PartyMinigameState.Game.HOT_POTATO);return 1;}))
+                .then(ClientCommands.literal("start").executes(context->{PartyGamesMenuScreen.startPartyMode(PartyMinigameState.Game.HOT_POTATO);return 1;})
+                    .then(ClientCommands.argument("map",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyMinigameMapScreen.mapsFor(PartyMinigameState.Game.HOT_POTATO),b))
+                        .executes(c->{PartyGamesMenuScreen.startMinigameWithMap(PartyMinigameState.Game.HOT_POTATO,StringArgumentType.getString(c,"map"));return PartyMinigameState.active()?1:0;})))
                 .then(ClientCommands.literal("addplayer").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.addPotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))

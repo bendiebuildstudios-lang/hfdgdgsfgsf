@@ -119,6 +119,11 @@ public final class PartyMinigameMapScreen extends Screen {
                 y = 104;
             }
             if (!PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost()) {
+                if(game==PartyMinigameState.Game.HOT_POTATO){
+                    addRenderableWidget(Button.builder(Component.literal("PLAY HERE • NO MAP"),b->PartyGamesMenuScreen.startPartyMode(game))
+                        .bounds(left+14,y,panelWidth-28,27).build());
+                    y+=32;
+                }
                 int grid=0,cw=(panelWidth-34)/2;
                 for (String map : visibleMaps(y,32)) {
                     final String selected = map;
@@ -219,7 +224,7 @@ public final class PartyMinigameMapScreen extends Screen {
             graphics.centeredText(font, Component.literal(PartyGamesRelayClient.isConnected()
                 ? (PartyGamesRelayClient.isHost() ? "Choose an arena or start a party map vote." : "Waiting for the party host to start a map vote.")
                 : "Choose a saved arena or create a new one."), width / 2, PartyGamesRelayClient.isConnected()&&PartyGamesRelayClient.isHost()&&!maps.isEmpty()?90:58, 0xFFFFFFFF);
-            if (maps.isEmpty()) graphics.centeredText(font, Component.literal("NO SAVED MAPS YET • CREATE ONE TO GET STARTED"),
+            if (maps.isEmpty()&&game!=PartyMinigameState.Game.HOT_POTATO) graphics.centeredText(font, Component.literal("NO SAVED MAPS YET • CREATE ONE TO GET STARTED"),
                 width / 2, 138, 0xFFFFC56B);
         } else if (view == View.CREATE) {
             graphics.centeredText(font, Component.literal("Give your map a name. You'll then record its layout in-world."),
