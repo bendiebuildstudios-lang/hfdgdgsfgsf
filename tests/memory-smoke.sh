@@ -9,17 +9,63 @@ import java.util.*;
 class MemorySmoke{
  static void check(boolean b,String text){if(!b)throw new AssertionError(text);}
  public static void main(String[] args){
+   int size=MemoryBuildersRules.SIZE;
+   check(size==8&&MemoryBuildersRules.CELLS==512,"8 cubed plot");
+   var indices=new HashSet<Integer>();
+   for(int y=0;y<size;y++)for(int z=0;z<size;z++)for(int x=0;x<size;x++){
+     check(MemoryBuildersRules.inside(x,y,z),"inside cell");
+     int i=MemoryBuildersRules.cell(x,y,z);
+     check(i>=0&&i<512&&indices.add(i),"unique index");
+     check(i%8==x&&i/64==y&&(i/8)%8==z,"coordinate roundtrip");
+   }
+   check(!MemoryBuildersRules.inside(8,0,0)&&!MemoryBuildersRules.inside(0,8,0)&&
+      !MemoryBuildersRules.inside(0,0,8)&&!MemoryBuildersRules.inside(-1,0,0),"plot boundary");
    var pattern=MemoryBuildersRules.pattern(1);var build=new LinkedHashMap<>(pattern);
    check(MemoryBuildersRules.accuracy(pattern,build)==100,"perfect");
-   build.remove(MemoryBuildersRules.cell(3,4,2));
-   check(MemoryBuildersRules.accuracy(pattern,build)<100,"missing leaf");
-   build.put(MemoryBuildersRules.cell(1,4,2),"green_wool");
-   check(MemoryBuildersRules.accuracy(pattern,build)<100,"misplaced leaf");
-   check(MemoryBuildersRules.inventory(pattern).get("red_wool")==9,"virtual inventory count");
+   int wrong=build.keySet().iterator().next();build.remove(wrong);
+   check(MemoryBuildersRules.accuracy(pattern,build)<100,"missing block");
+   build.put(wrong,"black_wool");
+   check(MemoryBuildersRules.accuracy(pattern,build)<100,"wrong color");
+   build.put(wrong,pattern.get(wrong));build.put(MemoryBuildersRules.cell(7,7,7),"green_wool");
+   check(MemoryBuildersRules.accuracy(pattern,build)<100,"extra block");
    check(MemoryBuildersRules.memoryTicks(2)<MemoryBuildersRules.memoryTicks(1),"shorter memory");
    check(MemoryBuildersRules.buildTicks(2)<MemoryBuildersRules.buildTicks(1),"shorter build");
-   check(!MemoryBuildersRules.inside(5,0,0),"plot boundary");
-   System.out.println("Memory Builders smoke tests passed");
+   check(MemoryBuildersRules.memoryTicks(100)==40&&MemoryBuildersRules.buildTicks(100)==160,"timer floors");
+   int count=MemoryBuildersRules.patternCount();
+   check(count>=12,"sufficient varied models");
+   var names=new HashSet<String>();var patterns=new HashSet<Map<Integer,String>>();
+   long[] scoreSum=new long[3];int tests=0;boolean missing=false,misplaced=false,wrongColor=false;
+   for(int r=1;r<=count;r++){
+     var model=MemoryBuildersRules.pattern(r);
+     check(names.add(MemoryBuildersRules.patternName(r)),"unique nonblank model name");
+     check(patterns.add(model)&&model.size()>=15&&model.size()<=80,"unique manageable model");
+     var x=new HashSet<Integer>();var y=new HashSet<Integer>();var z=new HashSet<Integer>();
+     for(int i:model.keySet()){check(i>=0&&i<512,"legal model position");x.add(i%8);y.add(i/64);z.add((i/8)%8);}
+     check(x.size()>1&&y.size()>1&&z.size()>1,"genuinely three-dimensional model");
+     var palette=MemoryBuildersRules.inventory(model);
+     check(palette.values().stream().mapToInt(v->v).sum()==model.size()&&palette.size()<=9,"exact supported hotbar counts");
+     for(long seed=0;seed<30;seed++){
+       for(int difficulty=0;difficulty<3;difficulty++){
+         var bot=MemoryBuildersRules.botPlan(model,difficulty,seed);
+         check(bot.equals(MemoryBuildersRules.botPlan(model,difficulty,seed)),"same seed same bot");
+         check(bot.size()<=model.size()&&!bot.isEmpty(),"bounded nonempty bot");
+         var spent=MemoryBuildersRules.inventory(bot);for(var e:spent.entrySet())check(e.getValue()<=palette.getOrDefault(e.getKey(),0),"bot spends only owned blocks");
+         int previous=-1;
+         for(var e:bot.entrySet()){
+           int idx=e.getKey();check(idx>=0&&idx<512&&idx>previous,"floor-up legal bot order");previous=idx;
+           if(!model.containsKey(idx))misplaced=true;
+           else if(!model.get(idx).equals(e.getValue()))wrongColor=true;
+         }
+         for(int idx:model.keySet())if(!bot.containsKey(idx))missing=true;
+         int score=MemoryBuildersRules.accuracy(model,bot);check(score>0&&score<100,"bot is imperfect and beatable");
+         scoreSum[difficulty]+=score;tests++;
+       }
+     }
+   }
+   check(MemoryBuildersRules.pattern(count+1).equals(pattern)&&MemoryBuildersRules.patternName(count+1).equals(MemoryBuildersRules.patternName(1)),"pattern cycle");
+   check(scoreSum[0]<scoreSum[1]&&scoreSum[1]<scoreSum[2],"difficulty bands improve accuracy");
+   check(missing&&misplaced&&wrongColor,"bot makes all kinds of memory errors");
+   System.out.println("Memory Builders smoke tests passed ("+count+" named 3D models, "+tests+" bot plans)");
  }
 }
 JAVA

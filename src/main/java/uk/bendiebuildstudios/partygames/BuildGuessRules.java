@@ -19,7 +19,7 @@ final class BuildGuessRules {
         int x=cell%5,y=cell/25,z=(cell/5)%5;
         if(y==0)return true;
         int[][] neighbours={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
-        for(int[] d:neighbours){int a=x+d[0],b=y+d[1],c=z+d[2];if(MemoryBuildersRules.inside(a,b,c)&&blocks.containsKey(MemoryBuildersRules.cell(a,b,c)))return true;}
+        for(int[] d:neighbours){int a=x+d[0],b=y+d[1],c=z+d[2];if(a>=0&&a<5&&b>=0&&b<5&&c>=0&&c<5&&blocks.containsKey(b*25+c*5+a))return true;}
         return false;
     }
 }

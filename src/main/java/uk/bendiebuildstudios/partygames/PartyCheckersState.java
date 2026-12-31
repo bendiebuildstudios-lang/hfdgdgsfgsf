@@ -125,6 +125,7 @@ public final class PartyCheckersState {
     private static Move pendingBotMove;
     private static long botReadyAt,botMoveStarted;
     private static final long BOT_THINK_MS=500,BOT_SLIDE_MS=330,BOT_CHAIN_MS=280;
+    private static final Random BOT_RANDOM=new Random();
     record BotMotion(int from,int to,char piece,double progress){}
     static synchronized BotMotion botMotion(){
         if(pendingBotMove==null)return null;
@@ -233,9 +234,36 @@ public final class PartyCheckersState {
         if(now<botReadyAt)return;
         List<Move> options=allMoves(false);
         if(options.isEmpty()){update();resetBot();return;}
-        pendingBotMove=options.stream().max(Comparator.comparingInt(m->evaluate(m,false,5,-100000,100000))).orElseThrow();
+        pendingBotMove=chooseBotMove(options,BOT_RANDOM);
         botMoveStarted=System.currentTimeMillis();
         message=pendingBotMove.captured()>=0?"Opponent jumping…":"Opponent moving…";
+    }
+    private record RatedMove(Move move,int score){}
+    /** Casual opponent: mostly sound moves, sometimes plausible oversights. The candidate list
+     * already enforces legal landings and required continuation of an existing capture chain. */
+    private static Move chooseBotMove(List<Move> options,Random rng){
+        if(options.isEmpty())throw new IllegalArgumentException("No legal moves");
+        if(options.size()==1)return options.get(0);
+        List<RatedMove> ranked=options.stream().map(m->new RatedMove(m,evaluate(m,false,3,-100000,100000)))
+            .sorted(Comparator.comparingInt(RatedMove::score).reversed()).toList();
+        int best=ranked.get(0).score();
+        List<RatedMove> good=ranked.stream().filter(m->m.score()==best).toList();
+        List<RatedMove> alternatives=ranked.stream().filter(m->m.score()<best).toList();
+        double roll=rng.nextDouble();
+        // Usually recognize immediate wins and complete jumps well; don't make them automatic.
+        double strong=best>=9000?.82:forcedFrom>=0?.70:.55;
+        if(alternatives.isEmpty()||roll<strong)return good.get(rng.nextInt(good.size())).move();
+        List<RatedMove> plausible=alternatives.stream().filter(m->m.score()>=best-300&&m.score()>-9000).toList();
+        if(roll<.88){
+            if(!plausible.isEmpty())return plausible.get(rng.nextInt(plausible.size())).move();
+            // A reasonable positional mistake is preferable to overlooking a forced win every turn.
+            if(best>=9000)return good.get(rng.nextInt(good.size())).move();
+            var viable=alternatives.stream().filter(m->m.score()>-9000).toList();
+            if(!viable.isEmpty())return viable.get(rng.nextInt(Math.min(3,viable.size()))).move();
+            return good.get(rng.nextInt(good.size())).move();
+        }
+        // A small chance to overlook tactics, even when a jump or winning move exists.
+        return alternatives.get(rng.nextInt(alternatives.size())).move();
     }
     // Search full turns, including all forced jumps, without publishing simulated positions.
     private static int evaluate(Move m,boolean red,int depth,int alpha,int beta){

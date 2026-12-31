@@ -28,6 +28,9 @@ cat > "$P/CheckersSmoke.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
 import java.lang.reflect.Field;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
+import java.util.HashSet;
 final class CheckersSmoke {
   static void set(String name,Object value)throws Exception{
     Field field=PartyCheckersState.class.getDeclaredField(name);
@@ -65,6 +68,27 @@ final class CheckersSmoke {
     set("botMoveStarted",0L);PartyCheckersState.tick();
     ensure(PartyCheckersState.pieceAt(35).equals(".")&&PartyCheckersState.pieceAt(44).equals("b")&&PartyCheckersState.chain()==-1,"second jump completed");
     ensure(PartyCheckersState.capturedPieces(false).equals("rr"),"capture history keeps each captured pawn");
+    // An optional capture position with legal tactical alternatives. A seeded bot must
+    // sometimes prefer a weaker valid move rather than always maximizing minimax.
+    PartyCheckersState.startSolo();
+    b=empty();b[17]='b';b[3]='b';b[26]='r';b[58]='r';
+    set("board",b);set("redTurn",false);set("forcedFrom",-1);
+    var all=PartyCheckersState.class.getDeclaredMethod("allMoves",boolean.class);all.setAccessible(true);
+    List<?> legal=(List<?>)all.invoke(null,false);
+    var choose=PartyCheckersState.class.getDeclaredMethod("chooseBotMove",List.class,Random.class);choose.setAccessible(true);
+    var evaluate=PartyCheckersState.class.getDeclaredMethod("evaluate",legal.get(0).getClass(),boolean.class,int.class,int.class,int.class);evaluate.setAccessible(true);
+    int best=-100000;
+    for(Object m:legal)best=Math.max(best,(Integer)evaluate.invoke(null,m,false,3,-100000,100000));
+    Random seeded=new Random(734);HashSet<Object> chosen=new HashSet<>();boolean mistake=false,strong=false;
+    char[] before=b.clone();
+    for(int i=0;i<48;i++){
+      Object m=choose.invoke(null,legal,seeded);
+      ensure(legal.contains(m),"bot only selects a legal move");chosen.add(m);
+      int score=(Integer)evaluate.invoke(null,m,false,3,-100000,100000);
+      mistake|=score<best;strong|=score==best;
+      ensure(Arrays.equals(b,before),"bot search never mutates real board");
+    }
+    ensure(chosen.size()>1&&mistake&&strong,"casual bot sometimes chooses a weaker move and sometimes a strong move");
     PartyCheckersState.stop();
     boolean sawRed=false,sawBlack=false;
     for(int i=0;i<64;i++){

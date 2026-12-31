@@ -49,7 +49,7 @@ public final class PartyGamesWorldRenderer {
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
             extractTablePets(context.levelState());
-            extractHungerBots(context.levelState());extractMystery(context.levelState());
+            extractHungerBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());
         });
     }
 
@@ -908,15 +908,181 @@ public final class PartyGamesWorldRenderer {
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(Identifier.fromNamespaceAndPath("minecraft","textures/block/"+texture+".png")),
             (pose,out)->box(out,pose,-x,0,-z,x,y,z));
     }
+    private static final Identifier MEMORY_STONE=Identifier.fromNamespaceAndPath("minecraft","textures/block/smooth_stone.png");
+    private static final Identifier MEMORY_TRIM=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png");
+    // A virtual slab rests just above the saved floor. Sample the block, never the player's
+    // changing feet/camera, so carpets and bottom slabs cannot cover a coplanar outline.
+    private static float memoryFloorLift(net.minecraft.client.multiplayer.ClientLevel level,BlockPos anchor){
+        try{
+            var shape=level.getBlockState(anchor).getCollisionShape(level,anchor);
+            if(!shape.isEmpty())return (float)Math.max(.038,Math.min(1.038,shape.max(net.minecraft.core.Direction.Axis.Y)+.038));
+        }catch(RuntimeException ignored){}
+        return .038f;
+    }
     private static void drawMemoryBuilders(LevelRenderContext ctx,PoseStack stack){
         var plots=MemoryBuilders.floorPlots();
-        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{
-            for(int i=0;i<plots.size();i++){var p=plots.get(i);double x=p.getX(),y=p.getY()+.016,z=p.getZ();int red=i==0?255:55,green=i==0?220:245,blue=i==0?65:160;
-                floorQuad(out,pose,x,y,z,x+5,y,z+.06,red,green,blue,225);floorQuad(out,pose,x,y,z+4.94,x+5,y,z+5,red,green,blue,225);
-                floorQuad(out,pose,x,y,z,x+.06,y,z+5,red,green,blue,225);floorQuad(out,pose,x+4.94,y,z,x+5,y,z+5,red,green,blue,225);
+        int size=MemoryBuilders.plotSize();boolean referencePresent=MemoryBuilders.referencePlotPresent();
+        if(size==8){
+            var level=Minecraft.getInstance().level;
+            for(int i=0;i<plots.size();i++){
+                BlockPos p=plots.get(i);
+                float floor=level==null?.038f:memoryFloorLift(level,p);
+                stack.pushPose();
+                // The vertices remain in plot-local coordinates, avoiding absolute float precision loss,
+                // and use the same world-space camera translation as every other world renderer.
+                stack.translate(p.getX(),p.getY(),p.getZ());
+                drawMemorySlabBorder(ctx,stack,size,floor,referencePresent&&i==0,plots,p);
+                stack.popPose();
+            }
+        }else{
+            // Build & Guess intentionally retains its original 5×5 floor layout.
+            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(MEMORY_TRIM),(pose,out)->{
+                for(int i=0;i<plots.size();i++){var p=plots.get(i);double x=p.getX(),y=p.getY()+.016,z=p.getZ();boolean reference=referencePresent&&i==0;int red=reference?255:55,green=reference?220:245,blue=reference?65:160;
+                    floorQuad(out,pose,x,y,z,x+size,y,z+.06,red,green,blue,225);floorQuad(out,pose,x,y,z+size-.06,x+size,y,z+size,red,green,blue,225);
+                    floorQuad(out,pose,x,y,z,x+.06,y,z+size,red,green,blue,225);floorQuad(out,pose,x+size-.06,y,z,x+size,y,z+size,red,green,blue,225);
+                }
+            });
+        }
+        for(var b:MemoryBuilders.renderBlocks()){var p=b.pos();stack.pushPose();stack.translate(p.getX()+.5,p.getY(),p.getZ()+.5);block(ctx,stack,b.texture(),.5f,1f,.5f);stack.popPose();}
+    }
+    private static boolean memoryBorderClear(List<BlockPos> plots,BlockPos anchor,int size,float floor,float top,float x1,float z1,float x2,float z2){
+        double minX=anchor.getX()+x1,maxX=anchor.getX()+x2,minZ=anchor.getZ()+z1,maxZ=anchor.getZ()+z2;
+        double minY=anchor.getY()+floor,maxY=anchor.getY()+top;
+        for(var other:plots){
+            if(other.equals(anchor))continue;
+            if(minX<other.getX()+size&&maxX>other.getX()&&minZ<other.getZ()+size&&maxZ>other.getZ()
+                &&minY<other.getY()+size&&maxY>other.getY())return false;
+        }
+        return true;
+    }
+    private static void drawMemorySlabBorder(LevelRenderContext ctx,PoseStack stack,int size,float floor,boolean reference,List<BlockPos> plots,BlockPos anchor){
+        final float top=floor+.28f,inner=.025f,outer=.285f,seam=.015f;
+        final boolean[][] exterior=new boolean[4][size];
+        for(int i=0;i<size;i++){
+            float a=i+seam,b=i+1-seam;
+            exterior[0][i]=memoryBorderClear(plots,anchor,size,floor,top,a,-outer,b,-inner);
+            exterior[1][i]=memoryBorderClear(plots,anchor,size,floor,top,a,size+inner,b,size+outer);
+            exterior[2][i]=memoryBorderClear(plots,anchor,size,floor,top,-outer,a,-inner,b);
+            exterior[3][i]=memoryBorderClear(plots,anchor,size,floor,top,size+inner,a,size+outer,b);
+        }
+        // Short, solid-textured slabs with real side faces. Every rectangle lies just OUTSIDE
+        // the build volume and never replaces or hides any of the player's 8×8×8 build cells.
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(MEMORY_STONE),(pose,out)->{
+            for(int i=0;i<size;i++){
+                float a=i+seam,b=i+1-seam;
+                if(exterior[0][i])box(out,pose,a,floor,-outer,b,top,-inner);
+                if(exterior[1][i])box(out,pose,a,floor,size+inner,b,top,size+outer);
+                if(exterior[2][i])box(out,pose,-outer,floor,a,-inner,top,b);
+                if(exterior[3][i])box(out,pose,size+inner,floor,a,size+outer,top,b);
+            }
+            for(float x:new float[]{-outer,size+inner})for(float z:new float[]{-outer,size+inner})
+                if(memoryBorderClear(plots,anchor,size,floor,top,x,z,x+outer-inner,z+outer-inner))
+                    box(out,pose,x,floor,z,x+outer-inner,top,z+outer-inner);
+        });
+        int red=reference?255:92,green=reference?211:235,blue=reference?80:178;
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(MEMORY_TRIM),(pose,out)->{
+            double y=top+.008,near=.072,far=.16;
+            for(int i=0;i<size;i++){
+                if(exterior[0][i])floorQuad(out,pose,i,y,-far,i+1,y,-near,red,green,blue,245);
+                if(exterior[1][i])floorQuad(out,pose,i,y,size+near,i+1,y,size+far,red,green,blue,245);
+                if(exterior[2][i])floorQuad(out,pose,-far,y,i,-near,y,i+1,red,green,blue,245);
+                if(exterior[3][i])floorQuad(out,pose,size+near,y,i,size+far,y,i+1,red,green,blue,245);
             }
         });
-        for(var b:MemoryBuilders.renderBlocks()){var p=b.pos();stack.pushPose();stack.translate(p.getX()+.5,p.getY(),p.getZ()+.5);block(ctx,stack,b.texture(),.5f,1f,.5f);stack.popPose();}
+        // Fine corner guides show the actual eight-block building ceiling without solid walls.
+        // Manually adjacent plots share a thin luminous seam instead of a slab intruding on another build.
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->{
+            float a=-.018f,b=size+.018f,height=size,seamY=floor+.04f;
+            for(int i=0;i<size;i++){
+                if(!exterior[0][i])memoryGuide(out,pose,i,seamY,0,i+1,seamY,0,red,green,blue,220);
+                if(!exterior[1][i])memoryGuide(out,pose,i,seamY,size,i+1,seamY,size,red,green,blue,220);
+                if(!exterior[2][i])memoryGuide(out,pose,0,seamY,i,0,seamY,i+1,red,green,blue,220);
+                if(!exterior[3][i])memoryGuide(out,pose,size,seamY,i,size,seamY,i+1,red,green,blue,220);
+            }
+            for(float x:new float[]{a,b})for(float z:new float[]{a,b})
+                memoryGuide(out,pose,x,top,z,x,height,z,red,green,blue,145);
+            for(float v:new float[]{a,b}){
+                memoryGuide(out,pose,a,height,v,b,height,v,red,green,blue,170);
+                memoryGuide(out,pose,v,height,a,v,height,b,red,green,blue,170);
+            }
+        });
+    }
+    private static void memoryGuide(VertexConsumer out,PoseStack.Pose pose,float x1,float y1,float z1,float x2,float y2,float z2,int r,int g,int b,int alpha){
+        float dx=x2-x1,dy=y2-y1,dz=z2-z1,length=(float)Math.sqrt(dx*dx+dy*dy+dz*dz);
+        if(length<=0)return;
+        out.addVertex(pose,x1,y1,z1).setColor(r,g,b,alpha).setNormal(pose,dx/length,dy/length,dz/length).setLineWidth(1.5f);
+        out.addVertex(pose,x2,y2,z2).setColor(r,g,b,alpha).setNormal(pose,dx/length,dy/length,dz/length).setLineWidth(1.5f);
+    }
+    /** Display-only humanoids: cached for smooth skin resolution and motion; never added to the level. */
+    private static final java.util.Map<UUID,MemoryBuilderAvatar> MEMORY_BOTS=new java.util.HashMap<>();
+    private static int memoryBotId=-85000;
+    private static net.minecraft.client.multiplayer.ClientLevel memoryBotLevel;
+    private static final class MemoryBuilderAvatar{
+        final PartySkinPlayer npc;
+        Vec3 start,target;
+        long moved;
+        float yaw;
+        MemoryBuilderAvatar(PartySkinPlayer npc,Vec3 pos,float angle,long now){
+            this.npc=npc;start=target=pos;yaw=angle;moved=now;
+        }
+        Vec3 sample(long now){
+            double t=Math.max(0,Math.min(1,(now-moved)/240d));t=t*t*(3-2*t);
+            return start.lerp(target,t);
+        }
+        Vec3 move(Vec3 to,long now){
+            if(!to.equals(target)){
+                Vec3 old=sample(now);
+                if(old.distanceToSqr(to)>64)old=to;
+                start=old;target=to;moved=now;
+            }
+            return sample(now);
+        }
+    }
+    private static void extractMemoryBots(net.minecraft.client.renderer.state.level.LevelRenderState state){
+        Minecraft client=Minecraft.getInstance();
+        if(client.level!=memoryBotLevel){MEMORY_BOTS.clear();memoryBotLevel=client.level;memoryBotId=-85000;}
+        if(client.level==null){MEMORY_BOTS.clear();return;}
+        var bots=MemoryBuilders.bots();
+        if(bots.isEmpty()){MEMORY_BOTS.clear();return;}
+        Set<UUID> seen=new HashSet<>();
+        long now=System.currentTimeMillis();
+        for(var bot:bots){
+            if(!bot.alive()||bot.uuid()==null||bot.foot()==null)continue;
+            UUID id=bot.uuid();seen.add(id);
+            BlockPos foot=bot.foot();Vec3 place=new Vec3(foot.getX()+.5,foot.getY(),foot.getZ()+.5);
+            if(client.player!=null&&client.player.distanceToSqr(place.x,place.y,place.z)>4096)continue;
+            try{
+                MemoryBuilderAvatar avatar=MEMORY_BOTS.get(id);
+                if(avatar==null){
+                    var profile=client.level.players().stream().filter(p->p.getUUID().equals(id)).map(p->p.getGameProfile()).findFirst().orElse(null);
+                    if(profile==null&&client.getConnection()!=null)profile=client.getConnection().getOnlinePlayers().stream().filter(p->p.getProfile().id().equals(id)).map(p->p.getProfile()).findFirst().orElse(null);
+                    if(profile==null){
+                        String name=bot.name()==null?"BuilderBot":bot.name().replaceAll("[^A-Za-z0-9_]","_");
+                        if(name.isBlank())name="BuilderBot";
+                        if(name.length()>16)name=name.substring(0,16);
+                        profile=new com.mojang.authlib.GameProfile(id,name);
+                    }
+                    PartySkinPlayer npc=new PartySkinPlayer(client.level,profile);npc.setId(memoryBotId--);
+                    avatar=new MemoryBuilderAvatar(npc,place,bot.yaw(),now);MEMORY_BOTS.put(id,avatar);
+                }
+                Vec3 pos=avatar.move(place,now);PartySkinPlayer npc=avatar.npc;
+                float turn=(bot.yaw()-avatar.yaw+540f)%360f-180f;
+                avatar.yaw=(avatar.yaw+turn*.20f)%360f;
+                double beat=now*.012+Math.floorMod(id.hashCode(),61);
+                npc.setPos(pos.x,pos.y,pos.z);
+                npc.setPose(net.minecraft.world.entity.Pose.STANDING);
+                npc.setYRot(avatar.yaw);npc.yBodyRot=avatar.yaw;
+                npc.setYHeadRot(avatar.yaw+(float)Math.sin(beat*.42)*6f);
+                npc.setXRot(bot.swinging()?16f+(float)Math.sin(beat*.7)*8f:4f+(float)Math.sin(beat*.3)*3f);
+                npc.attackAnim=bot.swinging()?(float)(.52+.45*Math.sin(beat*2)):0f;
+                // Vanilla player renderer supplies the skinned body, arm joints and outer skin layers.
+                var render=client.getEntityRenderDispatcher().extractEntity(npc,1f);
+                render.x=pos.x;render.y=pos.y;render.z=pos.z;render.lightCoords=FULL_BRIGHT;
+                render.nameTag=net.minecraft.network.chat.Component.literal("BUILDER BOT").withColor(0xFFD84D);
+                render.nameTagAttachment=new Vec3(0,2.35,0);state.entityRenderStates.add(render);
+            }catch(RuntimeException ignored){} // A failed skin lookup cannot hide the plots or other bots.
+        }
+        MEMORY_BOTS.keySet().retainAll(seen);
     }
     private static void drawMystery(LevelRenderContext ctx,PoseStack stack,Minecraft mc){
         double t=System.currentTimeMillis()/450d;

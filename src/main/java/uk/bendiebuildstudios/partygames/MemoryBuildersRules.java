@@ -1,11 +1,20 @@
 package uk.bendiebuildstudios.partygames;
+
 import java.util.*;
 
 /** Matching relative positions and block types; extra and missing blocks reduce accuracy. */
 final class MemoryBuildersRules {
-    static final int SIZE=5, CELLS=125;
-    static int cell(int x,int y,int z){return y*25+z*5+x;}
-    static boolean inside(int x,int y,int z){return x>=0&&x<5&&y>=0&&y<5&&z>=0&&z<5;}
+    static final int SIZE=8, CELLS=SIZE*SIZE*SIZE;
+    private static final List<String> PATTERN_NAMES=List.of(
+        "Cherry Apple","Garden Mushroom","Bumblebee","Little Sailboat",
+        "Lucky Duck","Mini Rocket","Apple Tree","Castle Gate",
+        "Friendly Dinosaur","Rainbow Bridge","Party Cupcake","Windmill",
+        "Treasure Chest","Little Penguin","Lighthouse","Hot Air Balloon");
+    private static final Set<String> COLORS=Set.of("red_wool","brown_wool","green_wool","lime_wool",
+        "yellow_wool","pink_wool","white_wool","blue_wool","black_wool");
+
+    static int cell(int x,int y,int z){return y*SIZE*SIZE+z*SIZE+x;}
+    static boolean inside(int x,int y,int z){return x>=0&&x<SIZE&&y>=0&&y<SIZE&&z>=0&&z<SIZE;}
     static int accuracy(Map<Integer,String> target,Map<Integer,String> build){
         var all=new HashSet<Integer>(target.keySet());all.addAll(build.keySet());
         if(all.isEmpty())return 100;
@@ -15,24 +24,180 @@ final class MemoryBuildersRules {
     static int memoryTicks(int round){return 20*Math.max(2,5-(round-1));}
     static int buildTicks(int round){return 20*Math.max(8,30-4*(round-1));}
     static Map<String,Integer> inventory(Map<Integer,String> target){
-        Map<String,Integer> counts=new LinkedHashMap<>();for(String block:target.values())counts.merge(block,1,Integer::sum);return counts;
+        Map<String,Integer> counts=new LinkedHashMap<>();
+        for(String block:target.values())counts.merge(block,1,Integer::sum);
+        return counts;
     }
+    static int patternCount(){return PATTERN_NAMES.size();}
+    static String patternName(int round){return PATTERN_NAMES.get(Math.floorMod(round-1,PATTERN_NAMES.size()));}
+
+    private static void put(Map<Integer,String> out,int x,int y,int z,String color){
+        if(!inside(x,y,z))throw new IllegalArgumentException("Pattern outside 8×8×8: "+x+","+y+","+z);
+        String block=color+"_wool";
+        if(!COLORS.contains(block))throw new IllegalArgumentException("Unsupported palette: "+color);
+        out.put(cell(x,y,z),block);
+    }
+    private static void box(Map<Integer,String> out,int x0,int y0,int z0,int x1,int y1,int z1,String color){
+        for(int y=y0;y<=y1;y++)for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++)put(out,x,y,z,color);
+    }
+    private static void cross(Map<Integer,String> out,int x,int y,int z,String color){
+        put(out,x,y,z,color);put(out,x-1,y,z,color);put(out,x+1,y,z,color);
+        put(out,x,y,z-1,color);put(out,x,y,z+1,color);
+    }
+    private static Map<Integer,String> ordered(Map<Integer,String> source){
+        // Floor-up order makes the virtual NPC build look like a person assembling it.
+        Map<Integer,String> out=new LinkedHashMap<>();
+        source.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e->out.put(e.getKey(),e.getValue()));
+        return out;
+    }
+    /** Each original reference is a compact, genuinely 3D model that fits the plot. */
     static Map<Integer,String> pattern(int round){
         Map<Integer,String> out=new LinkedHashMap<>();
-        switch(Math.floorMod(round-1,6)){
-            case 0->{for(int x=1;x<=3;x++)for(int y=0;y<3;y++)out.put(cell(x,y,2),"red_wool");
-                out.put(cell(2,3,2),"brown_wool");out.put(cell(2,4,2),"brown_wool");out.put(cell(3,4,2),"green_wool");}
-            case 1->{for(int y=0;y<3;y++)out.put(cell(2,y,2),"green_wool");out.put(cell(1,1,2),"lime_wool");
-                out.put(cell(2,3,2),"yellow_wool");out.put(cell(2,4,2),"pink_wool");out.put(cell(1,3,2),"pink_wool");out.put(cell(3,3,2),"pink_wool");}
-            case 2->{for(int x=1;x<=3;x++)for(int y=0;y<3;y++)out.put(cell(x,y,2),"white_wool");
-                out.put(cell(2,0,2),"brown_wool");for(int x=0;x<5;x++)out.put(cell(x,3,2),"red_wool");for(int x=1;x<=3;x++)out.put(cell(x,4,2),"red_wool");}
-            case 3->{for(int y=0;y<3;y++)out.put(cell(2,y,2),"brown_wool");
-                for(int x=1;x<=3;x++)for(int z=1;z<=3;z++)out.put(cell(x,3,z),"red_wool");out.put(cell(2,4,2),"white_wool");out.put(cell(1,3,1),"white_wool");}
-            case 4->{for(int y=0;y<3;y++)out.put(cell(2,y,2),"brown_wool");
-                for(int x=1;x<=3;x++)for(int z=1;z<=3;z++)out.put(cell(x,3,z),"green_wool");out.put(cell(2,4,2),"lime_wool");out.put(cell(3,3,1),"red_wool");}
-            default->{for(int x=0;x<5;x++)out.put(cell(x,0,2),"brown_wool");for(int y=1;y<5;y++)out.put(cell(2,y,2),"white_wool");
-                for(int x=1;x<=3;x++)out.put(cell(x,2,2),"white_wool");out.put(cell(2,4,2),"blue_wool");out.put(cell(4,1,2),"brown_wool");}
+        switch(Math.floorMod(round-1,PATTERN_NAMES.size())){
+            case 0->{ // Rounded cherry apple with a stem, shine and leaf.
+                cross(out,3,0,3,"red");box(out,2,1,2,4,1,4,"red");cross(out,3,2,3,"red");
+                put(out,2,1,2,"pink");put(out,3,3,3,"brown");put(out,3,4,3,"brown");
+                put(out,4,4,3,"green");put(out,4,4,4,"lime");
+            }
+            case 1->{ // Cap overhangs a chunky stalk.
+                box(out,3,0,3,4,2,4,"white");
+                box(out,2,3,2,5,3,5,"red");box(out,3,4,3,4,4,4,"red");
+                put(out,2,3,3,"white");put(out,4,3,5,"white");put(out,4,4,4,"white");
+            }
+            case 2->{ // Striped body, two wings, eyes and stinger.
+                for(int z=2;z<=5;z++)box(out,3,1,z,4,2,z,z%2==0?"yellow":"black");
+                box(out,3,1,1,4,2,1,"yellow");put(out,3,2,1,"black");put(out,4,2,1,"black");
+                box(out,1,3,3,2,3,4,"white");box(out,5,3,3,6,3,4,"white");
+                put(out,3,1,6,"black");
+            }
+            case 3->{ // Hull, mast and sail rising above the waterline.
+                box(out,3,0,1,4,0,6,"brown");box(out,2,1,2,5,1,5,"brown");
+                put(out,3,1,1,"brown");put(out,4,1,6,"brown");
+                box(out,3,2,3,3,5,3,"brown");
+                box(out,4,2,3,5,2,3,"white");box(out,4,3,3,5,3,3,"white");put(out,4,4,3,"white");
+                put(out,3,6,3,"red");put(out,4,6,3,"red");
+            }
+            case 4->{ // Round body, raised head, two eyes and duck bill.
+                cross(out,3,0,3,"yellow");box(out,2,1,2,4,1,4,"yellow");
+                cross(out,3,2,3,"yellow");box(out,3,2,1,4,3,2,"yellow");
+                put(out,3,3,1,"black");put(out,4,3,1,"black");
+                put(out,3,2,0,"red");put(out,4,2,0,"red");put(out,3,2,5,"yellow");
+            }
+            case 5->{ // Four fins, tall hull, nose and blue window.
+                box(out,3,0,3,4,0,4,"red");box(out,3,1,3,4,4,4,"white");
+                box(out,3,5,3,4,5,4,"red");put(out,3,6,3,"red");
+                put(out,2,0,3,"red");put(out,5,0,4,"red");put(out,4,0,2,"red");put(out,3,0,5,"red");
+                put(out,3,3,3,"blue");put(out,4,3,3,"blue");put(out,3,4,3,"blue");
+            }
+            case 6->{ // A full canopy with bright leaves and fruit.
+                box(out,3,0,3,3,3,3,"brown");cross(out,3,3,3,"green");
+                box(out,2,4,2,4,4,4,"green");cross(out,3,5,3,"lime");put(out,3,6,3,"green");
+                put(out,2,4,2,"red");put(out,4,4,3,"red");put(out,3,3,4,"red");
+                put(out,2,3,3,"lime");put(out,4,3,3,"lime");
+            }
+            case 7->{ // Two hollow-looking gate towers, crenels and a small arch.
+                box(out,1,0,3,2,3,4,"white");box(out,5,0,3,6,3,4,"white");
+                box(out,3,2,3,4,3,4,"white");put(out,1,4,3,"red");put(out,2,4,4,"red");
+                put(out,5,4,4,"red");put(out,6,4,3,"red");put(out,3,3,3,"brown");put(out,4,3,3,"brown");
+            }
+            case 8->{ // Long body, legs, side tail, neck and head.
+                box(out,2,1,2,4,2,3,"green");box(out,2,0,2,2,0,3,"lime");box(out,4,0,2,4,0,3,"lime");
+                put(out,1,1,3,"lime");put(out,0,1,4,"green");
+                box(out,4,2,1,4,4,2,"green");box(out,4,4,0,5,4,1,"lime");
+                put(out,5,4,0,"black");put(out,3,2,2,"lime");put(out,2,2,3,"lime");
+            }
+            case 9->{ // Two parallel colored arches with solid stepping stones.
+                for(int z=3;z<=4;z++){
+                    put(out,0,0,z,"red");put(out,1,0,z,"red");put(out,1,1,z,"pink");
+                    put(out,2,2,z,"yellow");put(out,3,3,z,"lime");put(out,4,3,z,"green");
+                    put(out,5,2,z,"blue");put(out,6,1,z,"pink");put(out,6,0,z,"red");put(out,7,0,z,"red");
+                }
+                box(out,2,0,3,5,0,4,"white");put(out,3,0,2,"blue");put(out,4,0,5,"blue");
+            }
+            case 10->{ // Wrapper, frosted top, icing swirl and cherry.
+                box(out,2,0,2,4,0,4,"brown");box(out,2,1,2,4,1,4,"pink");
+                box(out,2,2,2,4,2,4,"white");cross(out,3,3,3,"pink");put(out,3,4,3,"red");
+                put(out,2,2,2,"pink");put(out,4,2,4,"pink");put(out,4,1,3,"brown");
+            }
+            case 11->{ // Square mill tower, slanted cap and four blade spokes.
+                box(out,2,0,3,4,1,4,"brown");box(out,3,2,3,4,3,4,"white");
+                box(out,3,4,3,4,4,4,"blue");put(out,3,5,3,"blue");
+                put(out,3,3,2,"brown");box(out,3,4,2,3,6,2,"white");box(out,3,0,2,3,2,2,"white");
+                box(out,0,3,2,2,3,2,"white");box(out,4,3,2,6,3,2,"white");
+            }
+            case 12->{ // Deep box, black lid seam, brass corner trim and lock.
+                box(out,2,0,2,5,0,4,"brown");box(out,2,1,2,5,1,4,"brown");
+                box(out,2,2,2,5,2,4,"black");box(out,2,3,2,5,3,4,"brown");
+                for(int x:new int[]{2,5})for(int z:new int[]{2,4}){put(out,x,1,z,"yellow");put(out,x,3,z,"yellow");}
+                put(out,3,2,2,"yellow");put(out,4,2,2,"yellow");
+            }
+            case 13->{ // Small penguin with contrasting breast, flippers and bill.
+                put(out,2,0,2,"yellow");put(out,4,0,2,"yellow");
+                box(out,2,0,3,4,2,4,"black");box(out,3,1,2,3,2,2,"white");
+                box(out,2,3,3,4,4,4,"black");put(out,2,4,3,"white");put(out,4,4,3,"white");
+                put(out,3,3,2,"yellow");put(out,1,1,3,"black");put(out,5,1,3,"black");
+                put(out,3,0,2,"white");
+            }
+            case 14->{ // Striped tower with a glowing observation room and red roof.
+                box(out,3,0,3,4,0,4,"white");box(out,3,1,3,4,1,4,"red");
+                box(out,3,2,3,4,2,4,"white");box(out,3,3,3,4,3,4,"red");
+                box(out,3,4,3,4,4,4,"white");box(out,2,5,2,5,5,5,"blue");
+                box(out,3,6,3,4,6,4,"yellow");box(out,3,7,3,4,7,4,"red");
+            }
+            default->{ // Basket and rounded colorful balloon, with hanging ropes.
+                box(out,3,0,3,4,0,4,"brown");
+                for(int x:new int[]{3,4})for(int z:new int[]{3,4})put(out,x,1,z,"brown");
+                cross(out,3,2,3,"pink");box(out,2,3,2,4,3,4,"pink");
+                box(out,2,4,2,4,4,4,"yellow");box(out,2,5,2,4,5,4,"pink");
+                cross(out,3,6,3,"yellow");put(out,3,7,3,"pink");
+                put(out,3,2,4,"brown");put(out,4,2,3,"brown");
+            }
         }
-        return out;
+        return ordered(out);
+    }
+
+    /** A deterministic, legal imperfect plan. Correct blocks reserve their palette;
+     *  every deliberate error spends only leftover blocks from the target inventory. */
+    static Map<Integer,String> botPlan(Map<Integer,String> target,int difficulty,long seed){
+        Objects.requireNonNull(target);
+        int level=Math.max(0,Math.min(2,difficulty));
+        var keys=new ArrayList<Integer>();
+        for(var e:target.entrySet())if(e.getKey()!=null&&e.getKey()>=0&&e.getKey()<CELLS&&e.getValue()!=null&&COLORS.contains(e.getValue()))keys.add(e.getKey());
+        Collections.sort(keys);
+        if(keys.isEmpty())return new LinkedHashMap<>();
+        Random rng=new Random(seed^(0x9e3779b97f4a7c15L*(level+1)));
+        double aim=switch(level){case 0->0.44+rng.nextDouble()*0.12;case 1->0.64+rng.nextDouble()*0.09;default->0.79+rng.nextDouble()*0.09;};
+        int mistakes=Math.max(1,(int)Math.ceil(keys.size()*(1.0-aim)));
+        var shuffled=new ArrayList<>(keys);Collections.shuffle(shuffled,rng);
+        var errors=new LinkedHashSet<>(shuffled.subList(0,mistakes));
+        Map<String,Integer> available=new TreeMap<>();
+        for(int index:keys)available.merge(target.get(index),1,Integer::sum);
+        Map<Integer,String> out=new LinkedHashMap<>();
+        for(int index:keys)if(!errors.contains(index))spend(out,available,index,target.get(index));
+        for(int index:errors){
+            String expected=target.get(index);
+            int mode=rng.nextInt(3);
+            if(mode==0)continue; // NPC skipped a remembered detail.
+            if(mode==2){
+                var choices=available.entrySet().stream().filter(e->e.getValue()>0&&!expected.equals(e.getKey())).map(Map.Entry::getKey).toList();
+                if(!choices.isEmpty()){spend(out,available,index,choices.get(rng.nextInt(choices.size())));continue;}
+            }
+            int x=index%SIZE,y=index/(SIZE*SIZE),z=(index/SIZE)%SIZE;
+            var options=new ArrayList<Integer>();
+            for(int[] d:new int[][]{{1,0,0},{-1,0,0},{0,0,1},{0,0,-1},{0,-1,0},{0,1,0}}){
+                int xx=x+d[0],yy=y+d[1],zz=z+d[2];
+                if(inside(xx,yy,zz)){
+                    int n=cell(xx,yy,zz);
+                    if(!target.containsKey(n)&&!out.containsKey(n))options.add(n);
+                }
+            }
+            if(!options.isEmpty())spend(out,available,options.get(rng.nextInt(options.size())),expected);
+            // A completely surrounded or unavailable misplaced block is simply omitted.
+        }
+        return ordered(out);
+    }
+    private static void spend(Map<Integer,String> out,Map<String,Integer> available,int index,String block){
+        if(index<0||index>=CELLS||out.containsKey(index)||available.getOrDefault(block,0)<=0)return;
+        out.put(index,block);available.put(block,available.get(block)-1);
     }
 }

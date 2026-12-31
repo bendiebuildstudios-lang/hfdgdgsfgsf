@@ -76,13 +76,16 @@ final class PartySetupGuides {
         "Open Image Bingo and test the ImagineFun theme. Verify the held models and subtitles match the names."
     );
     static final List<String> MEMORY_BUILDERS=List.of(
-        "Stand at the lower northwest corner of the central 5x5 plot and run /amap create <name> memorybuilders. Four surrounding 5x5x5 plots are automatically saved.",
-        "Move the central reference with /amap memorybuilders reference. To reposition a player plot, stand in its lower corner and run /amap memorybuilders plot 1, 2, 3 or 4. Plots cannot overlap.",
-        "Use /amap memorybuilders preview to see the five plot outlines. Leave all five spaces empty. The game renders virtual blocks without changing the server world.",
-        "Run /amap memorybuilders test for solo practice. Memorise the centre for five seconds, and then use the supplied hotbar: right-click place, left-click remove.",
-        "Create or join a normal Bingo party. The host uses /amap memorybuilders start, and up to four players get assigned a plot. Lower accuracy is eliminated; tied scores continue if everyone ties.",
-        "Each round gets shorter. End with /amap memorybuilders end and switch saved arenas with /amap memorybuilders use <name>.",
-        "Stand where players should launch the game and run /amap npc create <id> memorybuilders <map>. Set the display name and skin with /amap npc name <id> <text> and /amap npc skin <id> <url>. Right-click the NPC; the host keeps the same /party code."
+        "Create an empty named arena with /amap create <name> memorybuilders. Use /amap memorybuilders use <name> to reopen it.",
+        "Stand at one corner of an 8×8 floor area. Run /amap memorybuilders pos1. Walk seven blocks diagonally along both X and Z to the opposite corner and run /amap memorybuilders pos2. The plot is eight blocks high.",
+        "Repeat pos1 and pos2 for each player plot. Leave extra room between plots. You can have up to 16 player plots and one reference.",
+        "To create the reference directly, use /amap memorybuilders pos2 ref instead of pos2. To pick an existing player plot instead, run /amap memorybuilders ref <plot number> or reference <plot number>.",
+        "Use /amap memorybuilders list to see plot numbers and coordinates. /amap memorybuilders preview toggles virtual stone-slab borders. They are client-side; no real server blocks change.",
+        "Move the whole selected arena: stand at the new reference corner and run /amap memorybuilders move. Adjust an existing player's corners with /amap memorybuilders plot <n> pos1 and plot <n> pos2.",
+        "Adjust reference corners using /amap memorybuilders reference pos1 and reference pos2. Use /amap memorybuilders resetlayout only on an empty player layout to create four spaced plots. /amap memorybuilders delete <name> deletes that saved arena.",
+        "Run /amap memorybuilders test for practice against imperfect NPC builders. In a shared party the host can run /amap memorybuilders start. Each player receives a plot.",
+        "Memorise the named 3D reference model, then use the supplied virtual hotbar: right-click places, left-click breaks. Server-permitted flight remains available for this game. Lower accuracy loses; /amap memorybuilders end stops the game.",
+        "For an NPC launcher, stand at the launch point and use /amap npc create <id> memorybuilders <map>. Set its name and skin with /amap npc name <id> <text> and /amap npc skin <id> <url>."
     );
     static final List<String> BUILD_GUESS=List.of(
         "Stand at the lower northwest corner of a clear plot. Run /amap create <name> buildguess to save one virtual 5x5x5 building plot.",
