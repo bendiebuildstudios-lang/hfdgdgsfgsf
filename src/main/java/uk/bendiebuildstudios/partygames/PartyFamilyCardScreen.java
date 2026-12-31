@@ -94,7 +94,7 @@ final class PartyFamilyCardScreen extends Screen {
             PartyFamilyCards.Score s=sc.get(page*per+i);
             int y=top+i*18;
             panel(g,x,y,w,16);
-            label(g,fit((s.id().equals(PartyFamilyCards.me())?"You":s.name())+(s.id().equals(v.judge())?"  •  JUDGE":"")+"  —  "+s.points()+" pt",w/2+x,y+4,i==0?GOLD:WHITE);
+            label(g,fit((s.id().equals(PartyFamilyCards.me())?"You":s.name())+(s.id().equals(v.judge())?"  •  JUDGE":"")+"  —  "+s.points()+" pt",w-8),w/2+x,y+4,i==0?GOLD:WHITE);
         }
         footer(g,true,pages);
     }
