@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 /** Developer gift composer: player search, live previews and explicit final confirmation. */
 public final class PartyGiftScreen extends Screen {
     private enum Step { PLAYER, REWARD, CONFIRM, SENT }
-    private record Recipient(String name,String uuid) {}
+    private record Recipient(String name,String uuid,String status) {}
     private record GiftCard(String id,int x,int y,int w,int h) {}
     private final Screen parent;
     private Step step=Step.PLAYER;
@@ -73,7 +73,7 @@ public final class PartyGiftScreen extends Screen {
                 previous=add("◀",left+10,height-56,38,18,()->{playerPage--;updatePlayers();});
                 next=add("▶",left+panelW-48,height-56,38,18,()->{playerPage++;updatePlayers();});
                 selectUuid=add("Use UUID",cx-47,height-29,94,20,()->{
-                    try{UUID id=UUID.fromString(input.getValue().trim());chooseRecipient(new Recipient("Offline player",id.toString()));}
+                    try{UUID id=UUID.fromString(input.getValue().trim());chooseRecipient(new Recipient("Offline player",id.toString(),"Entered UUID"));}
                     catch(IllegalArgumentException ignored){}
                 });
                 add("Back",left+10,height-29,78,20,this::onClose);
@@ -141,12 +141,12 @@ public final class PartyGiftScreen extends Screen {
         String current=input.getValue();
         if(!current.equals(query)){query=current;playerPage=0;}
         String term=query.trim().toLowerCase(Locale.ROOT);
-        var connection=Minecraft.getInstance().getConnection();
         List<Recipient> all=new ArrayList<>();
-        if(connection!=null)for(var info:connection.getOnlinePlayers()){
-            var profile=info.getProfile();
-            if(profile.name().toLowerCase(Locale.ROOT).contains(term)||profile.id().toString().contains(term))
-                all.add(new Recipient(profile.name(),profile.id().toString()));
+        for(var profile:NetworkPlayerScanner.cachedProfiles()){
+            if(profile.name().toLowerCase(Locale.ROOT).contains(term)||profile.uuid().toString().contains(term)){
+                String label=profile.live()?"":(profile.shard().equals("?start")?"Last seen":"Last seen "+profile.shard());
+                all.add(new Recipient(profile.name(),profile.uuid().toString(),label));
+            }
         }
         all.sort(Comparator.comparing(Recipient::name,String.CASE_INSENSITIVE_ORDER));
         playerPages=Math.max(1,(all.size()+rows-1)/rows);playerPage=Math.max(0,Math.min(playerPage,playerPages-1));
@@ -154,7 +154,7 @@ public final class PartyGiftScreen extends Screen {
         for(int i=playerPage*rows;i<Math.min(all.size(),(playerPage+1)*rows);i++)visiblePlayers.add(all.get(i));
         for(int i=0;i<playerButtons.size();i++){
             Button b=playerButtons.get(i);b.visible=i<visiblePlayers.size();b.active=b.visible;
-            if(b.visible)b.setMessage(Component.literal(font.plainSubstrByWidth(visiblePlayers.get(i).name(),panelW-66)));
+            if(b.visible)b.setMessage(Component.literal(font.plainSubstrByWidth((visiblePlayers.get(i).status().isEmpty()?"":"[Last seen] ")+visiblePlayers.get(i).name(),panelW-66)));
         }
         previous.active=playerPage>0;next.active=playerPage+1<playerPages;
         try{selectUuid.active=UUID.fromString(query.trim()).toString().equalsIgnoreCase(query.trim());}
@@ -215,7 +215,7 @@ public final class PartyGiftScreen extends Screen {
             centered(g,"Developer access is required.",height/2,WHITE);super.extractRenderState(g,mx,my,delta);return;
         }
         if(step==Step.PLAYER){
-            if(visiblePlayers.isEmpty())centered(g,"No matching online players. You can enter a UUID.",80,WHITE);
+            if(visiblePlayers.isEmpty())centered(g,"No matching current/last-seen players. Enter a UUID or /playerscan.",80,WHITE);
             for(int i=0;i<visiblePlayers.size();i++)head(g,visiblePlayers.get(i),left+12,72+i*29);
             centered(g,"Page "+playerPagePlus()+" / "+playerPages,height-51,WHITE);
         }else if(step==Step.REWARD){
@@ -225,7 +225,7 @@ public final class PartyGiftScreen extends Screen {
             if(!status.isBlank())centered(g,status,height-40,PINK);
         }else if(step==Step.CONFIRM||step==Step.SENT){
             int cx=width/2,detailY=44;
-            if(recipient!=null){head(g,recipient,cx-12,detailY);centered(g,recipient.name(),detailY+28,WHITE);}
+            if(recipient!=null){head(g,recipient,cx-12,detailY);centered(g,recipient.name()+(recipient.status().isEmpty()?"":" • "+recipient.status()),detailY+28,WHITE);}
             int size=Math.max(24,Math.min(75,height-173));int midY=detailY+42+size/2;
             PartyGiftArt.preview(g,reward,cx,midY,size);
             centered(g,PartyGiftCatalog.label(reward),midY+size/2+8,GOLD);

@@ -510,6 +510,8 @@ public final class PartyGamesClient implements ClientModInitializer {
             .toList();
     }
 
+    private static List<String> networkTabPlayerNames(){var names=new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);names.addAll(serverTabPlayerNames());names.addAll(NetworkPlayerScanner.cachedNames());return List.copyOf(names);}
+
     private static int exitHungerGames(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, boolean end) {
         if (PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES ||
                 (end && !PartyMinigameState.active())) {
@@ -594,6 +596,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             return net.minecraft.world.InteractionResult.PASS;
         });
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if(!overlay)NetworkPlayerScanner.observeSystemMessage(message);
             String text = message.getString();
             handleDailyQuestMessage(text);
             PartyCharactersTracker.acceptServerMessage(text);
@@ -621,6 +624,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             openCommandDestination(destination);return false;
         });
         ClientSendMessageEvents.COMMAND.register(command -> {
+            NetworkPlayerScanner.observeCommand(command);
             String trimmed = command.stripLeading();
             if(trimmed.equalsIgnoreCase("party list"))PartyServerLobby.begin();
             if (trimmed.equalsIgnoreCase("characters")
@@ -671,7 +675,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return 1;
                 }))
                 .then(ClientCommands.argument("player", StringArgumentType.word())
-                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(networkTabPlayerNames(), builder))
                     .executes(context -> {
                         String target = StringArgumentType.getString(context, "player").trim();
                         boolean enabled = PartyCharactersTracker.toggleManualTarget(target);
@@ -1298,6 +1302,8 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(PartyMemoryFour.commands("memoryfour"));
             dispatcher.register(PartyMemoryFour.commands("insideout"));
             dispatcher.register(ClientCommands.literal("tabletop").executes(ctx->{PartyGamesMenuScreen.openTabletopGames();return 1;}));
+            dispatcher.register(BendieFireworkLauncher.command());
+            dispatcher.register(NetworkPlayerScanner.commands());
             organizeCommands(dispatcher);
         });
 
@@ -1350,6 +1356,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 while(client.options.keyPickItem.consumeClick()){}
         });
         ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying){client.player.getAbilities().flying=false;}});
+        BendieFireworkLauncher.setSender(PartyGamesRelayClient::sendBendieFirework);
         ClientTickEvents.START_CLIENT_TICK.register(PartyRhythm::suppressBindings);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying)client.player.getAbilities().flying=false;
@@ -1360,6 +1367,8 @@ public final class PartyGamesClient implements ClientModInitializer {
             while(TOGGLE_BOARD.consumeClick())toggleRequested=true;
             if(toggleRequested)toggleGameSheet(client);
             tickBingoFireworks(client);
+            BendieFireworkLauncher.tick();
+            NetworkPlayerScanner.tick(client);
             PartyGamesAudio.tick();
             PartyCharactersTracker.tick(client);
             PartyServerLobby.tick(client);

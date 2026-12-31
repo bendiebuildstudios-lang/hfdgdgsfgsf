@@ -242,11 +242,21 @@ final class PartySetupGuides {
     );
 
     /** Canonical ordering shared by command suggestions, chat guide, and paginated screen. */
+    static final List<String> BENDIE_LAUNCHER=List.of(
+        "Use /bendielauncher to equip or put away your personalised virtual firework launcher.",
+        "Look into open sky and right-click to launch a glowing portrait of your own Minecraft skin. The face on the launcher uses your current skin too.",
+        "The launcher is cosmetic only; it never changes server blocks or inventory. Put it away before starting other games."
+    );
+    static final List<String> PLAYER_SCAN=List.of(
+        "On ImagineFun, use /playerscan when you are ready to visit D1, D2 and D3 manually.",
+        "Let each shard load its player list; the scanner deduplicates cached names and leaves you on the final shard.",
+        "Use /playerscan list to check cached players and /playerscan stop to cancel. Other-shard names are last seen, not a live online guarantee."
+    );
     static List<String> modes(){return List.of(
         "bingo","british","american","arcade","image","amongus","hidenseek","hungergames","hotpotato","murdermystery",
         "checkers","rockpaperscissors","connectfour","tictactoe","memorymatch","drawguess","garticphone","hangman","partycards",
         "memorybuilders","buildguess","keyboardhero","rhythmride","memoryfour","gametable","hangmandisplay",
-        "parade","show","stageshow","cosmetics","imaginefun"
+        "parade","show","stageshow","cosmetics","imaginefun","bendielauncher","playerscan"
     );}
     static String canonical(String mode){
         String m=mode==null?"":mode.trim().toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");
@@ -254,7 +264,7 @@ final class PartySetupGuides {
             case "br","hg","battleroyale"->"hungergames";case "if"->"imaginefun";case "nightshow","nighttimeshow","avengers"->"show";
             case "hideandseek"->"hidenseek";case "rps"->"rockpaperscissors";case "connect4"->"connectfour";case "ttt"->"tictactoe";
             case "skribbl","skribblio"->"drawguess";case "familycards"->"partycards";case "rhythm","guitarhero","keyboard"->"keyboardhero";
-            case "ride"->"rhythmride";case "insideout"->"memoryfour";case "stage"->"stageshow";case "britishbingo"->"british";
+            case "launcher","fireworklauncher"->"bendielauncher";case "serverscan"->"playerscan";case "ride"->"rhythmride";case "insideout"->"memoryfour";case "stage"->"stageshow";case "britishbingo"->"british";
             case "americanbingo"->"american";case "arcadebingo"->"arcade";case "imagebingo"->"image";case "bingohall"->"bingo";default->m;
         };
     }
@@ -265,7 +275,7 @@ final class PartySetupGuides {
         case "checkers"->"Checkers";case "rockpaperscissors"->"Rock Paper Scissors";case "connectfour"->"Connect Four";case "tictactoe"->"Tic-Tac-Toe";case "memorymatch"->"Memory Match";
         case "drawguess"->"Draw & Guess";case "garticphone"->"Gartic Phone";case "hangman"->"Hangman";case "partycards"->"Party Cards";
         case "memorybuilders"->"Memory Builders";case "buildguess"->"Build & Guess";case "keyboardhero"->"Keyboard Hero";case "rhythmride"->"Rhythm Ride";
-        case "memoryfour"->"Memory Four";case "gametable"->"Board Tables";case "hangmandisplay"->"Hangman Display";case "parade"->"Parade";case "show"->"Nighttime Show";case "stageshow"->"Stage Show";case "cosmetics"->"Cosmetics";case "imaginefun"->"ImagineFun";default->"All tutorials";
+        case "memoryfour"->"Memory Four";case "gametable"->"Board Tables";case "hangmandisplay"->"Hangman Display";case "parade"->"Parade";case "show"->"Nighttime Show";case "stageshow"->"Stage Show";case "cosmetics"->"Cosmetics";case "imaginefun"->"ImagineFun";case "bendielauncher"->"Bendie Firework Launcher";case "playerscan"->"Network Player Scanner";default->"All tutorials";
     };}
     static List<String> suggestions(){java.util.ArrayList<String> out=new java.util.ArrayList<>(modes());out.addAll(List.of("all","current","br","if","rhythm","guitarhero","ride","insideout","nightshow"));return List.copyOf(out);}
     static List<String> forMode(String mode) {
@@ -276,7 +286,7 @@ final class PartySetupGuides {
             case "amongus" -> AMONG_US;case "hidenseek" -> HIDE_SEEK;case "hotpotato" -> HOT_POTATO;case "hungergames" -> HUNGER_GAMES;
             case "checkers" -> CHECKERS;case "connectfour" -> CONNECT_FOUR;case "tictactoe" -> TIC_TAC_TOE;case "rockpaperscissors" -> ROCK_PAPER_SCISSORS;case "memorymatch" -> MEMORY_MATCH;
             case "drawguess" -> DRAW_GUESS;case "garticphone" -> GARTIC_PHONE;case "hangman" -> HANGMAN;case "partycards" -> PARTY_CARDS;
-            case "keyboardhero" -> KEYBOARD_HERO;case "rhythmride" -> RHYTHM_RIDE;case "memoryfour" -> MEMORY_FOUR;case "cosmetics" -> COSMETICS;case "imaginefun" -> IMAGINE_FUN;
+            case "keyboardhero" -> KEYBOARD_HERO;case "rhythmride" -> RHYTHM_RIDE;case "memoryfour" -> MEMORY_FOUR;case "cosmetics" -> COSMETICS;case "imaginefun" -> IMAGINE_FUN;case "bendielauncher" -> BENDIE_LAUNCHER;case "playerscan" -> PLAYER_SCAN;
             default -> List.of("Open /amap guide or /devtutorial to choose a walkthrough for any game or event.");
         };
     }

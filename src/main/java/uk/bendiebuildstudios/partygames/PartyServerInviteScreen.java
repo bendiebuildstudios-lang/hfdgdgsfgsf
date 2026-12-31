@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 
 /** Search the live player list and send the real server's invite command on selection. */
 final class PartyServerInviteScreen extends Screen {
-    private record Player(String name,String uuid){}
+    private record Player(String name,String uuid,boolean live,String shard){}
     private final PartyServerLobbyScreen parent;
     private final List<Button> buttons=new ArrayList<>();
     private final List<Player> visible=new ArrayList<>();
@@ -50,14 +50,21 @@ final class PartyServerInviteScreen extends Screen {
         List<Player> all=new ArrayList<>();
         if(connection!=null)for(var info:connection.getOnlinePlayers()){
             var p=info.getProfile();
-            if(eligible(p.name())&&p.name().toLowerCase(Locale.ROOT).contains(term))all.add(new Player(p.name(),p.id().toString()));
+            if(eligible(p.name())&&p.name().toLowerCase(Locale.ROOT).contains(term))all.add(new Player(p.name(),p.id().toString(),true,""));
         }
-        all.sort(Comparator.comparing(Player::name,String.CASE_INSENSITIVE_ORDER));
+        // Only ordinary server party invitations may use last-seen cross-shard names;
+        // Hunger Games roster choices continue to come from the current live tab.
+        if(!parent.hungerLobby()){
+            var seen=new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);for(Player p:all)seen.add(p.name());
+            for(var p:NetworkPlayerScanner.cachedProfiles())if(eligible(p.name())&&p.name().toLowerCase(Locale.ROOT).contains(term)&&seen.add(p.name()))
+                all.add(new Player(p.name(),p.uuid().toString(),p.live(),p.shard()));
+        }
+        all.sort(Comparator.comparing(Player::live).reversed().thenComparing(Player::name,String.CASE_INSENSITIVE_ORDER));
         pages=Math.max(1,(all.size()+rows-1)/rows);page=Math.max(0,Math.min(page,pages-1));
         visible.clear();visible.addAll(all.subList(Math.min(all.size(),page*rows),Math.min(all.size(),(page+1)*rows)));
         for(int i=0;i<buttons.size();i++){
             var b=buttons.get(i);b.visible=i<visible.size();b.active=b.visible;
-            if(b.visible)b.setMessage(Component.literal((parent.hungerLobby()?"Add ":"Invite ")+visible.get(i).name()));
+            if(b.visible){Player p=visible.get(i);b.setMessage(Component.literal((parent.hungerLobby()?"Add ":"Invite ")+p.name()+(p.live()?"":" [last seen "+p.shard()+"]")));}
         }
         previous.active=page>0;next.active=page+1<pages;typed.active=eligible(query.trim());
     }
@@ -82,7 +89,7 @@ final class PartyServerInviteScreen extends Screen {
             var p=visible.get(i);
             PartyGamesGameScreen.drawCompactHead(g,new PartyGamesRelayClient.Player(p.uuid(),p.name(),false,p.uuid()),left+12,68+i*25,16);
         }
-        if(visible.isEmpty())g.centeredText(font,Component.literal("No matching online players"),width/2,75,PartyHudStyle.MUTED);
+        if(visible.isEmpty())g.centeredText(font,Component.literal("No matching players"),width/2,75,PartyHudStyle.MUTED);
         g.centeredText(font,Component.literal(page+1+" / "+pages),width/2,height-46,PartyHudStyle.MUTED);
         super.extractRenderState(g,mx,my,delta);
     }

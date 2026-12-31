@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import uk.bendiebuildstudios.partygames.PartyMinigameState;
 import uk.bendiebuildstudios.partygames.PartyRhythmRideCosmetics;
+import uk.bendiebuildstudios.partygames.BendieLauncherModel;
 @Mixin(ItemInHandRenderer.class)
 public abstract class HungerHandMixin {
     @Shadow private ItemStack mainHandItem;
@@ -49,6 +50,14 @@ public abstract class HungerHandMixin {
      * with an empty hand. Ordinary held items continue through their vanilla pose. */
     @Inject(method="submitArmWithItem",at=@At("HEAD"),cancellable=true)
     private void partyGames$rideActualArm(AbstractClientPlayer player,float partial,float pitch,InteractionHand hand,float swing,ItemStack item,float equip,PoseStack pose,SubmitNodeCollector collector,int light,CallbackInfo ci){
+        if(BendieLauncherModel.visible(player)&&player instanceof LocalPlayer local){
+            if(hand==InteractionHand.MAIN_HAND){
+                pose.pushPose();renderPlayerArm(pose,collector,light,0f,BendieLauncherModel.armSwing(),player.getMainArm());pose.popPose();
+                BendieLauncherModel.render(pose,collector,local);
+            }
+            // Hide the real held visuals only while the virtual celebration prop is equipped.
+            ci.cancel();return;
+        }
         if(!PartyRhythmRideCosmetics.overrideHands())return;
         HumanoidArm main=player.getMainArm(),arm=hand==InteractionHand.MAIN_HAND?main:(main==HumanoidArm.LEFT?HumanoidArm.RIGHT:HumanoidArm.LEFT);
         pose.pushPose();
@@ -60,7 +69,7 @@ public abstract class HungerHandMixin {
     /** A bow/map in the real inventory must not suppress the virtual second hand. */
     @Inject(method="evaluateWhichHandsToRender",at=@At("RETURN"),cancellable=true)
     private static void partyGames$rideBothHands(LocalPlayer player,CallbackInfoReturnable<Object> cir){
-        if(!PartyRhythmRideCosmetics.overrideHands())return;
+        if(!PartyRhythmRideCosmetics.overrideHands()&&!BendieLauncherModel.visible(player))return;
         Object selection=cir.getReturnValue();if(selection==null||!selection.getClass().isEnum())return;
         for(Object candidate:selection.getClass().getEnumConstants())if(candidate instanceof Enum<?> value&&value.name().equals("RENDER_BOTH_HANDS")){cir.setReturnValue(candidate);return;}
     }

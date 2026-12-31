@@ -55,6 +55,9 @@ jobs:
           bash tests/parade-greeting-smoke.sh
           bash tests/parade-cast-smoke.sh
           bash tests/nightshow-smoke.sh
+          mkdir -p /tmp/bendie-launcher
+          javac -d /tmp/bendie-launcher src/main/java/uk/bendiebuildstudios/partygames/BendieFireworkGeometry.java tests/BendieFireworkSmoke.java
+          java -cp /tmp/bendie-launcher uk.bendiebuildstudios.partygames.BendieFireworkSmoke
           bash tests/rhythm-smoke.sh
           bash tests/keyboard-hero-smoke.sh
           bash tests/world-anchor-smoke.sh

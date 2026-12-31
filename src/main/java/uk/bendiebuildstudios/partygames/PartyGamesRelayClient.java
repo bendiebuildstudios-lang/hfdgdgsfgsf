@@ -260,6 +260,8 @@ public final class PartyGamesRelayClient {
                 } else if(event.equals("rhythm_event")&&message.has("data")){
                     String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
                     Minecraft.getInstance().execute(()->PartyRhythm.receive(actor,data));
+                } else if(event.equals("bendie_firework")&&message.has("data")){
+                    String actor=message.has("from")?message.get("from").getAsString():"";BendieFireworkLauncher.receive(actor,message.getAsJsonObject("data"));
                 } else if(event.equals("nightshow_view")&&message.has("data")){
                     String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
                     if(players().stream().noneMatch(p->p.host()&&p.id().equals(actor)))return;
@@ -635,6 +637,7 @@ public final class PartyGamesRelayClient {
     public static void sendPartyBoardClaim(JsonObject data){memoryEvent("party_board_claim",data,false);}
     public static void sendParadeEvent(JsonObject data){memoryEvent("parade_view",data,true);}
     public static void sendNightShowEvent(JsonObject data){memoryEvent("nightshow_view",data,true);}
+    public static void sendBendieFirework(JsonObject data){memoryEvent("bendie_firework",data,false);}
     public static void sendStageShowEvent(JsonObject data){memoryEvent("stageshow_view",data,true);}
     public static void sendMemoryFourEvent(JsonObject data,boolean hostOnly){memoryEvent("memory_four_event",data,hostOnly);}
     public static void sendRhythmEvent(JsonObject data,boolean hostOnly){memoryEvent("rhythm_event",data,hostOnly);}
