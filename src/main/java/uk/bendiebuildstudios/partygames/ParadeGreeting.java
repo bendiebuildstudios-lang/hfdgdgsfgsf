@@ -44,10 +44,13 @@ final class ParadeGreeting {
         float pitch=defaultPitch;
         double dance=smooth((age-800)/1200d);
         switch(role){
-            case "princess_gold" -> { facing+=360*(float)dance; moved=moved.side(0,.11*w*Math.abs(Math.sin(age*.012))); wave=(float)(.65+.3*Math.sin(age*.01)); }
-            case "princess_blue" -> { pitch+=18*(float)Math.sin(dance*Math.PI)*w; wave=.6f; }
-            case "princess_rose" -> { moved=moved.side(0,-.18*Math.sin(dance*Math.PI)*w); pitch+=10*(float)Math.sin(dance*Math.PI)*w; wave=.34f; }
-            case "princess_green" -> { facing+=32*(float)(Math.sin(dance*Math.PI*4)*w); moved=moved.side(0,.22*Math.abs(Math.sin(age*.009))*w); }
+            case "princess_gold","isabela","mirabel","joy","bo_peep" -> { facing+=360*(float)dance; moved=moved.side(0,.11*w*Math.abs(Math.sin(age*.012))); wave=(float)(.65+.3*Math.sin(age*.01)); }
+            case "princess_blue","black_panther","doctor_strange","loki","barley" -> { pitch+=18*(float)Math.sin(dance*Math.PI)*w; wave=.6f; }
+            case "princess_rose","merida","ellie","elastigirl","scarlet_witch" -> { moved=moved.side(0,-.18*Math.sin(dance*Math.PI)*w); pitch+=10*(float)Math.sin(dance*Math.PI)*w; wave=.34f; }
+            case "princess_green","vanellope","jessie","pinocchio","miguel","peter_pan","linguini" -> { facing+=32*(float)(Math.sin(dance*Math.PI*4)*w); moved=moved.side(0,.22*Math.abs(Math.sin(age*.009))*w); }
+            case "thor","mr_incredible","ralph" -> { pitch-=12*(float)Math.sin(dance*Math.PI)*w; wave=.96f; }
+            case "sadness" -> { pitch+=15*(float)Math.sin(dance*Math.PI)*w; wave=.25f; }
+            case "nick","judy","jack_skellington" -> { facing+=24*(float)(Math.sin(dance*Math.PI*2)*w); wave=.7f; }
             default -> {}
         }
         return new Step(moved,facing,pitch,(float)(defaultSwing*(1-w)+wave*w));

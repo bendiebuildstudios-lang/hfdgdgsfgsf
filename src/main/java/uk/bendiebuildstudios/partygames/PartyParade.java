@@ -43,7 +43,7 @@ public final class PartyParade {
     private static final Set<String> SKIN_PENDING=java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final Map<String,Long> SKIN_RETRY=new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.net.http.HttpClient SKIN_HTTP=java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(8)).build();
-    private static final Set<String> SKIN_SLOTS=Set.of("hook","mickey","walt","buzz","woody","marcher_a","marcher_b","marcher_c","princess_blue","princess_gold","princess_rose","princess_green","hulk","ironman","starlord","rocket","stitch","deadpool","alien","surprise","walle","cars","tech1","tech2","tech3");
+    private static final Set<String> SKIN_SLOTS=Set.of("hook","mickey","walt","buzz","woody","marcher_a","marcher_b","marcher_c","princess_blue","princess_gold","princess_rose","princess_green","mirabel","isabela","ralph","vanellope","judy","nick","jessie","bo_peep","mr_incredible","elastigirl","peter_pan","pinocchio","jack_skellington","joy","sadness","thor","black_panther","loki","doctor_strange","scarlet_witch","miguel","merida","linguini","ellie","barley","hulk","ironman","starlord","rocket","stitch","deadpool","alien","surprise","walle","cars","tech1","tech2","tech3");
     private static final Set<String> RETIRED=new LinkedHashSet<>();
     private static final Map<String,PartySkinPlayer> MODELS=new LinkedHashMap<>();
     private static boolean loaded;
@@ -567,6 +567,11 @@ public final class PartyParade {
         double d=ParadeTimeline.routeDistance(ms,physicalOffset,mainLength,showSpeed,show.loop(),drainMs);
         if(d<0)return null;return show.loop()&&drainMs<0?mainPath.sample(d):timeline.sampleIncludingTail(d);
     }
+    static ParadeTimeline.Pose fillerPoseBetween(long ms,double before,double after,double fraction){
+        if(show==null||timeline==null||after<=before)return null;
+        double a=ParadeTimeline.entranceDistance(before,spacingExtra),b=ParadeTimeline.entranceDistance(after,spacingExtra);
+        return fillerPose(ms,a+(b-a)*Math.max(0,Math.min(1,fraction)));
+    }
     static double progressAt(long ms,double offset){return mainLength>0?Math.min(1,travelDistance(ms,offset)/mainLength):-1;}
     static double finaleProgress(long ms){return progressAt(ms,FINALE_OFFSET);}
     static boolean near(ParadeTimeline.Pose p){
@@ -622,18 +627,18 @@ public final class PartyParade {
                 cast.add(new Actor("woody","woody",p,pad.yaw(),f.progress()<.75?14:0,(float)(.3+.25*Math.sin(beat)),"accessory_hat"));
             }
         }
-        // Small dance interludes fill the natural gaps in a long scheduled procession.
-        if(!show.loop()||mainLength>=ParadeTimeline.TAIL_OFFSET+16){double[] groups={0,16,32,48,64,82,98,112,128,144,160,176,192,208,224};
-            for(int i=0;i+1<groups.length;i++){
-                double a=ParadeTimeline.entranceDistance(groups[i],spacingExtra),b=ParadeTimeline.entranceDistance(groups[i+1],spacingExtra);
-                // Avoid the marching lead and the tightly linked double-vehicle sequence.
-                if(b-a<14||groups[i]==0&&b-a<28||groups[i]==64&&b-a<32)continue;
-                var p=fillerPose(ms,(a+b)/2);if(p==null)continue;
-                for(int side=-1;side<=1;side+=2){double phase=beat+i*.8+side;
-                    var actorPos=p.side(side*1.15+.13*Math.sin(phase),.12*Math.abs(Math.sin(phase*2)));
-                    String role=switch(Math.floorMod(i+(side>0?2:0),6)){case 0->"princess_blue";case 1->"princess_gold";case 2->"princess_rose";case 3->"princess_green";case 4->"marcher_b";default->"marcher_c";};
-                    cast.add(new Actor("interlude_"+i+"_"+side,role,actorPos,p.yaw()+(float)Math.sin(phase)*18,5,(float)(.48+.45*Math.sin(phase*2)),role.startsWith("princess")?"accessory_crown":"accessory_bow"));
-                }
+        // Mixed performers fill safe gaps; outer lanes leave centre space for sculptures.
+        if(!show.loop()||mainLength>=ParadeTimeline.TAIL_OFFSET+16){
+            int index=0;
+            for(var walker:ParadeCast.walkers()){
+                int id=index++;var p=fillerPoseBetween(ms,walker.before(),walker.after(),walker.fraction());
+                if(p==null||!near(p))continue;
+                double phase=beat+id*.8;
+                double side=walker.side()*(walker.lateral()+.12*Math.sin(phase));
+                var at=p.side(side,ParadeCast.lift(walker,ms,id));
+                float pitch=walker.flying()?-14f+(float)Math.sin(phase)*12:5;
+                float motion=walker.flying()?(float)(.42+.3*Math.sin(phase)):(float)(.48+.45*Math.sin(phase*2));
+                cast.add(new Actor("cast_"+id+"_"+walker.side(),walker.role(),at,p.yaw()+(float)Math.sin(phase)*18,pitch,motion,walker.hat()));
             }
         }
         // One last pair walks behind the finale float.
@@ -647,7 +652,7 @@ public final class PartyParade {
     private static int greetingSide(Actor actor){
         // Only walkers safely clear of vehicle decks, marquee performers and scripted finale.
         String key=actor.key();
-        if(!key.startsWith("lead_")&&!key.startsWith("interlude_")&&!key.startsWith("tail_"))return 0;
+        if(!key.startsWith("lead_")&&!key.startsWith("interlude_")&&!key.startsWith("cast_")&&!key.startsWith("tail_"))return 0;
         return key.endsWith("_-1")?-1:key.endsWith("_1")?1:0;
     }
     private record GreetingTarget(UUID uuid,double x,double y,double z,double distance){}
