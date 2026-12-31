@@ -34,7 +34,7 @@ public final class PartyParade {
     private PartyParade(){}
     private static final String EVENT="parade_view";
     private static final int FULL_BRIGHT=15728880;
-    private static final double SHIP_OFFSET=16,PAIR_OFFSET=160,FINALE_OFFSET=ParadeTimeline.FINALE_OFFSET,MYSTERY_OFFSET=ParadeTimeline.MYSTERY_OFFSET;
+    private static final double SHIP_OFFSET=16,PAIR_OFFSET=176,FINALE_OFFSET=ParadeTimeline.FINALE_OFFSET,MYSTERY_OFFSET=ParadeTimeline.MYSTERY_OFFSET;
     private static final Identifier CANVAS=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png");
     private static final Path SAVE=FabricLoader.getInstance().getConfigDir().resolve("party-parades.json");
     private static final Map<String,Route> ROUTES=new LinkedHashMap<>();
@@ -64,8 +64,8 @@ public final class PartyParade {
     private static boolean buzzMusicAvailable,woodyMusicAvailable;
     // Each moving group has a separately replaceable sound slot. When a
     // custom slot is absent it uses one of the bundled original theme loops.
-    private static final String[] CUE_FALLBACK={"events/parade_fun","events/parade_ship","events/parade_heroes","events/parade_fun","events/parade_space","events/parade_heroes","events/parade_space","events/parade_fun","events/parade_space","events/parade_fun","events/parade_finale","events/parade_finale","events/parade_fun","events/parade_finale"};
-    private static final double[] CUE_OFFSETS={0,SHIP_OFFSET,32,48,64,72,82,98,112,PAIR_OFFSET,FINALE_OFFSET,MYSTERY_OFFSET,128,144};
+    private static final String[] CUE_FALLBACK={"events/parade_fun","events/parade_ship","events/parade_heroes","events/parade_fun","events/parade_space","events/parade_heroes","events/parade_space","events/parade_fun","events/parade_space","events/parade_fun","events/parade_finale","events/parade_finale","events/parade_fun","events/parade_finale","events/parade_heroes"};
+    private static final double[] CUE_OFFSETS={0,SHIP_OFFSET,32,48,64,72,82,98,112,PAIR_OFFSET,FINALE_OFFSET,MYSTERY_OFFSET,128,144,160};
 
     private record Route(String name,String dimension,List<ParadeTimeline.Point> points,String warp,ParadeTimeline.Point warpPoint,boolean audio,List<ParadeTimeline.Point> exit,boolean loop,int durationSeconds){}
     private record Actor(String key,String role,ParadeTimeline.Pose pose,float bodyYaw,float pitch,float swing,String hat){}
@@ -399,7 +399,7 @@ public final class PartyParade {
         for(int i=0;i<CUE_OFFSETS.length;i++){
             var p=poseAt(ms,CUE_OFFSETS[i]);
             if(near(p)){
-                String slot=i==12?"events/parade_nemo":i==13?"events/parade_up":String.format(Locale.ROOT,"events/parade_float_%02d",i+1);
+                String slot=i==12?"events/parade_nemo":i==13?"events/parade_up":i==14?"events/parade_heroes6":String.format(Locale.ROOT,"events/parade_float_%02d",i+1);
                 String id=i==10&&woodyMusicAvailable?WOODY_MUSIC:cuePresent(slot)?slot:CUE_FALLBACK[i];
                 cue(slot,id,false,CUE_OFFSETS[i],i==10?1:0);
                 // Start during the entrance, not at the visible flight; fade out as Woody arrives.
@@ -609,7 +609,7 @@ public final class PartyParade {
             }
         }
         // Small dance interludes fill the natural gaps in a long scheduled procession.
-        if(spacingExtra>35){double[] groups={0,16,32,48,64,82,98,112,128,144,160,176,192,208};
+        if(spacingExtra>35){double[] groups={0,16,32,48,64,82,98,112,128,144,160,176,192,208,224};
             for(int i=0;i+1<groups.length;i++){
                 double a=ParadeTimeline.entranceDistance(groups[i],spacingExtra),b=ParadeTimeline.entranceDistance(groups[i+1],spacingExtra);
                 var p=fillerPose(ms,(a+b)/2);if(p==null)continue;

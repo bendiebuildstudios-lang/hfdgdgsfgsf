@@ -29,7 +29,7 @@ class ParadeSmoke{
      close(Math.max(tail,finish),600_000);
      close(ParadeTimeline.entranceDistance(72,extra)-ParadeTimeline.entranceDistance(64,extra),8);
      check(extra>=0&&speed<=2.65,"natural speed and stretched formation spacing");
-     for(double off:new double[]{112,128,144,160,176,192})check(ParadeTimeline.entranceDistance(off+16,extra)-ParadeTimeline.entranceDistance(off,extra)>=16,"new floats keep safe spacing");
+     for(double off:new double[]{112,128,144,160,176,192,208})check(ParadeTimeline.entranceDistance(off+16,extra)-ParadeTimeline.entranceDistance(off,extra)>=16,"new floats keep safe spacing");
    }
    close(ParadeTimeline.routeDistance(15000,0,20,2,true,-1),10);
    close(ParadeTimeline.routeDistance(16000,0,20,2,true,15000),12);

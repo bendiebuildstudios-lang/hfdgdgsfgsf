@@ -6,7 +6,7 @@ import java.util.*;
 final class ParadeTimeline {
     static final int MAX_POINTS=256;
     static final double MAX_SEGMENT=512, MAX_LENGTH=1800;
-    static final double SPEED=2.65, FINALE_OFFSET=176, MYSTERY_OFFSET=192, TAIL_OFFSET=208, CLEARANCE=7;
+    static final double SPEED=2.65, FINALE_OFFSET=192, MYSTERY_OFFSET=208, TAIL_OFFSET=224, CLEARANCE=7;
     static final long COUNTDOWN_MS=2500;
 
     record Point(double x,double y,double z) {
@@ -93,7 +93,7 @@ final class ParadeTimeline {
         return new Finale(p,rocketLift,rocketForward,rocketVisible,buzz,bzSide,bzLift,bzForward,
             car,carSide,carForward,woody,woodySide,woodyLift,woodyForward,p>=.81&&p<.995,14);
     }
-    private static final double[] GROUPS={0,16,32,48,64,82,98,112,128,144,160,176,192,208};
+    private static final double[] GROUPS={0,16,32,48,64,82,98,112,128,144,160,176,192,208,224};
     static double groupFraction(double offset){
         int group=0;for(int i=1;i<GROUPS.length;i++)if(offset>=GROUPS[i])group=i;else break;
         return group/(double)(GROUPS.length-1);

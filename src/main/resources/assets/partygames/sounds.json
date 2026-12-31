@@ -8534,5 +8534,13 @@
         "stream": true
       }
     ]
+  },
+  "events/parade_heroes6": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_heroes6",
+        "stream": true
+      }
+    ]
   }
 }

@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.state.level.LevelRenderState;
 
 /** Sculpted, client-only parade vehicles and deterministic decorative choreography. */
 final class PartyParadeExtraFloats {
-    private static final double MARVEL=32,STITCH=48,CLAW=64,DEADPOOL=72,WALLE=82,CARS=98,TECH=112,NEMO=128,UP=144;
+    private static final double MARVEL=32,STITCH=48,CLAW=64,DEADPOOL=72,WALLE=82,CARS=98,TECH=112,NEMO=128,UP=144,HEROES_SIX=160;
     private static final int BLACK=0xff171b2b,STEEL=0xff566077,SILVER=0xffc2c8d1,GOLD=0xffffc44e,
         CREAM=0xffffead2,CYAN=0xff63e6ff,WHITE=0xfff5f7ff,PINK=0xffff76be;
     private PartyParadeExtraFloats(){}
@@ -715,12 +715,13 @@ final class PartyParadeExtraFloats {
     }
 
     // Pixel-sculpted underwater diorama; all motion is local to the float.
-    private static void nemo(LevelRenderContext ctx,PoseStack stack,ParadeTimeline.Pose p,long ms){
+    private static void nemo(LevelRenderContext ctx,PoseStack stack,ParadeTimeline.Pose p,long ms,double progress){
         if(p==null)return;
         var a=new ArrayList<PartyParade.Box>();
         platform(a,5.7,5.9,0xff0c607c,0xff167d9c,0xff75e7ef,ms);
         cub(a,0,1.12,0,5.48,.21,5.68,0xff77c8bd);
         for(int side:new int[]{-1,1})for(int j=0;j<5;j++){
+            if(side==1)continue; // clear the ice runner lane
             double x=side*(2.02+.30*(j%2)),z=-2.19+j*1.10;
             int coral=new int[]{0xffe76596,0xffffb246,0xffa681d8,0xff6de3aa,0xffed846e}[j];
             cub(a,x,1.34,z,.57,.30,.47,0xff997eb2);
@@ -744,6 +745,7 @@ final class PartyParadeExtraFloats {
             for(int k=0;k<5;k++)
                 cub(a,x+Math.sin(ms*.003+j+k*.4)*k*.028,1.34+k*.13,z,.095,.16,.10,0xff3d9c65);
         }
+        iceQueen(a,ms,progress);
         PartyParade.draw(ctx,stack,p,a);
     }
     private static void reefFish(List<PartyParade.Box> a,double x,double y,double z,double scale,int body,int band,boolean clown,long t){
@@ -872,6 +874,228 @@ final class PartyParadeExtraFloats {
         }
     }
 
+
+    private static double smooth(double v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);}
+    private static double phase(double progress,double lo,double hi){return smooth((progress-lo)/(hi-lo));}
+    // One theatrical sequence over the whole Nemo route. All ice, motion and snow are visual-only.
+    private static void iceQueen(List<PartyParade.Box> a,long ms,double progress){
+        double p=Math.max(0,Math.min(1,progress));
+        double x=1.90,z=-2.28,y=1.61;
+        double run=phase(p,.05,.25),climb=phase(p,.25,.48),surf=phase(p,.48,.68);
+        z+=1.32*run+1.88*climb+1.43*surf;
+        x-=.52*surf;
+        y+=1.23*climb-.98*surf;
+        double hop=p>.25&&p<.48?.16*Math.abs(Math.sin((p-.25)/.23*Math.PI*5)):0;
+        y+=hop;
+        // Stepping path progressively freezes as the runner reaches each section.
+        int ice=0xffb1effa,glint=0xffe5fbff;
+        for(int i=0;i<9;i++){
+            double start=.055+i*.020;
+            if(p<start)continue;
+            double q=phase(p,start,start+.032);
+            double iz=-2.32+i*.165;
+            cub(a,1.90,1.345,iz,.79*q,.105,.20,ice);
+            cub(a,1.70,1.455,iz,.14*q,.035,.14,glint);
+        }
+        for(int i=0;i<6;i++){
+            double start=.235+i*.032;
+            if(p<start)continue;
+            double q=phase(p,start,start+.016),iz=-.97+i*.36,top=1.53+i*.23;
+            // Each stair grows under the jumper, with clear edges and frosted caps.
+            cub(a,1.90,1.35,iz,.78*q,(top-1.35)*q,.39,0xff70cedd);
+            cub(a,1.90,1.35+(top-1.35)*q,iz,.83*q,.11,.43,ice);
+        }
+        if(p>=.48){
+            double q=surf;
+            for(int i=0;i<8;i++){
+                double f=i/7d;if(f>q+.10)continue;
+                double iz=.92+1.43*f,ix=1.90-.52*f,iy=2.77-.98*f;
+                cub(a,ix,iy-.17,iz,.85,.13,.33,0xff8bdce9);
+                cub(a,ix,iy-.04,iz,.76,.055,.34,glint);
+            }
+            // An unmistakable little ice skate/surf plate carries her to the prow.
+            cub(a,x,y-.075,z,.86,.12,.87,0xffb4eff8);
+            cub(a,x,y+.045,z+.24,.75,.10,.37,glint);
+        }
+        queenFigure(a,x,y+.06,z,ms,p);
+        if(p>=.68){
+            // A star-like harmless magical bloom expands from crossed hands.
+            double q=phase(p,.74,.84);
+            double fade=1-phase(p,.89,.98);
+            if(q>0&&fade>0){
+                for(int k=0;k<16;k++){
+                    double angle=k*Math.PI/8,reach=q*(.52+(k%3)*.24);
+                    double u=x+Math.cos(angle)*reach;
+                    double v=z+.28+Math.sin(angle)*reach*.57;
+                    double lift=y+1.05+q*(.16+(k%4)*.13);
+                    double sz=(.07+(k%3)*.04)*fade;
+                    cub(a,u,lift,v,sz,sz,sz,k%3==0?glint:ice);
+                    cub(a,u,lift+.07,v,sz*.42,.16*fade,sz*.42,glint);
+                }
+                cub(a,x,y+1.12,z+.36,.29*fade,.29*fade,.29*fade,glint);
+            }
+            // Drift snow across the whole float, synchronized from elapsed time, not RNG state.
+            double fall=phase(p,.79,.87);
+            for(int k=0;k<38;k++){
+                double f=(ms*.00020+k*.618033988749895)%1;
+                double sx=((k*37)%101/100d-.5)*5.04+.08*Math.sin(ms*.002+k);
+                double sz=((k*67)%103/102d-.5)*5.28+.07*Math.cos(ms*.0018+k);
+                double sy=1.42+(1-f)*4.55;
+                double size=(.032+(k%3)*.021)*fall;
+                cub(a,sx,sy,sz,size,size,size,glint);
+            }
+        }
+    }
+    private static void queenFigure(List<PartyParade.Box> a,double x,double y,double z,long ms,double p){
+        int skin=0xfff3cbb9,blond=0xfff3e6a8,dress=0xff72cde7,light=0xffc4f0ff,cape=0xffa0e5f3;
+        double gait=p>.05&&p<.48?Math.sin(ms*.012)*.095:0;
+        boolean surfing=p>=.48&&p<.68;
+        for(int side:new int[]{-1,1}){
+            double foot=z+side*gait;
+            cub(a,x+side*.085,y,foot,.13,.095,.22,0xffe5f9ff);
+            cub(a,x+side*.085,y+.08,foot,.12,.30,.15,0xff84d7ed);
+        }
+        cub(a,x,y+.17,z,.49,.24,.38,dress);
+        cub(a,x,y+.40,z,.39,.26,.33,dress);
+        cub(a,x,y+.67,z,.29,.37,.25,dress);
+        cub(a,x,y+.88,z+.14,.25,.12,.055,light);
+        cub(a,x,y+1.02,z,.28,.08,.24,skin);
+        // Cape follows behind, with pale crystalline decorative hem.
+        for(int j=0;j<5;j++){
+            double sway=Math.sin(ms*.004+j*.7)*.035*j;
+            cub(a,x+sway,y+.79-j*.12,z-.15-j*.062,.35+j*.04,.146,.09,cape);
+        }
+        cub(a,x,y+1.10,z,.34,.36,.30,skin);
+        cub(a,x,y+1.39,z-.014,.37,.10,.32,blond);
+        cub(a,x-.13,y+1.24,z-.13,.16,.25,.13,blond);
+        for(int j=0;j<6;j++)
+            cub(a,x-.12-.025*j,y+1.20-.093*j,z+.09,.125,.11,.13,j%2==0?blond:0xffdfca87);
+        for(int side:new int[]{-1,1}){
+            cub(a,x+side*.074,y+1.28,z+.159,.052,.047,.028,0xff4687c5);
+        }
+        for(int j=0;j<3;j++)cub(a,x+(j-1)*.09,y+1.49-(j==1?0:.04),z,.054,.060,.061,light);
+        for(int side:new int[]{-1,1}){
+            double cross=phase(p,.68,.74)*(1-phase(p,.83,.88));
+            double open=surfing?.23:.075;
+            double handX=x+side*(.21+open)*(1-cross)-side*.09*cross;
+            double handY=y+.69+(surfing?.19:0)+.30*cross;
+            double handZ=z+.03+.30*cross+side*gait;
+            for(int j=0;j<5;j++){
+                double f=j/4d;
+                cub(a,x+side*.18+(handX-x-side*.18)*f,y+.94+(handY-y-.94)*f,z+(handZ-z)*f,.105,.115,.10,j==4?skin:light);
+            }
+        }
+    }
+    // A modular sculptural parade deck: pieces rise into steps and a giant hand.
+    private static void heroesSix(LevelRenderContext ctx,PoseStack stack,ParadeTimeline.Pose p,long ms,double progress){
+        if(p==null)return;
+        var a=new ArrayList<PartyParade.Box>();
+        platform(a,5.75,5.95,0xff262837,0xff42394d,0xffd15f74,ms);
+        cub(a,0,1.12,0,5.50,.19,5.73,0xff22273b);
+        int dark=0xff282b39,mid=0xff484a57,metal=0xff697183;
+        for(int i=0;i<13;i++)for(int j=0;j<11;j++){
+            if((i+j)%2==0)continue;
+            double bx=-2.45+i*.405,bz=-2.49+j*.49;
+            double bob=.04*beat(ms,1300,i*.64+j*.32);
+            cub(a,bx,1.25+bob,bz,.29,.12,.31,(i+j)%4==0?metal:mid);
+        }
+        double r=Math.max(0,Math.min(1,progress));
+        double walk=phase(r,.12,.61),wave=phase(r,.64,.73);
+        double hiroX=-1.28,hiroZ=-2.05+2.76*walk,hiroY=1.49+1.22*walk;
+        // Dark modules settle into the six-step path just ahead of each footfall.
+        for(int i=0;i<7;i++){
+            double st=.045+i*.060;
+            double form=phase(r,st,st+.07);
+            if(form<=0)continue;
+            double z=-2.12+i*.455,h=1.48+i*.205;
+            for(int col=0;col<4;col++)for(int row=0;row<=i;row++){
+                double x=hiroX-.40+col*.267;
+                double y=1.29+row*.205;
+                double q=phase(form,(col+row%2)*.055,.90);
+                if(q>.01)cub(a,x+(1-q)*(.33*Math.sin(col+row)),y-(1-q)*.19,z,.245*q,.195*q,.43,(row+col)%3==0?metal:dark);
+            }
+            cub(a,hiroX,h-.025,z,1.05*form,.08,.44,mid);
+        }
+        hiroWalker(a,hiroX,hiroY+.06,hiroZ,ms,walk,wave);
+        baymax(a,1.32,1.31,.75,ms);
+        // The hand is explicitly a decorative sculpture: smaller dark modules make each segment.
+        double lift=phase(r,.45,.67);
+        if(lift>.001){
+            double sway=Math.sin(ms*.0052)*wave;
+            double hx=-.28+sway*.12,hy=1.9+lift*.86,hz=-1.89;
+            microBrick(a,hx,hy,hz,1.30,.77,.57,metal,.19);
+            microBrick(a,hx,hy-.65,hz,.64,.68,.46,dark,.18);
+            for(int f=0;f<4;f++){
+                double fx=hx-.48+f*.32,fy=hy+.69,fh=(f==0?.77:f==1?1.07:f==2?1.14:.90)*lift;
+                for(int j=0;j<6;j++){
+                    double t=j/5d;
+                    microBrick(a,fx+sway*.23*t,fy+fh*t,hz+.055*t,.25,.20,.38,mid,.20);
+                }
+            }
+            for(int j=0;j<5;j++){
+                double t=j/4d;
+                microBrick(a,hx-.59-t*.38,hy+.34+t*.36,hz+.06,.27,.21,.38,mid,.20);
+            }
+        }
+        PartyParade.draw(ctx,stack,p,a);
+    }
+    private static void microBrick(List<PartyParade.Box> a,double x,double y,double z,double w,double h,double d,int c,double size){
+        int nx=Math.max(1,(int)Math.ceil(w/size)),ny=Math.max(1,(int)Math.ceil(h/size)),nz=Math.max(1,(int)Math.ceil(d/size));
+        // Small gaps and alternating gray tints make the assembled object readable as tiny modules.
+        double sx=w/nx,sy=h/ny,sz=d/nz;
+        for(int j=0;j<ny;j++)for(int i=0;i<nx;i++)for(int k=0;k<nz;k++){
+            int tint=blend(c,0xffa4acb5,((i*3+j*5+k)%4)*.055);
+            cub(a,x-w/2+(i+.5)*sx,y+j*sy,z-d/2+(k+.5)*sz,sx*.88,sy*.91,sz*.88,tint);
+        }
+    }
+    private static void hiroWalker(List<PartyParade.Box> a,double x,double y,double z,long ms,double walk,double wave){
+        int suit=0xff544782,deep=0xff252638,accent=0xffbb4c62,skin=0xffd7a382;
+        double stride=walk>0&&walk<1?Math.sin(ms*.013)*.14:0;
+        for(int side:new int[]{-1,1}){
+            cub(a,x+side*.12,y,z+side*stride,.23,.12,.32,deep);
+            cub(a,x+side*.12,y+.11,z+side*stride*.56,.22,.38,.23,suit);
+        }
+        cub(a,x,y+.45,z,.51,.55,.35,suit);
+        cub(a,x,y+.60,z+.18,.31,.30,.05,deep);
+        cub(a,x,y+.70,z+.216,.15,.12,.04,accent);
+        cub(a,x,y+1.0,z,.38,.40,.35,skin);
+        cub(a,x,y+1.32,z-.015,.42,.14,.37,deep);
+        cub(a,x-.11,y+1.26,z+.15,.22,.15,.07,deep);
+        for(int side:new int[]{-1,1}){
+            cub(a,x+side*.085,y+1.21,z+.18,.049,.045,.025,deep);
+            cub(a,x+side*.29,y+.84,z,.16,.25,.20,suit);
+        }
+        cub(a,x-.29,y+.54,z,.16,.29,.19,suit);
+        cub(a,x-.29,y+.49,z,.14,.12,.16,accent);
+        double sway=Math.sin(ms*.0052)*wave;
+        for(int j=0;j<5;j++){
+            double f=j/4d;
+            cub(a,x+.30+sway*.18*f,y+.66+wave*.53*f,z+.04,.15,.12,.18,j==4?accent:suit);
+        }
+    }
+    private static void baymax(List<PartyParade.Box> a,double x,double y,double z,long ms){
+        int white=0xfff3f3f7,shadow=0xffd4dbe8,eye=0xff181e2c;
+        for(int side:new int[]{-1,1}){
+            cub(a,x+side*.36,y,z+.12,.56,.37,.68,white);
+            cub(a,x+side*.36,y+.28,z,.50,.60,.58,shadow);
+        }
+        cub(a,x,y+.73,z,1.17,.30,.85,shadow);
+        cub(a,x,y+.95,z,1.40,.80,1.03,white);
+        cub(a,x,y+1.73,z,1.20,.37,.90,white);
+        cub(a,x,y+2.04,z,.91,.18,.76,white);
+        cub(a,x,y+2.19,z,.98,.50,.72,white);
+        cub(a,x,y+2.64,z,.83,.14,.59,white);
+        for(int side:new int[]{-1,1}){
+            double arm=.08*beat(ms,1800,side);
+            cub(a,x+side*.73,y+1.53,z,.38,.49,.57,white);
+            cub(a,x+side*.88,y+.94+arm,z+.035,.49,.76,.51,white);
+            cub(a,x+side*.88,y+.83+arm,z+.08,.39,.18,.40,shadow);
+            cub(a,x+side*.22,y+2.43,z+.365,.10,.10,.035,eye);
+        }
+        cub(a,x,y+2.467,z+.38,.44,.025,.026,eye);
+        cub(a,x-.23,y+1.72,z+.53,.12,.12,.035,0xffb0b9c6);
+    }
+
     static void render(LevelRenderContext ctx,PoseStack stack){
         if(!PartyParade.active())return;
         long ms=PartyParade.elapsed();
@@ -881,7 +1105,8 @@ final class PartyParadeExtraFloats {
         clawVehicle(ctx,stack,clawPose,ms);deadpoolVehicle(ctx,stack,deadpoolPose,ms);
         wallE(ctx,stack,PartyParade.poseAt(ms,WALLE),ms);cars(ctx,stack,PartyParade.poseAt(ms,CARS),ms);
         tech(ctx,stack,PartyParade.poseAt(ms,TECH),ms,PartyParade.progressAt(ms,TECH));
-        nemo(ctx,stack,PartyParade.poseAt(ms,NEMO),ms);up(ctx,stack,PartyParade.poseAt(ms,UP),ms);
+        nemo(ctx,stack,PartyParade.poseAt(ms,NEMO),ms,PartyParade.progressAt(ms,NEMO));up(ctx,stack,PartyParade.poseAt(ms,UP),ms);
+        heroesSix(ctx,stack,PartyParade.poseAt(ms,HEROES_SIX),ms,PartyParade.progressAt(ms,HEROES_SIX));
         var pickup=clawPose==null?null:clawPose.local(0,1.42,-1.55);
         var delivery=deadpoolPose==null?null:deadpoolPose.local(0,1.56,.15);
         var transfer=PartyParadeClawMotion.at(point(pickup),point(delivery),PartyParade.progressAt(ms,DEADPOOL));
