@@ -258,6 +258,13 @@ public final class PartyGamesClient implements ClientModInitializer {
         for (String name : List.of("price","tier","crate","edit")) set.then(commandAlias(name,cosmetics.getChild(name)));
         cosmetics.addChild(set.then(commandAlias("hat",bmap.getChild("sethat"))).then(passIconCommand("passicon",false)).build());
         cosmetics.addChild(ClientCommands.literal("list").executes(cosmetics.getCommand()).build());
+        // Keep the old editor aliases while exposing the complete catalogue inside /bmap.
+        cosmetics.addChild(menuIconCommand("seticon",MenuIcons.ALL,false).build());
+        cosmetics.addChild(menuIconCommand("reseticon",MenuIcons.ALL,true).build());
+        cosmetics.addChild(menuIconList(MenuIcons.ALL).build());
+        cosmetics.addChild(menuIconCommand("set",MenuIcons.ALL,false).build());
+        cosmetics.addChild(menuIconCommand("reset",MenuIcons.ALL,true).build());
+        bmap.addChild(commandAlias("cosmetics",cosmetics).build());
     }
 
     private static boolean meetingWasOpen;
@@ -932,7 +939,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 }))
                 .executes(context -> {
                     context.getSource().sendFeedback(Component.literal("§b[Accessories • fit to pet]").withStyle(Style.EMPTY.withClickEvent(new ClickEvent.RunCommand("/bcosmetics accessories"))));
-                    context.getSource().sendFeedback(Component.literal("§e/bcosmetics setpassicon <tier> [slot 1 or 2] §7— Hold item to set reward icon. /bcosmetics resetpassicon restores default."));
+                    context.getSource().sendFeedback(Component.literal("§e/bmap cosmetics setcoin • setmic • seticon <id> • setpassicon <tier> [slot 1 or 2] §7— Hold item to set an icon."));
                     context.getSource().sendFeedback(Component.literal("§6§lCOSMETIC CATALOG — click an item to edit its shop settings:"));
                     for (String id : cosmeticIdsWithHats(cosmeticIds)) {
                         Component line = Component.literal("§e• " + id.replace('_',' '))
