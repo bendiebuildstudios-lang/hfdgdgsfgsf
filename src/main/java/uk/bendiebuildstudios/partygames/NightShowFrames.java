@@ -6,7 +6,7 @@ import java.util.zip.GZIPInputStream;
 
 /** Read only user-supplied, precomputed reference-plane visuals. No hardware or navigation outputs. */
 final class NightShowFrames {
-    static final int MAGIC=0x4d505631,MAX_POINTS=500,MAX_FRAMES=3600,MAX_PIXELS=4096;
+    static final int MAGIC=0x4d505631,MAX_POINTS=500,MAX_FRAMES=3600,MAX_PIXELS=8192;
     static final long END_MS=583076;
     record Frame(short[] x,short[] y,int[] color,byte[] projection,int effect,int confidence){
         int count(){return x.length;}
@@ -19,7 +19,7 @@ final class NightShowFrames {
     private NightShowFrames(){}
     static Data read(List<? extends InputStream> chunks) throws IOException{
         List<Frame> frames=new ArrayList<>();int period=-1,width=-1,height=-1;
-        if(chunks==null||chunks.isEmpty()||chunks.size()>32)throw new IOException("No night show reference");
+        if(chunks==null||chunks.isEmpty()||chunks.size()>64)throw new IOException("No night show reference");
         for(InputStream raw:chunks){
             try(DataInputStream in=new DataInputStream(new BufferedInputStream(new GZIPInputStream(raw)))){
                 if(in.readInt()!=MAGIC)throw new IOException("Invalid night show reference");
