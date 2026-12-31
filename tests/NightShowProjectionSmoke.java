@@ -33,11 +33,11 @@ final class NightShowProjectionSmoke {
         if(args.length>0){
             Path p=Path.of(args[0]);List<InputStream> files=new ArrayList<>();
             try{
-                for(int i=0;i<46;i++)files.add(Files.newInputStream(p.resolve(String.format(Locale.ROOT,"reference-%02d.mpv1.gz",i))));
+                for(int i=0;i<61;i++)files.add(Files.newInputStream(p.resolve(String.format(Locale.ROOT,"reference-%02d.mpv1.gz",i))));
                 var d=NightShowFrames.read(files);
-                check(d.width()==72&&d.height()==96&&d.period()==200&&d.frames().size()==2916,"high resolution reference header and exact frame timing");
+                check(d.width()==96&&d.height()==128&&d.period()==200&&d.frames().size()==2916,"high resolution reference header and exact frame timing");
                 int points=0,max=0;
-                for(var f:d.frames()){points+=f.count();max=Math.max(max,f.count());check(f.projection().length==72*96*3,"complete RGB panel");}
+                for(var f:d.frames()){points+=f.count();max=Math.max(max,f.count());check(f.projection().length==96*128*3,"complete RGB panel");}
                 check(points==339025&&max==500,"original drone observation counts retained");
             }finally{for(var f:files)try{f.close();}catch(IOException ignored){}}
         }
