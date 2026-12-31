@@ -1589,8 +1589,7 @@ public final class PartyGamesMenuScreen extends Screen {
             pad(g,cx-half,cy-59,half*2,48,GOLD);pad(g,cx-half+3,cy-56,half*2-6,42,INK);
             for(int i=-half+8;i<half-4;i+=12)for(int y:new int[]{cy-54,cy-18})g.fill(cx+i,y,cx+i+3,y+3,((System.currentTimeMillis()/350+i/12)%3==0)?WHITE:GOLD);
             centered(g,"MINECRAFT",cx,cy-46,GOLD);centered(g,"★ PARTY GAMES ★",cx,cy-33,WHITE);
-            menuKey(g,"playbingo","PLAY BINGO",cx-half,cy+4,half-2,25,true,()->{minigamePage=0;show(Page.MINIGAMES);});
-            menuKey(g,"minigames","MINIGAMES",cx+2,cy+4,half-2,25,false,()->{minigamePage=1;show(Page.MINIGAMES);});
+            menuKey(g,"minigames","PARTY MINIGAMES",cx-half,cy+4,half*2,25,true,()->{minigamePage=0;show(Page.MINIGAMES);});
             menuKey(g,"battlepass","✦ BATTLE PASS ✦",cx-half,cy+36,half*2,24,false,()->go(Page.BATTLE_PASS));
         }else if(page==Page.PROFILE){
             int x=width/2;
@@ -1613,15 +1612,16 @@ public final class PartyGamesMenuScreen extends Screen {
             centered(g,redeemStatus,cx,y+162,WHITE);
             if(System.currentTimeMillis()<celebration)for(int i=0;i<36;i++){int x=i*73%width,py=40+(int)((System.currentTimeMillis()/6+i*41)%(height-40));g.fill(x,py,x+3,py+5,i%2==0?GOLD:WHITE);}
         }else if(page==Page.MINIGAMES){
-            boolean bingo=minigamePage==0;
-            centered(g,bingo?"PLAY BINGO":"PARTY MINIGAMES",cx,54,GOLD);
-            String[] names=bingo?new String[]{"BRITISH BINGO","AMERICAN BINGO","ARCADE BINGO","IMAGE BINGO"}:
-                new String[]{"HUNGER GAMES / BR","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MURDER MYSTERY","MEMORY BUILDERS"};
-            var ids=bingo?MenuIcons.BINGO:MenuIcons.GAMES;
-            int w=Math.min(235,(width-36)/2),h=Math.min(44,(height-94)/(bingo?3:4));
-            for(int i=0;i<names.length;i++){
-                String id=ids.get(i);
-                menuKey(g,id,names[i],cx-w+(i%2)*w+3,79+i/2*h,w-6,h-6,false,()->{
+            centered(g,"PARTY MINIGAMES",cx,54,GOLD);
+            String[] names={"BRITISH BINGO","AMERICAN BINGO","ARCADE BINGO","IMAGE BINGO","HUNGER GAMES / BR","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MURDER MYSTERY","MEMORY BUILDERS"};
+            var ids=new java.util.ArrayList<String>(MenuIcons.BINGO);ids.addAll(MenuIcons.GAMES);
+            int cols=width>=480?3:2,rows=Math.max(1,Math.min(4,(height-92)/27)),per=cols*rows,pagesCount=Math.max(1,(names.length+per-1)/per);
+            minigamePage=Math.max(0,Math.min(minigamePage,pagesCount-1));
+            int w=Math.max(35,Math.min(205,(width-48)/cols)),h=Math.max(18,Math.min(44,(height-89)/rows));
+            int startX=(width-cols*w)/2-(pagesCount>1?7:0);
+            for(int i=0;i<per&&minigamePage*per+i<names.length;i++){
+                int n=minigamePage*per+i;String id=ids.get(n);
+                menuKey(g,id,names[n],startX+i%cols*w+3,76+i/cols*h,w-6,h-6,false,()->{
                     switch(id){
                         case "british"->start(PartyGamesGameState.Mode.BRITISH_90);
                         case "american"->start(PartyGamesGameState.Mode.AMERICAN_75);
@@ -1634,10 +1634,11 @@ public final class PartyGamesMenuScreen extends Screen {
                         case "rockpaperscissors"->startMinigameNow(PartyMinigameState.Game.ROCK_PAPER_SCISSORS);
                         case "checkers"->PartyCheckersScreen.open();
                         case "murdermystery"->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.MURDER_MYSTERY);
-                         case "memorybuilders"->MemoryBuilders.open();
+                        case "memorybuilders"->MemoryBuilders.open();
                     }
                 });
             }
+            if(pagesCount>1)arrows(g,minigamePage,pagesCount,n->minigamePage=n);
         }else if(page==Page.COMING_SOON){
             String[] names={"HUNGER GAMES","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MEMORY BUILDERS"};
             var icons=new net.minecraft.world.item.Item[]{net.minecraft.world.item.Items.DIAMOND_SWORD,net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:red_wool")),net.minecraft.world.item.Items.OAK_LEAVES,net.minecraft.world.item.Items.BAKED_POTATO,net.minecraft.world.item.Items.SHEARS,net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:red_dye")),net.minecraft.world.item.Items.BRICKS};
