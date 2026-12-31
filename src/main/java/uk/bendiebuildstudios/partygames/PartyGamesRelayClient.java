@@ -115,12 +115,8 @@ public final class PartyGamesRelayClient {
                         String claimantId = message.has("from") ? message.get("from").getAsString() : "";
                         if (isHost() && message.has("data") && message.get("data").isJsonObject())
                             PartyGamesGameState.acceptRemoteBingoClaim(message.getAsJsonObject("data"), claimantId);
-                        else {
-                            PartyGamesAudio.stopNumberCall();
-                            PartyGamesAudio.playBingo();
-                            if (PartyGamesGameState.roundStage < 2 && !PartyGamesGameState.roundClaimed)
-                                PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
-                        }
+                        // Other clients wait for the host's validated claim snapshot.
+                        // Raw claim events must not restart or overlap the voice sequence.
                     });
                 } else if (event.equals("gg_message")) {
                     String senderId = message.has("from") ? message.get("from").getAsString() : "";

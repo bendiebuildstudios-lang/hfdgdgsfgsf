@@ -48,6 +48,8 @@ public final class PartyGamesGameState {
     public static boolean roundClaimed = false;
     private static boolean claimPromptPending = false;
     private static boolean replayLastCallPending = false;
+    private static int claimAudioHoldTicks=0;
+    private static String deferredStageAnnouncement=null;
     public static int hostEndedTicks = 0;
     private static int relaySyncTicks = 0;
     private static String gameId = UUID.randomUUID().toString();
@@ -116,6 +118,8 @@ public final class PartyGamesGameState {
         roundClaimed = false;
         claimPromptPending = false;
         replayLastCallPending = false;
+        claimAudioHoldTicks=0;
+        deferredStageAnnouncement=null;
         hostEndedTicks = 0;
         winningPattern = new boolean[5][5];
         for (int row = 0; row < 5; row++) for (int col = 0; col < 5; col++)
@@ -373,9 +377,15 @@ public final class PartyGamesGameState {
     private static void beginClaimWindow() {
         roundClaimed = true;
         transitionTicks = 200; // 10 seconds for every player to submit a claim.
-        claimPromptPending = true; // Wait for the Bingo callout to finish before asking for other claims.
-        replayLastCallPending = !called.isEmpty();
+        startClaimAudio();
         PartyGamesRelayClient.publishState();
+    }
+
+    private static void startClaimAudio(){
+        PartyGamesAudio.playBingo(); // cancels the current number and its queued American letter/number
+        claimPromptPending=true;
+        replayLastCallPending=!called.isEmpty();
+        claimAudioHoldTicks=3;
     }
 
     private static void finishRoundStage() {
@@ -385,6 +395,8 @@ public final class PartyGamesGameState {
         roundClaimed = false;
         claimPromptPending = false;
         replayLastCallPending = false;
+        claimAudioHoldTicks=0;
+        deferredStageAnnouncement=null;
         transitionTicks = 0;
         String nextAnnouncement = mode == Mode.BRITISH_90
             ? (roundStage == 1 ? "two-lines" : "full-house")
@@ -398,6 +410,9 @@ public final class PartyGamesGameState {
         winTicks = 20 * 8;
         roundClaimed = false;
         claimPromptPending = false;
+        replayLastCallPending=false;
+        claimAudioHoldTicks=0;
+        deferredStageAnnouncement=null;
         transitionTicks = 0;
         rewardCompletedGame();
         PartyGamesRelayClient.publishState();
@@ -430,6 +445,8 @@ public final class PartyGamesGameState {
         roundClaimed = false;
         claimPromptPending = false;
         replayLastCallPending = false;
+        claimAudioHoldTicks=0;
+        deferredStageAnnouncement=null;
         transitionTicks = 0;
         hostEndedTicks = 100;
         PartyGamesAudio.playHostEnded();
@@ -547,8 +564,6 @@ public final class PartyGamesGameState {
         stageWinners.computeIfAbsent(roundStage, ignored -> new ArrayList<>()).add(claimantId);
         stageWinnerCards.computeIfAbsent(roundStage, ignored -> new ArrayList<>())
             .add(copyWinnerCard(claimantId, data.getAsJsonArray("cards"), data.getAsJsonArray("marks")));
-        PartyGamesAudio.stopNumberCall();
-        PartyGamesAudio.playBingo();
         if (!roundClaimed) beginClaimWindow();
         PartyGamesRelayClient.publishState();
     }
@@ -577,8 +592,6 @@ public final class PartyGamesGameState {
             ? (roundStage == 0 ? hasWinningLine() : roundStage == 1 ? hasTwoLines() : hasFullHouse())
             : (roundStage == 0 ? hasWinningLine() : roundStage == 1 ? hasWinningPattern() : hasFullHouse());
         if (!valid) return false;
-        PartyGamesAudio.stopNumberCall();
-        PartyGamesAudio.playBingo();
         PartyGamesClient.triggerBingoFireworks();
         if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) {
             PartyGamesRelayClient.sendBingoClaim();
@@ -681,7 +694,7 @@ public final class PartyGamesGameState {
             roundStage = snapshot.get("roundStage").getAsInt();
             boolean wasRoundClaimed = roundClaimed;
             roundClaimed = snapshot.has("roundClaimed") && snapshot.get("roundClaimed").getAsBoolean();
-            if (!wasRoundClaimed && roundClaimed && !called.isEmpty()) replayLastCallPending = true;
+
             if (snapshot.has("winnerCards")) {
                 stageWinnerCards.clear();
                 snapshot.getAsJsonArray("winnerCards").forEach(element -> {
@@ -719,12 +732,14 @@ public final class PartyGamesGameState {
                 String nextAnnouncement = mode == Mode.BRITISH_90
                     ? (roundStage == 1 ? "two-lines" : "full-house")
                     : (roundStage == 1 ? "then-a-pattern" : "full-house");
-                PartyGamesAudio.playAnnouncement(nextAnnouncement);
+                if(claimPromptPending||replayLastCallPending||claimAudioHoldTicks>0||PartyGamesAudio.isCallSequenceBusy())deferredStageAnnouncement=nextAnnouncement;
+                else PartyGamesAudio.playAnnouncement(nextAnnouncement);
             }
             special23Ticks = snapshot.has("special23Ticks") ? snapshot.get("special23Ticks").getAsInt() : 0;
             called.clear();
             snapshot.getAsJsonArray("called").forEach(value -> called.add(value.getAsInt()));
-            if (called.size() > previousCallCount && !called.isEmpty())
+            if(!wasRoundClaimed&&roundClaimed)startClaimAudio();
+            else if (!roundClaimed && called.size() > previousCallCount && !called.isEmpty())
                 PartyGamesAudio.playNumber(mode, called.get(called.size() - 1));
             JsonArray rows = snapshot.getAsJsonArray("pattern");
             for (int row = 0; row < 5 && row < rows.size(); row++) {
@@ -803,25 +818,31 @@ public final class PartyGamesGameState {
             petEmeraldVisibleTicks = 0;
         }
         if (special23Ticks > 0) special23Ticks--;
-        if (transitionTicks > 0) {
-            transitionTicks--;
-            if (replayLastCallPending && !PartyGamesAudio.isAnnouncementPlaying() && !called.isEmpty()) {
-                PartyGamesAudio.playNumber(mode, called.get(called.size() - 1));
-                autoCallTicks = 0;
-                replayLastCallPending = false;
-            }
-            if (claimPromptPending && !PartyGamesAudio.isAnnouncementPlaying()) {
-                PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
-                claimPromptPending = false;
+        if(claimAudioHoldTicks>0)claimAudioHoldTicks--;
+        if (transitionTicks > 0 || roundClaimed || claimPromptPending || replayLastCallPending || deferredStageAnnouncement!=null) {
+            if(transitionTicks>0)transitionTicks--;
+            if(claimAudioHoldTicks==0&&!PartyGamesAudio.isCallSequenceBusy()){
+                if(claimPromptPending){
+                    PartyGamesAudio.playAnnouncement("anyone-else-have-a-bingo");
+                    claimPromptPending=false;
+                    claimAudioHoldTicks=3;
+                    if(roundClaimed)transitionTicks=Math.max(transitionTicks,200);
+                }else if(replayLastCallPending){
+                    if(!called.isEmpty())PartyGamesAudio.playNumber(mode,called.get(called.size()-1));
+                    autoCallTicks=0;
+                    replayLastCallPending=false;
+                    claimAudioHoldTicks=3;
+                }else if(deferredStageAnnouncement!=null){
+                    PartyGamesAudio.playAnnouncement(deferredStageAnnouncement);
+                    deferredStageAnnouncement=null;
+                    claimAudioHoldTicks=3;
+                }
             }
             if (transitionTicks == 0 && active && !won && roundClaimed
                 && (!PartyGamesRelayClient.isConnected() || PartyGamesRelayClient.isHost())) {
-                // Do not announce the next stage over the "anyone else" prompt.
-                if (PartyGamesAudio.isAnnouncementPlaying()) {
-                    transitionTicks = 1;
-                } else {
-                    finishRoundStage();
-                }
+                if(claimAudioHoldTicks>0||claimPromptPending||replayLastCallPending||PartyGamesAudio.isCallSequenceBusy())
+                    transitionTicks=1;
+                else finishRoundStage();
             }
             return;
         }

@@ -1248,8 +1248,8 @@ public final class PartyGamesMenuScreen extends Screen {
             String particle=reward.startsWith("particle_")?reward:"";
             g.pose().popMatrix();
             // Entity extraction uses screen-space bounds, not the baked 836×470 canvas matrix.
-            PartyGamesGameScreen.drawPlayerPreviewSafe(g,left+Math.round(586*scale),top+Math.round(91*scale),left+Math.round(746*scale),top+Math.round(370*scale),Math.max(1,Math.round(103*scale)),mouseX,mouseY,mc.player);
-            PartyGamesGameScreen.drawPetPreviewAt(g,font,left+Math.round(696*scale),top+Math.round(207*scale),left+Math.round(764*scale),top+Math.round(270*scale),1.27f*scale,pet,accessory,particle,false);
+            PartyGamesGameScreen.drawPlayerPreviewSafe(g,left+Math.round(586*scale),top+Math.round(109*scale),left+Math.round(746*scale),top+Math.round(388*scale),Math.max(1,Math.round(103*scale)),mouseX,mouseY,mc.player);
+            PartyGamesGameScreen.drawPetPreviewAt(g,font,left+Math.round(690*scale),top+Math.round(215*scale),left+Math.round(764*scale),top+Math.round(284*scale),1.40f*scale,pet,accessory,particle,false);
             g.pose().pushMatrix();g.pose().translate(left,top);g.pose().scale(scale,scale);
             if(CosmeticProfile.isNpcPet(pet)&&!pet.equals("deadpool_pet")&&CosmeticProfile.npcSkin(pet).isBlank())centered(g,"Skin not configured",772,379,0xFFFFD84D);
         }
@@ -1277,7 +1277,7 @@ public final class PartyGamesMenuScreen extends Screen {
             passColourPicker=false;return true;
         }
         if(hit(x,y,712,47,824,75)){passColourPicker=true;return true;}
-        if(hit(x,y,696,207,829,379)){
+        if(hit(x,y,690,215,836,399)){
             String reward=CosmeticProfile.battlePassReward(selectedPassTier,selectedPassSlot);
             String pet=reward.startsWith("wolf_dye_")?"wolf":petReward(reward)?reward:CosmeticProfile.equipped();
             if(!pet.isBlank())previewPetInteraction(pet);
@@ -1585,7 +1585,7 @@ public final class PartyGamesMenuScreen extends Screen {
         }else if(page==Page.PROFILE){
             int x=width/2;
             if(mc.player!=null)PartyGamesGameScreen.drawPlayerPreviewSafe(g,5,52,x-12,height-32,Math.min(78,(height-90)/3),x/2,cy,mc.player);
-            pet(g,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),Math.max(42,x-44),height-78,.74f);
+            pet(g,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),Math.max(42,x-44),height-78,.84f);
             String[] info={"PLAYER PROFILE","Bingo wins   "+CosmeticProfile.wins(),"Pass tier   "+CosmeticProfile.battlePassTier()+" / 60","Pet   "+CosmeticProfile.petName(CosmeticProfile.equipped()),"Hat   "+rewardName(CosmeticProfile.equippedAccessory()),"Name tags   "+CosmeticProfile.tags()};
             for(int i=0;i<info.length;i++)label(g,info[i],x+5,44+i*14,i==0?GOLD:WHITE);
             for(int i=0;i<2;i++){boolean hud=i==1;key(g,(hud?"HUD":"MENU")+" COLOUR",x+5,130+i*22,x-15,19,false,()->CosmeticProfile.changeTint(hud));}

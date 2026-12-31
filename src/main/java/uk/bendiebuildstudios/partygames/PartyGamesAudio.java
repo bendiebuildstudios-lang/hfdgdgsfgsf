@@ -39,7 +39,9 @@ public final class PartyGamesAudio {
     }
 
     private static int claimDelay;
+    private static int announcementGuard;
     public static void tick() {
+        if(announcementGuard>0)announcementGuard--;
         if(claimDelay>0&&--claimDelay==0){
             if(isAnnouncementPlaying())claimDelay=1;
             else if(PartyGamesGameState.active)playAnnouncement("we-have-a-bingo");
@@ -84,7 +86,12 @@ public final class PartyGamesAudio {
         currentCaption = PartyGamesCallouts.announcement(PartyGamesGameState.imageTheme, clip);
         float announcementPitch = 1.0F;
         currentAnnouncement = SimpleSoundInstance.forUI(sound, announcementPitch, volume);
+        announcementGuard=3;
         Minecraft.getInstance().getSoundManager().play(currentAnnouncement);
+    }
+
+    public static boolean isCallSequenceBusy(){
+        return claimDelay>0||announcementGuard>0||pendingAmericanNumber!=null||isAnnouncementPlaying();
     }
 
     public static boolean isAnnouncementPlaying() {
