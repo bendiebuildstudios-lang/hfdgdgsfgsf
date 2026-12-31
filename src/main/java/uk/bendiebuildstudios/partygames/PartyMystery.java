@@ -16,6 +16,7 @@ final class PartyMystery {
     static String practiceRole="random";
     private static int cursor,age;
     private static boolean held;
+    private static int drawTicks;
     static boolean playing(){return PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.MURDER_MYSTERY;}
     static List<PartyMapEditor.Point> gold(){return List.copyOf(drops);}
     static Vec3 feet(PlayerState p){
@@ -24,7 +25,7 @@ final class PartyMystery {
         return e==null?null:e.position();
     }
     static void begin(List<PlayerState> roster,List<PartyMapEditor.Point> floor,boolean solo){
-        cursor=age=0;held=false;drops.clear();floors.clear();floors.addAll(floor);Collections.shuffle(floors);
+        cursor=age=drawTicks=0;held=false;drops.clear();floors.clear();floors.addAll(floor);Collections.shuffle(floors);
         int local=roster.indexOf(PartyMinigameState.player(PartyMinigameState.localPlayerId()));
         var killer=roster.get(PartyMysteryRules.killerIndex(roster.size(),local,solo,practiceRole,new Random()));
         for(var p:roster){
@@ -72,13 +73,22 @@ final class PartyMystery {
         if("KILLER".equals(me.role))return new ItemStack(Items.IRON_SWORD);
         return PartyMysteryRules.armed(me.role,me.score)?new ItemStack(Items.BOW):ItemStack.EMPTY;
     }
-    static void release(){if(!Minecraft.getInstance().options.keyUse.isDown())held=false;}
+    static void release(){
+        if(!held)return;
+        if(Minecraft.getInstance().options.keyUse.isDown()){drawTicks=Math.min(20,drawTicks+1);return;}
+        held=false;
+        var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());
+        if(drawTicks>=3&&me!=null&&me.alive&&PartyMysteryRules.armed(me.role,me.score)){
+            PartyGamesAudio.playMinecraftSound("entity.arrow.shoot",1f);
+            PartyMinigameState.requestAction("shoot",null);
+        }
+        drawTicks=0;
+    }
     static void input(boolean bow){
         var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());
         if(me==null||!me.alive)return;
         if(bow){
-            if(held||!PartyMysteryRules.armed(me.role,me.score))return;held=true;
-            PartyGamesAudio.playMinecraftSound("entity.arrow.shoot",1f);
+            if(held||!PartyMysteryRules.armed(me.role,me.score))return;held=true;drawTicks=0;return;
         }else if(!"KILLER".equals(me.role))return;
         PartyMinigameState.requestAction(bow?"shoot":"slash",null);
     }
