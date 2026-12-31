@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:catalog": "node --experimental-strip-types tests/catalog-smoke.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",

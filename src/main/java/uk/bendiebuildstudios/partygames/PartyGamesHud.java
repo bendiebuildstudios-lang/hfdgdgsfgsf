@@ -6,6 +6,18 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 public final class PartyGamesHud implements HudElement {
+    private static final MenuIcons WALLET_ICONS=new MenuIcons();
+    static void drawWallet(GuiGraphicsExtractor graphics,int right,int top){
+        var client=Minecraft.getInstance();
+        if(client.player==null)return;
+        var coin=WALLET_ICONS.stack("coin");
+        String amount=coin.isEmpty()?"Bingold: "+CosmeticProfile.bingold():Integer.toString(CosmeticProfile.bingold());
+        int left=right-client.font.width(amount)-12-(coin.isEmpty()?0:19);
+        graphics.fill(left,top,right,top+20,0xCC171321);
+        if(!coin.isEmpty())graphics.item(coin,left+5,top+2);
+        int textLeft=left+6+(coin.isEmpty()?0:19);
+        graphics.text(client.font,Component.literal(amount),textLeft,top+6,0xFFFFD84D);
+    }
     private static void renderRockPaperScissors(GuiGraphicsExtractor graphics) {
         Minecraft client=Minecraft.getInstance();
         int width=graphics.guiWidth(),height=graphics.guiHeight(),centre=width/2;
@@ -32,13 +44,9 @@ public final class PartyGamesHud implements HudElement {
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft walletClient = Minecraft.getInstance();
         if (walletClient.player != null) {
-            String wallet = "Bingold: " + CosmeticProfile.bingold();
             boolean compact=PartyBingoPopout.enabled()&&PartyGamesGameState.active;
             int right=compact?graphics.guiWidth()-81:graphics.guiWidth()-6;
-            int leftWallet = right - walletClient.font.width(wallet) - 12;
-            graphics.fill(leftWallet, 5, right, 20, 0xCC171321);
-            graphics.centeredText(walletClient.font, Component.literal(wallet),
-                (leftWallet + right) / 2, 9, 0xFFFFD84D);
+            drawWallet(graphics,right,5);
         }
         PartyPlunderHud.render(graphics);
         PartyRewardService.render(graphics);

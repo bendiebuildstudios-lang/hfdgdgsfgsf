@@ -159,7 +159,23 @@ public final class ProfileSmoke {
     Files.delete(catalogBlock);
     check(CosmeticProfile.setMenuIconModel("hungergames","")&&CosmeticProfile.menuIconModel("hungergames").isBlank(),"reset restores default");
     check(CosmeticProfile.menuIconModel("amongus").equals("held-model-au"),"reset only selected icon");
-    System.out.println("PASS: legacy saves, claims, Plunder, reusable keys, multi-hat catalogue, per-pet fits, crate rollback, reveal plans, gift receipts, inbox and menu icons");
+    check(CosmeticProfile.setCosmeticPrice("wolf",123),"shared price edit");
+    var published=CosmeticProfile.sharedCatalogSnapshot();
+    check("123".equals(published.get("cosmeticPrice.wolf")),"public price snapshot");
+    check(published.keySet().stream().noneMatch(k->k.startsWith("owned.")||k.startsWith("passClaim.")||k.equals("bingold")),"no private profile data published");
+    check(CosmeticProfile.acknowledgeSharedCatalog(1,published),"catalogue acknowledgement");
+    int previous=CosmeticProfile.bingold();
+    check(CosmeticProfile.setPassReward(1,"bingold:20"),"replace old primary reward");
+    check(CosmeticProfile.claimBattlePass(1,0)&&!CosmeticProfile.claimBattlePass(1,0),"replacement claim exactly once");
+    check(CosmeticProfile.reopenPassReward(1,0,""),"reopen exact reward");
+    check(CosmeticProfile.claimBattlePass(1,0)&&!CosmeticProfile.claimBattlePass(1,0),"revised claim exactly once");
+    check(CosmeticProfile.bingold()==previous+40,"two explicitly distinct grants");
+    check(!CosmeticProfile.applySharedCatalog(2,Map.of("owned.wolf","false")),"reject private profile mutation");
+    var fresh=new TreeMap<>(CosmeticProfile.sharedCatalogSnapshot());fresh.put("cosmeticPrice.wolf","321");
+    check(CosmeticProfile.applySharedCatalog(2,fresh),"global update");
+    check(CosmeticProfile.shopPrice("wolf",0)==321&&CosmeticProfile.bingold()==previous+40,"global price without changing wallet");
+    check(!CosmeticProfile.claimBattlePass(1,0),"catalog refresh cannot reset claim");
+    System.out.println("PASS: shared catalogue, revised claims, legacy saves, wallet, Plunder, reusable keys, multi-hat catalogue, per-pet fits, crate rollback, reveal plans, gift receipts, inbox and menu icons");
   }
 }
 TEST

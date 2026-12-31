@@ -126,6 +126,7 @@ public final class PartyGamesMenuScreen extends Screen {
         super(Component.literal("Bingo"));
     }
 
+    void catalogueChanged(){if(page==Page.SHOP||page==Page.BATTLE_PASS||page==Page.INVENTORY){shopPopupOpen=false;rebuildWidgets();}}
     static void openMinigames(){var screen=new PartyGamesMenuScreen();screen.page=Page.MINIGAMES;screen.minigamePage=0;Minecraft.getInstance().gui.setScreen(screen);}
     static void openSeatedParty(){var screen=new PartyGamesMenuScreen();screen.page=Page.PARTY;Minecraft.getInstance().gui.setScreen(screen);}
     static void openJoinParty(){var screen=new PartyGamesMenuScreen();screen.page=Page.CODE;Minecraft.getInstance().gui.setScreen(screen);}

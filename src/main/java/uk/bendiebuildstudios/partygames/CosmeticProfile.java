@@ -192,21 +192,20 @@ public final class CosmeticProfile {
     public static synchronized int shopPrice(String id, int defaultPrice) {
         load();
         if(isCustomHat(id)){var hat=customHat(id);if(hat!=null)return hat.price();}
-        try { return Math.max(0, Integer.parseInt(DATA.getProperty("cosmeticPrice." + id, Integer.toString(defaultPrice)))); }
+        try { return Math.max(0, Integer.parseInt(catalogValue("cosmeticPrice."+id,Integer.toString(defaultPrice)))); }
         catch (NumberFormatException ignored) { return defaultPrice; }
     }
 
     public static synchronized int cosmeticTier(String id) {
         load();
         if(isCustomHat(id)){var hat=customHat(id);return hat==null?0:hat.tier();}
-        try { return Math.max(0, Integer.parseInt(DATA.getProperty("cosmeticTier." + id, "0"))); }
+        try { return Math.max(0, Integer.parseInt(catalogValue("cosmeticTier."+id,"0"))); }
         catch (NumberFormatException ignored) { return 0; }
     }
 
     public static synchronized String cosmeticCrate(String id) {
         load();
-        if(isCustomHat(id)){readCatalog();return CATALOG.getProperty("cosmeticCrate."+id,DATA.getProperty("cosmeticCrate."+id,"none"));}
-        return DATA.getProperty("cosmeticCrate." + id, "none");
+        return catalogValue("cosmeticCrate."+id,"none");
     }
 
     public static synchronized boolean setCosmeticPrice(String id, int price) {
@@ -216,9 +215,7 @@ public final class CosmeticProfile {
             var hat=customHat(id);if(hat==null)return false;
             return writeCustomHat(hat.id(),hat.name(),hat.itemId(),hat.model(),"shop",price,0);
         }
-        DATA.setProperty("cosmeticPrice." + id, Integer.toString(price));
-        save();
-        return true;
+        return putCatalog("cosmeticPrice."+id,Integer.toString(price));
     }
 
     public static synchronized boolean setCosmeticTier(String id, int tier) {
@@ -228,9 +225,7 @@ public final class CosmeticProfile {
             var hat=customHat(id);if(hat==null)return false;
             return writeCustomHat(hat.id(),hat.name(),hat.itemId(),hat.model(),tier>0?"battlepass":"shop",hat.price(),tier);
         }
-        DATA.setProperty("cosmeticTier." + id, Integer.toString(tier));
-        save();
-        return true;
+        return putCatalog("cosmeticTier."+id,Integer.toString(tier));
     }
 
     public static synchronized boolean setCosmeticCrate(String id, String crateId) {
@@ -242,10 +237,10 @@ public final class CosmeticProfile {
             readCatalog();CATALOG.setProperty("cosmeticCrate."+id,crateId);CATALOG.setProperty("cosmeticCrateWeight."+id,"1");
             return saveCatalog();
         }
-        DATA.setProperty("cosmeticCrate." + id, crateId);
-        DATA.setProperty("cosmeticCrateWeight." + id, "1");
-        save();
-        return true;
+        readCatalog();Properties before=new Properties();before.putAll(CATALOG);
+        CATALOG.setProperty("cosmeticCrate."+id,crateId);CATALOG.setProperty("cosmeticCrateWeight."+id,"1");
+        if(saveCatalog())return true;
+        CATALOG.clear();CATALOG.putAll(before);return false;
     }
 
     public static synchronized int bingold() {
@@ -360,7 +355,8 @@ public final class CosmeticProfile {
     }
 
     private static String hatProperty(String key,String fallback){readCatalog();return CATALOG.getProperty(key,DATA.getProperty(key,fallback));}
-    private static boolean saveCatalog(){
+    private static boolean saveCatalog(){CATALOG.setProperty("sync.dirty","true");return persistCatalog();}
+    private static boolean persistCatalog(){
         try{
             Files.createDirectories(CATALOG_FILE.getParent());Path temp=CATALOG_FILE.resolveSibling(CATALOG_FILE.getFileName()+".tmp");
             try(var out=Files.newOutputStream(temp)){CATALOG.store(out,"Party Games model catalog");}
@@ -770,12 +766,12 @@ public final class CosmeticProfile {
             default -> new String[][] {{"axolotl","45"},{"turtle","30"},{"ender_dragon","20"}};
         };
         java.util.List<String[]> expandedPool = new java.util.ArrayList<>(java.util.Arrays.asList(pool));
-        for (String key : DATA.stringPropertyNames()) {
-            if (!key.startsWith("cosmeticCrate." ) || !crateId.equals(DATA.getProperty(key))) continue;
+        for (String key : catalogKeys("cosmeticCrate.")) {
+            if (!crateId.equals(catalogValue(key,"none"))) continue;
             String extraId = key.substring("cosmeticCrate.".length());
             if (isCustomHat(extraId)||expandedPool.stream().anyMatch(entry -> entry[0].equals(extraId))) continue;
             int weight = 1;
-            try { weight = Math.max(1,Math.min(100_000,Integer.parseInt(DATA.getProperty("cosmeticCrateWeight." + extraId, "1")))); }
+            try { weight = Math.max(1,Math.min(100_000,Integer.parseInt(catalogValue("cosmeticCrateWeight."+extraId,"1")))); }
             catch (NumberFormatException ignored) { }
             expandedPool.add(new String[]{extraId, Integer.toString(weight)});
         }
@@ -863,17 +859,42 @@ public final class CosmeticProfile {
     public static synchronized String battlePassReward(int tier,int slot){
         load();
         if(tier<1||tier>60||slot<0||slot>1)return "";
-        if(slot==0)return BATTLE_PASS_REWARD_IDS[tier-1];
+        if(slot==0)return catalogValue("passReward."+tier,BATTLE_PASS_REWARD_IDS[tier-1]);
         var rewards=battlePassBonusRewards(tier);
         for(String id:rewards)if(!hasPassClaim(tier,slot,id))return id;
         return rewards.isEmpty()?"":rewards.get(rewards.size()-1);
     }
+    private static int passRevision(int tier,int slot,String id){
+        return parseCatalogInt(catalogValue("passRevision."+tier+"."+slot+"."+id,"0"),0);
+    }
+    private static String passClaimKey(int tier,int slot,String id){
+        String key="passClaim."+tier+"."+slot+"."+id;
+        int rev=passRevision(tier,slot,id);return rev==0?key:key+".revision."+rev;
+    }
     private static boolean hasPassClaim(int tier,int slot,String id){
-        return Boolean.parseBoolean(DATA.getProperty("passClaim."+tier+"."+slot+"."+id,"false"));
+        return Boolean.parseBoolean(DATA.getProperty(passClaimKey(tier,slot,id),"false"));
+    }
+    public static synchronized boolean setPassReward(int tier,String id){
+        if(tier<1||tier>60||!validRewardId(id))return false;
+        if(isCustomHat(id)&&customHat(id)==null)return false;
+        return putCatalog("passReward."+tier,id);
+    }
+    public static synchronized boolean reopenPassReward(int tier,int slot,String requested){
+        if(tier<1||tier>60||slot<0||slot>1)return false;
+        String id=requested==null||requested.isBlank()?battlePassReward(tier,slot):requested;
+        if(!validRewardId(id))return false;
+        if(slot==0&&!id.equals(battlePassReward(tier,0)))return false;
+        if(slot==1&&!battlePassBonusRewards(tier).contains(id))return false;
+        int current=passRevision(tier,slot,id);if(current>=1_000_000)return false;
+        return putCatalog("passRevision."+tier+"."+slot+"."+id,Integer.toString(current+1));
     }
     private static List<String> battlePassBonusRewards(int tier){
         var rewards=new java.util.ArrayList<String>();
         for(CustomHat hat:customHats())if("battlepass".equals(hat.availability())&&hat.tier()==tier)rewards.add(hat.id());
+        for(String key:catalogKeys("cosmeticTier.")){
+            String id=key.substring("cosmeticTier.".length());
+            if(!isCustomHat(id)&&validRewardId(id)&&cosmeticTier(id)==tier&&!rewards.contains(id))rewards.add(id);
+        }
         if(tier%6==2)rewards.add("name_tag");
         if(tier%6==4)rewards.add("wolf_dye_"+(tier/6));
         String base=switch(tier){
@@ -886,7 +907,7 @@ public final class CosmeticProfile {
             default -> "";
         };
         if(!base.isBlank())rewards.add(base);
-        return rewards;
+        return rewards.stream().distinct().toList();
     }
     public static synchronized int battlePassBonusRemaining(int tier){
         load();return (int)battlePassBonusRewards(tier).stream().filter(id->!hasPassClaim(tier,1,id)).count();
@@ -911,7 +932,7 @@ public final class CosmeticProfile {
         load();String id=battlePassReward(tier,slot);
         if(id.isBlank())return false;
         int legacy=0;try{legacy=Integer.parseInt(DATA.getProperty("battlePassClaimedTier","0"));}catch(NumberFormatException ignored){}
-        return (slot==0&&tier<=legacy)||hasPassClaim(tier,slot,id);
+        return (slot==0&&tier<=legacy&&passRevision(tier,slot,id)==0&&id.equals(BATTLE_PASS_REWARD_IDS[tier-1]))||hasPassClaim(tier,slot,id);
     }
     public static synchronized boolean claimBattlePass(int tier,int slot){
         load();migrateLegacyPass();
@@ -922,7 +943,7 @@ public final class CosmeticProfile {
         Properties before=new Properties();before.putAll(DATA);
         Set<String> temp=new HashSet<>(PLUNDER_OWNED);
         if(!grantReward(id))return false;
-        DATA.setProperty("passClaim."+tier+"."+slot+"."+id,"true");
+        DATA.setProperty(passClaimKey(tier,slot,id),"true");
         if(save())return true;
         DATA.clear();DATA.putAll(before);PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(temp);return false;
     }
@@ -1033,12 +1054,109 @@ public final class CosmeticProfile {
         if(catalogLoaded)return;catalogLoaded=true;
         try{if(Files.exists(CATALOG_FILE))try(var in=Files.newInputStream(CATALOG_FILE)){CATALOG.load(in);}}catch(IOException | IllegalArgumentException ignored){}
     }
+
+    private static int parseCatalogInt(String value,int fallback){try{return Integer.parseInt(value);}catch(Exception e){return fallback;}}
+    private static String catalogValue(String key,String fallback){
+        load();readCatalog();
+        return CATALOG.getProperty(key,catalogRevision()==0?DATA.getProperty(key,fallback):fallback);
+    }
+    private static Set<String> catalogKeys(String prefix){
+        load();readCatalog();var keys=new java.util.TreeSet<String>();
+        for(String key:CATALOG.stringPropertyNames())if(key.startsWith(prefix))keys.add(key);
+        if(catalogRevision()==0)for(String key:DATA.stringPropertyNames())if(key.startsWith(prefix))keys.add(key);
+        return keys;
+    }
+    private static boolean putCatalog(String key,String value){
+        load();readCatalog();Properties before=new Properties();before.putAll(CATALOG);
+        CATALOG.setProperty(key,value);
+        if(saveCatalog())return true;
+        CATALOG.clear();CATALOG.putAll(before);return false;
+    }
+    static boolean validRewardId(String id){
+        return id!=null&&id.matches("(?:bingold:[1-9][0-9]{0,5}|bingold:1000000|crate:crate_(?:companion|rare|mythic)|[a-z0-9_]{1,64})");
+    }
+    static boolean sharedCatalogKey(String key){
+        if(key==null||key.length()>150)return false;
+        if(List.of("petHatItem","petHatName","petHatModel","petHatAvailability","petHatValue","legacyHatRemoved").contains(key))return true;
+        if(key.matches("(?:cosmeticPrice|cosmeticTier|cosmeticCrate|cosmeticCrateWeight|menuIcon|crateModel)\\.[a-z0-9_]{1,64}"))return true;
+        if(key.matches("hat\\.custom_pet_hat(?:_[a-z0-9_]+)?\\.(name|item|model|availability|price|tier|deleted)"))return true;
+        if(key.matches("(?:adjust|hatFit)\\.[a-z0-9_]{1,64}\\.[a-z0-9_]{1,64}"))return true;
+        if(key.matches("npc\\.[a-z0-9_]{1,48}")&&!key.startsWith("npc.launcher_"))return true;
+        if(key.matches("passReward\\.(?:[1-9]|[1-5][0-9]|60)"))return true;
+        return key.matches("passRevision\\.(?:[1-9]|[1-5][0-9]|60)\\.[01]\\..+")
+            &&validRewardId(key.split("\\.",4)[3]);
+    }
+    static boolean validSharedCatalogEntry(String key,String value){
+        if(!sharedCatalogKey(key)||value==null||value.length()>65536)return false;
+        if(key.startsWith("passReward."))return validRewardId(value);
+        if(key.startsWith("passRevision."))return value.matches("[1-9][0-9]{0,6}")&&parseCatalogInt(value,-1)<=1_000_000;
+        if(key.startsWith("cosmeticTier.")||key.endsWith(".tier")){int n=parseCatalogInt(value,-1);return n>=0&&n<=60;}
+        if(key.startsWith("cosmeticPrice.")||key.endsWith(".price")){int n=parseCatalogInt(value,-1);return n>=0&&n<=1_000_000;}
+        if(key.startsWith("cosmeticCrateWeight.")){int n=parseCatalogInt(value,-1);return n>0&&n<=100_000;}
+        if(key.startsWith("cosmeticCrate."))return List.of("none","crate_companion","crate_rare","crate_mythic").contains(value);
+        if(key.startsWith("npc.")){try{return value.length()<=2048&&"https".equalsIgnoreCase(java.net.URI.create(value).getScheme())&&java.net.URI.create(value).getHost()!=null;}catch(RuntimeException ex){return false;}}
+        if(key.endsWith(".availability")||key.equals("petHatAvailability"))return List.of("shop","battlepass").contains(value);
+        if(key.endsWith(".deleted")||key.equals("legacyHatRemoved"))return List.of("true","false").contains(value);
+        return true;
+    }
+    public static synchronized long catalogRevision(){
+        readCatalog();try{return Math.max(0,Long.parseLong(CATALOG.getProperty("sync.revision","0")));}catch(NumberFormatException e){return 0;}
+    }
+    public static synchronized boolean catalogDirty(){readCatalog();return Boolean.parseBoolean(CATALOG.getProperty("sync.dirty","false"));}
+    public static synchronized Map<String,String> sharedCatalogSnapshot(){
+        load();readCatalog();Map<String,String> result=new java.util.TreeMap<>();
+        // Import only legacy editor metadata, never ownership, balances, claims or player settings.
+        if(catalogRevision()==0)for(String key:DATA.stringPropertyNames())
+            if((key.startsWith("cosmeticPrice.")||key.startsWith("cosmeticTier.")||key.startsWith("cosmeticCrate.")||key.startsWith("cosmeticCrateWeight."))
+                &&validSharedCatalogEntry(key,DATA.getProperty(key)))result.put(key,DATA.getProperty(key));
+        for(String key:CATALOG.stringPropertyNames())if(validSharedCatalogEntry(key,CATALOG.getProperty(key)))result.put(key,CATALOG.getProperty(key));
+        return Map.copyOf(result);
+    }
+    private static Set<String> previousSharedKeys(){
+        String old=CATALOG.getProperty("sync.remoteKeys","");
+        return old.isBlank()?Set.of():new HashSet<>(List.of(old.split(",")));
+    }
+    private static boolean validCatalogSnapshot(Map<String,String> entries){
+        if(entries==null||entries.size()>1500)return false;
+        long size=0;
+        for(var entry:entries.entrySet()){
+            if(!validSharedCatalogEntry(entry.getKey(),entry.getValue()))return false;
+            size+=(long)entry.getKey().length()*3+(long)entry.getValue().length()*3;if(size>3_000_000)return false;
+        }
+        return true;
+    }
+    public static synchronized boolean applySharedCatalog(long revision,Map<String,String> entries){return applySharedCatalog(revision,entries,true);}
+    public static synchronized boolean applySharedCatalog(long revision,Map<String,String> entries,boolean preserveLocalGiftHats){
+        readCatalog();if(revision<0||!validCatalogSnapshot(entries))return false;
+        Properties before=new Properties();before.putAll(CATALOG);
+        var remoteKeys=previousSharedKeys();
+        for(String key:new java.util.ArrayList<>(CATALOG.stringPropertyNames())){
+            if(!sharedCatalogKey(key))continue;
+            // Preserve gift-only/local hat models not part of the published catalogue.
+            if(preserveLocalGiftHats&&key.startsWith("hat.")&&!remoteKeys.contains(key)&&!entries.containsKey(key))continue;
+            CATALOG.remove(key);
+        }
+        for(var entry:entries.entrySet())CATALOG.setProperty(entry.getKey(),entry.getValue());
+        CATALOG.setProperty("sync.revision",Long.toString(revision));
+        CATALOG.setProperty("sync.remoteKeys",String.join(",",new java.util.TreeSet<>(entries.keySet())));
+        CATALOG.setProperty("sync.dirty","false");
+        if(persistCatalog())return true;CATALOG.clear();CATALOG.putAll(before);return false;
+    }
+    public static synchronized boolean acknowledgeSharedCatalog(long revision,Map<String,String> sent){
+        readCatalog();if(!validCatalogSnapshot(sent)||revision<0)return false;
+        Map<String,String> current=sharedCatalogSnapshot();
+        Properties before=new Properties();before.putAll(CATALOG);
+        // Materialize migrated settings before changing the revision.
+        for(var e:current.entrySet())CATALOG.setProperty(e.getKey(),e.getValue());
+        CATALOG.setProperty("sync.revision",Long.toString(revision));
+        CATALOG.setProperty("sync.remoteKeys",String.join(",",new java.util.TreeSet<>(sent.keySet())));
+        CATALOG.setProperty("sync.dirty",Boolean.toString(!current.equals(sent)));
+        if(persistCatalog())return true;CATALOG.clear();CATALOG.putAll(before);return false;
+    }
     public static synchronized boolean setNpcSkin(String id,String url){
         if(id==null||!id.matches("[a-z0-9_]{1,48}")||url==null||url.length()>2048)return false;
         try{if(!"https".equalsIgnoreCase(java.net.URI.create(url).getScheme())||java.net.URI.create(url).getHost()==null)return false;}catch(RuntimeException e){return false;}
-        readCatalog();CATALOG.setProperty("npc."+id,url);
-        try{Files.createDirectories(CATALOG_FILE.getParent());try(var out=Files.newOutputStream(CATALOG_FILE)){CATALOG.store(out,"Party Games NPC catalog");}}catch(IOException e){return false;}
-        return true;
+        return putCatalog("npc."+id,url);
     }
     public static synchronized String npcSkin(String id){readCatalog();return CATALOG.getProperty("npc."+id,"");}
     public static synchronized boolean isNpcPet(String id){return "deadpool_pet".equals(id)||!npcSkin(id).isBlank();}
@@ -1052,7 +1170,8 @@ public final class CosmeticProfile {
     public static synchronized String crateAnimation(){load();String id=DATA.getProperty("crateAnimation","animation_chest");return CRATE_ANIMATIONS.contains(id)?id:"animation_chest";}
 
     static boolean passExclusive(String id){
-        return id.equals("animation_roll")||java.util.Arrays.asList(BATTLE_PASS_REWARD_IDS).contains(id);
+        if(id.equals("animation_roll")||java.util.Arrays.asList(BATTLE_PASS_REWARD_IDS).contains(id))return true;
+        for(int tier=1;tier<=60;tier++)if(id.equals(battlePassReward(tier,0)))return true;return false;
     }
     static boolean passPet(String id){return List.of("deadpool_pet","mini_bee","toy_duck","axolotl","fox","panda","turtle","parrot","ender_dragon").contains(id);}
     static synchronized int tint(boolean hud){load();try{return Math.floorMod(Integer.parseInt(DATA.getProperty(hud?"hudTint":"guiTint","0")),8);}catch(Exception e){return 0;}}

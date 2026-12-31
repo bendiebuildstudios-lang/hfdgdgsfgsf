@@ -22,6 +22,7 @@ jobs:
           node-version: '24'
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
+      - run: npm run test:catalog
       - name: Deploy when Cloudflare credentials are configured
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:

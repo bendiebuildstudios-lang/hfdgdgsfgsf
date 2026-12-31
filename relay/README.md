@@ -33,3 +33,10 @@ The authenticated Minecraft username **CodeBendie** is authorized to create code
 - Gifts are queued until the recipient uses their regular save. Plunder blocks creating codes and gifting.
 
 The mod's local cosmetic file remains client-side by design, not a server-authoritative economy. Old static code clients use the preexisting UUID-only redemption route for compatibility. The verified route provides idempotent receipt processing for new clients.
+
+## Live shop and Battle Pass catalogues
+A new public `GET /api/catalog?rev=<revision>` endpoint serves only versioned cosmetic metadata. The developer's `POST /api/admin/catalog` publication uses verified Minecraft session authentication and optimistic revision checks in a durable object. Wallet balances, owned items, player profiles and claim receipts are never published.
+
+Updated clients poll every 30 seconds and keep their last saved catalogue if the relay is unavailable. Developer edits auto-publish from the active authorized client; conflicts do not silently overwrite a newer published revision. `/bmap cosmetics catalog status`, `publish` and `pull` provide explicit recovery controls.
+
+`/bmap cosmetics setpassreward <tier> <reward-id>` replaces a primary reward. `/bmap cosmetics reclaimpass <tier> [slot] [reward-id]` creates a new claim revision for that exact reward; eligible players may claim it once more. Existing receipts, wallet, and earned tiers stay intact. Initial installation of the updated mod and deployment of the updated relay are required. Held-item model references still require the matching server resource pack.

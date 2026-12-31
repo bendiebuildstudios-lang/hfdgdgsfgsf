@@ -84,6 +84,47 @@ function giftHat(value: unknown, reward: string): GiftHat | undefined {
 const validUuid = (uuid: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(uuid);
 const validReward = (reward: string) => /^(?:bingold:[1-9][0-9]{0,5}|bingold:1000000|crate:crate_(?:companion|rare|mythic)|[a-z0-9_]{1,64})$/.test(reward);
 
+
+// Global cosmetics are public presentation/pricing metadata only. No per-player
+// profile, currency, ownership or receipts can be included in this namespace.
+function validCatalogKey(key: string): boolean {
+  if (key.length > 150) return false;
+  if (["petHatItem","petHatName","petHatModel","petHatAvailability","petHatValue","legacyHatRemoved"].includes(key)) return true;
+  if (/^(?:cosmeticPrice|cosmeticTier|cosmeticCrate|cosmeticCrateWeight|menuIcon|crateModel)\.[a-z0-9_]{1,64}$/.test(key)) return true;
+  if (/^hat\.custom_pet_hat(?:_[a-z0-9_]+)?\.(?:name|item|model|availability|price|tier|deleted)$/.test(key)) return true;
+  if (/^(?:adjust|hatFit)\.[a-z0-9_]{1,64}\.[a-z0-9_]{1,64}$/.test(key)) return true;
+  if (/^npc\.[a-z0-9_]{1,48}$/.test(key) && !key.startsWith("npc.launcher_")) return true;
+  if (/^passReward\.(?:[1-9]|[1-5][0-9]|60)$/.test(key)) return true;
+  const m = /^passRevision\.(?:[1-9]|[1-5][0-9]|60)\.[01]\.(.+)$/.exec(key);
+  return !!m && validReward(m[1]);
+}
+function validCatalogValue(key: string, value: string): boolean {
+  if (value.length > 65536) return false;
+  const integer = (lo:number, hi:number) => /^\d+$/.test(value) && Number(value)>=lo && Number(value)<=hi;
+  if (key.startsWith("passReward.")) return validReward(value);
+  if (key.startsWith("passRevision.")) return integer(1,1_000_000);
+  if (key.startsWith("cosmeticTier.") || key.endsWith(".tier")) return integer(0,60);
+  if (key.startsWith("cosmeticPrice.") || key.endsWith(".price")) return integer(0,1_000_000);
+  if (key.startsWith("cosmeticCrateWeight.")) return integer(1,100_000);
+  if (key.startsWith("cosmeticCrate.")) return ["none","crate_companion","crate_rare","crate_mythic"].includes(value);
+  if (key.startsWith("npc.")) {try {return value.length<=2048 && new URL(value).protocol==="https:";} catch {return false;}}
+  if (key.endsWith(".availability") || key==="petHatAvailability") return ["shop","battlepass"].includes(value);
+  if (key.endsWith(".deleted") || key==="legacyHatRemoved") return value==="true"||value==="false";
+  return true;
+}
+function catalogEntries(raw: unknown): Record<string,string> | undefined {
+  if (!raw || typeof raw!=="object" || Array.isArray(raw)) return undefined;
+  const pairs = Object.entries(raw as Record<string,unknown>);
+  if (pairs.length>1500) return undefined;
+  const result: Record<string,string> = Object.create(null);
+  for(const [key,value] of pairs.sort(([a],[b])=>a.localeCompare(b))){
+    if(typeof value!=="string" || !validCatalogKey(key) || !validCatalogValue(key,value))return undefined;
+    result[key]=value;
+  }
+  if(new TextEncoder().encode(JSON.stringify(result)).length>1_000_000)return undefined;
+  return result;
+}
+
 // Only the verified developer account (or an optionally configured administrative secret) may create codes or send gifts. Player session
 // verification uses Mojang's session service, not an access token sent here.
 async function authenticatePlayer(payload: Record<string, unknown>): Promise<boolean> {
@@ -104,6 +145,28 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, service: "minecraft-party-games-relay", protocol: 1 });
+    }
+
+    if (request.method==="GET" && url.pathname==="/api/catalog") {
+      const id=env.BINGO_LOBBIES.idFromName("GLOBAL_COSMETIC_CATALOG_V1");
+      return env.BINGO_LOBBIES.get(id).fetch("https://lobby.internal/catalog?rev="+encodeURIComponent(url.searchParams.get("rev")??"-1"));
+    }
+    if (request.method==="POST" && url.pathname==="/api/admin/catalog") {
+      const length=Number(request.headers.get("content-length")??"0");
+      if(length>1_100_000)return json({error:"Catalogue exceeds size limit"},413);
+      let payload:Record<string,unknown>;
+      try { const body=await request.text(); if(body.length>1_100_000)return json({error:"Catalogue exceeds size limit"},413); payload=JSON.parse(body); }
+      catch {return json({error:"Invalid catalogue"},400);}
+      if(!payload || typeof payload!=="object" || Array.isArray(payload))return json({error:"Invalid catalogue"},400);
+      if(String(payload.username).toLowerCase()!=="codebendie" || !await authenticatePlayer(payload))
+        return json({error:"Verified developer account required"},403);
+      const entries=catalogEntries(payload.entries);
+      if(!entries||typeof payload.baseRevision!=="number"||!Number.isSafeInteger(payload.baseRevision)||payload.baseRevision<0)
+        return json({error:"Invalid catalogue or revision"},400);
+      const id=env.BINGO_LOBBIES.idFromName("GLOBAL_COSMETIC_CATALOG_V1");
+      return env.BINGO_LOBBIES.get(id).fetch("https://lobby.internal/catalog",{
+        method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({baseRevision:payload.baseRevision,entries})
+      });
     }
 
     const rewardRoutes: Record<string, string> = {
@@ -248,6 +311,35 @@ export class BingoLobby {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if(url.pathname==="/catalog"&&(request.method==="GET"||request.method==="POST")){
+      let submitted:Record<string,string>|undefined,base=-1;
+      if(request.method==="POST"){
+        try {const body=await request.json() as {baseRevision?:number;entries?:unknown};
+          base=Number(body.baseRevision);submitted=catalogEntries(body.entries);
+          if(!submitted||!Number.isSafeInteger(base)||base<0)return json({error:"Invalid catalogue"},400);
+        }catch{return json({error:"Invalid catalogue"},400);}
+      }
+      return this.state.storage.transaction(async txn=>{
+        const revision=await txn.get<number>("catalog.revision")??0;
+        if(!submitted&&Number(url.searchParams.get("rev"))===revision&&url.searchParams.has("rev"))
+          return json({revision,unchanged:true});
+        const count=await txn.get<number>("catalog.chunks")??0;
+        const oldParts:string[]=[];
+        for(let i=0;i<count;i++)oldParts.push(await txn.get<string>("catalog.part."+i)??"");
+        const old=oldParts.join("")||"{}";
+        if(!submitted)return json({revision,entries:JSON.parse(old)});
+        if(base!==revision)return json({error:"Catalogue revision conflict",revision},409);
+        const encoded=JSON.stringify(submitted);
+        if(encoded===old)return json({revision,unchanged:true});
+        // Each durable-object value stays below the platform's per-value limit.
+        const parts=encoded.match(/[\s\S]{1,24000}/gu)??[];
+        for(let i=0;i<parts.length;i++)await txn.put("catalog.part."+i,parts[i]);
+        for(let i=parts.length;i<count;i++)await txn.delete("catalog.part."+i);
+        await txn.put("catalog.chunks",parts.length);
+        await txn.put("catalog.revision",revision+1);
+        return json({revision:revision+1});
+      });
+    }
     if (request.method === "POST" && ["/redeem", "/rewards", "/rewards/ack", "/admin/code", "/admin/gift"].includes(url.pathname)) {
       let payload: Record<string, unknown>;
       try { payload = await request.json() as Record<string, unknown>; }

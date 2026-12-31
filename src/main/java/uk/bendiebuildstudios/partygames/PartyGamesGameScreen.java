@@ -100,8 +100,7 @@ public final class PartyGamesGameScreen extends Screen {
         int[][][] displayCards = PartyGamesGameState.cards;
         boolean[][][] displayMarks = PartyGamesGameState.markedCards;
         int boardBottomForCaption = -1;
-        graphics.centeredText(this.font, Component.literal("🪙 " + CosmeticProfile.bingold()),
-            this.width - 68, 5, 0xFFFFE45C);
+        PartyGamesHud.drawWallet(graphics,this.width-39,4);
         graphics.centeredText(this.font, Component.literal(PartyGamesGameState.modeName()), centre, 5, 0xFFFFE45C);
         if (!PartyBingoPopout.hideEntireGui() && PartyBingoPopout.mainPlayersVisible()) drawPartyHeads(graphics, this.width, 32);
 

@@ -264,9 +264,32 @@ public final class PartyGamesClient implements ClientModInitializer {
         cosmetics.addChild(menuIconList(MenuIcons.ALL).build());
         cosmetics.addChild(menuIconCommand("set",MenuIcons.ALL,false).build());
         cosmetics.addChild(menuIconCommand("reset",MenuIcons.ALL,true).build());
+        cosmetics.addChild(ClientCommands.literal("catalog").requires(src->authorizedDeveloper())
+            .executes(c->{c.getSource().sendFeedback(Component.literal(PartyCatalogueSync.status()));return 1;})
+            .then(ClientCommands.literal("status").executes(c->{c.getSource().sendFeedback(Component.literal(PartyCatalogueSync.status()));return 1;}))
+            .then(ClientCommands.literal("publish").executes(c->{PartyCatalogueSync.publishNow();return 1;}))
+            .then(ClientCommands.literal("pull").executes(c->{PartyCatalogueSync.refresh();return 1;})).build());
+        cosmetics.addChild(ClientCommands.literal("setpassreward").requires(src->authorizedDeveloper())
+            .then(ClientCommands.argument("tier",IntegerArgumentType.integer(1,60))
+                .then(ClientCommands.argument("reward",StringArgumentType.greedyString()).executes(c->{
+                    int tier=IntegerArgumentType.getInteger(c,"tier");
+                    boolean ok=CosmeticProfile.setPassReward(tier,StringArgumentType.getString(c,"reward").strip().toLowerCase(java.util.Locale.ROOT));
+                    c.getSource().sendFeedback(Component.literal(ok?"§aBattle Pass reward changed. It will publish automatically.":"§cInvalid reward identifier."));return ok?1:0;
+                }))).build());
+        cosmetics.addChild(ClientCommands.literal("reclaimpass").requires(src->authorizedDeveloper())
+            .then(ClientCommands.argument("tier",IntegerArgumentType.integer(1,60))
+                .executes(c->reopenPass(IntegerArgumentType.getInteger(c,"tier"),0,"",c.getSource()))
+                .then(ClientCommands.argument("slot",IntegerArgumentType.integer(1,2))
+                    .executes(c->reopenPass(IntegerArgumentType.getInteger(c,"tier"),IntegerArgumentType.getInteger(c,"slot")-1,"",c.getSource()))
+                    .then(ClientCommands.argument("reward",StringArgumentType.greedyString()).executes(c->reopenPass(IntegerArgumentType.getInteger(c,"tier"),IntegerArgumentType.getInteger(c,"slot")-1,StringArgumentType.getString(c,"reward").strip().toLowerCase(java.util.Locale.ROOT),c.getSource()))))).build());
         bmap.addChild(commandAlias("cosmetics",cosmetics).build());
     }
 
+    private static int reopenPass(int tier,int slot,String reward,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        boolean ok=CosmeticProfile.reopenPassReward(tier,slot,reward);
+        source.sendFeedback(Component.literal(ok?"§aThis reward can be claimed once more by eligible players after publication.":"§cThat reward is not in this Battle Pass slot."));
+        return ok?1:0;
+    }
     private static boolean meetingWasOpen;
     private static int bingoFireworkTicks = 0;
     private static int bingoFireworkFrame = 0;
@@ -933,13 +956,10 @@ public final class PartyGamesClient implements ClientModInitializer {
                 "particle_hearts","particle_sparkles","particle_stars","particle_notes","particle_fireflies",
                 "sound_default","sound_wolf","sound_dragon","sound_party","sound_robot");
             dispatcher.register(ClientCommands.literal("bcosmetics").requires(source->authorizedDeveloper())
-                .then(ClientCommands.literal("accessories").executes(c->{
-                    Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new PartyAccessoriesScreen()));
-                    return 1;
-                }))
+                .then(ClientCommands.literal("accessories").executes(c->deferCommandScreen(()->Minecraft.getInstance().gui.setScreen(new PartyAccessoriesScreen()))))
                 .executes(context -> {
                     context.getSource().sendFeedback(Component.literal("§b[Accessories • fit to pet]").withStyle(Style.EMPTY.withClickEvent(new ClickEvent.RunCommand("/bcosmetics accessories"))));
-                    context.getSource().sendFeedback(Component.literal("§e/bmap cosmetics setcoin • setmic • seticon <id> • setpassicon <tier> [slot 1 or 2] §7— Hold item to set an icon."));
+                    context.getSource().sendFeedback(Component.literal("§e/bmap cosmetics setcoin • setmic • seticon <id> • setpassicon <tier> [slot] • setpassreward <tier> <id> • reclaimpass <tier> [slot] [id]"));
                     context.getSource().sendFeedback(Component.literal("§6§lCOSMETIC CATALOG — click an item to edit its shop settings:"));
                     for (String id : cosmeticIdsWithHats(cosmeticIds)) {
                         Component line = Component.literal("§e• " + id.replace('_',' '))
@@ -948,7 +968,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     }
                     return 1;
                 })
-                .then(ClientCommands.literal("edit").then(ClientCommands.argument("id", StringArgumentType.word())
+                .then(ClientCommands.literal("edit").executes(c->deferCommandScreen(()->Minecraft.getInstance().gui.setScreen(new PartyAccessoriesScreen()))).then(ClientCommands.argument("id", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIdsWithHats(cosmeticIds), builder))
                     .executes(context -> {
                         String id = StringArgumentType.getString(context, "id");
@@ -1204,6 +1224,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyPlunderHud.tick();
             CosmeticProfile.tick();
             PartyRewardService.tick();
+            PartyCatalogueSync.tick();
             Runnable commandScreen=COMMAND_SCREEN.getAndSet(null);
             if(commandScreen!=null&&client.player!=null&&client.level!=null)commandScreen.run();
         });
