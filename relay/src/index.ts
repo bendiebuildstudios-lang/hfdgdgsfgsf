@@ -152,11 +152,21 @@ export default {
           !/^[a-z0-9_]{0,80}$/.test(payload.pet) || typeof payload.dye !== "number" ||
           !Number.isInteger(payload.dye) || payload.dye < 0 || payload.dye > 9)
         return json({ error: "Invalid companion presence" }, 400);
-      if (!(await authenticatePlayer(payload))) return json({ error: "Minecraft account verification required" }, 403);
+      const uuid = String(payload.uuid ?? "").toLowerCase();
+      if (!validUuid(uuid)) return json({ error: "Invalid player UUID" }, 400);
+      const ticket = typeof payload.ticket === "string" ? payload.ticket : "";
+      if (ticket && !validUuid(ticket)) return json({ error: "Invalid session" }, 403);
+      // New clients authenticate once and receive a short-lived, room-scoped
+      // ticket for frequent cosmetic polling. Existing clients still authenticate each request.
+      const verified = !ticket && await authenticatePlayer(payload);
+      if (!ticket && !verified) return json({ error: "Minecraft account verification required" }, 403);
       const room = env.BINGO_LOBBIES.idFromName("SERVER_PARTY_PRESENCE:" + payload.room);
       return env.BINGO_LOBBIES.get(room).fetch("https://lobby.internal/party-presence", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ uuid: String(payload.uuid).toLowerCase(), pet: payload.pet, dye: payload.dye })
+        body: JSON.stringify({ uuid, pet: payload.pet, dye: payload.dye, verified, ticket,
+          session: payload.session === true, live: payload.live === true,
+          emote: validPartyAction(payload.emote, ["wave", "dance", "celebrate"]),
+          particle: validPartyAction(payload.particle, ["particle_hearts", "particle_sparkles", "particle_stars", "particle_notes", "particle_fireflies"]) })
       });
     }
 
@@ -182,7 +192,16 @@ export default {
   },
 };
 
-type CompanionPresence = { pet: string; dye: number; expires: number };
+type LobbyAction = { id: string; kind: string; at: number };
+type CompanionPresence = { pet: string; dye: number; expires: number; live?: boolean;
+  ticket?: string; ticketUntil?: number; emote?: LobbyAction; particle?: LobbyAction };
+type ActionInput = { id: string; kind: string };
+function validPartyAction(value: unknown, kinds: string[]): ActionInput | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const v = value as Record<string, unknown>;
+  if (typeof v.id !== "string" || !validUuid(v.id) || typeof v.kind !== "string" || !kinds.includes(v.kind)) return undefined;
+  return { id: v.id, kind: v.kind };
+}
 
 type ClientMessage =
   | { type: "hello"; name: string; uuid?: string }
@@ -302,22 +321,52 @@ export class BingoLobby {
     }
 
     if (url.pathname === "/party-presence" && request.method === "POST") {
-      const input = await request.json() as { uuid: string; pet: string; dye: number };
+      const input = await request.json() as { uuid: string; pet: string; dye: number; verified: boolean;
+        ticket: string; session: boolean; live: boolean; emote?: ActionInput; particle?: ActionInput };
       const now = Date.now();
-      const entries = await this.state.storage.transaction(async txn => {
+      const result = await this.state.storage.transaction(async txn => {
         const saved = await txn.get<Record<string, CompanionPresence>>("companionPresence") ?? {};
+        let dirty = false;
         for (const [id, record] of Object.entries(saved)) {
-          if (record.expires <= now) delete saved[id];
+          if (record.expires <= now) { delete saved[id]; dirty = true; }
         }
-        if (!saved[input.uuid] && Object.keys(saved).length >= 80) return null;
-        saved[input.uuid] = { pet: input.pet, dye: input.dye, expires: now + 45_000 };
-        await txn.put("companionPresence", saved);
-        return saved;
+        const prev = saved[input.uuid];
+        if (!input.verified && (!prev || !input.ticket || prev.ticket !== input.ticket || (prev.ticketUntil ?? 0) <= now))
+          return { status: 403, body: { error: "Party session expired" }, dirty: false };
+        if (!prev && Object.keys(saved).length >= 80)
+          return { status: 429, body: { error: "Party presence room full" }, dirty: false };
+        const current: CompanionPresence = prev ? { ...prev } : { pet: input.pet, dye: input.dye, expires: now + 45_000 };
+        if (!prev || current.pet !== input.pet || current.dye !== input.dye || current.live !== input.live || current.expires < now + 35_000) {
+          current.pet = input.pet; current.dye = input.dye; current.live = input.live;
+          current.expires = now + 45_000; dirty = true;
+        }
+        if (input.verified && input.session && (!current.ticket || (current.ticketUntil ?? 0) <= now)) {
+          current.ticket = crypto.randomUUID(); current.ticketUntil = now + 300_000; dirty = true;
+        }
+        for (const type of ["emote", "particle"] as const) {
+          const action = input[type], old = current[type];
+          if (input.live && action && action.id !== old?.id && (!old || now - old.at >= 650)) {
+            current[type] = { ...action, at: now }; dirty = true;
+          }
+        }
+        if (!input.live && (current.emote || current.particle)) {
+          delete current.emote; delete current.particle; dirty = true;
+        }
+        saved[input.uuid] = current;
+        if (dirty) await txn.put("companionPresence", saved);
+        // The room ticket is returned only to its authenticated owner.
+        // Peers receive only companion cosmetics and recent action ages, never credentials.
+        const companions: Record<string, unknown> = {};
+        for (const [uuid, record] of Object.entries(saved)) {
+          const timed = (action?: LobbyAction) => action && now-action.at < 6500
+            ? { id: action.id, kind: action.kind, age: Math.max(0, now-action.at) } : undefined;
+          companions[uuid] = { pet: record.pet, dye: record.dye, expires: record.expires,
+            ...(record.live ? { emote: timed(record.emote), particle: timed(record.particle) } : {}) };
+        }
+        return { status: 200, body: { companions, ...(input.session ? { ticket: current.ticket } : {}) }, dirty };
       });
-      if (!entries) return json({ error: "Party presence room full" }, 429);
-      // Delete all expired cosmetic presence even if nobody revisits the room.
-      await this.state.storage.setAlarm(now + 46_000);
-      return json({ companions: entries });
+      if (result.dirty) await this.state.storage.setAlarm(now + 46_000);
+      return json(result.body, result.status);
     }
 
     if (url.pathname === "/create" && request.method === "POST") {
@@ -449,4 +498,5 @@ export class BingoLobby {
     }
   }
 }
+
 

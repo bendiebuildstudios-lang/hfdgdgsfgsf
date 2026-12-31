@@ -10,6 +10,18 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 final class PartyServerLobby {
     record Member(String name,UUID uuid,boolean leader,boolean local){}
     record Companion(String pet,int dye,long expires){}
+    record Activity(String id,String kind,long started){
+        long age(){return Math.max(0,System.currentTimeMillis()-started);}
+        boolean visible(boolean pet){return age()<(pet?3000:4500);}
+        JsonObject json(){var value=new JsonObject();value.addProperty("id",id);value.addProperty("kind",kind);return value;}
+    }
+    private static final List<String> EMOTES=List.of("wave","dance","celebrate");
+    private static final List<String> PARTICLES=List.of("particle_hearts","particle_sparkles","particle_stars","particle_notes","particle_fireflies");
+    private static final Map<UUID,Activity> remoteEmotes=new HashMap<>(),remoteParticles=new HashMap<>();
+    private static Activity localEmote,localParticle;
+    private static String ticket="";
+    private static boolean lastLive;
+    private static long refreshAt;
     private static final Map<UUID,Companion> companions=new HashMap<>();
     private static final Map<UUID,Companion> serverCompanions=new HashMap<>();
     private static String room="";
@@ -38,6 +50,47 @@ final class PartyServerLobby {
     }
     static void accept(String line){
         if(parser!=null&&parser.accept(line))quiet=0;
+        if(Minecraft.getInstance().gui.screen() instanceof PartyServerLobbyScreen){
+            String plain=line.toLowerCase(Locale.ROOT).strip();
+            if(plain.startsWith("party:")&&(plain.contains("joined your party")||plain.contains("left your party")||
+                plain.contains("disbanded")||plain.contains("removed from")||plain.contains("kicked from")))
+                refreshAt=System.currentTimeMillis()+1000;
+        }
+    }
+    static void emote(String kind){
+        if(!EMOTES.contains(kind)||!(Minecraft.getInstance().gui.screen() instanceof PartyServerLobbyScreen))return;
+        if(localEmote!=null&&localEmote.age()<750)return;
+        localEmote=new Activity(UUID.randomUUID().toString(),kind,System.currentTimeMillis());nextPresence=0;
+    }
+    static void petReaction(){
+        if(CosmeticProfile.equipped().isBlank()||!(Minecraft.getInstance().gui.screen() instanceof PartyServerLobbyScreen))return;
+        if(localParticle!=null&&localParticle.age()<750)return;
+        String kind=CosmeticProfile.equippedParticleEffect();
+        if(!PARTICLES.contains(kind))kind="particle_hearts";
+        localParticle=new Activity(UUID.randomUUID().toString(),kind,System.currentTimeMillis());nextPresence=0;
+    }
+    static Activity action(Member member,boolean pet){
+        Activity activity=member.local()?(pet?localParticle:localEmote):(pet?remoteParticles:remoteEmotes).get(member.uuid());
+        return activity!=null&&activity.visible(pet)?activity:null;
+    }
+    private static void receiveAction(JsonObject item,UUID player,boolean pet){
+        var map=pet?remoteParticles:remoteEmotes;
+        var raw=item.get(pet?"particle":"emote");
+        if(raw==null||!raw.isJsonObject()){map.remove(player);return;}
+        try{
+            var obj=raw.getAsJsonObject();String id=obj.get("id").getAsString(),kind=obj.get("kind").getAsString();
+            if(!(pet?PARTICLES:EMOTES).contains(kind))return;
+            UUID.fromString(id);
+            long age=Math.max(0,obj.get("age").getAsLong());
+            if(age>6500){map.remove(player);return;}
+            var previous=map.get(player);
+            if(previous==null||!previous.id().equals(id))
+                map.put(player,new Activity(id,kind,System.currentTimeMillis()-age));
+        }catch(RuntimeException ignored){}
+    }
+    private static void clearPresenceSession(){
+        ticket="";serverCompanions.clear();remoteEmotes.clear();remoteParticles.clear();
+        localEmote=localParticle=null;lastLive=false;nextPresence=0;
     }
     static List<Member> members(){return members;}
     static String status(){return status;}
@@ -76,42 +129,61 @@ final class PartyServerLobby {
                 next=HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(description.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
             }catch(java.security.NoSuchAlgorithmException ignored){}
         }
-        if(!next.equals(room)){room=next;serverCompanions.clear();}
+        if(!next.equals(room)){room=next;clearPresenceSession();}
         advertiseUntil=System.currentTimeMillis()+120_000;nextPresence=0;
     }
     private static void tickPresence(Minecraft mc){
         long now=System.currentTimeMillis();
-        if(mc.gui.screen() instanceof PartyServerLobbyScreen)advertiseUntil=now+120_000;
+        boolean live=mc.gui.screen() instanceof PartyServerLobbyScreen;
+        if(live)advertiseUntil=now+120_000;
+        if(live!=lastLive){lastLive=live;nextPresence=0;if(!live){localEmote=localParticle=null;remoteEmotes.clear();remoteParticles.clear();}}
         if(room.isEmpty()||now>=advertiseUntil||presencePending||now<nextPresence)return;
         String pet=CosmeticProfile.equipped();
         if(!knownPet(pet))pet="";
-        final String requestedRoom=room;
+        final String requestedRoom=room,requestedTicket=ticket;
         final ClientPacketListener connection=source;
         var data=new JsonObject();data.addProperty("room",requestedRoom);data.addProperty("pet",pet);data.addProperty("dye",CosmeticProfile.dye());
-        presencePending=true;nextPresence=now+15_000;
-        PartyRewardService.authorizedRequest("/api/party/presence",data).whenComplete((response,error)->mc.execute(()->{
+        data.addProperty("session",true);data.addProperty("live",live);
+        if(live){
+            if(localEmote!=null&&localEmote.visible(false))data.add("emote",localEmote.json());
+            if(localParticle!=null&&localParticle.visible(true))data.add("particle",localParticle.json());
+        }
+        presencePending=true;nextPresence=now+(live?1200:15000);
+        PartyRewardService.partyPresence(data,requestedTicket).whenComplete((response,error)->mc.execute(()->{
             presencePending=false;
-            if(!Objects.equals(room,requestedRoom)||connection!=source||error!=null||response==null||response.statusCode()!=200)return;
+            if(!Objects.equals(room,requestedRoom)||connection!=source)return;
+            if(error!=null||response==null){nextPresence=System.currentTimeMillis()+5000;return;}
+            if(response.statusCode()==403){ticket="";nextPresence=System.currentTimeMillis()+(requestedTicket.isEmpty()?10000:1000);return;}
+            if(response.statusCode()!=200){nextPresence=System.currentTimeMillis()+10000;return;}
             try{
-                var entries=JsonParser.parseString(response.body()).getAsJsonObject().getAsJsonObject("companions");
+                var json=JsonParser.parseString(response.body()).getAsJsonObject();
+                if(json.has("ticket")&&!json.get("ticket").isJsonNull()){
+                    String received=json.get("ticket").getAsString();
+                    ticket=UUID.fromString(received).toString();
+                }else nextPresence=System.currentTimeMillis()+15000; // Older relay fallback.
+                var entries=json.getAsJsonObject("companions");
                 serverCompanions.clear();
                 for(var member:members){
                     if(member.uuid()==null||member.local())continue;
                     var raw=entries.get(member.uuid().toString());
-                    if(raw==null||!raw.isJsonObject())continue;
+                    if(raw==null||!raw.isJsonObject()){
+                        remoteEmotes.remove(member.uuid());remoteParticles.remove(member.uuid());continue;
+                    }
                     var item=raw.getAsJsonObject();
                     String selected=item.get("pet").getAsString();
-                    if(!knownPet(selected))continue;
-                    int dye=Math.max(0,Math.min(9,item.get("dye").getAsInt()));
-                    long expires=Math.min(System.currentTimeMillis()+45000,item.get("expires").getAsLong());
-                    serverCompanions.put(member.uuid(),new Companion(selected,dye,expires));
+                    if(knownPet(selected)){
+                        int dye=Math.max(0,Math.min(9,item.get("dye").getAsInt()));
+                        long expires=Math.min(System.currentTimeMillis()+45000,item.get("expires").getAsLong());
+                        serverCompanions.put(member.uuid(),new Companion(selected,dye,expires));
+                    }
+                    if(mc.gui.screen() instanceof PartyServerLobbyScreen){receiveAction(item,member.uuid(),false);receiveAction(item,member.uuid(),true);}
                 }
             }catch(RuntimeException ignored){}
         }));
     }
     static void tick(Minecraft mc){
         if(source!=mc.getConnection()){
-            parser=null;members=List.of();source=mc.getConnection();status="";companions.clear();serverCompanions.clear();room="";advertised="";
+            parser=null;members=List.of();source=mc.getConnection();status="";companions.clear();room="";clearPresenceSession();advertised="";refreshAt=0;
         }
         String next=PartyGamesRelayClient.isConnected()?PartyGamesRelayClient.lobbyCode():"";
         if(!next.equals(lobby)){lobby=next;companions.clear();advertised="";heartbeat=0;}
@@ -124,6 +196,10 @@ final class PartyServerLobby {
             }
         }
         tickPresence(mc);
+        if(refreshAt!=0&&System.currentTimeMillis()>=refreshAt&&parser==null){
+            refreshAt=0;
+            if(mc.gui.screen() instanceof PartyServerLobbyScreen)refresh();
+        }
         if(parser==null)return;
         waited++;quiet++;
         if((parser.recognized()&&quiet>=14&&(!parser.names().isEmpty()||parser.noParty()))||waited>=120){

@@ -877,6 +877,15 @@ public final class PartyGamesGameScreen extends Screen {
         };
     }
 
+    static void drawPartyParticle(GuiGraphicsExtractor g,String kind,int x,int y){
+        switch(kind){
+            case "particle_sparkles" -> drawPetSparkle(g,x,y);
+            case "particle_stars" -> drawPetStar(g,x,y);
+            case "particle_notes" -> drawPetNote(g,x,y);
+            case "particle_fireflies" -> drawPetFirefly(g,x,y);
+            default -> drawPetHeart(g,x,y);
+        }
+    }
     private static void drawPetSparkle(GuiGraphicsExtractor g,int x,int y){
         int c=0xFF9CEBFF;g.fill(x+4,y,x+6,y+10,c);g.fill(x,y+4,x+10,y+6,c);
         g.fill(x+2,y+2,x+4,y+4,0xFFFFFFFF);g.fill(x+7,y+7,x+9,y+9,0xFFFFFFFF);

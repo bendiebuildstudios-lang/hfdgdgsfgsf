@@ -20,6 +20,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 final class PartyServerLobbyScreen extends Screen {
     private final Map<String,RemotePlayer> avatars=new HashMap<>();
     private int overflowPage;
+    private boolean emoteMenu;
     private String notice="";
     private long noticeUntil;
     private static final int INK=0xff121c2e,ICE=0xffacf5f5,GOLD=0xffffdf7b,WHITE=0xfff2f7ff;
@@ -39,13 +40,23 @@ final class PartyServerLobbyScreen extends Screen {
     private void openInvite(){Minecraft.getInstance().gui.setScreen(new PartyServerInviteScreen(this));}
     @Override protected void init(){
         clearWidgets();
-        add("Refresh party",12,height-32,92,22,PartyServerLobby::refresh);
-        add("Invite +",110,height-32,66,22,this::openInvite);
-        add("Back",width-74,height-32,62,22,this::onClose);
+        int bw=Math.max(44,Math.min(96,(width-34)/4));
+        add("Refresh",8,height-32,bw,22,PartyServerLobby::refresh);
+        add("Invite +",14+bw,height-32,bw,22,this::openInvite);
+        add("Emote",width-14-2*bw,height-32,bw,22,()->{emoteMenu=!emoteMenu;init();});
+        add("Back",width-8-bw,height-32,bw,22,this::onClose);
         int count=PartyServerLobby.members().size();
         for(var slot:slots())if(slot.index()>=count){
             int size=slot.rear()?17:23;
             add("+",slot.x()-size/2,slot.floor()-size-9,size,size,this::openInvite);
+        }
+        if(emoteMenu){
+            String[] labels={"Wave","Dance","Celebrate"},ids={"wave","dance","celebrate"};
+            int x=Math.max(8,width-182),y=height-112;
+            for(int i=0;i<labels.length;i++){
+                final String kind=ids[i];
+                add(labels[i],x+6,y+5+i*21,160,19,()->{PartyServerLobby.emote(kind);emoteMenu=false;init();});
+            }
         }
         if(overflowPages()>1){
             int inset=PartyLobbyLayout.overflowInset(width,count);
@@ -117,16 +128,46 @@ final class PartyServerLobbyScreen extends Screen {
         int halfWidth=Math.max(7,slot.radiusX()/2);
         PartyGamesGameScreen.drawPlayerPreviewSafe(g,x-halfWidth,y-2*halfHeight-3,x+halfWidth,y+3,size,
             x+(int)(Math.sin(phase+2)*12),y-halfHeight,mob);
+        var effect=PartyServerLobby.action(member,true);
+        if(effect!=null){
+            double t=effect.age()/3000.0;
+            for(int i=0;i<8;i++){
+                double angle=i*2.399+t*3;
+                int px=x+(int)(Math.cos(angle)*(size*.34+t*size*.60));
+                int py=y-halfHeight-(int)(t*size*1.5+Math.sin(angle)*size*.33);
+                PartyGamesGameScreen.drawPartyParticle(g,effect.kind(),px,py);
+            }
+        }
     }
     private void avatar(GuiGraphicsExtractor g,PartyServerLobby.Member member,PartyLobbyLayout.Slot slot,float time){
         var avatar=model(member);if(avatar==null)return;
         int x=slot.x(),floor=slot.feet(),size=slot.modelSize(),top=slot.avatarTop();
-        int sway=(int)(Math.sin(time*.8+slot.index())*12);
+        int sway=(int)(Math.sin(time*.8+slot.index())*12),lift=0,shift=0;
+        avatar.attackAnim=0;
+        var motion=PartyServerLobby.action(member,false);
+        if(motion!=null){
+            double t=motion.age()/1000.0;
+            switch(motion.kind()){
+                case "wave" -> {sway+=(int)(Math.sin(t*5)*22);avatar.attackAnim=(float)(.45+.42*Math.sin(t*8));}
+                case "dance" -> {
+                    shift=(int)(Math.sin(t*6)*size*.13);lift=(int)(Math.abs(Math.sin(t*6))*size*.16);
+                    sway+=(int)(Math.sin(t*6)*size*1.4);
+                    avatar.attackAnim=(float)(.45+.4*Math.sin(t*11));
+                }
+                case "celebrate" -> {
+                    lift=(int)(Math.abs(Math.sin(t*4))*size*.35);
+                    sway+=(int)(Math.sin(t*3)*size*.55);
+                    avatar.attackAnim=(float)(.50+.4*Math.sin(t*8));
+                }
+                default -> {}
+            }
+        }
+        x+=shift;top-=lift;floor-=lift;
         PartyGamesGameScreen.drawPlayerPreviewSafe(g,x-slot.radiusX(),top-3,x+slot.radiusX(),floor+3,size,x+sway,(top+floor)/2,avatar);
         String label=member.name();
-        int labelW=slot.radiusX()*2-4;
-        g.fill(x-Math.min(labelW,font.width(label)+8)/2,slot.nameY()-2,x+Math.min(labelW,font.width(label)+8)/2+1,slot.nameY()+10,0xd01b2e42);
-        centered(g,font.plainSubstrByWidth(label,labelW-5),x,slot.nameY(),member.leader()?GOLD:WHITE);
+        int labelW=slot.radiusX()*2-4,nameY=slot.nameY()-lift;
+        g.fill(x-Math.min(labelW,font.width(label)+8)/2,nameY-2,x+Math.min(labelW,font.width(label)+8)/2+1,nameY+10,0xd01b2e42);
+        centered(g,font.plainSubstrByWidth(label,labelW-5),x,nameY,member.leader()?GOLD:WHITE);
     }
     private void overflow(GuiGraphicsExtractor g,List<PartyServerLobby.Member> all){
         int inset=PartyLobbyLayout.overflowInset(width,all.size());
@@ -171,6 +212,21 @@ final class PartyServerLobbyScreen extends Screen {
         overflow(g,all);
         g.fill(0,height-39,width,height,INK);
         if(System.currentTimeMillis()<noticeUntil)centered(g,notice,width/2,height-48,GOLD);
+        for(var slot:slots())if(slot.index()<all.size()&&all.get(slot.index()).local()&&
+                !CosmeticProfile.equipped().isBlank()&&slot.petHit(mx,my)&&!emoteMenu){
+            int y=Math.min(height-48,slot.floor()+6);
+            centered(g,"Pet",slot.petX(),y,ICE);
+        }
+        if(emoteMenu)PartyHudStyle.panel(g,Math.max(8,width-182),height-112,172,70,PartyHudStyle.MINT);
         super.extractRenderState(g,mx,my,delta);
+    }
+    @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
+        if(super.mouseClicked(e,twice))return true;
+        if(e.button()!=0||emoteMenu||CosmeticProfile.equipped().isBlank())return false;
+        var all=PartyServerLobby.members();
+        for(var slot:slots())if(slot.index()<all.size()&&all.get(slot.index()).local()&&slot.petHit(e.x(),e.y())){
+            PartyServerLobby.petReaction();return true;
+        }
+        return false;
     }
 }

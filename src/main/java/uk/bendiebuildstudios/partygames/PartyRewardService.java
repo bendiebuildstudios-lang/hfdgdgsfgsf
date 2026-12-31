@@ -48,6 +48,12 @@ public final class PartyRewardService {
                 return HTTP.sendAsync(post(BASE+endpoint,body,null),HttpResponse.BodyHandlers.ofString());
             });
     }
+    static CompletableFuture<HttpResponse<String>> partyPresence(JsonObject body,String ticket){
+        if(ticket==null||ticket.isBlank())return authorizedRequest("/api/party/presence",body);
+        body.addProperty("uuid",Minecraft.getInstance().getUser().getProfileId().toString());
+        body.addProperty("ticket",ticket);
+        return HTTP.sendAsync(post(BASE+"/api/party/presence",body,null),HttpResponse.BodyHandlers.ofString());
+    }
     public static void redeem(String code,Consumer<Result> callback){
         if(redeeming||CosmeticProfile.developerMode()){callback.accept(new Result(403,"Switch to your regular save to redeem codes."));return;}
         redeeming=true;
