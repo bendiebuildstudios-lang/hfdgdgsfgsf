@@ -20,16 +20,23 @@ import net.minecraft.world.item.ItemStack;
 
 /** A shared HG/BR catalog of exact held item stacks. Configuration and match snapshots are separate. */
 public final class HungerArsenal {
-    public enum Type { SWING, THROW, GRENADE, FOOD, SHIELD, GUN, THROWABLE_SHIELD }
+    public enum Type { SWING, THROW, GRENADE, FOOD, SHIELD, GUN, THROWABLE_SHIELD, THROWABLE, MUSHROOM, MINI_MUSHROOM, JETPACK }
     public enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC }
     public record Model(String id,String name,String itemId,String stack,Type type,Rarity rarity,int damage,int health,int shield,
-                        Integer cooldownTicks,Double knockback,Double range,Integer consumeTicks,Integer stackSize) {
+                        Integer cooldownTicks,Double knockback,Double range,Integer consumeTicks,Integer stackSize,Integer effectTicks) {
         // Null fields migrate older saved models and older party snapshots.
         public Model(String id,String name,String itemId,String stack,Type type,Rarity rarity,int damage,int health,int shield){
-            this(id,name,itemId,stack,type,rarity,damage,health,shield,null,null,null,null,null);
+            this(id,name,itemId,stack,type,rarity,damage,health,shield,null,null,null,null,null,null);
         }
-        public boolean consumable(){return type==Type.FOOD||type==Type.SHIELD;}
-        public boolean expendable(){return consumable()||type==Type.THROW||type==Type.GRENADE||type==Type.THROWABLE_SHIELD;}
+        // Preserve older callers while adding configurable effect time.
+        public Model(String id,String name,String itemId,String stack,Type type,Rarity rarity,int damage,int health,int shield,
+                     Integer cooldownTicks,Double knockback,Double range,Integer consumeTicks,Integer stackSize){
+            this(id,name,itemId,stack,type,rarity,damage,health,shield,cooldownTicks,knockback,range,consumeTicks,stackSize,null);
+        }
+        public static boolean powerup(Type type){return type==Type.MUSHROOM||type==Type.MINI_MUSHROOM||type==Type.JETPACK;}
+        public static int defaultEffectTicks(Type type){return type==Type.MUSHROOM?600:type==Type.MINI_MUSHROOM||type==Type.JETPACK?400:0;}
+        public boolean consumable(){return type==Type.FOOD||type==Type.SHIELD||powerup(type);}
+        public boolean expendable(){return consumable()||type==Type.THROW||type==Type.GRENADE||type==Type.THROWABLE_SHIELD||type==Type.THROWABLE;}
         public int maxStack(){return expendable()?stackSize:1;}
         public static int defaultCooldown(Type type){return type==Type.SWING?10:8;}
         public static double defaultRange(Type type){return type==Type.SWING?6:type==Type.GUN?64:28;}
@@ -37,13 +44,14 @@ public final class HungerArsenal {
         public Model {
             damage=Math.max(0,Math.min(100,damage));
             health=Math.max(0,Math.min(20,health));shield=Math.max(0,Math.min(20,shield));
-            if(type==Type.FOOD){damage=0;shield=0;}else if(type==Type.SHIELD){damage=0;health=0;}else{health=0;shield=0;}
+            if(type==Type.FOOD){damage=0;shield=0;}else if(type==Type.SHIELD||type==Type.MUSHROOM){damage=0;health=0;}else{health=0;shield=0;if(powerup(type))damage=0;}
             if(name==null||name.isBlank())name=id;
             cooldownTicks=cooldownTicks==null?defaultCooldown(type):Math.max(1,Math.min(600,cooldownTicks));
             knockback=knockback==null||!Double.isFinite(knockback)?0:Math.max(0,Math.min(3,knockback));
             range=range==null||!Double.isFinite(range)?defaultRange(type):Math.max(.5,Math.min(64,range));
-            consumeTicks=consumeTicks==null?32:Math.max(0,Math.min(600,consumeTicks));
+            consumeTicks=consumeTicks==null?(type==Type.JETPACK?0:32):Math.max(0,Math.min(600,consumeTicks));
             stackSize=stackSize==null?1:Math.max(1,Math.min(64,stackSize));
+            effectTicks=type==Type.MINI_MUSHROOM?400:!powerup(type)?0:effectTicks==null?defaultEffectTicks(type):Math.max(20,Math.min(2400,effectTicks));
         }
     }
     private static final Gson GSON=new Gson();
@@ -81,7 +89,7 @@ public final class HungerArsenal {
         String id="hg_"+java.util.UUID.randomUUID().toString().replace("-","");
         String item=BuiltInRegistries.ITEM.getKey(c.player.getMainHandItem().getItem()).toString();
         Model model=new Model(id,name,item,serialized,type,Rarity.COMMON,
-            type==Type.GRENADE?12:type==Type.FOOD||type==Type.SHIELD?0:5,type==Type.FOOD?8:0,type==Type.SHIELD?10:0);
+            type==Type.GRENADE?12:type==Type.FOOD||type==Type.SHIELD||Model.powerup(type)?0:5,type==Type.FOOD?8:0,type==Type.SHIELD?10:type==Type.MUSHROOM?1:0);
         CATALOG.put(id,model);
         if(!save()){CATALOG.remove(id);source.sendFeedback(Component.literal("§cCould not save model."));return 0;}
         source.sendFeedback(Component.literal("§aSaved "+name+" including all held item components. Edit with /hgmap models."));
@@ -102,6 +110,14 @@ public final class HungerArsenal {
         if(ROUND.isEmpty()){
             defaults().forEach(m->ROUND.put(m.id(),m));
         }
+        // Custom saved models replace the corresponding built-in powerup category.
+        for(Model model:powerupDefaults())if(ROUND.values().stream().noneMatch(m->m.type()==model.type()))
+            ROUND.put(model.id(),model);
+    }
+    private static List<Model> powerupDefaults(){
+        return List.of(new Model("BIG_MUSHROOM","Big Mushroom","minecraft:red_mushroom","",Type.MUSHROOM,Rarity.RARE,0,0,1),
+            new Model("MINI_MUSHROOM","Mini Mushroom","minecraft:brown_mushroom","",Type.MINI_MUSHROOM,Rarity.EPIC,0,0,0),
+            new Model("JETPACK","Jetpack","minecraft:firework_rocket","",Type.JETPACK,Rarity.LEGENDARY,0,0,0));
     }
     private static List<Model> defaults(){
         return List.of(new Model("WOODEN_SWORD","Wooden Sword","minecraft:wooden_sword","",Type.SWING,Rarity.COMMON,5,0,0),

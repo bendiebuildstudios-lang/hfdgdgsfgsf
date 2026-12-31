@@ -639,6 +639,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         // by the client command dispatcher again, recursively executing until StackOverflowError.
         ClientSendMessageEvents.ALLOW_COMMAND.register(command->{
             String rootCommand=command.strip().toLowerCase(java.util.Locale.ROOT);
+            if(HungerMovementLock.blocks(command))return false;
             if((rootCommand.equals("bmap")||rootCommand.startsWith("bmap "))&&!authorizedDeveloper()){
                 var client=Minecraft.getInstance();
                 if(client.player!=null)client.player.sendSystemMessage(Component.literal("§cDeveloper access is restricted."));
@@ -820,11 +821,22 @@ public final class PartyGamesClient implements ClientModInitializer {
                 branch.then(ClientCommands.literal("models").requires(src->authorizedDeveloper()).executes(c->{
                     Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new HungerArsenalScreen()));return 1;
                 }));
-                java.util.Map<String,HungerArsenal.Type> types=java.util.Map.of(
-                    "createmodel",HungerArsenal.Type.SWING,"createweapon",HungerArsenal.Type.SWING,
-                    "creategrenade",HungerArsenal.Type.GRENADE,"createfood",HungerArsenal.Type.FOOD,
-                    "createdrink",HungerArsenal.Type.SHIELD,"createshield",HungerArsenal.Type.SHIELD,
-                    "creategun",HungerArsenal.Type.GUN,"createfrisbee",HungerArsenal.Type.THROW,"createthrowableshield",HungerArsenal.Type.THROWABLE_SHIELD);
+                java.util.Map<String,HungerArsenal.Type> types=java.util.Map.ofEntries(
+                    java.util.Map.entry("createmodel",HungerArsenal.Type.SWING),
+                    java.util.Map.entry("createweapon",HungerArsenal.Type.SWING),
+                    java.util.Map.entry("creategrenade",HungerArsenal.Type.GRENADE),
+                    java.util.Map.entry("createfood",HungerArsenal.Type.FOOD),
+                    java.util.Map.entry("createdrink",HungerArsenal.Type.SHIELD),
+                    java.util.Map.entry("createshield",HungerArsenal.Type.SHIELD),
+                    java.util.Map.entry("creategun",HungerArsenal.Type.GUN),
+                    java.util.Map.entry("createfrisbee",HungerArsenal.Type.THROW),
+                    java.util.Map.entry("createthrowableshield",HungerArsenal.Type.THROWABLE_SHIELD),
+                    java.util.Map.entry("createthrowable",HungerArsenal.Type.THROWABLE),
+                    java.util.Map.entry("createthrow",HungerArsenal.Type.THROWABLE),
+                    java.util.Map.entry("createmushroom",HungerArsenal.Type.MUSHROOM),
+                    java.util.Map.entry("createbigmushroom",HungerArsenal.Type.MUSHROOM),
+                    java.util.Map.entry("createminimushroom",HungerArsenal.Type.MINI_MUSHROOM),
+                    java.util.Map.entry("createjetpack",HungerArsenal.Type.JETPACK));
                 for(var entry:types.entrySet())branch.then(ClientCommands.literal(entry.getKey()).requires(src->authorizedDeveloper())
                     .executes(c->HungerArsenal.capture(Minecraft.getInstance().player==null?"Model":Minecraft.getInstance().player.getMainHandItem().getHoverName().getString(),entry.getValue(),c.getSource()))
                     .then(ClientCommands.argument("name",StringArgumentType.greedyString()).executes(c->HungerArsenal.capture(StringArgumentType.getString(c,"name"),entry.getValue(),c.getSource()))));
@@ -1248,12 +1260,14 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.removeHungerGamesPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
                 .then(hungerGrantCommand())
+                .then(ClientCommands.literal("clearinventory").executes(c->PartyMinigameState.clearHungerInventory(c.getSource())))
                 .then(ClientCommands.literal("kill").requires(src->authorizedDeveloper()).then(ClientCommands.argument("player",StringArgumentType.greedyString())
                     .executes(c->PartyMinigameState.killHungerTestSubject(StringArgumentType.getString(c,"player"),c.getSource()))))
                 .then(ClientCommands.literal("list").executes(context -> PartyMinigameState.listHungerGamesPlayers(context.getSource())))
                 .then(ClientCommands.literal("status").executes(context -> PartyMinigameState.hungerStatus(context.getSource())))
                 .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearHungerGamesPlayers(context.getSource())))
                 .then(ClientCommands.literal("start").executes(context -> startHungerGames(context.getSource())))
+                .then(ClientCommands.literal("forcestart").requires(src->authorizedDeveloper()).executes(c->PartyMinigameState.forceHungerStart(c.getSource())))
                 .then(ClientCommands.literal("end").executes(context -> exitHungerGames(context.getSource(), true)))
                 .then(ClientCommands.literal("leave").executes(context -> exitHungerGames(context.getSource(), false)))
                 .then(ClientCommands.literal("removeplayer").then(ClientCommands.argument("player", StringArgumentType.word())
@@ -1375,10 +1389,10 @@ public final class PartyGamesClient implements ClientModInitializer {
                 net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.allowKeyPress(screen).register((current,event)->{
                     if((QuickDuelPopout.enabled()||PartyCheckersPopout.enabled()||PartyFamilyCardPopout.enabled())&&TOGGLE_BOARD.matches(event)){screenToggleRequested=true;return false;}return true;
                 });
-                ScreenEvents.afterExtract(screen).register((currentScreen, graphics, mouseX, mouseY, tickProgress) -> {PartyBingoPopout.render(graphics);PartyCheckersPopout.render(graphics);QuickDuelPopout.render(graphics);PartyFamilyCardPopout.render(graphics);});
-                ScreenMouseEvents.allowMouseClick(screen).register((current,click)->!PartyFamilyCardPopout.click(current,click)&&!QuickDuelPopout.click(current,click)&&!PartyCheckersPopout.click(current,click));
-                ScreenMouseEvents.allowMouseDrag(screen).register((current,drag,dx,dy)->!PartyFamilyCardPopout.drag(current,drag,dx,dy)&&!QuickDuelPopout.drag(current,drag,dx,dy)&&!PartyCheckersPopout.drag(current,drag,dx,dy));
-                ScreenMouseEvents.allowMouseRelease(screen).register((current,release)->!PartyFamilyCardPopout.release(current,release)&&!QuickDuelPopout.release(current,release)&&!PartyCheckersPopout.release(current,release));
+                ScreenEvents.afterExtract(screen).register((currentScreen, graphics, mouseX, mouseY, tickProgress) -> {PartyBingoPopout.render(graphics);PartyCheckersPopout.render(graphics);QuickDuelPopout.render(graphics);PartyFamilyCardPopout.render(graphics);HungerInventoryOverlay.render(graphics,mouseX,mouseY);});
+                ScreenMouseEvents.allowMouseClick(screen).register((current,click)->!HungerInventoryOverlay.click(current,click)&&!PartyFamilyCardPopout.click(current,click)&&!QuickDuelPopout.click(current,click)&&!PartyCheckersPopout.click(current,click));
+                ScreenMouseEvents.allowMouseDrag(screen).register((current,drag,dx,dy)->!HungerInventoryOverlay.drag(current,drag,dx,dy)&&!PartyFamilyCardPopout.drag(current,drag,dx,dy)&&!QuickDuelPopout.drag(current,drag,dx,dy)&&!PartyCheckersPopout.drag(current,drag,dx,dy));
+                ScreenMouseEvents.allowMouseRelease(screen).register((current,release)->!HungerInventoryOverlay.release(current,release)&&!PartyFamilyCardPopout.release(current,release)&&!QuickDuelPopout.release(current,release)&&!PartyCheckersPopout.release(current,release));
                 ScreenMouseEvents.afterMouseClick(screen).register((currentScreen, click, doubleClick) ->
                     PartyBingoPopout.handleChatClick(currentScreen, click));
                 ScreenMouseEvents.afterMouseDrag(screen).register((currentScreen, drag, dx, dy, consumed) ->
@@ -1392,11 +1406,12 @@ public final class PartyGamesClient implements ClientModInitializer {
             if(client.player!=null&&client.gui.screen()==null&&client.options.keyPickItem.isDown()&&PartyParadeFinale.handleMiddleClick())
                 while(client.options.keyPickItem.consumeClick()){}
         });
-        ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying){client.player.getAbilities().flying=false;}});
+        ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying&&!PartyMinigameState.hungerJetpackFlying()){client.player.getAbilities().flying=false;}});
         BendieFireworkLauncher.setSender(PartyGamesRelayClient::sendBendieFirework);
+        ClientTickEvents.START_CLIENT_TICK.register(HungerInventoryOverlay::tickInput);
         ClientTickEvents.START_CLIENT_TICK.register(PartyRhythm::suppressBindings);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying)client.player.getAbilities().flying=false;
+            if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying&&!PartyMinigameState.hungerJetpackFlying())client.player.getAbilities().flying=false;
             if(client.level==null)ParkItems.cache.clear();PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);
             if(client.level==null)minimizedGameSheet="";
             else if(!minimizedGameSheet.isBlank()&&(!sheetAvailable(minimizedGameSheet)||isGameSheet(client.gui.screen())))minimizedGameSheet="";
@@ -1432,6 +1447,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             SharedPartyGame.tick();
             PartyProfiles.tick();
             PartyMinigameState.tick();
+            HungerMovementLock.tick(client);
             boolean meetingNow=PartyMinigameState.meetingActive()&&client.level!=null;
             if(meetingNow&&!gameScreenMinimized()&&(!meetingWasOpen||client.gui.screen() instanceof PartyMinigameScreen))
                 client.gui.setScreen(new PartyMeetingScreen());

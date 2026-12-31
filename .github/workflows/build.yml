@@ -33,6 +33,7 @@ jobs:
 
       - name: Verify saved profile behavior
         run: |
+          bash tests/hunger-powerup-smoke.sh
           bash tests/profile-smoke.sh
           bash tests/hunger-smoke.sh
           bash tests/checkers-smoke.sh

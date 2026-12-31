@@ -169,6 +169,7 @@ public final class PartyGamesWorldRenderer {
         }
         if(PartyMinigameState.hungerTraining())drawTrainingMannequin(context,poseStack);
         if(PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES){
+            drawHungerGroundLoot(context,poseStack,client);
             drawHungerProjectiles(context,poseStack,client);
             drawHungerVitals(context,poseStack,client,camera);
         }
@@ -442,6 +443,20 @@ public final class PartyGamesWorldRenderer {
             float[][] seg={{x+thick,y+height-thick,x+width-thick,y+height},{x+width-thick,y+height/2+thick/2,x+width,y+height-thick},{x+width-thick,y+thick,x+width,y+height/2-thick/2},{x+thick,y,x+width-thick,y+thick},{x,y+thick,x+thick,y+height/2-thick/2},{x,y+height/2+thick/2,x+thick,y+height-thick},{x+thick,y+height/2-thick/2,x+width-thick,y+height/2+thick/2}};
             for(int bit=0;bit<7;bit++)if((mask&(1<<bit))!=0){var q=seg[bit];vitalsRect(out,pose,q[0]-.008f,q[1]-.008f,q[2]+.008f,q[3]+.008f,20,24,30,a);}
             for(int bit=0;bit<7;bit++)if((mask&(1<<bit))!=0){var q=seg[bit];vitalsRect(out,pose,q[0],q[1],q[2],q[3],r,g,b,a);}
+        }
+    }
+    private static void drawHungerGroundLoot(LevelRenderContext context,PoseStack pose,Minecraft c){
+        for(var drop:HungerGroundLoot.views()){
+            var model=HungerArsenal.roundModel(drop.model());if(model==null)continue;
+            var displayed=model.preview();if(displayed.isEmpty())continue;
+            var pos=drop.renderPosition(0f);
+            if(c.player==null||c.player.distanceToSqr(pos.x,pos.y,pos.z)>4096)continue;
+            var item=new ItemStackRenderState();
+            c.getItemModelResolver().updateForTopItem(item,displayed,ItemDisplayContext.FIXED,c.level,null,0);
+            pose.pushPose();pose.translate(pos.x,pos.y,pos.z);
+            pose.mulPose(Axis.YP.rotationDegrees(drop.age()*9));
+            pose.scale(.38f,.38f,.38f);
+            item.submit(pose,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);pose.popPose();
         }
     }
     private static void drawHungerProjectiles(LevelRenderContext context,PoseStack pose,Minecraft c){

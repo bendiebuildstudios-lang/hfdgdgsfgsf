@@ -22,10 +22,20 @@ public abstract class PlayerOutlineMixin {
         if(entity instanceof Player player && uk.bendiebuildstudios.partygames.PartyMinigameState.active() &&
             uk.bendiebuildstudios.partygames.PartyMinigameState.game()==uk.bendiebuildstudios.partygames.PartyMinigameState.Game.HUNGER_GAMES){
             var p=uk.bendiebuildstudios.partygames.PartyMinigameState.players().stream().filter(v->v.name.equalsIgnoreCase(player.getName().getString())).findFirst().orElse(null);
-            if(p!=null&&p.damageFlashTicks>0){
+            if(p!=null&&p.alive){
                 var state=cir.getReturnValue();
-                state.nameTag=Component.literal("-"+p.lastDamage).withColor(0xFF5C55);
-                state.nameTagAttachment=new net.minecraft.world.phys.Vec3(0,2.4,0);
+                float scale=p.powerups.scale();
+                if(state instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState living){
+                    living.scale*=scale;
+                    if(state.nameTagAttachment!=null){
+                        var tag=state.nameTagAttachment;
+                        state.nameTagAttachment=new net.minecraft.world.phys.Vec3(tag.x,tag.y*scale,tag.z);
+                    }
+                }
+                if(p.damageFlashTicks>0){
+                    state.nameTag=Component.literal("-"+p.lastDamage).withColor(0xFF5C55);
+                    state.nameTagAttachment=new net.minecraft.world.phys.Vec3(0,2.4*scale,0);
+                }
             }
         }
         if(entity instanceof Player carrier && uk.bendiebuildstudios.partygames.PartyMinigameState.carriesPotato(carrier))cir.getReturnValue().outlineColor=0xFFFF3030;

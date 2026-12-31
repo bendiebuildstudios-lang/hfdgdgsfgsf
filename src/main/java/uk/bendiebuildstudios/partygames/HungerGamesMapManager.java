@@ -256,7 +256,7 @@ public final class HungerGamesMapManager {
         var models=HungerArsenal.models();
         for(var type:HungerArsenal.Type.values()){
             long count=models.stream().filter(model->model.type()==type).count();
-            checkLine(s,count>0,"Arsenal "+type.name().replace('_',' '),count+" custom model(s) — optional for basic play");
+            checkLine(s,count>0,"Arsenal "+(type==HungerArsenal.Type.THROW?"FRISBEE":type.name().replace('_',' ')),count+" custom model(s) — optional for basic play");
         }
         checkLine(s, hasArenaSetup(), "Arena readiness",
             hasArenaSetup() ? "ready for a match" : "finish the missing setup items above");

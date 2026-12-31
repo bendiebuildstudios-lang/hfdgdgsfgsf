@@ -278,8 +278,19 @@ public final class PartyMinigameHud implements HudElement {
             var me=PartyMinigameState.player(localMemberId);
             if(me!=null){
                 hungerLocalVitals(graphics,client,me);
+                if(me.alive){
+                    int y=graphics.guiHeight()-77,x=8;
+                    if(me.powerups.ticks()>0){
+                        String effect=(me.powerups.mode()==HungerPowerupTimers.BIG?"BIG MUSHROOM":"MINI MUSHROOM")+" • "+((me.powerups.ticks()+19)/20)+"s";
+                        graphics.fill(x-3,y-2,x+client.font.width(effect)+3,y+10,0xDD17212C);graphics.text(client.font,Component.literal(effect),x,y,0xFF8EEF83);y-=15;
+                    }
+                    if(me.powerups.jetpackTicks()>0){
+                        String fuel="JETPACK FUEL • "+((me.powerups.jetpackTicks()+19)/20)+"s";
+                        graphics.fill(x-3,y-2,x+client.font.width(fuel)+3,y+10,0xDD17212C);graphics.text(client.font,Component.literal(fuel),x,y,0xFFFFD785);
+                    }
+                }
                 int cell=20, barX=graphics.guiWidth()/2-90,barY=graphics.guiHeight()-29;
-                for(int i=0;i<9;i++){
+                if(!HungerInventoryOverlay.visible(client.gui.screen()))for(int i=0;i<9;i++){
                     int bx=barX+i*cell;graphics.fill(bx,barY,bx+19,barY+27,i==me.selectedSlot?0xFFFFD84D:0xFF39435A);
                     graphics.fill(bx+1,barY+1,bx+18,barY+20,0xDE151923);
                     var model=HungerArsenal.roundModel(me.hotbar[i]);if(model!=null)graphics.item(model.preview(),bx+1,barY+2);
@@ -291,7 +302,7 @@ public final class PartyMinigameHud implements HudElement {
                     graphics.centeredText(client.font,Component.literal(""+(i+1)),bx+9,barY+20,0xFFB8C1D4);
                 }
                 var selected=HungerArsenal.roundModel(me.item);
-                if(selected!=null)graphics.centeredText(client.font,Component.literal(selected.name()+" • "+selected.rarity()),graphics.guiWidth()/2,barY-13,0xFFFFFFFF);
+                if(selected!=null&&!HungerInventoryOverlay.visible(client.gui.screen()))graphics.centeredText(client.font,Component.literal(selected.name()+" • "+selected.rarity()),graphics.guiWidth()/2,barY-13,0xFFFFFFFF);
                 if(me.consumeRemaining>0&&me.consumeTotal>0){
                     int centre=graphics.guiWidth()/2,cy=barY-30;
                     graphics.fill(centre-65,cy,centre+65,cy+7,0xDD222A3A);
