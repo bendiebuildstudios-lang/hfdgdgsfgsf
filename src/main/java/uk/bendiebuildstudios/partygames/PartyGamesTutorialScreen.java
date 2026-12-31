@@ -333,43 +333,79 @@ public final class PartyGamesTutorialScreen extends Screen {
 
     private PartyNpcPet tutor;
     private final long entrance=System.currentTimeMillis();
+    // The real British game gives every player three 3x9 tickets, with
+    // exactly five numbers per row. Keep these fixed examples independent of
+    // live game state so the tutorial never changes a player's actual tickets.
+    private static final int[][][] BRITISH_DEMO_TICKETS = {
+        {{4,0,21,0,43,0,63,0,82},{0,12,26,0,47,56,0,77,0},{8,0,0,38,0,59,68,0,90}},
+        {{0,14,23,0,42,0,61,0,83},{1,0,28,35,0,52,0,73,0},{7,18,0,39,0,58,0,0,88}},
+        {{3,0,22,31,0,54,0,71,0},{0,11,0,36,45,0,64,0,85},{9,16,0,0,49,57,0,79,0}}
+    };
     private void britishLesson(GuiGraphicsExtractor g){
         double t=(System.currentTimeMillis()-entrance)/1000d;
-        int margin=Math.max(12,width/18),area=width*2/3;
-        int size=Math.max(13,Math.min(42,Math.min(area/9,(height-142)/3)));
-        int x=width-margin-9*size,y=height/2-size*3/2;
-        int gold=0xffffd45e,white=0xffffffff;
+        int margin=Math.max(10,width/24), gold=0xffffd45e, white=0xffffffff;
+        boolean showTutor=width>=420 && height>=220;
+        int left=showTutor?width/3:margin+26;
+        int right=width-margin;
+        int top=58,bottom=height-66,gap=5;
+        int size=Math.max(7,Math.min(32,Math.min((right-left)/9,(bottom-top-2*gap)/9)));
+        // On a normal screen the three tickets sit in one vertical stack.
+        // Use a compact header/footer on unusually short windows.
+        if(size<10){
+            top=50;bottom=height-53;gap=3;
+            size=Math.max(5,Math.min(32,Math.min((right-left)/9,(bottom-top-2*gap)/9)));
+            showTutor=false;
+            left=margin+26;
+        }
+        int stackHeight=9*size+2*gap;
+        int x=left+Math.max(0,(right-left-9*size)/2), y=top+Math.max(0,(bottom-top-stackHeight)/2);
         g.fill(0,0,width,36,0xff242956);
         g.centeredText(font,Component.literal("BRITISH BINGO   /   90 BALL"),width/2,13,gold);
         for(int i=0;i<=finalStep();i++){
             int span=(width-margin*2)/(finalStep()+1);
             g.fill(margin+i*span,34,margin+(i+1)*span-4,37,i<=step?gold:0xff494e84);
         }
-        g.centeredText(font,Component.literal(titleForStep()),x+9*size/2,y-20,white);
-        int[][] ticket={{4,0,21,0,43,0,63,0,82},{0,12,26,0,47,56,0,77,0},{8,0,0,38,0,59,68,0,90}};
-        g.fill(x-5,y-5,x+9*size+3,y+3*size+3,0xff7061c5);
-        for(int row=0;row<3;row++)for(int col=0;col<9;col++){
-            int n=ticket[row][col],l=x+col*size,b=y+row*size;
-            boolean marked=n>0&&row<step;
-            g.fill(l,b,l+size-2,b+size-2,n==0?0xff332e60:marked?gold:0xfffcf7ed);
-            if(n>0)g.centeredText(font,Component.literal(""+n),l+size/2-1,b+size/2-5,0xff171b3b);
+        g.centeredText(font,Component.literal(titleForStep()),width/2,43,white);
+        int[] ticketColours={0xff7061c5,0xff37989d,0xffb95585};
+        for(int ticketIndex=0;ticketIndex<BRITISH_DEMO_TICKETS.length;ticketIndex++){
+            int ticketY=y+ticketIndex*(3*size+gap);
+            int[][] ticket=BRITISH_DEMO_TICKETS[ticketIndex];
+            boolean example=ticketIndex==1 && step>=1;
+            g.fill(x-2,ticketY-2,x+9*size,ticketY+3*size,example?gold:ticketColours[ticketIndex]);
+            g.centeredText(font,Component.literal("T"+(ticketIndex+1)),x-14,ticketY+3*size/2-4,example?gold:white);
+            for(int row=0;row<3;row++)for(int col=0;col<9;col++){
+                int n=ticket[row][col],l=x+col*size,b=ticketY+row*size;
+                // Only numbered spaces are marked. One row, two rows and a
+                // full house all belong to one ticket, never across tickets.
+                boolean marked=example&&n>0&&row<Math.min(step,3);
+                g.fill(l,b,l+size-1,b+size-1,n==0?0xff332e60:marked?gold:0xfffcf7ed);
+                if(n>0)g.centeredText(font,Component.literal(""+n),l+size/2,b+size/2-4,0xff171b3b);
+            }
         }
         var level=Minecraft.getInstance().level;
-        if(level!=null){
+        if(showTutor&&level!=null){
             if(tutor==null||tutor.level()!=level){tutor=new PartyNpcPet(level,"tutorial_british");tutor.setId(-79003);}
             int shift=(int)(Math.pow(Math.max(0,1-t/1.4),2)*x);
             int hop=(int)(Math.abs(Math.sin(t*6))*(step>=3?11:shift>0?5:0));
             tutor.attackAnim=step==0?.05f:step>=3?(float)(.48+.43*Math.sin(t*6)):.32f;
-            drawTutor(g,x-shift,hop,y+size*Math.max(0,step-1));
+            drawTutor(g,x-26-shift,hop,y+3*size+gap+size*Math.min(2,Math.max(0,step-1)));
         }
         String caption=switch(step){
-            case 0->"Play three tickets. Watch for each number.";
-            case 1->"Mark all five numbers in a row.";
-            case 2->"Complete two rows on the same ticket.";
-            case 3->"Mark all 15 numbers on one ticket.";
+            case 0->"You have three tickets. Watch the numbered spaces.";
+            case 1->"Mark all five numbers in any horizontal row.";
+            case 2->"Complete two rows on the SAME ticket.";
+            case 3->"Mark all 15 numbers on ONE ticket.";
             default->"Press BINGO when you reach the target.";
         };
-        g.centeredText(font,Component.literal(caption),width/2,height-58,white);
+        String hint=switch(step){
+            case 0->"Each ticket has three rows and 15 numbers.";
+            case 1->"Any of the three tickets counts. Skip blank spaces.";
+            case 2->"The two rows cannot be on different tickets.";
+            case 3->"You do not need to finish all three tickets.";
+            default->"Good luck!";
+        };
+        g.centeredText(font,Component.literal(caption),width/2,height-55,white);
+        g.centeredText(font,Component.literal(hint),width/2,height-43,gold);
     }
     private void drawTutor(GuiGraphicsExtractor g,int right,int hop,int point){
         PartyGamesGameScreen.drawPlayerPreviewSafe(g,right-width/4,43-hop,right-12,height-65-hop,Math.min(width/10,(height-125)/2),right+40,point,tutor);
