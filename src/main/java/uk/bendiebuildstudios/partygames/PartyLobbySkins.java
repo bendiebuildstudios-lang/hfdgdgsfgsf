@@ -26,6 +26,8 @@ final class PartyLobbySkins {
     private static final Map<String,Long> RETRY=new LinkedHashMap<>();
     private static final Set<String> PENDING=new HashSet<>();
     private record Resolved(UUID uuid,PlayerSkin skin){}
+    private record AccountProfile(GameProfile profile,boolean signedTexture){}
+    record Portrait(String name,UUID uuid,PlayerSkin skin,String status){boolean ready(){return skin!=null&&"ready".equals(status);}}
     private static String key(String name){return name.toLowerCase(Locale.ROOT);}
     private static void trim(Map<?,?> map){while(map.size()>128)map.remove(map.keySet().iterator().next());}
     static UUID uuid(PartyServerLobby.Member member){
@@ -69,6 +71,28 @@ final class PartyLobbySkins {
         request(member.name());
         return live!=null?live:DefaultPlayerSkin.get(id);
     }
+    /** Explicit public-name selection. Never substitutes an unverified preview/default skin. */
+    static Portrait portrait(String input){
+        String name=input==null?"":input.trim();
+        if(!name.matches("[A-Za-z0-9_]{1,16}"))return new Portrait(name,null,null,"invalid");
+        var mc=Minecraft.getInstance();String k=key(name);
+        if(mc.player!=null&&mc.player.getGameProfile().name().equalsIgnoreCase(name))
+            return new Portrait(mc.player.getGameProfile().name(),mc.player.getUUID(),mc.player.getSkin(),"ready");
+        if(mc.level!=null)for(var player:mc.level.players())if(player.getGameProfile().name().equalsIgnoreCase(name)){
+            var skin=player.getSkin();if(custom(skin,player.getUUID()))return new Portrait(player.getGameProfile().name(),player.getUUID(),skin,"ready");
+            break;
+        }
+        if(mc.getConnection()!=null){
+            var info=mc.getConnection().getOnlinePlayers().stream().filter(p->p.getProfile().name().equalsIgnoreCase(name)).findFirst().orElse(null);
+            if(info!=null){var skin=info.getSkin();if(custom(skin,info.getProfile().id()))return new Portrait(info.getProfile().name(),info.getProfile().id(),skin,"ready");}
+        }
+        var cached=CACHE.get(k);
+        if(cached!=null&&cached.skin()!=null)return new Portrait(name,cached.uuid(),cached.skin(),"ready");
+        long now=System.currentTimeMillis();
+        if(RETRY.getOrDefault(k,0L)>now)return new Portrait(name,cached==null?null:cached.uuid(),null,"unavailable");
+        request(name);
+        return new Portrait(name,cached==null?null:cached.uuid(),null,"pending");
+    }
     private static java.util.concurrent.CompletableFuture<JsonObject> json(String url){
         var req=HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8))
             .header("Accept","application/json").GET().build();
@@ -81,7 +105,7 @@ final class PartyLobbySkins {
         if(!id.matches("[0-9a-fA-F]{32}"))throw new IllegalArgumentException("Invalid profile ID");
         return UUID.fromString(id.substring(0,8)+"-"+id.substring(8,12)+"-"+id.substring(12,16)+"-"+id.substring(16,20)+"-"+id.substring(20));
     }
-    private static GameProfile signedProfile(JsonObject identity,JsonObject session,String requested){
+    private static AccountProfile signedProfile(JsonObject identity,JsonObject session,String requested){
         var id=parseId(identity.get("id").getAsString());
         String name=identity.get("name").getAsString();
         if(!name.equalsIgnoreCase(requested)||!parseId(session.get("id").getAsString()).equals(id))
@@ -90,10 +114,10 @@ final class PartyLobbySkins {
             var property=element.getAsJsonObject();
             if(!"textures".equals(property.get("name").getAsString())||!property.has("signature"))continue;
             var textures=new Property("textures",property.get("value").getAsString(),property.get("signature").getAsString());
-            return new GameProfile(id,name,new PropertyMap(ImmutableMultimap.of("textures",textures)));
+            return new AccountProfile(new GameProfile(id,name,new PropertyMap(ImmutableMultimap.of("textures",textures))),true);
         }
         // Accounts without a custom skin still have an official default model.
-        return new GameProfile(id,name);
+        return new AccountProfile(new GameProfile(id,name),false);
     }
     private static void failed(String key){
         PENDING.remove(key);RETRY.put(key,System.currentTimeMillis()+60000);trim(RETRY);
@@ -110,8 +134,10 @@ final class PartyLobbySkins {
             String raw=identity.get("id").getAsString();parseId(raw);
             return json("https://sessionserver.mojang.com/session/minecraft/profile/"+raw+"?unsigned=false")
                 .thenApply(session->signedProfile(identity,session,name));
-        }).whenComplete((profile,error)->mc.execute(()->{
-            if(error!=null||profile==null){failed(key);return;}
+        }).whenComplete((account,error)->mc.execute(()->{
+            if(error!=null||account==null){failed(key);return;}
+            var profile=account.profile();
+            if(!account.signedTexture()){CACHE.put(key,new Resolved(profile.id(),DefaultPlayerSkin.get(profile.id())));trim(CACHE);PENDING.remove(key);RETRY.remove(key);return;}
             CACHE.put(key,new Resolved(profile.id(),null));trim(CACHE);
             try{
                 mc.getSkinManager().get(profile).whenComplete((result,skinError)->mc.execute(()->{

@@ -14,7 +14,7 @@ import net.minecraft.world.entity.HumanoidArm;
 
 /**
  * First-person celebration prop, rendered entirely as client geometry. The large
- * decorative face badge samples the local player's already-loaded skin atlas.
+ * decorative face badge samples the selected, verified public Minecraft skin atlas.
  * Nothing here changes an inventory, launches an entity, or sends a packet.
  */
 public final class BendieLauncherModel {
@@ -48,7 +48,7 @@ public final class BendieLauncherModel {
         stack.mulPose(Axis.XP.rotationDegrees(-3f+5f*kick));
         stack.mulPose(Axis.ZP.rotationDegrees(-side*7f));
         collector.submitCustomGeometry(stack,RenderTypes.entitySolid(WHITE),(pose,out)->body(out,pose));
-        Identifier skin=player.getSkin().body().texturePath();
+        Identifier skin=BendieFireworkLauncher.portraitTexture();
         if(skin!=null)collector.submitCustomGeometry(stack,RenderTypes.entityTranslucent(skin),(pose,out)->badges(out,pose));
         stack.popPose();
     }
