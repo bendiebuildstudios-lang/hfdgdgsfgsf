@@ -1273,6 +1273,8 @@ public final class PartyGamesMenuScreen extends Screen {
                 centered(g,CosmeticProfile.PASS_COLOURS.get(i).replace('_',' '),sx+28,sy+8,0xFFFFFFFF);
             }
         }
+        g.fill(0,455,836,470,0xd916132b);
+        centered(g,"FOR NOW, THE BATTLE PASS ONLY AFFECTS BINGO",418,459,0xffe3dcef);
         g.pose().popMatrix();
         header(g);
     }
