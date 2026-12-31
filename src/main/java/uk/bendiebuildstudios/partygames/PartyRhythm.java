@@ -55,8 +55,8 @@ public final class PartyRhythm {
         source.sendFeedback(Component.literal((ok?"§a":"§e")+value));return ok?1:0;
     }
     private static void notice(String value){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§d[Rhythm] §r"+value));}
-    public static LiteralArgumentBuilder<FabricClientCommandSource> commands(String name){
-        var root=ClientCommands.literal(name).executes(c->{open();return 1;});
+    public static LiteralArgumentBuilder<FabricClientCommandSource> commands(String commandName){
+        var root=ClientCommands.literal(commandName).executes(c->{open();return 1;});
         root.then(ClientCommands.literal("open").executes(c->{open();return 1;}));
         for(boolean shared:new boolean[]{false,true}){
             var start=ClientCommands.literal(shared?"party":"start").executes(c->launch(RhythmEngine.Difficulty.NORMAL,shared)?1:0);
