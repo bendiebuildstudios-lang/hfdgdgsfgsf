@@ -256,6 +256,25 @@ public final class PartyGamesClient implements ClientModInitializer {
             amap.addChild(arena.build());
         }
 
+        // Both command families expose the same HG/BR setup and play actions.
+        // Keep legacy bare list/clear meanings; explicit maps/players disambiguate.
+        var hgPlay=root.getChild("hg");
+        var mapActions=List.copyOf(hgmap.getChildren());
+        var playActions=List.copyOf(hgPlay.getChildren());
+        for(String name:List.of("hg","br","hungergames","hunger_games","battleroyale","battle_royale","hgmap","brmap","HGmap","BRmap")){
+            var target=root.getChild(name);
+            if(target==null)continue;
+            for(var child:mapActions)if(target.getChild(child.getName())==null)target.addChild(child);
+            for(var child:playActions)if(target.getChild(child.getName())==null)target.addChild(child);
+            var clear=target.getChild("clear");
+            if(clear!=null&&hgmap.getChild("clear")!=null)
+                for(var section:hgmap.getChild("clear").getChildren())if(clear.getChild(section.getName())==null)clear.addChild(section);
+            target.addChild(commandAlias("maps",hgmap.getChild("list")).build());
+            target.addChild(commandAlias("players",hgPlay.getChild("list")).build());
+            if(name.toLowerCase(java.util.Locale.ROOT).endsWith("map"))
+                dispatcher.register(ClientCommands.literal(name).executes(c->openCommandDestination(MenuCommandRouting.Destination.HUNGER_GAMES)));
+        }
+
         var cosmetics = root.getChild("bcosmetics");
         cosmetics.addChild(passIconCommand("setpassicon",false).build());
         cosmetics.addChild(passIconCommand("resetpassicon",true).build());
