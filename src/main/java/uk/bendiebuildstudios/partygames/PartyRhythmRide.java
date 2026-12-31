@@ -53,6 +53,7 @@ public final class PartyRhythmRide {
     private static Arena arena;
     private static RhythmEngine game;
     private static RhythmRideEffects.Timeline lightTimeline=RhythmRideEffects.Timeline.EMPTY;
+    private static float endGlowZ=30.9f;
     private static SimpleSoundInstance audio;
     private static final Gson GSON=new GsonBuilder().setPrettyPrinting().create();
     private static String scope(){return PartyNightShowSetup.scope();}
@@ -174,8 +175,19 @@ public final class PartyRhythmRide {
         Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat first.");return false;}
         stop(true);install(s,i.difficulty(),a,i.session(),i.host(),i.wall());invitation=null;return true;
     }
+    /** Place the luminous portal just in front of the real end wall, not behind it.
+     * This keeps the end glow visible in small existing black-box ride rooms. */
+    private static float visibleGlowEnd(Arena a){
+        var level=Minecraft.getInstance().level;if(level==null)return 30.9f;
+        double rad=Math.toRadians(a.yaw()),dx=-Math.sin(rad),dz=Math.cos(rad);
+        for(float z=3.25f;z<31;z+=.25f){
+            var p=net.minecraft.core.BlockPos.containing(a.x()+dx*z,a.y()+.58,a.z()+dz*z);
+            if(!level.getBlockState(p).isAir())return Math.max(2.9f,z-.42f);
+        }
+        return 30.9f;
+    }
     private static void install(Song s,Difficulty d,Arena a,String id,String host,long wall){
-        var mc=Minecraft.getInstance();arena=a;game=new RhythmEngine(s.charts().get(d));lightTimeline=s.lighting();world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;finishedAt=lastPublish=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
+        var mc=Minecraft.getInstance();arena=a;game=new RhythmEngine(s.charts().get(d));lightTimeline=s.lighting();endGlowZ=visibleGlowEnd(a);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;finishedAt=lastPublish=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
     }
     static void stop(boolean announce){
         if(announce&&!session.isBlank()&&sessionHost.equals(PartyGamesRelayClient.playerId())&&PartyGamesRelayClient.isConnected()){JsonObject j=new JsonObject();j.addProperty("kind","stop");j.addProperty("session",session);PartyGamesRelayClient.sendRideEvent(j,true);}
@@ -210,7 +222,7 @@ public final class PartyRhythmRide {
         if(t>=0&&!audioStarted){audioStarted=true;Song song=SONGS.get(game.chart().id());if(song!=null&&!song.audio().isBlank()){
             try{audio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(MOD,song.audio())),1f,.95f);mc.getSoundManager().play(audio);}catch(Exception e){notice("Sound could not play.");}
         }}
-        if(t>=0&&finishedAt==0){game.tick(t);BURSTS.removeIf(b->t-b.at()>400);if(game.finished()){finishedAt=System.currentTimeMillis();publish(true);}else if(t-lastPublish>=1000){lastPublish=t;publish(false);}}
+        if(t>=0&&finishedAt==0){game.tick(t);BURSTS.removeIf(b->t-b.at()>400);if(game.finished()){finishedAt=System.currentTimeMillis();PartyGamesClient.triggerBingoFireworks();publish(true);}else if(t-lastPublish>=1000){lastPublish=t;publish(false);}}
         if(finishedAt>0&&System.currentTimeMillis()-finishedAt>30000)stop(false);
     }
     private static void publish(boolean finish){
@@ -346,6 +358,23 @@ public final class PartyRhythmRide {
                 boxes.add(new RenderBox(gx+(side<0?.28f:-.28f),-1.60f,z+.31f,.17f,.13f,.18f,0xff79c65b));
             }
         }
+        // A virtual, stationary cart surrounds the player's actual viewpoint. Rail scenery
+        // travels underneath it, while a tiny chassis vibration suggests movement.
+        if(game!=null){
+            float bob=(float)(Math.sin(Math.max(0,t)/77.0)*.018);
+            int iron=0xff777e8b,trim=0xffafb8c3,interior=0xff424953;
+            boxes.add(new RenderBox(-.85f,-1.65f+bob,-.80f,1.70f,.16f,1.94f,interior));
+            for(float x:new float[]{-.88f,.72f}){
+                boxes.add(new RenderBox(x,-1.49f+bob,-.80f,.16f,.60f,1.94f,iron));
+                boxes.add(new RenderBox(x-.025f,-.89f+bob,-.82f,.21f,.075f,1.98f,trim));
+            }
+            for(float z:new float[]{-.86f,1.06f}){
+                boxes.add(new RenderBox(-.88f,-1.49f+bob,z,1.76f,.60f,.14f,iron));
+                boxes.add(new RenderBox(-.90f,-.89f+bob,z-.025f,1.80f,.075f,.19f,trim));
+            }
+            for(float x:new float[]{-.74f,.55f})for(float z:new float[]{-.50f,.65f})
+                boxes.add(new RenderBox(x,-1.74f+bob,z,.19f,.17f,.18f,0xff343741));
+        }
         for(int i=0;i<23;i++){float z=1.4f+i*1.35f-(float)(Math.max(0,t)%200/200.0*1.35);boxes.add(new RenderBox(-1.3f,-1.60f,z,2.6f,.11f,.25f,0xff45424d));}
         for(float x:new float[]{-.62f,.54f})boxes.add(new RenderBox(x,-1.49f,.4f,.09f,.10f,31,0xffb0a6b6));
         for(int lane=0;lane<2;lane++){float x=lane==0?.95f:-1.45f;boxes.add(new RenderBox(x,-1.35f,2.1f,.50f,.08f,.85f,color(lane)));}
@@ -358,10 +387,14 @@ public final class PartyRhythmRide {
             for(var s:RhythmRideEffects.sparks(t,31f))
                 effects.add(new RenderBox(s.x()-s.size()*.5f,s.y(),s.z(),s.size(),s.size(),s.length(),s.color()));
             double pulse=lightTimeline.pulse(t);
+            float glowSize=Math.max(.50f,Math.min(1.35f,endGlowZ*.085f));
             for(int layer=0;layer<3;layer++){
-                float radius=(float)((.95-layer*.29)*(1+.12*pulse)),cy=.58f;
-                effects.add(new RenderBox(-radius,cy-radius,31.05f-layer*.035f,radius*2,radius*2,.018f,RhythmRideEffects.farLight(pulse,layer)));
+                float radius=(float)(glowSize*(1.55-layer*.43)*(1+.18*pulse)),cy=.58f;
+                effects.add(new RenderBox(-radius,cy-radius,endGlowZ-layer*.035f,radius*2,radius*2,.018f,RhythmRideEffects.farLight(pulse,layer)));
             }
+            float core=(float)(glowSize*(.31+.10*pulse));
+            int bright=(int)(210+45*pulse);
+            boxes.add(new RenderBox(-core,.58f-core,endGlowZ-.115f,core*2,core*2,.025f,0xff000000|bright<<16|0x00ffff));
         }
         stack.pushPose();stack.translate(a.x(),a.y(),a.z());stack.mulPose(Axis.YP.rotationDegrees(-a.yaw()));
         context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{for(RenderBox b:boxes)box(out,pose,b);});

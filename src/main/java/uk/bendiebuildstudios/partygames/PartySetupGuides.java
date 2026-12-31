@@ -194,7 +194,7 @@ final class PartySetupGuides {
         "Run /amap ride create <name> from that seated view to save the anchor. Repeat under different names for more rooms. Use /amap ride select <name> or /amap ride anchor <name> to reposition.",
         "Return to the saved seat to play. /amap ride preview toggles the track preview; it hides automatically when a game starts.",
         "Open /ride or /amap ride test. Choose a song and available difficulty: Easy, Normal, Hard, Expert or Expert+.",
-        "Press Play Solo or /ride start <difficulty>. Left click red and right click blue at the hit zone. Independent ratings, passing scenery and chart-timed lights stay visible in clean ride mode.",
+        "Press Play Solo or /ride start <difficulty>. Left click red and right click blue at the hit zone. Independent ratings, passing scenery, virtual cart and chart-timed end light stay visible in clean ride mode. Finishing the ride triggers fireworks.",
         "For custom glow-stick visuals, hold the red item and run /amap ride cosmetic red; repeat with /amap ride cosmetic blue. No real items are equipped during play.",
         "World view is the default. For an optional diagnostic tunnel view use /ride view immersive; /ride view world restores 3D world rendering.",
         "The shared-party host uses /ride party <difficulty>. Other players sit at their own matching ride seat and /ride join before the countdown ends. Use identical song packs.",
