@@ -190,11 +190,12 @@ final class PartySetupGuides {
         "Developer mode: /rhythm chartfolder opens the chart-folder instructions for importing your own timed note data. Use only exact supplied or otherwise permitted charts."
     );
     static final List<String> RHYTHM_RIDE=List.of(
-        "Build a dark room with a stationary seat or minecart. Sit where the rider should be and face the clear track direction.",
+        "Build a clear room with a stationary seat or optional minecart. For the full world view, allow about 32 blocks of clear space ahead; face straight down the track.",
         "Run /amap ride create <name> from that seated view to save the anchor. Repeat under different names for more rooms. Use /amap ride select <name> or /amap ride anchor <name> to reposition.",
         "Return to the saved seat to play. /amap ride preview toggles the track preview; it hides automatically when a game starts.",
         "Open /ride or /amap ride test. Choose a song and available difficulty: Easy, Normal, Hard, Expert or Expert+.",
-        "Press Play Solo or /ride start <difficulty>. Left click the red notes and right click blue notes at the hit zone. The virtual rails move; the real cart and server do not.",
+        "Press Play Solo or /ride start <difficulty>. Left click red and right click blue at the hit zone. Independent ratings, passing scenery and chart-timed lights stay visible in clean ride mode.",
+        "For custom saber visuals, hold the red item and run /amap ride cosmetic red; repeat with /amap ride cosmetic blue. No real items are equipped during play.",
         "If room walls hide the track, choose Tunnel View or /ride view immersive. /ride view world restores physical world rendering.",
         "The shared-party host uses /ride party <difficulty>. Other players sit at their own matching ride seat and /ride join before the countdown ends. Use identical song packs.",
         "Use /ride songs, /ride song <id> and /ride stop. The menu shows available difficulties, and the result shows score, accuracy and best combo."

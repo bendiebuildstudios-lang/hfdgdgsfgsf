@@ -55,6 +55,9 @@ jobs:
           bash tests/keyboard-hero-smoke.sh
           bash tests/world-anchor-smoke.sh
           bash tests/ride-smoke.sh
+          mkdir -p /tmp/ridefx-test
+          javac -d /tmp/ridefx-test src/main/java/uk/bendiebuildstudios/partygames/RhythmRideEffects.java tests/RhythmRideEffectsSmoke.java
+          java -cp /tmp/ridefx-test uk.bendiebuildstudios.partygames.RhythmRideEffectsSmoke
           bash tests/memory-four-smoke.sh
           bash tests/guide-smoke.sh
           bash tests/stageshow-smoke.sh

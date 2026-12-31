@@ -1303,6 +1303,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         for(var layer:List.of(VanillaHudElements.HOTBAR,VanillaHudElements.HEALTH_BAR,VanillaHudElements.ARMOR_BAR,VanillaHudElements.FOOD_BAR,VanillaHudElements.INFO_BAR,VanillaHudElements.EXPERIENCE_LEVEL,VanillaHudElements.HELD_ITEM_TOOLTIP))
             HudElementRegistry.replaceElement(layer,old->(graphics,delta)->{if(!PartyMinigameState.hungerHudActive()&&!MemoryBuilders.controlsActive()&&!BuildGuess.controlsActive())old.extractRenderState(graphics,delta);});
 
+        PartyRhythmRideCosmetics.registerHudFilters();
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath(MOD_ID, "party_games_hud"),
             new PartyGamesHud()

@@ -1,28 +1,72 @@
 package uk.bendiebuildstudios.partygames.mixin;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArgs;
+import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import uk.bendiebuildstudios.partygames.PartyMinigameState;
+import uk.bendiebuildstudios.partygames.PartyRhythmRideCosmetics;
 @Mixin(ItemInHandRenderer.class)
 public abstract class HungerHandMixin {
     @Shadow private ItemStack mainHandItem;
-    @Unique private ItemStack partyGames$original;
+    @Shadow private ItemStack offHandItem;
+    @Shadow private void renderPlayerArm(PoseStack pose,SubmitNodeCollector collector,int light,float equip,float swing,HumanoidArm arm){throw new AssertionError();}
+    @Unique private ItemStack partyGames$originalMain;
+    @Unique private ItemStack partyGames$originalOff;
+    @Unique private boolean partyGames$replaceMain;
+    @Unique private boolean partyGames$replaceOff;
     @Inject(method="submitHandsWithItems",at=@At("HEAD"))
     private void partyGames$heldModel(float partial,PoseStack pose,SubmitNodeCollector collector,LocalPlayer player,int light,CallbackInfo ci){
+        if(PartyRhythmRideCosmetics.overrideHands()){
+            partyGames$originalMain=mainHandItem;partyGames$originalOff=offHandItem;partyGames$replaceMain=partyGames$replaceOff=true;
+            mainHandItem=PartyRhythmRideCosmetics.mainHand(player);offHandItem=PartyRhythmRideCosmetics.offHand(player);return;
+        }
         ItemStack actual=uk.bendiebuildstudios.partygames.MemoryBuilders.heldStack();
         if(actual==null)actual=PartyMinigameState.hungerHeldStack();
-        if(actual!=null){partyGames$original=mainHandItem;mainHandItem=actual;}
+        if(actual!=null){partyGames$originalMain=mainHandItem;partyGames$replaceMain=true;mainHandItem=actual;}
+    }
+    /** Vanilla 26.2 uses this private renderer once per hand. Substitute the independent
+     * physical swing progress in-place, retaining the actual vanilla attack transform. */
+    @ModifyArgs(method="submitHandsWithItems",at=@At(value="INVOKE",target="Lnet/minecraft/client/renderer/ItemInHandRenderer;submitArmWithItem(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;I)V"))
+    private void partyGames$rideSwing(Args args){
+        if(!PartyRhythmRideCosmetics.overrideHands()||!(args.get(0) instanceof LocalPlayer player))return;
+        InteractionHand hand=args.get(3);float vanilla=args.get(4);
+        args.set(4,PartyRhythmRideCosmetics.swingProgress(player,hand,vanilla));args.set(6,0f);
+    }
+    /** Render the real skinned player arm through the vanilla arm renderer, even
+     * with an empty hand. Ordinary held items continue through their vanilla pose. */
+    @Inject(method="submitArmWithItem",at=@At("HEAD"),cancellable=true)
+    private void partyGames$rideActualArm(AbstractClientPlayer player,float partial,float pitch,InteractionHand hand,float swing,ItemStack item,float equip,PoseStack pose,SubmitNodeCollector collector,int light,CallbackInfo ci){
+        if(!PartyRhythmRideCosmetics.overrideHands())return;
+        HumanoidArm main=player.getMainArm(),arm=hand==InteractionHand.MAIN_HAND?main:(main==HumanoidArm.LEFT?HumanoidArm.RIGHT:HumanoidArm.LEFT);
+        pose.pushPose();
+        renderPlayerArm(pose,collector,light,equip,swing,arm);
+        pose.popPose();
+        // The normal main-hand empty path would draw that arm a second time.
+        if(item.isEmpty())ci.cancel();
+    }
+    /** A bow/map in the real inventory must not suppress the virtual second hand. */
+    @Inject(method="evaluateWhichHandsToRender",at=@At("RETURN"),cancellable=true)
+    private static void partyGames$rideBothHands(LocalPlayer player,CallbackInfoReturnable<Object> cir){
+        if(!PartyRhythmRideCosmetics.overrideHands())return;
+        Object selection=cir.getReturnValue();if(selection==null||!selection.getClass().isEnum())return;
+        for(Object candidate:selection.getClass().getEnumConstants())if(candidate instanceof Enum<?> value&&value.name().equals("RENDER_BOTH_HANDS")){cir.setReturnValue(candidate);return;}
     }
     @Inject(method="submitHandsWithItems",at=@At("RETURN"))
     private void partyGames$restoreHand(float partial,PoseStack pose,SubmitNodeCollector collector,LocalPlayer player,int light,CallbackInfo ci){
-        if(partyGames$original!=null){mainHandItem=partyGames$original;partyGames$original=null;}
+        if(partyGames$replaceMain){mainHandItem=partyGames$originalMain;partyGames$originalMain=null;partyGames$replaceMain=false;}
+        if(partyGames$replaceOff){offHandItem=partyGames$originalOff;partyGames$originalOff=null;partyGames$replaceOff=false;}
     }
 }
