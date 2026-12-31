@@ -30,11 +30,22 @@ final class PartyBoardTableRenderer {
         uv(out,pose,x,y,z,xx,zz,0,1,0,1,color);
     }
     private static void uv(VertexConsumer out,PoseStack.Pose pose,double x,double y,double z,double xx,double zz,float u0,float u1,float v0,float v1,int color){
+        imageUv(out,pose,x,y,z,xx,zz,u0,u1,v0,v1,color,0);
+    }
+    // Rotate the printed art only, never the shared cell geometry or hit target.
+    private static void imageUv(VertexConsumer out,PoseStack.Pose pose,double x,double y,double z,double xx,double zz,float u0,float u1,float v0,float v1,int color,int seat){
         int r=(color>>16)&255,g=(color>>8)&255,b=color&255,a=(color>>>24);
-        out.addVertex(pose,(float)x,(float)y,(float)z).setColor(r,g,b,a).setUv(u0,v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LIGHT).setNormal(pose,0,1,0);
-        out.addVertex(pose,(float)x,(float)y,(float)zz).setColor(r,g,b,a).setUv(u0,v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LIGHT).setNormal(pose,0,1,0);
-        out.addVertex(pose,(float)xx,(float)y,(float)zz).setColor(r,g,b,a).setUv(u1,v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LIGHT).setNormal(pose,0,1,0);
-        out.addVertex(pose,(float)xx,(float)y,(float)z).setColor(r,g,b,a).setUv(u1,v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LIGHT).setNormal(pose,0,1,0);
+        for(int corner=0;corner<4;corner++){
+            int uv=TableSeatOrientation.textureCorner(corner,seat);
+            out.addVertex(pose,(float)(corner<2?x:xx),(float)y,(float)(corner==0||corner==3?z:zz))
+                .setColor(r,g,b,a).setUv(uv<2?u0:u1,uv==0||uv==3?v0:v1)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LIGHT).setNormal(pose,0,1,0);
+        }
+    }
+    private static void seatRect(VertexConsumer out,PoseStack.Pose pose,double cx,double cz,double x,double y,double z,double xx,double zz,int color,int seat){
+        double ax=cx+TableSeatOrientation.orientedX(x-cx,z-cz,seat),az=cz+TableSeatOrientation.orientedZ(x-cx,z-cz,seat);
+        double bx=cx+TableSeatOrientation.orientedX(xx-cx,zz-cz,seat),bz=cz+TableSeatOrientation.orientedZ(xx-cx,zz-cz,seat);
+        rect(out,pose,Math.min(ax,bx),y,Math.min(az,bz),Math.max(ax,bx),Math.max(az,bz),color);
     }
     private static void circle(VertexConsumer out,PoseStack.Pose pose,double x,double y,double z,double radius,int color){
         if(radius<=0)return;int steps=14;double dz=2*radius/steps;
@@ -54,17 +65,17 @@ final class PartyBoardTableRenderer {
         double r=cell*.37;int color=red(p)?0xffd44a52:0xff353a48;
         circle(out,pose,cx,.005,cz,r+.003,0xff171921);circle(out,pose,cx,.006,cz,r,color);circle(out,pose,cx,.007,cz,r*.68,red(p)?0xfff07578:0xff616b83);
     }
-    private static void checkerIcon(VertexConsumer out,PoseStack.Pose pose,PartyBoardTables.View v,char p,double cx,double cz,double cell){
+    private static void checkerIcon(VertexConsumer out,PoseStack.Pose pose,PartyBoardTables.View v,char p,double cx,double cz,double cell,int seat){
         if(p=='.')return;int icon=art(style(v,p));if(icon<0)return;
         double r=cell*.43;int team=red(p)?0:1;
-        uv(out,pose,cx-r,.009,cz-r,cx+r,cz+r,(icon*96+.5f)/480f,((icon+1)*96-.5f)/480f,(team*96+.5f)/192f,((team+1)*96-.5f)/192f,0xffffffff);
+        imageUv(out,pose,cx-r,.009,cz-r,cx+r,cz+r,(icon*96+.5f)/480f,((icon+1)*96-.5f)/480f,(team*96+.5f)/192f,((team+1)*96-.5f)/192f,0xffffffff,seat);
     }
-    private static void crown(VertexConsumer out,PoseStack.Pose pose,char p,double cx,double cz,double cell){
+    private static void crown(VertexConsumer out,PoseStack.Pose pose,char p,double cx,double cz,double cell,int seat){
         if(!Character.isUpperCase(p))return;
         double x=cx-cell*.21,z=cz+cell*.04,w=cell*.42,h=cell*.20,t=cell*.065;
-        rect(out,pose,x-.003,.011,z-.003,x+w+.003,z+h+.003,0xff35272a);
-        rect(out,pose,x,.012,z+h-t,x+w,z+h,0xffffd752);
-        rect(out,pose,x,.012,z,x+t,z+h,0xffffd752);rect(out,pose,x+w/2-t/2,.012,z,x+w/2+t/2,z+h,0xffffd752);rect(out,pose,x+w-t,.012,z,x+w,z+h,0xffffd752);
+        seatRect(out,pose,cx,cz,x-.003,.011,z-.003,x+w+.003,z+h+.003,0xff35272a,seat);
+        seatRect(out,pose,cx,cz,x,.012,z+h-t,x+w,z+h,0xffffd752,seat);
+        seatRect(out,pose,cx,cz,x,.012,z,x+t,z+h,0xffffd752,seat);seatRect(out,pose,cx,cz,x+w/2-t/2,.012,z,x+w/2+t/2,z+h,0xffffd752,seat);seatRect(out,pose,cx,cz,x+w-t,.012,z,x+w,z+h,0xffffd752,seat);
     }
     @FunctionalInterface private interface PiecePainter{void draw(char piece,double x,double z);}
     private static void eachPiece(PartyBoardTables.View v,double left,double top,double cell,PiecePainter painter){
@@ -81,6 +92,8 @@ final class PartyBoardTableRenderer {
     }
     private static void draw(LevelRenderContext ctx,PoseStack stack,PartyBoardTables.View v){
         var t=v.table();var game=t.game();if(game==PartyBoardTables.Game.CONNECT_FOUR){drawConnectFour(ctx,stack,v);return;}int rows=game.rows,cols=game.cols;
+        var player=Minecraft.getInstance().player;
+        int seat=player==null?0:TableSeatOrientation.side(t.turning(),player.getX()-(t.x()+.5),player.getZ()-(t.z()+.5));
         double cell=CARD_SIZE/Math.max(rows,cols),w=cell*cols,h=cell*rows,left=-w/2,top=-h/2;
         int[] win=game==PartyBoardTables.Game.TIC_TAC_TOE&&!v.sample()?BoardWinningLine.find(v.cells(),rows,cols,3):new int[0];
         var winSegment=BoardWinningLine.segment(win,cols,left,top,cell,cell,cell*.23);
@@ -113,8 +126,8 @@ final class PartyBoardTableRenderer {
             if(winSegment!=null){flatWinLine(out,pose,winSegment,cell*.065,.013,0xff14362e);flatWinLine(out,pose,winSegment,cell*.041,.015,0xffe8ffdf);}
         });
         if(game==PartyBoardTables.Game.CHECKERS){
-            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(PIECES),(pose,out)->eachPiece(v,left,top,cell,(p,cx,cz)->checkerIcon(out,pose,v,p,cx,cz,cell)));
-            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(WHITE),(pose,out)->eachPiece(v,left,top,cell,(p,cx,cz)->crown(out,pose,p,cx,cz,cell)));
+            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(PIECES),(pose,out)->eachPiece(v,left,top,cell,(p,cx,cz)->checkerIcon(out,pose,v,p,cx,cz,cell,seat)));
+            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(WHITE),(pose,out)->eachPiece(v,left,top,cell,(p,cx,cz)->crown(out,pose,p,cx,cz,cell,seat)));
         }
         if(game==PartyBoardTables.Game.MEMORY_MATCH)for(int i=0;i<v.cells().length;i++){
             int encoded=v.cells()[i];if(encoded<0)continue;
@@ -122,7 +135,7 @@ final class PartyBoardTableRenderer {
             if(ord<0||ord>=themes.length||n<1||n>themes[ord].imageCount()||!ParkItems.hasPicture(themes[ord],n))continue;
             double x=left+(i%cols)*cell,z=top+(i/cols)*cell;double margin=cell*.10;
             ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(themes[ord].textureFor(n)),(pose,out)->
-                uv(out,pose,x+margin,.009,z+margin,x+cell-margin,z+cell-margin,0,1,0,1,0xffffffff));
+                imageUv(out,pose,x+margin,.009,z+margin,x+cell-margin,z+cell-margin,0,1,0,1,0xffffffff,seat));
         }
         stack.popPose();
     }
