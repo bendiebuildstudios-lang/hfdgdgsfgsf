@@ -169,6 +169,8 @@ public final class PartyGamesClient implements ClientModInitializer {
         var amap = root.getChild("amap");
         amap.addChild(MemoryBuilders.commands().build());
         amap.addChild(PartyRhythmRide.setupCommands().build());
+        amap.addChild(PartyMemoryFour.setupCommands().build());
+        amap.addChild(PartyStageShow.commands().build());
         amap.addChild(PartyBoardTables.commands().requires(src->authorizedDeveloper()).build());
         amap.addChild(PartyHangmanDisplay.commands().build());
         amap.addChild(PartyParade.commands().build());
@@ -815,7 +817,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     boolean ok=ParkItems.put(IntegerArgumentType.getInteger(c,"slot"),StringArgumentType.getString(c,"name"));c.getSource().sendFeedback(Component.literal(ok?"Model saved. "+ParkItems.count()+"/40":"Hold an item and supply a name."));return ok?1:0;}))))
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
                     .then(ClientCommands.argument("gamemode", StringArgumentType.word())
-                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato","murdermystery","memorybuilders","buildguess"),builder))
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(PartySetupGuides.suggestions(),builder))
                         .executes(context -> StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("memorybuilders")?MemoryBuilders.create(StringArgumentType.getString(context,"name"),context.getSource()):StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("buildguess")?BuildGuess.create(StringArgumentType.getString(context,"name"),context.getSource()):PartyMapEditor.create(StringArgumentType.getString(context,"name"),StringArgumentType.getString(context,"gamemode"),context.getSource())))
                     .executes(context -> {
                         context.getSource().sendFeedback(Component.literal("§eChoose a game mode: /amap create <name> <amongus|hidenseek|hungergames|br|hotpotato|murdermystery>."));
@@ -830,8 +832,9 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("guide").executes(context->PartyMapEditor.guide(context.getSource()))
                     .then(ClientCommands.argument("gamemode",StringArgumentType.word())
                         .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato","murdermystery","memorybuilders","buildguess"),builder))
-                        .executes(context->StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("memorybuilders")?MemoryBuilders.guide(context.getSource()):StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("buildguess")?BuildGuess.guide(context.getSource()):PartyMapEditor.guide(StringArgumentType.getString(context,"gamemode"),context.getSource()))))
+                        .executes(context->PartyMapEditor.guide(StringArgumentType.getString(context,"gamemode"),context.getSource()))))
                 .then(ClientCommands.literal("next").executes(context->PartyMapEditor.nextGuide(context.getSource())))
+                .then(ClientCommands.literal("guideback").executes(context->PartyMapEditor.previousGuide(context.getSource())))
                 .then(ClientCommands.literal("setbot").then(ClientCommands.argument("id",StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("1","2","3"),builder))
                     .executes(context->PartyMapEditor.setBotSpawn(StringArgumentType.getString(context,"id"),context.getSource()))))
@@ -1186,7 +1189,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§aOpening the Party Games developer tutorials."));
                 return 1;
             }).then(ClientCommands.argument("mode",StringArgumentType.word())
-                .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("bingo","amongus","hidenseek","hungergames","br","hotpotato","murdermystery","cosmetics","imaginefun","if","memorybuilders","buildguess","gametable","hangmandisplay","parade","show"),builder))
+                .suggests((context,builder)->SharedSuggestionProvider.suggest(PartySetupGuides.suggestions(),builder))
                 .executes(context -> {
                     String mode=StringArgumentType.getString(context,"mode").toLowerCase(java.util.Locale.ROOT);
                     Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.setScreen(new PartyDeveloperTutorialScreen(mode)));
@@ -1292,6 +1295,8 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(PartyRhythm.commands("guitarhero"));
             dispatcher.register(PartyRhythmRide.commands("ride"));
             dispatcher.register(PartyRhythmRide.commands("rhythmride"));
+            dispatcher.register(PartyMemoryFour.commands("memoryfour"));
+            dispatcher.register(PartyMemoryFour.commands("insideout"));
             organizeCommands(dispatcher);
         });
 
@@ -1310,6 +1315,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_builders_hud"),(g,d)->MemoryBuilders.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"rhythm_hud"),(g,d)->PartyRhythm.render(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"ride_hud"),(g,d)->PartyRhythmRide.hud(g));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_four_hud"),(g,d)->PartyMemoryFour.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"parade_hud"),(g,d)->{PartyParadeFinale.renderHud(g);PartyParadeBoundary.hud(g);});
 
         ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
@@ -1368,6 +1374,8 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyNightShow.tick();
             PartyRhythm.tick(client);
             PartyRhythmRide.tick(client);
+            PartyMemoryFour.tick(client);
+            PartyStageShow.tick();
             PartyFamilyCards.tick();
             PartyFamilyCardPopout.tick(client);
             SharedPartyGame.tick();

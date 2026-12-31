@@ -6,7 +6,9 @@
     "MinecraftGlowMixin",
     "PlayerOutlineMixin",
     "PotatoDamageMixin",
-    "HungerHandMixin"
+    "HungerHandMixin",
+    "NightShowRenderRegionMixin",
+    "NightShowBlockEntityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

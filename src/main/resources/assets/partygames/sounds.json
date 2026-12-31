@@ -8750,5 +8750,29 @@
         "stream": true
       }
     ]
+  },
+  "events/stage_villains_a": {
+    "sounds": [
+      {
+        "name": "partygames:events/stage_villains_a",
+        "stream": true
+      }
+    ]
+  },
+  "events/stage_villains_b": {
+    "sounds": [
+      {
+        "name": "partygames:events/stage_villains_b",
+        "stream": true
+      }
+    ]
+  },
+  "events/stage_villains_c": {
+    "sounds": [
+      {
+        "name": "partygames:events/stage_villains_c",
+        "stream": true
+      }
+    ]
   }
 }

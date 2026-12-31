@@ -1,0 +1,411 @@
+package uk.bendiebuildstudios.partygames;
+
+import com.google.gson.*;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.zip.GZIPInputStream;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.world.phys.BlockHitResult;
+
+/** Dedicated, client-only mapped theatre. No blocks, entities, commands, or time on the server are changed. */
+public final class PartyStageShow {
+    static final long COUNTDOWN=4000;
+    private static final int FULL_BRIGHT=15728880;
+    private static final List<String> REFERENCES=List.of("villains","villains_a","villains_b","villains_c");
+    private static final List<String> VARIANTS=List.of("villains_a","villains_b","villains_c");
+    private static final Identifier CANVAS=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png");
+    private static final Path CONFIG=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("party-stage-show.json");
+    private static final Path WATCH=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("party-stage-show-watch.txt");
+    private static final LinkedHashMap<String,Stage> STAGES=new LinkedHashMap<>();
+    private static final Map<String,String> SELECTED=new HashMap<>(),LAST_VARIANTS=new HashMap<>();
+    private static final LinkedHashSet<String> RETIRED=new LinkedHashSet<>();
+    private static final Map<String,StageShowFrames.Data> CACHE=new HashMap<>();
+    private static boolean loaded,opted=readWatch(),audioAttempted,remote,shared,reduced;
+    private static String preview="",session="",owner="",variant="",ignored="";
+    private static Object previewWorld,world;
+    private static Stage stage;
+    private static StageShowFrames.Data data;
+    private static Pending pending;
+    private static CompletableFuture<StageShowFrames.Data> loading;
+    private static String loadingVariant="";
+    private static long startAt,sequence,lastSequence,expectedDuration;
+    private static int ticks;
+    private static ShowSound sound;
+    private record Pending(Stage stage,String variant,Object world,boolean test){}
+    private record Point(double x,double y,double z){
+        Point{if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z)||Math.abs(x)>29_999_984||Math.abs(z)>29_999_984||Math.abs(y)>2048)throw new IllegalArgumentException("Invalid stage coordinate");}
+    }
+    private record Bounds(Point a,Point b){
+        Bounds{
+            if(a==null)throw new IllegalArgumentException("Set the first corner");
+            if(b!=null&&(Math.abs(a.x-b.x)>=160||Math.abs(a.y-b.y)>=160||Math.abs(a.z-b.z)>=160))throw new IllegalArgumentException("Each zone must be at most 160 blocks per dimension");
+        }
+        boolean ready(){return b!=null;}
+        double minX(){return b==null?a.x:Math.min(a.x,b.x);} double maxX(){return (b==null?a.x:Math.max(a.x,b.x))+1;}
+        double minY(){return b==null?a.y:Math.min(a.y,b.y);} double maxY(){return (b==null?a.y:Math.max(a.y,b.y))+1;}
+        double minZ(){return b==null?a.z:Math.min(a.z,b.z);} double maxZ(){return (b==null?a.z:Math.max(a.z,b.z))+1;}
+        double width(PartyNightShowSetup.Facing f){return f.dx()==0?maxX()-minX():maxZ()-minZ();}
+        double height(){return maxY()-minY();}
+        double depth(PartyNightShowSetup.Facing f){return f.dx()==0?maxZ()-minZ():maxX()-minX();}
+        Point center(){return new Point((minX()+maxX())*.5,(minY()+maxY())*.5,(minZ()+maxZ())*.5);}
+        /** Front left-to-right and front-to-back both measured in the audience's orientation. */
+        Point at(PartyNightShowSetup.Facing f,double u,double y,double d){
+            double x,z;switch(f){
+                case NORTH->{x=maxX()-u*width(f);z=minZ()+d*depth(f);}
+                case SOUTH->{x=minX()+u*width(f);z=maxZ()-d*depth(f);}
+                case EAST->{x=maxX()-d*depth(f);z=maxZ()-u*width(f);}
+                case WEST->{x=minX()+d*depth(f);z=minZ()+u*width(f);}
+                default->throw new IllegalStateException();
+            }return new Point(x,y,z);
+        }
+    }
+    private record Stage(String name,String scope,String dimension,String reference,PartyNightShowSetup.Facing facing,Bounds floor,Bounds backdrop,Bounds upper,Point viewer){
+        Stage{
+            if(name==null||!name.matches("[A-Za-z0-9_-]{1,40}")||scope==null||scope.length()>2048||dimension==null||dimension.isBlank()||dimension.length()>160||!REFERENCES.contains(reference)||facing==null)throw new IllegalArgumentException("Invalid theatre");
+            if(floor!=null){
+                for(Bounds area:new Bounds[]{backdrop,upper})if(area!=null&&distance(floor.center(),area.center())>256)throw new IllegalArgumentException("Projection zones must be within 256 blocks of the stage");
+                if(viewer!=null&&distance(floor.center(),viewer)>256)throw new IllegalArgumentException("Viewer must be within 256 blocks of the stage");
+            }
+        }
+        boolean ready(){
+            return floor!=null&&floor.ready()&&floor.width(facing)>=2&&floor.depth(facing)>=2&&backdrop!=null&&backdrop.ready()&&backdrop.width(facing)>=2&&backdrop.height()>=2&&upper!=null&&upper.ready()&&upper.width(facing)>=2&&upper.height()>=2&&viewer!=null;
+        }
+        Bounds zone(String zone){return switch(zone){case "stage"->floor;case "backdrop"->backdrop;default->upper;};}
+        Stage zone(String z,Bounds value){
+            return new Stage(name,scope,dimension,reference,facing,z.equals("stage")?value:floor,z.equals("backdrop")?value:backdrop,z.equals("upper")?value:upper,viewer);
+        }
+        Stage ref(String value){return new Stage(name,scope,dimension,value,facing,floor,backdrop,upper,viewer);}
+        Stage face(PartyNightShowSetup.Facing f){return new Stage(name,scope,dimension,reference,f,floor,backdrop,upper,viewer);}
+        Stage view(Point p){return new Stage(name,scope,dimension,reference,facing,floor,backdrop,upper,p);}
+    }
+    private PartyStageShow(){}
+    private static double distance(Point a,Point b){double x=a.x-b.x,y=a.y-b.y,z=a.z-b.z;return Math.sqrt(x*x+y*y+z*z);}
+    private static String scope(){return PartyNightShowSetup.scope();}
+    private static String dimension(){return PartyNightShowSetup.dimension();}
+    private static String key(String scope,String name){return scope+"|"+name.toLowerCase(Locale.ROOT);}
+    private static String variantOrThrow(String name){String r=name.toLowerCase(Locale.ROOT);if(!REFERENCES.contains(r))throw new IllegalArgumentException("Unknown stage reference");return r;}
+    private static boolean inWorld(Stage s){return s!=null&&Minecraft.getInstance().level!=null&&s.scope.equals(scope())&&s.dimension.equals(dimension());}
+    private static int say(FabricClientCommandSource src,String msg,boolean ok){src.sendFeedback(Component.literal((ok?"§a":"§c")+(msg==null?"Theatre operation failed.":msg)));return ok?1:0;}
+    private static void notice(String message){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§b[Stage Show] "+message));}
+    private static JsonArray point(Point p){JsonArray a=new JsonArray();a.add(p.x);a.add(p.y);a.add(p.z);return a;}
+    private static Point point(JsonElement value){JsonArray a=value.getAsJsonArray();if(a.size()!=3)throw new IllegalArgumentException("Invalid point");return new Point(a.get(0).getAsDouble(),a.get(1).getAsDouble(),a.get(2).getAsDouble());}
+    private static JsonObject bounds(Bounds b){JsonObject j=new JsonObject();j.add("a",point(b.a));if(b.b!=null)j.add("b",point(b.b));return j;}
+    private static Point blockPoint(JsonElement value){Point p=point(value);if(p.x!=Math.rint(p.x)||p.y!=Math.rint(p.y)||p.z!=Math.rint(p.z))throw new IllegalArgumentException("Nonintegral block corner");return p;}
+    private static Bounds bounds(JsonElement value){JsonObject j=value.getAsJsonObject();return new Bounds(blockPoint(j.get("a")),j.has("b")?blockPoint(j.get("b")):null);}
+    static JsonObject encode(Stage s){
+        JsonObject j=new JsonObject();j.addProperty("name",s.name);j.addProperty("dimension",s.dimension);j.addProperty("reference",s.reference);j.addProperty("facing",s.facing.name());
+        if(s.floor!=null)j.add("stage",bounds(s.floor));if(s.backdrop!=null)j.add("backdrop",bounds(s.backdrop));if(s.upper!=null)j.add("upper",bounds(s.upper));if(s.viewer!=null)j.add("viewer",point(s.viewer));return j;
+    }
+    static Stage decode(JsonObject j,String currentScope){
+        return new Stage(j.get("name").getAsString(),currentScope,j.get("dimension").getAsString(),variantOrThrow(j.get("reference").getAsString()),PartyNightShowSetup.Facing.valueOf(j.get("facing").getAsString()),j.has("stage")?bounds(j.get("stage")):null,j.has("backdrop")?bounds(j.get("backdrop")):null,j.has("upper")?bounds(j.get("upper")):null,j.has("viewer")?point(j.get("viewer")):null);
+    }
+    private static boolean readWatch(){try{return Files.exists(WATCH)&&Files.readString(WATCH).trim().equals("on");}catch(Exception e){return false;}}
+    private static void setWatch(boolean on){
+        opted=on;try{Files.createDirectories(WATCH.getParent());Files.writeString(WATCH,on?"on":"off");}catch(Exception ignored){}
+        if(!on&&remote)clear(false);
+    }
+    private static void load(){
+        if(loaded)return;loaded=true;
+        try{
+            if(!Files.isRegularFile(CONFIG)||Files.size(CONFIG)>1_000_000)return;
+            JsonObject root=JsonParser.parseString(Files.readString(CONFIG)).getAsJsonObject();
+            if(root.has("selected"))for(var entry:root.getAsJsonObject("selected").entrySet())SELECTED.put(entry.getKey(),entry.getValue().getAsString());
+            if(root.has("lastVariants"))for(var entry:root.getAsJsonObject("lastVariants").entrySet())if(VARIANTS.contains(entry.getValue().getAsString()))LAST_VARIANTS.put(entry.getKey(),entry.getValue().getAsString());
+            if(root.has("stages"))for(JsonElement e:root.getAsJsonArray("stages")){
+                if(STAGES.size()>=64)break;try{JsonObject j=e.getAsJsonObject();Stage s=decode(j,j.get("scope").getAsString());STAGES.put(key(s.scope,s.name),s);}catch(RuntimeException ignored){}
+            }
+        }catch(Exception ignored){}
+    }
+    private static void save()throws IOException{
+        JsonObject json=new JsonObject(),selected=new JsonObject();SELECTED.forEach(selected::addProperty);json.add("selected",selected);JsonObject last=new JsonObject();LAST_VARIANTS.forEach(last::addProperty);json.add("lastVariants",last);
+        JsonArray list=new JsonArray();for(Stage s:STAGES.values()){JsonObject j=encode(s);j.addProperty("scope",s.scope);list.add(j);}json.add("stages",list);
+        Files.createDirectories(CONFIG.getParent());Path tmp=CONFIG.resolveSibling(CONFIG.getFileName()+".tmp");Files.writeString(tmp,json.toString());
+        try{Files.move(tmp,CONFIG,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(tmp,CONFIG,StandardCopyOption.REPLACE_EXISTING);}
+    }
+    private static List<String> names(){load();return STAGES.values().stream().filter(s->s.scope.equals(scope())).map(Stage::name).toList();}
+    private static Stage named(String name){load();if(name==null||name.isBlank())name=SELECTED.get(scope());return name==null?null:STAGES.get(key(scope(),name));}
+    private static Stage require(String name){Stage s=named(name);if(!inWorld(s))throw new IllegalArgumentException("Create or select a theatre first.");return s;}
+    private static void commit(Stage s,boolean showOutline)throws IOException{
+        String k=key(s.scope,s.name);Stage old=STAGES.put(k,s);String before=SELECTED.put(s.scope,s.name);
+        try{save();}catch(IOException e){if(old==null)STAGES.remove(k);else STAGES.put(k,old);if(before==null)SELECTED.remove(s.scope);else SELECTED.put(s.scope,before);throw e;}
+        if(showOutline){preview=s.name;previewWorld=Minecraft.getInstance().level;}
+    }
+    private static Point looked(){
+        var c=Minecraft.getInstance();if(c.player==null||c.level==null)throw new IllegalStateException("Join the world first");
+        var b=c.hitResult instanceof BlockHitResult hit?hit.getBlockPos():c.player.blockPosition();return new Point(b.getX(),b.getY(),b.getZ());
+    }
+    private static Point feet(){var p=Minecraft.getInstance().player;if(p==null)throw new IllegalStateException("Join the world first");return new Point(p.getX(),p.getY(),p.getZ());}
+    private static PartyNightShowSetup.Facing inferFacing(){var p=Minecraft.getInstance().player;if(p==null)return PartyNightShowSetup.Facing.NORTH;return switch(p.getDirection()){
+        case NORTH->PartyNightShowSetup.Facing.SOUTH;case SOUTH->PartyNightShowSetup.Facing.NORTH;case EAST->PartyNightShowSetup.Facing.WEST;case WEST->PartyNightShowSetup.Facing.EAST;default->PartyNightShowSetup.Facing.NORTH;};}
+    private static int create(FabricClientCommandSource src,String name,String ref){
+        try{load();if(Minecraft.getInstance().level==null)throw new IllegalArgumentException("Join the world first");if(named(name)!=null)throw new IllegalArgumentException("Theatre already exists");if(STAGES.size()>=64)throw new IllegalArgumentException("Too many saved theatres");
+            Stage s=new Stage(name,scope(),dimension(),variantOrThrow(ref),inferFacing(),null,null,null,null);commit(s,true);return say(src,"Created "+name+". Mark stage, backdrop and upper pos1/pos2, then facing and viewer.",true);
+        }catch(Exception e){return say(src,e.getMessage(),false);}
+    }
+    private static int update(FabricClientCommandSource src,String name,java.util.function.UnaryOperator<Stage> action){
+        try{Stage s=action.apply(require(name));commit(s,true);return say(src,"Saved "+s.name+(s.ready()?". All three zones and viewer are defined.":". Finish mapping the three zones and viewer."),true);}catch(Exception e){return say(src,e.getMessage(),false);}
+    }
+    private static int corner(FabricClientCommandSource src,String name,String z,boolean first){
+        return update(src,name,s->{Point p=looked();Bounds before=s.zone(z);if(!first&&before==null)throw new IllegalArgumentException("Set "+z+" pos1 first");return s.zone(z,first?new Bounds(p,null):new Bounds(before.a,p));});
+    }
+    private static LiteralArgumentBuilder<FabricClientCommandSource> namedCommand(String command,java.util.function.BiFunction<FabricClientCommandSource,String,Integer> action){
+        return ClientCommands.literal(command).executes(c->action.apply(c.getSource(),"")).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->action.apply(c.getSource(),StringArgumentType.getString(c,"name"))));
+    }
+    public static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
+        var root=ClientCommands.literal("stageshow");
+        root.then(ClientCommands.literal("guide").executes(c->say(c.getSource(),"/amap stageshow create <name>, then stage|backdrop|upper pos1 and pos2, facing <direction>, viewer, preview, test or start. Spectators: watch on.",true)));
+        root.then(ClientCommands.literal("create").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("name",StringArgumentType.word())
+            .executes(c->create(c.getSource(),StringArgumentType.getString(c,"name"),"villains")).then(ClientCommands.argument("reference",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(REFERENCES,b)).executes(c->create(c.getSource(),StringArgumentType.getString(c,"name"),StringArgumentType.getString(c,"reference"))))));
+        for(String zone:List.of("stage","backdrop","upper","mirror")){
+            String z=zone.equals("mirror")?"upper":zone;var branch=ClientCommands.literal(zone).requires(s->PartyGamesClient.authorizedDeveloper());
+            branch.then(namedCommand("pos1",(src,name)->corner(src,name,z,true)));branch.then(namedCommand("pos2",(src,name)->corner(src,name,z,false)));root.then(branch);
+        }
+        var facing=ClientCommands.literal("facing").requires(s->PartyGamesClient.authorizedDeveloper());
+        for(var f:PartyNightShowSetup.Facing.values())facing.then(namedCommand(f.name().toLowerCase(Locale.ROOT),(src,name)->update(src,name,s->s.face(f))));root.then(facing);
+        root.then(namedCommand("viewer",(src,name)->update(src,name,s->s.view(feet()))).requires(s->PartyGamesClient.authorizedDeveloper()));
+        root.then(namedCommand("use",(src,name)->update(src,name,s->s)).requires(s->PartyGamesClient.authorizedDeveloper()));
+        root.then(namedCommand("preview",(src,name)->{try{Stage s=require(name);preview=s.name;previewWorld=Minecraft.getInstance().level;return say(src,"Stage (green), backdrop (cyan), upper (magenta), viewer (gold) visible. Hide with /amap stageshow hide.",true);}catch(Exception e){return say(src,e.getMessage(),false);}}).requires(s->PartyGamesClient.authorizedDeveloper()));
+        root.then(ClientCommands.literal("hide").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->{preview="";previewWorld=null;return say(c.getSource(),"Theatre outline hidden.",true);}));
+        root.then(ClientCommands.literal("list").executes(c->{for(String name:names()){Stage s=named(name);c.getSource().sendFeedback(Component.literal("§e"+name+" • "+(s.ready()?"ready":"not fully mapped")));}return 1;}));
+        var reference=ClientCommands.literal("reference").requires(s->PartyGamesClient.authorizedDeveloper());
+        for(String r:REFERENCES)reference.then(namedCommand(r,(src,name)->update(src,name,s->s.ref(r))));root.then(reference);
+        root.then(namedCommand("clear",(src,name)->{
+            try{Stage s=require(name);String k=key(s.scope,s.name),before=SELECTED.get(s.scope);STAGES.remove(k);if(s.name.equals(before))SELECTED.remove(s.scope);try{save();}catch(IOException e){STAGES.put(k,s);if(before!=null)SELECTED.put(s.scope,before);throw e;}if(preview.equals(s.name))preview="";return say(src,"Removed mapped theatre. World unchanged.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
+        }).requires(s->PartyGamesClient.authorizedDeveloper()));
+        for(boolean test:new boolean[]{true,false}){
+            var branch=ClientCommands.literal(test?"test":"start").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->request(c.getSource(),"",null,test));
+            var arg=ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->request(c.getSource(),StringArgumentType.getString(c,"name"),null,test));
+            arg.then(ClientCommands.argument("variant",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(REFERENCES,b)).executes(c->request(c.getSource(),StringArgumentType.getString(c,"name"),StringArgumentType.getString(c,"variant"),test)));
+            root.then(branch.then(arg));
+        }
+        root.then(ClientCommands.literal("stop").executes(c->{if(stage==null&&pending==null)return say(c.getSource(),"No stage show running.",false);if(stage!=null){if(shared&&!remote)publish(false);if(remote)ignored=session;clear(true);}pending=null;return say(c.getSource(),"Stage show stopped.",true);}));
+        root.then(ClientCommands.literal("status").executes(c->say(c.getSource(),stage!=null?"Stage show "+stage.name+" ("+Math.max(0,elapsed()/1000)+" / "+expectedDuration/1000+"s)":pending!=null?"Stage show reference loading.":"Stage show idle.",true)));
+        root.then(ClientCommands.literal("watch").then(ClientCommands.literal("on").executes(c->{setWatch(true);return say(c.getSource(),"Stage show viewing enabled.",true);})).then(ClientCommands.literal("off").executes(c->{setWatch(false);return say(c.getSource(),"Stage show viewing disabled.",true);})));
+        root.then(ClientCommands.literal("effects").then(ClientCommands.literal("low").executes(c->{reduced=true;return say(c.getSource(),"Reduced stage projection effects.",true);})).then(ClientCommands.literal("full").executes(c->{reduced=false;return say(c.getSource(),"Full stage projection effects.",true);})));
+        return root;
+    }
+    private static Identifier referencePath(String ref,boolean gzip){return Identifier.fromNamespaceAndPath("partygames","stages/"+ref+".json"+(gzip?".gz":""));}
+    private static boolean installed(String ref){var resources=Minecraft.getInstance().getResourceManager();return resources.getResource(referencePath(ref,false)).isPresent()||resources.getResource(referencePath(ref,true)).isPresent();}
+    private static String choose(Stage s,String ref){
+        if(!ref.equals("villains")){if(!installed(ref))throw new IllegalArgumentException("Requested stage reference isn't installed.");return ref;}
+        for(String value:VARIANTS)if(!installed(value))throw new IllegalArgumentException("All three show references must be installed before random playback.");
+        return StageShowFrames.nextVariant(VARIANTS,LAST_VARIANTS.get(key(s.scope,s.name)),bound->java.util.concurrent.ThreadLocalRandom.current().nextInt(bound));
+    }
+    private static int request(FabricClientCommandSource src,String name,String forced,boolean test){
+        try{
+            Stage s=require(name);if(!s.ready())return say(src,"Map stage, backdrop and upper corners, facing and viewer before starting.",false);
+            if(!test&&PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost())return say(src,"Party host starts the shared show. Use test for local rehearsal.",false);
+            if(PartyParade.active()||PartyNightShow.active())return say(src,"Stop the other active show first.",false);
+            String selected=choose(s,forced==null?s.reference:variantOrThrow(forced));
+            if(stage!=null){if(shared&&!remote)publish(false);clear(true);}
+            preview="";pending=new Pending(s,selected,Minecraft.getInstance().level,test);ensureData(selected);
+            if(CACHE.containsKey(selected)){beginPending();return say(src,"Stage performance starts in four seconds.",true);}
+            return say(src,"Loading the installed stage reference.",true);
+        }catch(Exception e){return say(src,e.getMessage(),false);}
+    }
+    private static void ensureData(String ref){
+        if(CACHE.containsKey(ref)||loading!=null)return;
+        var resources=Minecraft.getInstance().getResourceManager();loadingVariant=ref;
+        loading=CompletableFuture.supplyAsync(()->{
+            try{
+                var r=resources.getResource(referencePath(ref,false));if(r.isPresent())try(var in=r.get().open()){return StageShowFrames.read(in);}
+                var gz=resources.getResource(referencePath(ref,true));if(gz.isPresent())try(var in=new GZIPInputStream(gz.get().open())){return StageShowFrames.read(in);}
+                throw new IOException("Missing stage reference");
+            }catch(IOException e){throw new java.util.concurrent.CompletionException(e);}
+        });
+    }
+    private static boolean audioPresent(StageShowFrames.Data d){
+        return Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath("partygames","sounds/"+d.audio()+".ogg")).isPresent();
+    }
+    private static void beginPending(){
+        Pending p=pending;if(p==null)return;StageShowFrames.Data d=CACHE.get(p.variant);
+        if(d==null){ensureData(p.variant);return;}pending=null;
+        if(p.world!=Minecraft.getInstance().level||!inWorld(p.stage)||(!p.test&&PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost()))return;
+        if(!audioPresent(d)){notice("The installed stage soundtrack is missing.");return;}
+        install(p.stage,p.variant,UUID.randomUUID().toString(),System.currentTimeMillis()+COUNTDOWN,false,!p.test&&PartyGamesRelayClient.isConnected(),PartyGamesRelayClient.playerId(),d.durationMs());
+        LAST_VARIANTS.put(key(p.stage.scope,p.stage.name),p.variant);try{save();}catch(IOException ignored){}publish(true);
+    }
+    private static void install(Stage next,String ref,String id,long start,boolean guest,boolean party,String host,long duration){
+        clear(true);stage=next;variant=ref;session=id;startAt=start;remote=guest;shared=party;owner=host;expectedDuration=duration;world=Minecraft.getInstance().level;
+        audioAttempted=false;sequence=lastSequence=0;ticks=0;data=CACHE.get(ref);ensureData(ref);
+    }
+    private static long elapsed(){return System.currentTimeMillis()-startAt;}
+    public static boolean active(){return stage!=null;}
+    private static boolean previewVisible(){return !preview.isBlank()&&previewWorld==Minecraft.getInstance().level;}
+    public static boolean visible(){return previewVisible()||stage!=null&&data!=null;}
+    private static void retire(String id){if(id==null||id.isEmpty())return;RETIRED.add(id);while(RETIRED.size()>40)RETIRED.remove(RETIRED.iterator().next());}
+    private static void clear(boolean remember){
+        if(remember)retire(session);if(sound!=null){try{Minecraft.getInstance().getSoundManager().stop(sound);}catch(RuntimeException ignored){}sound=null;}
+        stage=null;data=null;world=null;session=owner=variant="";shared=remote=false;
+    }
+    private static void publish(boolean active){
+        if(!shared||remote||stage==null||!PartyGamesRelayClient.isHost())return;
+        var j=new JsonObject();j.addProperty("session",session);j.addProperty("active",active);j.addProperty("seq",++sequence);j.addProperty("elapsed",elapsed());
+        if(active){j.add("stage",encode(stage));j.addProperty("variant",variant);j.addProperty("durationMs",expectedDuration);}PartyGamesRelayClient.sendStageShowEvent(j);
+    }
+    private static boolean host(String actor){return PartyGamesRelayClient.players().stream().anyMatch(p->p.host()&&p.id().equals(actor));}
+    public static void receive(String actor,JsonObject j){
+        if(!opted||actor==null||actor.equals(PartyGamesRelayClient.playerId())||!PartyGamesRelayClient.isConnected()||!host(actor)||j==null)return;
+        try{
+            String id=j.get("session").getAsString();UUID.fromString(id);if(RETIRED.contains(id)||ignored.equals(id))return;
+            long seq=j.get("seq").getAsLong();if(seq<1||seq>1_000_000)return;
+            boolean same=stage!=null&&remote&&owner.equals(actor)&&session.equals(id);if(same&&seq<=lastSequence)return;
+            if(!j.get("active").getAsBoolean()){if(same)clear(true);else retire(id);return;}
+            String ref=variantOrThrow(j.get("variant").getAsString());long duration=j.get("durationMs").getAsLong();if(ref.equals("villains")||duration<1||duration>StageShowFrames.MAX_DURATION_MS||!installed(ref))return;
+            long age=j.get("elapsed").getAsLong(),corrected=StageShowFrames.reconcileStart(startAt,System.currentTimeMillis(),age,duration,!same);
+            if(!same){
+                if(stage!=null&&!remote||PartyNightShow.active()||PartyParade.active())return;
+                Stage s=decode(j.getAsJsonObject("stage"),scope());if(!inWorld(s)||!s.ready())return;
+                pending=null;install(s,ref,id,corrected,true,true,actor,duration);
+            }else{if(!variant.equals(ref)||duration!=expectedDuration)return;startAt=corrected;}
+            lastSequence=seq;
+        }catch(RuntimeException ignored){}
+    }
+    private static final class ShowSound extends AbstractTickableSoundInstance{
+        final String id=session;final long duration=expectedDuration;
+        ShowSound(String track){super(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames",track)),SoundSource.RECORDS,RandomSource.create());looping=false;relative=true;attenuation=SoundInstance.Attenuation.NONE;volume=1;pitch=1;x=y=z=0;}
+        @Override public void tick(){if(stage==null||!id.equals(session)||elapsed()>duration+500)stop();}
+    }
+    private static void audio(long ms){
+        if(audioAttempted||ms<0||data==null)return;audioAttempted=true;
+        // SoundManager cannot seek; never restart the soundtrack at the wrong timestamp for a late joiner.
+        if(ms>900){if(remote)notice("Joined the visuals in progress; soundtrack begins with the next full performance.");return;}
+        if(!audioPresent(data))return;
+        try{sound=new ShowSound(data.audio());Minecraft.getInstance().getSoundManager().play(sound);}catch(RuntimeException ignored){}
+    }
+    public static void tick(){
+        var c=Minecraft.getInstance();if(previewWorld!=c.level)preview="";if(pending!=null&&pending.world!=c.level)pending=null;
+        if(loading!=null&&loading.isDone()){
+            String ref=loadingVariant;try{StageShowFrames.Data d=loading.join();CACHE.put(ref,d);}
+            catch(RuntimeException e){if(pending!=null&&pending.variant.equals(ref)){pending=null;notice("Stage show reference could not be loaded.");}
+                if(stage!=null&&variant.equals(ref)){if(shared&&!remote)publish(false);clear(true);notice("Stage show reference could not be loaded.");}}
+            finally{loading=null;loadingVariant="";}
+        }
+        if(pending!=null)beginPending();
+        if(stage==null)return;
+        if(world!=c.level||c.level==null||shared&&!PartyGamesRelayClient.isConnected()||remote&&!host(owner)||shared&&!remote&&!PartyGamesRelayClient.isHost()){clear(true);return;}
+        if(data==null){data=CACHE.get(variant);ensureData(variant);if(data!=null&&data.durationMs()!=expectedDuration){clear(true);notice("Stage show data differs from the host. Update your mod.");return;}}
+        long ms=elapsed();if(ms>=expectedDuration){if(!remote)publish(false);clear(true);notice("Stage performance finished.");return;}
+        audio(ms);if(!remote&&++ticks>=80){ticks=0;publish(true);}
+    }
+
+    private static void line(VertexConsumer out,PoseStack.Pose pose,double x,double y,double z,double X,double Y,double Z,int color,float width){
+        double dx=X-x,dy=Y-y,dz=Z-z,n=Math.sqrt(dx*dx+dy*dy+dz*dz);if(n<.0001)return;
+        out.addVertex(pose,(float)x,(float)y,(float)z).setColor(color).setNormal(pose,(float)(dx/n),(float)(dy/n),(float)(dz/n)).setLineWidth(width);
+        out.addVertex(pose,(float)X,(float)Y,(float)Z).setColor(color).setNormal(pose,(float)(dx/n),(float)(dy/n),(float)(dz/n)).setLineWidth(width);
+    }
+    private static void outline(VertexConsumer out,PoseStack.Pose p,Bounds b,int color){
+        if(b==null)return;double x=b.minX(),y=b.minY(),z=b.minZ(),X=b.maxX(),Y=b.maxY(),Z=b.maxZ();
+        for(double h:new double[]{y,Y}){line(out,p,x,h,z,X,h,z,color,4);line(out,p,X,h,z,X,h,Z,color,4);line(out,p,X,h,Z,x,h,Z,color,4);line(out,p,x,h,Z,x,h,z,color,4);}
+        for(double a:new double[]{x,X})for(double c:new double[]{z,Z})line(out,p,a,y,c,a,Y,c,color,4);
+    }
+    private static void showPreview(LevelRenderContext ctx,PoseStack stack){
+        if(!previewVisible())return;Stage s=named(preview);if(!inWorld(s))return;
+        var player=Minecraft.getInstance().player;if(player==null)return;
+        Point origin=s.floor!=null?s.floor.center():s.backdrop!=null?s.backdrop.center():s.upper!=null?s.upper.center():s.viewer;
+        if(origin!=null&&player.distanceToSqr(origin.x,origin.y,origin.z)>384*384)return;
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(p,out)->{
+            outline(out,p,s.floor,0xff57ff85);outline(out,p,s.backdrop,0xff50dcff);outline(out,p,s.upper,0xffef5dff);
+            if(s.viewer!=null){Point v=s.viewer;line(out,p,v.x-.5,v.y+.1,v.z,v.x+.5,v.y+.1,v.z,0xffffd350,5);line(out,p,v.x,v.y+.1,v.z-.5,v.x,v.y+.1,v.z+.5,0xffffd350,5);line(out,p,v.x,v.y,v.z,v.x,v.y+2,v.z,0xffffd350,5);}
+        });
+    }
+    public static void render(LevelRenderContext ctx,PoseStack stack){
+        showPreview(ctx,stack);
+        Stage s=stage;StageShowFrames.Data ref=data;if(s==null||ref==null||s.floor==null)return;
+        long ms=elapsed();if(ms<0||ms>=ref.durationMs())return;Point origin=s.floor.center();var player=Minecraft.getInstance().player;
+        if(player==null||player.distanceToSqr(origin.x,origin.y,origin.z)>384*384)return;
+        final StageShowFrames.Pair pair=ref.pair(ms);final boolean low=reduced;
+        float nx=s.facing.dx(),nz=s.facing.dz(),rx=nz,rz=-nx;
+        stack.pushPose();stack.translate(origin.x,origin.y,origin.z);
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(p,out)->{
+            projection(out,p,s.backdrop,s.facing,origin,pair.a().backdrop(),pair.b().backdrop(),pair.fraction(),rx,rz,nx,nz,low);
+            projection(out,p,s.upper,s.facing,origin,pair.a().upper(),pair.b().upper(),pair.fraction(),rx,rz,nx,nz,low);
+            for(StageShowFrames.Actor a:pair.a().actors())actor(out,p,s,origin,StageShowFrames.actorAt(a,pair.b().actors(),pair.fraction()),ms,rx,rz,nx,nz);
+        });
+        stack.popPose();
+    }
+    private static void projection(VertexConsumer out,PoseStack.Pose p,Bounds zone,PartyNightShowSetup.Facing f,Point origin,StageShowFrames.Panel a,StageShowFrames.Panel b,double fraction,float rx,float rz,float nx,float nz,boolean low){
+        if(zone==null||(a==null&&b==null))return;int w=Math.max(a==null?1:a.w(),b==null?1:b.w()),h=Math.max(a==null?1:a.h(),b==null?1:b.h());if(low){w=Math.max(1,w/2);h=Math.max(1,h/2);}double width=zone.width(f),height=zone.height();
+        for(int v=0;v<h;v++)for(int u=0;u<w;u++){
+            int color=StageShowFrames.panelCell(a,b,u,v,w,h,fraction);if((color&0xffffff)==0)continue;
+            Point c=zone.at(f,(u+.5)/w,zone.maxY()-(v+.5)*height/h,0);
+            float x=(float)(c.x-origin.x+.025*nx),y=(float)(c.y-origin.y),z=(float)(c.z-origin.z+.025*nz),hw=(float)(width/w*.502),hh=(float)(height/h*.502);
+            face(out,p,x-rx*hw,y-hh,z-rz*hw,x+rx*hw,y-hh,z+rz*hw,x+rx*hw,y+hh,z+rz*hw,x-rx*hw,y+hh,z-rz*hw,nx,0,nz,0xe8000000|color);
+        }
+    }
+    private static void actor(VertexConsumer out,PoseStack.Pose p,Stage s,Point origin,StageShowFrames.Actor a,long ms,float rx,float rz,float nx,float nz){
+        double gy=s.floor.minY()+1+a.y()*Math.max(0,s.floor.height()-1);
+        Point pos=s.floor.at(s.facing,.04+.92*a.x(),gy,.04+.92*a.z());float x=(float)(pos.x-origin.x),y=(float)(pos.y-origin.y),z=(float)(pos.z-origin.z),scale=(float)(a.height()/1.9);
+        float sin=(float)Math.sin(Math.toRadians(a.yaw())),cos=(float)Math.cos(Math.toRadians(a.yaw()));
+        float R=rx*cos+nx*sin,S=rz*cos+nz*sin,N=nx*cos-rx*sin,Z=nz*cos-rz*sin;
+        int primary=0xff000000|a.color(),head=0xff000000|a.headColor(),dark=shade(primary,.55f),accent=shade(primary,1.23f);
+        float swing=.07f*(float)Math.sin(ms*.008+a.id().hashCode())*scale;String role=a.role().toLowerCase(Locale.ROOT);
+        box(out,p,x,y,z,0,.98f*scale,0,.36f*scale,.67f*scale,.22f*scale,R,S,N,Z,primary);
+        box(out,p,x,y,z,0,1.59f*scale,0,.245f*scale,.245f*scale,.245f*scale,R,S,N,Z,head);
+        for(int side:new int[]{-1,1}){
+            box(out,p,x,y,z,side*.18f*scale,.28f*scale,side*swing,.17f*scale,.28f*scale,.18f*scale,R,S,N,Z,dark);
+            box(out,p,x,y,z,side*.48f*scale,(a.armsUp()?1.34f:.96f)*scale,-side*swing,.115f*scale,.29f*scale,.115f*scale,R,S,N,Z,accent);
+            box(out,p,x,y,z,side*.48f*scale,(a.armsUp()?1.66f:.61f)*scale,-side*swing,.115f*scale,.10f*scale,.115f*scale,R,S,N,Z,head);
+            // Tiny contrasting eyes sit at the front of the stylised block head.
+            box(out,p,x,y,z,side*.09f*scale,1.66f*scale,.247f*scale,.032f*scale,.030f*scale,.008f*scale,R,S,N,Z,0xff392c39);
+        }
+        if(role.contains("cruella")){
+            box(out,p,x,y,z,-.13f*scale,1.81f*scale,0,.135f*scale,.09f*scale,.27f*scale,R,S,N,Z,0xfff1eeee);
+            box(out,p,x,y,z,.13f*scale,1.81f*scale,0,.135f*scale,.09f*scale,.27f*scale,R,S,N,Z,0xff201e28);
+            box(out,p,x,y,z,0,.94f*scale,-.20f*scale,.40f*scale,.63f*scale,.07f*scale,R,S,N,Z,0xfff0e9dd);
+        }else if(role.contains("hook")){
+            box(out,p,x,y,z,0,1.80f*scale,0,.39f*scale,.06f*scale,.29f*scale,R,S,N,Z,0xff9c193d);
+            box(out,p,x,y,z,0,1.90f*scale,0,.22f*scale,.10f*scale,.20f*scale,R,S,N,Z,0xffba2444);
+            box(out,p,x,y,z,.27f*scale,1.99f*scale,0,.08f*scale,.24f*scale,.025f*scale,R,S,N,Z,0xffeddaff);
+            box(out,p,x,y,z,-.48f*scale,.48f*scale,0,.10f*scale,.10f*scale,.10f*scale,R,S,N,Z,0xffd7dce7);
+        }else if(role.contains("maleficent")){
+            box(out,p,x,y,z,0,1.81f*scale,0,.25f*scale,.09f*scale,.25f*scale,R,S,N,Z,0xff201829);
+            for(int side:new int[]{-1,1}){box(out,p,x,y,z,side*.19f*scale,1.98f*scale,0,.085f*scale,.20f*scale,.085f*scale,R,S,N,Z,0xff21172f);box(out,p,x,y,z,side*.27f*scale,2.17f*scale,0,.055f*scale,.12f*scale,.06f*scale,R,S,N,Z,0xff241b30);}
+            box(out,p,x,y,z,0,.80f*scale,-.21f*scale,.39f*scale,.67f*scale,.07f*scale,R,S,N,Z,0xff271733);
+        }else if(role.contains("queen")||role.contains("mirror")){
+            box(out,p,x,y,z,0,1.84f*scale,0,.25f*scale,.08f*scale,.21f*scale,R,S,N,Z,0xffddbb53);
+            for(int side:new int[]{-1,0,1})box(out,p,x,y,z,side*.17f*scale,1.96f*scale,0,.055f*scale,.09f*scale,.08f*scale,R,S,N,Z,0xffffd86d);
+        }else box(out,p,x,y,z,0,1.81f*scale,0,.25f*scale,.07f*scale,.25f*scale,R,S,N,Z,dark);
+    }
+    private static int shade(int c,float gain){
+        int r=Math.min(255,Math.round((c>>16&255)*gain)),g=Math.min(255,Math.round((c>>8&255)*gain)),b=Math.min(255,Math.round((c&255)*gain));return (c&0xff000000)|(r<<16)|(g<<8)|b;
+    }
+    private static void box(VertexConsumer out,PoseStack.Pose p,float X,float Y,float Z,float u,float v,float d,float w,float h,float depth,float rx,float rz,float nx,float nz,int color){
+        float x=X+u*rx+d*nx,y=Y+v,z=Z+u*rz+d*nz;
+        float[] xx={x-w*rx-depth*nx,x+w*rx-depth*nx,x+w*rx+depth*nx,x-w*rx+depth*nx};
+        float[] zz={z-w*rz-depth*nz,z+w*rz-depth*nz,z+w*rz+depth*nz,z-w*rz+depth*nz};float b=y-h,t=y+h;
+        // Corner order is outward-facing in the audience's coordinate system.
+        side(out,p,xx,zz,3,2,b,t,nx,nz,color);side(out,p,xx,zz,1,0,b,t,-nx,-nz,shade(color,.75f));
+        side(out,p,xx,zz,2,1,b,t,rx,rz,shade(color,.85f));side(out,p,xx,zz,0,3,b,t,-rx,-rz,shade(color,.85f));
+        face(out,p,xx[3],t,zz[3],xx[2],t,zz[2],xx[1],t,zz[1],xx[0],t,zz[0],0,1,0,shade(color,1.08f));
+        face(out,p,xx[0],b,zz[0],xx[1],b,zz[1],xx[2],b,zz[2],xx[3],b,zz[3],0,-1,0,shade(color,.64f));
+    }
+    private static void side(VertexConsumer out,PoseStack.Pose p,float[] x,float[] z,int a,int b,float bottom,float top,float nX,float nZ,int color){
+        face(out,p,x[a],bottom,z[a],x[b],bottom,z[b],x[b],top,z[b],x[a],top,z[a],nX,0,nZ,color);
+    }
+    private static void face(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float a,float b,float c,float d,float e,float f,float g,float h,float i,float nx,float ny,float nz,int color){
+        vertex(out,p,x,y,z,0,1,nx,ny,nz,color);vertex(out,p,a,b,c,1,1,nx,ny,nz,color);vertex(out,p,d,e,f,1,0,nx,ny,nz,color);vertex(out,p,g,h,i,0,0,nx,ny,nz,color);
+    }
+    private static void vertex(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float u,float v,float nx,float ny,float nz,int color){
+        out.addVertex(p,x,y,z).setColor(color).setUv(u,v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(p,nx,ny,nz);
+    }
+}

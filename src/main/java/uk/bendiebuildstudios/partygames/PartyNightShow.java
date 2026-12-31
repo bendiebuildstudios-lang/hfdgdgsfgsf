@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
@@ -65,13 +66,13 @@ public final class PartyNightShow {
     public static LiteralArgumentBuilder<FabricClientCommandSource> startCommand(){return ClientCommands.literal("start")
         .requires(s->PartyGamesClient.authorizedDeveloper())
         .executes(c->request(c.getSource(),null,false))
-        .then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->request(c.getSource(),StringArgumentType.getString(c,"name"),false)));}
+        .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->request(c.getSource(),StringArgumentType.getString(c,"name"),false)));}
     public static LiteralArgumentBuilder<FabricClientCommandSource> testCommand(){return ClientCommands.literal("test")
         .requires(s->PartyGamesClient.authorizedDeveloper())
         .executes(c->request(c.getSource(),null,true))
-        .then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->request(c.getSource(),StringArgumentType.getString(c,"name"),true)));}
+        .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->request(c.getSource(),StringArgumentType.getString(c,"name"),true)));}
     public static LiteralArgumentBuilder<FabricClientCommandSource> stopCommand(){return ClientCommands.literal("stop")
-        .executes(c->{if(pending==null&&stage==null)return feedback(c.getSource(),"No night show running.",false);
+        .executes(c->{if(pending==null&&stage==null){PartyNightShowHideArea.hidePreview();return feedback(c.getSource(),"No night show running; any hide preview restored.",true);}
             if(stage!=null){if(shared&&!remote)publish(false);else if(remote)ignored=session;clear();}pending=null;
             return feedback(c.getSource(),"Night show stopped on this client.",true);});}
     public static LiteralArgumentBuilder<FabricClientCommandSource> statusCommand(){return ClientCommands.literal("status")
@@ -124,7 +125,7 @@ public final class PartyNightShow {
     }
     private static void install(PartyNightShowSetup.Stage next,String id,long start,boolean guest,boolean party,String host){
         clear();stage=next;session=id;startAt=start;remote=guest;shared=party;owner=host;
-        world=Minecraft.getInstance().level;audioAttempted=false;sequence=lastSequence=0;ticks=0;pairIndex=-1;
+        world=Minecraft.getInstance().level;PartyNightShowHideArea.start(next);audioAttempted=false;sequence=lastSequence=0;ticks=0;pairIndex=-1;
         ensureData();if(data!=null)buildCells();
     }
     private static long elapsed(){return System.currentTimeMillis()-startAt;}
@@ -132,7 +133,7 @@ public final class PartyNightShow {
     public static boolean active(){return stage!=null;}
     private static void retire(String id){if(id==null||id.isEmpty())return;RETIRED.add(id);while(RETIRED.size()>32)RETIRED.remove(RETIRED.iterator().next());}
     private static void clear(){
-        leaveWatchArea();retire(session);if(sound!=null){try{Minecraft.getInstance().getSoundManager().stop(sound);}catch(RuntimeException ignored){}sound=null;}
+        PartyNightShowHideArea.stop();leaveWatchArea();retire(session);if(sound!=null){try{Minecraft.getInstance().getSoundManager().stop(sound);}catch(RuntimeException ignored){}sound=null;}
         stage=null;world=null;session=owner="";shared=remote=false;pair=null;pairIndex=-1;cells=List.of();
     }
     private static void publish(boolean active){

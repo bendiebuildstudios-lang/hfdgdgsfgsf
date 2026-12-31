@@ -53,6 +53,12 @@ jobs:
           bash tests/nightshow-smoke.sh
           bash tests/rhythm-smoke.sh
           bash tests/ride-smoke.sh
+          bash tests/memory-four-smoke.sh
+          bash tests/guide-smoke.sh
+          bash tests/stageshow-smoke.sh
+          mkdir -p /tmp/night-hide-smoke
+          javac -d /tmp/night-hide-smoke src/main/java/uk/bendiebuildstudios/partygames/NightShowHideBounds.java tests/NightShowHideSmoke.java
+          java -cp /tmp/night-hide-smoke NightShowHideSmoke
 
       - name: Build (retry transient dependency-download failures)
         shell: bash

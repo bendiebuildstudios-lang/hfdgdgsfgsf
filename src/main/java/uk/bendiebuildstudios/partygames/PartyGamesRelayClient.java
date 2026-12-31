@@ -245,6 +245,13 @@ public final class PartyGamesRelayClient {
                     String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
                     if(players().stream().noneMatch(p->p.host()&&p.id().equals(actor)))return;
                     Minecraft.getInstance().execute(()->PartyParade.receive(actor,data));
+                } else if(event.equals("memory_four_event")&&message.has("data")){
+                    String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
+                    Minecraft.getInstance().execute(()->PartyMemoryFour.receive(actor,data));
+                } else if(event.equals("stageshow_view")&&message.has("data")){
+                    String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
+                    if(players().stream().noneMatch(p->p.host()&&p.id().equals(actor)))return;
+                    Minecraft.getInstance().execute(()->PartyStageShow.receive(actor,data));
                 } else if(event.equals("ride_event")&&message.has("data")){
                     String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
                     Minecraft.getInstance().execute(()->PartyRhythmRide.receive(actor,data));
@@ -625,6 +632,8 @@ public final class PartyGamesRelayClient {
     public static void sendPartyBoardTable(JsonObject data){memoryEvent("party_board_table",data,false);}
     public static void sendParadeEvent(JsonObject data){memoryEvent("parade_view",data,true);}
     public static void sendNightShowEvent(JsonObject data){memoryEvent("nightshow_view",data,true);}
+    public static void sendStageShowEvent(JsonObject data){memoryEvent("stageshow_view",data,true);}
+    public static void sendMemoryFourEvent(JsonObject data,boolean hostOnly){memoryEvent("memory_four_event",data,hostOnly);}
     public static void sendRhythmEvent(JsonObject data,boolean hostOnly){memoryEvent("rhythm_event",data,hostOnly);}
     public static void sendRideEvent(JsonObject data,boolean hostOnly){memoryEvent("ride_event",data,hostOnly);}
     public static void sendFamilyCardEvent(String event,JsonObject data){memoryEvent(event,data,event.equals("family_cards_view"));}

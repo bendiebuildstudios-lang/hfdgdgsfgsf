@@ -73,7 +73,7 @@ public final class PartyGamesWorldRenderer {
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
         if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
-            && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
+            && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         // Use a private stack: other renderers (notably shader pipelines) may leave the event stack empty.
@@ -89,6 +89,8 @@ public final class PartyGamesWorldRenderer {
         if(PartyNightShowSetup.visible())PartyNightShowSetup.render(context,poseStack);
         if(PartyNightShow.visible())PartyNightShow.render(context,poseStack);
         if(PartyRhythmRide.visible())PartyRhythmRide.render(context,poseStack);
+        if(PartyMemoryFour.visible())PartyMemoryFour.render(context,poseStack);
+        if(PartyStageShow.visible())PartyStageShow.render(context,poseStack);
         if(PartyMystery.playing())drawMystery(context,poseStack,client);
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
         if (amongUs || amongUsPreview || PartyMapEditor.lightsTest())drawAmongUsMapProps(context,poseStack);

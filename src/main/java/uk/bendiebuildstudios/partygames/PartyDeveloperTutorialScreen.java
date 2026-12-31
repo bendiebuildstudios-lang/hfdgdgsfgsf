@@ -12,11 +12,9 @@ import net.minecraft.network.chat.Component;
  * tutorial and one start path because they are aliases for the same mode.
  */
 public final class PartyDeveloperTutorialScreen extends Screen {
-    private static final String[] SECTIONS = {"Among Us", "Hide and Seek", "Bingo Hall", "Hunger Games / BR", "Hot Potato", "Cosmetics", "ImagineFun", "Memory Builders", "Build & Guess", "Board Tables", "Hangman Display", "Parade", "Nighttime Show"};
-    private static final String[] MODES = {"amongus","hidenseek","bingo","hungergames","hotpotato","cosmetics","imaginefun","memorybuilders","buildguess","gametable","hangmandisplay","parade","show"};
-    private static final List<List<String>> PAGES = List.of(PartySetupGuides.AMONG_US, PartySetupGuides.HIDE_SEEK,
-        PartySetupGuides.BINGO, PartySetupGuides.HUNGER_GAMES, PartySetupGuides.HOT_POTATO,
-        PartySetupGuides.COSMETICS, PartySetupGuides.IMAGINE_FUN, PartySetupGuides.MEMORY_BUILDERS,PartySetupGuides.BUILD_GUESS,PartySetupGuides.GAME_TABLES,PartySetupGuides.HANGMAN_DISPLAY,PartySetupGuides.PARADE,PartySetupGuides.NIGHT_SHOW);
+    private static final String[] MODES = PartySetupGuides.modes().toArray(String[]::new);
+    private static final String[] SECTIONS = java.util.Arrays.stream(MODES).map(PartySetupGuides::label).toArray(String[]::new);
+    private static final List<List<String>> PAGES = java.util.Arrays.stream(MODES).map(PartySetupGuides::forMode).toList();
 
     private static final int[] RESUME_PAGES = new int[SECTIONS.length];
     private int section = -1;
@@ -31,8 +29,7 @@ public final class PartyDeveloperTutorialScreen extends Screen {
 
     public PartyDeveloperTutorialScreen(String mode) {
         super(Component.literal("Party Games Developer Tutorials"));
-        if ("br".equals(mode)) mode = "hungergames";
-        if ("if".equals(mode)) mode = "imaginefun";
+        mode = PartySetupGuides.canonical(mode);
         for (int i=0;i<MODES.length;i++) if (MODES[i].equals(mode)) {section=i;page=RESUME_PAGES[i];}
     }
 
@@ -104,8 +101,8 @@ public final class PartyDeveloperTutorialScreen extends Screen {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         graphics.centeredText(font, Component.literal("PARTY GAMES • DEVELOPER GUIDE"), width / 2, top + 18, 0xFFFFD85A);
         if (section < 0) {
-            graphics.centeredText(font, Component.literal("Choose a setup walkthrough."), width / 2, top + 44, 0xFFFFFFFF);
-            graphics.centeredText(font, Component.literal("Use the commands in order while building your map."), width / 2, top + 60, 0xFFB9C8E8);
+            graphics.centeredText(font, Component.literal("Choose a game or event walkthrough."), width / 2, top + 44, 0xFFFFFFFF);
+            graphics.centeredText(font, Component.literal("Map setup, controls and gameplay • spoiler-free events"), width / 2, top + 60, 0xFFB9C8E8);
             return;
         }
         graphics.centeredText(font, Component.literal(SECTIONS[section].toUpperCase(java.util.Locale.ROOT)), width / 2, top + 34, 0xFFFFFFFF);

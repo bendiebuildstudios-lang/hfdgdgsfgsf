@@ -464,24 +464,34 @@ public final class PartyMapEditor {
  }
  private static void showGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String selected=guideMode.isBlank()?mapGameMode:guideMode;
-  String[] stepArray=PartySetupGuides.forMode(selected).toArray(new String[0]);
-  if(guideStep<0||guideStep>=stepArray.length){source.sendFeedback(Component.literal("§aMAP SETUP GUIDE COMPLETE."));return;}
-  var line=Component.literal("§6STEP "+(guideStep+1)+"/"+stepArray.length+" — §f"+stepArray[guideStep]+" ");
-  Component next=Component.literal("§a§l[NEXT]").withStyle(Style.EMPTY.withColor(0x55FF55).withClickEvent(new ClickEvent.RunCommand("/amap next")));
-  source.sendFeedback(line.append(next));
+  var steps=PartySetupGuides.forMode(selected);
+  if(guideStep<0)guideStep=0;
+  var previous=Component.literal(" §b§l[PREVIOUS]").withStyle(Style.EMPTY.withColor(0x55CCFF).withClickEvent(new ClickEvent.RunCommand("/amap guideback")));
+  var all=Component.literal(" §e[ALL GUIDES]").withStyle(Style.EMPTY.withColor(0xFFDD55).withClickEvent(new ClickEvent.RunCommand("/amap guide all")));
+  if(guideStep>=steps.size()){source.sendFeedback(Component.literal("§a"+PartySetupGuides.label(selected).toUpperCase(Locale.ROOT)+" GUIDE COMPLETE.").append(previous).append(all));return;}
+  var line=Component.literal("§6"+PartySetupGuides.label(selected)+" • STEP "+(guideStep+1)+"/"+steps.size()+" — §f"+steps.get(guideStep));
+  if(guideStep>0)line.append(previous);
+  line.append(Component.literal(" §a§l[NEXT]").withStyle(Style.EMPTY.withColor(0x55FF55).withClickEvent(new ClickEvent.RunCommand("/amap next"))));
+  source.sendFeedback(line.append(all));
  }
  public static int guide(String mode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  String selected=mode.toLowerCase(Locale.ROOT);
-  if(selected.equals("br")||selected.equals("hungergames")){guideMode="hungergames";return HungerGamesMapManager.guide(source);}
-  if(!List.of("amongus","hidenseek","hotpotato","murdermystery").contains(selected)){source.sendFeedback(Component.literal("§cUnknown game mode."));return 0;}
+  String selected=PartySetupGuides.canonical(mode);
+  if(selected.isBlank()||selected.equals("all"))return guide(source);
+  if(selected.equals("current")){selected=PartySetupGuides.canonical(mapGameMode);if(!PartySetupGuides.known(selected))return guide(source);guideMode=selected;guideStep=!mapName.isBlank()&&Files.exists(file(mapName))?1:0;showGuide(source);return 1;}
+  if(!PartySetupGuides.known(selected)){source.sendFeedback(Component.literal("§cUnknown guide. Use /amap guide to choose a game or event."));return 0;}
   guideMode=selected;guideStep=0;showGuide(source);return 1;
  }
  public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  guideMode=mapGameMode;
-  if("hungergames".equals(guideMode))return HungerGamesMapManager.guide(source);
-  guideStep=!mapName.isBlank()&&Files.exists(file(mapName))?1:0;showGuide(source);return 1;
+  Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new PartyDeveloperTutorialScreen()));
+  source.sendFeedback(Component.literal("§aOpening all game and event guides. Use /amap guide <mode> for the chat walkthrough or /amap guide current for the edited map."));return 1;
  }
- public static int nextGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if("hungergames".equals(guideMode))return HungerGamesMapManager.nextGuide(source);if(guideStep<0)guideStep=0;else guideStep++;showGuide(source);return 1;}
+ public static int nextGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  // An HG map created through the legacy editor retains its existing automatic guide cursor.
+  if("hungergames".equals(guideMode)&&guideStep<0)return HungerGamesMapManager.nextGuide(source);
+  if(guideMode.isBlank()&&guideStep<0)return guide(source);
+  if(guideStep<0)guideStep=0;else guideStep=Math.min(PartySetupGuides.forMode(guideMode).size(),guideStep+1);showGuide(source);return 1;
+ }
+ public static int previousGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if(guideMode.isBlank()&&guideStep<0)return guide(source);guideStep=Math.max(0,guideStep-1);showGuide(source);return 1;}
  private static void completeGuide(int step,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){if(guideStep==step && (guideMode.isBlank() || guideMode.equals(mapGameMode))){guideStep++;showGuide(source);}}
  public static int removeBot(String mode,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   var player=Minecraft.getInstance().player;

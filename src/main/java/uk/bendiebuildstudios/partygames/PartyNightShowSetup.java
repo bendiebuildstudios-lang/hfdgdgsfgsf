@@ -174,7 +174,7 @@ public final class PartyNightShowSetup {
     private static int clear(String name,FabricClientCommandSource src){
         try{Stage s=require(name);String k=key(s.worldKey(),s.name());stages.remove(k);String before=selected.get(s.worldKey());boolean was=s.name().equalsIgnoreCase(before==null?"":before);if(was)selected.remove(s.worldKey());
             try{save();}catch(Exception e){stages.put(k,s);if(was)selected.put(s.worldKey(),before);throw e;}
-            if(previewName.equalsIgnoreCase(s.name()))previewName="";return say(src,"Removed stage "+s.name()+". World unchanged.",true);
+            if(previewName.equalsIgnoreCase(s.name()))previewName="";PartyNightShowHideArea.forget(s);return say(src,"Removed stage "+s.name()+". World unchanged.",true);
         }catch(Exception e){return say(src,e.getMessage(),false);}
     }
     private static Point feet(){var p=Minecraft.getInstance().player;if(p==null)throw new IllegalStateException("Join the world first.");return new Point(p.getX(),p.getY(),p.getZ());}
@@ -182,7 +182,7 @@ public final class PartyNightShowSetup {
         try{if(scan!=null)throw new IllegalArgumentException("A facade scan is already running.");var c=Minecraft.getInstance();if(c.level==null)throw new IllegalStateException("Join the world first.");Stage s=require(name);scan=new Scan(s,c.level);return say(src,"Scanning front facade from "+s.facing().name().toLowerCase(Locale.ROOT)+". Only loaded blocks will be sampled.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
     }
     public static void tick(){
-        var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";
+        PartyNightShowHideArea.tick();var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";
         if(scan==null)return;Scan active=scan;
         if(c.level==null||c.level!=active.world||named(active.stage.name())!=active.stage){scan=null;notice("Facade scan cancelled because the world or stage changed.");return;}
         Stage s=active.stage;int budget=128;
@@ -238,17 +238,18 @@ public final class PartyNightShowSetup {
         root.then(ClientCommands.literal("goto").then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->{try{Stage s=require(StringArgumentType.getString(c,"name"));var p=Minecraft.getInstance().player;if(p==null||s.warp().isBlank())return say(c.getSource(),"No arrival warp configured.",false);p.connection.sendCommand("warp "+s.warp());return say(c.getSource(),"Requested /warp "+s.warp(),true);}catch(Exception e){return say(c.getSource(),e.getMessage(),false);}})));
         root.then(ClientCommands.literal("watchradius").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("blocks",IntegerArgumentType.integer(4,128)).executes(c->update("",c.getSource(),s->s.withWatchRadius(IntegerArgumentType.getInteger(c,"blocks")))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->s.withWatchRadius(IntegerArgumentType.getInteger(c,"blocks")))))));
         root.then(ClientCommands.literal("list").executes(c->list(c.getSource())));
-        root.then(ClientCommands.literal("hide").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->{previewName="";return say(c.getSource(),"Stage outline hidden.",true);}));
+        root.then(PartyNightShowHideArea.commands());
+        for(String op:List.of("hide","done","finish"))root.then(ClientCommands.literal(op).requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->{previewName="";PartyNightShowHideArea.hidePreview();return say(c.getSource(),"Tower setup saved; setup outlines and hide-area preview dismissed.",true);}));
         return root;
     }
-    public static boolean visible(){return !previewName.isBlank()&&previewWorld==Minecraft.getInstance().level;}
+    public static boolean visible(){return PartyNightShowHideArea.previewVisible()||!previewName.isBlank()&&previewWorld==Minecraft.getInstance().level;}
     private static void line(VertexConsumer out,PoseStack.Pose pose,double a,double b,double c,double x,double y,double z,int color,float width){
         double dx=x-a,dy=y-b,dz=z-c,len=Math.sqrt(dx*dx+dy*dy+dz*dz);if(len<1e-5)return;
         out.addVertex(pose,(float)a,(float)b,(float)c).setColor((color>>16)&255,(color>>8)&255,color&255,(color>>>24)&255).setNormal(pose,(float)(dx/len),(float)(dy/len),(float)(dz/len)).setLineWidth(width);
         out.addVertex(pose,(float)x,(float)y,(float)z).setColor(color).setNormal(pose,(float)(dx/len),(float)(dy/len),(float)(dz/len)).setLineWidth(width);
     }
     public static void render(LevelRenderContext ctx,PoseStack stack){
-        if(!visible())return;Stage s=named(previewName);if(s==null)return;
+        PartyNightShowHideArea.renderPreview(ctx,stack);if(previewName.isBlank()||previewWorld!=Minecraft.getInstance().level)return;Stage s=named(previewName);if(s==null)return;
         double a=s.minX(),b=s.minY(),c=s.minZ(),x=s.maxX()+1d,y=s.maxY()+1d,z=s.maxZ()+1d;
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->{
             int green=0xff54ff8c,cyan=0xff52dfff,gold=0xffffd45d;

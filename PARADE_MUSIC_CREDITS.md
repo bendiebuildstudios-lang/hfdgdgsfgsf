@@ -6,3 +6,8 @@ Licensed under [Creative Commons Attribution 4.0 International](https://creative
 The user supplied the recording; it was converted to 32 kHz stereo Ogg Vorbis for in-game playback.
 
 Other supplied float recordings have been converted/trimmed from the files supplied by the project owner. No separate license is asserted here.
+
+Additional owner-supplied licensed tracks (converted to stereo Ogg Vorbis):
+- **Fairytale Waltz**, Kevin MacLeod ([Incompetech](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100232)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Coaster Theme Park Music 2**, Sascha Ende ([ENDE.APP](https://ende.app/en/song/12720-coaster-theme-park-music-2)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
