@@ -1216,6 +1216,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 })));
             java.util.function.Consumer<String> registerHungerGamesCommands = root -> dispatcher.register(ClientCommands.literal(root)
                 .executes(context -> openCommandDestination(MenuCommandRouting.Destination.HUNGER_GAMES))
+                .then(ClientCommands.literal("models").requires(src->authorizedDeveloper()).executes(c->{Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new HungerArsenalScreen()));return 1;}))
+                .then(ClientCommands.literal("cosmetics").requires(src->authorizedDeveloper()).executes(c->{Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new HungerArsenalScreen()));return 1;}))
                 .then(ClientCommands.literal("lobby").executes(ctx->{if(!PartyMinigameState.hungerLobbyActive()){ctx.getSource().sendFeedback(Component.literal("§eChoose a saved arena first with /hg."));return 0;}Minecraft.getInstance().gui.setScreen(new PartyServerLobbyScreen(true));return 1;}))
                 .then(ClientCommands.literal("solos").executes(ctx->PartyMinigameState.setHungerDuos(false)?1:0))
                 .then(ClientCommands.literal("duos").executes(ctx->PartyMinigameState.setHungerDuos(true)?1:0))
