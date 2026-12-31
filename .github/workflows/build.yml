@@ -38,6 +38,11 @@ jobs:
           bash tests/checkers-smoke.sh
           bash tests/memory-smoke.sh
           bash tests/menu-command-smoke.sh
+          bash tests/quick-duel-smoke.sh
+          bash tests/drawing-smoke.sh
+          bash tests/hangman-smoke.sh
+          bash tests/family-cards-smoke.sh
+          bash tests/build-guess-smoke.sh
 
       - name: Build (retry transient dependency-download failures)
         shell: bash

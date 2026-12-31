@@ -636,7 +636,28 @@ export class BingoLobby {
       return;
     }
     if (message.type === "event" && typeof message.event === "string" && message.event.length <= 40) {
-      this.broadcast({ type: "event", event: message.event, data: message.data ?? null, from: session.id }, socket);
+      const event = message.event;
+      const packet = { type: "event", event, data: message.data ?? null, from: session.id };
+      // Secret prompts, answer hands and private duel views must not be sent to
+      // unrelated party members, even if they inspect their own WebSocket stream.
+      const directedDuel = event === "quick_duel_action" || event === "quick_duel_view";
+      const hostView = event === "drawing_view" || event === "family_cards_view" || event === "build_guess_prompt";
+      const toHost = event === "drawing_action" || event === "family_cards_action" || event === "hangman_action" || event === "build_guess_action";
+      const publicHostView = event === "hangman_snapshot" || event === "build_guess_snapshot";
+      if ((hostView || publicHostView) && !session.host) return;
+      if (directedDuel || hostView || toHost) {
+        if (!message.data || typeof message.data !== "object" || Array.isArray(message.data)) return;
+        const to = (message.data as Record<string, unknown>).to;
+        if (!toHost && (typeof to !== "string" || !validUuid(to))) return;
+        if (toHost && to !== undefined && (typeof to !== "string" || !validUuid(to))) return;
+        const recipient = [...this.sessions.entries()].find(([candidate, player]) =>
+          candidate !== socket && (toHost ? player.host && (to === undefined || player.id === to) : player.id === to));
+        if (recipient) {
+          try { recipient[0].send(JSON.stringify(packet)); } catch { this.sessions.delete(recipient[0]); }
+        }
+        return;
+      }
+      this.broadcast(packet, socket);
     }
   }
 

@@ -12,11 +12,11 @@ import net.minecraft.network.chat.Component;
  * tutorial and one start path because they are aliases for the same mode.
  */
 public final class PartyDeveloperTutorialScreen extends Screen {
-    private static final String[] SECTIONS = {"Among Us", "Hide and Seek", "Bingo Hall", "Hunger Games / BR", "Hot Potato", "Cosmetics", "ImagineFun", "Memory Builders"};
-    private static final String[] MODES = {"amongus","hidenseek","bingo","hungergames","hotpotato","cosmetics","imaginefun","memorybuilders"};
+    private static final String[] SECTIONS = {"Among Us", "Hide and Seek", "Bingo Hall", "Hunger Games / BR", "Hot Potato", "Cosmetics", "ImagineFun", "Memory Builders", "Build & Guess"};
+    private static final String[] MODES = {"amongus","hidenseek","bingo","hungergames","hotpotato","cosmetics","imaginefun","memorybuilders","buildguess"};
     private static final List<List<String>> PAGES = List.of(PartySetupGuides.AMONG_US, PartySetupGuides.HIDE_SEEK,
         PartySetupGuides.BINGO, PartySetupGuides.HUNGER_GAMES, PartySetupGuides.HOT_POTATO,
-        PartySetupGuides.COSMETICS, PartySetupGuides.IMAGINE_FUN, PartySetupGuides.MEMORY_BUILDERS);
+        PartySetupGuides.COSMETICS, PartySetupGuides.IMAGINE_FUN, PartySetupGuides.MEMORY_BUILDERS,PartySetupGuides.BUILD_GUESS);
 
     private static final int[] RESUME_PAGES = new int[SECTIONS.length];
     private int section = -1;
@@ -45,7 +45,7 @@ public final class PartyDeveloperTutorialScreen extends Screen {
             for (int i = 0; i < SECTIONS.length; i++) {
                 final int selected = i;
                 int x = left + (i % 2) * (buttonWidth + 12);
-                int y = Math.max(88, height / 2 - 58) + (i / 2) * 24;
+                int y = Math.max(70, (height - ((SECTIONS.length+1)/2)*24)/2) + (i / 2) * 24;
                 addRenderableWidget(Button.builder(Component.literal(SECTIONS[i]), b -> {
                     section = selected;
                     page = RESUME_PAGES[selected];
@@ -86,25 +86,8 @@ public final class PartyDeveloperTutorialScreen extends Screen {
             }
             onClose();
         }).bounds(left, height - 84, panelWidth/2-4, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("Start practice"), b -> startPractice())
+        addRenderableWidget(Button.builder(Component.literal("Close guide"), b -> onClose())
             .bounds(width / 2 + 4, height - 62, panelWidth/2-4, 20).build());
-    }
-
-    private void startPractice() {
-        Minecraft client = Minecraft.getInstance();
-        if(section==7){MemoryBuilders.open();return;}
-        if (section == 2 || section == 5 || section == 6) {
-            client.gui.setScreen(new PartyGamesMenuScreen());
-            return;
-        }
-        PartyMinigameState.Game game = switch (section) {
-            case 0 -> PartyMinigameState.Game.AMONG_US;
-            case 1 -> PartyMinigameState.Game.HIDE_AND_SEEK;
-            case 4 -> PartyMinigameState.Game.HOT_POTATO;
-            default -> PartyMinigameState.Game.HUNGER_GAMES;
-        };
-        PartyMinigameState.startSolo(game);
-        client.gui.setScreen(new PartyMinigameScreen());
     }
 
     @Override

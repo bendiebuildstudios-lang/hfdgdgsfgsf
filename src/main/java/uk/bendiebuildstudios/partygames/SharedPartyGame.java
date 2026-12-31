@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 
 /** A game choice attached to the existing Bingo relay party, not the server party. */
 final class SharedPartyGame {
-    static final List<String> GAMES=List.of("british","american","arcade","image","hungergames","amongus","hidenseek","hotpotato","checkers","rockpaperscissors","murdermystery","memorybuilders");
+    static final List<String> GAMES=List.of("british","american","arcade","image","hungergames","amongus","hidenseek","hotpotato","checkers","rockpaperscissors","murdermystery","memorybuilders","connectfour","tictactoe","memorymatch","drawguess","garticphone","hangman","partycards","buildguess");
     private static String game="british",map="",lobby="";
     private static int ticks;
     static String canonical(String value){
@@ -20,12 +20,18 @@ final class SharedPartyGame {
     static String title(String s){return switch(canonical(s)){
         case "british"->"BRITISH BINGO";case "american"->"AMERICAN BINGO";case "arcade"->"ARCADE BINGO";case "image"->"IMAGE BINGO";
         case "hungergames"->"HUNGER GAMES / BR";case "amongus"->"AMONG US";case "hidenseek"->"HIDE AND SEEK";case "hotpotato"->"HOT POTATO";
-        case "rockpaperscissors"->"ROCK PAPER SCISSORS";case "murdermystery"->"MURDER MYSTERY";case "memorybuilders"->"MEMORY BUILDERS";default->"CHECKERS";};}
+        case "rockpaperscissors"->"ROCK PAPER SCISSORS";case "murdermystery"->"MURDER MYSTERY";case "memorybuilders"->"MEMORY BUILDERS";
+        case "connectfour"->"CONNECT FOUR";case "tictactoe"->"TIC-TAC-TOE";case "memorymatch"->"MEMORY MATCH";
+        case "drawguess"->"DRAW & GUESS";case "garticphone"->"GARTIC PHONE";case "hangman"->"HANGMAN";case "partycards"->"PARTY CARDS";case "buildguess"->"BUILD & GUESS";default->"CHECKERS";};}
     static boolean host(){return !PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost();}
-    static boolean busy(){return PartyMinigameState.active()||MemoryBuilders.active()||PartyCheckersState.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
+    static boolean busy(){return PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyCheckersState.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
     static String current(){
         if(PartyMinigameState.active()&&PartyMinigameState.game()!=null)return canonical(PartyMinigameState.game().name());
         if(MemoryBuilders.active())return "memorybuilders";
+        if(BuildGuess.active())return "buildguess";
+        if(PartyDrawingGames.active())return PartyDrawingGames.game()==PartyDrawingGames.Game.GARTIC_PHONE?"garticphone":"drawguess";
+        if(PartyHangman.active())return "hangman";
+        if(PartyFamilyCards.active())return "partycards";
         if(PartyCheckersState.active())return "checkers";
         if(PartyGamesGameState.active&&!PartyGamesGameState.won)return switch(PartyGamesGameState.mode){case BRITISH_90->"british";case AMERICAN_75->"american";case ARCADE_4X4->"arcade";case IMAGE_5X5->"image";};
         return game;
@@ -88,18 +94,34 @@ final class SharedPartyGame {
             case "image"->PartyGamesImageVoteScreen.openHostVote();
             case "checkers"->{if(PartyGamesRelayClient.hasPartyMembership())PartyCheckersScreen.openInvitations();else{PartyCheckersState.startSolo();PartyCheckersScreen.open();}}
             case "memorybuilders"->{if(!map.isBlank()&&MemoryBuilders.startNamed(map)){mc.gui.setScreen(null);}else MemoryBuilders.open();}
-            case "rockpaperscissors"->PartyGamesMenuScreen.startPartyMode(PartyMinigameState.Game.ROCK_PAPER_SCISSORS);
+            case "rockpaperscissors"->QuickDuelScreen.open(QuickDuelState.Game.ROCK_PAPER_SCISSORS);
+            case "connectfour"->QuickDuelScreen.open(QuickDuelState.Game.CONNECT_FOUR);
+            case "tictactoe"->QuickDuelScreen.open(QuickDuelState.Game.TIC_TAC_TOE);
+            case "memorymatch"->QuickDuelScreen.open(QuickDuelState.Game.MEMORY_MATCH);
+            case "drawguess"->PartyDrawingGames.open(PartyDrawingGames.Game.DRAW_GUESS);
+            case "garticphone"->PartyDrawingGames.open(PartyDrawingGames.Game.GARTIC_PHONE);
+            case "hangman"->PartyHangman.open();
+            case "partycards"->PartyFamilyCards.open();
+            case "buildguess"->{if(!map.isBlank()&&BuildGuess.startNamed(map))mc.gui.setScreen(null);else BuildGuess.open();}
             default->{var mode=switch(game){case "hungergames"->PartyMinigameState.Game.HUNGER_GAMES;case "amongus"->PartyMinigameState.Game.AMONG_US;case "hidenseek"->PartyMinigameState.Game.HIDE_AND_SEEK;case "hotpotato"->PartyMinigameState.Game.HOT_POTATO;default->PartyMinigameState.Game.MURDER_MYSTERY;};
                 if(map.isBlank())PartyMinigameMapScreen.openPlay(mode);else PartyGamesMenuScreen.startMinigameWithMap(mode,map);}
         }
     }
     private static final class Picker extends Screen{
+        private int page;
         Picker(){super(Component.literal("Choose party game"));}
-        @Override protected void init(){int cols=2,w=Math.max(75,Math.min(210,(width-32)/2)),h=Math.max(17,Math.min(27,(height-77)/6));
-            for(int i=0;i<GAMES.size();i++){String id=GAMES.get(i);addRenderableWidget(Button.builder(Component.literal((id.equals(game)?"✓ ":"")+title(id)),button->{if(choose(id,""))open();}).bounds(width/2-w+(i%cols)*w+2,45+i/cols*h,w-4,h-3).build());}
+        private int per(){return 2*Math.max(1,Math.min(6,(height-97)/23));}
+        private void refresh(){clearWidgets();init();}
+        @Override protected void init(){int cols=2,w=Math.max(75,Math.min(210,(width-32)/2)),h=23,per=per(),pages=Math.max(1,(GAMES.size()+per-1)/per);
+            page=Math.max(0,Math.min(page,pages-1));
+            for(int i=0;i<per&&page*per+i<GAMES.size();i++){String id=GAMES.get(page*per+i);addRenderableWidget(Button.builder(Component.literal((id.equals(game)?"✓ ":"")+title(id)),button->{if(choose(id,""))open();}).bounds(width/2-w+(i%cols)*w+2,45+i/cols*h,w-4,h-3).build());}
+            if(pages>1){
+                addRenderableWidget(Button.builder(Component.literal("Previous"),b->{page--;refresh();}).bounds(10,height-49,70,20).build());
+                addRenderableWidget(Button.builder(Component.literal("Next"),b->{page++;refresh();}).bounds(width-80,height-49,70,20).build());
+            }
             addRenderableWidget(Button.builder(Component.literal("Back to party"),b->open()).bounds(width/2-65,height-27,130,21).build());
         }
-        @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float d){g.fill(0,0,width,height,0xff16132b);g.centeredText(font,Component.literal("CHOOSE YOUR PARTY GAME"),width/2,14,0xffffcf58);g.centeredText(font,Component.literal("Same party code • host chooses the next game"),width/2,29,0xffffffff);super.extractRenderState(g,mx,my,d);}
+        @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float d){g.fill(0,0,width,height,0xff16132b);g.centeredText(font,Component.literal("CHOOSE YOUR PARTY GAME"),width/2,14,0xffffcf58);g.centeredText(font,Component.literal("Same party code • host chooses the next game"),width/2,29,0xffffffff);g.centeredText(font,Component.literal((page+1)+"/"+Math.max(1,(GAMES.size()+per()-1)/per())),width/2,height-44,0xffffcf58);super.extractRenderState(g,mx,my,d);}
         @Override public boolean isPauseScreen(){return false;}
     }
 }

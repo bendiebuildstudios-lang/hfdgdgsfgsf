@@ -29,9 +29,29 @@ public final class PartyGamesRelayClient {
     private static volatile boolean verifyingDeveloper;
     private static volatile long nextDeveloperVerify;
 
+    // All sends share a bounded FIFO. A frame must finish before the next
+    // sendText call or Java's WebSocket may reject the second frame.
+    private static WebSocket sendSocket;
+    private static CompletableFuture<Void> sendTail=CompletableFuture.completedFuture(null);
+    private static int pendingFrames;
+    private static synchronized void sendFrame(WebSocket ws,String payload){
+        if(ws==null||ws.isOutputClosed()||payload.length()>65536)return;
+        if(sendSocket!=ws){sendSocket=ws;sendTail=CompletableFuture.completedFuture(null);pendingFrames=0;}
+        if(pendingFrames>=256)return;
+        pendingFrames++;
+        sendTail=sendTail.handle((ignored,error)->(Void)null).thenCompose(ignored->{
+            if(socket!=ws||ws.isOutputClosed())return CompletableFuture.<Void>completedFuture(null);
+            try{return ws.sendText(payload,true).<Void>handle((sent,error)->null);}
+            catch(RuntimeException ex){return CompletableFuture.<Void>completedFuture(null);}
+        }).whenComplete((ignored,error)->{synchronized(PartyGamesRelayClient.class){if(sendSocket==ws&&pendingFrames>0)pendingFrames--;}});
+    }
+
     public record Player(String id, String name, boolean host, String uuid) {}
     private PartyGamesRelayClient() {}
-    static {PartyCheckersState.setBusyCheck(()->PartyMinigameState.active()||MemoryBuilders.active()||(PartyGamesGameState.active&&!PartyGamesGameState.won));}
+    static {
+        PartyCheckersState.setBusyCheck(()->PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||QuickDuelState.hasMatch()||(PartyGamesGameState.active&&!PartyGamesGameState.won));
+        QuickDuelState.setBusyCheck(()->PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyCheckersState.hasMatch());
+    }
 
     public static void createLobby(String name) {
         status = "Creating party...";
@@ -64,7 +84,7 @@ public final class PartyGamesRelayClient {
                 hello.addProperty("type", "hello");
                 hello.addProperty("name", "Player");
                 hello.addProperty("uuid", Minecraft.getInstance().getUser().getProfileId().toString());
-                ws.sendText(hello.toString(), true);
+                sendFrame(ws,hello.toString());
                 status = "Connected";
                 ws.request(1);
             }
@@ -218,6 +238,42 @@ public final class PartyGamesRelayClient {
                 } else if(event.equals("memory_snapshot")&&!isHost()&&message.has("data")){
                     String sender=message.has("from")?message.get("from").getAsString():"";if(players().stream().noneMatch(p->p.host()&&p.id().equals(sender)))return;
                     var data=message.getAsJsonObject("data");Minecraft.getInstance().execute(()->MemoryBuilders.applySnapshot(data));
+                } else if((event.equals("drawing_action")||event.equals("drawing_view")||event.equals("hangman_action")||event.equals("hangman_snapshot")||event.equals("family_cards_action")||event.equals("family_cards_view")||event.equals("build_guess_action")||event.equals("build_guess_snapshot")||event.equals("build_guess_prompt"))&&message.has("data")){
+                    String actor=message.has("from")?message.get("from").getAsString():"";
+                    if(actor.isBlank()||actor.equals(playerId())||players().stream().noneMatch(p->p.id().equals(actor)))return;
+                    var data=message.getAsJsonObject("data");
+                    boolean action=event.endsWith("_action");
+                    if(action&&!isHost())return;
+                    if(!action&&players().stream().noneMatch(p->p.host()&&p.id().equals(actor)))return;
+                    if(data.has("to")&&!data.get("to").getAsString().equals(playerId()))return;
+                    Minecraft.getInstance().execute(()->{
+                        switch(event){
+                            case "drawing_action","drawing_view"->PartyDrawingGames.receive(actor,event,data);
+                            case "hangman_action","hangman_snapshot"->PartyHangman.receive(actor,event,data);
+                            case "family_cards_action","family_cards_view"->PartyFamilyCards.receive(actor,event,data);
+                            case "build_guess_action"->BuildGuess.receiveAction(actor,data);
+                            case "build_guess_snapshot"->BuildGuess.applySnapshot(data);
+                            case "build_guess_prompt"->BuildGuess.receivePrompt(data);
+                        }
+                    });
+                } else if(event.equals("quick_duel_action")&&message.has("data")){
+                    String actor=message.has("from")?message.get("from").getAsString():"";var data=message.getAsJsonObject("data");
+                    if(actor.equals(playerId())||players().stream().noneMatch(p->p.id().equals(actor))||!data.has("to")||!data.get("to").getAsString().equals(playerId()))return;
+                    String action=data.get("action").getAsString();
+                    Minecraft.getInstance().execute(()->{
+                        var before=QuickDuelState.incomingInvitation();boolean had=QuickDuelState.hasMatch();QuickDuelState.receiveAction(actor,action);
+                        var incoming=QuickDuelState.incomingInvitation();var mc=Minecraft.getInstance();
+                        if(incoming!=null&&!incoming.equals(before)){
+                            if(!QuickDuelState.otherGameActive()&&!(PartyGamesGameState.active&&!PartyGamesGameState.won)&&(mc.gui.screen()==null||mc.gui.screen() instanceof QuickDuelScreen))QuickDuelScreen.open();
+                            else if(mc.player!=null)mc.player.sendSystemMessage(Component.literal("§eMini-game invitation received. Open Party Minigames to respond."));
+                        }
+                        if(!had&&QuickDuelState.hasMatch())openNewQuickDuelMatch();
+                    });
+                } else if(event.equals("quick_duel_view")&&message.has("data")){
+                    String actor=message.has("from")?message.get("from").getAsString():"";var data=message.getAsJsonObject("data");
+                    if(actor.equals(playerId())||players().stream().noneMatch(p->p.id().equals(actor))||!data.has("to")||!data.get("to").getAsString().equals(playerId()))return;
+                    String view=data.get("view").getAsString();
+                    Minecraft.getInstance().execute(()->{boolean had=QuickDuelState.hasMatch();QuickDuelState.receiveView(actor,view);if(!had&&QuickDuelState.hasMatch())openNewQuickDuelMatch();});
                 } else if (event.equals("checkers_action") && message.has("data")) {
                     String actor = message.has("from") ? message.get("from").getAsString() : "";
                     String move = message.getAsJsonObject("data").get("move").getAsString();
@@ -247,6 +303,12 @@ public final class PartyGamesRelayClient {
         } catch (RuntimeException ignored) { status = "Received an invalid party message"; }
     }
 
+    private static void openNewQuickDuelMatch(){
+        var mc=Minecraft.getInstance();
+        if(PartyGamesClient.quickDuelScreenMinimized()||QuickDuelState.otherGameActive()||(PartyGamesGameState.active&&!PartyGamesGameState.won))return;
+        if(mc.gui.screen()==null||mc.gui.screen() instanceof QuickDuelScreen)QuickDuelScreen.open();
+        else if(mc.player!=null)mc.player.sendSystemMessage(Component.literal("§aMini-game match ready. Open Party Minigames to play."));
+    }
     private static void openNewCheckersMatch(){
         var mc=Minecraft.getInstance();
         if(PartyGamesClient.gameScreenMinimized()||PartyCheckersState.otherGameActive())return;
@@ -310,7 +372,7 @@ public final class PartyGamesRelayClient {
         JsonObject message=new JsonObject(),data=new JsonObject();
         message.addProperty("type","event");message.addProperty("event","companion_presence");
         data.addProperty("pet",pet);data.addProperty("dye",dye);message.add("data",data);
-        ws.sendText(message.toString(),true);
+        sendFrame(ws,message.toString());
     }
 
     public static void publishState() {
@@ -319,7 +381,7 @@ public final class PartyGamesRelayClient {
         JsonObject message = new JsonObject();
         message.addProperty("type", "state");
         message.add("state", PartyGamesGameState.relaySnapshot());
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void sendImageVoteStart(List<PartyGamesImageTheme.Theme> options) {
@@ -333,7 +395,7 @@ public final class PartyGamesRelayClient {
         options.forEach(theme -> themes.add(theme.name()));
         data.add("themes", themes);
         message.add("data", data);
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void sendImageVote(PartyGamesImageTheme.Theme theme) {
@@ -345,7 +407,7 @@ public final class PartyGamesRelayClient {
         JsonObject data = new JsonObject();
         data.addProperty("theme", theme.name());
         message.add("data", data);
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void sendTutorialStart(PartyGamesGameState.Mode mode, PartyGamesImageTheme.Theme theme) {
@@ -358,7 +420,7 @@ public final class PartyGamesRelayClient {
         data.addProperty("mode", mode.name());
         data.addProperty("imageTheme", (theme == null ? PartyGamesGameState.imageTheme : theme).name());
         message.add("data", data);
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void sendTutorialSkipVote() {
@@ -367,7 +429,7 @@ public final class PartyGamesRelayClient {
         JsonObject message = new JsonObject();
         message.addProperty("type", "event");
         message.addProperty("event", "tutorial_skip_vote");
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void sendTutorialSkip() {
@@ -376,7 +438,7 @@ public final class PartyGamesRelayClient {
         JsonObject message = new JsonObject();
         message.addProperty("type", "event");
         message.addProperty("event", "tutorial_skip");
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void publishMinigameSnapshot(JsonObject snapshot) {
@@ -387,7 +449,7 @@ public final class PartyGamesRelayClient {
         message.addProperty("type", "event");
         message.addProperty("event", "minigame_snapshot");
         message.add("data", snapshot);
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void sendMinigameMapVoteStart(PartyMinigameState.Game game, List<String> maps) {
@@ -402,7 +464,7 @@ public final class PartyGamesRelayClient {
         maps.forEach(options::add);
         data.add("maps", options);
         message.add("data", data);
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void cancelMapVote(PartyMinigameState.Game game) {
@@ -413,7 +475,7 @@ public final class PartyGamesRelayClient {
         message.addProperty("event","minigame_map_vote_cancel");
         data.addProperty("game",game.name());
         message.add("data",data);
-        ws.sendText(message.toString(),true);
+        sendFrame(ws,message.toString());
     }
 
     public static void sendMinigameMapVote(String map) {
@@ -425,7 +487,7 @@ public final class PartyGamesRelayClient {
         JsonObject data = new JsonObject();
         data.addProperty("map", map);
         message.add("data", data);
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void sendMinigameMapVoteResult(PartyMinigameState.Game game, String map, String mapJson) {
@@ -439,7 +501,7 @@ public final class PartyGamesRelayClient {
         data.addProperty("map", map);
         data.addProperty("mapJson", mapJson == null ? "" : mapJson);
         message.add("data", data);
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void sendMinigameAction(String action, String target) {
@@ -461,7 +523,7 @@ public final class PartyGamesRelayClient {
         message.addProperty("type", "event");
         message.addProperty("event", "minigame_action");
         message.add("data", data);
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void sendMinigameTaskAction(int taskIndex, double playerX, double playerY, double playerZ) {
@@ -481,7 +543,7 @@ public final class PartyGamesRelayClient {
         message.addProperty("type", "event");
         message.addProperty("event", "minigame_action");
         message.add("data", data);
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void sendHostEndedGame() {
@@ -490,7 +552,7 @@ public final class PartyGamesRelayClient {
         JsonObject message = new JsonObject();
         message.addProperty("type", "event");
         message.addProperty("event", "host_ended_game");
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static void sendBingoClaim() {
@@ -523,7 +585,7 @@ public final class PartyGamesRelayClient {
         data.add("cards", cardTickets);
         data.add("marks", markTickets);
         message.add("data", data);
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
     }
 
     public static boolean sendGgMessage() {
@@ -532,26 +594,38 @@ public final class PartyGamesRelayClient {
         JsonObject message = new JsonObject();
         message.addProperty("type", "event");
         message.addProperty("event", "gg_message");
-        ws.sendText(message.toString(), true);
+        sendFrame(ws,message.toString());
         return true;
     }
 
 
+    public static void sendDrawingEvent(String event,JsonObject data){memoryEvent(event,data,event.equals("drawing_view"));}
+    public static void sendWordGameEvent(String event,JsonObject data){memoryEvent(event,data,event.equals("hangman_snapshot"));}
+    public static void sendFamilyCardEvent(String event,JsonObject data){memoryEvent(event,data,event.equals("family_cards_view"));}
+    public static void sendBuildGuessEvent(String event,JsonObject data){memoryEvent(event,data,!event.equals("build_guess_action"));}
     public static void sendBingoCardTable(JsonObject data){memoryEvent("bingo_card_table",data,false);}
     public static void publishPublicProfile(JsonObject data){memoryEvent("party_profile",data,false);}
     public static void publishPartyGame(JsonObject data){memoryEvent("party_game",data,true);}
     public static void sendMemoryAction(JsonObject data){memoryEvent("memory_action",data,false);}
     public static void publishMemorySnapshot(JsonObject data){memoryEvent("memory_snapshot",data,true);}
-    private static void memoryEvent(String event,JsonObject data,boolean hostOnly){WebSocket ws=socket;if(ws==null||ws.isOutputClosed()||hostOnly&&!host)return;var m=new JsonObject();m.addProperty("type","event");m.addProperty("event",event);m.add("data",data);ws.sendText(m.toString(),true);}
+    private static void memoryEvent(String event,JsonObject data,boolean hostOnly){WebSocket ws=socket;if(ws==null||ws.isOutputClosed()||hostOnly&&!host)return;var m=new JsonObject();m.addProperty("type","event");m.addProperty("event",event);m.add("data",data);sendFrame(ws,m.toString());}
+    public static void sendQuickDuelAction(String action){
+        String to=QuickDuelState.actionRecipient(action);if(to==null||to.isBlank()||to.equals(playerId()))return;
+        var data=new JsonObject();data.addProperty("to",to);data.addProperty("action",action);memoryEvent("quick_duel_action",data,false);
+    }
+    public static void publishQuickDuelView(String view){
+        String to=QuickDuelState.viewRecipient();if(to==null||to.isBlank()||to.equals(playerId()))return;
+        var data=new JsonObject();data.addProperty("to",to);data.addProperty("view",view);memoryEvent("quick_duel_view",data,false);
+    }
     public static void sendCheckersAction(String move) {
         WebSocket ws=socket;if(ws==null||ws.isOutputClosed())return;
         JsonObject message=new JsonObject();message.addProperty("type","event");message.addProperty("event","checkers_action");
-        JsonObject data=new JsonObject();data.addProperty("move",move);message.add("data",data);ws.sendText(message.toString(),true);
+        JsonObject data=new JsonObject();data.addProperty("move",move);message.add("data",data);sendFrame(ws,message.toString());
     }
     public static void publishCheckersSnapshot(String board) {
         WebSocket ws=socket;if(ws==null||ws.isOutputClosed())return;
         JsonObject message=new JsonObject();message.addProperty("type","event");message.addProperty("event","checkers_snapshot");
-        JsonObject data=new JsonObject();data.addProperty("board",board);message.add("data",data);ws.sendText(message.toString(),true);
+        JsonObject data=new JsonObject();data.addProperty("board",board);message.add("data",data);sendFrame(ws,message.toString());
     }
 
     public static void leave() {
@@ -587,7 +661,7 @@ public final class PartyGamesRelayClient {
         PartyRewardService.verifiedProof().whenComplete((proof,error)->{
             verifyingDeveloper=false;
             if(error==null&&proof!=null&&socket==ws&&!ws.isOutputClosed()){
-                proof.addProperty("type","developer_verify");ws.sendText(proof.toString(),true);
+                proof.addProperty("type","developer_verify");sendFrame(ws,proof.toString());
             }
         });
     }

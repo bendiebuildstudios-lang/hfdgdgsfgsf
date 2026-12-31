@@ -89,37 +89,15 @@ public final class PartyCharactersTracker {
     public static void acceptServerMessage(String message) {
         if (lookupTicksRemaining <= 0 || message == null || message.isBlank()) return;
 
-        int marker = message.toUpperCase(java.util.Locale.ROOT).indexOf("CHARACTER");
-        if (marker < 0) return;
-
-        String resultText = message.substring(marker + "CHARACTER".length())
-            .replaceFirst("^\\s*[:|\\-]?\\s*", "")
-            .replaceAll("(?i)\\bserver\\b", " ");
-
-        Minecraft client = Minecraft.getInstance();
-        if (client.level == null) return;
-
-        if(client.getConnection()!=null)for(var info:client.getConnection().getOnlinePlayers()){
-            String name=info.getProfile().name();
-            if(matchesName(resultText,name))characterNames.add(name);
+        // Each real listing says CHARACTER followed by the account username.
+        // Do not scan the rest of the line (world, ride, or server labels), or
+        // match the plural "Online Characters" header.
+        String clean=message.replaceAll("(?i)§[0-9a-fk-orx]","");
+        var match=Pattern.compile("(?i)(?<![A-Za-z0-9_])CHARACTER(?![A-Za-z0-9_])[ \\t]*[:|\\-]?[ \\t]*([A-Za-z0-9_]{1,16})(?![A-Za-z0-9_])").matcher(clean);
+        while(match.find()){
+            String username=match.group(1);
+            if(!username.equalsIgnoreCase("server"))characterNames.add(username);
         }
-        for (Player player : client.level.players()) {
-            // Use the same visible player name used by /findplayer, with the
-            // profile name as a fallback for servers that expose a different display name.
-            String visibleName = player.getName().getString();
-            String profileName = player.getGameProfile().name();
-            if (matchesName(resultText, visibleName) || matchesName(resultText, profileName)) {
-                characterNames.add(visibleName);
-                characterNames.add(profileName);
-                apply(player);
-            }
-        }
-    }
-
-    private static boolean matchesName(String text, String name) {
-        if (text == null || name == null || name.isBlank()) return false;
-        String regex = "(?<![A-Za-z0-9_])" + Pattern.quote(name) + "(?![A-Za-z0-9_])";
-        return Pattern.compile(regex, Pattern.CASE_INSENSITIVE).matcher(text).find();
     }
 
     public static void tick(Minecraft client) {
@@ -137,7 +115,6 @@ public final class PartyCharactersTracker {
     public static boolean isTracked(Player player) {
         return player.getName().getString().equalsIgnoreCase(manualTargetName)
             || player.getGameProfile().name().equalsIgnoreCase(manualTargetName)
-            || containsName(player.getName().getString())
             || containsName(player.getGameProfile().name());
     }
 
@@ -152,7 +129,7 @@ public final class PartyCharactersTracker {
         String visible = player.getName().getString();
         String profile = player.getGameProfile().name();
         boolean manual = visible.equalsIgnoreCase(manualTargetName) || profile.equalsIgnoreCase(manualTargetName);
-        return !manual && (containsName(visible) || containsName(profile));
+        return !manual && containsName(profile);
     }
 
     public static boolean hasCharacterGlowTargets() {

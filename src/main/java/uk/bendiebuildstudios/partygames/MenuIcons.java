@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** One saved held-item snapshot per menu target, with a per-screen render cache. */
 final class MenuIcons {
-    static final List<String> GAMES=List.of("hungergames","amongus","hidenseek","hotpotato","rockpaperscissors","checkers","murdermystery","memorybuilders");
+    static final List<String> GAMES=List.of("hungergames","amongus","hidenseek","hotpotato","rockpaperscissors","checkers","murdermystery","memorybuilders","connectfour","tictactoe","memorymatch","drawguess","garticphone","hangman","partycards","buildguess");
     static final List<String> BINGO=List.of("british","american","arcade","image");
     static final List<String> PAGES=List.of("home","party","comingsoon","inventory","shop","redeem","battlepass","crates","playbingo","minigames","coin","emerald","mic");
     static final List<String> ALL;
@@ -23,6 +23,11 @@ final class MenuIcons {
             case "hg","br","battleroyale" -> "hungergames";
             case "hideandseek" -> "hidenseek";
             case "rps" -> "rockpaperscissors";
+            case "connect4" -> "connectfour";
+            case "ttt" -> "tictactoe";
+            case "skribbl","skribblio","drawandguess" -> "drawguess";
+            case "familycards","cardsagainsthumanity" -> "partycards";
+            case "buildandguess" -> "buildguess";
             case "britishbingo","90ball" -> "british";
             case "americanbingo","75ball" -> "american";
             case "arcadebingo" -> "arcade";
@@ -50,6 +55,14 @@ final class MenuIcons {
                 case "checkers"->net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse("minecraft:red_dye"));
                 case "rockpaperscissors"->net.minecraft.world.item.Items.SHEARS;
                 case "memorybuilders"->net.minecraft.world.item.Items.BRICKS;
+                case "connectfour"->net.minecraft.world.item.Items.REDSTONE;
+                case "tictactoe"->net.minecraft.world.item.Items.PAPER;
+                case "memorymatch"->net.minecraft.world.item.Items.PAINTING;
+                case "drawguess"->net.minecraft.world.item.Items.BRUSH;
+                case "garticphone"->net.minecraft.world.item.Items.WRITABLE_BOOK;
+                case "hangman"->net.minecraft.world.item.Items.NAME_TAG;
+                case "partycards"->net.minecraft.world.item.Items.PAPER;
+                case "buildguess"->net.minecraft.world.item.Items.OAK_PLANKS;
                 case "emerald"->net.minecraft.world.item.Items.EMERALD;
                 default->net.minecraft.world.item.Items.AIR;
             };

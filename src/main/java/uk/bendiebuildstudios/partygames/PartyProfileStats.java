@@ -8,7 +8,7 @@ import net.minecraft.client.Minecraft;
 
 /** Local, per-Minecraft-account counters. Public only through the existing profile sharing switch. */
 final class PartyProfileStats {
-    static final String[] GAMES={"HUNGER_GAMES","AMONG_US","HIDE_AND_SEEK","HOT_POTATO","MURDER_MYSTERY","ROCK_PAPER_SCISSORS","CHECKERS","MEMORY_BUILDERS"};
+    static final String[] GAMES={"HUNGER_GAMES","AMONG_US","HIDE_AND_SEEK","HOT_POTATO","MURDER_MYSTERY","ROCK_PAPER_SCISSORS","CHECKERS","MEMORY_BUILDERS","BUILD_GUESS"};
     record Stats(int played,int wins,int kills){}
     private static final Map<String,Stats> totals=new LinkedHashMap<>();
     private static final Set<String> recorded=new LinkedHashSet<>();

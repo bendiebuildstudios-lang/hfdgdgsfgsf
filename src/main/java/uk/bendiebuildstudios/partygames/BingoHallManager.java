@@ -216,16 +216,9 @@ public final class BingoHallManager {
             return BingoHologramManager.status(hall,source);
         }catch(Exception e){source.sendFeedback(Component.literal("§cCould not read hall "+hall+": "+e.getMessage()));return 0;}
     }
-    /** Prints the complete Bingo-hall setup walkthrough, including the optional Disney-only snow-woman. */
+    /** Opens the paged walkthrough instead of flooding chat with the whole guide. */
     public static int guide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        source.sendFeedback(Component.literal("§b/bmap use <preset> then /bmap npc setup • "+String.join(", ",PRESETS)));
-        if(!PartyBingoNpc.hasPokemonSkin())source.sendFeedback(Component.literal("§ePokémon still needs a caller skin."));
-        source.sendFeedback(Component.literal("§6BINGO HALL SETUP — STEP BY STEP"));
-        int step = 1;
-        for (String instruction : PartySetupGuides.BINGO)
-            source.sendFeedback(Component.literal("§e" + step++ + ". §f" + instruction));
-        source.sendFeedback(Component.literal("§a[OPEN PAGED GUIDE]").withStyle(net.minecraft.network.chat.Style.EMPTY
-            .withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/devtutorial bingo"))));
+        Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.setScreen(new PartyDeveloperTutorialScreen("bingo")));
         return 1;
     }
 

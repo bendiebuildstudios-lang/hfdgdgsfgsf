@@ -168,6 +168,7 @@ public final class PartyGamesClient implements ClientModInitializer {
 
         var amap = root.getChild("amap");
         amap.addChild(MemoryBuilders.commands().build());
+        amap.addChild(BuildGuess.commands().build());
         amap.addChild(GameLaunchers.commands().build());
         amap.addChild(menuIconCommand("seticon",MenuIcons.GAMES,false).build());
         amap.addChild(menuIconCommand("reseticon",MenuIcons.GAMES,true).build());
@@ -366,40 +367,81 @@ public final class PartyGamesClient implements ClientModInitializer {
     private static String minimizedGameSheet="";
     private static boolean screenToggleRequested;
     private static long lastGameSheetToggle;
-    private static boolean isGameSheet(net.minecraft.client.gui.screens.Screen screen){
-        return screen instanceof PartyCheckersScreen||screen instanceof PartyMinigameScreen
-            ||screen instanceof PartyMeetingScreen||screen instanceof PartyGamesGameScreen;
+    private static boolean isGameSheet(net.minecraft.client.gui.screens.Screen screen){return !screenKind(screen).isEmpty();}
+    private static String screenKind(net.minecraft.client.gui.screens.Screen screen){
+        if(screen instanceof QuickDuelScreen)return "quickduel";
+        if(screen instanceof PartyDrawingScreen)return "drawing";
+        if(PartyHangman.isScreen(screen))return "hangman";
+        if(screen instanceof PartyFamilyCardScreen)return "partycards";
+        if(screen!=null&&screen.getClass().getEnclosingClass()==BuildGuess.class)return "buildguess";
+        if(screen instanceof PartyCheckersScreen)return "checkers";
+        if(screen instanceof PartyMinigameScreen||screen instanceof PartyMeetingScreen)return "minigame";
+        if(screen instanceof PartyGamesGameScreen)return "bingo";
+        return "";
+    }
+    private static boolean sheetAvailable(String kind){
+        return switch(kind){
+            case "quickduel"->QuickDuelState.hasMatch();
+            case "checkers"->PartyCheckersState.hasMatch();
+            case "minigame"->PartyMinigameState.active()||PartyMinigameState.game()!=null&&!PartyMinigameState.winner().isBlank();
+            case "memorybuilders"->MemoryBuilders.active();
+            case "drawing"->PartyDrawingGames.hasSession();
+            case "hangman"->PartyHangman.hasMatch();
+            case "partycards"->PartyFamilyCards.active();
+            case "buildguess"->BuildGuess.active();
+            case "bingo"->PartyGamesGameState.active;
+            default->false;
+        };
     }
     private static String gameSheetKind(){
+        if(QuickDuelState.active())return "quickduel";
         if(PartyCheckersState.active())return "checkers";
         if(PartyMinigameState.active())return "minigame";
         if(MemoryBuilders.active())return "memorybuilders";
+        if(BuildGuess.active())return "buildguess";
+        if(PartyDrawingGames.hasSession())return "drawing";
+        if(PartyHangman.hasMatch())return "hangman";
+        if(PartyFamilyCards.active())return "partycards";
         if(PartyGamesGameState.active&&!PartyGamesGameState.won)return "bingo";
-        // Completed Checkers matches include rematch voting; don't discard that screen.
+        if(QuickDuelState.hasMatch())return "quickduel";
         if(PartyCheckersState.hasMatch())return "checkers";
         if(PartyMinigameState.game()!=null&&!PartyMinigameState.winner().isBlank())return "minigame";
         if(PartyGamesGameState.active)return "bingo";
         return "";
     }
+    public static boolean quickDuelScreenMinimized(){
+        return QuickDuelPopout.enabled()||"quickduel".equals(minimizedGameSheet)&&QuickDuelState.hasMatch();
+    }
     public static boolean gameScreenMinimized(){
-        if(PartyCheckersPopout.enabled())return true; // keep relay snapshots from reopening the full board
-        return !minimizedGameSheet.isEmpty()&&minimizedGameSheet.equals(gameSheetKind());
+        if(PartyCheckersPopout.enabled())return true;
+        return !minimizedGameSheet.isEmpty()&&!"quickduel".equals(minimizedGameSheet)&&sheetAvailable(minimizedGameSheet);
     }
     private static void toggleGameSheet(Minecraft client){
         if(client.level==null||client.player==null)return;
-        String kind=gameSheetKind();if(kind.isEmpty())return;
-        var current=client.gui.screen();
-        if(kind.equals("checkers")&&PartyCheckersPopout.enabled()&&(current==null||current instanceof ChatScreen)){
-            long now=System.currentTimeMillis();if(now-lastGameSheetToggle<200)return;lastGameSheetToggle=now;
-            PartyCheckersPopout.toggleVisibility();return;
+        var current=client.gui.screen();String visible=screenKind(current);
+        if(current!=null&&visible.isEmpty()&&!(current instanceof ChatScreen))return;
+        long now=System.currentTimeMillis();if(now-lastGameSheetToggle<200)return;
+        if(!visible.isEmpty()){
+            if(!sheetAvailable(visible))return;
+            lastGameSheetToggle=now;minimizedGameSheet=visible;client.gui.setScreen(null);return;
         }
-        if(current!=null&&!isGameSheet(current))return; // don't replace chat, inventory, or unrelated screens
-        long now=System.currentTimeMillis();if(now-lastGameSheetToggle<200)return;lastGameSheetToggle=now;
-        if(current!=null){minimizedGameSheet=kind;client.gui.setScreen(null);return;}
-        // Memory Builders is played directly in-world without a modal board. Toggle only its optional HUD.
+        String kind=sheetAvailable(minimizedGameSheet)?minimizedGameSheet:gameSheetKind();
+        if(QuickDuelPopout.enabled()&&(current instanceof ChatScreen||current==null&&(kind.equals("quickduel")||minimizedGameSheet.isEmpty()))){
+            lastGameSheetToggle=now;QuickDuelPopout.toggleVisibility();return;
+        }
+        if(PartyCheckersPopout.enabled()&&(current instanceof ChatScreen||current==null&&kind.equals("checkers"))){
+            lastGameSheetToggle=now;PartyCheckersPopout.toggleVisibility();return;
+        }
+        if(current!=null||kind.isEmpty())return;
+        lastGameSheetToggle=now;
         if(kind.equals("memorybuilders")){minimizedGameSheet=gameScreenMinimized()?"":kind;return;}
         minimizedGameSheet="";
         switch(kind){
+            case "quickduel" -> QuickDuelScreen.open();
+            case "drawing" -> PartyDrawingGames.open(PartyDrawingGames.game());
+            case "hangman" -> PartyHangman.open();
+            case "partycards" -> PartyFamilyCards.open();
+            case "buildguess" -> BuildGuess.openGuess();
             case "checkers" -> PartyCheckersScreen.open();
             case "minigame" -> client.gui.setScreen(PartyMinigameState.meetingActive()?new PartyMeetingScreen():new PartyMinigameScreen());
             case "bingo" -> client.gui.setScreen(new PartyGamesGameScreen());
@@ -762,8 +804,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                     boolean ok=ParkItems.put(IntegerArgumentType.getInteger(c,"slot"),StringArgumentType.getString(c,"name"));c.getSource().sendFeedback(Component.literal(ok?"Model saved. "+ParkItems.count()+"/40":"Hold an item and supply a name."));return ok?1:0;}))))
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
                     .then(ClientCommands.argument("gamemode", StringArgumentType.word())
-                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato","murdermystery","memorybuilders"),builder))
-                        .executes(context -> StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("memorybuilders")?MemoryBuilders.create(StringArgumentType.getString(context,"name"),context.getSource()):PartyMapEditor.create(StringArgumentType.getString(context,"name"),StringArgumentType.getString(context,"gamemode"),context.getSource())))
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato","murdermystery","memorybuilders","buildguess"),builder))
+                        .executes(context -> StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("memorybuilders")?MemoryBuilders.create(StringArgumentType.getString(context,"name"),context.getSource()):StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("buildguess")?BuildGuess.create(StringArgumentType.getString(context,"name"),context.getSource()):PartyMapEditor.create(StringArgumentType.getString(context,"name"),StringArgumentType.getString(context,"gamemode"),context.getSource())))
                     .executes(context -> {
                         context.getSource().sendFeedback(Component.literal("§eChoose a game mode: /amap create <name> <amongus|hidenseek|hungergames|br|hotpotato|murdermystery>."));
                         return 0;
@@ -776,8 +818,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .executes(context -> PartyMapEditor.use(StringArgumentType.getString(context, "name"), context.getSource()))))
                 .then(ClientCommands.literal("guide").executes(context->PartyMapEditor.guide(context.getSource()))
                     .then(ClientCommands.argument("gamemode",StringArgumentType.word())
-                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato","murdermystery","memorybuilders"),builder))
-                        .executes(context->StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("memorybuilders")?MemoryBuilders.guide(context.getSource()):PartyMapEditor.guide(StringArgumentType.getString(context,"gamemode"),context.getSource()))))
+                        .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hungergames","br","hotpotato","murdermystery","memorybuilders","buildguess"),builder))
+                        .executes(context->StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("memorybuilders")?MemoryBuilders.guide(context.getSource()):StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("buildguess")?BuildGuess.guide(context.getSource()):PartyMapEditor.guide(StringArgumentType.getString(context,"gamemode"),context.getSource()))))
                 .then(ClientCommands.literal("next").executes(context->PartyMapEditor.nextGuide(context.getSource())))
                 .then(ClientCommands.literal("setbot").then(ClientCommands.argument("id",StringArgumentType.word())
                     .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("1","2","3"),builder))
@@ -1133,7 +1175,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 context.getSource().sendFeedback(Component.literal("§aOpening the Party Games developer tutorials."));
                 return 1;
             }).then(ClientCommands.argument("mode",StringArgumentType.word())
-                .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("bingo","amongus","hidenseek","hungergames","br","hotpotato","murdermystery","cosmetics","imaginefun","if","memorybuilders"),builder))
+                .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("bingo","amongus","hidenseek","hungergames","br","hotpotato","murdermystery","cosmetics","imaginefun","if","memorybuilders","buildguess"),builder))
                 .executes(context -> {
                     String mode=StringArgumentType.getString(context,"mode").toLowerCase(java.util.Locale.ROOT);
                     Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.setScreen(new PartyDeveloperTutorialScreen(mode)));
@@ -1179,11 +1221,26 @@ public final class PartyGamesClient implements ClientModInitializer {
             registerHungerGamesCommands.accept("br");
             for(String alias:List.of("hungergames","hunger_games","battleroyale","battle_royale"))registerHungerGamesCommands.accept(alias);
             dispatcher.register(ClientCommands.literal("memorybuilders").executes(ctx->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;}));
-            for(String alias:List.of("rockpaperscissors","rps"))dispatcher.register(ClientCommands.literal(alias).executes(ctx->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;})
-                .then(ClientCommands.literal("start").executes(ctx->{PartyGamesMenuScreen.startPartyMode(PartyMinigameState.Game.ROCK_PAPER_SCISSORS);return 1;}))
-                .then(ClientCommands.literal("open").executes(ctx->{if(PartyMinigameState.game()!=PartyMinigameState.Game.ROCK_PAPER_SCISSORS)return 0;Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());return 1;}))
-                .then(ClientCommands.literal("end").executes(ctx->{if(!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.ROCK_PAPER_SCISSORS||!PartyMinigameState.soloTest()&&!PartyGamesRelayClient.isHost())return 0;PartyMinigameState.endByHost();return 1;}))
-                .then(ClientCommands.literal("leave").executes(ctx->{if(PartyMinigameState.game()!=PartyMinigameState.Game.ROCK_PAPER_SCISSORS)return 0;PartyMinigameState.leaveGame();return 1;})));
+            for(var duelEntry:java.util.Map.of("rockpaperscissors",QuickDuelState.Game.ROCK_PAPER_SCISSORS,"rps",QuickDuelState.Game.ROCK_PAPER_SCISSORS,
+                    "connectfour",QuickDuelState.Game.CONNECT_FOUR,"connect4",QuickDuelState.Game.CONNECT_FOUR,
+                    "tictactoe",QuickDuelState.Game.TIC_TAC_TOE,"ttt",QuickDuelState.Game.TIC_TAC_TOE,
+                    "memorymatch",QuickDuelState.Game.MEMORY_MATCH).entrySet()){
+                var duel=duelEntry.getValue();
+                dispatcher.register(ClientCommands.literal(duelEntry.getKey()).executes(ctx->{Minecraft.getInstance().execute(()->QuickDuelScreen.open(duel));return 1;})
+                    .then(ClientCommands.literal("start").executes(ctx->{Minecraft.getInstance().execute(()->QuickDuelScreen.open(duel));return 1;}))
+                    .then(ClientCommands.literal("open").executes(ctx->{Minecraft.getInstance().execute(()->QuickDuelScreen.open(duel));return 1;}))
+                    .then(ClientCommands.literal("end").executes(ctx->{if(!QuickDuelState.hasMatch()||QuickDuelState.game()!=duel)return 0;QuickDuelState.stop();return 1;}))
+                    .then(ClientCommands.literal("leave").executes(ctx->{if(!QuickDuelState.hasMatch()||QuickDuelState.game()!=duel)return 0;QuickDuelState.stop();return 1;})));
+            }
+            for(String alias:List.of("drawguess","skribbl","skribblio"))dispatcher.register(ClientCommands.literal(alias).executes(ctx->{Minecraft.getInstance().execute(()->PartyDrawingGames.open(PartyDrawingGames.Game.DRAW_GUESS));return 1;}));
+            dispatcher.register(ClientCommands.literal("garticphone").executes(ctx->{Minecraft.getInstance().execute(()->PartyDrawingGames.open(PartyDrawingGames.Game.GARTIC_PHONE));return 1;}));
+            dispatcher.register(ClientCommands.literal("hangman").executes(ctx->{Minecraft.getInstance().execute(PartyHangman::open);return 1;})
+                .then(ClientCommands.literal("end").executes(ctx->{PartyHangman.stop();return 1;})));
+            for(String alias:List.of("partycards","familycards"))dispatcher.register(ClientCommands.literal(alias).executes(ctx->{Minecraft.getInstance().execute(PartyFamilyCards::open);return 1;})
+                .then(ClientCommands.literal("end").executes(ctx->{PartyFamilyCards.stop();return 1;})));
+            dispatcher.register(ClientCommands.literal("buildguess").executes(ctx->{Minecraft.getInstance().execute(BuildGuess::open);return 1;})
+                .then(ClientCommands.literal("guess").then(ClientCommands.argument("word",StringArgumentType.greedyString()).executes(ctx->BuildGuess.guess(StringArgumentType.getString(ctx,"word"),ctx.getSource()))))
+                .then(ClientCommands.literal("end").executes(ctx->{BuildGuess.stop();return 1;})));
             for(String alias:List.of("minigames","partyminigames"))dispatcher.register(ClientCommands.literal(alias)
                 .executes(c->openCommandDestination(MenuCommandRouting.Destination.MINIGAMES)));
             dispatcher.register(ClientCommands.literal("bingocreate").executes(context -> {
@@ -1223,7 +1280,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         for(var layer:List.of(VanillaHudElements.HOTBAR,VanillaHudElements.HEALTH_BAR,VanillaHudElements.ARMOR_BAR,VanillaHudElements.FOOD_BAR,VanillaHudElements.INFO_BAR,VanillaHudElements.EXPERIENCE_LEVEL,VanillaHudElements.HELD_ITEM_TOOLTIP))
-            HudElementRegistry.replaceElement(layer,old->(graphics,delta)->{if(!PartyMinigameState.hungerHudActive()&&!MemoryBuilders.active())old.extractRenderState(graphics,delta);});
+            HudElementRegistry.replaceElement(layer,old->(graphics,delta)->{if(!PartyMinigameState.hungerHudActive()&&!MemoryBuilders.active()&&!BuildGuess.active())old.extractRenderState(graphics,delta);});
 
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath(MOD_ID, "party_games_hud"),
@@ -1240,17 +1297,17 @@ public final class PartyGamesClient implements ClientModInitializer {
             // Key mappings normally route through gameplay input, not an open Screen.
             // Consume the same rebindable key from active game screens as well.
             if(isGameSheet(screen))net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.allowKeyPress(screen).register((current,event)->{
-                if(TOGGLE_BOARD.matches(event)&&!gameSheetKind().isEmpty()){screenToggleRequested=true;return false;}
+                if(TOGGLE_BOARD.matches(event)&&sheetAvailable(screenKind(current))){screenToggleRequested=true;return false;}
                 return true;
             });
             if (screen instanceof ChatScreen) {
                 net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.allowKeyPress(screen).register((current,event)->{
-                    if(PartyCheckersPopout.enabled()&&TOGGLE_BOARD.matches(event)){screenToggleRequested=true;return false;}return true;
+                    if((QuickDuelPopout.enabled()||PartyCheckersPopout.enabled())&&TOGGLE_BOARD.matches(event)){screenToggleRequested=true;return false;}return true;
                 });
-                ScreenEvents.afterExtract(screen).register((currentScreen, graphics, mouseX, mouseY, tickProgress) -> {PartyBingoPopout.render(graphics);PartyCheckersPopout.render(graphics);});
-                ScreenMouseEvents.allowMouseClick(screen).register((current,click)->!PartyCheckersPopout.click(current,click));
-                ScreenMouseEvents.allowMouseDrag(screen).register((current,drag,dx,dy)->!PartyCheckersPopout.drag(current,drag,dx,dy));
-                ScreenMouseEvents.allowMouseRelease(screen).register((current,release)->!PartyCheckersPopout.release(current,release));
+                ScreenEvents.afterExtract(screen).register((currentScreen, graphics, mouseX, mouseY, tickProgress) -> {PartyBingoPopout.render(graphics);PartyCheckersPopout.render(graphics);QuickDuelPopout.render(graphics);});
+                ScreenMouseEvents.allowMouseClick(screen).register((current,click)->!QuickDuelPopout.click(current,click)&&!PartyCheckersPopout.click(current,click));
+                ScreenMouseEvents.allowMouseDrag(screen).register((current,drag,dx,dy)->!QuickDuelPopout.drag(current,drag,dx,dy)&&!PartyCheckersPopout.drag(current,drag,dx,dy));
+                ScreenMouseEvents.allowMouseRelease(screen).register((current,release)->!QuickDuelPopout.release(current,release)&&!PartyCheckersPopout.release(current,release));
                 ScreenMouseEvents.afterMouseClick(screen).register((currentScreen, click, doubleClick) ->
                     PartyBingoPopout.handleChatClick(currentScreen, click));
                 ScreenMouseEvents.afterMouseDrag(screen).register((currentScreen, drag, dx, dy, consumed) ->
@@ -1260,12 +1317,12 @@ public final class PartyGamesClient implements ClientModInitializer {
             }
         });
 
-        ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active()||MemoryBuilders.active())&&client.player.getAbilities().flying){client.player.getAbilities().flying=false;}});
+        ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||QuickDuelState.active())&&client.player.getAbilities().flying){client.player.getAbilities().flying=false;}});
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active()||MemoryBuilders.active())&&client.player.getAbilities().flying)client.player.getAbilities().flying=false;
+            if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||QuickDuelState.active())&&client.player.getAbilities().flying)client.player.getAbilities().flying=false;
             if(client.level==null)ParkItems.cache.clear();PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);
             if(client.level==null)minimizedGameSheet="";
-            else if(!minimizedGameSheet.isBlank()&&(!minimizedGameSheet.equals(gameSheetKind())||isGameSheet(client.gui.screen())))minimizedGameSheet="";
+            else if(!minimizedGameSheet.isBlank()&&(!sheetAvailable(minimizedGameSheet)||isGameSheet(client.gui.screen())))minimizedGameSheet="";
             boolean toggleRequested=screenToggleRequested;screenToggleRequested=false;
             while(TOGGLE_BOARD.consumeClick())toggleRequested=true;
             if(toggleRequested)toggleGameSheet(client);
@@ -1276,7 +1333,13 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyGamesGameState.tick();
             PartyCheckersState.tick();
             PartyCheckersPopout.tick(client);
+            QuickDuelState.tick();
+            QuickDuelPopout.tick(client);
             MemoryBuilders.tick();
+            BuildGuess.tick();
+            PartyDrawingGames.tick();
+            PartyHangman.tick();
+            PartyFamilyCards.tick();
             SharedPartyGame.tick();
             PartyProfiles.tick();
             PartyMinigameState.tick();

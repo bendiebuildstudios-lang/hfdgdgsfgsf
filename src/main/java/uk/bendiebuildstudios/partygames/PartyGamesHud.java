@@ -50,7 +50,7 @@ public final class PartyGamesHud implements HudElement {
         }
         PartyPlunderHud.render(graphics);
         PartyRewardService.render(graphics);
-        if(walletClient.gui.screen()==null)PartyCheckersPopout.render(graphics);
+        if(walletClient.gui.screen()==null){PartyCheckersPopout.render(graphics);QuickDuelPopout.render(graphics);}
         if (PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS
             && (PartyMinigameState.active() || !PartyMinigameState.winner().isEmpty())) {
             if(!PartyGamesClient.gameScreenMinimized())renderRockPaperScissors(graphics);

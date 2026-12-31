@@ -84,6 +84,12 @@ final class PartySetupGuides {
         "Each round gets shorter. End with /amap memorybuilders end and switch saved arenas with /amap memorybuilders use <name>.",
         "Stand where players should launch the game and run /amap npc create <id> memorybuilders <map>. Set the display name and skin with /amap npc name <id> <text> and /amap npc skin <id> <url>. Right-click the NPC; the host keeps the same /party code."
     );
+    static final List<String> BUILD_GUESS=List.of(
+        "Stand at the lower northwest corner of a clear plot. Run /amap create <name> buildguess to save one virtual 5x5x5 building plot.",
+        "Use /amap buildguess use <name> to select it, or /amap buildguess corner to reposition. /amap buildguess preview toggles its outline.",
+        "Try /amap buildguess test for solo practice. Use the nine virtual palette colours: right-click place, left-click remove.",
+        "The shared party host runs /amap buildguess start. A different builder receives a secret prompt each turn; others watch and submit /buildguess guess <word>.",
+        "Correct guesses and successful builders earn points. Leave or end using /amap buildguess end; no actual server blocks or inventory are modified.");
     static List<String> forMode(String mode) {
         return switch (mode) {
             case "murdermystery" -> List.of("Create with /amap create <name> murdermystery.",
@@ -91,6 +97,7 @@ final class PartySetupGuides {
                 "Use /amap setwarp warp <destination>. Aim at the floor for /amap setbot 1, 2 and 3. Remove the nearest with /amap removebot murdermystery.",
                 "Run /amap save and /murdermystery test <name>. Left click with the sword or collect ten gold and right click to fire.");
             case "memorybuilders" -> MEMORY_BUILDERS;
+            case "buildguess" -> BUILD_GUESS;
             case "amongus" -> AMONG_US;
             case "hidenseek" -> HIDE_SEEK;
             case "hotpotato" -> HOT_POTATO;

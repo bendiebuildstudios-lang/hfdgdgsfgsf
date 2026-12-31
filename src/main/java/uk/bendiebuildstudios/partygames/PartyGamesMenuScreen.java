@@ -812,6 +812,7 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private static void startMinigameNow(PartyMinigameState.Game game) {
+        if(game==PartyMinigameState.Game.ROCK_PAPER_SCISSORS){QuickDuelScreen.open(QuickDuelState.Game.ROCK_PAPER_SCISSORS);return;}
         Minecraft client = Minecraft.getInstance();
         if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) {
             if (client.player != null) client.player.sendSystemMessage(Component.literal("§cOnly the party host can start a minigame."));
@@ -1625,7 +1626,7 @@ public final class PartyGamesMenuScreen extends Screen {
             if(System.currentTimeMillis()<celebration)for(int i=0;i<36;i++){int x=i*73%width,py=40+(int)((System.currentTimeMillis()/6+i*41)%(height-40));g.fill(x,py,x+3,py+5,i%2==0?GOLD:WHITE);}
         }else if(page==Page.MINIGAMES){
             centered(g,"PARTY MINIGAMES",cx,54,GOLD);
-            String[] names={"BRITISH BINGO","AMERICAN BINGO","ARCADE BINGO","IMAGE BINGO","HUNGER GAMES / BR","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MURDER MYSTERY","MEMORY BUILDERS"};
+            String[] names={"BRITISH BINGO","AMERICAN BINGO","ARCADE BINGO","IMAGE BINGO","HUNGER GAMES / BR","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MURDER MYSTERY","MEMORY BUILDERS","CONNECT FOUR","TIC-TAC-TOE","MEMORY MATCH","DRAW & GUESS","GARTIC PHONE","HANGMAN","PARTY CARDS","BUILD & GUESS"};
             var ids=new java.util.ArrayList<String>(MenuIcons.BINGO);ids.addAll(MenuIcons.GAMES);
             int cols=width>=480?3:2,rows=Math.max(1,Math.min(4,(height-92)/27)),per=cols*rows,pagesCount=Math.max(1,(names.length+per-1)/per);
             minigamePage=Math.max(0,Math.min(minigamePage,pagesCount-1));
@@ -1643,24 +1644,33 @@ public final class PartyGamesMenuScreen extends Screen {
                         case "amongus"->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.AMONG_US);
                         case "hidenseek"->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HIDE_AND_SEEK);
                         case "hotpotato"->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HOT_POTATO);
-                        case "rockpaperscissors"->startMinigameNow(PartyMinigameState.Game.ROCK_PAPER_SCISSORS);
+                        case "rockpaperscissors"->QuickDuelScreen.open(QuickDuelState.Game.ROCK_PAPER_SCISSORS);
                         case "checkers"->PartyCheckersScreen.open();
                         case "murdermystery"->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.MURDER_MYSTERY);
                         case "memorybuilders"->MemoryBuilders.open();
+                        case "connectfour"->QuickDuelScreen.open(QuickDuelState.Game.CONNECT_FOUR);
+                        case "tictactoe"->QuickDuelScreen.open(QuickDuelState.Game.TIC_TAC_TOE);
+                        case "memorymatch"->QuickDuelScreen.open(QuickDuelState.Game.MEMORY_MATCH);
+                        case "drawguess"->PartyDrawingGames.open(PartyDrawingGames.Game.DRAW_GUESS);
+                        case "garticphone"->PartyDrawingGames.open(PartyDrawingGames.Game.GARTIC_PHONE);
+                        case "hangman"->PartyHangman.open();
+                        case "partycards"->PartyFamilyCards.open();
+                        case "buildguess"->BuildGuess.open();
                     }
                 });
             }
             if(pagesCount>1)arrows(g,minigamePage,pagesCount,n->minigamePage=n);
         }else if(page==Page.COMING_SOON){
-            String[] names={"HUNGER GAMES","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MEMORY BUILDERS"};
-            var icons=new net.minecraft.world.item.Item[]{net.minecraft.world.item.Items.DIAMOND_SWORD,net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:red_wool")),net.minecraft.world.item.Items.OAK_LEAVES,net.minecraft.world.item.Items.BAKED_POTATO,net.minecraft.world.item.Items.SHEARS,net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:red_dye")),net.minecraft.world.item.Items.BRICKS};
+            var ids=MenuIcons.GAMES;
+            int pages=Math.max(1,(ids.size()+3)/4);
+            comingSoonPage=Math.max(0,Math.min(comingSoonPage,pages-1));
             int w=(width-46)/2,h=(height-54)/2;
             for(int i=0;i<4;i++){int n=i+4*comingSoonPage,x=9+i%2*w,y=43+i/2*h;
-                if(n>=names.length)continue;pad(g,x,y,w-6,h-6,PassArt.palette[n]);int size=Math.min(w-20,h-33);
-                var custom=menuIcons.stack(n==6?"memorybuilders":MenuIcons.GAMES.get(n));
-                largeItem(g,custom.isEmpty()?new net.minecraft.world.item.ItemStack(icons[n]):custom,x+(w-size)/2,y+4,size);
-                g.fill(x+3,y+h-26,x+w-9,y+h-7,INK);centered(g,names[n],x+w/2,y+h-20,WHITE);}
-            arrows(g,comingSoonPage,2,n->comingSoonPage=n);
+                if(n>=ids.size())continue;String id=ids.get(n);pad(g,x,y,w-6,h-6,PassArt.palette[n%PassArt.palette.length]);int size=Math.min(w-20,h-33);
+                var custom=menuIcons.stack(id);
+                largeItem(g,custom.isEmpty()?new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.PAPER):custom,x+(w-size)/2,y+4,size);
+                g.fill(x+3,y+h-26,x+w-9,y+h-7,INK);centered(g,font.plainSubstrByWidth(SharedPartyGame.title(id),Math.max(10,w-20)),x+w/2,y+h-20,WHITE);}
+            arrows(g,comingSoonPage,pages,n->comingSoonPage=n);
         }else if(page==Page.PARTY)lobby(g);
         else if(page==Page.CRATE_ROOM)room(g);
         else catalogue(g);
