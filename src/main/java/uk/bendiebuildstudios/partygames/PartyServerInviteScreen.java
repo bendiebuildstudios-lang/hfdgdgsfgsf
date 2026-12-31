@@ -35,13 +35,13 @@ final class PartyServerInviteScreen extends Screen {
         previous=add("<",left+9,height-51,28,18,()->{page--;update();});
         next=add(">",left+panelWidth-37,height-51,28,18,()->{page++;update();});
         add("Back",left+9,height-27,66,20,this::onClose);
-        typed=add("Invite typed name",left+panelWidth-126,height-27,117,20,()->invite(input.getValue().trim()));
+        typed=add(parent.hungerLobby()?"Add typed name":"Invite typed name",left+panelWidth-126,height-27,117,20,()->invite(input.getValue().trim()));
         update();
     }
     private boolean eligible(String name){
         var mc=Minecraft.getInstance();
         return name.matches("[A-Za-z0-9_]{1,16}")&&mc.player!=null&&!name.equalsIgnoreCase(mc.player.getGameProfile().name())&&
-            PartyServerLobby.members().stream().noneMatch(m->m.name().equalsIgnoreCase(name));
+            parent.roster().stream().noneMatch(m->m.name().equalsIgnoreCase(name));
     }
     private void update(){
         String value=input.getValue();if(!query.equals(value)){query=value;page=0;}
@@ -57,7 +57,7 @@ final class PartyServerInviteScreen extends Screen {
         visible.clear();visible.addAll(all.subList(Math.min(all.size(),page*rows),Math.min(all.size(),(page+1)*rows)));
         for(int i=0;i<buttons.size();i++){
             var b=buttons.get(i);b.visible=i<visible.size();b.active=b.visible;
-            if(b.visible)b.setMessage(Component.literal("Invite "+visible.get(i).name()));
+            if(b.visible)b.setMessage(Component.literal((parent.hungerLobby()?"Add ":"Invite ")+visible.get(i).name()));
         }
         previous.active=page>0;next.active=page+1<pages;typed.active=eligible(query.trim());
     }
@@ -65,7 +65,9 @@ final class PartyServerInviteScreen extends Screen {
         if(!eligible(name))return;
         var mc=Minecraft.getInstance();
         if(mc.getConnection()==null||mc.player==null)return;
-        mc.player.connection.sendCommand("party invite "+name);
+        if(parent.hungerLobby()){
+            if(!PartyMinigameState.addHungerFromLobby(name))return;
+        }else mc.player.connection.sendCommand("party invite "+name);
         parent.inviteRequested(name);
         mc.gui.setScreen(parent);
     }
@@ -75,7 +77,7 @@ final class PartyServerInviteScreen extends Screen {
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
         g.fill(0,0,width,height,0xff101d30);
         PartyHudStyle.panel(g,left,8,panelWidth,height-16,PartyHudStyle.MINT);
-        g.centeredText(font,Component.literal("INVITE A PLAYER"),width/2,20,PartyHudStyle.TEXT);
+        g.centeredText(font,Component.literal(parent.hungerLobby()?"ADD PLAYER TO HUNGER GAMES":"INVITE A PLAYER"),width/2,20,PartyHudStyle.TEXT);
         for(int i=0;i<visible.size();i++){
             var p=visible.get(i);
             PartyGamesGameScreen.drawCompactHead(g,new PartyGamesRelayClient.Player(p.uuid(),p.name(),false,p.uuid()),left+12,68+i*25,16);

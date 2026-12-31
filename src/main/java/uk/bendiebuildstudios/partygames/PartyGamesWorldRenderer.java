@@ -348,6 +348,13 @@ public final class PartyGamesWorldRenderer {
             context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.entitySolid(target),(pose,out)->{
                 box(out,pose,-.18f,.96f,-.201f,.18f,1.29f,.201f);
             });
+            var mc=Minecraft.getInstance();var model=HungerArsenal.roundModel(p.item);
+            if(mc.level!=null&&model!=null&&model.type()==HungerArsenal.Type.GUN){
+                var state=new ItemStackRenderState();
+                mc.getItemModelResolver().updateForTopItem(state,model.preview(),ItemDisplayContext.FIXED,mc.level,null,0);
+                poseStack.pushPose();poseStack.translate(.39,1.19,-.15);poseStack.scale(.65f,.65f,.65f);
+                state.submit(poseStack,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);poseStack.popPose();
+            }
             poseStack.popPose();
         }
     }

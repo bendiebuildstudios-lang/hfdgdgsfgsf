@@ -24,16 +24,31 @@ final class PartyServerLobbyScreen extends Screen {
     private String notice="";
     private long noticeUntil;
     private static final int INK=0xff121c2e,ICE=0xffacf5f5,GOLD=0xffffdf7b,WHITE=0xfff2f7ff;
-    PartyServerLobbyScreen(){super(Component.literal("Server party"));}
-    private List<PartyLobbyLayout.Slot> slots(){return PartyLobbyLayout.slots(width,height,PartyServerLobby.members().size());}
+    private final boolean hunger;
+    PartyServerLobbyScreen(){this(false);}
+    PartyServerLobbyScreen(boolean hunger){super(Component.literal(hunger?"Hunger Games lobby":"Server party"));this.hunger=hunger;}
+    boolean hungerLobby(){return hunger;}
+    List<PartyServerLobby.Member> roster(){return hunger?PartyMinigameState.hungerLobbyMembers():PartyServerLobby.members();}
+    private List<PartyServerLobby.Member> members(){
+        if(!hunger)return roster();
+        var team=PartyMinigameState.hungerLocalTeam();
+        return team.stream().map(p->roster().stream().filter(m->m.name().equalsIgnoreCase(p.name)).findFirst().orElse(null)).filter(java.util.Objects::nonNull).toList();
+    }
+    private List<PartyLobbyLayout.Slot> slots(){
+        if(!hunger)return PartyLobbyLayout.slots(width,height,members().size());
+        int count=PartyMinigameState.hungerDuos()?2:1, floor=Math.max(82,height-54),radius=Math.max(15,Math.min(68,width/7)),size=Math.max(8,Math.min(radius,Math.max(10,(floor-76)/2)));
+        List<PartyLobbyLayout.Slot> result=new ArrayList<>();
+        for(int i=0;i<count;i++){int x=width/2+(count==1?0:(i==0?-1:1)*(radius+11));result.add(new PartyLobbyLayout.Slot(i,x,floor,radius,Math.max(4,radius/5),size,false));}
+        return List.copyOf(result);
+    }
     private int overflowRows(){return Math.max(1,(height-112)/17);}
-    private int overflowPages(){return Math.max(1,(Math.max(0,PartyServerLobby.members().size()-8)+overflowRows()-1)/overflowRows());}
+    private int overflowPages(){return Math.max(1,(Math.max(0,members().size()-8)+overflowRows()-1)/overflowRows());}
     private void add(String label,int x,int y,int w,int h,Runnable action){
         addRenderableWidget(Button.builder(Component.literal(label),b->action.run()).bounds(x,y,w,h).build());
     }
     void refreshMembers(){
         overflowPage=Math.max(0,Math.min(overflowPage,overflowPages()-1));
-        avatars.keySet().removeIf(name->PartyServerLobby.members().stream().noneMatch(m->m.name().equals(name)));
+        avatars.keySet().removeIf(name->members().stream().noneMatch(m->m.name().equals(name)));
         init();
     }
     void inviteRequested(String name){notice="Invite requested for "+name;noticeUntil=System.currentTimeMillis()+6000;}
@@ -41,11 +56,20 @@ final class PartyServerLobbyScreen extends Screen {
     @Override protected void init(){
         clearWidgets();
         int bw=Math.max(44,Math.min(96,(width-34)/4));
+        if(hunger){
+            if(PartyMinigameState.manageHungerLobby()){
+                add(PartyMinigameState.hungerDuos()?"DUOS":"SOLOS",8,height-32,bw,22,()->{PartyMinigameState.setHungerDuos(!PartyMinigameState.hungerDuos());init();});
+                add("Add player +",14+bw,height-32,bw,22,this::openInvite);
+            }
+            if(PartyGamesRelayClient.isConnected())add("Copy code",width-14-2*bw,height-32,bw,22,()->Minecraft.getInstance().keyboardHandler.setClipboard(PartyGamesRelayClient.lobbyCode()));
+            add("Enter arena",width-8-bw,height-32,bw,22,()->Minecraft.getInstance().gui.setScreen(null));
+            return;
+        }
         add("Refresh",8,height-32,bw,22,PartyServerLobby::refresh);
         add("Invite +",14+bw,height-32,bw,22,this::openInvite);
         add("Emote",width-14-2*bw,height-32,bw,22,()->{emoteMenu=!emoteMenu;init();});
         add("Back",width-8-bw,height-32,bw,22,this::onClose);
-        int count=PartyServerLobby.members().size();
+        int count=members().size();
         for(var slot:slots())if(!emoteMenu&&slot.index()>=count){
             int size=slot.rear()?17:23;
             add("+",slot.x()-size/2,slot.floor()-size-9,size,size,this::openInvite);
@@ -220,7 +244,7 @@ final class PartyServerLobbyScreen extends Screen {
             int half=Math.max(1,width/2-i*width/25);
             g.fill(width/2-half,ground+2-i*4,width/2+half,ground+4-i*4,0x1c9de9ef);
         }
-        List<PartyServerLobby.Member> all=PartyServerLobby.members();
+        List<PartyServerLobby.Member> all=members();
         float time=(System.currentTimeMillis()%12000)/1000f;
         for(var slot:slots()){
             boolean occupied=slot.index()<all.size();
@@ -231,12 +255,15 @@ final class PartyServerLobbyScreen extends Screen {
             try{avatar(g,member,slot,time);pet(g,member,slot,time+slot.index());}catch(RuntimeException ignored){}
         }
         g.fill(0,0,width,45,INK);g.fill(0,44,width,46,0xff49cbbd);
-        g.text(font,Component.literal("PARTY GAMES"),12,9,ICE);
+        g.text(font,Component.literal(hunger?"HUNGER GAMES / BR":"PARTY GAMES"),12,9,ICE);
         g.pose().pushMatrix();g.pose().scale(1.5f,1.5f);
-        g.text(font,Component.literal("YOUR PARTY"),8,15,WHITE);g.pose().popMatrix();
-        String detail=PartyServerLobby.waiting()?"Refreshing...":PartyServerLobby.status();
+        g.text(font,Component.literal(hunger?(PartyMinigameState.hungerDuos()?"YOUR DUO":"SOLO LOBBY"):"YOUR PARTY"),8,15,WHITE);g.pose().popMatrix();
+        String detail=hunger?roster().size()+" players • "+(PartyGamesRelayClient.isConnected()?"Code "+PartyGamesRelayClient.lobbyCode():"Local roster"):(PartyServerLobby.waiting()?"Refreshing...":PartyServerLobby.status());
         g.text(font,Component.literal(font.plainSubstrByWidth(detail,Math.max(50,width-24))),12,51,ICE);
-        overflow(g,all);
+        if(hunger){
+            int per=Math.max(1,Math.min(10,(width-20)/23));var roster=roster();
+            for(int i=0;i<Math.min(20,roster.size());i++){var m=roster.get(i);PlayerFaceExtractor.extractRenderState(g,PartyLobbySkins.skin(m),width-23-(i%per)*23,5+(i/per)*23,18);}
+        }else overflow(g,all);
         g.fill(0,height-39,width,height,INK);
         if(System.currentTimeMillis()<noticeUntil)centered(g,notice,width/2,height-48,GOLD);
         for(var slot:slots())if(slot.index()<all.size()&&all.get(slot.index()).local()&&
@@ -247,10 +274,11 @@ final class PartyServerLobbyScreen extends Screen {
         if(emoteMenu)PartyHudStyle.panel(g,Math.max(8,width-182),height-112,172,70,PartyHudStyle.MINT);
         super.extractRenderState(g,mx,my,delta);
     }
+    @Override public void tick(){super.tick();if(hunger&&!PartyMinigameState.hungerLobbyActive())Minecraft.getInstance().gui.setScreen(null);}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
         if(super.mouseClicked(e,twice))return true;
         if(e.button()!=0||emoteMenu||CosmeticProfile.equipped().isBlank())return false;
-        var all=PartyServerLobby.members();
+        var all=members();
         for(var slot:slots())if(slot.index()<all.size()&&all.get(slot.index()).local()&&slot.petHit(e.x(),e.y())){
             PartyServerLobby.petReaction();return true;
         }

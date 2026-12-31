@@ -13,6 +13,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.ParticleTypes;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Style;
@@ -565,6 +566,11 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("mannequin").requires(src->authorizedDeveloper())
                     .executes(c->PartyMinigameState.placeHungerMannequin(c.getSource()))
                     .then(ClientCommands.literal("remove").executes(c->PartyMinigameState.removeHungerMannequin(c.getSource())))
+                    .then(ClientCommands.literal("shoot").executes(c->PartyMinigameState.setTrainingShooter("",c.getSource()))
+                        .then(ClientCommands.argument("model",StringArgumentType.greedyString()).suggests((c,b)->SharedSuggestionProvider.suggest(HungerArsenal.roundModels().stream().filter(m->m.type()==HungerArsenal.Type.GUN).map(HungerArsenal.Model::name).toList(),b))
+                            .executes(c->PartyMinigameState.setTrainingShooter(StringArgumentType.getString(c,"model"),c.getSource()))))
+                    .then(ClientCommands.literal("stopshoot").executes(c->PartyMinigameState.setTrainingShooter("off",c.getSource())))
+                    .then(ClientCommands.literal("revive").executes(c->PartyMinigameState.setTrainingVitals(false,20,0,c.getSource())))
                     .then(ClientCommands.literal("vitals").then(ClientCommands.argument("health",IntegerArgumentType.integer(1,20))
                         .then(ClientCommands.argument("shield",IntegerArgumentType.integer(0,20))
                             .executes(c->PartyMinigameState.setTrainingVitals(false,IntegerArgumentType.getInteger(c,"health"),IntegerArgumentType.getInteger(c,"shield"),c.getSource())))))
@@ -1030,6 +1036,9 @@ public final class PartyGamesClient implements ClientModInitializer {
                 })));
             java.util.function.Consumer<String> registerHungerGamesCommands = root -> dispatcher.register(ClientCommands.literal(root)
                 .executes(context -> startHungerGames(context.getSource()))
+                .then(ClientCommands.literal("lobby").executes(ctx->{if(!PartyMinigameState.hungerLobbyActive()){ctx.getSource().sendFeedback(Component.literal("§eChoose a saved arena first with /hg."));return 0;}Minecraft.getInstance().gui.setScreen(new PartyServerLobbyScreen(true));return 1;}))
+                .then(ClientCommands.literal("solos").executes(ctx->PartyMinigameState.setHungerDuos(false)?1:0))
+                .then(ClientCommands.literal("duos").executes(ctx->PartyMinigameState.setHungerDuos(true)?1:0))
                 .then(mapTest(PartyMinigameState.Game.HUNGER_GAMES))
                 .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
@@ -1106,6 +1115,9 @@ public final class PartyGamesClient implements ClientModInitializer {
             organizeCommands(dispatcher);
         });
 
+        for(var layer:List.of(VanillaHudElements.HOTBAR,VanillaHudElements.HEALTH_BAR,VanillaHudElements.ARMOR_BAR,VanillaHudElements.FOOD_BAR,VanillaHudElements.INFO_BAR,VanillaHudElements.EXPERIENCE_LEVEL,VanillaHudElements.HELD_ITEM_TOOLTIP))
+            HudElementRegistry.replaceElement(layer,old->(graphics,delta)->{if(!PartyMinigameState.hungerHudActive())old.extractRenderState(graphics,delta);});
+
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath(MOD_ID, "party_games_hud"),
             new PartyGamesHud()
@@ -1128,7 +1140,9 @@ public final class PartyGamesClient implements ClientModInitializer {
             }
         });
 
+        ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active())&&client.player.getAbilities().flying){client.player.getAbilities().flying=false;}});
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active())&&client.player.getAbilities().flying)client.player.getAbilities().flying=false;
             if(client.level==null)ParkItems.cache.clear();PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);
             while (TOGGLE_BOARD.consumeClick()) {
                 if(PartyMinigameState.active() || (PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&!PartyMinigameState.winner().isBlank())){

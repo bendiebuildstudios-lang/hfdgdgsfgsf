@@ -106,6 +106,49 @@ public final class PartyMinigameHud implements HudElement {
         }
     }
 
+    private static void hungerBar(GuiGraphicsExtractor g,int x,int y,int w,int h,int points,int color){
+        g.fill(x,y,x+w,y+h,0xff1b2632);
+        int fill=(int)Math.round(w*Math.max(0,Math.min(20,points))/20.0);
+        if(fill>0){g.fill(x,y,x+fill,y+h,color);g.fill(x,y,x+fill,y+1,0x66ffffff);}
+    }
+    private static void hungerTeamHud(GuiGraphicsExtractor g,Minecraft mc){
+        var roster=PartyMinigameState.hungerLobbyMembers();
+        int y=7,w=Math.max(70,Math.min(130,g.guiWidth()/3));
+        for(var p:PartyMinigameState.hungerLocalTeam()){
+            var member=roster.stream().filter(m->m.name().equalsIgnoreCase(p.name)).findFirst().orElse(null);
+            g.fill(5,y,5+w,y+34,0xd9121b29);
+            g.fill(5,y,7,y+34,p.alive?0xff75e0b6:0xffa0a0a0);
+            if(member!=null)net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g,PartyLobbySkins.skin(member),10,y+4,24);
+            g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(p.name,w-38)),38,y+3,p.alive?0xffffffff:0xffaaaaaa);
+            hungerBar(g,38,y+15,w-38,5,p.shield,0xff2e9bff);
+            hungerBar(g,38,y+22,w-38,6,p.health,0xff55db69);
+            y+=37;
+        }
+        if(!PartyMinigameState.hungerTraining()){
+            int per=Math.max(1,Math.min(8,(g.guiWidth()/2-6)/20));
+            int shown=Math.min(roster.size(),per*2);
+            for(int i=0;i<shown;i++){
+                var m=roster.get(i);int x=g.guiWidth()-23-(i%per)*20,py=6+(i/per)*22;
+                g.fill(x-1,py-1,x+19,py+19,0xc91a2938);
+                net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g,PartyLobbySkins.skin(m),x,py,18);
+                var player=PartyMinigameState.players().stream().filter(p->p.name.equalsIgnoreCase(m.name())).findFirst().orElse(null);
+                if(player!=null&&!player.alive){g.fill(x,py,x+18,py+18,0x99111111);g.centeredText(mc.font,Component.literal("×"),x+9,py+4,0xffff6666);}
+            }
+            if(roster.size()>shown)g.text(mc.font,Component.literal("+"+(roster.size()-shown)),g.guiWidth()-28,50,0xffffffff);
+        }
+    }
+    private static void hungerLocalVitals(GuiGraphicsExtractor g,Minecraft mc,PartyMinigameState.PlayerState me){
+        int w=Math.max(76,Math.min(140,g.guiWidth()/3)),x=g.guiWidth()-w-9;
+        int y=g.guiHeight()-41;
+        if(x<g.guiWidth()/2+97)y-=31;
+        g.fill(x-5,y-12,x+w+4,y+28,0xdd101924);
+        g.text(mc.font,Component.literal("SHIELD"),x,y-10,0xffa8dcff);
+        int value=me.shield*5;g.text(mc.font,Component.literal(value+"/100"),x+w-mc.font.width(value+"/100"),y-10,0xffffffff);
+        hungerBar(g,x,y,w,8,me.shield,0xff319bff);
+        int health=me.health*5;g.text(mc.font,Component.literal("HEALTH"),x,y+10,0xffaff9b3);
+        g.text(mc.font,Component.literal(health+"/100"),x+w-mc.font.width(health+"/100"),y+10,0xffffffff);
+        hungerBar(g,x,y+19,w,8,me.health,0xff53d96c);
+    }
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
@@ -186,6 +229,7 @@ public final class PartyMinigameHud implements HudElement {
                 if(seconds>0)return;
             }
         }
+        if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES)hungerTeamHud(graphics,client);
         if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
                 && PartyMinigameState.hungerCountdownSeconds() > 0) {
             if (PartyMinigameState.waitingForHungerPlayers()) {
@@ -224,19 +268,12 @@ public final class PartyMinigameHud implements HudElement {
             }
         } else if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
             PartyGamesGameScreen.drawPartyHeadsCentered(graphics,graphics.guiWidth(),8,visibleMembers);
-        else if(!PartyMinigameState.hungerTraining() && (PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES || PartyMinigameState.hungerCountdownSeconds()==0))PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
+        else if(PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES)PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
         if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES){
             var me=PartyMinigameState.player(localMemberId);
             if(me!=null){
-                int x=12,y=graphics.guiHeight()-111,w=Math.min(114,Math.max(50,graphics.guiWidth()/4));
-                graphics.fill(x-3,y-4,x+w+38,y+32,0xCC141721);
-                graphics.fill(x,y,x+w,y+10,0xFF26362B);
-                graphics.fill(x,y,x+(int)(w*Math.max(0,me.health)/20.0),y+10,0xFF52D66B);
-                graphics.centeredText(client.font,Component.literal(me.health+"/20"),x+w+17,y+1,0xFFFFFFFF);
-                graphics.fill(x,y+15,x+w,y+25,0xFF26304C);
-                graphics.fill(x,y+15,x+(int)(w*Math.max(0,me.shield)/20.0),y+25,0xFF51A9FE);
-                graphics.centeredText(client.font,Component.literal(me.shield+"/20"),x+w+17,y+16,0xFFFFFFFF);
-                int cell=20, barX=graphics.guiWidth()/2-90,barY=graphics.guiHeight()-72;
+                hungerLocalVitals(graphics,client,me);
+                int cell=20, barX=graphics.guiWidth()/2-90,barY=graphics.guiHeight()-29;
                 for(int i=0;i<9;i++){
                     int bx=barX+i*cell;graphics.fill(bx,barY,bx+19,barY+27,i==me.selectedSlot?0xFFFFD84D:0xFF39435A);
                     graphics.fill(bx+1,barY+1,bx+18,barY+20,0xDE151923);
@@ -267,7 +304,7 @@ public final class PartyMinigameHud implements HudElement {
         }
         if(PartyMinigameState.hungerTraining()){
             graphics.centeredText(client.font,Component.literal("TRAINING MANNEQUIN"),graphics.guiWidth()/2,12,0xFFFFD84D);
-            graphics.centeredText(client.font,Component.literal("/hgmap mannequin remove to exit"),graphics.guiWidth()/2,25,0xFFFFFFFF);
+            graphics.centeredText(client.font,Component.literal("/hgmap mannequin shoot • revive • remove"),graphics.guiWidth()/2,25,0xFFFFFFFF);
             var dummy=PartyMinigameState.players().stream().filter(p->p.botPositionSet).findFirst().orElse(null);
             if(dummy!=null)graphics.centeredText(client.font,Component.literal("Health "+dummy.health+"/20  •  Shield "+dummy.shield+"/20"),graphics.guiWidth()/2,38,0xFFFFFFFF);
         }

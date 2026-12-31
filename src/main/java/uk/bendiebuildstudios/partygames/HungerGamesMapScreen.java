@@ -32,7 +32,10 @@ public final class HungerGamesMapScreen extends Screen {
                 Component.literal("§eCreate an arena with /amap create <name> hungergames. Then use /amap spawn, chest, pos1, pos2 and podium to set it up."));
         }).bounds(left + panelWidth - 174, 18, 164, 24).build());
 
-        int y = 112;
+        addRenderableWidget(Button.builder(Component.literal(PartyMinigameState.hungerDuos()?"MODE: DUOS":"MODE: SOLOS"), b->{
+            if(PartyMinigameState.setHungerDuos(!PartyMinigameState.hungerDuos()))b.setMessage(Component.literal(PartyMinigameState.hungerDuos()?"MODE: DUOS":"MODE: SOLOS"));
+        }).bounds(width/2-80,110,160,23).build());
+        int y = 141;
         for (String map : maps) {
             final String selected = map;
             String label = (map.equalsIgnoreCase(HungerGamesMapManager.activeName()) ? "ACTIVE  •  " : "PLAY  •  ") + map;
@@ -80,7 +83,7 @@ public final class HungerGamesMapScreen extends Screen {
             + "  •  SPAWNS: " + arena.spawns().size() + "  •  CHESTS: " + arena.chests().size()),
             width / 2, 96, 0xFFB9C9FF);
         if (maps.isEmpty()) graphics.centeredText(font, Component.literal("NO ARENAS SAVED • CREATE ONE WITH /amap create <name> hungergames"),
-            width / 2, 138, 0xFFFFC56B);
+            width / 2, 168, 0xFFFFC56B);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
 
