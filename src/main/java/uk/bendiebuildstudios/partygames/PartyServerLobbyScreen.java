@@ -24,11 +24,13 @@ final class PartyServerLobbyScreen extends Screen {
     private String notice="";
     private long noticeUntil;
     private static final int INK=0xff121c2e,ICE=0xffacf5f5,GOLD=0xffffdf7b,WHITE=0xfff2f7ff;
-    private final boolean hunger;
-    PartyServerLobbyScreen(){this(false);}
-    PartyServerLobbyScreen(boolean hunger){super(Component.literal(hunger?"Hunger Games lobby":"Server party"));this.hunger=hunger;}
+    private final boolean hunger,shared,openedWhileWaiting;
+    PartyServerLobbyScreen(){this(false,false);}
+    PartyServerLobbyScreen(boolean hunger){this(hunger,false);}
+    PartyServerLobbyScreen(boolean hunger,boolean shared){super(Component.literal(hunger?"Hunger Games lobby":shared?"Party Games lobby":"Server party"));this.hunger=hunger;this.shared=shared;this.openedWhileWaiting=hunger&&PartyMinigameState.hungerLobbyActive();}
+    boolean serverLobby(){return !hunger&&!shared;}
     boolean hungerLobby(){return hunger;}
-    List<PartyServerLobby.Member> roster(){return hunger?PartyMinigameState.hungerLobbyMembers():PartyServerLobby.members();}
+    List<PartyServerLobby.Member> roster(){return hunger?PartyMinigameState.hungerLobbyMembers():shared?SharedPartyGame.roster():PartyServerLobby.members();}
     private List<PartyServerLobby.Member> members(){
         if(!hunger)return roster();
         var team=PartyMinigameState.hungerLocalTeam();
@@ -64,6 +66,12 @@ final class PartyServerLobbyScreen extends Screen {
             if(PartyGamesRelayClient.isConnected())add("Copy code",width-14-2*bw,height-32,bw,22,()->Minecraft.getInstance().keyboardHandler.setClipboard(PartyGamesRelayClient.lobbyCode()));
             add("Enter arena",width-8-bw,height-32,bw,22,()->Minecraft.getInstance().gui.setScreen(null));
             return;
+        }
+        if(shared){
+            if(SharedPartyGame.host()){add("Change game",8,height-32,bw,22,SharedPartyGame::picker);add("Play",14+bw,height-32,bw,22,SharedPartyGame::play);}
+            if(PartyGamesRelayClient.isConnected())add("Copy code",width-14-2*bw,height-32,bw,22,()->Minecraft.getInstance().keyboardHandler.setClipboard(PartyGamesRelayClient.lobbyCode()));
+            else {add("Create party",8,height-57,bw,22,()->PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()));add("Join code",width-14-2*bw,height-32,bw,22,PartyGamesMenuScreen::openJoinParty);}
+            add("Home",width-8-bw,height-32,bw,22,()->Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen()));return;
         }
         add("Refresh",8,height-32,bw,22,PartyServerLobby::refresh);
         add("Invite +",14+bw,height-32,bw,22,this::openInvite);
@@ -255,10 +263,10 @@ final class PartyServerLobbyScreen extends Screen {
             try{avatar(g,member,slot,time);pet(g,member,slot,time+slot.index());}catch(RuntimeException ignored){}
         }
         g.fill(0,0,width,45,INK);g.fill(0,44,width,46,0xff49cbbd);
-        g.text(font,Component.literal(hunger?"HUNGER GAMES / BR":"PARTY GAMES"),12,9,ICE);
+        g.text(font,Component.literal(hunger?"HUNGER GAMES / BR":shared?SharedPartyGame.caption():"PARTY GAMES"),12,9,ICE);
         g.pose().pushMatrix();g.pose().scale(1.5f,1.5f);
         g.text(font,Component.literal(hunger?(PartyMinigameState.hungerDuos()?"YOUR DUO":"SOLO LOBBY"):"YOUR PARTY"),8,15,WHITE);g.pose().popMatrix();
-        String detail=hunger?roster().size()+" players • "+(PartyGamesRelayClient.isConnected()?"Code "+PartyGamesRelayClient.lobbyCode():"Local roster"):(PartyServerLobby.waiting()?"Refreshing...":PartyServerLobby.status());
+        String detail=(hunger||shared)?roster().size()+" players • "+(PartyGamesRelayClient.isConnected()?"Code "+PartyGamesRelayClient.lobbyCode()+" • Share to join":"Create or join a party"):(PartyServerLobby.waiting()?"Refreshing...":PartyServerLobby.status());
         g.text(font,Component.literal(font.plainSubstrByWidth(detail,Math.max(50,width-24))),12,51,ICE);
         if(hunger){
             int per=Math.max(1,Math.min(10,(width-20)/23));var roster=roster();
@@ -274,7 +282,7 @@ final class PartyServerLobbyScreen extends Screen {
         if(emoteMenu)PartyHudStyle.panel(g,Math.max(8,width-182),height-112,172,70,PartyHudStyle.MINT);
         super.extractRenderState(g,mx,my,delta);
     }
-    @Override public void tick(){super.tick();if(hunger&&!PartyMinigameState.hungerLobbyActive())Minecraft.getInstance().gui.setScreen(null);}
+    @Override public void tick(){super.tick();if(hunger&&(!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES))SharedPartyGame.open();else if(hunger&&openedWhileWaiting&&!PartyMinigameState.hungerLobbyActive())Minecraft.getInstance().gui.setScreen(null);else if(shared&&SharedPartyGame.bingoLobby())SharedPartyGame.open();}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
         if(super.mouseClicked(e,twice))return true;
         if(e.button()!=0||emoteMenu||CosmeticProfile.equipped().isBlank())return false;

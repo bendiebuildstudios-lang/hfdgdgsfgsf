@@ -601,6 +601,7 @@ public final class PartyMinigameState {
         if (party == null) party = List.of();
         restoreHiddenPlayers();
         if (selected == Game.HUNGER_GAMES) PartyGamesGameState.hideBingoHeadsForHunger = true;
+        SharedPartyGame.noteGame(selected.name(),"");
         game = selected; active = true; round++; timer = selected == Game.ROCK_PAPER_SCISSORS ? 10 * 20 : 20 * 180; winner = ""; hungerCountdownTicks = 0;
         meetingActive = false;meetingResolved=false;meetingReporter="";meetingEjected="";meetingResult="";meetingFlashTicks=0;meetingTicks=0;lightsSabotaged = false; sabotageTicks = 0; votes.clear();
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;

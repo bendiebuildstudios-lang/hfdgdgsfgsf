@@ -29,7 +29,7 @@ public final class PartyMinigameMapScreen extends Screen {
     private boolean submitted;
     private int page, overdue;
     private List<String> visibleMaps(int start, int spacing) {
-        int perPage = Math.max(1,(height-start-32)/spacing);
+        int perPage = Math.max(1,(height-start-32)/spacing)*2;
         int pages = Math.max(1,(maps.size()+perPage-1)/perPage);
         page = Math.min(page,pages-1);
         if (pages > 1) {
@@ -124,12 +124,13 @@ public final class PartyMinigameMapScreen extends Screen {
                 y = 104;
             }
             if (!PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost()) {
+                int grid=0,cw=(panelWidth-34)/2;
                 for (String map : visibleMaps(y,32)) {
                     final String selected = map;
                     addRenderableWidget(Button.builder(Component.literal("PLAY  •  " + map),
-                        b -> {if(PartyGamesRelayClient.isHost())PartyGamesRelayClient.sendMinigameMapVoteResult(game,selected,PartyMapEditor.exportMapJson(selected));PartyGamesMenuScreen.startMinigameWithMap(game, selected);})
-                        .bounds(left + 14, y, panelWidth - 28, 27).build());
-                    y += 32;
+                        b -> {if(PartyGamesRelayClient.isHost())PartyGamesRelayClient.sendMinigameMapVoteResult(game,selected,game==PartyMinigameState.Game.HUNGER_GAMES?HungerGamesMapManager.exportArenaJson(selected):PartyMapEditor.exportMapJson(selected));PartyGamesMenuScreen.startMinigameWithMap(game, selected);})
+                        .bounds(left+14+(grid%2)*(cw+6),y+(grid/2)*32,cw,27).build());
+                    grid++;
                 }
             }
         } else if (view == View.CREATE) {
@@ -138,12 +139,12 @@ public final class PartyMinigameMapScreen extends Screen {
             addRenderableWidget(Button.builder(Component.literal("CREATE " + mode(game).toUpperCase(java.util.Locale.ROOT) + " MAP"),
                 b -> createMap()).bounds(left + 24, 154, panelWidth - 48, 32).build());
         } else {
-            int y = 104, buttonWidth = Math.min(390, panelWidth - 40);
+            int y = 104, buttonWidth = (panelWidth-34)/2,grid=0;
             for (String map : visibleMaps(y,34)) {
                 final String selected = map;
                 addRenderableWidget(Button.builder(Component.literal("VOTE  •  " + map), b -> castVote(selected))
-                    .bounds((width - buttonWidth) / 2, y, buttonWidth, 28).build());
-                y += 34;
+                    .bounds(left+14+(grid%2)*(buttonWidth+6),y+(grid/2)*34,buttonWidth,28).build());
+                grid++;
             }
         }
     }
@@ -209,14 +210,13 @@ public final class PartyMinigameMapScreen extends Screen {
         PartyGamesMenuScreen.startMinigameWithMap(game, winner);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, width, height, 0xFF111A35);
+        graphics.fill(0, 0, width, height, 0xff121127);
+        int accent=PassArt.palette[CosmeticProfile.tint(false)];
+        for(int i=0;i<32;i++)graphics.fill(0,i*height/32,width,(i+1)*height/32,((68-i*2)<<24)|(accent&0xffffff));
         int panelWidth = Math.min(650, width - 32), left = (width - panelWidth) / 2, top = 48;
         int panelHeight = height - 54;
-        graphics.fill(left, top, left + panelWidth, top + panelHeight, 0xFF28345F);
-        graphics.fill(left, top, left + panelWidth / 4, top + 5, 0xFFFF5C8A);
-        graphics.fill(left + panelWidth / 4, top, left + panelWidth / 2, top + 5, 0xFF42D9F5);
-        graphics.fill(left + panelWidth / 2, top, left + panelWidth * 3 / 4, top + 5, 0xFFFFD84D);
-        graphics.fill(left + panelWidth * 3 / 4, top, left + panelWidth, top + 5, 0xFF8BE36B);
+        graphics.fill(left,top,left+panelWidth,top+panelHeight,0xdf19162e);
+        graphics.fill(left,top,left+panelWidth,top+3,accent);
         String title = switch(game){case MURDER_MYSTERY->"MURDER MYSTERY";case AMONG_US->"AMONG US";case HUNGER_GAMES->"HUNGER GAMES / BR";case HOT_POTATO->"HOT POTATO";default->"HIDE AND SEEK";};
         graphics.centeredText(font, Component.literal(title + (view == View.PLAY ? " • PLAY MAP" : view == View.CREATE ? " • CREATE MAP" : " • PARTY MAP VOTE")),
             width / 2, 6, 0xFFFFD84D);
@@ -241,6 +241,14 @@ public final class PartyMinigameMapScreen extends Screen {
                 width / 2, 90, 0xFFFFFFFF);
         }
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        for(var child:children())if(child instanceof Button button&&button.visible){
+            int x=button.getX(),y=button.getY(),w=button.getWidth(),h=button.getHeight();
+            boolean hover=mouseX>=x&&mouseX<x+w&&mouseY>=y&&mouseY<y+h;
+            graphics.fill(x,y+2,x+w,y+h+2,0xff110f24);
+            graphics.fill(x,y,x+w,y+h,hover&&button.active?0xffffcf58:0xff383357);
+            graphics.fill(x+2,y+2,x+w-2,y+4,0x669f92c5);
+            graphics.centeredText(font,Component.literal(font.plainSubstrByWidth(button.getMessage().getString(),Math.max(1,w-6))),x+w/2,y+(h-8)/2,hover&&button.active?0xff19162e:0xffffffff);
+        }
     }
     @Override public boolean isPauseScreen() { return false; }
 }

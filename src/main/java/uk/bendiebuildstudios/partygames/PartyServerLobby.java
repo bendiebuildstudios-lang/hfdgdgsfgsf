@@ -137,7 +137,7 @@ final class PartyServerLobby {
     }
     private static void tickPresence(Minecraft mc){
         long now=System.currentTimeMillis();
-        boolean live=mc.gui.screen() instanceof PartyServerLobbyScreen;
+        boolean live=mc.gui.screen() instanceof PartyServerLobbyScreen screen&&screen.serverLobby();
         if(live)advertiseUntil=now+120_000;
         if(live!=lastLive){lastLive=live;nextPresence=0;if(!live){localEmote=localParticle=null;remoteEmotes.clear();remoteParticles.clear();}}
         if(room.isEmpty()||now>=advertiseUntil||presencePending||now<nextPresence)return;
@@ -203,7 +203,7 @@ final class PartyServerLobby {
         tickPresence(mc);
         if(refreshAt!=0&&System.currentTimeMillis()>=refreshAt&&parser==null){
             refreshAt=0;
-            if(mc.gui.screen() instanceof PartyServerLobbyScreen)refresh();
+            if(mc.gui.screen() instanceof PartyServerLobbyScreen screen&&screen.serverLobby())refresh();
         }
         if(parser==null)return;
         waited++;quiet++;
@@ -227,7 +227,7 @@ final class PartyServerLobby {
             status=result.noParty()?"You're not in a server party":
                 list.isEmpty()?"Couldn't read the party list. Check the response in chat and try again.":
                 members.size()+" "+(members.size()==1?"member":"members")+" in your server party";
-            if(mc.gui.screen() instanceof PartyServerLobbyScreen screen)screen.refreshMembers();
+            if(mc.gui.screen() instanceof PartyServerLobbyScreen screen&&screen.serverLobby())screen.refreshMembers();
             else if(mc.gui.screen()==null||mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)
                 mc.gui.setScreen(new PartyServerLobbyScreen());
         }

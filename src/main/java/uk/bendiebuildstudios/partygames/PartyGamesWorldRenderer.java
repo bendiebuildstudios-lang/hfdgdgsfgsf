@@ -45,7 +45,7 @@ public final class PartyGamesWorldRenderer {
     public static void register() {
         LevelRenderEvents.AFTER_SOLID_FEATURES.register(PartyGamesWorldRenderer::render);
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
-            extractWinner(context.levelState());extractCaller(context.levelState());
+            extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
             extractHungerBots(context.levelState());extractMystery(context.levelState());
         });
     }

@@ -78,7 +78,8 @@ final class PartySetupGuides {
         "Use /amap memorybuilders preview to see the five plot outlines. Leave all five spaces empty. The game renders virtual blocks without changing the server world.",
         "Run /amap memorybuilders test for solo practice. Memorise the centre for five seconds, and then use the supplied hotbar: right-click place, left-click remove.",
         "Create or join a normal Bingo party. The host uses /amap memorybuilders start, and up to four players get assigned a plot. Lower accuracy is eliminated; tied scores continue if everyone ties.",
-        "Each round gets shorter. End with /amap memorybuilders end and switch saved arenas with /amap memorybuilders use <name>."
+        "Each round gets shorter. End with /amap memorybuilders end and switch saved arenas with /amap memorybuilders use <name>.",
+        "Stand where players should launch the game and run /amap npc create <id> memorybuilders <map>. Set the display name and skin with /amap npc name <id> <text> and /amap npc skin <id> <url>. Right-click the NPC; the host keeps the same /party code."
     );
     static List<String> forMode(String mode) {
         return switch (mode) {

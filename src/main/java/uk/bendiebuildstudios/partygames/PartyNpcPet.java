@@ -45,6 +45,7 @@ public final class PartyNpcPet extends PartySkinPlayer {
             if(PartyBingoNpc.gameMode().equals("image")&&PartyBingoNpc.imageTheme().equals("fortnite"))return FORTNITE;
             return "";
         }
+        if(pet.startsWith("launcher_"))return GameLaunchers.skinSource(pet.substring(9));
         String value=CosmeticProfile.npcSkin(pet);
         return pet.equals("deadpool_pet")&&value.isBlank()?CosmeticProfile.npcSkin("deadpool"):value;
     }

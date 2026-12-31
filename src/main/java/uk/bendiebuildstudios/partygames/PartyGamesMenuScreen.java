@@ -126,6 +126,10 @@ public final class PartyGamesMenuScreen extends Screen {
         super(Component.literal("Bingo"));
     }
 
+    static void openSeatedParty(){var screen=new PartyGamesMenuScreen();screen.page=Page.PARTY;Minecraft.getInstance().gui.setScreen(screen);}
+    static void openJoinParty(){var screen=new PartyGamesMenuScreen();screen.page=Page.CODE;Minecraft.getInstance().gui.setScreen(screen);}
+    static void startBingoMode(PartyGamesGameState.Mode mode){new PartyGamesMenuScreen().start(mode);}
+    static void startPartyMode(PartyMinigameState.Game game){startMinigameNow(game);}
     private void editPet(){
         var parent=this;
         Minecraft.getInstance().gui.setScreen(new Screen(Component.literal("Pet settings")){
@@ -160,7 +164,9 @@ public final class PartyGamesMenuScreen extends Screen {
         });
     }
 
+    @Override public void tick(){super.tick();if(page==Page.PARTY&&!SharedPartyGame.bingoLobby())SharedPartyGame.open();}
     private void show(Page next) {
+        if(next==Page.PARTY&&!SharedPartyGame.bingoLobby()){SharedPartyGame.open();return;}
         page = next;
         this.clearWidgets();
         this.init();
@@ -768,6 +774,7 @@ public final class PartyGamesMenuScreen extends Screen {
 
     private void start(PartyGamesGameState.Mode mode) {
         if(PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost()){if(Minecraft.getInstance().player!=null)Minecraft.getInstance().player.sendSystemMessage(Component.literal("§cOnly the party host can start Bingo."));return;}
+        SharedPartyGame.noteGame(switch(mode){case BRITISH_90->"british";case AMERICAN_75->"american";case ARCADE_4X4->"arcade";case IMAGE_5X5->"image";},"");
         PartyGamesGameState.mode = mode;
         PartyGamesRelayClient.sendTutorialStart(mode, null);
         Minecraft.getInstance().gui.setScreen(new PartyGamesTutorialScreen(mode, null));
@@ -819,6 +826,7 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     public static void startImageBingo(PartyGamesImageTheme.Theme theme) {
+        SharedPartyGame.noteGame("image","");
         PartyGamesGameState.mode = PartyGamesGameState.Mode.IMAGE_5X5;
         PartyGamesGameState.imageTheme = theme;
         PartyGamesRelayClient.sendTutorialStart(PartyGamesGameState.Mode.IMAGE_5X5, theme);
@@ -1679,7 +1687,7 @@ public final class PartyGamesMenuScreen extends Screen {
             if(list.stream().noneMatch(p->uuid.equalsIgnoreCase(p.uuid())||name.equalsIgnoreCase(p.name())))
                 list.add(0,new PartyGamesRelayClient.Player("local",name,list.isEmpty(),uuid));
         }
-        int rows=Math.max(3,(list.size()+3)/4),rh=Math.max(1,(height-151)/rows);
+        int rows=Math.max(3,(list.size()+3)/4),rh=Math.max(1,(height-176)/rows);
         for(int i=0;i<rows*4;i++){
             int x=cx+(i%4*2-3)*Math.min(53,width/9),y=111+i/4*rh;
             int size=Math.max(6,Math.min(24,rh-10));
@@ -1715,6 +1723,8 @@ public final class PartyGamesMenuScreen extends Screen {
             }
         }
         boolean joined=PartyGamesRelayClient.isConnected();int w=width/4;
+        if(SharedPartyGame.host()){key(g,"CHANGE GAME • "+SharedPartyGame.caption(),5,height-56,width*2/3-8,20,false,SharedPartyGame::picker);key(g,"PLAY",width*2/3+3,height-56,width/3-8,20,true,SharedPartyGame::play);}
+        else centered(g,"HOST SELECTED • "+SharedPartyGame.caption(),width/2,height-49,GOLD);
         key(g,joined?"LEAVE":"CREATE PARTY",5,height-31,w-6,22,true,()->{if(joined)PartyGamesRelayClient.leave();else PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName());});
         key(g,"JOIN",w+3,height-31,w-6,22,false,()->show(Page.CODE));
         if(joined)key(g,"COPY CODE",2*w+3,height-31,w-6,22,false,()->Minecraft.getInstance().keyboardHandler.setClipboard(PartyGamesRelayClient.lobbyCode()));

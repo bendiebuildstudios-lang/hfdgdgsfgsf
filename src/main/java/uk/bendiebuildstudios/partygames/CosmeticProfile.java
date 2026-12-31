@@ -1043,7 +1043,7 @@ public final class CosmeticProfile {
     public static synchronized String npcSkin(String id){readCatalog();return CATALOG.getProperty("npc."+id,"");}
     public static synchronized boolean isNpcPet(String id){return "deadpool_pet".equals(id)||!npcSkin(id).isBlank();}
     public static synchronized java.util.List<String> npcPets(){
-        readCatalog();return CATALOG.stringPropertyNames().stream().filter(k->k.startsWith("npc.")).map(k->k.substring(4)).sorted().toList();
+        readCatalog();return CATALOG.stringPropertyNames().stream().filter(k->k.startsWith("npc.")&&!k.startsWith("npc.launcher_")).map(k->k.substring(4)).sorted().toList();
     }
     public static final List<String> PASS_COLOURS=List.of("purple","red","blue","light_blue","green","turquoise","pink","orange");
     public static synchronized String battlePassColour(){load();String c=DATA.getProperty("battlePassColour","purple");return PASS_COLOURS.contains(c)?c:"purple";}

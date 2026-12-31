@@ -18,6 +18,10 @@ final class PartyGamesRelayClient {
   static void sendCheckersAction(String value){}
 }
 JAVA
+cat > "$P/SharedPartyGame.java" <<'JAVA'
+package uk.bendiebuildstudios.partygames;
+final class SharedPartyGame {static void noteGame(String game,String map){}}
+JAVA
 cat > "$P/CheckersSmoke.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
 import java.lang.reflect.Field;

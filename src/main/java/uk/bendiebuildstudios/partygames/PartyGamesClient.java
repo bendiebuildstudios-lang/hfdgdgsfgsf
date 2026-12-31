@@ -120,7 +120,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
 
     private static void organizeCommands(com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> dispatcher) {
-        dispatcher.register(ClientCommands.literal("checkers").executes(c->{PartyCheckersScreen.open();return 1;})
+        dispatcher.register(ClientCommands.literal("checkers").executes(c->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;})
             .then(ClientCommands.literal("solo").executes(c->{PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
             .then(ClientCommands.literal("start").executes(c->{if(PartyGamesRelayClient.isConnected())PartyCheckersState.startMultiplayer();else PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
             .then(ClientCommands.literal("restart").executes(c->{PartyCheckersState.restart();PartyCheckersScreen.open();return 1;}))
@@ -146,6 +146,7 @@ public final class PartyGamesClient implements ClientModInitializer {
 
         var amap = root.getChild("amap");
         amap.addChild(MemoryBuilders.commands().build());
+        amap.addChild(GameLaunchers.commands().build());
         amap.addChild(menuIconCommand("seticon",MenuIcons.GAMES,false).build());
         amap.addChild(menuIconCommand("reseticon",MenuIcons.GAMES,true).build());
         amap.addChild(menuIconList(MenuIcons.GAMES).build());
@@ -176,7 +177,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         for(var game:List.of(PartyMinigameState.Game.AMONG_US,PartyMinigameState.Game.HIDE_AND_SEEK,PartyMinigameState.Game.MURDER_MYSTERY)){
             var cmd=ClientCommands.literal(game==PartyMinigameState.Game.AMONG_US?"amongus":game==PartyMinigameState.Game.MURDER_MYSTERY?"murdermystery":"hidenseek");
             com.mojang.brigadier.Command<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> play=c->{PartyMinigameMapScreen.openPlay(game);return 1;};
-            cmd.executes(play).then(ClientCommands.literal("start").executes(play)).then(ClientCommands.literal("startgame").executes(play))
+            cmd.executes(ctx->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;}).then(ClientCommands.literal("start").executes(play)).then(ClientCommands.literal("startgame").executes(play))
                 .then(mapTest(game))
                 .then(ClientCommands.literal("end").executes(c->{if(PartyMinigameState.game()!=game)return 0;PartyMinigameState.endByHost();return 1;}))
                 .then(ClientCommands.literal("leave").executes(c->{if(PartyMinigameState.game()!=game)return 0;PartyMinigameState.leaveGame();return 1;}))
@@ -442,6 +443,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         // Observe the server's /characters command without registering a client command with
         // the same name. Registering both causes sendCommand("characters") to be intercepted
         // by the client command dispatcher again, recursively executing until StackOverflowError.
+        ClientSendMessageEvents.ALLOW_COMMAND.register(command->{if(command.strip().equalsIgnoreCase("party")){Minecraft.getInstance().execute(SharedPartyGame::open);return false;}return true;});
         ClientSendMessageEvents.COMMAND.register(command -> {
             String trimmed = command.stripLeading();
             if(trimmed.equalsIgnoreCase("party list"))PartyServerLobby.begin();
@@ -963,15 +965,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                             return ok ? 1 : 0;
                         })))));
             dispatcher.register(ClientCommands.literal("potato")
-                .executes(context -> {
-                    Minecraft.getInstance().execute(() -> {
-                        if (PartyGamesRelayClient.isHost() && PartyGamesRelayClient.players().size() >= 2)
-                            PartyMinigameState.start(PartyMinigameState.Game.HOT_POTATO, PartyGamesRelayClient.players());
-                        else PartyMinigameState.startSolo(PartyMinigameState.Game.HOT_POTATO);
-                    });
-                    context.getSource().sendFeedback(Component.literal("§aStarting Hot Potato."));
-                    return 1;
-                })
+                .executes(context->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;})
+                .then(ClientCommands.literal("start").executes(context->{PartyGamesMenuScreen.startPartyMode(PartyMinigameState.Game.HOT_POTATO);return 1;}))
                 .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.addPotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
@@ -981,17 +976,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("list").executes(context -> PartyMinigameState.listPotatoPlayers(context.getSource())))
                 .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearPotatoPlayers(context.getSource()))));
             java.util.function.Consumer<String> registerHotPotatoCommand = root -> dispatcher.register(ClientCommands.literal(root)
-                .executes(context -> {
-                    Minecraft.getInstance().execute(() -> {
-                        if (PartyGamesRelayClient.isHost() && PartyGamesRelayClient.players().size() >= 2) {
-                            PartyMinigameState.start(PartyMinigameState.Game.HOT_POTATO, PartyGamesRelayClient.players());
-                        } else {
-                            PartyMinigameState.startSolo(PartyMinigameState.Game.HOT_POTATO);
-                        }
-                    });
-                    context.getSource().sendFeedback(Component.literal("§aStarting Hot Potato. Use /hotpotato addplayer <player> first to include specific server players."));
-                    return 1;
-                })
+                .executes(context -> {Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;})
+                .then(ClientCommands.literal("start").executes(context->{PartyGamesMenuScreen.startPartyMode(PartyMinigameState.Game.HOT_POTATO);return 1;}))
                 .then(ClientCommands.literal("addplayer").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.addPotatoPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
@@ -1036,7 +1022,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return 1;
                 })));
             java.util.function.Consumer<String> registerHungerGamesCommands = root -> dispatcher.register(ClientCommands.literal(root)
-                .executes(context -> startHungerGames(context.getSource()))
+                .executes(context -> {Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;})
                 .then(ClientCommands.literal("lobby").executes(ctx->{if(!PartyMinigameState.hungerLobbyActive()){ctx.getSource().sendFeedback(Component.literal("§eChoose a saved arena first with /hg."));return 0;}Minecraft.getInstance().gui.setScreen(new PartyServerLobbyScreen(true));return 1;}))
                 .then(ClientCommands.literal("solos").executes(ctx->PartyMinigameState.setHungerDuos(false)?1:0))
                 .then(ClientCommands.literal("duos").executes(ctx->PartyMinigameState.setHungerDuos(true)?1:0))
@@ -1074,10 +1060,11 @@ public final class PartyGamesClient implements ClientModInitializer {
             registerHungerGamesCommands.accept("hg");
             registerHungerGamesCommands.accept("br");
             registerHungerGamesCommands.accept("hungergames");
+            for(String alias:List.of("memorybuilders","rockpaperscissors"))dispatcher.register(ClientCommands.literal(alias).executes(ctx->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;}));
             dispatcher.register(ClientCommands.literal("partyminigames").executes(context -> {
                 var client = Minecraft.getInstance();
-                client.execute(() -> client.gui.setScreen(new PartyMinigameScreen()));
-                context.getSource().sendFeedback(Component.literal("§eOpening Party Minigames."));
+                client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));
+                context.getSource().sendFeedback(Component.literal("§eOpening Minecraft Party Games."));
                 return 1;
             }));
             dispatcher.register(ClientCommands.literal("bingocreate").executes(context -> {
@@ -1164,6 +1151,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyGamesGameState.tick();
             PartyCheckersState.tick();
             MemoryBuilders.tick();
+            SharedPartyGame.tick();
             PartyMinigameState.tick();
             boolean meetingNow=PartyMinigameState.meetingActive()&&client.level!=null;
             if(meetingNow&&(!meetingWasOpen||client.gui.screen() instanceof PartyMinigameScreen))

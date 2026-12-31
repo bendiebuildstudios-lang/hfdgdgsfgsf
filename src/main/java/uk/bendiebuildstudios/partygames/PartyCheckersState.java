@@ -37,8 +37,8 @@ public final class PartyCheckersState {
     public static synchronized String message(){return message;}
     public static synchronized boolean localRed(){return !multiplayer||PartyGamesRelayClient.isHost();}
     public static synchronized String snapshot(){return new String(board)+(redTurn?"R":"B")+":"+forcedFrom+":"+lastFrom+":"+lastTo+":"+opponent+":"+(active?"":message);}
-    public static synchronized void startSolo(){reset();board=START.toCharArray();active=true;multiplayer=false;redTurn=true;forcedFrom=-1;update();}
-    public static synchronized void startMultiplayer(){if(!PartyGamesRelayClient.isConnected()||!PartyGamesRelayClient.isHost())return;opponent=seat();if(opponent.isBlank()){message="Invite a second player first";return;}reset();board=START.toCharArray();active=true;multiplayer=true;redTurn=true;forcedFrom=-1;update();publish();}
+    public static synchronized void startSolo(){SharedPartyGame.noteGame("checkers","");reset();board=START.toCharArray();active=true;multiplayer=false;redTurn=true;forcedFrom=-1;update();}
+    public static synchronized void startMultiplayer(){if(!PartyGamesRelayClient.isConnected()||!PartyGamesRelayClient.isHost())return;opponent=seat();if(opponent.isBlank()){message="Invite a second player first";return;}SharedPartyGame.noteGame("checkers","");reset();board=START.toCharArray();active=true;multiplayer=true;redTurn=true;forcedFrom=-1;update();publish();}
     public static synchronized void stop(){
         resetBot();active=false;forcedFrom=-1;message="Match closed";
         if(multiplayer&&PartyGamesRelayClient.isHost())publish();

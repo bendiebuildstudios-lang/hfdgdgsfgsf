@@ -132,15 +132,16 @@ public final class MemoryBuilders {
         }
         @Override public boolean isPauseScreen(){return false;}
     }
+    static boolean startNamed(String name){load();if(!MAPS.containsKey(name))return false;selected=name;return start(false);}
     static synchronized boolean start(boolean practice){
         var mc=Minecraft.getInstance();Arena a=selectedArena();
-        if(!valid(a)||mc.player==null||mc.level==null||active()||PartyMinigameState.active()||PartyCheckersState.active()||PartyGamesGameState.active)return false;
+        if(!valid(a)||mc.player==null||mc.level==null||active()||PartyMinigameState.active()||PartyCheckersState.active()||PartyGamesGameState.active&&!PartyGamesGameState.won)return false;
         solo=practice||!PartyGamesRelayClient.isConnected();if(!solo&&!PartyGamesRelayClient.isHost())return false;
         arena=a;world=mc.level;preview=false;PLAYERS.clear();session=UUID.randomUUID().toString();sequence=0;round=1;winner="";
         localId=solo?"local:"+mc.player.getUUID():PartyGamesRelayClient.playerId();
         if(solo)PLAYERS.put(localId,new Builder(localId,mc.player.getGameProfile().name(),0));
-        else {int p=0;for(var member:PartyGamesRelayClient.players()){if(p==4)break;PLAYERS.put(member.id(),new Builder(member.id(),member.name(),p++));}}
-        if(!PLAYERS.containsKey(localId))return false;beginRound();return true;
+        else {int p=0;for(var member:PartyGamesRelayClient.players()){if(p==4)break;PLAYERS.put(member.id(),new Builder(member.id(),SharedPartyGame.memberName(member),p++));}}
+        if(!PLAYERS.containsKey(localId))return false;SharedPartyGame.noteGame("memorybuilders",a.name());beginRound();return true;
     }
     private static void beginRound(){
         target=MemoryBuildersRules.pattern(round);palette=MemoryBuildersRules.inventory(target);
