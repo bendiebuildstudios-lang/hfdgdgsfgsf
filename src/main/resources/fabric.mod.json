@@ -20,6 +20,7 @@
     "fabric-api": "*"
   },
   "mixins": [
-    "partygames.mixins.json"
+    "partygames.mixins.json",
+    "partygames.sodium.mixins.json"
   ]
 }

@@ -1,0 +1,11 @@
+{
+  "required": false,
+  "package": "uk.bendiebuildstudios.partygames.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "SodiumNightShowSliceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

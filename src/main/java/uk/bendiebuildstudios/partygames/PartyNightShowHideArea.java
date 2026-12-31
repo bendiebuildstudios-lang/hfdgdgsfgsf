@@ -25,7 +25,18 @@ import net.minecraft.world.phys.BlockHitResult;
  */
 public final class PartyNightShowHideArea {
     private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("party-night-show-hideareas.json");
-    private static final boolean SUPPORTED=!FabricLoader.getInstance().isModLoaded("sodium");
+    private static final boolean SODIUM=FabricLoader.getInstance().isModLoaded("sodium");
+    private static volatile ClientLevel sodiumReadyWorld;
+    /** Only the actually invoked optional Sodium slice getter can advertise support. */
+    public static void sodiumHookReady(ClientLevel level){
+        if(SODIUM&&level!=null&&Minecraft.getInstance().level==level)sodiumReadyWorld=level;
+    }
+    private static boolean supported(){
+        return !SODIUM||sodiumReadyWorld!=null&&sodiumReadyWorld==Minecraft.getInstance().level&&SodiumNightShowCompat.available();
+    }
+    private static String rendererStatus(){
+        return !SODIUM?"vanilla renderer supported":supported()?"Sodium render-slice mask ready":"Sodium mask hook not ready or unsupported";
+    }
     private record Saved(String world,String name,NightShowHideBounds bounds){}
     private record Mark(ClientLevel world,BlockPos first){}
     private record Active(ClientLevel world,NightShowHideBounds bounds,String key,boolean preview){}
@@ -100,9 +111,9 @@ public final class PartyNightShowHideArea {
                 }
                 case "preview" -> {
                     if(active!=null&&active.preview&&active.key.equals(k)){stop();return say(src,"Hide preview stopped; blocks are restored as chunks rebuild.",true);}
-                    if(!SUPPORTED)return say(src,"Hide-area rendering uses vanilla chunk meshing; disable Sodium and restart Minecraft to preview it.",false);
+                    if(!supported())return say(src,"Sodium hide-area hook is not ready for this world/version. Wait for terrain to finish loading, then retry. The world is unchanged.",false);
                     Saved area=saved.get(k);if(area==null)throw new IllegalArgumentException("Mark both hide-area corners first.");
-                    activate(stage,area.bounds,true);
+                    if(!activate(stage,area.bounds,true))return say(src,"Could not refresh the render area in this world; no mask was enabled.",false);
                     return say(src,"Hide preview active inside orange outline; collision is unchanged. Repeat this command to restore.",true);
                 }
                 case "clear" -> {
@@ -114,7 +125,7 @@ public final class PartyNightShowHideArea {
                 case "status" -> {
                     Saved area=saved.get(k);
                     return say(src,area==null?"No hide area for "+stage.name()+".":"Hide area "+stage.name()+": "+area.bounds.size()+
-                         (SUPPORTED?" • vanilla renderer supported":" • Sodium detected; mask disabled")+
+                         (" • "+rendererStatus())+
                          (active!=null&&active.key.equals(k)?" • active":" • inactive"),true);
                 }
                 default -> throw new IllegalArgumentException("Unknown hide area action");
@@ -134,20 +145,22 @@ public final class PartyNightShowHideArea {
             say(c.getSource(),"1. Look at opposite corner blocks: /amap show hidearea pos1 then pos2 [name].",true);
             say(c.getSource(),"2. /amap show hidearea preview [name] hides/restores; orange outline marks the selection.",true);
             say(c.getSource(),"3. /amap show test [name] or start [name] applies the saved mask until show ends.",true);
-            return say(c.getSource(),"4. /amap show hidearea clear [name] removes the selection. Vanilla renderer required (no Sodium).",true);
+            return say(c.getSource(),"4. /amap show hidearea clear [name] removes the selection. Works with vanilla renderer and compatible Sodium 0.9.x.",true);
         }));
         return root;
     }
     static void start(PartyNightShowSetup.Stage stage){
         load();stop();
         Saved area=saved.get(key(stage));if(area==null)return;
-        if(!SUPPORTED){notice("Saved hide area is disabled because Sodium is installed; the show continues normally.");return;}
-        activate(stage,area.bounds,false);
+        if(!supported()){notice("The Sodium hide-area hook is not ready for this world/version; the show continues without masking.");return;}
+        if(!activate(stage,area.bounds,false))notice("Could not refresh the hide-area renderer; the show continues without masking.");
     }
-    private static void activate(PartyNightShowSetup.Stage stage,NightShowHideBounds box,boolean preview){
+    private static boolean activate(PartyNightShowSetup.Stage stage,NightShowHideBounds box,boolean preview){
         var c=Minecraft.getInstance();
-        if(!SUPPORTED||c.level==null||!stage.worldKey().equals(PartyNightShowSetup.scope()))return;
-        stop();Active next=new Active(c.level,box,key(stage),preview);active=next;invalidate(next.world,next.bounds);
+        if(!supported()||c.level==null||!stage.worldKey().equals(PartyNightShowSetup.scope()))return false;
+        stop();Active next=new Active(c.level,box,key(stage),preview);active=next;
+        if(invalidate(next.world,next.bounds))return true;
+        active=null;invalidate(next.world,next.bounds);return false;
     }
     static void hidePreview(){if(active!=null&&active.preview)stop();}
     static void stop(){
@@ -159,22 +172,26 @@ public final class PartyNightShowHideArea {
         marks.remove(k);Saved old=saved.remove(k);
         if(old!=null)try{save();}catch(Exception e){saved.put(k,old);notice("Could not remove the saved hide area file; clear it before reusing this stage name.");}
     }
-    private static void dirty(ClientLevel world,NightShowHideBounds box){
-        if(Minecraft.getInstance().level!=world)return;
+    private static boolean dirty(ClientLevel world,NightShowHideBounds box){
+        if(Minecraft.getInstance().level!=world)return false;
         int[] s=box.sectionsWithNeighbors();
+        // Vanilla notifications remain useful to other rendering mods, but Sodium needs its own queue refreshed.
         world.setSectionRangeDirty(s[0],s[1],s[2],s[3],s[4],s[5]);
+        return !SODIUM||SodiumNightShowCompat.rebuild(s);
     }
-    private static void invalidate(ClientLevel world,NightShowHideBounds box){
-        if(Minecraft.getInstance().level!=world)return;
-        dirty(world,box);
+    private static boolean invalidate(ClientLevel world,NightShowHideBounds box){
+        if(Minecraft.getInstance().level!=world)return false;
+        boolean success=dirty(world,box);
         // Refresh once again after queued mesh work drains; stale async results must be replaced.
         refreshes.removeIf(r->r.world==world&&r.bounds.equals(box));
         if(refreshes.size()>=16)refreshes.remove(0);
         refreshes.add(new Refresh(world,box,20));
+        return success;
     }
     static void tick(){
         var w=Minecraft.getInstance().level;
         if(active!=null&&active.world!=w)active=null;
+        if(sodiumReadyWorld!=null&&sodiumReadyWorld!=w)sodiumReadyWorld=null;
         marks.entrySet().removeIf(e->e.getValue().world!=w);
         for(int i=refreshes.size()-1;i>=0;i--){
             var r=refreshes.get(i);
@@ -185,7 +202,10 @@ public final class PartyNightShowHideArea {
     }
     /** Called only from rendering mixins, including worker threads. */
     public static boolean hidden(ClientLevel level,BlockPos pos){
-        Active a=active;return a!=null&&a.world==level&&a.bounds.contains(pos.getX(),pos.getY(),pos.getZ());
+        return hidden(level,pos.getX(),pos.getY(),pos.getZ());
+    }
+    public static boolean hidden(ClientLevel level,int x,int y,int z){
+        Active a=active;return a!=null&&a.world==level&&a.bounds.contains(x,y,z);
     }
     static boolean previewVisible(){Active a=active;return a!=null&&a.preview&&a.world==Minecraft.getInstance().level;}
     private static void line(VertexConsumer out,PoseStack.Pose pose,double a,double b,double c,double x,double y,double z){
