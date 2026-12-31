@@ -287,6 +287,20 @@ public final class PartyParade {
         return fallback;
     }
     private static void retire(String id){if(id.isBlank())return;RETIRED.add(id);while(RETIRED.size()>64)RETIRED.remove(RETIRED.iterator().next());}
+    /** Announce a real shared parade thirty minutes before its normal start. */
+    private static int schedule(String name,FabricClientCommandSource s){
+        var route=named(name);
+        if(!sameWorld(route)||busy()||route.points().size()<2)
+            return say(s,"Select a saved route with at least two waypoints, in this world.",false);
+        try{
+            if(new ParadeTimeline.Path(mainPoints(route)).length()<12)
+                return say(s,"Add a longer Main Street route (at least 12 blocks).",false);
+            if(route.warp().isBlank())
+                return say(s,"Set a server warp first with /amap parade setwarp <name> <warp>.",false);
+            return ShowSchedule.schedule("parade","Parade",route.name(),route.warp(),s,
+                ()->start(route.name(),false,s),PartyGamesRelayClient::sendParadeEvent);
+        }catch(RuntimeException e){return say(s,e.getMessage(),false);}
+    }
     private static int start(String name,boolean practice,FabricClientCommandSource s){
         var r=named(name);if(!sameWorld(r)||busy()||r.points().size()<2)return say(s,"Select a saved route with at least two waypoints, in this world.",false);
         if(!practice&&PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost())return say(s,"Only your party host can start a shared parade. /amap parade test is local.",false);
@@ -451,6 +465,7 @@ public final class PartyParade {
     }
     /** Relay handler must be dispatched on the client thread, using the authenticated actor. */
     public static void receive(String actor,JsonObject data){
+        if(ShowSchedule.receive("parade",actor,data))return;
         if(!viewerOptedIn||data==null||!PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost()||
             PartyGamesRelayClient.players().stream().noneMatch(p->p.host()&&p.id().equals(actor)))return;
         load();try{
@@ -553,6 +568,9 @@ public final class PartyParade {
                 .then(ClientCommands.literal("on").executes(c->loop(StringArgumentType.getString(c,"name"),true,c.getSource())))
                 .then(ClientCommands.literal("off").executes(c->loop(StringArgumentType.getString(c,"name"),false,c.getSource())))))
             .then(routeCommand("start",false,(n,s)->start(n,false,s))).then(routeCommand("test",false,(n,s)->start(n,true,s)))
+            .then(routeCommand("schedule",false,PartyParade::schedule)).then(routeCommand("announce",false,PartyParade::schedule))
+            .then(ClientCommands.literal("cancelschedule").executes(c->ShowSchedule.cancel("parade",c.getSource())))
+            .then(ClientCommands.literal("skiptimer").executes(c->ShowSchedule.skip("parade",c.getSource())))
             .then(ClientCommands.literal("stop").executes(c->stop(c.getSource())))
             .then(ClientCommands.literal("finish").executes(c->{recordFinish();return 1;}))
             .then(routeCommand("warppoint",true,PartyParade::warpPoint)).then(routeCommand("warp",false,PartyParade::goWarp))

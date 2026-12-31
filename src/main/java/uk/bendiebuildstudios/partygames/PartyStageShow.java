@@ -105,9 +105,9 @@ public final class PartyStageShow {
             }return new Point(x,y,z);
         }
     }
-    private record Stage(String name,String scope,String dimension,String reference,PartyNightShowSetup.Facing facing,Bounds floor,Bounds backdrop,Bounds upper,Point viewer){
+    private record Stage(String name,String scope,String dimension,String reference,PartyNightShowSetup.Facing facing,Bounds floor,Bounds backdrop,Bounds upper,Point viewer,String warp){
         Stage{
-            if(name==null||!name.matches("[A-Za-z0-9_-]{1,40}")||scope==null||scope.length()>2048||dimension==null||dimension.isBlank()||dimension.length()>160||!REFERENCES.contains(reference)||facing==null)throw new IllegalArgumentException("Invalid theatre");
+            if(name==null||!name.matches("[A-Za-z0-9_-]{1,40}")||scope==null||scope.length()>2048||dimension==null||dimension.isBlank()||dimension.length()>160||!REFERENCES.contains(reference)||facing==null||warp==null||!warp.matches("[A-Za-z0-9_-]{0,48}"))throw new IllegalArgumentException("Invalid theatre");
             if(floor!=null){
                 for(Bounds area:new Bounds[]{backdrop,upper})if(area!=null&&distance(floor.center(),area.center())>256)throw new IllegalArgumentException("Projection zones must be within 256 blocks of the stage");
                 if(viewer!=null&&distance(floor.center(),viewer)>256)throw new IllegalArgumentException("Viewer must be within 256 blocks of the stage");
@@ -118,11 +118,12 @@ public final class PartyStageShow {
         }
         Bounds zone(String zone){return switch(zone){case "stage"->floor;case "backdrop"->backdrop;default->upper;};}
         Stage zone(String z,Bounds value){
-            return new Stage(name,scope,dimension,reference,facing,z.equals("stage")?value:floor,z.equals("backdrop")?value:backdrop,z.equals("upper")?value:upper,viewer);
+            return new Stage(name,scope,dimension,reference,facing,z.equals("stage")?value:floor,z.equals("backdrop")?value:backdrop,z.equals("upper")?value:upper,viewer,warp);
         }
-        Stage ref(String value){return new Stage(name,scope,dimension,value,facing,floor,backdrop,upper,viewer);}
-        Stage face(PartyNightShowSetup.Facing f){return new Stage(name,scope,dimension,reference,f,floor,backdrop,upper,viewer);}
-        Stage view(Point p){return new Stage(name,scope,dimension,reference,facing,floor,backdrop,upper,p);}
+        Stage ref(String value){return new Stage(name,scope,dimension,value,facing,floor,backdrop,upper,viewer,warp);}
+        Stage face(PartyNightShowSetup.Facing f){return new Stage(name,scope,dimension,reference,f,floor,backdrop,upper,viewer,warp);}
+        Stage view(Point p){return new Stage(name,scope,dimension,reference,facing,floor,backdrop,upper,p,warp);}
+        Stage withWarp(String value){return new Stage(name,scope,dimension,reference,facing,floor,backdrop,upper,viewer,value);}
     }
     private PartyStageShow(){}
     private static double distance(Point a,Point b){double x=a.x-b.x,y=a.y-b.y,z=a.z-b.z;return Math.sqrt(x*x+y*y+z*z);}
@@ -140,10 +141,10 @@ public final class PartyStageShow {
     private static Bounds bounds(JsonElement value){JsonObject j=value.getAsJsonObject();return new Bounds(blockPoint(j.get("a")),j.has("b")?blockPoint(j.get("b")):null);}
     static JsonObject encode(Stage s){
         JsonObject j=new JsonObject();j.addProperty("name",s.name);j.addProperty("dimension",s.dimension);j.addProperty("reference",s.reference);j.addProperty("facing",s.facing.name());
-        if(s.floor!=null)j.add("stage",bounds(s.floor));if(s.backdrop!=null)j.add("backdrop",bounds(s.backdrop));if(s.upper!=null)j.add("upper",bounds(s.upper));if(s.viewer!=null)j.add("viewer",point(s.viewer));return j;
+        if(s.floor!=null)j.add("stage",bounds(s.floor));if(s.backdrop!=null)j.add("backdrop",bounds(s.backdrop));if(s.upper!=null)j.add("upper",bounds(s.upper));if(s.viewer!=null)j.add("viewer",point(s.viewer));j.addProperty("warp",s.warp);return j;
     }
     static Stage decode(JsonObject j,String currentScope){
-        return new Stage(j.get("name").getAsString(),currentScope,j.get("dimension").getAsString(),variantOrThrow(j.get("reference").getAsString()),PartyNightShowSetup.Facing.valueOf(j.get("facing").getAsString()),j.has("stage")?bounds(j.get("stage")):null,j.has("backdrop")?bounds(j.get("backdrop")):null,j.has("upper")?bounds(j.get("upper")):null,j.has("viewer")?point(j.get("viewer")):null);
+        return new Stage(j.get("name").getAsString(),currentScope,j.get("dimension").getAsString(),variantOrThrow(j.get("reference").getAsString()),PartyNightShowSetup.Facing.valueOf(j.get("facing").getAsString()),j.has("stage")?bounds(j.get("stage")):null,j.has("backdrop")?bounds(j.get("backdrop")):null,j.has("upper")?bounds(j.get("upper")):null,j.has("viewer")?point(j.get("viewer")):null,j.has("warp")?j.get("warp").getAsString():"");
     }
     private static boolean readWatch(){try{return Files.exists(WATCH)&&Files.readString(WATCH).trim().equals("on");}catch(Exception e){return false;}}
     private static void setWatch(boolean on){
@@ -190,7 +191,7 @@ public final class PartyStageShow {
         case NORTH->PartyNightShowSetup.Facing.SOUTH;case SOUTH->PartyNightShowSetup.Facing.NORTH;case EAST->PartyNightShowSetup.Facing.WEST;case WEST->PartyNightShowSetup.Facing.EAST;default->PartyNightShowSetup.Facing.NORTH;};}
     private static int create(FabricClientCommandSource src,String name,String ref){
         try{load();if(Minecraft.getInstance().level==null)throw new IllegalArgumentException("Join the world first");if(named(name)!=null)throw new IllegalArgumentException("Theatre already exists");if(STAGES.size()>=64)throw new IllegalArgumentException("Too many saved theatres");
-            Stage s=new Stage(name,scope(),dimension(),variantOrThrow(ref),inferFacing(),null,null,null,null);commit(s,true);return say(src,"Created "+name+". Mark stage, backdrop and upper pos1/pos2, then facing and viewer.",true);
+            Stage s=new Stage(name,scope(),dimension(),variantOrThrow(ref),inferFacing(),null,null,null,null,"");commit(s,true);return say(src,"Created "+name+". Mark stage, backdrop and upper pos1/pos2, then facing and viewer.",true);
         }catch(Exception e){return say(src,e.getMessage(),false);}
     }
     private static int update(FabricClientCommandSource src,String name,java.util.function.UnaryOperator<Stage> action){
@@ -262,9 +263,26 @@ public final class PartyStageShow {
         for(String command:List.of("stop","hide","clear"))branch.then(ClientCommands.literal(command).executes(c->{hideDecorPreview();return say(c.getSource(),"Stage decoration preview hidden.",true);}));
         return branch;
     }
+    private static int saveWarp(FabricClientCommandSource src,String name,String warp){
+        try{Stage s=require(name);String value=warp.equalsIgnoreCase("none")?"":warp;commit(s.withWarp(value),false);
+            return say(src,value.isBlank()?"Removed arrival warp for "+s.name+".":"Saved arrival warp /warp "+value+" for "+s.name+".",true);
+        }catch(Exception e){return say(src,e.getMessage(),false);}
+    }
+    private static int schedule(FabricClientCommandSource src,String name){
+        try{Stage s=require(name);
+            if(!s.ready())return say(src,"Finish mapping all theatre zones and viewer before scheduling.",false);
+            if(s.warp.isBlank())return say(src,"Set the arrival warp with /amap stageshow warp "+s.name+" <warp> first.",false);
+            if(s.reference.equals("villains")){for(String ref:VARIANTS)if(!installed(ref))return say(src,"Install all stage reference variants first.",false);}
+            else if(!installed(s.reference))return say(src,"Install the selected stage reference first.",false);
+            return ShowSchedule.schedule("theatre","Disney Villains: Unfairly Ever After",s.name,s.warp,src,()->{
+                if(stage!=null||pending!=null||PartyNightShow.active()||PartyParade.active()){notice("The scheduled stage show could not start because another show is running.");return;}
+                request(src,s.name,null,false);
+            },PartyGamesRelayClient::sendStageShowEvent);
+        }catch(Exception e){return say(src,e.getMessage(),false);}
+    }
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         var root=ClientCommands.literal("stageshow");
-        root.then(ClientCommands.literal("guide").executes(c->say(c.getSource(),"/amap stageshow create <name>, then stage|backdrop|upper pos1 and pos2, facing <direction>, viewer, decor preview, preview, test or start. Spectators: watch on.",true)));
+        root.then(ClientCommands.literal("guide").executes(c->say(c.getSource(),"/amap stageshow create <name>, then stage|backdrop|upper pos1 and pos2, facing <direction>, viewer, warp <name> <warp>, decor preview, preview, test, start or schedule (30 minutes). Spectators: watch on.",true)));
         root.then(ClientCommands.literal("create").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("name",StringArgumentType.word())
             .executes(c->create(c.getSource(),StringArgumentType.getString(c,"name"),"villains")).then(ClientCommands.argument("reference",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(REFERENCES,b)).executes(c->create(c.getSource(),StringArgumentType.getString(c,"name"),StringArgumentType.getString(c,"reference"))))));
         for(String zone:List.of("stage","backdrop","upper","mirror")){
@@ -288,8 +306,13 @@ public final class PartyStageShow {
         root.then(namedCommand("use",(src,name)->update(src,name,s->s)).requires(s->PartyGamesClient.authorizedDeveloper()));
         root.then(namedCommand("preview",(src,name)->{try{Stage s=require(name);preview=s.name;previewWorld=Minecraft.getInstance().level;return say(src,"Stage (green), backdrop (cyan), upper (magenta), viewer (gold) visible. Hide with /amap stageshow hide.",true);}catch(Exception e){return say(src,e.getMessage(),false);}}).requires(s->PartyGamesClient.authorizedDeveloper()));
         root.then(decorCommands());
+        root.then(ClientCommands.literal("warp").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("value",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->saveWarp(c.getSource(),"",StringArgumentType.getString(c,"value"))).then(ClientCommands.argument("warp",StringArgumentType.word()).executes(c->saveWarp(c.getSource(),StringArgumentType.getString(c,"value"),StringArgumentType.getString(c,"warp"))))));
+        root.then(namedCommand("schedule",PartyStageShow::schedule).requires(s->PartyGamesClient.authorizedDeveloper()));
+        root.then(namedCommand("announce",PartyStageShow::schedule).requires(s->PartyGamesClient.authorizedDeveloper()));
+        root.then(ClientCommands.literal("cancelschedule").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->ShowSchedule.cancel("theatre",c.getSource())));
+        root.then(ClientCommands.literal("skiptimer").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->ShowSchedule.skip("theatre",c.getSource())));
         root.then(ClientCommands.literal("hide").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->{preview="";previewWorld=null;hideDecorPreview();return say(c.getSource(),"Theatre outline and decoration preview hidden.",true);}));
-        root.then(ClientCommands.literal("list").executes(c->{for(String name:names()){Stage s=named(name);c.getSource().sendFeedback(Component.literal("§e"+name+" • "+(s.ready()?"ready":"not fully mapped")));}return 1;}));
+        root.then(ClientCommands.literal("list").executes(c->{for(String name:names()){Stage s=named(name);c.getSource().sendFeedback(Component.literal("§e"+name+" • "+(s.ready()?"ready":"not fully mapped")+" • warp "+(s.warp.isBlank()?"not set":s.warp)));}return 1;}));
         var reference=ClientCommands.literal("reference").requires(s->PartyGamesClient.authorizedDeveloper());
         for(String r:REFERENCES)reference.then(namedCommand(r,(src,name)->update(src,name,s->s.ref(r))));root.then(reference);
         root.then(namedCommand("clear",(src,name)->{
@@ -368,6 +391,7 @@ public final class PartyStageShow {
     }
     private static boolean host(String actor){return PartyGamesRelayClient.players().stream().anyMatch(p->p.host()&&p.id().equals(actor));}
     public static void receive(String actor,JsonObject j){
+        if(ShowSchedule.receive("theatre",actor,j))return;
         if(!opted||actor==null||actor.equals(PartyGamesRelayClient.playerId())||!PartyGamesRelayClient.isConnected()||!host(actor)||j==null)return;
         try{
             String id=j.get("session").getAsString();UUID.fromString(id);if(RETIRED.contains(id)||ignored.equals(id))return;

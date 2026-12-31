@@ -4,7 +4,7 @@ package uk.bendiebuildstudios.partygames;
 final class BendieFireworkGeometry {
     static final long RISE_MS=1050,BLOOM_MS=480,FADE_START_MS=3450,END_MS=4850,COOLDOWN_MS=900;
     static final int PIXELS=64,DOTS_PER_PIXEL=9,MAX_SHOTS=4,SPARKS=112;
-    static final double FORWARD=23.0,HEIGHT=17.0,CELL=1.42;
+    static final double FORWARD=23.0,HEIGHT=17.0,CELL=1.42,DOT_SPACING=CELL/3.0;
     record Point(double x,double y,double z,double size,double alpha){}
     record Uv(float u,float v){}
     private BendieFireworkGeometry(){}
@@ -24,13 +24,13 @@ final class BendieFireworkGeometry {
         double t=smooth((age-RISE_MS)/(double)BLOOM_MS),a=fade(age);
         double phase=random(seed+pixel*37L+sub*171L)*Math.PI*2;
         // Columns increase from the shooter's left to right, not mirrored.
-        double x=((3.5-col)*CELL+(1-ix)*.39)*t;
-        double y=HEIGHT+(.22+(3.5-row)*CELL+(iy-1)*.39)*t;
+        double x=((3.5-col)*CELL+(1-ix)*DOT_SPACING)*t;
+        double y=HEIGHT+(.22+(3.5-row)*CELL+(iy-1)*DOT_SPACING)*t;
         double z=FORWARD+.55+Math.sin(phase)*.028*t;
         double motion=age*.0045+phase;
-        x+=Math.sin(motion)*.025*t;y+=Math.cos(motion*.83)*.025*t;
-        double size=(.135+.04*random(seed+pixel*131L+sub*17L))*(.48+.52*t);
-        double alpha=a*(.78+.22*(.5+.5*Math.sin(motion)));
+        x+=Math.sin(motion)*.007*t;y+=Math.cos(motion*.83)*.007*t;
+        double size=(.228+.008*random(seed+pixel*131L+sub*17L))*(.48+.52*t);
+        double alpha=a*(.88+.12*(.5+.5*Math.sin(motion)));
         return new Point(x,y,z,size,alpha);
     }
     static Uv uv(int pixel,boolean hat){

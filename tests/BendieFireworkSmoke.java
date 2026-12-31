@@ -27,9 +27,11 @@ public final class BendieFireworkSmoke {
                 var p=BendieFireworkGeometry.dot(1800,pixel,sub,1234);
                 check(p.equals(BendieFireworkGeometry.dot(1800,pixel,sub,1234)));
                 check(Math.abs(p.x())<6&&p.y()>11&&p.y()<24&&Math.abs(p.z()-23.55)<.05);
-                check(p.alpha()>0&&p.alpha()<=1&&p.size()>0&&p.size()<.19);
+                check(p.alpha()>0&&p.alpha()<=1&&p.size()>0&&p.size()<.25&&p.size()>.20);
             }
         }
+        // At full bloom, each three-by-three skin pixel nearly tiles the next one without a large gap.
+        for(int px=0;px<63;px++){if(px%8==7)continue;var a=BendieFireworkGeometry.dot(1800,px,5,1);var b=BendieFireworkGeometry.dot(1800,px+1,3,1);check(Math.abs(a.x()-b.x())-a.size()-b.size()<.05);}
         var topLeft=BendieFireworkGeometry.dot(1800,0,4,2);
         var topRight=BendieFireworkGeometry.dot(1800,7,4,2);
         var lowerLeft=BendieFireworkGeometry.dot(1800,56,4,2);

@@ -180,7 +180,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         amap.addChild(PartyHangmanDisplay.commands().build());
         amap.addChild(PartyParade.commands().build());
         dispatcher.register(PartyParade.commands());
-        amap.addChild(PartyNightShowSetup.commands().then(PartyNightShow.startCommand()).then(PartyNightShow.testCommand()).then(PartyNightShow.stopCommand()).then(PartyNightShow.statusCommand()).then(PartyNightShow.effectsCommand()).then(PartyNightShow.autoNightCommand()).build());
+        amap.addChild(PartyNightShowSetup.commands().then(PartyNightShow.startCommand()).then(PartyNightShow.testCommand()).then(PartyNightShow.stopCommand()).then(PartyNightShow.statusCommand()).then(PartyNightShow.effectsCommand()).then(PartyNightShow.autoNightCommand()).then(PartyNightShow.scheduleCommand()).then(PartyNightShow.announceCommand()).then(PartyNightShow.cancelScheduleCommand()).then(PartyNightShow.skipTimerCommand()).build());
         amap.addChild(BuildGuess.commands().build());
         amap.addChild(GameLaunchers.commands().build());
         amap.addChild(menuIconCommand("seticon",MenuIcons.GAMES,false).build());
@@ -1472,6 +1472,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyHangmanDisplay.tick();
             PartyParade.tick();
             PartyNightShowSetup.tick();
+            ShowSchedule.tick(client);
             PartyNightShow.tick();
             PartyRhythm.tick(client);
             PartyRhythmRide.tick(client);

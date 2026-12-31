@@ -40,6 +40,7 @@ public final class PartyNightShow {
     private static Object personalNightConnection;
     private static final java.nio.file.Path NIGHT_PREF=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("partygames-night-show-autonight.txt");
     private static boolean personalNightEnabled=readNightPreference();
+    static boolean autoNightEnabled(){return personalNightEnabled;}
     private static boolean readNightPreference(){try{return !java.nio.file.Files.exists(NIGHT_PREF)||!java.nio.file.Files.readString(NIGHT_PREF).trim().equalsIgnoreCase("off");}catch(Exception e){return true;}}
     private static void setNightPreference(boolean value){personalNightEnabled=value;try{java.nio.file.Files.writeString(NIGHT_PREF,value?"on":"off");}catch(Exception ignored){}if(!value)leaveWatchArea();}
     private static void leaveWatchArea(){Object previous=personalNightConnection;personalNightConnection=null;var c=Minecraft.getInstance();if(previous!=null&&c.player!=null&&c.player.connection==previous){try{c.player.connection.sendCommand("ptime reset");}catch(RuntimeException ignored){}}}
@@ -67,12 +68,40 @@ public final class PartyNightShow {
         .requires(s->PartyGamesClient.authorizedDeveloper())
         .executes(c->request(c.getSource(),null,false))
         .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->request(c.getSource(),StringArgumentType.getString(c,"name"),false)));}
+    public static LiteralArgumentBuilder<FabricClientCommandSource> scheduleCommand(){return ClientCommands.literal("schedule")
+        .requires(s->PartyGamesClient.authorizedDeveloper())
+        .executes(c->schedule(c.getSource(),null))
+        .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->schedule(c.getSource(),StringArgumentType.getString(c,"name"))));}
+    public static LiteralArgumentBuilder<FabricClientCommandSource> announceCommand(){return ClientCommands.literal("announce")
+        .requires(s->PartyGamesClient.authorizedDeveloper())
+        .executes(c->schedule(c.getSource(),null))
+        .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->schedule(c.getSource(),StringArgumentType.getString(c,"name"))));}
+    public static LiteralArgumentBuilder<FabricClientCommandSource> cancelScheduleCommand(){return ClientCommands.literal("cancelschedule")
+        .requires(s->PartyGamesClient.authorizedDeveloper())
+        .executes(c->ShowSchedule.cancel("tower",c.getSource()));}
+    public static LiteralArgumentBuilder<FabricClientCommandSource> skipTimerCommand(){return ClientCommands.literal("skiptimer")
+        .requires(s->PartyGamesClient.authorizedDeveloper())
+        .executes(c->ShowSchedule.skip("tower",c.getSource()));}
+    private static int schedule(FabricClientCommandSource src,String name){
+        var selected=name==null?PartyNightShowSetup.current():PartyNightShowSetup.named(name);
+        if(!inWorld(selected))return feedback(src,"Select or create a show stage in this world first.",false);
+        if(selected.width()<2||selected.height()<2||selected.facade().isEmpty())return feedback(src,"Map and scan the building facade before scheduling.",false);
+        if(selected.warp().isBlank())return feedback(src,"Set the arrival warp with /amap show warp "+selected.name()+" <warp> first.",false);
+        var viewer=selected.viewer();
+        if(viewer==null)return feedback(src,"Set the audience circle center with /amap show viewer "+selected.name()+" first.",false);
+        int result=ShowSchedule.schedule("tower","Avengers: Power the Night",selected.name(),selected.warp(),src,()->{
+            if(stage!=null||pending!=null||PartyStageShow.active()||PartyParade.active()){notice("The scheduled night show could not start because another show is running.");return;}
+            request(src,selected.name(),false);
+        },payload->{ShowSchedule.circlePayload(payload,viewer.x(),viewer.y(),viewer.z(),selected.watchRadius());PartyGamesRelayClient.sendNightShowEvent(payload);});
+        if(result>0)ShowSchedule.setCircle("tower",viewer.x(),viewer.y(),viewer.z(),selected.watchRadius());
+        return result;
+    }
     public static LiteralArgumentBuilder<FabricClientCommandSource> testCommand(){return ClientCommands.literal("test")
         .requires(s->PartyGamesClient.authorizedDeveloper())
         .executes(c->request(c.getSource(),null,true))
         .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->request(c.getSource(),StringArgumentType.getString(c,"name"),true)));}
     public static LiteralArgumentBuilder<FabricClientCommandSource> stopCommand(){return ClientCommands.literal("stop")
-        .executes(c->{if(pending==null&&stage==null){PartyNightShowHideArea.hidePreview();return feedback(c.getSource(),"No night show running; any hide preview restored.",true);}
+        .executes(c->{ShowSchedule.clearCircle("tower");if(pending==null&&stage==null){PartyNightShowHideArea.hidePreview();return feedback(c.getSource(),"No night show running; any hide preview restored.",true);}
             if(stage!=null){if(shared&&!remote)publish(false);else if(remote)ignored=session;clear();}pending=null;
             return feedback(c.getSource(),"Night show stopped on this client.",true);});}
     public static LiteralArgumentBuilder<FabricClientCommandSource> statusCommand(){return ClientCommands.literal("status")
@@ -125,7 +154,10 @@ public final class PartyNightShow {
     }
     private static void install(PartyNightShowSetup.Stage next,String id,long start,boolean guest,boolean party,String host){
         clear();stage=next;session=id;startAt=start;remote=guest;shared=party;owner=host;
-        world=Minecraft.getInstance().level;PartyNightShowHideArea.start(next);audioAttempted=false;sequence=lastSequence=0;ticks=0;pairIndex=-1;
+        world=Minecraft.getInstance().level;
+        var mc=Minecraft.getInstance();
+        if(personalNightEnabled&&mc.player!=null){Object prior=ShowSchedule.takeCircleConnection("tower");if(prior!=null&&prior==mc.player.connection)personalNightConnection=prior;}
+        PartyNightShowHideArea.start(next);audioAttempted=false;sequence=lastSequence=0;ticks=0;pairIndex=-1;
         ensureData();if(data!=null)buildCells();
     }
     private static long elapsed(){return System.currentTimeMillis()-startAt;}
@@ -145,6 +177,7 @@ public final class PartyNightShow {
     }
     private static boolean host(String actor){return PartyGamesRelayClient.players().stream().anyMatch(p->p.host()&&p.id().equals(actor));}
     public static void receive(String actor,JsonObject message){
+        if(ShowSchedule.receive("tower",actor,message))return;
         if(actor==null||actor.equals(PartyGamesRelayClient.playerId())||!PartyGamesRelayClient.isConnected()||!host(actor)||message==null)return;
         try{
             String id=message.get("session").getAsString();UUID.fromString(id);
@@ -184,7 +217,7 @@ public final class PartyNightShow {
         if(loading!=null&&loading.isDone()){
             try{data=loading.join();}catch(RuntimeException e){
                 if(pending!=null||stage!=null)notice("Night show reference could not be loaded.");
-                pending=null;if(stage!=null){if(shared&&!remote)publish(false);clear();}
+                pending=null;ShowSchedule.clearCircle("tower");if(stage!=null){if(shared&&!remote)publish(false);clear();}
             }finally{loading=null;}
             if(data!=null){if(stage!=null)buildCells();if(pending!=null)beginPending();}
         }
