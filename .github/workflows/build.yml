@@ -52,6 +52,8 @@ jobs:
           bash tests/parade-cast-smoke.sh
           bash tests/nightshow-smoke.sh
           bash tests/rhythm-smoke.sh
+          bash tests/keyboard-hero-smoke.sh
+          bash tests/world-anchor-smoke.sh
           bash tests/ride-smoke.sh
           bash tests/memory-four-smoke.sh
           bash tests/guide-smoke.sh

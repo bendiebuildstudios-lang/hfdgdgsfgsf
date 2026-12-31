@@ -44,7 +44,10 @@ public final class PartyGamesWorldRenderer {
     private PartyGamesWorldRenderer() {}
 
     public static void register() {
-        LevelRenderEvents.AFTER_SOLID_FEATURES.register(PartyGamesWorldRenderer::render);
+        // Submit while vanilla is still collecting this frame's features.
+        // AFTER_SOLID_FEATURES is after prepareFrame/executeSolid in 26.2; submitting
+        // there can retain the prior camera transform until the following frame.
+        LevelRenderEvents.COLLECT_SUBMITS.register(PartyGamesWorldRenderer::render);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->BingoCardTables.tick());
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
@@ -75,9 +78,13 @@ public final class PartyGamesWorldRenderer {
         if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
             && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
-        Vec3 camera = context.gameRenderer().mainCamera().position();
-        // Use a private stack: other renderers (notably shader pipelines) may leave the event stack empty.
-        // This prevents our cleanup pop from corrupting or depending on Fabric's shared render stack.
+        // Use the same extracted camera position as vanilla entity/block-entity submits.
+        // The render pass already applies view rotation and projection (including view bob).
+        // Subtract only this frame's camera position; never apply camera rotation/bob a second time.
+        var cameraState = context.levelState().cameraRenderState;
+        if (cameraState == null || cameraState.pos == null) return;
+        Vec3 camera = cameraState.pos;
+        // Keep an independent stack instead of depending on or mutating Fabric's shared stack.
         PoseStack poseStack = new PoseStack();
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
@@ -614,7 +621,7 @@ public final class PartyGamesWorldRenderer {
         render.x=x;render.y=y;render.z=z;render.lightCoords=FULL_BRIGHT;render.nameTag=null;state.entityRenderStates.add(render);
     }
     private static void billboard(LevelRenderContext context,PoseStack stack,BingoHologramManager.Position p){
-        Vec3 camera=context.gameRenderer().mainCamera().position();
+        Vec3 camera=context.levelState().cameraRenderState.pos;
         stack.translate(p.x(),p.y(),p.z());
         // Our textured quads face +Z. Orient them toward the actual camera, not the player's look direction.
         float yaw=(float)Math.toDegrees(Math.atan2(camera.x-p.x(),camera.z-p.z()));

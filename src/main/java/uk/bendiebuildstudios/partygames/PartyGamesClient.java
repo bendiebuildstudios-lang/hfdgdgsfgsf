@@ -1347,6 +1347,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 while(client.options.keyPickItem.consumeClick()){}
         });
         ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||QuickDuelState.active())&&client.player.getAbilities().flying){client.player.getAbilities().flying=false;}});
+        ClientTickEvents.START_CLIENT_TICK.register(PartyRhythm::suppressBindings);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||QuickDuelState.active())&&client.player.getAbilities().flying)client.player.getAbilities().flying=false;
             if(client.level==null)ParkItems.cache.clear();PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);

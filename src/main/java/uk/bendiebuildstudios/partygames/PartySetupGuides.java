@@ -183,9 +183,9 @@ final class PartySetupGuides {
     );
     static final List<String> KEYBOARD_HERO=List.of(
         "Open /rhythm or /guitarhero. Select a song and difficulty. No arena is needed.",
-        "Hold the server keyboard item. Number keys 1–9 correspond to G, A, B, C, D, E, F, G, A. Hit the indicated key as the note reaches the line.",
-        "Default play is silent apart from the server instrument. Use /rhythm localnotes on only for local practice; off restores server-keyboard mode.",
-        "Choose Play Solo or /rhythm start <easy|normal|hard>. For a synchronized challenge, the host uses /rhythm party <difficulty>; other players /rhythm join.",
+        "Hold your server keyboard and use /rhythm keyboard to register it. Look into empty air. Press D, F, J or K when the blocks reach the hit line. Accepted hits select the correct pitch and use the normal left or right mouse action.",
+        "The server keyboard can be heard by nearby players if it broadcasts sound. Use /rhythm localnotes on for local practice; off restores server-keyboard mode. Imported arrangements are simplified from the provided song files.",
+        "Choose Play Solo or /rhythm start <easy|normal|hard>. For multiplayer, choose Challenge a Player from your existing party or /rhythm party <player> [difficulty]. The chosen player accepts with /rhythm join; /rhythm decline cancels.",
         "Use /rhythm songs to list charts and /rhythm song <id> to select. F8 hides/shows the game; /rhythm stop ends it.",
         "Developer mode: /rhythm chartfolder opens the chart-folder instructions for importing your own timed note data. Use only exact supplied or otherwise permitted charts."
     );

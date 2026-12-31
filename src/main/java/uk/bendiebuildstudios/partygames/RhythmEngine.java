@@ -11,8 +11,9 @@ final class RhythmEngine {
         Difficulty(int window,int perfect,int good,int vis){this.window=window;this.perfect=perfect;this.good=good;this.vis=vis;}
         static Difficulty parse(String value){return valueOf(value.toUpperCase(java.util.Locale.ROOT));}
     }
-    record Note(long ms,int lane) {
-        Note{if(ms<0||ms>600_000L||lane<0||lane>8)throw new IllegalArgumentException("Invalid note");}
+    record Note(long ms,int lane,int slot,boolean high) {
+        Note(long ms,int lane){this(ms,lane,lane,false);}
+        Note{if(ms<0||ms>600_000L||lane<0||lane>8||slot<0||slot>8)throw new IllegalArgumentException("Invalid note");}
     }
     record Chart(String id,String title,int bpm,long durationMs,Difficulty difficulty,List<Note> notes) {
         Chart {
@@ -27,13 +28,14 @@ final class RhythmEngine {
         final int value,weight; final String label;
         Hit(int value,int weight,String label){this.value=value;this.weight=weight;this.label=label;}
     }
-    record Visible(long ms,int lane){}
+    record Visible(long ms,int lane,int slot,boolean high){}
     private final Chart chart;
     private final byte[] state;
     private int cursor,score,combo,best,judged,hit,miss,wrong,perfect,weight;
     private long now=-1,feedbackAt=-10_000;
     private int feedbackLane=-1;
     private Hit feedback;
+    private Note lastHitNote;
     RhythmEngine(Chart chart){this.chart=chart;state=new byte[chart.notes().size()];}
     Chart chart(){return chart;}
     void tick(long ms){
@@ -46,6 +48,7 @@ final class RhythmEngine {
         }
     }
     Hit press(int lane,long ms){
+        lastHitNote=null;
         if(lane<0||lane>8||ms<0||ms>chart.durationMs()+chart.difficulty().window||finished()){return null;}
         tick(ms);
         int pick=-1;long distance=Long.MAX_VALUE;
@@ -57,7 +60,7 @@ final class RhythmEngine {
         }
         if(pick<0){award(Hit.WRONG,lane,now);return Hit.WRONG;}
         Hit h=distance<=chart.difficulty().perfect?Hit.PERFECT:distance<=chart.difficulty().good?Hit.GOOD:Hit.OK;
-        state[pick]=1;award(h,lane,now);return h;
+        state[pick]=1;lastHitNote=chart.notes().get(pick);award(h,lane,now);return h;
     }
     private void award(Hit result,int lane,long ms){
         feedback=result;feedbackLane=lane;feedbackAt=ms;
@@ -68,11 +71,12 @@ final class RhythmEngine {
     }
     List<Visible> visible(long ms,long ahead){
         ArrayList<Visible> notes=new ArrayList<>();
-        for(int i=cursor;i<state.length;i++){Note n=chart.notes().get(i);if(n.ms()>ms+ahead)break;if(state[i]==0&&n.ms()>=ms-chart.difficulty().window)notes.add(new Visible(n.ms(),n.lane()));}
+        for(int i=cursor;i<state.length;i++){Note n=chart.notes().get(i);if(n.ms()>ms+ahead)break;if(state[i]==0&&n.ms()>=ms-chart.difficulty().window)notes.add(new Visible(n.ms(),n.lane(),n.slot(),n.high()));}
         return notes;
     }
     boolean finished(){return now>=chart.durationMs()+chart.difficulty().window&&judged>=state.length;}
     int score(){return score;} int combo(){return combo;} int bestCombo(){return best;} int hits(){return hit;} int misses(){return miss;} int wrong(){return wrong;} int perfect(){return perfect;}
     double accuracy(){return judged+wrong==0?100.0:((double)weight)/(judged+wrong);}
+    Note lastHitNote(){return lastHitNote;}
     Hit feedback(){return feedback;} int feedbackLane(){return feedbackLane;} long feedbackAt(){return feedbackAt;}
 }

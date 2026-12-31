@@ -686,7 +686,7 @@ final class PartyParadeExtraFloats {
         var pixels=PartyParadeSkyText.pixels();double spacing=.42,center=(PartyParadeSkyText.width()-1)/2d;
         // Billboard orientation keeps the completed formation readable from both sidewalks.
         // All lights still depart their actual rack positions and stop at fixed glyph-grid points.
-        var camera=ctx.gameRenderer().mainCamera().position();
+        var camera=ctx.levelState().cameraRenderState.pos;
         double dx=camera.x-p.x(),dz=camera.z-p.z();
         float yaw=Math.hypot(dx,dz)<.01?p.yaw():(float)Math.toDegrees(Math.atan2(-dx,dz));
         var skyPose=new ParadeTimeline.Pose(p.x(),p.y(),p.z(),yaw);
@@ -1104,7 +1104,7 @@ final class PartyParadeExtraFloats {
     private static void luxo(LevelRenderContext ctx,PoseStack stack,ParadeTimeline.Pose p,long ms){
         if(p==null)return;
         var a=new ArrayList<PartyParade.Box>();
-        var camera=ctx.gameRenderer().mainCamera().position();
+        var camera=ctx.levelState().cameraRenderState.pos;
         double yaw=Math.toRadians(p.yaw()),dx=camera.x-p.x(),dz=camera.z-p.z();
         double cameraSide=Math.cos(yaw)*dx+Math.sin(yaw)*dz;
         double cameraAhead=-Math.sin(yaw)*dx+Math.cos(yaw)*dz;

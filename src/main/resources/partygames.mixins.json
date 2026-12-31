@@ -8,7 +8,9 @@
     "PotatoDamageMixin",
     "HungerHandMixin",
     "NightShowRenderRegionMixin",
-    "NightShowBlockEntityMixin"
+    "NightShowBlockEntityMixin",
+    "KeyboardHeroClickInvoker",
+    "KeyboardHeroHotbarInvoker"
   ],
   "injectors": {
     "defaultRequire": 1
