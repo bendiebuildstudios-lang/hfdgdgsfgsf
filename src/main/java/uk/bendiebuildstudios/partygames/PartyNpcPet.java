@@ -50,10 +50,16 @@ public final class PartyNpcPet extends PartySkinPlayer {
     }
     private static final String BRITISH="https://cdn.discordapp.com/attachments/1031835444226310196/1587937607562825940/aed9b4f551dec7c1.png?ex=6b36c1a4&is=6b357024&hm=ff998bfc6f24dc9cbaf745db95f8c6e2784562b0cda5f7987da38813540bff37&";
     private static final String FORTNITE="https://cdn.discordapp.com/attachments/1031835444226310196/1587939750877204542/jonesythefirst.png?ex=6b36c3a3&is=6b357223&hm=19d25281dd951a62a12ce7ab0da3a057d13426fb5155b10f1bea4be7648e609f&";
+    private static final Identifier DEADPOOL_TEXTURE=Identifier.fromNamespaceAndPath("partygames","textures/entity/npc/deadpool.png");
+    private static final PlayerSkin DEADPOOL_SKIN=PlayerSkin.insecure(new ClientAsset.Texture(){
+        public Identifier id(){return DEADPOOL_TEXTURE;}
+        public Identifier texturePath(){return DEADPOOL_TEXTURE;}
+    },null,null,PlayerModelType.WIDE);
+    private PlayerSkin fallbackSkin(){return "deadpool_pet".equals(pet)?DEADPOOL_SKIN:super.getSkin();}
     @Override public PlayerSkin getSkin(){
         if(pet==null)return super.getSkin();
         String url=skinSource();
-        if(url.isBlank())return super.getSkin();
+        if(url.isBlank())return fallbackSkin();
         PlayerSkin cached=SKINS.get(url);
         if(cached!=null)return cached;
         if(System.currentTimeMillis()>=RETRY_AT.getOrDefault(url,0L)&&PENDING.add(url)){
@@ -79,6 +85,6 @@ public final class PartyNpcPet extends PartySkinPlayer {
                     }catch(Exception ignored){}finally{PENDING.remove(url);}
                 });
         }
-        return super.getSkin();
+        return fallbackSkin();
     }
 }

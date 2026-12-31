@@ -833,6 +833,13 @@ public final class PartyGamesGameScreen extends Screen {
                 int x1=left+Math.round(5*scale),y1=top+Math.round(10*scale),x2=left+Math.round(103*scale),y2=top+Math.round(116*scale);
                 // Small animals sit lower on the stage, while tall models are fitted to its bounds.
                 if(!card){y1+=Math.round(9*scale);y2+=Math.round(7*scale);}
+                // Inventory extraction controls the model's final facing. Animate
+                // that input as well as the entity so idle movement is actually visible.
+                double idle=System.currentTimeMillis()/650.0;
+                int bob=(int)Math.round(Math.sin(idle)*Math.max(1,scale*2));
+                mouseX+=(int)Math.round(Math.sin(idle*.7)*Math.max(7,scale*20));
+                mouseY+=(int)Math.round(Math.cos(idle*.9)*Math.max(3,scale*7));
+                y1+=bob;y2+=bob;
                 int parts=pet.equals("slime")?PartyGamesGameState.slimeParts():1;
                 for(int i=0;i<parts;i++){
                     int offset=Math.round((2*i-parts+1)*scale*17);

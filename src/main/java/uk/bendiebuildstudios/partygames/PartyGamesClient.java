@@ -44,6 +44,23 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .executes(c->changeMenuIcon(StringArgumentType.getString(c,"target"),targets,reset,c.getSource())));
     }
 
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource>
+        passIconCommand(String command,boolean reset){
+        return ClientCommands.literal(command).requires(src->authorizedDeveloper())
+            .then(ClientCommands.argument("tier",IntegerArgumentType.integer(1,60))
+                .executes(ctx->changePassIcon(IntegerArgumentType.getInteger(ctx,"tier"),1,reset,ctx.getSource()))
+                .then(ClientCommands.argument("slot",IntegerArgumentType.integer(1,2))
+                    .suggests((ctx,builder)->SharedSuggestionProvider.suggest(List.of("1","2"),builder))
+                    .executes(ctx->changePassIcon(IntegerArgumentType.getInteger(ctx,"tier"),IntegerArgumentType.getInteger(ctx,"slot"),reset,ctx.getSource()))));
+    }
+    private static int changePassIcon(int tier,int slot,boolean reset,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        String id="pass"+tier+"slot"+(slot-1);
+        if(!reset&&CosmeticProfile.battlePassReward(tier,slot-1).isBlank()){
+            source.sendFeedback(Component.literal("§cNo reward in that Battle Pass slot."));return 0;
+        }
+        return changeMenuIcon(id,List.of(id),reset,source);
+    }
+
     private static int changeMenuIcon(String target,List<String> targets,boolean reset,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
         String id=MenuIcons.canonical(target);
         if(!authorizedDeveloper()||!targets.contains(id)){source.sendFeedback(Component.literal("§cUnknown icon. Choose: "+String.join(", ",targets)));return 0;}
@@ -204,6 +221,8 @@ public final class PartyGamesClient implements ClientModInitializer {
         }
 
         var cosmetics = root.getChild("bcosmetics");
+        cosmetics.addChild(passIconCommand("setpassicon",false).build());
+        cosmetics.addChild(passIconCommand("resetpassicon",true).build());
         for(String id:List.of("coin","emerald","mic"))
             cosmetics.addChild(ClientCommands.literal("set"+id).requires(src->authorizedDeveloper()).executes(c->changeMenuIcon(id,MenuIcons.ALL,false,c.getSource())).build());
         for (String name : List.of("createhat","sethat","addhat","removehat","hats","hatfit","setcrate","resetcrate"))
@@ -213,7 +232,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             .then(commandAlias("crate", bmap.getChild("setcrate"))).build());
         var set = ClientCommands.literal("setcosmetics");
         for (String name : List.of("price","tier","crate","edit")) set.then(commandAlias(name,cosmetics.getChild(name)));
-        cosmetics.addChild(set.then(commandAlias("hat",bmap.getChild("sethat"))).build());
+        cosmetics.addChild(set.then(commandAlias("hat",bmap.getChild("sethat"))).then(passIconCommand("passicon",false)).build());
         cosmetics.addChild(ClientCommands.literal("list").executes(cosmetics.getCommand()).build());
     }
 
@@ -873,6 +892,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 }))
                 .executes(context -> {
                     context.getSource().sendFeedback(Component.literal("§b[Accessories • fit to pet]").withStyle(Style.EMPTY.withClickEvent(new ClickEvent.RunCommand("/bcosmetics accessories"))));
+                    context.getSource().sendFeedback(Component.literal("§e/bcosmetics setpassicon <tier> [slot 1 or 2] §7— Hold item to set reward icon. /bcosmetics resetpassicon restores default."));
                     context.getSource().sendFeedback(Component.literal("§6§lCOSMETIC CATALOG — click an item to edit its shop settings:"));
                     for (String id : cosmeticIdsWithHats(cosmeticIds)) {
                         Component line = Component.literal("§e• " + id.replace('_',' '))
