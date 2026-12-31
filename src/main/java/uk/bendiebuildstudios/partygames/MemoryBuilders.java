@@ -141,6 +141,17 @@ public final class MemoryBuilders {
         var old=selectedArena();var p=feet();if(!validPlot(old,plot)||p==null)return feedback(source,"Choose an existing player plot or reference first.",false);
         return saveArena(replaceCorner(old,plot,p),source,"Saved "+label(plot)+" 8×8×8 lower corner.");
     }
+    /** One lower north-west corner defines the full eight-block cube. */
+    private static int addPlot(boolean reference,FabricClientCommandSource source){
+        var arena=selectedArena();var p=feet();
+        if(editingBlocked()||arena==null||p==null)return feedback(source,"Select an arena outside a building round first.",false);
+        if(reference){
+            if(arena.reference()!=null)return feedback(source,"A reference already exists. Use /amap memorybuilders reference to move it.",false);
+            return saveArena(new Arena(arena.name(),p,arena.plots(),arena.warp()),source,"Created 8×8×8 reference from this north-west lower corner (+X/+Z).");
+        }
+        var next=new ArrayList<>(arena.plots());next.add(p);
+        return saveArena(new Arena(arena.name(),arena.reference(),List.copyOf(next),arena.warp()),source,"Created player plot "+next.size()+" from this corner. It extends 7 blocks east (+X), south (+Z), and upward.");
+    }
     private static int pos1(int plot,FabricClientCommandSource s){
         var a=selectedArena();var p=feet();if(editingBlocked()||a==null||p==null||plot>=0&&!validPlot(a,plot))return feedback(s,"Select an arena/plot outside a building round first.",false);
         draft=new CornerDraft(a.name(),plot,p);return feedback(s,label(plot)+" pos1 recorded. Stand at the opposite corner, 7 blocks along X/Z at the same Y (or 7 blocks higher), then use pos2.",true);
@@ -221,6 +232,8 @@ public final class MemoryBuilders {
             .then(ClientCommands.literal("create").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->create(StringArgumentType.getString(c,"name"),c.getSource()))))
             .then(ClientCommands.literal("use").then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->select(StringArgumentType.getString(c,"name"),c.getSource()))))
             .then(ClientCommands.literal("list").executes(c->listPlots(c.getSource())))
+            .then(ClientCommands.literal("addplot").executes(c->addPlot(false,c.getSource()))
+                .then(ClientCommands.literal("ref").executes(c->addPlot(true,c.getSource()))))
             .then(ClientCommands.literal("pos1").executes(c->pos1(-1,c.getSource())))
             .then(ClientCommands.literal("pos2").executes(c->pos2(-1,c.getSource()))
                 .then(ClientCommands.literal("ref").executes(c->pos2(-1,true,c.getSource()))))
@@ -229,6 +242,7 @@ public final class MemoryBuilders {
             .then(ClientCommands.literal("warp").then(ClientCommands.argument("warpName",StringArgumentType.word()).executes(c->setWarp(StringArgumentType.getString(c,"warpName"),c.getSource()))))
             .then(ClientCommands.literal("travel").executes(c->travel(c.getSource())))
             .then(ClientCommands.literal("resetlayout").executes(c->resetLayout(c.getSource())))
+            .then(ClientCommands.literal("autolayout").executes(c->resetLayout(c.getSource())))
             .then(ClientCommands.literal("ref").then(ClientCommands.argument("number",IntegerArgumentType.integer(1,MAX_TOTAL)).executes(c->designate(IntegerArgumentType.getInteger(c,"number"),c.getSource()))))
             .then(ClientCommands.literal("reference").executes(c->setCorner(0,c.getSource()))
                 .then(ClientCommands.argument("number",IntegerArgumentType.integer(1,MAX_TOTAL)).executes(c->designate(IntegerArgumentType.getInteger(c,"number"),c.getSource())))

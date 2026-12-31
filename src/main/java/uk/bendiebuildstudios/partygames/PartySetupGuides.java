@@ -77,12 +77,12 @@ final class PartySetupGuides {
     );
     static final List<String> MEMORY_BUILDERS=List.of(
         "Create an empty named arena with /amap create <name> memorybuilders. Use /amap memorybuilders use <name> to reopen it.",
-        "Stand at one corner of an 8×8 floor area. Run /amap memorybuilders pos1. Walk seven blocks diagonally along both X and Z to the opposite corner and run /amap memorybuilders pos2. The plot is eight blocks high.",
+        "Stand at the lower north-west corner and use /amap memorybuilders addplot to create an 8×8×8 plot extending +X/+Z. Use addplot ref for the reference. Or use pos1 and pos2 to set both corners.",
         "Repeat pos1 and pos2 for each player plot. Leave extra room between plots. You can have up to 16 player plots and one reference.",
         "To create the reference directly, use /amap memorybuilders pos2 ref instead of pos2. To pick an existing player plot instead, run /amap memorybuilders ref <plot number> or reference <plot number>.",
         "Use /amap memorybuilders list to see plot numbers and coordinates. /amap memorybuilders preview toggles virtual stone-slab borders. They are client-side; no real server blocks change.",
         "Move the whole selected arena: stand at the new reference corner and run /amap memorybuilders move. Adjust an existing player's corners with /amap memorybuilders plot <n> pos1 and plot <n> pos2.",
-        "Adjust reference corners using /amap memorybuilders reference pos1 and reference pos2. Use /amap memorybuilders resetlayout only on an empty player layout to create four spaced plots. /amap memorybuilders delete <name> deletes that saved arena.",
+        "Adjust reference corners using /amap memorybuilders reference pos1 and reference pos2. Use /amap memorybuilders autolayout or resetlayout only on an empty player layout to create four spaced plots. /amap memorybuilders delete <name> deletes that saved arena.",
         "Set the arena's server warp with /amap memorybuilders warp <warp-name>. Test travel with /amap memorybuilders travel before starting.",
         "Run /amap memorybuilders test for practice against imperfect NPC builders. For party play the host uses /amap memorybuilders start. Each player receives a plot; leaving after entering starts a 3-second return countdown.",
         "Memorise the named 3D reference model, then use the supplied virtual hotbar: right-click places, left-click breaks. Server-permitted flight remains available for this game. Lower accuracy loses; /amap memorybuilders end stops the game.",
