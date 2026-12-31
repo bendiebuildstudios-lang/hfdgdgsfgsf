@@ -47,6 +47,9 @@ final class CheckersSmoke {
     set("botMoveStarted",0L);PartyCheckersState.tick();
     ensure(PartyCheckersState.pieceAt(17).equals(".")&&PartyCheckersState.pieceAt(35).equals("r"),"only one capture committed");
     ensure(PartyCheckersState.chain()==26&&PartyCheckersState.botMotion()==null,"second jump waits");
+    ensure(PartyCheckersState.recentOpponent(8)&&PartyCheckersState.recentOpponent(26),"opponent move highlighted");
+    set("lastFrom",56);set("lastTo",56);
+    ensure(!PartyCheckersState.recentOpponent(56),"own move must not be highlighted");
     set("botReadyAt",0L);PartyCheckersState.tick();
     var second=PartyCheckersState.botMotion();
     ensure(second!=null&&second.from()==26&&second.to()==44,"same piece continues chain");

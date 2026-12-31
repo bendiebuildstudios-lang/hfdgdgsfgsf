@@ -167,6 +167,7 @@ public final class PartyCheckersScreen extends Screen {
                 int light=boardStyle.equals("checker_board_candy")?0xFFFFC6E6:boardStyle.equals("checker_board_royal")?0xFFE8D18C:0xFFE9D2AE;
                 int dark=boardStyle.equals("checker_board_candy")?0xFF4A6BD9:boardStyle.equals("checker_board_royal")?0xFF263C72:0xFF79543D;
                 int color=((row+col)&1)==0?light:dark;
+                if(PartyCheckersState.recentOpponent(sq))color=0xffb48b62;
                 if(selected==sq||PartyCheckersState.chain()==sq)color=0xffefbf55;
                 g.fill(x,y,x+cell,y+cell,color);
                 String piece=PartyCheckersState.pieceAt(sq);

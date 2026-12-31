@@ -24,7 +24,10 @@ public final class PartyCheckersState {
     private static void resetBot(){pendingBotMove=null;botReadyAt=botMoveStarted=0;}
     private static final Map<String,Integer> repeats=new HashMap<>();
     static int chain(){return forcedFrom;}
-    static boolean recent(int i){return i==lastFrom||i==lastTo;}
+    static synchronized boolean recentOpponent(int i){
+        if(lastTo<0||lastTo>=64||(i!=lastFrom&&i!=lastTo))return false;
+        return localRed()?isBlack(board[lastTo]):isRed(board[lastTo]);
+    }
     static int count(boolean red){int n=0;for(char c:board)if(red?isRed(c):isBlack(c))n++;return n;}
     private static void reset(){resetBot();quiet=0;lastFrom=lastTo=-1;repeats.clear();repeats.put(START+"R",1);}
     private static String seat(){return PartyGamesRelayClient.players().stream().filter(p->!p.host()).map(p->p.id()).findFirst().orElse("");}
