@@ -17,7 +17,7 @@ final class PartyFamilyCardScreen extends Screen {
     private String pageKey="";
     private boolean scoreView;
     private int mx,my;
-    PartyFamilyCardScreen(){super(Component.literal("Party Cards"));}
+    PartyFamilyCardScreen(){super(Component.literal("Party Cards"));PartyFamilyCardPopout.disableForFull();}
     @Override public boolean isPauseScreen(){return false;}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
         if(e.button()==0)for(Hit h:List.copyOf(hits))if(e.x()>=h.x&&e.x()<h.x+h.w&&e.y()>=h.y&&e.y()<h.y+h.h){h.run.run();return true;}
@@ -52,10 +52,13 @@ final class PartyFamilyCardScreen extends Screen {
     }
     private void screenBack(){Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());}
     private void footer(GuiGraphicsExtractor g,boolean pageButtons,int pages){
-        int y=height-24,w=Math.max(64,Math.min(112,(width-18)/3));
-        button(g,"BACK TO HUB",6,y,w,20,BLUE,this::screenBack);
-        button(g,scoreView?"CARDS":"SCORES",width/2-w/2,y,w,20,BLUE,()->{scoreView=!scoreView;page=0;});
-        button(g,PartyFamilyCards.localHost()?"CLOSE TABLE":"LEAVE TABLE",width-w-6,y,w,20,RED,()->{PartyFamilyCards.stop();scoreView=false;page=0;});
+        int y=height-24;
+        boolean compact=PartyFamilyCardPopout.canOpen();
+        int count=compact?4:3,w=Math.max(40,Math.min(112,(width-12-6*(count-1))/count)),x=(width-count*w-6*(count-1))/2;
+        button(g,"BACK TO HUB",x,y,w,20,BLUE,this::screenBack);
+        button(g,scoreView?"CARDS":"SCORES",x+w+6,y,w,20,BLUE,()->{scoreView=!scoreView;page=0;});
+        if(compact)button(g,"POPOUT",x+2*(w+6),y,w,20,TEAL,PartyFamilyCardPopout::open);
+        button(g,PartyFamilyCards.localHost()?"CLOSE TABLE":"LEAVE TABLE",x+(count-1)*(w+6),y,w,20,RED,()->{PartyFamilyCards.stop();scoreView=false;page=0;});
         if(pageButtons&&pages>1){
             button(g,"PREV",width/2-78,y-20,52,16,BLUE,()->page=Math.max(0,page-1));
             label(g,(page+1)+" / "+pages,width/2,y-17,MUTED);

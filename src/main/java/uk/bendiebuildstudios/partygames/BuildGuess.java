@@ -22,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
 public final class BuildGuess {
     private BuildGuess(){}
     private enum Phase { IDLE, BUILD, REVEAL, FINISHED }
-    private record Arena(String name,BlockPos corner){}
+    private record Arena(String name,BlockPos corner,String warp){Arena(String name,BlockPos corner){this(name,corner,"");}}
     private static final class Member{
         final String id,name;
         int score,turns;
@@ -35,8 +35,8 @@ public final class BuildGuess {
     private static final Map<String,Long> GUESS_COOLDOWN=new HashMap<>();
     private static final List<String> TURN_ORDER=new ArrayList<>(),WORDS=new ArrayList<>();
     private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("party-build-guess.json");
-    private static boolean loaded,preview,solo,authority;
-    private static String selected="",session="",lastSession="",hostId="",localId="",builder="",secret="",localPrompt="",reveal="",status="";
+    private static boolean loaded,loadError,preview,solo,authority,returnEligible;
+    private static String selected="",session="",lastSession="",hostId="",localId="",builder="",secret="",localPrompt="",reveal="",status="",warpedSession="";
     private static long sequence,lastSequence;
     private static Object world;
     private static Arena arena;
@@ -45,7 +45,9 @@ public final class BuildGuess {
     private static String guessFeedback="";
 
     public static synchronized boolean active(){return phase!=Phase.IDLE;}
-    static synchronized boolean visible(){return active()||preview&&selectedArena()!=null;}
+    private static boolean returned(){return !session.isBlank()&&session.equals(warpedSession);}
+    public static synchronized boolean controlsActive(){return active()&&!returned();}
+    static synchronized boolean visible(){return active()&&!returned()&&Minecraft.getInstance().level==world||preview&&!active()&&selectedArena()!=null;}
     private static boolean otherGame(){return MemoryBuilders.active()||PartyMinigameState.active()||PartyCheckersState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
     private static Arena selectedArena(){load();return MAPS.get(selected);}
     private static List<String> names(){load();return List.copyOf(MAPS.keySet());}
@@ -56,36 +58,67 @@ public final class BuildGuess {
         if(Math.abs((long)x)>29999980||Math.abs((long)z)>29999980||Math.abs((long)y)>2048)throw new IllegalArgumentException();
         return new BlockPos(x,y,z);
     }
-    private static JsonObject json(Arena a){var j=new JsonObject();j.addProperty("name",a.name());j.add("corner",pos(a.corner()));return j;}
+    private static JsonObject json(Arena a){var j=new JsonObject();j.addProperty("name",a.name());j.add("corner",pos(a.corner()));j.addProperty("warp",a.warp());return j;}
     private static Arena parseArena(JsonObject j){
         String n=j.get("name").getAsString();if(!n.matches("[A-Za-z0-9_-]{1,32}"))throw new IllegalArgumentException();
-        return new Arena(n,pos(j.getAsJsonArray("corner")));
+        String configured=j.has("warp")?j.get("warp").getAsString():"";String warp=BuildingArenaRules.warpName(configured);if(!configured.isBlank()&&warp.isEmpty())throw new IllegalArgumentException("Invalid warp name");return new Arena(n,pos(j.getAsJsonArray("corner")),warp);
     }
     private static void load(){
         if(loaded)return;loaded=true;
-        try{if(Files.exists(FILE)){var j=JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();selected=j.get("selected").getAsString();for(var a:j.getAsJsonArray("maps")){Arena v=parseArena(a.getAsJsonObject());MAPS.put(v.name(),v);}}}catch(Exception ignored){}
+        try{if(Files.exists(FILE)){var j=JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();Map<String,Arena> read=new LinkedHashMap<>();for(var a:j.getAsJsonArray("maps")){Arena v=parseArena(a.getAsJsonObject());if(read.putIfAbsent(v.name(),v)!=null)throw new IllegalArgumentException("Duplicate arena");}MAPS.putAll(read);selected=j.has("selected")?j.get("selected").getAsString():"";if(!MAPS.containsKey(selected))selected="";}}catch(Exception e){loadError=true;}
     }
-    private static void save(){
-        try{var j=new JsonObject();j.addProperty("selected",selected);var a=new JsonArray();MAPS.values().forEach(v->a.add(json(v)));j.add("maps",a);Files.createDirectories(FILE.getParent());Files.writeString(FILE,j.toString());}
-        catch(Exception ignored){}
+    private static boolean persist(Map<String,Arena> maps,String selection){
+        load();if(loadError)return false;Path temp=null;
+        try{var j=new JsonObject();j.addProperty("selected",selection);var a=new JsonArray();maps.values().forEach(v->a.add(json(v)));j.add("maps",a);Files.createDirectories(FILE.getParent());
+            temp=Files.createTempFile(FILE.getParent(),"party-build-guess-",".tmp");Files.writeString(temp,j.toString());
+            try{Files.move(temp,FILE,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(temp,FILE,StandardCopyOption.REPLACE_EXISTING);}
+            MAPS.clear();MAPS.putAll(maps);selected=selection;return true;
+        }catch(Exception e){return false;}finally{if(temp!=null)try{Files.deleteIfExists(temp);}catch(Exception ignored){}}
     }
     private static int feedback(FabricClientCommandSource s,String message,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§e")+message));return ok?1:0;}
     static int create(String name,FabricClientCommandSource s){
         load();var mc=Minecraft.getInstance();
         if(active()||otherGame()||mc.player==null||!name.matches("[A-Za-z0-9_-]{1,32}")||MAPS.containsKey(name))return feedback(s,"Choose a new valid arena name outside a game.",false);
-        MAPS.put(name,new Arena(name,mc.player.blockPosition()));selected=name;preview=true;save();
-        return feedback(s,"Created a 5×5×5 virtual plot at your feet. Stand on the lower northwest corner.",true);
+        var next=new LinkedHashMap<>(MAPS);next.put(name,new Arena(name,mc.player.blockPosition()));
+        if(!persist(next,name))return feedback(s,"Couldn't create arena; existing configuration was left untouched.",false);
+        preview=true;return feedback(s,"Created a 5×5×5 virtual plot. Set the arena warp with /amap buildguess warp <name> before multiplayer.",true);
     }
+    private static boolean selectNamed(String name){load();return !active()&&MAPS.containsKey(name)&&persist(new LinkedHashMap<>(MAPS),name);}
     private static int use(String name,FabricClientCommandSource s){
-        load();if(active()||!MAPS.containsKey(name))return feedback(s,"Unknown arena or game active.",false);
-        selected=name;save();return feedback(s,"Selected "+name,true);
+        if(!selectNamed(name))return feedback(s,"Unknown arena, game active, or configuration unavailable.",false);
+        var a=selectedArena();return feedback(s,"Selected "+name+" • "+(a.warp().isBlank()?"Warp not set (required for multiplayer)":"/warp "+a.warp()),true);
     }
     private static int corner(FabricClientCommandSource s){
         var a=selectedArena();var mc=Minecraft.getInstance();if(active()||otherGame()||a==null||mc.player==null)return feedback(s,"Select an arena outside a game first.",false);
-        MAPS.put(a.name(),new Arena(a.name(),mc.player.blockPosition()));save();preview=true;return feedback(s,"Moved plot lower corner.",true);
+        var next=new LinkedHashMap<>(MAPS);next.put(a.name(),new Arena(a.name(),mc.player.blockPosition(),a.warp()));
+        if(!persist(next,a.name()))return feedback(s,"Couldn't save arena; existing configuration was left untouched.",false);
+        preview=true;return feedback(s,"Moved plot lower corner.",true);
+    }
+    private static int setWarp(String input,FabricClientCommandSource s){
+        var a=selectedArena();String warp=BuildingArenaRules.warpName(input);
+        if(a==null||warp.isBlank()||active()||otherGame())return feedback(s,"Select an arena outside a game, then /amap buildguess warp <warp-name> (letters/numbers/_/- only).",false);
+        var next=new LinkedHashMap<>(MAPS);next.put(a.name(),new Arena(a.name(),a.corner(),warp));
+        if(!persist(next,a.name()))return feedback(s,"Couldn't save warp; existing configuration was left untouched.",false);
+        return feedback(s,"Saved /warp "+warp+" for "+a.name()+". Players return here when the match finishes.",true);
+    }
+    private static int list(FabricClientCommandSource s){
+        var a=selectedArena();return feedback(s,"Arenas: "+String.join(", ",names())+(a==null?"":" | Selected: "+a.name()+" | Warp: "+(a.warp().isBlank()?"NOT SET (required for multiplayer)":a.warp())),true);
+    }
+    private static boolean sendWarp(String input){
+        var mc=Minecraft.getInstance();String warp=BuildingArenaRules.warpName(input);
+        if(warp.isBlank()||mc.player==null||mc.player.connection==null)return false;
+        try{mc.player.connection.sendCommand("warp "+warp);return true;}catch(RuntimeException e){return false;}
+    }
+    private static int travel(FabricClientCommandSource s){
+        var a=selectedArena();if(a==null||active()||otherGame())return feedback(s,"Select an arena and travel before starting a game.",false);
+        boolean ok=sendWarp(a.warp());return feedback(s,ok?"Travelling to saved arena warp.":"Configure the arena warp first or join the server.",ok);
+    }
+    private static void maybeReturn(){
+        if(!returnEligible||phase!=Phase.FINISHED||arena==null||returned()||!PLAYERS.containsKey(localId))return;
+        if(sendWarp(arena.warp()))warpedSession=session;
     }
     static int guide(FabricClientCommandSource s){
-        s.sendFeedback(Component.literal("§6BUILD & GUESS\n§e/amap create <name> buildguess §7— stand at the lower northwest corner of a clear 5×5×5 space.\n§e/amap buildguess use <name> §7— select arena.\n§e/amap buildguess corner §7— reposition.\n§e/amap buildguess preview §7— show plot border.\n§e/amap buildguess start §7— start party, test §7— solo practice.\n§e/amap buildguess guess <word> §7— submit privately during a turn.\n§e/amap buildguess end §7— leave/end the game.\nOne builder gets a secret prompt and nine virtual palette colours. Right-click place and left-click remove. Everyone else watches and guesses; no real blocks change."));
+        s.sendFeedback(Component.literal("§6BUILD & GUESS\n§e/amap create <name> buildguess §7— stand at the lower northwest corner of a clear 5×5×5 space.\n§e/amap buildguess use <name> §7— select arena.\n§e/amap buildguess corner §7— reposition.\n§e/amap buildguess warp <warp-name> §7— save the individual return warp (required for multiplayer).\n§e/amap buildguess travel §7— go to the saved warp before playing.\n§e/amap buildguess preview §7— show plot border.\n§e/amap buildguess start §7— start party, test §7— solo practice.\n§e/amap buildguess guess <word> §7— submit privately during a turn.\n§e/amap buildguess end §7— leave/end the game.\nOne builder gets a secret prompt and nine virtual palette colours. Right-click place and left-click remove. Everyone else watches and guesses; no real blocks change."));
         return 1;
     }
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
@@ -93,11 +126,13 @@ public final class BuildGuess {
             .then(ClientCommands.literal("guide").executes(c->guide(c.getSource())))
             .then(ClientCommands.literal("create").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->create(StringArgumentType.getString(c,"name"),c.getSource()))))
             .then(ClientCommands.literal("use").then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->use(StringArgumentType.getString(c,"name"),c.getSource()))))
-            .then(ClientCommands.literal("list").executes(c->feedback(c.getSource(),"Arenas: "+String.join(", ",names()),true)))
+            .then(ClientCommands.literal("list").executes(c->list(c.getSource())))
+            .then(ClientCommands.literal("warp").then(ClientCommands.argument("warpName",StringArgumentType.word()).executes(c->setWarp(StringArgumentType.getString(c,"warpName"),c.getSource()))))
+            .then(ClientCommands.literal("travel").executes(c->travel(c.getSource())))
             .then(ClientCommands.literal("corner").executes(c->corner(c.getSource())))
             .then(ClientCommands.literal("preview").executes(c->{preview=!preview;return feedback(c.getSource(),"Build & Guess plot preview "+(preview?"on":"off"),true);}))
-            .then(ClientCommands.literal("start").executes(c->feedback(c.getSource(),start(false)?"Build & Guess started.":"Select an arena and create a party with at least 2 players.",active())))
-            .then(ClientCommands.literal("test").executes(c->feedback(c.getSource(),start(true)?"Build & Guess practice started.":"Select an arena and leave other games first.",active())))
+            .then(ClientCommands.literal("start").executes(c->{boolean ok=start(false);return feedback(c.getSource(),ok?"Build & Guess started.":status,ok);}))
+            .then(ClientCommands.literal("test").executes(c->{boolean ok=start(true);return feedback(c.getSource(),ok?"Build & Guess practice started.":status,ok);}))
             .then(ClientCommands.literal("guess").then(ClientCommands.argument("word",StringArgumentType.greedyString()).executes(c->guess(StringArgumentType.getString(c,"word"),c.getSource()))))
             .then(ClientCommands.literal("end").executes(c->{stop();return 1;}));
     }
@@ -112,11 +147,11 @@ public final class BuildGuess {
         @Override protected void init(){
             var list=names();int x=width/2-108,y=52,slots=Math.max(1,(height-118)/25),pages=Math.max(1,(list.size()+slots-1)/slots);page=Math.min(page,pages-1);
             for(int i=page*slots;i<Math.min(list.size(),(page+1)*slots);i++){String name=list.get(i);
-                addRenderableWidget(Button.builder(Component.literal((name.equals(selected)?"✓ ":"")+name),b->{selected=name;save();rebuild();}).bounds(x,y,216,22).build());y+=25;
+                addRenderableWidget(Button.builder(Component.literal((name.equals(selected)?"✓ ":"")+name+(MAPS.get(name).warp().isBlank()?" • warp not set":"")),b->{if(!selectNamed(name))status="Couldn't select arena.";else status=selectedArena().warp().isBlank()?"Set /amap buildguess warp <name> for multiplayer":"/warp "+selectedArena().warp();rebuild();}).bounds(x,y,216,22).build());y+=25;
             }
             if(pages>1){addRenderableWidget(Button.builder(Component.literal("<"),b->{page=Math.max(0,page-1);rebuild();}).bounds(x,height-75,34,19).build());addRenderableWidget(Button.builder(Component.literal(">"),b->{page=Math.min(pages-1,page+1);rebuild();}).bounds(x+182,height-75,34,19).build());}
-            addRenderableWidget(Button.builder(Component.literal("PRACTICE"),b->{if(start(true))onClose();else status="Select a plot outside other games.";}).bounds(x,height-53,104,22).build());
-            addRenderableWidget(Button.builder(Component.literal("START PARTY"),b->{if(start(false))onClose();else status="Host a party with 2+ players and select a plot.";}).bounds(x+112,height-53,104,22).build());
+            addRenderableWidget(Button.builder(Component.literal("PRACTICE"),b->{if(start(true))onClose();}).bounds(x,height-53,104,22).build());
+            addRenderableWidget(Button.builder(Component.literal("START PARTY"),b->{if(start(false))onClose();}).bounds(x+112,height-53,104,22).build());
             addRenderableWidget(Button.builder(Component.literal("BACK"),b->Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen())).bounds(x,height-27,216,20).build());
         }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
@@ -153,14 +188,15 @@ public final class BuildGuess {
     private static boolean participant(String id){return solo?localId.equals(id):PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(id));}
     static synchronized boolean start(boolean practice){
         var mc=Minecraft.getInstance();Arena a=selectedArena();
-        if(active()||otherGame()||mc.player==null||mc.level==null||a==null)return false;
-        if(!practice&&(!PartyGamesRelayClient.hasPartyMembership()||!PartyGamesRelayClient.isHost()||PartyGamesRelayClient.players().size()<2))return false;
-        solo=practice;authority=true;world=mc.level;arena=a;preview=false;session=UUID.randomUUID().toString();sequence=0;round=0;nextTurn=0;status="";
+        if(active()||otherGame()||mc.player==null||mc.level==null||a==null){status="Select an arena outside an active game.";return false;}
+        if(!practice&&a.warp().isBlank()){status="Set /amap buildguess warp <name> before multiplayer.";return false;}
+        if(!practice&&(!PartyGamesRelayClient.hasPartyMembership()||!PartyGamesRelayClient.isHost()||PartyGamesRelayClient.players().size()<2)){status="Host a party with at least two players.";return false;}
+        solo=practice;authority=true;world=mc.level;arena=a;preview=false;session=UUID.randomUUID().toString();sequence=0;round=0;nextTurn=0;status="";returnEligible=true;
         hostId=solo?"local":PartyGamesRelayClient.playerId();localId=solo?"local":PartyGamesRelayClient.playerId();
         PLAYERS.clear();TURN_ORDER.clear();WORDS.clear();WORDS.addAll(BuildGuessRules.PROMPTS);Collections.shuffle(WORDS);
         if(solo)PLAYERS.put(localId,new Member(localId,mc.player.getGameProfile().name()));
         else for(var member:PartyGamesRelayClient.players()){if(PLAYERS.size()>=12)break;PLAYERS.put(member.id(),new Member(member.id(),SharedPartyGame.memberName(member)));}
-        if(!PLAYERS.containsKey(localId)||!solo&&PLAYERS.size()<2){clear();return false;}
+        if(!PLAYERS.containsKey(localId)||!solo&&PLAYERS.size()<2){clear();status="At least two participants are required.";return false;}
         TURN_ORDER.addAll(PLAYERS.keySet());Collections.shuffle(TURN_ORDER);if(!solo)SharedPartyGame.noteGame("buildguess",a.name());
         beginTurn();return true;
     }
@@ -184,19 +220,19 @@ public final class BuildGuess {
         var win=PLAYERS.values().stream().filter(p->p.score==high).map(p->p.name).toList();
         return win.isEmpty()?"MATCH COMPLETE":(win.size()>1?"DRAW • ":"WINNER • ")+String.join(", ",win);
     }
-    private static void finish(){phase=Phase.FINISHED;ticks=BuildGuessRules.FINISH_TICKS;publish();recordResult();}
+    private static void finish(){phase=Phase.FINISHED;ticks=BuildGuessRules.FINISH_TICKS;publish();recordResult();maybeReturn();}
     private static void recordResult(){
         if(solo||PLAYERS.size()<2)return;var me=PLAYERS.get(localId);if(me!=null)PartyProfileStats.record("BUILD_GUESS",session,me.score==highScore()&&PLAYERS.values().stream().filter(p->p.score==highScore()).count()==1,0);
     }
-    private static void clear(){phase=Phase.IDLE;arena=null;world=null;PLAYERS.clear();TURN_ORDER.clear();WORDS.clear();BLOCKS.clear();GUESS_COOLDOWN.clear();secret=localPrompt=reveal=builder="";ticks=0;feedbackTicks=0;guessFeedback="";authority=false;solo=false;preview=false;}
+    private static void clear(){phase=Phase.IDLE;arena=null;world=null;PLAYERS.clear();TURN_ORDER.clear();WORDS.clear();BLOCKS.clear();GUESS_COOLDOWN.clear();secret=localPrompt=reveal=builder="";ticks=0;feedbackTicks=0;guessFeedback="";authority=false;solo=false;preview=false;returnEligible=false;}
     public static synchronized void stop(){
         if(!active())return;if(authority){phase=Phase.IDLE;publish();}else{var j=action("leave");PartyGamesRelayClient.sendBuildGuessEvent("build_guess_action",j);}
         lastSession=session;lastSequence=Long.MAX_VALUE;clear();
     }
     public static synchronized void tick(){
         if(inputCooldown>0)inputCooldown--;if(guessCooldown>0)guessCooldown--;if(feedbackTicks>0)feedbackTicks--;if(!active())return;
-        var mc=Minecraft.getInstance();if(mc.level==null||mc.level!=world||!solo&&(!PartyGamesRelayClient.hasPartyMembership()||!hostId.equals(currentHost()))){lastSession=session;lastSequence=Long.MAX_VALUE;clear();return;}
-        if(ticks>0)ticks--;if(!authority)return;
+        var mc=Minecraft.getInstance();if((mc.level==null||mc.level!=world)&&!returned()||!solo&&(!PartyGamesRelayClient.hasPartyMembership()||!hostId.equals(currentHost()))){lastSession=session;lastSequence=Long.MAX_VALUE;clear();return;}
+        if(ticks>0)ticks--;if(!authority){maybeReturn();return;}
         if(!solo&&PLAYERS.keySet().stream().filter(BuildGuess::participant).count()<2&&phase==Phase.BUILD){stop();return;}
         if(phase==Phase.BUILD&&!participant(builder)){endTurn();return;}
         if(ticks%20==0)publish();
@@ -206,9 +242,9 @@ public final class BuildGuess {
     }
     private static JsonObject action(String kind){var j=new JsonObject();j.addProperty("kind",kind);j.addProperty("session",session);j.addProperty("round",round);return j;}
     private static String selectedBlock(){var p=Minecraft.getInstance().player;if(p==null)return "";int slot=p.getInventory().getSelectedSlot();return slot>=0&&slot<BuildGuessRules.PALETTE.size()?BuildGuessRules.PALETTE.get(slot):"";}
-    static synchronized ItemStack heldStack(){return phase==Phase.BUILD&&localId.equals(builder)?MemoryBuilders.stack(selectedBlock(),64):ItemStack.EMPTY;}
+    static synchronized ItemStack heldStack(){if(!controlsActive())return null;return phase==Phase.BUILD&&localId.equals(builder)?MemoryBuilders.stack(selectedBlock(),64):ItemStack.EMPTY;}
     static synchronized boolean input(boolean place){
-        if(!active())return false;
+        if(!controlsActive())return false;
         if(phase!=Phase.BUILD||!localId.equals(builder)||inputCooldown>0||arena==null)return true;
         Integer cell=MemoryBuilders.targetCell(arena.corner(),BLOCKS,place);if(cell==null)return true;
         String block=selectedBlock();if(place&&!BuildGuessRules.canPlace(BLOCKS,cell,block)||!place&&!BLOCKS.containsKey(cell))return true;
@@ -263,7 +299,7 @@ public final class BuildGuess {
             Phase next=Phase.valueOf(j.get("phase").getAsString());
             if(next==Phase.IDLE){if(sid.equals(session))clear();lastSession=sid;lastSequence=seq;return;}
             var mc=Minecraft.getInstance();if(mc.level==null||otherGame())return;
-            var nextArena=parseArena(j.getAsJsonObject("arena"));var roster=new LinkedHashMap<String,Member>();
+            var nextArena=parseArena(j.getAsJsonObject("arena"));if(nextArena.warp().isBlank()||active()&&arena!=null&&!arena.equals(nextArena))return;var roster=new LinkedHashMap<String,Member>();
             for(var v:j.getAsJsonArray("players")){if(roster.size()>=12)return;var p=v.getAsJsonObject();String id=p.get("id").getAsString(),name=p.get("name").getAsString();if(id.length()>80||name.length()>64||roster.containsKey(id))return;
                 Member m=new Member(id,name);m.score=Math.max(0,Math.min(100000,p.get("score").getAsInt()));m.turns=Math.max(0,Math.min(120,p.get("turns").getAsInt()));m.guessed=p.get("guessed").getAsBoolean();roster.put(id,m);}
             String me=PartyGamesRelayClient.playerId(),nextBuilder=j.get("builder").getAsString();if(!roster.containsKey(me)||(!roster.containsKey(nextBuilder)&&next==Phase.BUILD)){if(active()&&sid.equals(session))clear();return;}
@@ -271,10 +307,10 @@ public final class BuildGuess {
             for(var e:data.entrySet()){int cell=Integer.parseInt(e.getKey());String block=e.getValue().getAsString();if(cell<0||cell>=125||!BuildGuessRules.PALETTE.contains(block))return;build.put(cell,block);}
             int nextRound=j.get("round").getAsInt();if(nextRound<1||nextRound>120)return;
             if(!sid.equals(session)||round!=nextRound){localPrompt="";guessFeedback="";feedbackTicks=0;}else if(!me.equals(nextBuilder))localPrompt="";
-            session=sid;lastSession=sid;lastSequence=seq;hostId=currentHost();localId=me;solo=false;authority=false;world=mc.level;arena=nextArena;phase=next;round=nextRound;builder=nextBuilder;
+            if(!active()||!sid.equals(session)){world=mc.level;returnEligible=false;}if(next==Phase.BUILD)returnEligible=true;session=sid;lastSession=sid;lastSequence=seq;hostId=currentHost();localId=me;solo=false;authority=false;arena=nextArena;phase=next;round=nextRound;builder=nextBuilder;
             ticks=Math.max(0,Math.min(BuildGuessRules.BUILD_TICKS,j.get("ticks").getAsInt()));reveal=next==Phase.REVEAL||next==Phase.FINISHED?j.get("reveal").getAsString():"";if(reveal.length()>80)reveal="";
             PLAYERS.clear();PLAYERS.putAll(roster);BLOCKS.clear();BLOCKS.putAll(build);preview=false;
-            if(next==Phase.FINISHED)recordResult();
+            if(next==Phase.FINISHED){recordResult();maybeReturn();}
         }catch(RuntimeException ignored){}
     }
     static synchronized void receivePrompt(JsonObject j){
@@ -286,7 +322,7 @@ public final class BuildGuess {
     }
     static synchronized List<BlockPos> floorPlots(){Arena a=active()?arena:selectedArena();return a!=null&&visible()?List.of(a.corner()):List.of();}
     static synchronized List<MemoryBuilders.RenderBlock> renderBlocks(){
-        if(!active()||arena==null)return List.of();var result=new ArrayList<MemoryBuilders.RenderBlock>();
+        if(!active()||arena==null||returned()||Minecraft.getInstance().level!=world)return List.of();var result=new ArrayList<MemoryBuilders.RenderBlock>();
         BLOCKS.forEach((k,v)->result.add(new MemoryBuilders.RenderBlock(MemoryBuilders.blockPos(arena.corner(),k),v)));return List.copyOf(result);
     }
     static synchronized void hud(GuiGraphicsExtractor g){
@@ -297,10 +333,10 @@ public final class BuildGuess {
         g.fill(cx-w/2,6,cx+w/2,54,0xe81a1930);
         g.centeredText(mc.font,Component.literal(mc.font.plainSubstrByWidth(title,w-8)),cx,10,0xffffcf58);
         g.centeredText(mc.font,Component.literal("TURN "+round+" • "+((ticks+19)/20)+"s"),cx,23,0xffffffff);
-        String hint=phase!=Phase.BUILD?"Scores shown at left":amBuilder?"Right-click place • Left-click remove":me!=null&&me.guessed?"Correct guess!":feedbackTicks>0?guessFeedback:"Guess privately: /amap buildguess guess <word>";
+        String hint=returned()?"Returned to /warp "+arena.warp():phase!=Phase.BUILD?"Scores shown at left":amBuilder?"Right-click place • Left-click remove":me!=null&&me.guessed?"Correct guess!":feedbackTicks>0?guessFeedback:"Guess privately: /amap buildguess guess <word>";
         g.centeredText(mc.font,Component.literal(mc.font.plainSubstrByWidth(hint,w-8)),cx,36,0xffdddddd);
         int row=61;for(var p:PLAYERS.values()){if(row>g.guiHeight()/2)break;String line=p.name+" • "+p.score+(p.guessed?" ✓":"")+(p.id.equals(builder)?" • BUILDER":"");g.fill(5,row-2,141,row+10,0x991c192b);g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(line,130)),8,row,0xffffffff);row+=14;}
-        if(arena!=null){BlockPos p=arena.corner();String loc="PLOT "+p.getX()+", "+p.getY()+", "+p.getZ();g.centeredText(mc.font,Component.literal(loc),cx,Math.max(57,y-14),0xffdddddd);}
+        if(arena!=null){BlockPos p=arena.corner();String loc="PLOT "+p.getX()+", "+p.getY()+", "+p.getZ()+(arena.warp().isBlank()?"":" • /warp "+arena.warp());g.centeredText(mc.font,Component.literal(loc),cx,Math.max(57,y-14),0xffdddddd);}
         if(phase==Phase.BUILD&&amBuilder){
             for(int slot=0;slot<9;slot++){int x=cx-90+slot*20;g.fill(x,y,x+19,y+25,slot==mc.player.getInventory().getSelectedSlot()?0xffffcf58:0xff34304b);g.fill(x+1,y+1,x+18,y+19,0xff19172b);g.item(MemoryBuilders.stack(BuildGuessRules.PALETTE.get(slot),1),x+1,y+1);g.centeredText(mc.font,Component.literal(""+(slot+1)),x+9,y+18,0xffdddddd);}
         }

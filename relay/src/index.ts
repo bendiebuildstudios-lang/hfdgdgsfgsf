@@ -640,14 +640,14 @@ export class BingoLobby {
       const packet = { type: "event", event, data: message.data ?? null, from: session.id };
       // Secret prompts, answer hands and private duel views must not be sent to
       // unrelated party members, even if they inspect their own WebSocket stream.
-      const directedDuel = event === "quick_duel_action" || event === "quick_duel_view";
+      const directedDuel = event === "quick_duel_action" || event === "quick_duel_view" || event === "party_board_table";
       const hostView = event === "drawing_view" || event === "family_cards_view" || event === "build_guess_prompt";
       const toHost = event === "drawing_action" || event === "family_cards_action" || event === "hangman_action" || event === "build_guess_action";
-      const publicHostView = event === "hangman_snapshot" || event === "build_guess_snapshot";
+      const publicHostView = event === "hangman_snapshot" || event === "build_guess_snapshot" || event === "hangman_display";
       if ((hostView || publicHostView) && !session.host) return;
       if (directedDuel || hostView || toHost) {
         if (!message.data || typeof message.data !== "object" || Array.isArray(message.data)) return;
-        const to = (message.data as Record<string, unknown>).to;
+        const to = event === "party_board_table" ? (message.data as Record<string, unknown>).target : (message.data as Record<string, unknown>).to;
         if (!toHost && (typeof to !== "string" || !validUuid(to))) return;
         if (toHost && to !== undefined && (typeof to !== "string" || !validUuid(to))) return;
         const recipient = [...this.sessions.entries()].find(([candidate, player]) =>

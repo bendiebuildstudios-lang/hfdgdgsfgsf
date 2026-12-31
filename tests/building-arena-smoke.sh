@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+pkg=uk/bendiebuildstudios/partygames
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/$pkg"
+cp "$root/src/main/java/$pkg/BuildingArenaRules.java" "$tmp/$pkg/"
+cat > "$tmp/$pkg/BuildingArenaSmoke.java" <<'JAVA'
+package uk.bendiebuildstudios.partygames;
+public final class BuildingArenaSmoke {
+    static void check(boolean ok,String reason){if(!ok)throw new AssertionError(reason);}
+    public static void main(String[] args){
+        check(BuildingArenaRules.warpName("Bingo-Hall_2").equals("Bingo-Hall_2"),"valid independent arena warp");
+        for(String bad:new String[]{"", "no spaces", "warp admin", "/warp foo", "foo;op admin","foo\nstop","foo:bar","foo/../../x","x".repeat(49)})
+            check(BuildingArenaRules.warpName(bad).isEmpty(),"command injection rejected");
+        check(BuildingArenaRules.inside(0,0,0,8)&&BuildingArenaRules.inside(7.99,7.99,7.99,8),"inside 8³");
+        check(BuildingArenaRules.inside(-.2,-.5,8.2,8),"slab and edge tolerances");
+        check(!BuildingArenaRules.inside(-.26,0,1,8)&&!BuildingArenaRules.inside(8.26,0,1,8)&&!BuildingArenaRules.inside(1,-.61,1,8)&&!BuildingArenaRules.inside(1,8.26,1,8),"outside all 3 axes");
+        check(!BuildingArenaRules.inside(Double.NaN,0,0,8)&&!BuildingArenaRules.inside(Double.POSITIVE_INFINITY,0,0,8),"malformed telemetry");
+        int n=0;for(int i=0;i<90;i++)n=BuildingArenaRules.outsideTicks(false,false,n);
+        check(n==0,"initial approach does not start elimination");
+        for(int i=1;i<=59;i++){n=BuildingArenaRules.outsideTicks(true,false,n);check(n==i&&n<BuildingArenaRules.RETURN_TICKS,"60 authoritative ticks needed");}
+        check(BuildingArenaRules.outsideTicks(true,null,n)==59,"unloaded/stale position cannot advance countdown");
+        check(BuildingArenaRules.outsideTicks(true,true,n)==0,"re-enter clears countdown");
+        check(BuildingArenaRules.outsideTicks(true,false,n)==60,"sixtieth outside tick eliminates");
+        check(BuildingArenaRules.secondsLeft(1)==3&&BuildingArenaRules.secondsLeft(20)==2&&BuildingArenaRules.secondsLeft(40)==1&&BuildingArenaRules.secondsLeft(60)==0,"visible seconds count");
+        System.out.println("Building arena warps, volume and countdown verified.");
+    }
+}
+JAVA
+javac -d "$tmp/classes" "$tmp/$pkg/"*.java
+java -cp "$tmp/classes" uk.bendiebuildstudios.partygames.BuildingArenaSmoke

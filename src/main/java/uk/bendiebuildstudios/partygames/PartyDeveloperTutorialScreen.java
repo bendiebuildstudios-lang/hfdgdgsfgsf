@@ -12,14 +12,15 @@ import net.minecraft.network.chat.Component;
  * tutorial and one start path because they are aliases for the same mode.
  */
 public final class PartyDeveloperTutorialScreen extends Screen {
-    private static final String[] SECTIONS = {"Among Us", "Hide and Seek", "Bingo Hall", "Hunger Games / BR", "Hot Potato", "Cosmetics", "ImagineFun", "Memory Builders", "Build & Guess"};
-    private static final String[] MODES = {"amongus","hidenseek","bingo","hungergames","hotpotato","cosmetics","imaginefun","memorybuilders","buildguess"};
+    private static final String[] SECTIONS = {"Among Us", "Hide and Seek", "Bingo Hall", "Hunger Games / BR", "Hot Potato", "Cosmetics", "ImagineFun", "Memory Builders", "Build & Guess", "Board Tables", "Hangman Display"};
+    private static final String[] MODES = {"amongus","hidenseek","bingo","hungergames","hotpotato","cosmetics","imaginefun","memorybuilders","buildguess","gametable","hangmandisplay"};
     private static final List<List<String>> PAGES = List.of(PartySetupGuides.AMONG_US, PartySetupGuides.HIDE_SEEK,
         PartySetupGuides.BINGO, PartySetupGuides.HUNGER_GAMES, PartySetupGuides.HOT_POTATO,
-        PartySetupGuides.COSMETICS, PartySetupGuides.IMAGINE_FUN, PartySetupGuides.MEMORY_BUILDERS,PartySetupGuides.BUILD_GUESS);
+        PartySetupGuides.COSMETICS, PartySetupGuides.IMAGINE_FUN, PartySetupGuides.MEMORY_BUILDERS,PartySetupGuides.BUILD_GUESS,PartySetupGuides.GAME_TABLES,PartySetupGuides.HANGMAN_DISPLAY);
 
     private static final int[] RESUME_PAGES = new int[SECTIONS.length];
     private int section = -1;
+    private int sectionPage;
     private int page;
     private Button previousButton;
     private Button nextButton;
@@ -42,18 +43,20 @@ public final class PartyDeveloperTutorialScreen extends Screen {
         int left = (width - panelWidth) / 2;
         int buttonWidth = Math.min(190, (panelWidth - 18) / 2);
         if (section < 0) {
-            for (int i = 0; i < SECTIONS.length; i++) {
-                final int selected = i;
-                int x = left + (i % 2) * (buttonWidth + 12);
-                int y = Math.max(70, (height - ((SECTIONS.length+1)/2)*24)/2) + (i / 2) * 24;
-                addRenderableWidget(Button.builder(Component.literal(SECTIONS[i]), b -> {
-                    section = selected;
-                    page = RESUME_PAGES[selected];
-                    init();
-                }).bounds(x, y, buttonWidth, 21).build());
+            int cols=width>=460?3:2,rows=Math.max(1,Math.min(4,(height-112)/24));
+            int per=cols*rows,pages=Math.max(1,(SECTIONS.length+per-1)/per);
+            sectionPage=Math.max(0,Math.min(sectionPage,pages-1));
+            int bw=(panelWidth-12)/cols;
+            for(int i=0;i<per&&sectionPage*per+i<SECTIONS.length;i++){
+                int selected=sectionPage*per+i;
+                addRenderableWidget(Button.builder(Component.literal(SECTIONS[selected]),b->{section=selected;page=RESUME_PAGES[selected];init();})
+                    .bounds(left+6+(i%cols)*bw,75+(i/cols)*24,bw-4,21).build());
             }
-            addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose())
-                .bounds(width / 2 - 70, height - 38, 140, 20).build());
+            if(pages>1){
+                addRenderableWidget(Button.builder(Component.literal("Previous"),b->{sectionPage--;init();}).bounds(left+8,height-60,80,20).build());
+                addRenderableWidget(Button.builder(Component.literal("Next"),b->{sectionPage++;init();}).bounds(left+panelWidth-88,height-60,80,20).build());
+            }
+            addRenderableWidget(Button.builder(Component.literal("Close"),b->onClose()).bounds(width/2-70,height-36,140,20).build());
             return;
         }
 

@@ -43,6 +43,7 @@ jobs:
           bash tests/hangman-smoke.sh
           bash tests/family-cards-smoke.sh
           bash tests/build-guess-smoke.sh
+          bash tests/building-arena-smoke.sh
 
       - name: Build (retry transient dependency-download failures)
         shell: bash

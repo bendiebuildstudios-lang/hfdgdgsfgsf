@@ -152,6 +152,7 @@ public final class PartyCheckersState {
     private record Move(int from,int to,int captured) {}
     public static synchronized boolean active(){return active;}
     public static synchronized boolean multiplayer(){return multiplayer;}
+    static synchronized String tablePeer(){return hasMatch&&multiplayer?(localRed()?opponent:hostId):"";}
     static synchronized boolean profileParticipant(){return multiplayer&&(authority()||opponent.equals(PartyGamesRelayClient.playerId()));}
     public static synchronized String message(){return message;}
     public static synchronized boolean localRed(){return !multiplayer||authority();}

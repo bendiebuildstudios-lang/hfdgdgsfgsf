@@ -73,7 +73,7 @@ public final class PartyGamesWorldRenderer {
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
         if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
-            && !MemoryBuilders.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
+            && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         // Use a private stack: other renderers (notably shader pipelines) may leave the event stack empty.
@@ -84,6 +84,7 @@ public final class PartyGamesWorldRenderer {
         if (editing && !area.isEmpty())
             drawNearbyFloorHolograms(context, poseStack, client, area);
         if(MemoryBuilders.visible())drawMemoryBuilders(context,poseStack);
+        if(PartyHangmanDisplay.visible())PartyHangmanDisplay.render(context,poseStack);
         if(PartyMystery.playing())drawMystery(context,poseStack,client);
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
         if (amongUs || amongUsPreview || PartyMapEditor.lightsTest())drawAmongUsMapProps(context,poseStack);

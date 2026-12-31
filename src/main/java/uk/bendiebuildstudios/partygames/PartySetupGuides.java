@@ -83,16 +83,29 @@ final class PartySetupGuides {
         "Use /amap memorybuilders list to see plot numbers and coordinates. /amap memorybuilders preview toggles virtual stone-slab borders. They are client-side; no real server blocks change.",
         "Move the whole selected arena: stand at the new reference corner and run /amap memorybuilders move. Adjust an existing player's corners with /amap memorybuilders plot <n> pos1 and plot <n> pos2.",
         "Adjust reference corners using /amap memorybuilders reference pos1 and reference pos2. Use /amap memorybuilders resetlayout only on an empty player layout to create four spaced plots. /amap memorybuilders delete <name> deletes that saved arena.",
-        "Run /amap memorybuilders test for practice against imperfect NPC builders. In a shared party the host can run /amap memorybuilders start. Each player receives a plot.",
+        "Set the arena's server warp with /amap memorybuilders warp <warp-name>. Test travel with /amap memorybuilders travel before starting.",
+        "Run /amap memorybuilders test for practice against imperfect NPC builders. For party play the host uses /amap memorybuilders start. Each player receives a plot; leaving after entering starts a 3-second return countdown.",
         "Memorise the named 3D reference model, then use the supplied virtual hotbar: right-click places, left-click breaks. Server-permitted flight remains available for this game. Lower accuracy loses; /amap memorybuilders end stops the game.",
         "For an NPC launcher, stand at the launch point and use /amap npc create <id> memorybuilders <map>. Set its name and skin with /amap npc name <id> <text> and /amap npc skin <id> <url>."
     );
     static final List<String> BUILD_GUESS=List.of(
         "Stand at the lower northwest corner of a clear plot. Run /amap create <name> buildguess to save one virtual 5x5x5 building plot.",
         "Use /amap buildguess use <name> to select it, or /amap buildguess corner to reposition. /amap buildguess preview toggles its outline.",
-        "Try /amap buildguess test for solo practice. Use the nine virtual palette colours: right-click place, left-click remove.",
+        "Save the arena destination with /amap buildguess warp <warp-name>. Use /amap buildguess travel to test the warp. Try /amap buildguess test for solo practice. Server-permitted flight is allowed while building; right-click place, left-click remove.",
         "The shared party host runs /amap buildguess start. A different builder receives a secret prompt each turn; others watch and submit /buildguess guess <word>.",
         "Correct guesses and successful builders earn points. Leave or end using /amap buildguess end; no actual server blocks or inventory are modified.");
+    static final List<String> GAME_TABLES=List.of(
+        "Choose a real table or flat block surface. Face the direction you want the board to face and look at its top.",
+        "Use /amap gametable set <checkers|connectfour|memorymatch|tictactoe> <name>. Each named board is separate; no real Minecraft blocks change.",
+        "Set an arrival destination with /amap gametable warp <game> <name> <warp-name>. Use /gametable goto <game> <name> to travel explicitly.",
+        "Use /amap gametable preview <game> <name> to check the board position, or list to inspect saved tables. Remove an entry using /amap gametable remove <game> <name>.",
+        "Start a solo match or invite a party member. Right-click the configured table to activate it, then right-click board cells to play. The full-screen and compact boards continue to share the same match.");
+    static final List<String> HANGMAN_DISPLAY=List.of(
+        "Look at the floor where the three-by-two slab platform should stand; face the intended direction.",
+        "Use /amap hangmandisplay set <name>. Set a distinct name for every location.",
+        "Use /amap hangmandisplay preview <name> 6 to inspect every piece, or preview stop to hide it. Set zero through six for the reveal stage.",
+        "Configure its arrival destination with /amap hangmandisplay warp <name> <warp-name>. Use /amap hangmandisplay goto <name> to travel.",
+        "Play with /hangman. The chosen virtual Steve display reveals one part per wrong guess; the usual GUI letter buttons are still available.");
     static List<String> forMode(String mode) {
         return switch (mode) {
             case "murdermystery" -> List.of("Create with /amap create <name> murdermystery.",
@@ -101,6 +114,8 @@ final class PartySetupGuides {
                 "Run /amap save and /murdermystery test <name>. Left click with the sword or collect ten gold and right click to fire.");
             case "memorybuilders" -> MEMORY_BUILDERS;
             case "buildguess" -> BUILD_GUESS;
+            case "gametable" -> GAME_TABLES;
+            case "hangmandisplay" -> HANGMAN_DISPLAY;
             case "amongus" -> AMONG_US;
             case "hidenseek" -> HIDE_SEEK;
             case "hotpotato" -> HOT_POTATO;

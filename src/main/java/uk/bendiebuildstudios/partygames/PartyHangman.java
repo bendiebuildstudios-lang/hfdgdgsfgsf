@@ -33,6 +33,9 @@ public final class PartyHangman {
     public static boolean hasMatch(){return !round.isBlank();}
     public static boolean active(){return hasMatch()&&phase==0;}
     public static boolean multiplayer(){return hasMatch()&&party;}
+    /** Read-only presentation data for the virtual world set piece. */
+    public static int displayWrong(){return Math.max(0,Math.min(HangmanRound.MAX_WRONG,wrong));}
+    public static int displayPhase(){return phase;}
     public static boolean isAuthoritative(){return owned!=null&&(!party||PartyGamesRelayClient.isHost());}
     public static String matchId(){return round;}
     public static boolean isScreen(Screen screen){return screen instanceof HangmanScreen;}

@@ -17,10 +17,10 @@ public abstract class MinecraftGlowMixin {
     }
     @Inject(method="startUseItem",at=@At("HEAD"),cancellable=true)
     private void partyGames$virtualItem(CallbackInfo ci){
-        if(uk.bendiebuildstudios.partygames.MemoryBuilders.input(true)||uk.bendiebuildstudios.partygames.PartyMinigameState.useHungerItem()||uk.bendiebuildstudios.partygames.BingoCardTables.interact()||uk.bendiebuildstudios.partygames.GameLaunchers.interact())ci.cancel();
+        if(uk.bendiebuildstudios.partygames.MemoryBuilders.input(true)||uk.bendiebuildstudios.partygames.PartyMinigameState.useHungerItem()||uk.bendiebuildstudios.partygames.PartyBoardTables.interact()||uk.bendiebuildstudios.partygames.BingoCardTables.interact()||uk.bendiebuildstudios.partygames.GameLaunchers.interact())ci.cancel();
     }
     @Inject(method="continueAttack",at=@At("HEAD"),cancellable=true)
-    private void partyGames$virtualBuildHold(boolean attacking,CallbackInfo ci){if(uk.bendiebuildstudios.partygames.MemoryBuilders.active()||uk.bendiebuildstudios.partygames.BuildGuess.active())ci.cancel();}
+    private void partyGames$virtualBuildHold(boolean attacking,CallbackInfo ci){if(uk.bendiebuildstudios.partygames.MemoryBuilders.controlsActive()||uk.bendiebuildstudios.partygames.BuildGuess.controlsActive())ci.cancel();}
     @Inject(method="shouldEntityAppearGlowing",at=@At("HEAD"),cancellable=true)
     private void partyGames$nativeGlow(Entity entity,CallbackInfoReturnable<Boolean> cir) {
         if(entity instanceof Player player && (PartyCharactersTracker.isTracked(player)||uk.bendiebuildstudios.partygames.PartyMinigameState.carriesPotato(player)))cir.setReturnValue(true);
