@@ -8462,5 +8462,77 @@
         "stream": false
       }
     ]
+  },
+  "events/parade_buzz_voice": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_buzz_voice",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_buzz_music": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_buzz_music",
+        "stream": true
+      }
+    ]
+  },
+  "events/parade_woody_music": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_woody_music",
+        "stream": true
+      }
+    ]
+  },
+  "events/parade_clubhouse_spell": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_clubhouse_spell",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_magic": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_magic",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_balloon": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_balloon",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_fireworks": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_fireworks",
+        "stream": false
+      }
+    ]
+  },
+  "events/parade_nemo": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_nemo",
+        "stream": true
+      }
+    ]
+  },
+  "events/parade_up": {
+    "sounds": [
+      {
+        "name": "partygames:events/parade_up",
+        "stream": true
+      }
+    ]
   }
 }

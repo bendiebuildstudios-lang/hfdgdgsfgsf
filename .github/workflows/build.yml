@@ -47,6 +47,7 @@ jobs:
           bash tests/parade-smoke.sh
           bash tests/parade-extras-smoke.sh
           bash tests/parade-finale-smoke.sh
+          bash tests/parade-audio-smoke.sh
 
       - name: Build (retry transient dependency-download failures)
         shell: bash

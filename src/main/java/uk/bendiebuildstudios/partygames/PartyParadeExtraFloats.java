@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.state.level.LevelRenderState;
 
 /** Sculpted, client-only parade vehicles and deterministic decorative choreography. */
 final class PartyParadeExtraFloats {
-    private static final double MARVEL=32,STITCH=48,CLAW=64,DEADPOOL=72,WALLE=82,CARS=98,TECH=112;
+    private static final double MARVEL=32,STITCH=48,CLAW=64,DEADPOOL=72,WALLE=82,CARS=98,TECH=112,NEMO=128,UP=144;
     private static final int BLACK=0xff171b2b,STEEL=0xff566077,SILVER=0xffc2c8d1,GOLD=0xffffc44e,
         CREAM=0xffffead2,CYAN=0xff63e6ff,WHITE=0xfff5f7ff,PINK=0xffff76be;
     private PartyParadeExtraFloats(){}
@@ -713,6 +713,165 @@ final class PartyParadeExtraFloats {
         }
         PartyParade.draw(ctx,stack,worldAxes,a);
     }
+
+    // Pixel-sculpted underwater diorama; all motion is local to the float.
+    private static void nemo(LevelRenderContext ctx,PoseStack stack,ParadeTimeline.Pose p,long ms){
+        if(p==null)return;
+        var a=new ArrayList<PartyParade.Box>();
+        platform(a,5.7,5.9,0xff0c607c,0xff167d9c,0xff75e7ef,ms);
+        cub(a,0,1.12,0,5.48,.21,5.68,0xff77c8bd);
+        for(int side:new int[]{-1,1})for(int j=0;j<5;j++){
+            double x=side*(2.02+.30*(j%2)),z=-2.19+j*1.10;
+            int coral=new int[]{0xffe76596,0xffffb246,0xffa681d8,0xff6de3aa,0xffed846e}[j];
+            cub(a,x,1.34,z,.57,.30,.47,0xff997eb2);
+            double h=.36+.20*(j%3);
+            cub(a,x,1.59,z,.18,h,.19,coral);
+            cub(a,x-.23,1.65+h*.45,z,.33,.14,.16,coral);
+            cub(a,x-.32,1.72+h*.42,z,.13,.31,.15,coral);
+            cub(a,x+.23,1.74+h*.25,z,.33,.14,.16,coral);
+            cub(a,x+.33,1.79+h*.20,z,.12,.30,.15,coral);
+            // Rising bubble lights, deliberately bounded by the deck footprint.
+            double b=(ms/1700d+j*.29+(side+1)*.31)%1;
+            cub(a,x-.12,1.9+b*2.15,z+.11,.11,.11,.11,0xffd7fcff);
+        }
+        // All fish sculptures face front, with painted eyes on both sides.
+        reefFish(a,-.92,2.18+.32*beat(ms,2200,0),.88,1.1,0xffff8d36,0xfffcf3d6,true,ms);
+        reefFish(a,.92,2.02+.32*beat(ms,2500,2),-1.31,1.0,0xff386cd4,0xffffd546,false,ms);
+        reefFish(a,-1.05,1.67+.17*beat(ms,2500,4),-1.65,.60,0xffff7935,0xfffcf3d6,true,ms);
+        // Sea grass bends from side to side with a low-amplitude wave.
+        for(int j=0;j<11;j++){
+            double x=-1.7+j*.34,z=2.43-(j%2)*.30;
+            for(int k=0;k<5;k++)
+                cub(a,x+Math.sin(ms*.003+j+k*.4)*k*.028,1.34+k*.13,z,.095,.16,.10,0xff3d9c65);
+        }
+        PartyParade.draw(ctx,stack,p,a);
+    }
+    private static void reefFish(List<PartyParade.Box> a,double x,double y,double z,double scale,int body,int band,boolean clown,long t){
+        double swim=Math.sin(t*.005+x)*.15*scale;
+        double w=.76*scale,h=.92*scale,d=1.56*scale;
+        cub(a,x,y+.10*scale,z,w,h,d,body);
+        cub(a,x,y+.22*scale,z+.48*scale,w*.94,h*.66,.78*scale,body);
+        cub(a,x,y+.23*scale,z-.73*scale,w*.78,h*.65,.42*scale,body);
+        cub(a,x+swim,y+.09*scale,z-1.01*scale,.22*scale,1.02*scale,.38*scale,band);
+        cub(a,x+swim*.6,y+.09*scale,z-.90*scale,.24*scale,.95*scale,.20*scale,body);
+        cub(a,x,y+.92*scale,z-.12*scale,.24*scale,.31*scale,.52*scale,body);
+        for(int side:new int[]{-1,1}){
+            for(double b:clown?new double[]{-.45,.23}:new double[]{-.11}){
+                cub(a,x+side*(w/2+.008),y+.095*scale,z+b*scale,.039*scale,.94*scale,.33*scale,BLACK);
+                cub(a,x+side*(w/2+.03),y+.11*scale,z+b*scale,.039*scale,.91*scale,.22*scale,band);
+            }
+            cub(a,x+side*w*.495,y+.65*scale,z+.56*scale,.052*scale,.25*scale,.23*scale,CREAM);
+            cub(a,x+side*w*.53,y+.70*scale,z+.60*scale,.045*scale,.15*scale,.12*scale,BLACK);
+            // The little clownfish fin is intentionally asymmetric.
+            double fin=clown&&side==1?.14:.34;
+            cub(a,x+side*(w*.51+fin*scale*.30),y+.17*scale,z+.10*scale,fin*scale,.23*scale,.39*scale,body);
+            if(!clown)cub(a,x+side*w*.53,y+.23*scale,z-.27*scale,.048*scale,.16*scale,.61*scale,BLACK);
+        }
+        cub(a,x,y+.42*scale,z+d*.51,.22*scale,.044*scale,.045*scale,0xff713d3c);
+    }
+    private static void up(LevelRenderContext ctx,PoseStack stack,ParadeTimeline.Pose p,long ms){
+        if(p==null)return;
+        var a=new ArrayList<PartyParade.Box>();
+        platform(a,5.65,5.85,0xff4b925e,0xff7dc577,0xfff5d889,ms);
+        cub(a,0,1.12,0,5.4,.23,5.61,0xff87bd70);
+        double y=1.78+.11*Math.sin(ms*.0024);
+        // The tiny Victorian cottage rides just above a garden platform.
+        cub(a,0,y,-.46,3.52,.17,3.36,0xff8d6451);
+        cub(a,0,y+.16,-.61,3.35,2.13,2.82,0xfff5cf75);
+        for(int j=0;j<8;j++){
+            double r=y+.30+j*.23;
+            cub(a,-1.68,r,-.61,.055,.045,2.80,0xffdca95f);
+            cub(a,1.68,r,-.61,.055,.045,2.80,0xffdca95f);
+            cub(a,0,r,.808,3.32,.043,.05,0xffdca95f);
+        }
+        cub(a,-.03,y+.16,.84,1.00,1.78,.11,0xff6d9369);
+        cub(a,-.03,y+.25,.92,.76,1.62,.09,0xff8fb77d);
+        cub(a,.22,y+1.04,.99,.10,.1,.04,GOLD);
+        for(int side:new int[]{-1,1}){
+            cub(a,side*1.06,y+.83,.85,.74,.81,.10,0xfff5f4dd);
+            cub(a,side*1.06,y+.93,.91,.58,.61,.07,0xff86b8e7);
+            cub(a,side*1.06,y+.93,.96,.06,.61,.04,CREAM);
+            cub(a,side*1.06,y+1.20,.96,.58,.055,.04,CREAM);
+            cub(a,side*1.69,y+.68,-.55,.10,.84,.82,CREAM);
+            cub(a,side*1.75,y+.79,-.55,.065,.62,.62,0xff82b9e8);
+            cub(a,side*1.80,y+.78,-.55,.045,.64,.06,CREAM);
+            cub(a,side*1.80,y+1.07,-.55,.045,.06,.64,CREAM);
+            cub(a,side*1.52,y+.11,1.41,.12,1.82,.12,CREAM);
+            cub(a,side*1.52,y+.11,2.38,.12,1.82,.12,CREAM);
+            cub(a,side*1.52,y+.58,1.90,.10,.10,.98,CREAM);
+            for(int j=0;j<5;j++)cub(a,side*1.52,y+.18,1.49+j*.18,.08,.42,.07,CREAM);
+        }
+        cub(a,0,y-.01,1.65,3.28,.18,1.81,0xffba8060);
+        for(int j=0;j<9;j++)cub(a,0,y+2.00+j*.135,-.61,3.79-j*.39,.17,3.16,0xff7695a3);
+        cub(a,0,y+1.90,1.73,3.48,.15,1.73,0xff7c9caa);
+        // Chimney, porch flowers and steps supply detail to either sidewalk view.
+        cub(a,1.02,y+2.33,-1.52,.45,.91,.44,0xffaa715c);
+        cub(a,1.02,y+3.15,-1.52,.56,.15,.55,0xff855447);
+        for(int i=0;i<3;i++)cub(a,0,y-.12-i*.12,2.36+i*.15,1.2,.14,.36,0xffc49e83);
+        for(int side:new int[]{-1,1}){
+            cub(a,side*1.1,y+.15,2.23,.43,.29,.42,0xffae6651);
+            for(int j=0;j<3;j++)cub(a,side*1.1+(j-1)*.12,y+.42+(j%2)*.10,2.23,.16,.21,.16,j==1?GOLD:PINK);
+        }
+        carl(a,.72,y+.18,1.69,ms);
+        int[] colors={0xffe94e65,0xffffa43e,0xfff5e55c,0xff74cd5d,0xff45badf,0xff7569d8,0xffe887ce,0xff9be5fa};
+        // Layered irregular balloon arrangement, each with a short highlight and converging tether.
+        for(int i=0;i<28;i++){
+            int layer=i<10?0:i<21?1:2;
+            int n=layer==0?10:layer==1?11:7,index=layer==0?i:layer==1?i-10:i-21;
+            double angle=2*Math.PI*index/n+layer*.61;
+            double radius=layer==0?1.43:layer==1?1.66:1.09;
+            double bx=Math.cos(angle)*radius+.075*Math.sin(ms*.0018+i*.5);
+            double bz=Math.sin(angle)*radius-.73;
+            double by=y+3.40+layer*.75+.13*Math.sin(ms*.0025+i);
+            int c=colors[(i*5+layer)%colors.length];
+            balloon(a,bx,by,bz,c);
+            double ty=y+2.92;
+            // Fine stepped cords converge to the roof instead of floating detached.
+            for(int j=0;j<12;j++){
+                double f=j/12d;
+                cub(a,bx*f,ty+(by-.03-ty)*f,-.62+(bz+.62)*f,.033,.17,.033,0xff7c6356);
+            }
+        }
+        PartyParade.draw(ctx,stack,p,a);
+    }
+    private static void balloon(List<PartyParade.Box> a,double x,double y,double z,int c){
+        for(int j=0;j<6;j++){
+            double w=new double[]{.27,.47,.60,.62,.51,.31}[j];
+            cub(a,x,y+j*.115,z,w,.116,w,c);
+        }
+        cub(a,x-.16,y+.39,z+.285,.115,.15,.042,blend(c,WHITE,.70));
+        cub(a,x,y-.06,z,.10,.085,.10,c);
+    }
+    private static void carl(List<PartyParade.Box> a,double x,double y,double z,long ms){
+        int skin=0xffe7ba99,hair=0xffe4e4e3,suit=0xff694d45;
+        for(int side:new int[]{-1,1}){
+            cub(a,x+side*.125,y,z,.22,.17,.31,0xff322e2b);
+            cub(a,x+side*.125,y+.16,z,.20,.33,.24,0xff625957);
+        }
+        cub(a,x,y+.47,z,.53,.53,.32,suit);
+        cub(a,x,y+.65,z+.17,.16,.30,.04,CREAM);
+        cub(a,x,y+.76,z+.20,.26,.08,.045,0xff2c2525);
+        cub(a,x,y+1.01,z,.46,.44,.44,skin);
+        cub(a,x,y+1.41,z,.47,.11,.45,hair);
+        for(int side:new int[]{-1,1}){
+            cub(a,x+side*.21,y+1.29,z,.10,.18,.40,hair);
+            cub(a,x+side*.12,y+1.18,z+.235,.21,.16,.035,BLACK);
+            cub(a,x+side*.12,y+1.21,z+.26,.151,.105,.035,0xffbcc8d2);
+            cub(a,x+side*.11,y+1.24,z+.283,.05,.052,.025,BLACK);
+        }
+        cub(a,x,y+1.19,z+.245,.10,.045,.04,BLACK);
+        cub(a,x,y+1.13,z+.258,.10,.10,.075,skin);
+        // His left sleeve hangs low; right hand sweeps above his shoulder.
+        cub(a,x-.34,y+.50,z,.18,.44,.22,suit);
+        cub(a,x-.34,y+.43,z,.15,.14,.18,skin);
+        double wave=Math.sin(ms*.006);
+        cub(a,x+.35,y+.75,z,.19,.29,.22,suit);
+        for(int j=0;j<5;j++){
+            double f=j/4d;
+            cub(a,x+.38+wave*.18*f,y+.98+f*.26,z+.025,.16,.095,.18,j==4?skin:suit);
+        }
+    }
+
     static void render(LevelRenderContext ctx,PoseStack stack){
         if(!PartyParade.active())return;
         long ms=PartyParade.elapsed();
@@ -722,6 +881,7 @@ final class PartyParadeExtraFloats {
         clawVehicle(ctx,stack,clawPose,ms);deadpoolVehicle(ctx,stack,deadpoolPose,ms);
         wallE(ctx,stack,PartyParade.poseAt(ms,WALLE),ms);cars(ctx,stack,PartyParade.poseAt(ms,CARS),ms);
         tech(ctx,stack,PartyParade.poseAt(ms,TECH),ms,PartyParade.progressAt(ms,TECH));
+        nemo(ctx,stack,PartyParade.poseAt(ms,NEMO),ms);up(ctx,stack,PartyParade.poseAt(ms,UP),ms);
         var pickup=clawPose==null?null:clawPose.local(0,1.42,-1.55);
         var delivery=deadpoolPose==null?null:deadpoolPose.local(0,1.56,.15);
         var transfer=PartyParadeClawMotion.at(point(pickup),point(delivery),PartyParade.progressAt(ms,DEADPOOL));

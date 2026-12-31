@@ -34,7 +34,7 @@ public final class PartyParade {
     private PartyParade(){}
     private static final String EVENT="parade_view";
     private static final int FULL_BRIGHT=15728880;
-    private static final double SHIP_OFFSET=16,PAIR_OFFSET=128,FINALE_OFFSET=144,MYSTERY_OFFSET=160;
+    private static final double SHIP_OFFSET=16,PAIR_OFFSET=160,FINALE_OFFSET=ParadeTimeline.FINALE_OFFSET,MYSTERY_OFFSET=ParadeTimeline.MYSTERY_OFFSET;
     private static final Identifier CANVAS=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png");
     private static final Path SAVE=FabricLoader.getInstance().getConfigDir().resolve("party-parades.json");
     private static final Map<String,Route> ROUTES=new LinkedHashMap<>();
@@ -58,10 +58,14 @@ public final class PartyParade {
     private static ParadeTimeline.Path mainPath;
     private static int recordTicks,publishTicks,audioTicks;
     private static final Map<String,MovingCue> CUES=new HashMap<>();
+    private static final Map<String,OneShotCue> ONE_SHOTS=new HashMap<>();
+    private static final Set<String> PLAYED_CUES=new HashSet<>();
+    private static final String BUZZ_MUSIC="events/parade_buzz_music",WOODY_MUSIC="events/parade_woody_music";
+    private static boolean buzzMusicAvailable,woodyMusicAvailable;
     // Each moving group has a separately replaceable sound slot. When a
     // custom slot is absent it uses one of the bundled original theme loops.
-    private static final String[] CUE_FALLBACK={"events/parade_fun","events/parade_ship","events/parade_heroes","events/parade_fun","events/parade_space","events/parade_heroes","events/parade_space","events/parade_fun","events/parade_space","events/parade_fun","events/parade_finale","events/parade_finale"};
-    private static final double[] CUE_OFFSETS={0,SHIP_OFFSET,32,48,64,72,82,98,112,PAIR_OFFSET,FINALE_OFFSET,MYSTERY_OFFSET};
+    private static final String[] CUE_FALLBACK={"events/parade_fun","events/parade_ship","events/parade_heroes","events/parade_fun","events/parade_space","events/parade_heroes","events/parade_space","events/parade_fun","events/parade_space","events/parade_fun","events/parade_finale","events/parade_finale","events/parade_fun","events/parade_finale"};
+    private static final double[] CUE_OFFSETS={0,SHIP_OFFSET,32,48,64,72,82,98,112,PAIR_OFFSET,FINALE_OFFSET,MYSTERY_OFFSET,128,144};
 
     private record Route(String name,String dimension,List<ParadeTimeline.Point> points,String warp,ParadeTimeline.Point warpPoint,boolean audio,List<ParadeTimeline.Point> exit,boolean loop,int durationSeconds){}
     private record Actor(String key,String role,ParadeTimeline.Pose pose,float bodyYaw,float pitch,float swing,String hat){}
@@ -290,23 +294,26 @@ public final class PartyParade {
         }catch(RuntimeException e){return say(s,e.getMessage(),false);}
     }
     private static void play(Route r,ParadeTimeline.Path p,String id,boolean guest,boolean party,long time){
-        stopAudio();audioTicks=0;show=r;timeline=p;mainPath=new ParadeTimeline.Path(mainPoints(r));mainLength=mainPath.length();showSpeed=mainPath.speed();spacingExtra=r.loop()?0:ParadeTimeline.extraSpacing(mainLength,p.length(),showSpeed,r.durationSeconds()*1000L);drainMs=-1;session=id;remote=guest;shared=party;playingWorld=Minecraft.getInstance().level;
+        stopAudio();PLAYED_CUES.clear();audioTicks=0;buzzMusicAvailable=cuePresent(BUZZ_MUSIC);woodyMusicAvailable=cuePresent(WOODY_MUSIC);show=r;timeline=p;mainPath=new ParadeTimeline.Path(mainPoints(r));mainLength=mainPath.length();showSpeed=mainPath.speed();spacingExtra=r.loop()?0:ParadeTimeline.extraSpacing(mainLength,p.length(),showSpeed,r.durationSeconds()*1000L);drainMs=-1;session=id;remote=guest;shared=party;playingWorld=Minecraft.getInstance().level;
         owner=party?PartyGamesRelayClient.playerId():"";startAt=time;soundStarted=false;preview="";previewWorld=null;MODELS.clear();
     }
     private static void stopAudio(){
         var manager=Minecraft.getInstance().getSoundManager();
         for(var cue:CUES.values())try{manager.stop(cue);}catch(RuntimeException ignored){}
         CUES.clear();
+        for(var cue:ONE_SHOTS.values())try{manager.stop(cue);}catch(RuntimeException ignored){}
+        ONE_SHOTS.clear();
     }
     /** Local looping sound; coordinates follow the moving float every audio tick. */
     private static final class MovingCue extends AbstractTickableSoundInstance {
         private final String sid;
         private final boolean global;
         private final double offset;
-        MovingCue(String id,boolean global,double offset){
+        private final int blend;
+        MovingCue(String id,boolean global,double offset,int blend){
             super(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames",id)),
                 global?net.minecraft.sounds.SoundSource.MUSIC:net.minecraft.sounds.SoundSource.RECORDS,net.minecraft.util.RandomSource.create());
-            sid=session;this.global=global;this.offset=offset;looping=true;delay=0;relative=global;
+            sid=session;this.global=global;this.offset=offset;this.blend=blend;looping=true;delay=0;relative=global;
             attenuation=global?SoundInstance.Attenuation.NONE:SoundInstance.Attenuation.LINEAR;
             volume=global?.42f:.66f;pitch=1f;
             updatePosition();
@@ -319,24 +326,72 @@ public final class PartyParade {
             var player=Minecraft.getInstance().player;
             if(player!=null){
                 double d=Math.sqrt(player.distanceToSqr(x,y,z));
-                volume=(float)(.72*Math.max(.03,Math.min(1,(48-d)/30)));
+                double buzz=buzzMusicAvailable?ParadeAudioTiming.buzzMix(finaleProgress(elapsed()),mainLength/showSpeed):0;
+                double gain=blend==1?1-buzz:blend==2?buzz:1;
+                var voice=ONE_SHOTS.get("events/parade_buzz_voice");
+                if(blend!=0&&voice!=null&&Minecraft.getInstance().getSoundManager().isActive(voice))gain*=.38;
+                volume=(float)(.72*Math.max(.03,Math.min(1,(48-d)/30))*gain);
             }
         }
         @Override public void tick(){
             if(show==null||!session.equals(sid)||!show.audio()||!global&&poseAt(elapsed(),offset)==null){stop();return;}
+            if(blend==2&&ParadeAudioTiming.buzzMix(finaleProgress(elapsed()),mainLength/showSpeed)<=0){stop();return;}
             updatePosition();
         }
     }
     private static boolean cuePresent(String id){return Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath("partygames","sounds/"+id+".ogg")).isPresent();}
     private static void cue(String id,boolean global,double offset){cue(id,id,global,offset);}
-    private static void cue(String slot,String id,boolean global,double offset){
+    private static void cue(String slot,String id,boolean global,double offset){cue(slot,id,global,offset,0);}
+    private static void cue(String slot,String id,boolean global,double offset,int blend){
         if(CUES.containsKey(slot)||!cuePresent(id))return;
-        try{var sound=new MovingCue(id,global,offset);CUES.put(slot,sound);Minecraft.getInstance().getSoundManager().play(sound);}catch(RuntimeException ignored){}
+        try{var sound=new MovingCue(id,global,offset,blend);CUES.put(slot,sound);Minecraft.getInstance().getSoundManager().play(sound);}catch(RuntimeException ignored){}
+    }
+    /** An optional supplied clip is local, non-looping, and tied to this show. */
+    private static final class OneShotCue extends AbstractTickableSoundInstance {
+        private final String sid=session;
+        OneShotCue(String id,ParadeTimeline.Pose pose){
+            super(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames",id)),
+                net.minecraft.sounds.SoundSource.RECORDS,net.minecraft.util.RandomSource.create());
+            looping=false;delay=0;relative=false;attenuation=SoundInstance.Attenuation.LINEAR;
+            x=pose.x();y=pose.y()+1;z=pose.z();volume=1;pitch=1;
+        }
+        @Override public void tick(){if(show==null||!session.equals(sid)||!show.audio())stop();}
+    }
+    private static boolean audible(ParadeTimeline.Pose p){
+        var player=Minecraft.getInstance().player;
+        return p!=null&&player!=null&&player.distanceToSqr(p.x(),p.y(),p.z())<=48*48;
+    }
+    private static void oneShot(long ms,long at,String key,String id,ParadeTimeline.Pose p){
+        if(!ParadeAudioTiming.consume(ms,at,PLAYED_CUES,key)||!audible(p)||!cuePresent(id))return;
+        try{
+            var manager=Minecraft.getInstance().getSoundManager();
+            var old=ONE_SHOTS.get(id);
+            if(old!=null&&manager.isActive(old))return; // never overlap the same supplied clip
+            var sound=new OneShotCue(id,p);ONE_SHOTS.put(id,sound);manager.play(sound);
+        }catch(RuntimeException ignored){}
+    }
+    private static void tickOneShots(long ms){
+        long flight=ParadeAudioTiming.flightTime(ParadeTimeline.entranceDistance(FINALE_OFFSET,spacingExtra),mainLength,showSpeed);
+        var pad=poseAt(ms,FINALE_OFFSET);
+        oneShot(ms,flight,"buzz_voice","events/parade_buzz_voice",pad==null?null:pad.local(0,3,0));
+        long fire=fireworksStartMs();
+        for(int i=0;i<ParadeFinaleTiming.BURSTS;i++){
+            long at=fire+i*ParadeFinaleTiming.BURST_SPACING+ParadeFinaleTiming.LAUNCH;
+            var p=poseAt(ms,MYSTERY_OFFSET);
+            oneShot(ms,at,"firework_"+i,"events/parade_fireworks",p==null?endPose():p);
+        }
+        var center=PartyParadeFinale.audioCenter();
+        var club=center==null?null:new ParadeTimeline.Pose(center.x,center.y,center.z,0);
+        long start=clubhouseStartMs();
+        oneShot(ms,start+ParadeFinaleTiming.SPELL,"spell","events/parade_clubhouse_spell",club);
+        oneShot(ms,start+ParadeFinaleTiming.DESCENT,"magic","events/parade_magic",club);
+        oneShot(ms,start+ParadeFinaleTiming.BALLOON_IN,"balloon","events/parade_balloon",club);
     }
     private static void tickAudio(long ms){
         if(!show.audio()||ms<0)return;
         // No downloading or copying music: only installed, authorized pack resources.
         if(!soundStarted){soundStarted=true;cue("events/parade",true,0);}
+        tickOneShots(ms);
         if(++audioTicks%20!=0)return;
         var manager=Minecraft.getInstance().getSoundManager();
         for(var it=CUES.entrySet().iterator();it.hasNext();){var e=it.next();if(!manager.isActive(e.getValue()))it.remove();}
@@ -344,8 +399,12 @@ public final class PartyParade {
         for(int i=0;i<CUE_OFFSETS.length;i++){
             var p=poseAt(ms,CUE_OFFSETS[i]);
             if(near(p)){
-                String slot=String.format(Locale.ROOT,"events/parade_float_%02d",i+1);
-                cue(slot,cuePresent(slot)?slot:CUE_FALLBACK[i],false,CUE_OFFSETS[i]);
+                String slot=i==12?"events/parade_nemo":i==13?"events/parade_up":String.format(Locale.ROOT,"events/parade_float_%02d",i+1);
+                String id=i==10&&woodyMusicAvailable?WOODY_MUSIC:cuePresent(slot)?slot:CUE_FALLBACK[i];
+                cue(slot,id,false,CUE_OFFSETS[i],i==10?1:0);
+                // Start during the entrance, not at the visible flight; fade out as Woody arrives.
+                if(i==10&&buzzMusicAvailable&&ParadeAudioTiming.buzzMix(finaleProgress(ms),mainLength/showSpeed)>0)
+                    cue(BUZZ_MUSIC,BUZZ_MUSIC,false,FINALE_OFFSET,2);
             }
         }
     }
@@ -550,7 +609,7 @@ public final class PartyParade {
             }
         }
         // Small dance interludes fill the natural gaps in a long scheduled procession.
-        if(spacingExtra>35){double[] groups={0,16,32,48,64,82,98,112,128,144,160,176};
+        if(spacingExtra>35){double[] groups={0,16,32,48,64,82,98,112,128,144,160,176,192,208};
             for(int i=0;i+1<groups.length;i++){
                 double a=ParadeTimeline.entranceDistance(groups[i],spacingExtra),b=ParadeTimeline.entranceDistance(groups[i+1],spacingExtra);
                 var p=fillerPose(ms,(a+b)/2);if(p==null)continue;
@@ -561,7 +620,7 @@ public final class PartyParade {
             }
         }
         // One last pair walks behind the finale float.
-        var tail=poseAt(ms,176);
+        var tail=poseAt(ms,ParadeTimeline.TAIL_OFFSET);
         if(tail!=null)for(int side=-1;side<=1;side+=2){
             var p=tail.side(side*1.5,.1*Math.abs(Math.cos(beat)));
             cast.add(new Actor("tail_"+side,"marcher_a",p,tail.yaw()+side*12,4,(float)(.45+.45*Math.sin(beat+side)),"accessory_crown"));

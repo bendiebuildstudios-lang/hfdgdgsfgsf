@@ -54,6 +54,7 @@ public final class PartyParadeFinale {
         if(route.equals(remoteRoute)&&world.equals(remoteWorld)&&PartyParade.sessionId().equals(remoteSession)&&!remoteSession.isBlank())return parseCenter(remoteValue);
         return parseCenter(exportCenter(route,world));
     }
+    static synchronized Vec3 audioCenter(){return center();}
     public static synchronized int armClubhouse(FabricClientCommandSource source){
         if(!PartyGamesClient.authorizedDeveloper())return 0;
         String route=PartyParade.routeName(),world=PartyParade.worldKey();

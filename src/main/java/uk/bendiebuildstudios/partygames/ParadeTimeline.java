@@ -6,7 +6,7 @@ import java.util.*;
 final class ParadeTimeline {
     static final int MAX_POINTS=256;
     static final double MAX_SEGMENT=512, MAX_LENGTH=1800;
-    static final double SPEED=2.65, TAIL_OFFSET=176, CLEARANCE=7;
+    static final double SPEED=2.65, FINALE_OFFSET=176, MYSTERY_OFFSET=192, TAIL_OFFSET=208, CLEARANCE=7;
     static final long COUNTDOWN_MS=2500;
 
     record Point(double x,double y,double z) {
@@ -93,7 +93,7 @@ final class ParadeTimeline {
         return new Finale(p,rocketLift,rocketForward,rocketVisible,buzz,bzSide,bzLift,bzForward,
             car,carSide,carForward,woody,woodySide,woodyLift,woodyForward,p>=.81&&p<.995,14);
     }
-    private static final double[] GROUPS={0,16,32,48,64,82,98,112,128,144,160,176};
+    private static final double[] GROUPS={0,16,32,48,64,82,98,112,128,144,160,176,192,208};
     static double groupFraction(double offset){
         int group=0;for(int i=1;i<GROUPS.length;i++)if(offset>=GROUPS[i])group=i;else break;
         return group/(double)(GROUPS.length-1);
@@ -102,11 +102,11 @@ final class ParadeTimeline {
     /** Stretch entrances, not walking speed. The claw and carried vehicle stay in the same group. */
     static double extraSpacing(double mainLength,double fullLength,double speed,long requestedMs){
         double tail=(fullLength+TAIL_OFFSET+CLEARANCE)/speed*1000+500;
-        double rocket=(144+mainLength*.975)/speed*1000+22_000;
-        double mystery=(160+mainLength*.5)/speed*1000+22_000;
+        double rocket=(FINALE_OFFSET+mainLength*.975)/speed*1000+22_000;
+        double mystery=(MYSTERY_OFFSET+mainLength*.5)/speed*1000+22_000;
         double fromTail=(requestedMs-tail)*speed/1000;
-        double fromRocket=(requestedMs-rocket)*speed/1000/groupFraction(144);
-        double fromMystery=(requestedMs-mystery)*speed/1000/groupFraction(160);
+        double fromRocket=(requestedMs-rocket)*speed/1000/groupFraction(FINALE_OFFSET);
+        double fromMystery=(requestedMs-mystery)*speed/1000/groupFraction(MYSTERY_OFFSET);
         return Math.max(0,Math.min(fromTail,Math.min(fromRocket,fromMystery)));
     }
     static double routeDistance(long ms,double offset,double mainLength,double speed,boolean loop,long drainMs){
