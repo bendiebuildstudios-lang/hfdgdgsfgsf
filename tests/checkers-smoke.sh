@@ -34,11 +34,14 @@ final class CheckersSmoke {
     char[] b=empty();b[42]='r';b[46]='r';b[33]='b';
     set("board",b);
     ensure(PartyCheckersState.canMove(42,24),"legal capture");
-    ensure(!PartyCheckersState.canSelect(46),"mandatory capture");
+    ensure(PartyCheckersState.canSelect(46),"capture is optional");
+    ensure(PartyCheckersState.canMove(42,35),"ordinary diagonal allowed with capture available");
+    b[42]='R';
+    ensure(PartyCheckersState.canMove(42,51),"king can choose a safe backward diagonal");
     b[24]='b';
     ensure(!PartyCheckersState.canMove(42,24),"blocked landing");
     PartyCheckersState.startSolo();
-    b=empty();b[8]='b';b[12]='b';b[17]='r';b[35]='r';b[56]='r';
+    b=empty();b[8]='b';b[17]='r';b[35]='r';b[56]='r';
     set("board",b);set("redTurn",false);
     PartyCheckersState.tick();
     var first=PartyCheckersState.botMotion();

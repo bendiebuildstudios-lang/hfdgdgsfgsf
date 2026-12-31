@@ -2,7 +2,7 @@ package uk.bendiebuildstudios.partygames;
 
 import java.util.*;
 
-/** American checkers with mandatory captures, kings, multi-jumps and party sync. */
+/** Casual checkers with optional first captures, kings, multi-jumps and party sync. */
 public final class PartyCheckersState {
     private PartyCheckersState() {}
     private static final String START=".b.b.b.b"+"b.b.b.b."+".b.b.b.b"+"........"+"........"+"r.r.r.r."+".r.r.r.r"+"r.r.r.r.";
@@ -58,7 +58,9 @@ public final class PartyCheckersState {
         List<Move> normal=new ArrayList<>(),captures=new ArrayList<>();
         for(int s=0;s<64;s++)if((forcedFrom<0||s==forcedFrom)&&(red?isRed(board[s]):isBlack(board[s])))
             for(Move m:movesFromRaw(s))(m.captured()>=0?captures:normal).add(m);
-        return forcedFrom>=0?captures:captures.isEmpty()?normal:captures;
+        if(forcedFrom>=0)return captures; // once a jump begins, finish that piece's chain
+        captures.addAll(normal); // casual house rule: a first capture is optional
+        return captures;
     }
     private static List<Move> movesFrom(int s){
         if(s<0||s>=64||(forcedFrom>=0&&s!=forcedFrom))return List.of();
