@@ -38,7 +38,8 @@ public final class PartyRhythmRideScreen extends Screen {
             y+=row+2;int half=(w-4)/2;
             for(int i=0;i<2;i++){var d=PartyRhythmRide.Difficulty.values()[i+3];button(g,i==0?"EXPERT":"EXPERT +",x+i*(half+4),y,half,row,d==difficulty,PartyRhythmRide.hasDifficulty(d),mx,my,()->difficulty=d);}
             y+=row+2;
-            button(g,"PLAY SOLO",x,y,w,row,true,true,mx,my,()->PartyRhythmRide.launch(difficulty,false));y+=row+2;
+            button(g,"PLAY SOLO",x,y,half,row,true,true,mx,my,()->PartyRhythmRide.launch(difficulty,false));
+            button(g,"CALIBRATE",x+half+4,y,half,row,false,true,mx,my,()->PartyRhythmRide.calibrate(difficulty));y+=row+2;
             if(PartyRhythmRide.inviteAvailable())button(g,"JOIN PARTY RIDE",x,y,w,row,true,true,mx,my,PartyRhythmRide::join);
             else if(!PartyGamesRelayClient.hasPartyMembership())button(g,"OPEN SHARED PARTY",x,y,w,row,false,true,mx,my,SharedPartyGame::open);
             else button(g,"START PARTY RIDE",x,y,w,row,false,true,mx,my,()->PartyRhythmRide.launch(difficulty,true));

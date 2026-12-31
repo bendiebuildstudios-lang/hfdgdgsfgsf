@@ -35,6 +35,10 @@ jobs:
         run: |
           bash tests/hot-potato-map-smoke.sh
           bash tests/hunger-powerup-smoke.sh
+          mkdir -p /tmp/ride-tuning
+          javac -d /tmp/ride-tuning src/main/java/uk/bendiebuildstudios/partygames/RideTuning.java src/main/java/uk/bendiebuildstudios/partygames/RideLyrics.java tests/RideTuningSmoke.java tests/RideLyricsSmoke.java
+          java -cp /tmp/ride-tuning uk.bendiebuildstudios.partygames.RideTuningSmoke
+          java -cp /tmp/ride-tuning uk.bendiebuildstudios.partygames.RideLyricsSmoke
           bash tests/memory-builder-show-smoke.sh
           bash tests/drawing-solo-smoke.sh
           mkdir -p /tmp/hangman-session
