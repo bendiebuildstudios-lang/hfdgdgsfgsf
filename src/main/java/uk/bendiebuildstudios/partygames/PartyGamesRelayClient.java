@@ -104,6 +104,9 @@ public final class PartyGamesRelayClient {
                     String sender=message.has("from")?message.get("from").getAsString():"";
                     JsonObject data=message.getAsJsonObject("data");
                     Minecraft.getInstance().execute(()->PartyServerLobby.acceptPet(sender,data));
+                } else if(event.equals("bingo_card_table")&&message.has("data")){
+                    String sender=message.has("from")?message.get("from").getAsString():"";
+                    JsonObject data=message.getAsJsonObject("data");Minecraft.getInstance().execute(()->BingoCardTables.receive(sender,data));
                 } else if (event.equals("host_ended_game")) {
                     if (!isHost()) Minecraft.getInstance().execute(PartyGamesGameState::applyHostEndedGame);
                 } else if (event.equals("bingo_claim")) {
@@ -513,6 +516,7 @@ public final class PartyGamesRelayClient {
     }
 
 
+    public static void sendBingoCardTable(JsonObject data){memoryEvent("bingo_card_table",data,false);}
     public static void publishPublicProfile(JsonObject data){memoryEvent("party_profile",data,false);}
     public static void publishPartyGame(JsonObject data){memoryEvent("party_game",data,true);}
     public static void sendMemoryAction(JsonObject data){memoryEvent("memory_action",data,false);}

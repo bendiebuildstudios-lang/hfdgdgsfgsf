@@ -44,6 +44,7 @@ public final class PartyGamesWorldRenderer {
 
     public static void register() {
         LevelRenderEvents.AFTER_SOLID_FEATURES.register(PartyGamesWorldRenderer::render);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->BingoCardTables.tick());
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
             extractHungerBots(context.levelState());extractMystery(context.levelState());
@@ -60,6 +61,7 @@ public final class PartyGamesWorldRenderer {
         boolean editing=!activeGame&&(PartyMapEditor.beacons()||PartyMapEditor.recording());
         boolean amongUsPreview=editing&&"amongus".equals(PartyMapEditor.activeGameMode());
         boolean bingoCaller=PartyBingoNpc.visible();
+        var tableCards=BingoCardTables.displays();
         boolean bingoHolograms=BingoHologramManager.previewing()||(PartyGamesGameState.active&&!PartyGamesGameState.called.isEmpty()&&(BingoHologramManager.currentPosition()!=null||BingoHologramManager.historyPosition()!=null));
         boolean disneySnowWoman=PartyDisneySnowWoman.visible();
         boolean bingoHallRoute=BingoHallManager.waypointTracking();
@@ -68,7 +70,7 @@ public final class PartyGamesWorldRenderer {
         boolean hungerChests=HungerGamesMapManager.markersVisible()&&!PartyMinigameState.hungerTraining();
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
-        if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
+        if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
             && !MemoryBuilders.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
@@ -96,6 +98,7 @@ public final class PartyGamesWorldRenderer {
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoCaller) drawBingoCaller(context, poseStack);
         if (bingoHolograms) drawBingoHolograms(context,poseStack);
+        for(var tableCard:tableCards)drawTableCard(context,poseStack,tableCard);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
         if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
         if (hungerGamesRoute) drawHungerGamesRoute(context,poseStack,client);
@@ -653,6 +656,54 @@ public final class PartyGamesWorldRenderer {
                     }
                 });
                 poseStack.popPose();
+            }
+        }
+    }
+
+    /** A thin read-only card laid on the recorded block surface, using the real card snapshot. */
+    private static void drawTableCard(LevelRenderContext ctx,PoseStack stack,BingoCardTables.Display d){
+        var t=d.table();int tickets=d.cards().length,rows=d.cards()[0].length,cols=d.cards()[0][0].length;
+        double size=.92,left=-size/2,top=-size/2,gap=tickets>1?.025:0;
+        double cw=size/cols,ch=(size-gap*(tickets-1))/(tickets*rows);
+        var white=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_concrete.png");
+        stack.pushPose();stack.translate(t.x()+.5,t.surface()+.012,t.z()+.5);stack.mulPose(Axis.YP.rotationDegrees(180f-t.turning()*90f));
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(white),(pose,out)->{
+            floorQuad(out,pose,left-.018,0,top-.018,left+size+.018,0,top+size+.018,192,154,94,255);
+            floorQuad(out,pose,left,.001,top,left+size,.001,top+size,28,35,48,255);
+            for(int ticket=0;ticket<tickets;ticket++)for(int row=0;row<rows;row++)for(int col=0;col<cols;col++){
+                double x=left+col*cw,z=top+ticket*(rows*ch+gap)+row*ch,margin=Math.min(cw,ch)*.055;
+                int value=d.cards()[ticket][row][col];boolean marked=d.marks()[ticket][row][col];
+                int red=247,green=241,blue=222;
+                if(d.mode()==PartyGamesGameState.Mode.ARCADE_4X4){int[][] colors={{245,132,124},{246,216,110},{126,195,246},{245,245,245}};red=colors[col][0];green=colors[col][1];blue=colors[col][2];}
+                if(marked){red=70;green=191;blue=110;}
+                floorQuad(out,pose,x+margin,.002,z+margin,x+cw-margin,.002,z+ch-margin,red,green,blue,255);
+                boolean image=d.mode()==PartyGamesGameState.Mode.IMAGE_5X5;
+                if(value>0&&!image)drawCardGlyphs(out,pose,Integer.toString(value),x+cw/2,z+ch/2,cw*.75,ch*.70);
+                else if(value==0&&(d.mode()==PartyGamesGameState.Mode.AMERICAN_75||image))drawCardGlyphs(out,pose,"FREE",x+cw/2,z+ch/2,cw*.77,ch*.5);
+            }
+        });
+        if(d.mode()==PartyGamesGameState.Mode.IMAGE_5X5)for(int row=0;row<rows;row++)for(int col=0;col<cols;col++){
+            int value=d.cards()[0][row][col];if(value<=0)continue;
+            double x=left+col*cw,z=top+row*ch,margin=Math.min(cw,ch)*(d.marks()[0][row][col]?.18:.09);
+            var texture=d.theme().textureFor(value);
+            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(texture),(pose,out)->
+                floorQuad(out,pose,x+margin,.004,z+margin,x+cw-margin,.004,z+ch-margin,255,255,255,255));
+        }
+        stack.popPose();
+    }
+    private static final String[] TABLE_DIGITS={
+        "111101101101111","010110010010111","111001111100111","111001111001111","101101111001001",
+        "111100111001111","111100111101111","111001001001001","111101111101111","111101111001111"};
+    private static String tableGlyph(char c){
+        if(c>='0'&&c<='9')return TABLE_DIGITS[c-'0'];
+        return switch(c){case 'F'->"111100110100100";case 'R'->"110101110101101";case 'E'->"111100110100111";default->"000000000000000";};
+    }
+    private static void drawCardGlyphs(VertexConsumer out,PoseStack.Pose pose,String txt,double centerX,double centerZ,double width,double height){
+        double p=Math.min(width/(txt.length()*4-1),height/5),startX=centerX-(txt.length()*4-1)*p/2,startZ=centerZ-2.5*p;
+        for(int digit=0;digit<txt.length();digit++){String bits=tableGlyph(txt.charAt(digit));
+            for(int row=0;row<5;row++)for(int col=0;col<3;col++)if(bits.charAt(row*3+col)=='1'){
+                double x=startX+(digit*4+col)*p,z=startZ+row*p;
+                floorQuad(out,pose,x,.006,z,x+p,.006,z+p,22,30,45,255);
             }
         }
     }

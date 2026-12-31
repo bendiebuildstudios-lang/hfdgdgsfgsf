@@ -39,6 +39,7 @@ final class BingoHallCommands {
         node.addChild(hall().executes(c->withHall(c,edit)).build());
     }
     static void attach(CommandNode<FabricClientCommandSource> bmap){
+        bmap.addChild(BingoCardTables.commands().build());
         var venue=bmap.getChild("hall");
         extend(venue.getChild("addwarp"),BingoHallManager::setWarpPoint);
         extend(venue.getChild("waypoint"),BingoHallManager::setWaypoint);

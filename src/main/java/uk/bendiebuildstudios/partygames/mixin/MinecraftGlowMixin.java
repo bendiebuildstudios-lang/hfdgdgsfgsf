@@ -17,7 +17,7 @@ public abstract class MinecraftGlowMixin {
     }
     @Inject(method="startUseItem",at=@At("HEAD"),cancellable=true)
     private void partyGames$virtualItem(CallbackInfo ci){
-        if(uk.bendiebuildstudios.partygames.MemoryBuilders.input(true)||uk.bendiebuildstudios.partygames.PartyMinigameState.useHungerItem()||uk.bendiebuildstudios.partygames.GameLaunchers.interact())ci.cancel();
+        if(uk.bendiebuildstudios.partygames.MemoryBuilders.input(true)||uk.bendiebuildstudios.partygames.PartyMinigameState.useHungerItem()||uk.bendiebuildstudios.partygames.BingoCardTables.interact()||uk.bendiebuildstudios.partygames.GameLaunchers.interact())ci.cancel();
     }
     @Inject(method="continueAttack",at=@At("HEAD"),cancellable=true)
     private void partyGames$virtualBuildHold(boolean attacking,CallbackInfo ci){if(uk.bendiebuildstudios.partygames.MemoryBuilders.active())ci.cancel();}
