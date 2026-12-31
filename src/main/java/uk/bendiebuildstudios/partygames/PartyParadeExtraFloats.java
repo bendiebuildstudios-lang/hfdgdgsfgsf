@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.state.level.LevelRenderState;
 
 /** Sculpted, client-only parade vehicles and deterministic decorative choreography. */
 final class PartyParadeExtraFloats {
-    private static final double MARVEL=32,STITCH=48,CLAW=64,DEADPOOL=72,WALLE=82,CARS=98,TECH=112,NEMO=128,UP=144,HEROES_SIX=160;
+    private static final double LUXO=8,MARVEL=32,STITCH=48,CLAW=64,DEADPOOL=72,WALLE=82,CARS=98,TECH=112,NEMO=128,UP=144,HEROES_SIX=160;
     private static final int BLACK=0xff171b2b,STEEL=0xff566077,SILVER=0xffc2c8d1,GOLD=0xffffc44e,
         CREAM=0xffffead2,CYAN=0xff63e6ff,WHITE=0xfff5f7ff,PINK=0xffff76be;
     private PartyParadeExtraFloats(){}
@@ -1096,9 +1096,137 @@ final class PartyParadeExtraFloats {
         cub(a,x-.23,y+1.72,z+.53,.12,.12,.035,0xffb0b9c6);
     }
 
+
+    /** Harmless lamp and ball mascots are independent decorative render geometry. */
+    private static String luxoSession="";
+    private static net.minecraft.world.phys.Vec3 luxoTarget;
+    private static long luxoGreetingAt=-1;
+    private static void luxo(LevelRenderContext ctx,PoseStack stack,ParadeTimeline.Pose p,long ms){
+        if(p==null)return;
+        var a=new ArrayList<PartyParade.Box>();
+        var camera=ctx.gameRenderer().mainCamera().position();
+        double yaw=Math.toRadians(p.yaw()),dx=camera.x-p.x(),dz=camera.z-p.z();
+        double cameraSide=Math.cos(yaw)*dx+Math.sin(yaw)*dz;
+        double cameraAhead=-Math.sin(yaw)*dx+Math.cos(yaw)*dz;
+        String sid=PartyParade.sessionId();
+        if(!luxoSession.equals(sid)){luxoSession=sid;luxoTarget=null;luxoGreetingAt=-1;}
+        if(luxoGreetingAt<0){
+            var target=PartyParade.greetingTarget("luxo",p,0,8);
+            if(target!=null){
+                double tx=target.x-p.x(),tz=target.z-p.z();
+                double lateral=Math.cos(yaw)*tx+Math.sin(yaw)*tz,forward=-Math.sin(yaw)*tx+Math.cos(yaw)*tz;
+                if(Math.abs(lateral)>=2.9&&Math.abs(lateral)<=8&&forward>=-.6&&forward<=4.8){
+                    luxoTarget=target;luxoGreetingAt=ms;
+                }
+            }
+        }
+        double cycle=luxoGreetingAt>=0?Math.max(0,Math.min(1,(ms-luxoGreetingAt)/2400d)):0;
+        double targetSide=0,targetAhead=0;
+        if(luxoTarget!=null){
+            double tx=luxoTarget.x-p.x(),tz=luxoTarget.z-p.z();
+            targetSide=Math.cos(yaw)*tx+Math.sin(yaw)*tz;
+            targetAhead=-Math.sin(yaw)*tx+Math.cos(yaw)*tz;
+        }
+        double near=smooth(1-Math.abs(targetAhead-.8)/5.6);
+        double side=Math.signum(targetSide);
+        // One stable, optional gesture per show. The selected target is latched once.
+        // The decorative sphere stops short; no collision or server interaction.
+        double greet=luxoTarget!=null&&cycle<1?near:0;
+        double advance=phase(cycle,.08,.38)*(1-phase(cycle,.52,.88));
+        double shift=side*Math.min(2.1,Math.max(0,Math.abs(targetSide)-2.05))*advance*greet;
+        double ballX=Math.max(-2.45,Math.min(2.45,.58+shift)),ballZ=.82+.34*Math.sin(ms*.0012);
+        if(luxoTarget!=null&&cycle<1&&Math.hypot(targetSide-ballX,targetAhead-ballZ)<1.65){
+            ballX=Math.max(-2.45,Math.min(2.45,targetSide-Math.copySign(1.67,targetSide)));
+            if(Math.hypot(targetSide-ballX,targetAhead-ballZ)<1.65)ballX=targetSide<=0?2.45:-2.45;
+        }
+        // Preserve clearance even when a viewer steps into the rolling lane.
+        if(Math.hypot(cameraSide-ballX,cameraAhead-ballZ)<1.65){
+            double away=Math.signum(ballX-cameraSide);
+            if(away==0)away=cameraSide<0?1:-1;
+            ballX=Math.max(-2.45,Math.min(2.45,cameraSide+away*1.67));
+            if(Math.hypot(cameraSide-ballX,cameraAhead-ballZ)<1.65)
+                ballX=cameraSide<=0?2.45:-2.45;
+        }
+        double hop=.12*Math.abs(Math.sin(ms*.0063))+.55*Math.sin(Math.PI*phase(cycle,.35,.63))*greet;
+        double ballY=.92+hop;
+        luxoBall(a,ballX,ballY,ballZ,ms*.0033,-shift/.82);
+        luxoLamp(a,-1.05,-1.42,ballX,ballZ,ms,greet*advance);
+        PartyParade.draw(ctx,stack,p,a);
+    }
+    private static boolean starPixel(double y,double z){
+        double angle=Math.atan2(z,y),radius=Math.hypot(y,z);
+        double sector=(angle+Math.PI*2+Math.PI/5)%(Math.PI*2/5)-Math.PI/5;
+        // Five-point star silhouette, rendered as colored facets on the toy ball.
+        double edge=.22+(.43-.22)*(1-Math.abs(sector)/(Math.PI/5));
+        return radius<=edge;
+    }
+    private static void luxoBall(List<PartyParade.Box> a,double x,double y,double z,double roll,double sidRoll){
+        int yellow=0xfff8cc44,blue=0xff3a6aad,red=0xffe2424b;
+        double unit=.169,r=.84;
+        double cr=Math.cos(roll),sr=Math.sin(roll),cs=Math.cos(sidRoll),ss=Math.sin(sidRoll);
+        for(int i=-5;i<=5;i++)for(int j=-5;j<=5;j++)for(int k=-5;k<=5;k++){
+            double u=i*unit,v=j*unit,w=k*unit,d=Math.sqrt(u*u+v*v+w*w);
+            // Draw only the shell of the chunky rounded toy, reducing per-frame work.
+            if(d>r||d<r-unit*1.52)continue;
+            int c=Math.abs(w)<.15?blue:yellow;
+            if(Math.abs(u)>.66&&starPixel(v,w))c=red;
+            // Rotate the colored surface with the roll while maintaining a round shell.
+            double vy=v*cr-w*sr,vz=v*sr+w*cr;
+            double rx=u*cs-vy*ss,ry=u*ss+vy*cs;
+            cub(a,x+rx,y+ry-unit*.54,z+vz,unit*1.06,unit*1.06,unit*1.06,c);
+        }
+    }
+    private static void luxoLamp(List<PartyParade.Box> a,double x,double z,double targetX,double targetZ,long ms,double greet){
+        int milk=0xffeeeef4,gray=0xffa5a8b5,dark=0xff6c7483,shine=0xfffff3bf;
+        double cycle=(ms%1200)/1200d;
+        double lift=.33*Math.sin(Math.PI*phase(cycle,.14,.80));
+        double crouch=.20*beat(ms,1200,0);
+        double baseY=.08+lift;
+        // Rounded desk-lamp base with shadow-colored rim.
+        cub(a,x,baseY,z,.78,.13,.62,dark);
+        cub(a,x,baseY+.09,z,.85,.16,.58,milk);
+        cub(a,x,baseY+.15,z,.61,.12,.73,milk);
+        cub(a,x,baseY+.22,z,.27,.21,.28,gray);
+        double vx=targetX-x,vz=targetZ-z,n=Math.max(.1,Math.hypot(vx,vz));
+        vx/=n;vz/=n;
+        double elbowX=x-vx*.34,elbowZ=z-vz*.34,elbowY=baseY+1.02-crouch;
+        double headX=x+vx*(.24+.15*greet),headZ=z+vz*(.24+.15*greet),headY=baseY+1.67-crouch*.62;
+        luxoStrut(a,x,baseY+.34,z,elbowX,elbowY,elbowZ,milk,.115);
+        luxoStrut(a,x+.12,baseY+.34,z,elbowX+.12,elbowY,elbowZ,gray,.083);
+        luxoStrut(a,elbowX,elbowY,elbowZ,headX,headY,headZ,milk,.115);
+        luxoStrut(a,elbowX+.12,elbowY,elbowZ,headX+.12,headY,headZ,gray,.083);
+        cub(a,elbowX,elbowY-.12,elbowZ,.26,.24,.27,dark);
+        cub(a,elbowX+.025,elbowY-.085,elbowZ,.22,.18,.22,gray);
+        cub(a,headX,headY-.08,headZ,.25,.19,.28,gray);
+        // The tilted bell shade flares towards the ball, with a lit inner face.
+        double gaze=.30+.14*greet;
+        for(int j=0;j<6;j++){
+            double f=j/5d,radius=.16+.20*f;
+            double cx=headX+vx*f*.53,cy=headY-f*gaze,cz=headZ+vz*f*.53;
+            for(int k=0;k<12;k++){
+                double angle=k*Math.PI/6;
+                double px=cx-vz*Math.cos(angle)*radius;
+                double py=cy+Math.sin(angle)*radius*.78;
+                double pz=cz+vx*Math.cos(angle)*radius;
+                cub(a,px,py-.063,pz,.15,.135,.15,j==5?gray:milk);
+            }
+        }
+        double cx=headX+vx*.535,cy=headY-gaze,cz=headZ+vz*.535;
+        cub(a,cx,cy-.15,cz,.28,.29,.28,shine);
+        cub(a,cx+vx*.10,cy-.057,cz+vz*.10,.10,.11,.10,WHITE);
+    }
+    private static void luxoStrut(List<PartyParade.Box> a,double x,double y,double z,double x2,double y2,double z2,int c,double w){
+        int pieces=Math.max(2,(int)Math.ceil(Math.sqrt((x2-x)*(x2-x)+(y2-y)*(y2-y)+(z2-z)*(z2-z))/.075));
+        for(int j=0;j<=pieces;j++){
+            double f=j/(double)pieces;
+            cub(a,x+(x2-x)*f,y+(y2-y)*f-w*.5,z+(z2-z)*f,w,w,w,c);
+        }
+    }
+
     static void render(LevelRenderContext ctx,PoseStack stack){
         if(!PartyParade.active())return;
         long ms=PartyParade.elapsed();
+        luxo(ctx,stack,PartyParade.poseAt(ms,LUXO),ms);
         ParadeTimeline.Pose marvelPose=PartyParade.poseAt(ms,MARVEL),stitchPose=PartyParade.poseAt(ms,STITCH);
         ParadeTimeline.Pose clawPose=PartyParade.poseAt(ms,CLAW),deadpoolPose=PartyParade.poseAt(ms,DEADPOOL);
         marvel(ctx,stack,marvelPose,ms);stitch(ctx,stack,stitchPose,ms);
