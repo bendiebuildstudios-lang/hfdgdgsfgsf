@@ -34,6 +34,7 @@ public final class PartyFamilyCards {
     static boolean localJudge(){return current!=null&&current.judge().equals(me());}
     static long remainingSeconds(){return current==null?0:Math.max(0,(current.expiresAt()-System.currentTimeMillis()+999)/1000);}
     public static void open(){if(!WorldGameExclusivity.allowOther())return;
+        SharedPartyGame.selectForOpen("partycards");
         Minecraft.getInstance().gui.setScreen(new PartyFamilyCardScreen());
         if(!localHost()&&PartyGamesRelayClient.hasPartyMembership())sendAction("query",-1);
     }

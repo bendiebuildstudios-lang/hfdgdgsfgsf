@@ -242,7 +242,7 @@ public final class PartyRhythmRide {
             var play=ClientCommands.literal(shared?"party":"start").executes(c->launch(availableDifficulty(Difficulty.NORMAL),shared)?1:0);
             for(var d:Difficulty.values())play.then(ClientCommands.literal(d.name().toLowerCase(Locale.ROOT)).executes(c->launch(d,shared)?1:0));root.then(play);
         }
-        root.then(ClientCommands.literal("stop").executes(c->{stop(true);return 1;})).then(ClientCommands.literal("join").executes(c->join()?1:0));
+        root.then(ClientCommands.literal("stop").executes(c->{stop(true);return 1;})).then(ClientCommands.literal("leave").executes(c->{stop(true);return 1;})).then(ClientCommands.literal("join").executes(c->join()?1:0));
         root.then(ClientCommands.literal("songs").executes(c->{reloadSongs();for(Song s:SONGS.values())c.getSource().sendFeedback(Component.literal("§e"+s.id()+" §7— "+s.title()));return 1;}));
         root.then(ClientCommands.literal("song").then(ClientCommands.argument("id",StringArgumentType.word()).executes(c->{reloadSongs();try{String id=safe(StringArgumentType.getString(c,"id"));if(!SONGS.containsKey(id))return message(c.getSource(),"Unknown song.",false);selectedSong=id;return message(c.getSource(),"Selected "+selectedTitle(),true);}catch(Exception ex){return message(c.getSource(),"Invalid song.",false);}})));
         root.then(ClientCommands.literal("view").then(ClientCommands.literal("immersive").executes(c->{immersive=true;return message(c.getSource(),"Full black tunnel view enabled.",true);})).then(ClientCommands.literal("world").executes(c->{immersive=false;return message(c.getSource(),"Virtual track in world enabled.",true);})));

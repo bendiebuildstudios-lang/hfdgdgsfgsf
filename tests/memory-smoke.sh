@@ -10,23 +10,28 @@ class MemorySmoke{
  static void check(boolean b,String text){if(!b)throw new AssertionError(text);}
  public static void main(String[] args){
    int size=MemoryBuildersRules.SIZE;
-   check(size==8&&MemoryBuildersRules.CELLS==512,"8 cubed plot");
+   int cells=size*size*size;
+   check(size==9&&cells==729&&MemoryBuildersRules.CELLS==cells,"9 cubed plot");
+   check(MemoryBuildersRules.centerCell()==4,"unique centre floor cell");
+   check(MemoryBuildersRules.validSelection(9,1,9)&&MemoryBuildersRules.validSelection(9,9,9)&&!MemoryBuildersRules.validSelection(8,1,8),"new corner spacing");
+   check(MemoryBuildersRules.overlap(0,0,0,8,0,0)&&!MemoryBuildersRules.overlap(0,0,0,9,0,0),"legacy adjacent 8 plots require repair");
+   check(!MemoryBuildersRules.overlap(0,0,0,0,9,0)&&!MemoryBuildersRules.overlap(0,0,0,0,0,9),"9-cube separation on every axis");
    var indices=new HashSet<Integer>();
    for(int y=0;y<size;y++)for(int z=0;z<size;z++)for(int x=0;x<size;x++){
      check(MemoryBuildersRules.inside(x,y,z),"inside cell");
      int i=MemoryBuildersRules.cell(x,y,z);
-     check(i>=0&&i<512&&indices.add(i),"unique index");
-     check(i%8==x&&i/64==y&&(i/8)%8==z,"coordinate roundtrip");
+     check(i>=0&&i<cells&&indices.add(i),"unique index");
+     check(i%size==x&&i/(size*size)==y&&(i/size)%size==z,"coordinate roundtrip");
    }
-   check(!MemoryBuildersRules.inside(8,0,0)&&!MemoryBuildersRules.inside(0,8,0)&&
-      !MemoryBuildersRules.inside(0,0,8)&&!MemoryBuildersRules.inside(-1,0,0),"plot boundary");
+   check(!MemoryBuildersRules.inside(size,0,0)&&!MemoryBuildersRules.inside(0,size,0)&&
+      !MemoryBuildersRules.inside(0,0,size)&&!MemoryBuildersRules.inside(-1,0,0),"plot boundary");
    var pattern=MemoryBuildersRules.pattern(1);var build=new LinkedHashMap<>(pattern);
    check(MemoryBuildersRules.accuracy(pattern,build)==100,"perfect");
    int wrong=build.keySet().iterator().next();build.remove(wrong);
    check(MemoryBuildersRules.accuracy(pattern,build)<100,"missing block");
    build.put(wrong,"black_wool");
    check(MemoryBuildersRules.accuracy(pattern,build)<100,"wrong color");
-   build.put(wrong,pattern.get(wrong));build.put(MemoryBuildersRules.cell(7,7,7),"green_wool");
+   build.put(wrong,pattern.get(wrong));build.put(MemoryBuildersRules.cell(8,8,8),"green_wool");
    check(MemoryBuildersRules.accuracy(pattern,build)<100,"extra block");
    check(MemoryBuildersRules.memoryTicks(2)<MemoryBuildersRules.memoryTicks(1),"shorter memory");
    check(MemoryBuildersRules.buildTicks(2)<MemoryBuildersRules.buildTicks(1),"shorter build");
@@ -40,8 +45,10 @@ class MemorySmoke{
      check(names.add(MemoryBuildersRules.patternName(r)),"unique nonblank model name");
      check(patterns.add(model)&&model.size()>=15&&model.size()<=80,"unique manageable model");
      var x=new HashSet<Integer>();var y=new HashSet<Integer>();var z=new HashSet<Integer>();
-     for(int i:model.keySet()){check(i>=0&&i<512,"legal model position");x.add(i%8);y.add(i/64);z.add((i/8)%8);}
+     for(int i:model.keySet()){check(i>=0&&i<cells,"legal model position");x.add(i%size);y.add(i/(size*size));z.add((i/size)%size);}
      check(x.size()>1&&y.size()>1&&z.size()>1,"genuinely three-dimensional model");
+     check(Collections.min(x)==MemoryBuildersRules.centeredStart(Collections.max(x)-Collections.min(x)+1)
+         &&Collections.min(z)==MemoryBuildersRules.centeredStart(Collections.max(z)-Collections.min(z)+1),"model centered on footprint");
      var palette=MemoryBuildersRules.inventory(model);
      check(palette.values().stream().mapToInt(v->v).sum()==model.size()&&palette.size()<=9,"exact supported hotbar counts");
      for(long seed=0;seed<30;seed++){
@@ -52,7 +59,7 @@ class MemorySmoke{
          var spent=MemoryBuildersRules.inventory(bot);for(var e:spent.entrySet())check(e.getValue()<=palette.getOrDefault(e.getKey(),0),"bot spends only owned blocks");
          int previous=-1;
          for(var e:bot.entrySet()){
-           int idx=e.getKey();check(idx>=0&&idx<512&&idx>previous,"floor-up legal bot order");previous=idx;
+           int idx=e.getKey();check(idx>=0&&idx<cells&&idx>previous,"floor-up legal bot order");previous=idx;
            if(!model.containsKey(idx))misplaced=true;
            else if(!model.get(idx).equals(e.getValue()))wrongColor=true;
          }

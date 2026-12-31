@@ -4,7 +4,15 @@ import java.util.*;
 
 /** Matching relative positions and block types; extra and missing blocks reduce accuracy. */
 final class MemoryBuildersRules {
-    static final int SIZE=8, CELLS=SIZE*SIZE*SIZE;
+    static final int SIZE=9, CELLS=SIZE*SIZE*SIZE;
+    static boolean overlap(int ax,int ay,int az,int bx,int by,int bz){
+        return Math.abs((long)ax-bx)<SIZE&&Math.abs((long)ay-by)<SIZE&&Math.abs((long)az-bz)<SIZE;
+    }
+    static boolean validSelection(long dx,long dy,long dz){return dx==SIZE&&dz==SIZE&&(dy==1||dy==SIZE);}
+    static int centerCell(){return SIZE/2;}
+    // Odd-width models align exactly with cell 4. Even widths have the unavoidable
+    // half-block offset; put the spare cell consistently on the positive edge.
+    static int centeredStart(int span){return (SIZE-span)/2;}
     private static final List<String> PATTERN_NAMES=List.of(
         "Cherry Apple","Garden Mushroom","Bumblebee","Little Sailboat",
         "Lucky Duck","Mini Rocket","Apple Tree","Castle Gate",
@@ -32,7 +40,7 @@ final class MemoryBuildersRules {
     static String patternName(int round){return PATTERN_NAMES.get(Math.floorMod(round-1,PATTERN_NAMES.size()));}
 
     private static void put(Map<Integer,String> out,int x,int y,int z,String color){
-        if(!inside(x,y,z))throw new IllegalArgumentException("Pattern outside 8×8×8: "+x+","+y+","+z);
+        if(!inside(x,y,z))throw new IllegalArgumentException("Pattern outside 9×9×9: "+x+","+y+","+z);
         String block=color+"_wool";
         if(!COLORS.contains(block))throw new IllegalArgumentException("Unsupported palette: "+color);
         out.put(cell(x,y,z),block);
@@ -153,7 +161,24 @@ final class MemoryBuildersRules {
                 put(out,3,2,4,"brown");put(out,4,2,3,"brown");
             }
         }
-        return ordered(out);
+        return ordered(center(out));
+    }
+
+    private static Map<Integer,String> center(Map<Integer,String> source){
+        if(source.isEmpty())return source;
+        int minX=SIZE,maxX=0,minZ=SIZE,maxZ=0;
+        for(int index:source.keySet()){
+            int x=index%SIZE,z=(index/SIZE)%SIZE;
+            minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);
+        }
+        int dx=centeredStart(maxX-minX+1)-minX,dz=centeredStart(maxZ-minZ+1)-minZ;
+        Map<Integer,String> out=new LinkedHashMap<>();
+        for(var e:source.entrySet()){
+            int n=e.getKey(),x=n%SIZE+dx,y=n/(SIZE*SIZE),z=(n/SIZE)%SIZE+dz;
+            if(!inside(x,y,z))throw new IllegalArgumentException("Centered model outside build volume");
+            out.put(cell(x,y,z),e.getValue());
+        }
+        return out;
     }
 
     /** A deterministic, legal imperfect plan. Correct blocks reserve their palette;

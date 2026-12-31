@@ -15,7 +15,7 @@ public final class QuickDuelScreen extends Screen {
     private int page;
     public QuickDuelScreen(){super(Component.literal("Party Quick Duels"));QuickDuelPopout.disableForFull();}
     public static void open(QuickDuelState.Game game){
-        if(game!=null){if(!PartyTabletopPolicy.allow(PartyTabletopPolicy.id(game)))return;QuickDuelState.openGame(game);}
+        if(game!=null){if(!PartyTabletopPolicy.allow(PartyTabletopPolicy.id(game)))return;SharedPartyGame.selectForOpen(PartyTabletopPolicy.id(game));QuickDuelState.openGame(game);}
         open();
     }
     public static void open(){Minecraft.getInstance().gui.setScreen(new QuickDuelScreen());}
@@ -80,10 +80,10 @@ public final class QuickDuelScreen extends Screen {
             List<PartyGamesRelayClient.Player> peers=peers();
             if(!PartyGamesRelayClient.hasPartyMembership()){
                 text(g,"Join or create the shared party first.",94,QuickDuelUi.WHITE);
-                button(g,"OPEN SHARED PARTY",x,108,wide,24,false,mx,my,SharedPartyGame::open);
+                button(g,"OPEN SHARED PARTY",x,108,wide,24,false,mx,my,()->SharedPartyGame.openFor(PartyTabletopPolicy.id(game())));
             }else if(peers.isEmpty()){
                 text(g,"Invite someone to your party first.",94,QuickDuelUi.WHITE);
-                button(g,"OPEN SHARED PARTY",x,108,wide,24,false,mx,my,SharedPartyGame::open);
+                button(g,"OPEN SHARED PARTY",x,108,wide,24,false,mx,my,()->SharedPartyGame.openFor(PartyTabletopPolicy.id(game())));
             }else{
                 int rowH=29,start=94,end=height-57,per=Math.max(1,(end-start)/rowH),pages=Math.max(1,(peers.size()+per-1)/per);
                 page=Math.max(0,Math.min(page,pages-1));

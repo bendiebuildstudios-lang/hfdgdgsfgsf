@@ -1608,14 +1608,15 @@ public final class PartyGamesMenuScreen extends Screen {
             for(int i=-half+8;i<half-4;i+=12)for(int y:new int[]{titleTop+5,titleTop+41})g.fill(cx+i,y,cx+i+3,y+3,((System.currentTimeMillis()/350+i/12)%3==0)?WHITE:GOLD);
             centered(g,"MINECRAFT",cx,titleTop+13,GOLD);centered(g,"★ PARTY GAMES ★",cx,titleTop+26,WHITE);
             int buttonY=titleTop+52;
-            menuKey(g,pageIcon(Page.PARTY),"PARTY",cx-half,buttonY,half*2,bh,false,()->go(Page.PARTY));
-            menuKey(g,"minigames","PARTY MINIGAMES",cx-half,buttonY+bh+4,half*2,bh,true,()->{tabletopGamesView=false;minigamePage=0;show(Page.MINIGAMES);});
+            menuKey(g,"minigames","PARTY MINIGAMES",cx-half,buttonY,half*2,bh,true,()->{tabletopGamesView=false;minigamePage=0;show(Page.MINIGAMES);});
+            menuKey(g,pageIcon(Page.PARTY),"PARTY",cx-half,buttonY+bh+4,half*2,bh,false,()->go(Page.PARTY));
             menuKey(g,"battlepass","✦ BATTLE PASS ✦",cx-half,buttonY+2*(bh+4),half*2,bh,false,()->go(Page.BATTLE_PASS));
             menuKey(g,pageIcon(Page.INVENTORY),"LOCKER",cx-half,buttonY+3*(bh+4),half*2,bh,false,()->go(Page.INVENTORY));
         }else if(page==Page.PROFILE){
             int x=width/2;
             if(mc.player!=null)PartyGamesGameScreen.drawPlayerPreviewSafe(g,5,52,x-12,height-32,Math.min(78,(height-90)/3),x/2,cy,mc.player);
-            pet(g,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),Math.max(42,x-44),height-78,.84f);
+            float profilePetScale=Math.max(.84f,Math.min(1.35f,Math.min((x-12)/106f,(height-84)/130f)));
+            pet(g,CosmeticProfile.equipped(),CosmeticProfile.equippedAccessory(),Math.max(48,x-59),height-91,profilePetScale);
             String[] info={PartyDeveloperRoles.localDeveloper()?"PLAYER PROFILE • DEVELOPER":"PLAYER PROFILE","Bingo wins   "+CosmeticProfile.wins(),"Pass tier   "+CosmeticProfile.battlePassTier()+" / 60","Pet   "+CosmeticProfile.petName(CosmeticProfile.equipped()),"Hat   "+rewardName(CosmeticProfile.equippedAccessory()),"Name tags   "+CosmeticProfile.tags()};
             for(int i=0;i<info.length;i++)label(g,info[i],x+5,44+i*14,i==0?GOLD:WHITE);
             for(int i=0;i<2;i++){boolean hud=i==1;key(g,(hud?"HUD":"MENU")+" COLOUR",x+5,130+i*22,x-15,19,false,()->CosmeticProfile.changeTint(hud));}
@@ -1624,7 +1625,7 @@ public final class PartyGamesMenuScreen extends Screen {
             key(g,"PET SETTINGS",6,height-28,x-12,21,false,this::editPet);
             key(g,"VIEW PLAYER PROFILE",x+5,height-51,x-15,18,false,PartyProfiles::open);
             key(g,"EDIT COSMETICS",x+5,height-28,x-15,21,true,()->go(Page.INVENTORY));
-            zones.add(new Area(Math.max(4,x-88),height-128,Math.min(88,x-4),96,()->{if(!PartyGamesGameState.collectPetEmerald())PartyGamesGameState.interactWithPet();PartyGamesGameState.petMoodTicks=24;PartyGamesGameState.petHappyReaction=true;}));
+            zones.add(new Area(Math.max(4,x-118),Math.max(38,height-155),Math.min(118,x-4),Math.min(122,height-75),()->{if(!PartyGamesGameState.collectPetEmerald())PartyGamesGameState.interactWithPet();PartyGamesGameState.petMoodTicks=24;PartyGamesGameState.petHappyReaction=true;}));
         }else if(page==Page.REDEEM){
             int y=cy-82;
             for(int i=0;i<5;i++){int x=cx-75+i*31;pad(g,x,y,26,24,i==redeemCodeValue.length()?GOLD:accent());centered(g,i<redeemCodeValue.length()?redeemCodeValue.substring(i,i+1):"–",x+13,y+8,WHITE);}
@@ -1652,6 +1653,7 @@ public final class PartyGamesMenuScreen extends Screen {
             for(int i=0;i<per&&minigamePage*per+i<names.length;i++){
                 int n=minigamePage*per+i;String id=ids.get(n);
                 menuKey(g,id.equals("tabletop")?"connectfour":id.equals("tabletop_back")?"minigames":id,names[n],startX+i%cols*w+3,76+i/cols*h,w-6,h-6,false,()->{
+                    if(SharedPartyGame.GAMES.contains(id))SharedPartyGame.selectForOpen(id);
                     switch(id){
                         case "tabletop"->{tabletopGamesView=true;minigamePage=0;}
                         case "tabletop_back"->{tabletopGamesView=false;minigamePage=0;}
@@ -1834,6 +1836,9 @@ public final class PartyGamesMenuScreen extends Screen {
         if(section==6&&page==Page.SHOP)result.add(0,new String[]{"animation_chest","CHEST SHAKE","0"});
         if(section==4)for(String id:java.util.List.of("coral","mint","plum","sky","slate","copper"))result.add(new String[]{"card_"+id,id.toUpperCase(java.util.Locale.ROOT),"1800"});
         if(section==1)for(var hat:CosmeticProfile.customHats())if(page==Page.INVENTORY||hat.availability().equals("shop"))result.add(new String[]{hat.id(),hat.name(),""+hat.price()});
+        if(page==Page.SHOP&&section==0)for(String npc:CosmeticProfile.npcPets())
+            if(CosmeticProfile.npcHasShopPrice(npc)&&result.stream().noneMatch(v->v[0].equals(npc)))
+                result.add(new String[]{npc,rewardName(npc),Integer.toString(CosmeticProfile.shopPrice(npc,0))});
         if(page==Page.INVENTORY){
             if(section==0){result.add(new String[]{"deadpool_pet","DEADPOOL","0"});for(String p:CosmeticProfile.npcPets())if(result.stream().noneMatch(v->v[0].equals(p)))result.add(new String[]{p,rewardName(p),"0"});}
             if(section==6)result.add(0,new String[]{"animation_chest","CHEST SHAKE","0"});

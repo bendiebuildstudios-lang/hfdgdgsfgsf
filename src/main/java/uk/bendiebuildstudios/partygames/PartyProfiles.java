@@ -121,16 +121,26 @@ final class PartyProfiles {
             var p=data(member);
             if(p!=null){
                 String[] lines;
+                int textWidth=Math.max(1,width-split-10);
                 if(tab==0){
                     lines=new String[]{"BINGO WINS: "+p.wins(),"PASS TIER: "+p.tier()+" / 60","PET: "+(p.pet().isBlank()?"NONE":p.pet().replace('_',' ')),"HAT: "+(p.hat().isBlank()?"NONE":p.hat().replace('_',' '))};
-                    if(!p.pet().isBlank()&&height>250)PartyGamesGameScreen.drawPetPreviewAt(g,font,split+Math.max(0,(width-split-96)/2),height-112,split+45,height-77,.65f,p.pet(),p.hat(),"",false);
+                    // Keep the owned companion in the profile on compact GUI scales
+                    // rather than dropping the preview entirely below 251 pixels.
+                    int available=height-38-116;
+                    float scale=Math.min(.65f,Math.min((width-split)*.42f/108f,available/134f));
+                    if(!p.pet().isBlank()&&width-split>=120&&scale>=.20f){
+                        int petW=Math.round(108*scale),petH=Math.round(134*scale);
+                        int left=width-petW-5,top=116+Math.max(0,(available-petH)/2);
+                        PartyGamesGameScreen.drawPetPreviewAt(g,font,left,top,left+petW/2,top+petH/2,scale,p.pet(),p.hat(),"",false);
+                        textWidth=Math.max(1,left-split-9);
+                    }
                 }else{
                     var stat=p.stats().get(PartyProfileStats.GAMES[tab-1]);
                     if(stat==null)lines=new String[]{"STATS NOT AVAILABLE","This player may use an older mod."};
                     else if(tab==1)lines=new String[]{"MATCHES: "+stat.played(),"WINS: "+stat.wins(),"KILLS: "+stat.kills()};
                     else lines=new String[]{"MATCHES: "+stat.played(),"WINS: "+stat.wins()};
                 }
-                for(int i=0;i<lines.length&&116+i*14<height-34;i++)g.text(font,Component.literal(font.plainSubstrByWidth(lines[i],Math.max(1,width-split-10))),split+4,116+i*14,0xffffffff);
+                for(int i=0;i<lines.length&&116+i*14<height-34;i++)g.text(font,Component.literal(font.plainSubstrByWidth(lines[i],textWidth)),split+4,116+i*14,0xffffffff);
             }else{
                 g.text(font,Component.literal("PROFILE NOT SHARED"),split+4,116,0xffffcf58);
                 g.text(font,Component.literal("Skin preview only"),split+4,133,0xffffffff);

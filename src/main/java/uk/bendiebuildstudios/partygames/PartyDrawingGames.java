@@ -21,6 +21,10 @@ public final class PartyDrawingGames {
     private static final LinkedHashSet<String> ready=new LinkedHashSet<>();
     private static String screenNotice="";
     private static Session session;
+    private static SoloDrawingMatch soloMatch;
+    private static SoloGarticPractice soloGartic;
+    private static int soloInkCount=-1;
+    private static String soloHint="";
     // Guests hold only their own view; the host owns the full chains and secret words.
     private static JsonObject view=new JsonObject();
     private static long viewDeadline,viewRevision=-1;
@@ -78,6 +82,9 @@ public final class PartyDrawingGames {
     static int chainFor(int player,int phase,int size){return PartyDrawingRules.chainFor(player,phase,size);}
     static int scoreFor(long remaining){return PartyDrawingRules.score(remaining);}
     public static Game game(){return selected;}
+    public static boolean solo(){return soloMatch!=null||soloGartic!=null;}
+    public static boolean soloTelephone(){return soloGartic!=null;}
+    public static String hint(){return solo()?soloHint:"";}
     public static boolean active(){return !viewId.isBlank()&&!stage().equals("RESULT");}
     public static boolean hasSession(){return !viewId.isBlank();}
     public static String stage(){return str(view,"stage");}
@@ -117,18 +124,55 @@ public final class PartyDrawingGames {
         return isHost()&&!busyOther()&&!hasSession()&&lobbyMode.equals(selected.name())&&readyCount()>=(selected==Game.GARTIC_PHONE?3:2);
     }
     public static String lobbyStatus(){
-        if(!connected())return "Join a shared party first.";
+        if(!connected())return "Play solo practice or join/create the shared party.";
         if(!screenNotice.isBlank())return screenNotice;
-        if(isHost())return "Ask party members to open the game and press READY.";
+        if(isHost())return "Invite players to your shared party, then have them open this game and press Ready.";
         if(!noticeGame.equals(selected.name()))return "Waiting for the party host to open this game.";
         return readyLocal()?"You are ready. Waiting for host.":"Press READY to join.";
     }
     public static void open(Game game){if(!WorldGameExclusivity.allowOther())return;
         if(!hasSession()){
             selected=Objects.requireNonNull(game);
+            SharedPartyGame.selectForOpen(game==Game.GARTIC_PHONE?"garticphone":"drawguess");
             if(isHost()&&!busyOther()&&(!lobbyMode.equals(game.name())||lobbyId.isBlank()||!lobbyLeader.equals(me())))createLobby(game);
         }
         Minecraft.getInstance().gui.setScreen(new PartyDrawingScreen());
+    }
+    public static void openParty(){
+        SharedPartyGame.openFor(selected==Game.GARTIC_PHONE?"garticphone":"drawguess");
+    }
+    public static void startSolo(){
+        if(busyOther()||hasSession()&&!solo()){screenNotice="Finish your current game first.";return;}
+        if(!WorldGameExclusivity.allowOther())return;
+        if(!isHost()&&readyLocal()&&!noticeId.isBlank()&&member(noticeHost)){
+            var q=new JsonObject();q.addProperty("type","ready");q.addProperty("id",noticeId);q.addProperty("ready",false);sendAction(noticeHost,q);
+        }
+        // Solo is isolated from the relay. It never creates or joins a separate party.
+        session=null;ready.clear();lobbyId=lobbyMode=lobbyLeader="";noticeId=noticeHost=noticeGame="";
+        soloMatch=null;soloGartic=null;
+        if(selected==Game.GARTIC_PHONE)soloGartic=new SoloGarticPractice(System.currentTimeMillis(),new Random());
+        else soloMatch=new SoloDrawingMatch(System.currentTimeMillis(),new Random());
+        viewId="solo-"+UUID.randomUUID();viewHost="";viewRevision=0;soloInkCount=-1;soloHint="";
+        updateSolo(System.currentTimeMillis());
+    }
+    private static void updateSolo(long now){
+        if(soloGartic!=null){
+            var m=soloGartic;var ink=m.ink(now);soloInkCount=ink.size();soloHint="";
+            var q=new JsonObject();q.addProperty("stage",m.stage());q.addProperty("message",m.message());
+            q.addProperty("step",m.step());q.addProperty("maxSteps",m.stage().equals("RESULT")?SoloGarticPractice.REVEAL_STEPS:2);
+            q.addProperty("draw",m.stage().equals("GARTIC_DRAW"));q.addProperty("write",m.stage().equals("GARTIC_GUESS"));
+            q.addProperty("drawer","Sketch Bot");q.addProperty("word",m.prompt());q.addProperty("chain",0);q.addProperty("frame",m.reveal());
+            q.addProperty("author",m.revealAuthor());q.addProperty("owner","Solo practice");q.addProperty("text",m.revealText());q.addProperty("image",m.image());
+            q.add("ink",encodeInk(ink));view=q;viewDeadline=now+m.remaining(now);return;
+        }
+        if(soloMatch==null)return;
+        var m=soloMatch;var ink=m.ink(now);soloInkCount=ink.size();soloHint=m.hint(now);
+        var q=new JsonObject();q.addProperty("stage",m.stage());q.addProperty("message",m.message());
+        q.addProperty("step",m.index());q.addProperty("maxSteps",SoloDrawingMatch.ROUNDS);
+        q.addProperty("draw",false);q.addProperty("write",m.stage().equals("DRAW"));q.addProperty("drawer","Sketch Bot");
+        q.addProperty("word",m.answer());q.add("ink",encodeInk(ink));var scores=new JsonArray();var score=new JsonObject();
+        score.addProperty("name","Your score");score.addProperty("score",m.score());scores.add(score);q.add("scores",scores);
+        view=q;viewDeadline=now+m.remaining(now);
     }
     private static void createLobby(Game game){
         lobbyId=UUID.randomUUID().toString();lobbyMode=game.name();lobbyLeader=me();ready.clear();ready.add(me());screenNotice="";
@@ -158,6 +202,14 @@ public final class PartyDrawingGames {
         if(selected==Game.DRAW_GUESS)beginDrawTurn(0);else beginGarticPhase(0);
     }
     public static void tick(){
+        if(solo()){
+            var mc=Minecraft.getInstance();
+            if(mc.level==null||mc.player==null||busyOther()){soloMatch=null;soloGartic=null;clearLocal("Solo drawing practice ended.");return;}
+            long now=System.currentTimeMillis();
+            if(soloGartic!=null){boolean changed=soloGartic.tick(now);if(changed||soloGartic.ink(now).size()!=soloInkCount)updateSolo(now);}
+            else {boolean changed=soloMatch.tick(now);if(changed||soloMatch.ink(now).size()!=soloInkCount||!soloMatch.hint(now).equals(soloHint))updateSolo(now);}
+            return;
+        }
         if(!connected()){
             if(session!=null||!viewId.isBlank()||!lobbyId.isBlank()||!noticeId.isBlank())resetAll();
             return;
@@ -166,6 +218,7 @@ public final class PartyDrawingGames {
         if(!viewHost.isBlank()&&!member(viewHost)){clearLocal("Party host left.");session=null;}
         if(session==null){
             long now=System.currentTimeMillis();
+            if(isHost()&&!busyOther()&&Minecraft.getInstance().gui.screen() instanceof PartyDrawingScreen&&(!lobbyMode.equals(selected.name())||lobbyId.isBlank()||!lobbyLeader.equals(me())))createLobby(selected);
             if(!isHost()&&readyLocal()&&busyOther()&&!noticeId.isBlank()&&member(noticeHost)&&now-lastBusyUnreadyAt>2000){
                 lastBusyUnreadyAt=now;var q=new JsonObject();q.addProperty("type","ready");q.addProperty("id",noticeId);q.addProperty("ready",false);sendAction(noticeHost,q);
             }
@@ -215,6 +268,7 @@ public final class PartyDrawingGames {
         if(session==null)return;session.stage="RESULT";session.deadline=0;session.message=message;publish();
     }
     public static void end(){
+        if(solo()){soloMatch=null;soloGartic=null;soloInkCount=-1;soloHint="";clearLocal("Solo drawing practice closed.");return;}
         if(isHost()&&session!=null)closeHost();
         else if(hasSession()&&member(viewHost)){var q=baseAction("leave");sendAction(viewHost,q);clearLocal("You left the drawing game.");}
     }
@@ -229,17 +283,22 @@ public final class PartyDrawingGames {
         if(now-localInkAt>=1000){localInkAt=now;localInkCount=0;}
         if(localInkCount>=45)return false;
         localInkCount++;
+        if(soloGartic!=null){boolean ok=soloGartic.line(new Stroke(x1,y1,x2,y2,pen,weight));if(ok)updateSolo(now);return ok;}
         var q=baseAction("stroke");q.add("stroke",encode(new Stroke(x1,y1,x2,y2,pen,weight)));
         act(q);return true;
     }
     public static void clear(){
+        if(soloGartic!=null){soloGartic.clear();updateSolo(System.currentTimeMillis());return;}
         if(canDraw()&&hasSession())act(baseAction("clear"));
     }
     public static void submit(String text){
+        if(soloGartic!=null){long now=System.currentTimeMillis();soloGartic.submit(clean(text,72),now);updateSolo(now);return;}
+        if(soloMatch!=null){long now=System.currentTimeMillis();soloMatch.guess(clean(text,72),now);updateSolo(now);return;}
         if(!hasSession())return;
         var q=baseAction("submit");q.addProperty("text",clean(text,72));act(q);
     }
     public static void reveal(int chain,int frame){
+        if(soloGartic!=null){soloGartic.show(frame);updateSolo(System.currentTimeMillis());return;}
         if(hasSession()&&stage().equals("RESULT")&&selected==Game.GARTIC_PHONE){
             var q=baseAction("reveal");q.addProperty("chain",chain);q.addProperty("frame",frame);act(q);
         }
@@ -330,7 +389,7 @@ public final class PartyDrawingGames {
     }
     public static void receive(String actor,String event,JsonObject q){
         try{
-            if(!member(actor)||actor.equals(me())||q==null||!me().equals(str(q,"to")))return;
+            if(solo()||!member(actor)||actor.equals(me())||q==null||!me().equals(str(q,"to")))return;
             if(event.equals("drawing_view")&&PartyGamesRelayClient.players().stream().anyMatch(p->p.host()&&p.id().equals(actor)))receiveView(actor,q);
             else if(event.equals("drawing_action")&&isHost()){
                 if(str(q,"type").equals("ready")&&session==null&&lobbyId.equals(str(q,"id"))&&!lobbyId.isBlank()){

@@ -83,7 +83,7 @@ final class PartyFamilyCardScreen extends Screen {
             button(g,"JOIN PARTY TABLE  •  "+v.scores().size()+" PLAYERS",left,y+28,wide,h,BLUE,PartyFamilyCards::join);
         else if(PartyGamesRelayClient.hasPartyMembership())
             button(g,"WAITING FOR PARTY HOST",left,y+28,wide,h,BLUE,null);
-        else button(g,"OPEN SHARED PARTY",left,y+28,wide,h,BLUE,SharedPartyGame::open);
+        else button(g,"OPEN SHARED PARTY",left,y+28,wide,h,BLUE,()->SharedPartyGame.openFor("partycards"));
         if(!PartyFamilyCards.notice().isBlank())label(g,fit(PartyFamilyCards.notice(),width-12),cx,height-39,GOLD);
         button(g,"BACK TO HUB",cx-75,height-24,150,20,BLUE,this::screenBack);
     }

@@ -77,10 +77,10 @@ final class PartySetupGuides {
     );
     static final List<String> MEMORY_BUILDERS=List.of(
         "Create an empty named arena with /amap create <name> memorybuilders. Use /amap memorybuilders use <name> to reopen it.",
-        "Stand at the lower north-west corner and use /amap memorybuilders addplot to create an 8×8×8 plot extending +X/+Z. Use addplot ref for the reference. Or use pos1 and pos2 to set both corners.",
+        "Stand at the lower north-west corner and use /amap memorybuilders addplot to create a 9×9×9 plot extending +X/+Z. Use addplot ref for the reference. Optional pos1 and pos2 corners are 8 blocks apart; the exact centre cell is 4 blocks east/south.",
         "Repeat pos1 and pos2 for each player plot. Leave extra room between plots. You can have up to 16 player plots and one reference.",
         "To create the reference directly, use /amap memorybuilders pos2 ref instead of pos2. To pick an existing player plot instead, run /amap memorybuilders ref <plot number> or reference <plot number>.",
-        "Use /amap memorybuilders list to see plot numbers and coordinates. /amap memorybuilders preview toggles virtual stone-slab borders. They are client-side; no real server blocks change.",
+        "Use /amap memorybuilders list to see plot numbers, corners and centres. /amap memorybuilders preview toggles virtual stone-slab borders. Your own plot has a cyan border and YOUR PLOT label during a game. Old saved anchors stay put; repair any 9-block overlaps before starting.",
         "Move the whole selected arena: stand at the new reference corner and run /amap memorybuilders move. Adjust an existing player's corners with /amap memorybuilders plot <n> pos1 and plot <n> pos2.",
         "Adjust reference corners using /amap memorybuilders reference pos1 and reference pos2. Use /amap memorybuilders autolayout or resetlayout only on an empty player layout to create four spaced plots. /amap memorybuilders delete <name> deletes that saved arena.",
         "Set the arena's server warp with /amap memorybuilders warp <warp-name>. Test travel with /amap memorybuilders travel before starting.",
@@ -89,10 +89,10 @@ final class PartySetupGuides {
         "For an NPC launcher, stand at the launch point and use /amap npc create <id> memorybuilders <map>. Set its name and skin with /amap npc name <id> <text> and /amap npc skin <id> <url>."
     );
     static final List<String> BUILD_GUESS=List.of(
-        "Stand at the lower northwest corner of a clear plot. Run /amap create <name> buildguess to save one virtual 5x5x5 building plot.",
-        "Use /amap buildguess use <name> to select it, or /amap buildguess corner to reposition. /amap buildguess preview toggles its outline.",
-        "Save the arena destination with /amap buildguess warp <warp-name>. Use /amap buildguess travel to test the warp. Try /amap buildguess test for solo practice. Server-permitted flight is allowed while building; right-click place, left-click remove.",
-        "The shared party host runs /amap buildguess start. A different builder receives a secret prompt each turn; others watch and submit /buildguess guess <word>.",
+        "Stand at the lower northwest corner of a clear plot. Run /amap buildguess plot to create a named 15x15x15 plot automatically (or plot <name> to choose the name).",
+        "Run /amap buildguess test for solo practice, or have the shared party host run /amap buildguess start. If everyone is already there, no warp setup is required.",
+        "Optional: use <name> selects the arena, corner repositions it, preview toggles the outline, warp <warp-name> sets an optional return warp, and travel visits it (all under /amap buildguess).",
+        "Each builder receives a secret prompt; others watch and submit /buildguess guess <word>. Server-permitted flight is allowed while building; right-click place, left-click remove.",
         "Correct guesses and successful builders earn points. Leave or end using /amap buildguess end; no actual server blocks or inventory are modified.");
     static final List<String> GAME_TABLES=List.of(
         "Choose a real table or flat block surface. Face the direction you want the board to face and look at its top.",

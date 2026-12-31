@@ -13,6 +13,9 @@ public final class PartyFamilyCardPopout {
     private PartyFamilyCardPopout(){}
     private static boolean enabled,hidden,dragging,scoreView;
     private static double anchorX=1,anchorY=1;
+    private static int preferredW=228,preferredH=190;
+    private static PopoutGeometry.Resize resize;
+    private static double resizeDx,resizeDy;
     private static Object world;
     private static int page;
     private static String pageKey="";
@@ -32,19 +35,26 @@ public final class PartyFamilyCardPopout {
         if(!canOpen())return;
         var mc=Minecraft.getInstance();
         if(mc.level==null)return;
-        world=mc.level;enabled=true;hidden=false;dragging=false;page=0;pageKey="";scoreView=false;
+        world=mc.level;enabled=true;hidden=false;dragging=false;resize=null;page=0;pageKey="";scoreView=false;
         mc.gui.setScreen(null);
     }
-    public static void disableForFull(){enabled=false;hidden=false;dragging=false;}
-    public static void toggleVisibility(){if(enabled()){hidden=!hidden;dragging=false;}}
+    public static void disableForFull(){enabled=false;hidden=false;dragging=false;resize=null;}
+    public static void toggleVisibility(){if(enabled()){hidden=!hidden;dragging=false;resize=null;}}
     public static void tick(Minecraft mc){
         if(enabled&&(mc.level==null||mc.level!=world||!canOpen()))disableForFull();
-        if(!(mc.gui.screen() instanceof ChatScreen))dragging=false;
+        if(!(mc.gui.screen() instanceof ChatScreen)){dragging=false;resize=null;}
     }
+    private static PopoutGeometry.Area area(int sw,int sh){
+        return new PopoutGeometry.Area(6,sh<175?4:25,Math.max(7,sw-6),Math.max(sh<175?5:26,sh-(sh<175?16:29)));
+    }
+    private static PopoutGeometry.Rect rect(Box b){return new PopoutGeometry.Rect(b.x,b.y,b.w,b.h);}
     private static Box bounds(int sw,int sh){
-        int w=Math.max(56,Math.min(228,sw-12)),h=Math.max(74,Math.min(190,sh-(sh<175?24:55)));
-        int minX=6,maxX=Math.max(minX,sw-w-6),minY=sh<175?4:25,maxY=Math.max(minY,sh-h-(sh<175?16:29));
-        return new Box(minX+(int)Math.round(anchorX*(maxX-minX)),minY+(int)Math.round(anchorY*(maxY-minY)),w,h);
+        var b=PopoutGeometry.anchored(area(sw,sh),preferredW,preferredH,112,100,anchorX,anchorY);
+        return new Box(b.x(),b.y(),b.w(),b.h());
+    }
+    private static void anchor(PopoutGeometry.Area a,PopoutGeometry.Rect r){
+        anchorX=PopoutGeometry.fraction(r.x(),a.left(),a.right()-r.w());
+        anchorY=PopoutGeometry.fraction(r.y(),a.top(),a.bottom()-r.h());
     }
     private static Box chip(int sw){return new Box(Math.max(2,sw-120),25,114,16);}
     private static boolean hit(Box b,double x,double y){return x>=b.x&&x<b.right()&&y>=b.y&&y<b.bottom();}
@@ -61,10 +71,12 @@ public final class PartyFamilyCardPopout {
         Box full=new Box(hide.x-32,b.y+3,29,13);
         int footerY=b.bottom()-18;
         Box prev=new Box(b.x+4,footerY,17,14),next=new Box(b.x+23,footerY,17,14);
-        Box scores=new Box(b.right()-48,footerY,44,14);
-        int promptY=b.y+19,promptH=b.h>=160?34:b.h>=112?25:18,statusY=promptY+promptH+3;
+        int scoresW=Math.min(44,Math.max(20,b.w-54-PopoutGeometry.GRIP));
+        Box scores=new Box(b.right()-4-PopoutGeometry.GRIP-scoresW,footerY,scoresW,14);
+        int promptY=b.y+19,promptH=b.h>=160?34:b.h>=112?25:b.h>=90?18:10,statusY=promptY+promptH+3;
         int contentY=statusY+21,contentBottom=footerY-3;
         if(contentBottom-contentY<20)contentY=statusY+12;
+        if(b.h<88)contentY=promptY+promptH+2; // keep at least one readable card on very short windows
         int avail=Math.max(1,contentBottom-contentY);
         List<CardBox> cardBoxes=new ArrayList<>();List<PartyFamilyCards.Score> scoreRows=new ArrayList<>();
         int pages=1;
@@ -136,7 +148,7 @@ public final class PartyFamilyCardPopout {
         g.fill(b.x,b.y,b.right(),b.bottom(),BG);
         g.fill(b.x,b.y,b.right(),b.y+2,GOLD);
         g.fill(b.x,b.y+17,b.right(),b.y+18,0xff617088);
-        label(g,"PARTY CARDS",b.x+(l.full.x-b.x)/2,b.y+5,l.full.x-b.x-4,GOLD);
+        label(g,"PARTY CARDS",b.x+PopoutGeometry.GRIP+(l.full.x-b.x-PopoutGeometry.GRIP)/2,b.y+5,l.full.x-b.x-PopoutGeometry.GRIP-4,GOLD);
         button(g,l.full,"FULL",BLUE,true);button(g,l.hide,"-",BLUE,true);
         if(v.phase()==PartyCardRules.Phase.FINISHED){
             label(g,"TABLE COMPLETE",cx,l.promptY+2,b.w-8,GOLD);
@@ -145,8 +157,10 @@ public final class PartyFamilyCardPopout {
             wrapped(g,PartyCardRules.promptText(v.prompt()),cx,l.promptY+3,b.w-18,Math.max(1,(l.promptH-5)/10),WHITE);
         }
         String judge=playerName(v,v.judge());
-        if(v.phase()==PartyCardRules.Phase.FINISHED)label(g,"Final scores",cx,l.statusY,b.w-6,GOLD);
-        else label(g,"R"+v.round()+"  •  "+judge+" judges  •  "+PartyFamilyCards.remainingSeconds()+"s",cx,l.statusY,b.w-6,GOLD);
+        if(b.h>=88){
+            if(v.phase()==PartyCardRules.Phase.FINISHED)label(g,"Final scores",cx,l.statusY,b.w-6,GOLD);
+            else label(g,"R"+v.round()+"  •  "+judge+" judges  •  "+PartyFamilyCards.remainingSeconds()+"s",cx,l.statusY,b.w-6,GOLD);
+        }
         String status=switch(v.phase()){
             case SUBMIT -> PartyFamilyCards.localJudge()?"Waiting for answers":v.submitted()?"Answer locked!":"Choose your answer";
             case JUDGE -> PartyFamilyCards.localJudge()?"Choose the funniest answer":"The judge is choosing";
@@ -172,6 +186,7 @@ public final class PartyFamilyCardPopout {
         int middle=(l.next.right()+l.scores.x)/2,max=Math.max(8,l.scores.x-l.next.right()-4);
         String footer=l.pages>1?(page+1)+"/"+l.pages+"  •  T":"T TO PLAY";
         label(g,footer,middle,l.previous.y+3,max,MUTED);
+        PopoutGrip.draw(g,rect(b));
     }
     public static boolean click(Screen screen,MouseButtonEvent e){
         if(!enabled()||!(screen instanceof ChatScreen))return false;
@@ -181,8 +196,10 @@ public final class PartyFamilyCardPopout {
         Layout l=layout(screen.width,screen.height,v);
         if(!hit(l.box,x,y))return false;
         if(e.button()!=0)return true;
+        var corner=PopoutGeometry.corner(rect(l.box),x,y);
+        if(corner!=null){resizeDx=resizeDy=0;resize=new PopoutGeometry.Resize(rect(l.box),corner,x,y);dragging=false;return true;}
         if(hit(l.full,x,y)){PartyFamilyCards.open();return true;}
-        if(hit(l.hide,x,y)){hidden=true;dragging=false;return true;}
+        if(hit(l.hide,x,y)){hidden=true;dragging=false;resize=null;return true;}
         if(y<l.box.y+18){dragging=true;return true;}
         if(hit(l.previous,x,y)){page=Math.max(0,page-1);return true;}
         if(hit(l.next,x,y)){page=Math.min(l.pages-1,page+1);return true;}
@@ -195,15 +212,19 @@ public final class PartyFamilyCardPopout {
         return true;
     }
     public static boolean drag(Screen screen,MouseButtonEvent e,double dx,double dy){
-        if(!enabled()||!dragging||hidden||e.button()!=0||!(screen instanceof ChatScreen))return false;
-        Box b=bounds(screen.width,screen.height);
-        int minX=6,maxX=Math.max(minX,screen.width-b.w-6),minY=screen.height<175?4:25,maxY=Math.max(minY,screen.height-b.h-(screen.height<175?16:29));
-        if(maxX>minX)anchorX=Math.max(0,Math.min(1,(b.x+dx-minX)/(maxX-minX)));
-        if(maxY>minY)anchorY=Math.max(0,Math.min(1,(b.y+dy-minY)/(maxY-minY)));
+        if(!enabled()||hidden||e.button()!=0||!(screen instanceof ChatScreen))return false;
+        var a=area(screen.width,screen.height);
+        if(resize!=null){
+            resizeDx+=dx;resizeDy+=dy;
+            var r=PopoutGeometry.resize(a,resize,resize.mouseX()+resizeDx,resize.mouseY()+resizeDy,112,100);
+            preferredW=r.w();preferredH=r.h();anchor(a,r);return true;
+        }
+        if(!dragging)return false;
+        anchor(a,PopoutGeometry.move(a,rect(bounds(screen.width,screen.height)),dx,dy));
         return true;
     }
     public static boolean release(Screen screen,MouseButtonEvent e){
-        if(!dragging||e.button()!=0||!(screen instanceof ChatScreen))return false;
-        dragging=false;return true;
+        if((!dragging&&resize==null)||e.button()!=0||!(screen instanceof ChatScreen))return false;
+        dragging=false;resize=null;return true;
     }
 }

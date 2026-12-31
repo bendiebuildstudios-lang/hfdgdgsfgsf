@@ -70,6 +70,7 @@ public final class PartyMinigameMapScreen extends Screen {
             }else WorldGameExclusivity.notice();
             return;
         }
+        SharedPartyGame.selectForOpen(game.name());
         Minecraft.getInstance().gui.setScreen(new PartyMinigameMapScreen(game, View.PLAY, mapsFor(game), false));
     }
     public static void openVote(PartyMinigameState.Game game, List<String> maps, boolean host) {

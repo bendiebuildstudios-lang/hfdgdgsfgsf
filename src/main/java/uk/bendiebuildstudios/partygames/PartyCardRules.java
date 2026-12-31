@@ -5,7 +5,8 @@ import java.util.*;
 /** Original all-ages party-card deck and host-authoritative game rules. */
 final class PartyCardRules {
     static final int HAND_SIZE=5, MAX_PLAYERS=12, POINTS_TO_WIN=5;
-    static final long SUBMIT_MS=45_000,JUDGE_MS=35_000,RESULT_MS=5_000;
+    static final long SUBMIT_MS=45_000,JUDGE_MS=35_000,RESULT_MS=10_000;
+    static final long BOT_SUBMIT_DELAY_MS=4_000,BOT_STAGGER_MS=2_000,BOT_JUDGE_DELAY_MS=12_000;
     enum Phase { LOBBY,SUBMIT,JUDGE,RESULT,FINISHED }
     static final List<String> PROMPTS=List.of(
         "My plan for a perfect Sunday includes ____.",
@@ -184,16 +185,17 @@ final class PartyCardRules {
         return true;
     }
     boolean tick(long now,Set<String> bots){
-        if(phase==Phase.SUBMIT&&now<deadline&&now>=deadline-SUBMIT_MS+1200){
-            boolean changed=false;
-            for(String id:new ArrayList<>(bots)){
-                Player p=players.get(id);
-                if(p!=null&&!id.equals(judge)&&!submitted.containsKey(id)&&!p.hand.isEmpty()&&phase==Phase.SUBMIT)
+        if(phase==Phase.SUBMIT&&now<deadline&&now>=deadline-SUBMIT_MS+BOT_SUBMIT_DELAY_MS){
+            boolean changed=false;int order=0;long opened=deadline-SUBMIT_MS;
+            for(String id:bots.stream().sorted().toList()){
+                Player p=players.get(id);if(p==null||id.equals(judge))continue;
+                long ready=opened+BOT_SUBMIT_DELAY_MS+order++*BOT_STAGGER_MS;
+                if(now>=ready&&!submitted.containsKey(id)&&!p.hand.isEmpty()&&phase==Phase.SUBMIT)
                     changed|=submit(id,p.hand.get(random.nextInt(p.hand.size())),now);
             }
             if(changed)return true;
         }
-        if(phase==Phase.JUDGE&&bots.contains(judge)&&!options.isEmpty()&&now>=deadline-JUDGE_MS+1500&&now<deadline)
+        if(phase==Phase.JUDGE&&bots.contains(judge)&&!options.isEmpty()&&now>=deadline-JUDGE_MS+BOT_JUDGE_DELAY_MS&&now<deadline)
             return choose(judge,options.get(random.nextInt(options.size())),now);
         if(now<deadline)return false;
         return switch(phase){

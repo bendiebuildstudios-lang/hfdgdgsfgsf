@@ -19,7 +19,7 @@ public final class PartyDrawingScreen extends Screen {
     public PartyDrawingScreen(){super(Component.literal("Party drawing games"));}
     private static PartyDrawingGames.Game game(){return PartyDrawingGames.game();}
     private String stateKey(){
-        return PartyDrawingGames.hasSession()+"|"+PartyDrawingGames.stage()+"|"+PartyDrawingGames.currentStep()+"|"+
+        return PartyDrawingGames.connected()+"|"+PartyDrawingGames.isHost()+"|"+PartyDrawingGames.solo()+"|"+PartyDrawingGames.hasSession()+"|"+PartyDrawingGames.stage()+"|"+PartyDrawingGames.currentStep()+"|"+
             PartyDrawingGames.canDraw()+"|"+PartyDrawingGames.canWrite()+"|"+PartyDrawingGames.submitted()+"|"+
             PartyDrawingGames.guessed()+"|"+PartyDrawingGames.readyLocal()+"|"+PartyDrawingGames.startAllowed()+"|"+
             PartyDrawingGames.revealChain()+"|"+PartyDrawingGames.revealFrame();
@@ -27,13 +27,26 @@ public final class PartyDrawingScreen extends Screen {
     @Override protected void init(){
         fingerprint=stateKey();dragging=false;answer=null;int cx=width/2;
         if(!PartyDrawingGames.hasSession()){
-            int w=Math.max(80,Math.min(260,width-24)),x=cx-w/2,y=height/2-10;
-            if(!PartyDrawingGames.connected())button("JOIN OR CREATE PARTY",x,y,w,24,SharedPartyGame::open);
-            else if(PartyDrawingGames.isHost()){
-                button(PartyDrawingGames.startAllowed()?"START GAME":"START • WAITING FOR READY PLAYERS",x,y,w,24,PartyDrawingGames::start).active=PartyDrawingGames.startAllowed();
-                button("REFRESH INVITATIONS",x,y+28,w,21,PartyDrawingGames::toggleReady);
-            }else button(PartyDrawingGames.readyLocal()?"READY ✓ • UNREADY":"READY TO PLAY",x,y,w,24,PartyDrawingGames::toggleReady);
-            button("BACK TO PARTY GAMES",cx-75,height-28,150,22,()->Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen()));
+            int w=lobbyW(),x=cx-w/2,y=lobbyY();
+            String practice=game()==PartyDrawingGames.Game.GARTIC_PHONE?"SOLO CHAIN PRACTICE":"SOLO • GUESS THE BOT";
+            if(!PartyDrawingGames.connected()){
+                button("CREATE / JOIN SHARED PARTY",x,y,w,24,PartyDrawingGames::openParty);
+                button(practice,x,y+26,w,23,PartyDrawingGames::startSolo);
+            }else if(PartyDrawingGames.isHost()){
+                int minimum=game()==PartyDrawingGames.Game.GARTIC_PHONE?3:2;
+                int missing=Math.max(0,minimum-PartyDrawingGames.readyCount());
+                String start=PartyDrawingGames.startAllowed()?"START GAME":missing>0?"WAITING FOR "+missing+" MORE READY":"WAITING FOR LOBBY";
+                button(start,x,y,w,24,PartyDrawingGames::start).active=PartyDrawingGames.startAllowed();
+                int half=(w-5)/2;
+                button("MANAGE PARTY",x,y+26,half,23,PartyDrawingGames::openParty);
+                button("RESEND INVITES",x+half+5,y+26,w-half-5,23,PartyDrawingGames::toggleReady);
+                button(practice,x,y+51,w,23,PartyDrawingGames::startSolo);
+            }else{
+                button(PartyDrawingGames.readyLocal()?"READY ✓   (CLICK TO UNREADY)":"READY TO PLAY",x,y,w,24,PartyDrawingGames::toggleReady);
+                button("PARTY DETAILS",x,y+26,w,23,PartyDrawingGames::openParty);
+                button(practice,x,y+51,w,23,PartyDrawingGames::startSolo);
+            }
+            button("‹ MINIGAMES",cx-74,height-26,148,21,PartyGamesMenuScreen::openMinigames);
             return;
         }
         String stage=PartyDrawingGames.stage();
@@ -41,10 +54,17 @@ public final class PartyDrawingScreen extends Screen {
         layout();
         int footer=height-28,bw=Math.min(104,(width-18)/3);
         button("MINIMISE",7,footer,bw,22,()->Minecraft.getInstance().gui.setScreen(null));
-        button(PartyDrawingGames.isHost()?"END GAME":"LEAVE",width-bw-7,footer,bw,22,()->{PartyDrawingGames.end();Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());});
+        button(PartyDrawingGames.solo()?"END SOLO":PartyDrawingGames.isHost()?"END GAME":"LEAVE",width-bw-7,footer,bw,22,()->{PartyDrawingGames.end();PartyGamesMenuScreen.openMinigames();});
         if(result){
+            if(PartyDrawingGames.solo())button("PLAY AGAIN",cx-bw/2,footer,bw,22,PartyDrawingGames::startSolo);
             if(gartic){
                 int n=Math.max(1,PartyDrawingGames.maxSteps()),c=PartyDrawingGames.revealChain(),f=PartyDrawingGames.revealFrame();
+                if(PartyDrawingGames.soloTelephone()){
+                    int w=Math.min(90,(width-25)/3),y=height-55;
+                    button("‹ PREVIOUS",cx-w-28,y,w,21,()->PartyDrawingGames.reveal(0,f-1)).active=f>0;
+                    button("NEXT ›",cx+28,y,w,21,()->PartyDrawingGames.reveal(0,f+1)).active=f<n-1;
+                    return;
+                }
                 int w=Math.max(34,Math.min(76,(width-22)/4));
                 int left=cx-(4*w+9)/2,y=height-55;
                 button("‹ CHAIN",left,y,w,21,()->PartyDrawingGames.reveal(c-1,0)).active=c>0;
@@ -71,6 +91,8 @@ public final class PartyDrawingScreen extends Screen {
             });
         }
     }
+    private int lobbyW(){return Math.max(112,Math.min(320,width-24));}
+    private int lobbyY(){return Math.max(52,height-111);}
     private Button button(String text,int x,int y,int w,int h,Runnable action){
         Button b=Button.builder(Component.literal(text),b0->action.run()).bounds(x,y,Math.max(1,w),h).build();
         addRenderableWidget(b);return b;
@@ -130,19 +152,30 @@ public final class PartyDrawingScreen extends Screen {
         g.fill(0,0,width,height,0xff191426);g.fill(0,0,width,40,0xff292040);g.fill(0,38,width,40,0xff996fc3);
         text(g,game().title(),width/2,9,GOLD);
         if(!PartyDrawingGames.hasSession()){
-            text(g,"SHARED PARTY • "+(game()==PartyDrawingGames.Game.GARTIC_PHONE?"3–8 PLAYERS":"2–8 PLAYERS"),width/2,25,DIM);
-            text(g,PartyDrawingGames.lobbyStatus(),width/2,48,WHITE);
-            text(g,"READY: "+PartyDrawingGames.readyCount(),width/2,63,GOLD);
-            int y=77;
-            for(String name:PartyDrawingGames.readyNames()){
-                if(y>=height/2-14)break;text(g,"✓ "+name,width/2,y,DIM);y+=10;
+            int minimum=game()==PartyDrawingGames.Game.GARTIC_PHONE?3:2;
+            text(g,"PRIVATE SHARED PARTY  •  "+minimum+"–8 PLAYERS  •  SOLO PRACTICE",width/2,25,DIM);
+            int w=lobbyW(),l=(width-w)/2,b=lobbyY()-7;
+            if(b>45){
+                g.fill(l-2,43,l+w+2,b,0xff8262a5);g.fill(l,45,l+w,b-2,0xff302641);
+                text(g,PartyDrawingGames.connected()?"READY TO PLAY  "+PartyDrawingGames.readyCount()+" / "+minimum:"PLAY WITH FRIENDS OR PRACTICE ALONE",width/2,51,GOLD);
+                if(b>72){
+                    String status=PartyDrawingGames.lobbyStatus();
+                    text(g,status,width/2,64,WHITE);
+                    if(b>91){
+                        int y=78;for(String name:PartyDrawingGames.readyNames()){
+                            if(y+11>=b)break;
+                            g.fill(l+9,y-2,l+w-9,y+9,0xff403452);
+                            text(g,"✓ "+name,width/2,y,DIM);y+=13;
+                        }
+                    }
+                }
             }
             super.extractRenderState(g,mx,my,delta);return;
         }
         String stage=PartyDrawingGames.stage();boolean gartic=game()==PartyDrawingGames.Game.GARTIC_PHONE;
         boolean result=stage.equals("RESULT"),draw=PartyDrawingGames.canDraw();
         layout();
-        String sub=result?"GAME OVER":(gartic?"STEP ":"ROUND ")+(PartyDrawingGames.currentStep()+1)+"/"+PartyDrawingGames.maxSteps()+"    "+PartyDrawingGames.seconds()+"s LEFT";
+        String sub=result?PartyDrawingGames.soloTelephone()?"PRACTICE CHAIN • "+(PartyDrawingGames.revealFrame()+1)+"/"+PartyDrawingGames.maxSteps():"GAME OVER":(PartyDrawingGames.solo()?"SOLO PRACTICE  •  ":"")+(gartic?"STEP ":"ROUND ")+(PartyDrawingGames.currentStep()+1)+"/"+PartyDrawingGames.maxSteps()+"    "+PartyDrawingGames.seconds()+"s LEFT";
         text(g,sub,width/2,25,WHITE);
         if(result&&!gartic){
             text(g,PartyDrawingGames.message(),width/2,48,GOLD);int y=66;
@@ -150,7 +183,7 @@ public final class PartyDrawingScreen extends Screen {
                 if(y>=height-34)break;text(g,score,width/2,y,WHITE);y+=16;
             }
         }else if(result){
-            text(g,PartyDrawingGames.revealOwner()+"'s chain • "+PartyDrawingGames.revealAuthor(),width/2,44,GOLD);
+            text(g,(PartyDrawingGames.soloTelephone()?"YOUR PRACTICE CHAIN • ":PartyDrawingGames.revealOwner()+"'s chain • ")+PartyDrawingGames.revealAuthor(),width/2,44,GOLD);
             if(PartyDrawingGames.isRevealDrawing())canvas(g);
             else{
                 g.fill(x0,y0,x0+cw,y0+ch,0xff403251);
@@ -162,11 +195,11 @@ public final class PartyDrawingScreen extends Screen {
             text(g,PartyDrawingGames.submitted()?"Sent! Waiting for the other players.":"Keep it short and fun.",width/2,y0+ch/2-4,WHITE);
         }else{
             if(draw)text(g,"Your secret word: "+PartyDrawingGames.secret(),width/2,46,GOLD);
-            else if(stage.equals("GARTIC_GUESS"))text(g,"Describe this drawing in your own words.",width/2,46,GOLD);
+            else if(stage.equals("GARTIC_GUESS"))text(g,PartyDrawingGames.soloTelephone()?"Describe the bot sketch in your own words.":"Describe this drawing in your own words.",width/2,46,GOLD);
             else if(stage.equals("BREAK"))text(g,PartyDrawingGames.message(),width/2,46,GOLD);
             else if(PartyDrawingGames.guessed())text(g,"Correct! Waiting for other players.",width/2,46,GOLD);
             else if(PartyDrawingGames.submitted())text(g,"Sent! Waiting for the other players.",width/2,46,GOLD);
-            else text(g,PartyDrawingGames.drawerName()+" is drawing. Guess the word!",width/2,46,GOLD);
+            else text(g,PartyDrawingGames.solo()?"Guess the bot sketch: "+PartyDrawingGames.hint():PartyDrawingGames.drawerName()+" is drawing. Guess the word!",width/2,46,GOLD);
             canvas(g);
             if(draw){
                 int size=paletteSize(),x=paletteX(),y=height-76;

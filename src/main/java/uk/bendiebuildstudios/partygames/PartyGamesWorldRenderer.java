@@ -52,7 +52,7 @@ public final class PartyGamesWorldRenderer {
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
             extractTablePets(context.levelState());
-            extractHungerBots(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());PartyParade.extract(context.levelState());
+            extractHungerBots(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());
         });
     }
 
@@ -984,7 +984,9 @@ public final class PartyGamesWorldRenderer {
     private static void drawMemoryBuilders(LevelRenderContext ctx,PoseStack stack){
         var plots=MemoryBuilders.floorPlots();
         int size=MemoryBuilders.plotSize();boolean referencePresent=MemoryBuilders.referencePlotPresent();
-        if(size==8){
+        var own=MemoryBuilders.ownPlot();
+        drawMemoryPlotFloors(ctx,stack,plots,size,referencePresent,own);
+        if(size==MemoryBuildersRules.SIZE){
             var level=Minecraft.getInstance().level;
             for(int i=0;i<plots.size();i++){
                 BlockPos p=plots.get(i);
@@ -993,9 +995,10 @@ public final class PartyGamesWorldRenderer {
                 // The vertices remain in plot-local coordinates, avoiding absolute float precision loss,
                 // and use the same world-space camera translation as every other world renderer.
                 stack.translate(p.getX(),p.getY(),p.getZ());
-                drawMemorySlabBorder(ctx,stack,size,floor,referencePresent&&i==0,plots,p);
+                drawMemorySlabBorder(ctx,stack,size,floor,referencePresent&&i==0,own!=null&&p.equals(own.corner()),plots,p);
                 stack.popPose();
             }
+            if(own!=null)drawOwnMemoryPlotLabel(ctx,stack,own,size);
         }else{
             // Build & Guess intentionally retains its original 5×5 floor layout.
             ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(MEMORY_TRIM),(pose,out)->{
@@ -1006,6 +1009,39 @@ public final class PartyGamesWorldRenderer {
             });
         }
         for(var b:MemoryBuilders.renderBlocks()){var p=b.pos();stack.pushPose();stack.translate(p.getX()+.5,p.getY(),p.getZ()+.5);block(ctx,stack,b.texture(),.5f,1f,.5f);stack.popPose();}
+        // Elimination shards are render-only copies, not Minecraft blocks or entities.
+        for(var flying:MemoryBuilderShow.flying(MemoryBuilders.guardianView())){
+            stack.pushPose();stack.translate(flying.pos().x,flying.pos().y,flying.pos().z);
+            stack.mulPose(Axis.XP.rotationDegrees(flying.rotationX()));stack.mulPose(Axis.YP.rotationDegrees(flying.rotationY()));
+            float h=flying.halfSize();block(ctx,stack,flying.texture(),h,h*2,h);stack.popPose();
+        }
+    }
+    /** Thin client-only game floor at the saved building base. The ground block is directly
+     *  below the plot anchor; this plane sits just above its top and never adds collision,
+     *  replaces server blocks, or occupies a virtual build cell. The same dynamic footprint
+     *  is used for Memory Builders and Build & Guess. */
+    private static void drawMemoryPlotFloors(LevelRenderContext ctx,PoseStack stack,List<BlockPos> plots,int size,boolean referencePresent,MemoryBuilders.OwnPlot own){
+        for(int i=0;i<plots.size();i++){
+            BlockPos p=plots.get(i);boolean reference=referencePresent&&i==0,personal=own!=null&&p.equals(own.corner());
+            int red=personal?39:reference?111:49,green=personal?120:reference?94:81,blue=personal?177:reference?48:115;
+            int lineR=personal?70:reference?218:116,lineG=personal?218:reference?179:167,lineB=personal?255:reference?87:202;
+            stack.pushPose();stack.translate(p.getX(),p.getY(),p.getZ());
+            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(MEMORY_TRIM),(pose,out)->{
+                final double y=.010,gridY=.013,t=.018;
+                floorQuad(out,pose,.015,y,.015,size-.015,y,size-.015,red,green,blue,178);
+                for(int n=1;n<size;n++){
+                    floorQuad(out,pose,n-t,gridY,.04,n+t,gridY,size-.04,lineR,lineG,lineB,178);
+                    floorQuad(out,pose,.04,gridY+.001,n-t,size-.04,gridY+.001,n+t,lineR,lineG,lineB,178);
+                }
+                // Odd footprints have one exact centre cell; mark it without changing its buildability.
+                if((size&1)==1){
+                    double c=size/2.0,r=.28,h=.024,markY=.015;
+                    floorQuad(out,pose,c-r,markY,c-h,c+r,markY,c+h,lineR,lineG,lineB,240);
+                    floorQuad(out,pose,c-h,markY+.0005,c-r,c+h,markY+.0005,c+r,lineR,lineG,lineB,240);
+                }
+            });
+            stack.popPose();
+        }
     }
     private static boolean memoryBorderClear(List<BlockPos> plots,BlockPos anchor,int size,float floor,float top,float x1,float z1,float x2,float z2){
         double minX=anchor.getX()+x1,maxX=anchor.getX()+x2,minZ=anchor.getZ()+z1,maxZ=anchor.getZ()+z2;
@@ -1017,7 +1053,7 @@ public final class PartyGamesWorldRenderer {
         }
         return true;
     }
-    private static void drawMemorySlabBorder(LevelRenderContext ctx,PoseStack stack,int size,float floor,boolean reference,List<BlockPos> plots,BlockPos anchor){
+    private static void drawMemorySlabBorder(LevelRenderContext ctx,PoseStack stack,int size,float floor,boolean reference,boolean own,List<BlockPos> plots,BlockPos anchor){
         final float top=floor+.28f,inner=.025f,outer=.285f,seam=.015f;
         final boolean[][] exterior=new boolean[4][size];
         for(int i=0;i<size;i++){
@@ -1028,7 +1064,7 @@ public final class PartyGamesWorldRenderer {
             exterior[3][i]=memoryBorderClear(plots,anchor,size,floor,top,size+inner,a,size+outer,b);
         }
         // Short, solid-textured slabs with real side faces. Every rectangle lies just OUTSIDE
-        // the build volume and never replaces or hides any of the player's 8×8×8 build cells.
+        // the build volume and never replaces or hides any of the player's 9×9×9 build cells.
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(MEMORY_STONE),(pose,out)->{
             for(int i=0;i<size;i++){
                 float a=i+seam,b=i+1-seam;
@@ -1041,9 +1077,9 @@ public final class PartyGamesWorldRenderer {
                 if(memoryBorderClear(plots,anchor,size,floor,top,x,z,x+outer-inner,z+outer-inner))
                     box(out,pose,x,floor,z,x+outer-inner,top,z+outer-inner);
         });
-        int red=reference?255:92,green=reference?211:235,blue=reference?80:178;
+        int red=own?55:reference?255:92,green=own?225:reference?211:235,blue=own?255:reference?80:178;
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(MEMORY_TRIM),(pose,out)->{
-            double y=top+.008,near=.072,far=.16;
+            double y=top+.008,near=.072,far=own?.245:.16;
             for(int i=0;i<size;i++){
                 if(exterior[0][i])floorQuad(out,pose,i,y,-far,i+1,y,-near,red,green,blue,245);
                 if(exterior[1][i])floorQuad(out,pose,i,y,size+near,i+1,y,size+far,red,green,blue,245);
@@ -1051,7 +1087,24 @@ public final class PartyGamesWorldRenderer {
                 if(exterior[3][i])floorQuad(out,pose,size+near,y,i,size+far,y,i+1,red,green,blue,245);
             }
         });
-        // Fine corner guides show the actual eight-block building ceiling without solid walls.
+        if(own||reference){
+            // Centre cross is in the middle floor cell only; the player's virtual blocks
+            // can still cover it. Own borders have a bright continuous inside seam so a
+            // neighboring plot cannot conceal its identity when exterior slabs are omitted.
+            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(MEMORY_TRIM),(pose,out)->{
+                double y=floor+.012,c=size/2.0,t=.055,r=.33;
+                floorQuad(out,pose,c-r,y,c-t,c+r,y,c+t,red,green,blue,255);
+                floorQuad(out,pose,c-t,y+.001,c-r,c+t,y+.001,c+r,red,green,blue,255);
+                if(own){
+                    double w=.12,edge=.025;
+                    floorQuad(out,pose,edge,y,edge,size-edge,y,edge+w,red,green,blue,255);
+                    floorQuad(out,pose,edge,y,size-edge-w,size-edge,y,size-edge,red,green,blue,255);
+                    floorQuad(out,pose,edge,y+.001,edge,edge+w,y+.001,size-edge,red,green,blue,255);
+                    floorQuad(out,pose,size-edge-w,y+.001,edge,size-edge,y+.001,size-edge,red,green,blue,255);
+                }
+            });
+        }
+        // Fine corner guides show the actual nine-block building ceiling without solid walls.
         // Manually adjacent plots share a thin luminous seam instead of a slab intruding on another build.
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->{
             float a=-.018f,b=size+.018f,height=size,seamY=floor+.04f;
@@ -1062,12 +1115,38 @@ public final class PartyGamesWorldRenderer {
                 if(!exterior[3][i])memoryGuide(out,pose,size,seamY,i,size,seamY,i+1,red,green,blue,220);
             }
             for(float x:new float[]{a,b})for(float z:new float[]{a,b})
-                memoryGuide(out,pose,x,top,z,x,height,z,red,green,blue,145);
+                memoryGuide(out,pose,x,top,z,x,height,z,red,green,blue,own?245:145);
             for(float v:new float[]{a,b}){
-                memoryGuide(out,pose,a,height,v,b,height,v,red,green,blue,170);
-                memoryGuide(out,pose,v,height,a,v,height,b,red,green,blue,170);
+                memoryGuide(out,pose,a,height,v,b,height,v,red,green,blue,own?245:170);
+                memoryGuide(out,pose,v,height,a,v,height,b,red,green,blue,own?245:170);
             }
         });
+    }
+    /** A billboard in an absolute, saved plot position. Pixel glyphs use the same full-bright
+     *  geometry path as existing Bingo holograms; no world entities or text APIs needed. */
+    private static void drawOwnMemoryPlotLabel(LevelRenderContext ctx,PoseStack stack,MemoryBuilders.OwnPlot own,int size){
+        var corner=own.corner();String label="YOUR PLOT "+own.number();
+        float pixel=.135f,w=(label.length()*4-1)*pixel,h=5*pixel;
+        stack.pushPose();
+        billboard(ctx,stack,new BingoHologramManager.Position(corner.getX()+size/2.0,corner.getY()+size+.35,corner.getZ()+size/2.0));
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(MEMORY_TRIM),(pose,out)->{
+            hologramRect(out,pose,-w/2-.14f,-.14f,w+.28f,h+.28f,0f,12,25,41,230,0,0,1,1);
+            hologramRect(out,pose,-w/2-.14f,h+.07f,w+.28f,.07f,.007f,55,225,255,255,0,0,1,1);
+            hologramRect(out,pose,-w/2-.14f,-.14f,w+.28f,.07f,.007f,55,225,255,255,0,0,1,1);
+            for(int i=0;i<label.length();i++){
+                String bits=memoryPlotGlyph(label.charAt(i));
+                for(int row=0;row<5;row++)for(int col=0;col<3;col++)if(bits.charAt(row*3+col)=='1')
+                    hologramRect(out,pose,-w/2+(i*4+col)*pixel,(4-row)*pixel,pixel,pixel,.016f,200,250,255,255,0,0,1,1);
+            }
+        });
+        stack.popPose();
+    }
+    private static String memoryPlotGlyph(char c){
+        return switch(c){
+            case 'Y'->"101101010010010";case 'O'->"111101101101111";case 'U'->"101101101101111";
+            case 'P'->"110101110100100";case 'L'->"100100100100111";case 'T'->"111010010010010";
+            default->tableGlyph(c);
+        };
     }
     private static void memoryGuide(VertexConsumer out,PoseStack.Pose pose,float x1,float y1,float z1,float x2,float y2,float z2,int r,int g,int b,int alpha){
         float dx=x2-x1,dy=y2-y1,dz=z2-z1,length=(float)Math.sqrt(dx*dx+dy*dy+dz*dz);

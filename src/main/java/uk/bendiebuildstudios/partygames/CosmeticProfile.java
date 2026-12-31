@@ -1163,6 +1163,15 @@ public final class CosmeticProfile {
     public static synchronized java.util.List<String> npcPets(){
         readCatalog();return CATALOG.stringPropertyNames().stream().filter(k->k.startsWith("npc.")&&!k.startsWith("npc.launcher_")).map(k->k.substring(4)).sorted().toList();
     }
+    /** A registered NPC with an explicitly assigned shop price is a shop pet,
+        unless it is a Battle Pass reward. Unpriced/crate-only NPCs are not
+        silently offered for free. */
+    static synchronized boolean npcHasShopPrice(String id){
+        if(id==null||id.equals("deadpool_pet")||!isNpcPet(id)||passExclusive(id)||cosmeticTier(id)>0)return false;
+        String price=catalogValue("cosmeticPrice."+id,"");
+        if(price.isBlank())return false;
+        try{int n=Integer.parseInt(price);return n>=0&&n<=1_000_000;}catch(NumberFormatException ignored){return false;}
+    }
     public static final List<String> PASS_COLOURS=List.of("purple","red","blue","light_blue","green","turquoise","pink","orange");
     public static synchronized String battlePassColour(){load();String c=DATA.getProperty("battlePassColour","purple");return PASS_COLOURS.contains(c)?c:"purple";}
     public static synchronized void setBattlePassColour(String value){load();if(PASS_COLOURS.contains(value)){DATA.setProperty("battlePassColour",value);save();}}

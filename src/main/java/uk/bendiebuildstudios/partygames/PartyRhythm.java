@@ -57,7 +57,7 @@ public final class PartyRhythm {
     public static boolean active(){return engine!=null;}
     public static boolean playing(){return engine!=null&&completeAt==0;}
     public static boolean toggleVisibility(){if(engine==null)return false;hidden=!hidden;return true;}
-    public static void open(){if(!WorldGameExclusivity.allowOther())return;Minecraft.getInstance().execute(()->{if(engine!=null&&completeAt>0)stop(false);songScanUntil=0;Minecraft.getInstance().gui.setScreen(new PartyRhythmScreen());});}
+    public static void open(){if(!WorldGameExclusivity.allowOther())return;SharedPartyGame.selectForOpen("rhythm");Minecraft.getInstance().execute(()->{if(engine!=null&&completeAt>0)stop(false);songScanUntil=0;Minecraft.getInstance().gui.setScreen(new PartyRhythmScreen());});}
     static int feedback(FabricClientCommandSource source,String value,boolean ok){
         source.sendFeedback(Component.literal((ok?"§a":"§e")+value));return ok?1:0;
     }
@@ -73,7 +73,7 @@ public final class PartyRhythm {
         }
         root.then(ClientCommands.literal("join").executes(c->joinInvite()?1:0));
         root.then(ClientCommands.literal("decline").executes(c->{cancelPending();return 1;}));
-        root.then(ClientCommands.literal("stop").executes(c->{stop(true);return 1;}));
+        root.then(ClientCommands.literal("stop").executes(c->{stop(true);return 1;})).then(ClientCommands.literal("leave").executes(c->{stop(true);return 1;}));
         root.then(ClientCommands.literal("hide").executes(c->{return toggleVisibility()?1:0;}));
         root.then(ClientCommands.literal("keyboard").executes(c->registerKeyboard()?1:0));
         root.then(ClientCommands.literal("localnotes").then(ClientCommands.literal("on").executes(c->{if(playing())return feedback(c.getSource(),"Stop the game first.",false);localNotes=true;return feedback(c.getSource(),"Practice piano enabled.",true);})).then(ClientCommands.literal("off").executes(c->{if(playing())return feedback(c.getSource(),"Stop the game first.",false);localNotes=false;return feedback(c.getSource(),"Server keyboard mode: no extra local piano sounds.",true);})));

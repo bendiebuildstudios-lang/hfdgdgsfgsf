@@ -26,16 +26,20 @@ import net.minecraft.world.phys.HitResult;
 public final class MemoryBuilders {
     private static final Set<String> BLOCKS=Set.of("red_wool","brown_wool","green_wool","lime_wool","yellow_wool","pink_wool","white_wool","blue_wool","black_wool");
     private enum Phase{IDLE,MEMORISE,BUILD,RESULT,FINISHED}
-    private static final int SIZE=8, CELLS=SIZE*SIZE*SIZE, SPACING=16, MAX_TOTAL=17;
+    private static final int SIZE=MemoryBuildersRules.SIZE, CELLS=MemoryBuildersRules.CELLS, SPACING=16, MAX_TOTAL=17;
     private record Arena(String name,BlockPos reference,List<BlockPos> plots,String warp){
         Arena(String name,BlockPos reference,List<BlockPos> plots){this(name,reference,plots,"");}
     }
     static record RenderBlock(BlockPos pos,String texture){}
+    static record OwnPlot(BlockPos corner,int number){}
     static record BotView(UUID uuid,String name,BlockPos foot,float yaw,boolean swinging,boolean alive){}
+    static record ChampionView(UUID skin,String name,net.minecraft.world.phys.Vec3 start){}
+    static record GuardianFrame(String session,int round,net.minecraft.world.phys.Vec3 home,net.minecraft.world.phys.Vec3 target,int effectPlot,int effectAge,List<RenderBlock> shattered,ChampionView champion,int finaleAge){}
     private record CornerDraft(String name,int plot,BlockPos corner){}
     private static final class Builder {
         final String id,name;final int plot;boolean alive=true;int score;final Map<Integer,String> blocks=new LinkedHashMap<>();
         boolean entered,reportKnown,reportedInside;int outsideTicks,reportAge=1000,disagreement;String eliminated="";
+        int eliminationRound;
         final UUID skin;final int difficulty;List<Map.Entry<Integer,String>> plan=List.of();int cursor,footIndex,desiredFoot,swing;float yaw;
         Builder(String id,String name,int plot){this(id,name,plot,null,0);}
         Builder(String id,String name,int plot,UUID skin,int difficulty){this.id=id;this.name=name;this.plot=plot;this.skin=skin;this.difficulty=difficulty;}
@@ -44,7 +48,10 @@ public final class MemoryBuilders {
     private static final Map<String,Arena> MAPS=new LinkedHashMap<>();
     private static final Map<String,Builder> PLAYERS=new LinkedHashMap<>();
     private static final Path SAVE=FabricLoader.getInstance().getConfigDir().resolve("party-memory-builders.json");
-    private static boolean loaded,loadError,solo,preview,authority;
+    private static boolean loaded,loadError,solo,preview,authority,legacyLayout,legacyBackedUp;
+    // An old overlapping arrangement can be repaired one corner at a time in memory;
+    // only a fully separated 9-block layout is written to disk.
+    private static Arena repairDraft;
     private static String selected="",localId="",session="",lastSession="",winner="",hostId="",menuStatus="",warpedSession="";
     private static boolean localEntered,returnEligible;private static int localOutsideTicks,positionPulse;
     private static CornerDraft draft;
@@ -60,7 +67,12 @@ public final class MemoryBuilders {
     private static boolean returned(){return !session.isBlank()&&session.equals(warpedSession);}
     public static synchronized boolean controlsActive(){return active()&&!returned();}
     static synchronized boolean visible(){return active()&&!returned()&&Minecraft.getInstance().level==world||!active()&&BuildGuess.visible()||preview&&!active()&&selectedArena()!=null;}
-    static synchronized int plotSize(){return !active()&&BuildGuess.visible()?5:SIZE;}
+    static synchronized int plotSize(){return !active()&&BuildGuess.visible()?BuildGuessRules.SIZE:SIZE;}
+    static synchronized OwnPlot ownPlot(){
+        if(!active()||arena==null||returned()||Minecraft.getInstance().level!=world)return null;
+        var me=PLAYERS.get(localId);if(me==null||!me.alive||me.plot<0||me.plot>=arena.plots().size())return null;
+        return new OwnPlot(arena.plots().get(me.plot),me.plot+1);
+    }
     static synchronized boolean referencePlotPresent(){return !active()&&BuildGuess.visible()||(active()?arena:selectedArena())!=null&&(active()?arena:selectedArena()).reference()!=null;}
     private static JsonArray pos(BlockPos p){var a=new JsonArray();a.add(p.getX());a.add(p.getY());a.add(p.getZ());return a;}
     private static BlockPos pos(JsonArray a){
@@ -79,19 +91,30 @@ public final class MemoryBuilders {
     }
     private static void load(){
         if(loaded)return;loaded=true;
-        try{if(Files.exists(SAVE)){var root=JsonParser.parseString(Files.readString(SAVE)).getAsJsonObject();Map<String,Arena> read=new LinkedHashMap<>();for(var v:root.getAsJsonArray("maps")){Arena a=arena(v.getAsJsonObject());if(read.putIfAbsent(a.name(),a)!=null)throw new IllegalArgumentException("Duplicate arena");}MAPS.putAll(read);selected=root.has("selected")?root.get("selected").getAsString():"";if(!MAPS.containsKey(selected))selected="";}}
+        try{if(Files.exists(SAVE)){var root=JsonParser.parseString(Files.readString(SAVE)).getAsJsonObject();
+            int savedSize=root.has("plotSize")?root.get("plotSize").getAsInt():8;
+            if(savedSize!=8&&savedSize!=SIZE)throw new IllegalArgumentException("Unsupported saved plot size");
+            legacyLayout=savedSize==8;
+            Map<String,Arena> read=new LinkedHashMap<>();for(var v:root.getAsJsonArray("maps")){Arena a=arena(v.getAsJsonObject());if(read.putIfAbsent(a.name(),a)!=null)throw new IllegalArgumentException("Duplicate arena");}MAPS.putAll(read);selected=root.has("selected")?root.get("selected").getAsString():"";if(!MAPS.containsKey(selected))selected="";}}
         catch(Exception e){loadError=true;}
-        // Legacy lower corners are never silently moved, resized or saved. Overlapping legacy plots need explicit repair.
+        // A legacy file's exact saved lower corners remain untouched. On the next explicit
+        // successful save, copy the original 8³ configuration to a unique backup before writing 9³.
+        // A formerly touching pair now overlaps; preview the new volume and require repair before playing.
     }
     private static boolean persist(Map<String,Arena> maps,String selection){
         load();if(loadError)return false;
         Path temp=null;try{var root=new JsonObject();root.addProperty("selected",selection);root.addProperty("plotSize",SIZE);var list=new JsonArray();maps.values().forEach(a->list.add(json(a)));root.add("maps",list);Files.createDirectories(SAVE.getParent());
+            if(legacyLayout&&!legacyBackedUp&&Files.exists(SAVE)){
+                Path backup=Files.createTempFile(SAVE.getParent(),"party-memory-builders-v8-",".backup.json");
+                try{Files.copy(SAVE,backup,StandardCopyOption.REPLACE_EXISTING);legacyBackedUp=true;}
+                catch(Exception failure){Files.deleteIfExists(backup);throw failure;}
+            }
             temp=Files.createTempFile(SAVE.getParent(),"party-memory-builders-",".tmp");Files.writeString(temp,root.toString());
             try{Files.move(temp,SAVE,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(temp,SAVE,StandardCopyOption.REPLACE_EXISTING);}
-            MAPS.clear();MAPS.putAll(maps);selected=selection;return true;
+            MAPS.clear();MAPS.putAll(maps);selected=selection;legacyLayout=false;return true;
         }catch(Exception e){return false;}finally{if(temp!=null)try{Files.deleteIfExists(temp);}catch(Exception ignored){}}
     }
-    private static Arena selectedArena(){load();return MAPS.get(selected);}
+    private static Arena selectedArena(){load();return repairDraft!=null&&repairDraft.name().equals(selected)?repairDraft:MAPS.get(selected);}
     private static List<String> names(){load();return List.copyOf(MAPS.keySet());}
     private static BlockPos plus(BlockPos p,int x,int y,int z){return new BlockPos(p.getX()+x,p.getY()+y,p.getZ()+z);}
     private static Arena layout(String name,BlockPos p){return new Arena(name,p,List.of(plus(p,-SPACING,0,0),plus(p,SPACING,0,0),plus(p,0,0,-SPACING),plus(p,0,0,SPACING)));}
@@ -101,18 +124,27 @@ public final class MemoryBuilders {
         if(a.plots().size()+(a.reference()==null?0:1)>MAX_TOTAL)return "At most "+MAX_TOTAL+" total plots (one reference and up to 16 competitors).";
         var all=new ArrayList<BlockPos>();var labels=new ArrayList<String>();if(a.reference()!=null){all.add(a.reference());labels.add("Reference");}
         for(int i=0;i<a.plots().size();i++){all.add(a.plots().get(i));labels.add("Plot "+(i+1));}
-        for(int i=0;i<all.size();i++){
-            if(!inBounds(all.get(i)))return "Plot coordinates are outside the permitted world range.";
-            for(int j=i+1;j<all.size();j++){
-                var p=all.get(i);var q=all.get(j);if(Math.abs((long)p.getX()-q.getX())<SIZE&&Math.abs((long)p.getY()-q.getY())<SIZE&&Math.abs((long)p.getZ()-q.getZ())<SIZE)
-                    return labels.get(i)+" overlaps "+labels.get(j)+". Each 8×8×8 volume must be separate.";
-            }
-        }return "";
+        if(all.stream().anyMatch(p->!inBounds(p)))return "Plot coordinates are outside the permitted world range.";
+        for(int i=0;i<all.size();i++)for(int j=i+1;j<all.size();j++){
+            var p=all.get(i);var q=all.get(j);
+            if(MemoryBuildersRules.overlap(p.getX(),p.getY(),p.getZ(),q.getX(),q.getY(),q.getZ()))
+                return labels.get(i)+" overlaps "+labels.get(j)+" in the new 9×9×9 volume. Move a corner with /amap memorybuilders plot <n> or reference; leave at least 9 blocks between touching lower corners.";
+        }
+        return "";
+    }
+    private static Set<String> overlapPairs(Arena a){
+        var corners=new ArrayList<BlockPos>();if(a.reference()!=null)corners.add(a.reference());corners.addAll(a.plots());
+        var conflicts=new LinkedHashSet<String>();
+        for(int i=0;i<corners.size();i++)for(int j=i+1;j<corners.size();j++){
+            var p=corners.get(i);var q=corners.get(j);
+            if(MemoryBuildersRules.overlap(p.getX(),p.getY(),p.getZ(),q.getX(),q.getY(),q.getZ()))conflicts.add(i+":"+j);
+        }
+        return conflicts;
     }
     private static String problem(Arena a){
         String issue=layoutIssue(a);if(!issue.isEmpty())return issue;
         if(a.reference()==null)return "Designate a reference with /amap memorybuilders ref <plot number>.";
-        if(a.plots().isEmpty())return "Add at least one player plot using pos1 and pos2.";
+        if(a.plots().isEmpty())return "Stand at a lower north-west corner and use /amap memorybuilders addplot.";
         return "";
     }
     private static boolean valid(Arena a){return problem(a).isEmpty();}
@@ -122,14 +154,26 @@ public final class MemoryBuilders {
     static int create(String name,FabricClientCommandSource source){
         load();var player=Minecraft.getInstance().player;
         if(editingBlocked()||player==null||!name.matches("[A-Za-z0-9_-]{1,32}")||MAPS.containsKey(name))return feedback(source,"Choose a new arena name while no building round is active.",false);
-        return saveArena(new Arena(name,null,List.of()),source,"Created empty arena. Add each 8×8×8 plot with pos1 and pos2; designate any plot with ref <number>.");
+        return saveArena(new Arena(name,null,List.of()),source,"Created empty arena. Stand at each lower north-west corner and use addplot (9×9×9); use addplot ref for the reference.");
     }
     private static int saveArena(Arena a,FabricClientCommandSource source,String message){
         if(editingBlocked())return feedback(source,"End the building round before editing.",false);
-        String issue=layoutIssue(a);if(!issue.isEmpty())return feedback(source,issue+" Nothing was saved.",false);
+        String issue=layoutIssue(a);
+        if(!issue.isEmpty()){
+            Arena previous=selectedArena();
+            if(previous!=null&&previous.name().equals(a.name())&&previous.plots().size()==a.plots().size()&&
+                    (previous.reference()==null)==(a.reference()==null)&&issue.contains("overlaps ")){
+                var old=overlapPairs(previous);var remaining=overlapPairs(a);
+                if(!old.isEmpty()&&old.containsAll(remaining)&&remaining.size()<old.size()){
+                    repairDraft=a;draft=null;preview=true;
+                    return feedback(source,"Repair staged in preview only ("+remaining.size()+" overlaps remain). "+issue+" Use cancelrepair to discard staged changes. Nothing written yet.",true);
+                }
+            }
+            return feedback(source,issue+" Nothing was saved.",false);
+        }
         var next=new LinkedHashMap<>(MAPS);next.put(a.name(),a);
         if(!persist(next,a.name()))return feedback(source,"Could not save arena; existing configuration was left untouched.",false);
-        draft=null;preview=true;return feedback(source,message,true);
+        repairDraft=null;draft=null;preview=true;return feedback(source,message,true);
     }
     private static BlockPos cornerOf(Arena a,int plot){return plot==0?a.reference():a.plots().get(plot-1);}
     private static boolean validPlot(Arena a,int plot){return a!=null&&plot>=0&&plot<=a.plots().size();}
@@ -139,22 +183,22 @@ public final class MemoryBuilders {
     }
     private static int setCorner(int plot,FabricClientCommandSource source){
         var old=selectedArena();var p=feet();if(!validPlot(old,plot)||p==null)return feedback(source,"Choose an existing player plot or reference first.",false);
-        return saveArena(replaceCorner(old,plot,p),source,"Saved "+label(plot)+" 8×8×8 lower corner.");
+        return saveArena(replaceCorner(old,plot,p),source,"Saved "+label(plot)+" 9×9×9 lower corner.");
     }
-    /** One lower north-west corner defines the full eight-block cube. */
+    /** One lower north-west corner automatically defines the full nine-block cube. */
     private static int addPlot(boolean reference,FabricClientCommandSource source){
         var arena=selectedArena();var p=feet();
         if(editingBlocked()||arena==null||p==null)return feedback(source,"Select an arena outside a building round first.",false);
         if(reference){
             if(arena.reference()!=null)return feedback(source,"A reference already exists. Use /amap memorybuilders reference to move it.",false);
-            return saveArena(new Arena(arena.name(),p,arena.plots(),arena.warp()),source,"Created 8×8×8 reference from this north-west lower corner (+X/+Z).");
+            return saveArena(new Arena(arena.name(),p,arena.plots(),arena.warp()),source,"Created 9×9×9 reference from this north-west lower corner (+X/+Z). The centre floor cell is 4 blocks east and 4 south.");
         }
         var next=new ArrayList<>(arena.plots());next.add(p);
-        return saveArena(new Arena(arena.name(),arena.reference(),List.copyOf(next),arena.warp()),source,"Created player plot "+next.size()+" from this corner. It extends 7 blocks east (+X), south (+Z), and upward.");
+        return saveArena(new Arena(arena.name(),arena.reference(),List.copyOf(next),arena.warp()),source,"Created player plot "+next.size()+" from this corner. It extends 8 blocks east (+X), south (+Z), and upward, including your starting cell (9 total).");
     }
     private static int pos1(int plot,FabricClientCommandSource s){
         var a=selectedArena();var p=feet();if(editingBlocked()||a==null||p==null||plot>=0&&!validPlot(a,plot))return feedback(s,"Select an arena/plot outside a building round first.",false);
-        draft=new CornerDraft(a.name(),plot,p);return feedback(s,label(plot)+" pos1 recorded. Stand at the opposite corner, 7 blocks along X/Z at the same Y (or 7 blocks higher), then use pos2.",true);
+        draft=new CornerDraft(a.name(),plot,p);return feedback(s,label(plot)+" pos1 recorded. Stand at the opposite corner, 8 blocks along X/Z at the same Y (or 8 blocks higher), then use pos2. Or use addplot for automatic sizing.",true);
     }
     private static int pos2(int plot,FabricClientCommandSource s){return pos2(plot,false,s);}
     private static int pos2(int plot,boolean newRef,FabricClientCommandSource s){
@@ -162,7 +206,7 @@ public final class MemoryBuilders {
         if(draft==null||!draft.name().equals(a.name())||draft.plot()!=plot)return feedback(s,"Set "+label(plot)+" pos1 first. Nothing changed.",false);
         BlockPos l=draft.corner(),r=p;
         long dx=Math.abs((long)l.getX()-r.getX())+1,dy=Math.abs((long)l.getY()-r.getY())+1,dz=Math.abs((long)l.getZ()-r.getZ())+1;
-        if(dx!=SIZE||dz!=SIZE||(dy!=1&&dy!=SIZE))return feedback(s,"Selection is "+dx+"×"+dy+"×"+dz+"; choose an 8×8 footprint on the same level, or a full 8×8×8 cube. Nothing saved.",false);
+        if(!MemoryBuildersRules.validSelection(dx,dy,dz))return feedback(s,"Selection is "+dx+"×"+dy+"×"+dz+"; choose a 9×9 footprint on the same level, or a full 9×9×9 cube. Nothing saved.",false);
         BlockPos lower=new BlockPos(Math.min(l.getX(),r.getX()),Math.min(l.getY(),r.getY()),Math.min(l.getZ(),r.getZ()));
         if(plot>=0)return saveArena(replaceCorner(a,plot,lower),s,"Saved "+label(plot)+" using both corners.");
         var next=new ArrayList<>(a.plots());BlockPos ref=a.reference();if(newRef){if(ref!=null)next.add(ref);ref=lower;}else next.add(lower);
@@ -183,16 +227,20 @@ public final class MemoryBuilders {
     private static int designate(int number,FabricClientCommandSource s){
         var a=selectedArena();if(a==null||number<1||number>a.plots().size())return feedback(s,"Choose an existing player plot number from list.",false);
         var next=new ArrayList<>(a.plots());BlockPos ref=next.remove(number-1);if(a.reference()!=null)next.add(a.reference());
-        return saveArena(new Arena(a.name(),ref,List.copyOf(next)),s,"Designated plot "+number+" as the reference. Former reference, if any, became the last player plot.");
+        return saveArena(new Arena(a.name(),ref,List.copyOf(next),a.warp()),s,"Designated plot "+number+" as the reference. Former reference, if any, became the last player plot.");
     }
     private static int listPlots(FabricClientCommandSource s){
         var a=selectedArena();if(a==null)return feedback(s,"Arenas: "+String.join(", ",names())+" • select one with use.",true);
         StringBuilder msg=new StringBuilder("Arenas: "+String.join(", ",names())+" | Selected: "+a.name()+" | Warp: "+(a.warp().isBlank()?"NOT SET (required for multiplayer)":a.warp())+" | Reference: "+(a.reference()==null?"not set":coords(a.reference())));
-        for(int i=0;i<a.plots().size();i++)msg.append("\n").append("Plot ").append(i+1).append(": ").append(coords(a.plots().get(i)));
+        for(int i=0;i<a.plots().size();i++)msg.append("\n").append("Plot ").append(i+1).append(": ").append(coords(a.plots().get(i))).append(" • centre ").append(coords(plus(a.plots().get(i),MemoryBuildersRules.centerCell(),0,MemoryBuildersRules.centerCell())));
+        msg.append("\n9×9×9 per plot; saved lower corners preserved.");
+        String issue=layoutIssue(a);if(!issue.isEmpty())msg.append("\n").append(issue);
+        if(repairDraft!=null&&repairDraft.name().equals(a.name()))msg.append("\nRepairs staged, not saved until all overlaps are resolved.");
         return feedback(s,msg.toString(),true);
     }
     private static String coords(BlockPos p){return p.getX()+", "+p.getY()+", "+p.getZ();}
     private static int setWarp(String input,FabricClientCommandSource s){
+        if(repairDraft!=null&&repairDraft.name().equals(selected))return feedback(s,"Finish or cancel staged plot repairs before saving the warp.",false);
         var a=selectedArena();String warp=BuildingArenaRules.warpName(input);
         if(a==null||warp.isBlank())return feedback(s,"Select an arena, then use /amap memorybuilders warp <warp-name> (letters/numbers/_/- only).",false);
         if(editingBlocked())return feedback(s,"End the building round before editing.",false);
@@ -210,11 +258,23 @@ public final class MemoryBuilders {
         boolean ok=sendWarp(a.warp());return feedback(s,ok?"Travelling to saved arena warp.":"Configure the arena warp first or join the server.",ok);
     }
     private static void maybeReturn(){
-        var me=PLAYERS.get(localId);if(!returnEligible||arena==null||me==null||returned()||(me.alive&&phase!=Phase.FINISHED))return;
+        var me=PLAYERS.get(localId);if(!returnEligible||arena==null||me==null||returned()||(me.alive&&phase!=Phase.FINISHED)||arena.warp().isBlank())return;
+        // Players eliminated mid-build remain for their result beam. If this round ends the
+        // match, everybody still here watches the entire winner finale before returning.
+        if(phase==Phase.FINISHED&&ticks>0)return;
+        if(!me.alive&&phase!=Phase.FINISHED){
+            if(me.eliminationRound==round&&(phase==Phase.MEMORISE||phase==Phase.BUILD))return;
+            if(phase==Phase.RESULT){
+                if(PLAYERS.values().stream().filter(b->b.alive).count()<=1)return;
+                if(me.eliminationRound==round&&!MemoryBuilderShowRules.finished(effectAge(me)))return;
+            }
+        }
         if(sendWarp(arena.warp()))warpedSession=session;
     }
     private static boolean selectNamed(String name){
-        load();if(editingBlocked()||!MAPS.containsKey(name))return false;draft=null;return persist(new LinkedHashMap<>(MAPS),name);
+        load();if(editingBlocked()||!MAPS.containsKey(name))return false;
+        if(repairDraft!=null&&!repairDraft.name().equals(name))repairDraft=null;
+        draft=null;return name.equals(selected)||persist(new LinkedHashMap<>(MAPS),name);
     }
     private static String readyMessage(Arena a){String issue=problem(a);if(!issue.isEmpty())return issue;return a.warp().isBlank()?"Plot layout ready for solo. Set warp <name> before multiplayer.":"Ready • /warp "+a.warp();}
     private static int select(String name,FabricClientCommandSource source){boolean ok=selectNamed(name);return feedback(source,ok?"Selected "+name+". "+readyMessage(selectedArena()):"Unknown arena, round active, or configuration unavailable.",ok);}
@@ -222,6 +282,7 @@ public final class MemoryBuilders {
         load();if(editingBlocked()||!MAPS.containsKey(name))return feedback(s,"Unknown arena or a building round is active.",false);
         var next=new LinkedHashMap<>(MAPS);next.remove(name);String pick=selected.equals(name)?"":selected;
         if(!persist(next,pick))return feedback(s,"Couldn't delete arena; existing configuration was left untouched.",false);
+        if(repairDraft!=null&&repairDraft.name().equals(name))repairDraft=null;
         draft=null;if(pick.isBlank())preview=false;return feedback(s,"Deleted Memory Builders arena "+name+". Other arena data was not changed.",true);
     }
     private static int feedback(FabricClientCommandSource s,String message,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§e")+message));return ok?1:0;}
@@ -232,6 +293,7 @@ public final class MemoryBuilders {
             .then(ClientCommands.literal("create").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->create(StringArgumentType.getString(c,"name"),c.getSource()))))
             .then(ClientCommands.literal("use").then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->select(StringArgumentType.getString(c,"name"),c.getSource()))))
             .then(ClientCommands.literal("list").executes(c->listPlots(c.getSource())))
+            .then(ClientCommands.literal("cancelrepair").executes(c->{repairDraft=null;draft=null;return feedback(c.getSource(),"Unsaved corner repairs discarded; original saved anchors restored.",true);}))
             .then(ClientCommands.literal("addplot").executes(c->addPlot(false,c.getSource()))
                 .then(ClientCommands.literal("ref").executes(c->addPlot(true,c.getSource()))))
             .then(ClientCommands.literal("pos1").executes(c->pos1(-1,c.getSource())))
@@ -254,9 +316,10 @@ public final class MemoryBuilders {
             .then(ClientCommands.literal("preview").executes(c->{preview=!preview;return feedback(c.getSource(),"Plot preview "+(preview?"on":"off"),true);}))
             .then(ClientCommands.literal("start").executes(c->{String issue=problem(selectedArena());boolean ok=start(false);return feedback(c.getSource(),ok?"Memory Builders started.":issue.isEmpty()?menuStatus:issue,ok);}))
             .then(ClientCommands.literal("test").executes(c->{String issue=problem(selectedArena());boolean ok=start(true);return feedback(c.getSource(),ok?"Solo NPC competition started.":issue.isEmpty()?menuStatus:issue,ok);}))
-            .then(ClientCommands.literal("end").executes(c->{stop();return 1;}));
+            .then(ClientCommands.literal("end").executes(c->{if(!canEnd())return PartyGameLeave.hostOnly(c.getSource());stop();return 1;}))
+            .then(ClientCommands.literal("leave").executes(c->{stop();return 1;}));
     }
-    static void open(){Minecraft.getInstance().gui.setScreen(new Menu());}
+    static void open(){SharedPartyGame.selectForOpen("memorybuilders");Minecraft.getInstance().gui.setScreen(new Menu());}
     private static final class Menu extends Screen{
         private int page;
         Menu(){super(Component.literal("Memory Builders"));}
@@ -289,6 +352,9 @@ public final class MemoryBuilders {
         if(!solo&&a.warp().isBlank()){menuStatus="Set the arena warp with /amap memorybuilders warp <name> before multiplayer.";return false;}
         if(a.plots().size()<2){menuStatus="Create at least two player plots to compete.";return false;}
         if(!solo&&PartyGamesRelayClient.players().size()>a.plots().size()){menuStatus="Too few player plots: add more or reduce the party.";return false;}
+        var practiceRoster=solo&&PracticeBots.custom()?PracticeBots.roster():List.<PracticeBots.Bot>of();
+        if(solo&&PracticeBots.custom()&&practiceRoster.isEmpty()){menuStatus="Invite practice bots with /partybots invite <name> first.";return false;}
+        if(solo&&PracticeBots.custom()&&practiceRoster.size()>=a.plots().size()){menuStatus="Not enough player plots for the invited practice bots.";return false;}
         authority=true;arena=a;world=mc.level;preview=false;draft=null;PLAYERS.clear();session=UUID.randomUUID().toString();sequence=0;round=1;winner="";localEntered=false;localOutsideTicks=positionPulse=0;returnEligible=true;
         localId=solo?"local:"+mc.player.getUUID():PartyGamesRelayClient.playerId();hostId=solo?localId:currentHost();
         if(solo){
@@ -296,8 +362,9 @@ public final class MemoryBuilders {
             var skins=new LinkedHashMap<UUID,String>();
             if(mc.getConnection()!=null)for(var info:mc.getConnection().getOnlinePlayers()){var profile=info.getProfile();if(!profile.id().equals(mc.player.getUUID()))skins.putIfAbsent(profile.id(),profile.name());}
             var available=new ArrayList<>(skins.keySet());Collections.shuffle(available);
-            for(int p=1;p<a.plots().size();p++){UUID skin=p<=available.size()?available.get(p-1):UUID.nameUUIDFromBytes(("memory-builders-npc-"+p).getBytes(StandardCharsets.UTF_8));
-                String name=p<=available.size()?skins.get(skin):"MemoryBot"+p;
+            int botCount=PracticeBots.custom()?practiceRoster.size():a.plots().size()-1;
+            for(int p=1;p<=botCount;p++){UUID skin=p<=available.size()?available.get(p-1):UUID.nameUUIDFromBytes(("memory-builders-npc-"+p).getBytes(StandardCharsets.UTF_8));
+                String name=PracticeBots.custom()?practiceRoster.get(p-1).name()+" [Bot]":"MemoryBot"+p;
                 PLAYERS.put("bot:"+p,new Builder("bot:"+p,name,p,skin,(p-1)%3));}
         }else{
             var members=new ArrayList<>(PartyGamesRelayClient.players());members.sort(Comparator.comparing(m->!m.id().equals(localId)));
@@ -322,9 +389,9 @@ public final class MemoryBuilders {
         for(var b:alive)b.score=MemoryBuildersRules.accuracy(target,b.blocks);
         if(alive.size()>1){
             int min=alive.stream().mapToInt(b->b.score).min().orElse(0),max=alive.stream().mapToInt(b->b.score).max().orElse(0);
-            if(max>min)for(var b:alive)if(b.score==min){b.alive=false;b.eliminated="score";}
+            if(max>min)for(var b:alive)if(b.score==min){b.alive=false;b.eliminated="score";b.eliminationRound=round;}
         }
-        phase=Phase.RESULT;ticks=100;phaseSound(phase);publish();maybeReturn();
+        phase=Phase.RESULT;ticks=MemoryBuilderShowRules.resultTicks(roundEliminated().size());phaseSound(phase);publish();maybeReturn();
     }
     // Walk the perimeter instead of standing inside virtual blocks. Every step is cosmetic.
     private static int perimeter(){return 4*(SIZE+1);}
@@ -404,7 +471,7 @@ public final class MemoryBuilders {
             b.outsideTicks=BuildingArenaRules.outsideTicks(b.entered,inside,b.outsideTicks);
             if(b.entered!=wasEntered||(before==0)!=(b.outsideTicks==0))changed=true;
             if(b.outsideTicks>=BuildingArenaRules.RETURN_TICKS){
-                b.alive=false;b.score=MemoryBuildersRules.accuracy(target,b.blocks);b.eliminated="boundary";changed=true;
+                b.alive=false;b.score=MemoryBuildersRules.accuracy(target,b.blocks);b.eliminated="boundary";b.eliminationRound=round;changed=true;
             }
         }return changed;
     }
@@ -413,19 +480,19 @@ public final class MemoryBuilders {
         if((mc.level==null||mc.level!=world)&&!returned()||!solo&&(!PartyGamesRelayClient.hasPartyMembership()||!hostId.equals(currentHost()))){lastSession=session;lastSequence=Long.MAX_VALUE;clear();return;}
         if(inputCooldown>0)inputCooldown--;
         reportLocal();
-        if(!authority){if(ticks>0)ticks--;maybeReturn();return;}
+        if(!authority){if(ticks>0)ticks--;MemoryBuilderShow.tick(guardianView());maybeReturn();return;}
         boolean changed=false;
-        if(!solo)for(var b:PLAYERS.values())if(b.alive&&PartyGamesRelayClient.players().stream().noneMatch(p->p.id().equals(b.id))){b.alive=false;b.eliminated="disconnect";changed=true;}
+        if(!solo)for(var b:PLAYERS.values())if(b.alive&&PartyGamesRelayClient.players().stream().noneMatch(p->p.id().equals(b.id))){b.alive=false;b.eliminated="disconnect";b.eliminationRound=(phase==Phase.MEMORISE||phase==Phase.BUILD)?round:0;changed=true;}
         if(ticks>0)ticks--;if(solo&&phase==Phase.BUILD)for(var b:PLAYERS.values())if(b.bot())botTick(b);
         if(enforceBoundaries())changed=true;
         if(changed||ticks%20==0||ticks%5==0&&PLAYERS.values().stream().anyMatch(b->b.alive&&b.outsideTicks>0))publish();
-        if(changed)maybeReturn();
+        MemoryBuilderShow.tick(guardianView());maybeReturn();
         if(phase==Phase.BUILD&&PLAYERS.values().stream().filter(b->b.alive).count()<=1){finishRound();return;}
         if(ticks>0)return;
         switch(phase){
             case MEMORISE->{phase=Phase.BUILD;ticks=buildDuration=MemoryBuildersRules.buildTicks(round);phaseSound(phase);publish();}
             case BUILD->finishRound();
-            case RESULT->{var remain=PLAYERS.values().stream().filter(b->b.alive).toList();if(remain.size()<=1){winner=remain.isEmpty()?"DRAW":remain.get(0).name+" WINS!";phase=Phase.FINISHED;ticks=100;phaseSound(phase);recordProfileResult(session);publish();maybeReturn();}else{round++;beginRound();}}
+            case RESULT->{var remain=PLAYERS.values().stream().filter(b->b.alive).toList();if(remain.size()<=1){winner=remain.isEmpty()?"DRAW":remain.get(0).name+" WINS!";phase=Phase.FINISHED;ticks=MemoryBuilderShowRules.FINALE;phaseSound(phase);recordProfileResult(session);publish();maybeReturn();}else{round++;beginRound();}}
             case FINISHED->stop();
             default->{}
         }
@@ -435,14 +502,15 @@ public final class MemoryBuilders {
         var survivors=PLAYERS.values().stream().filter(b->b.alive).toList();
         if(survivors.size()<=1)PartyProfileStats.record("MEMORY_BUILDERS",sid,survivors.size()==1&&survivors.get(0).id.equals(localId),0);
     }
-    private static void clear(){phase=Phase.IDLE;arena=null;world=null;PLAYERS.clear();target=Map.of();palette=Map.of();ticks=0;preview=false;authority=false;solo=false;inputCooldown=0;localEntered=false;localOutsideTicks=positionPulse=0;returnEligible=false;}
+    private static void clear(){MemoryBuilderShow.reset();phase=Phase.IDLE;arena=null;world=null;PLAYERS.clear();target=Map.of();palette=Map.of();ticks=0;preview=false;authority=false;solo=false;inputCooldown=0;localEntered=false;localOutsideTicks=positionPulse=0;returnEligible=false;}
+    static synchronized boolean canEnd(){return !active()||authority;}
     static synchronized void stop(){if(!active())return;if(authority){phase=Phase.IDLE;publish();}lastSession=session;lastSequence=Long.MAX_VALUE;clear();}
     private static Integer index(BlockPos anchor,BlockPos p,int size){
         int x=p.getX()-anchor.getX(),y=p.getY()-anchor.getY(),z=p.getZ()-anchor.getZ();
         return x>=0&&x<size&&y>=0&&y<size&&z>=0&&z<size?y*size*size+z*size+x:null;
     }
-    // The original three-argument virtual building APIs remain strictly 5×5×5 for Build & Guess.
-    static BlockPos blockPos(BlockPos anchor,int n){return blockPos(anchor,n,5);}
+    // Keep the shared virtual building APIs on the independent Build & Guess volume.
+    static BlockPos blockPos(BlockPos anchor,int n){return blockPos(anchor,n,BuildGuessRules.SIZE);}
     private static BlockPos blockPos(BlockPos anchor,int n,int size){return plus(anchor,n%size,n/(size*size),(n/size)%size);}
     private static BlockPos point(net.minecraft.world.phys.Vec3 p){return new BlockPos((int)Math.floor(p.x),(int)Math.floor(p.y),(int)Math.floor(p.z));}
     private static String selectedBlock(){var mc=Minecraft.getInstance();if(mc.player==null)return "";int slot=mc.player.getInventory().getSelectedSlot();return new ArrayList<>(palette.keySet()).stream().skip(slot).findFirst().orElse("");}
@@ -465,7 +533,7 @@ public final class MemoryBuilders {
         mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND,false);
         if(authority)receiveAction(localId,action);else PartyGamesRelayClient.sendMemoryAction(action);return true;
     }
-    static Integer targetCell(BlockPos origin,Map<Integer,String> blocks,boolean place){return targetCell(origin,blocks,place,5);}
+    static Integer targetCell(BlockPos origin,Map<Integer,String> blocks,boolean place){return targetCell(origin,blocks,place,BuildGuessRules.SIZE);}
     // One shared virtual ray picker with explicit independent plot size. No server blocks are placed or removed.
     private static Integer targetCell(BlockPos origin,Map<Integer,String> blocks,boolean place,int size){
         var mc=Minecraft.getInstance();if(mc.player==null)return null;
@@ -493,12 +561,12 @@ public final class MemoryBuilders {
         }catch(RuntimeException ignored){}
     }
     private static final List<String> CODEBOOK=List.of("red_wool","brown_wool","green_wool","lime_wool","yellow_wool","pink_wool","white_wool","blue_wool","black_wool");
-    // 512 one-byte cell codes per plot keeps even 16 full player plots comfortably below the relay's 64-KiB event ceiling.
+    // 729 one-byte cell codes per 9³ plot keeps all 16 competitors below the relay's 64-KiB event ceiling.
     private static String encodeBlocks(Map<Integer,String> blocks){
         char[] data=new char[CELLS];Arrays.fill(data,'0');blocks.forEach((i,v)->{int n=CODEBOOK.indexOf(v);if(i>=0&&i<CELLS&&n>=0)data[i]=(char)('1'+n);});return new String(data);
     }
     private static Map<Integer,String> decodeBlocks(String data){
-        if(data.length()!=CELLS)throw new IllegalArgumentException("Invalid 8³ board");Map<Integer,String> blocks=new LinkedHashMap<>();
+        if(data.length()!=CELLS)throw new IllegalArgumentException("Invalid 9³ board");Map<Integer,String> blocks=new LinkedHashMap<>();
         for(int i=0;i<data.length();i++){int n=data.charAt(i)-'0';if(n<0||n>CODEBOOK.size())throw new IllegalArgumentException("Invalid palette code");if(n>0)blocks.put(i,CODEBOOK.get(n-1));}return blocks;
     }
     private static void publish(){
@@ -506,21 +574,24 @@ public final class MemoryBuilders {
         var j=new JsonObject();j.addProperty("session",session);j.addProperty("sequence",++sequence);j.addProperty("size",SIZE);j.addProperty("phase",phase.name());j.addProperty("round",round);j.addProperty("ticks",ticks);j.addProperty("winner",winner);
         if(arena!=null)j.add("arena",json(arena));if(phase==Phase.MEMORISE||phase==Phase.RESULT||phase==Phase.FINISHED)j.addProperty("target",encodeBlocks(target));
         var p=new JsonObject();palette.forEach(p::addProperty);j.add("palette",p);
-        var people=new JsonArray();for(var b:PLAYERS.values()){var v=new JsonObject();v.addProperty("id",b.id);v.addProperty("name",b.name);v.addProperty("plot",b.plot);v.addProperty("alive",b.alive);v.addProperty("score",b.score);v.addProperty("entered",b.entered);v.addProperty("outsideTicks",b.outsideTicks);v.addProperty("eliminated",b.eliminated);v.addProperty("blocks",encodeBlocks(b.blocks));people.add(v);}j.add("players",people);
+        var people=new JsonArray();for(var b:PLAYERS.values()){var v=new JsonObject();v.addProperty("id",b.id);v.addProperty("name",b.name);v.addProperty("plot",b.plot);v.addProperty("alive",b.alive);v.addProperty("score",b.score);v.addProperty("entered",b.entered);v.addProperty("outsideTicks",b.outsideTicks);v.addProperty("eliminated",b.eliminated);v.addProperty("eliminationRound",b.eliminationRound);v.addProperty("blocks",encodeBlocks(b.blocks));people.add(v);}j.add("players",people);
         PartyGamesRelayClient.publishMemorySnapshot(j);
     }
     static synchronized void applySnapshot(JsonObject j){
         if(authority||PartyGamesRelayClient.isHost())return;
         try{String sid=j.get("session").getAsString();long seq=j.get("sequence").getAsLong();
             if(!sid.matches("[A-Za-z0-9-]{1,64}")||seq<0||j.get("size").getAsInt()!=SIZE||sid.equals(lastSession)&&seq<=lastSequence||active()&&!sid.equals(session))return;
-            Phase next=Phase.valueOf(j.get("phase").getAsString());if(next==Phase.IDLE){if(sid.equals(session))clear();lastSession=sid;lastSequence=seq;return;}
+            Phase next=Phase.valueOf(j.get("phase").getAsString());if(next==Phase.IDLE){if(sid.equals(session)){
+                if(phase==Phase.FINISHED&&j.has("ticks")&&j.get("ticks").getAsInt()<=0){ticks=0;maybeReturn();}
+                clear();
+            }lastSession=sid;lastSequence=seq;return;}
             var mc=Minecraft.getInstance();if(mc.level==null||otherGame())return;
             Arena a=arena(j.getAsJsonObject("arena"));if(!valid(a)||a.warp().isBlank()||active()&&arena!=null&&!arena.equals(a))return;
             var roster=new LinkedHashMap<String,Builder>();var used=new HashSet<Integer>();
             for(var v:j.getAsJsonArray("players")){
                 var p=v.getAsJsonObject();int n=p.get("plot").getAsInt();String id=p.get("id").getAsString(),name=p.get("name").getAsString();
                 if(n<0||n>=a.plots().size()||!used.add(n)||roster.size()>=a.plots().size()||id.length()>80||name.length()>64||roster.containsKey(id))return;
-                var b=new Builder(id,name,n);b.alive=p.get("alive").getAsBoolean();b.score=Math.max(0,Math.min(100,p.get("score").getAsInt()));b.entered=p.has("entered")&&p.get("entered").getAsBoolean();b.outsideTicks=p.has("outsideTicks")?Math.max(0,Math.min(BuildingArenaRules.RETURN_TICKS,p.get("outsideTicks").getAsInt())):0;b.eliminated=p.has("eliminated")?p.get("eliminated").getAsString():"";if(!Set.of("","score","boundary","disconnect").contains(b.eliminated))return;b.blocks.putAll(decodeBlocks(p.get("blocks").getAsString()));roster.put(b.id,b);
+                var b=new Builder(id,name,n);b.alive=p.get("alive").getAsBoolean();b.score=Math.max(0,Math.min(100,p.get("score").getAsInt()));b.entered=p.has("entered")&&p.get("entered").getAsBoolean();b.outsideTicks=p.has("outsideTicks")?Math.max(0,Math.min(BuildingArenaRules.RETURN_TICKS,p.get("outsideTicks").getAsInt())):0;b.eliminated=p.has("eliminated")?p.get("eliminated").getAsString():"";if(!Set.of("","score","boundary","disconnect").contains(b.eliminated))return;b.eliminationRound=p.has("eliminationRound")?Math.max(0,Math.min(10000,p.get("eliminationRound").getAsInt())):0;b.blocks.putAll(decodeBlocks(p.get("blocks").getAsString()));roster.put(b.id,b);
             }
             String local=PartyGamesRelayClient.playerId();if(!roster.containsKey(local))return;
             Map<String,Integer> items=new LinkedHashMap<>();for(var e:j.getAsJsonObject("palette").entrySet())if(BLOCKS.contains(e.getKey()))items.put(e.getKey(),Math.max(0,Math.min(CELLS,e.getValue().getAsInt())));
@@ -533,18 +604,63 @@ public final class MemoryBuilders {
         }catch(RuntimeException ignored){}
     }
     static synchronized List<BlockPos> floorPlots(){if(!active()&&BuildGuess.visible())return BuildGuess.floorPlots();Arena a=active()?arena:selectedArena();if(a==null||!visible())return List.of();var list=new ArrayList<BlockPos>();if(a.reference()!=null)list.add(a.reference());list.addAll(a.plots());return List.copyOf(list);}
+    private static List<Builder> roundEliminated(){
+        return PLAYERS.values().stream().filter(b->!b.alive&&b.eliminationRound==round).sorted(Comparator.comparingInt(b->b.plot)).toList();
+    }
+    private static int effectAge(Builder builder){
+        var out=roundEliminated();int index=out.indexOf(builder);
+        return index<0?Integer.MIN_VALUE:MemoryBuilderShowRules.effectAge(ticks,out.size(),index);
+    }
+    private static net.minecraft.world.phys.Vec3 plotMiddle(BlockPos p,double height){
+        return new net.minecraft.world.phys.Vec3(p.getX()+SIZE*.5,p.getY()+height,p.getZ()+SIZE*.5);
+    }
+    private static UUID championSkin(Builder b){
+        if(b.skin!=null)return b.skin;
+        var mc=Minecraft.getInstance();
+        if(b.id.equals(localId)&&mc.player!=null)return mc.player.getUUID();
+        for(var member:PartyGamesRelayClient.players())if(member.id().equals(b.id))try{return UUID.fromString(member.uuid());}catch(RuntimeException ignored){}
+        if(mc.getConnection()!=null)for(var player:mc.getConnection().getOnlinePlayers())if(player.getProfile().name().equalsIgnoreCase(b.name))return player.getProfile().id();
+        return UUID.nameUUIDFromBytes(("OfflinePlayer:"+b.name).getBytes(StandardCharsets.UTF_8));
+    }
+    static synchronized GuardianFrame guardianView(){
+        if(!active()||arena==null||arena.reference()==null||returned()||Minecraft.getInstance().level!=world)return null;
+        var home=plotMiddle(arena.reference(),SIZE+2.5);
+        if(phase==Phase.RESULT){
+            var out=roundEliminated();
+            for(int i=0;i<out.size();i++){
+                int age=MemoryBuilderShowRules.effectAge(ticks,out.size(),i);
+                if(!MemoryBuilderShowRules.showing(age))continue;
+                var b=out.get(i);BlockPos plot=arena.plots().get(b.plot);var aim=plotMiddle(plot,2);
+                var flying=new ArrayList<RenderBlock>();
+                if(MemoryBuilderShowRules.destroyed(age))b.blocks.forEach((k,v)->flying.add(new RenderBlock(blockPos(plot,k,SIZE),v)));
+                return new GuardianFrame(session,round,home,aim,b.plot,age,List.copyOf(flying),null,-1);
+            }
+        }
+        if(phase==Phase.FINISHED){
+            var survivors=PLAYERS.values().stream().filter(b->b.alive).toList();
+            if(survivors.size()==1){
+                var b=survivors.get(0);var champ=new ChampionView(championSkin(b),b.name,plotMiddle(arena.plots().get(b.plot),1));
+                return new GuardianFrame(session,round,home,null,-1,-1,List.of(),champ,Math.max(0,MemoryBuilderShowRules.FINALE-ticks));
+            }
+        }
+        return new GuardianFrame(session,round,home,null,-1,-1,List.of(),null,-1);
+    }
     static synchronized List<RenderBlock> renderBlocks(){
         if(!active()&&BuildGuess.visible())return BuildGuess.renderBlocks();
         if(!active()||arena==null||returned()||Minecraft.getInstance().level!=world)return List.of();var list=new ArrayList<RenderBlock>();
         if(phase==Phase.MEMORISE||phase==Phase.RESULT||phase==Phase.FINISHED)target.forEach((k,v)->list.add(new RenderBlock(blockPos(arena.reference(),k,SIZE),v)));
-        for(var b:PLAYERS.values())b.blocks.forEach((k,v)->list.add(new RenderBlock(blockPos(arena.plots().get(b.plot),k,SIZE),v)));return List.copyOf(list);
+        for(var b:PLAYERS.values()){
+            if(!b.alive&&(phase==Phase.FINISHED||phase==Phase.RESULT&&b.eliminationRound==round&&MemoryBuilderShowRules.destroyed(effectAge(b))))continue;
+            b.blocks.forEach((k,v)->list.add(new RenderBlock(blockPos(arena.plots().get(b.plot),k,SIZE),v)));
+        }
+        return List.copyOf(list);
     }
     static synchronized void hud(GuiGraphicsExtractor g){
         if(BuildGuess.active()){BuildGuess.hud(g);return;}
         if(!active())return;var mc=Minecraft.getInstance();var me=PLAYERS.get(localId);if(me==null||mc.player==null)return;
         int cx=g.guiWidth()/2,y=g.guiHeight()-28;
         String model=MemoryBuildersRules.patternName(round).toUpperCase(Locale.ROOT);
-        String title=switch(phase){case MEMORISE->"MEMORISE • "+model;case BUILD->me.alive?"RECREATE "+model+" • PLOT "+(me.plot+1):"SPECTATING • "+model;case RESULT->"ACCURACY • "+model;case FINISHED->winner;default->"";};
+        String title=switch(phase){case MEMORISE->(me.alive?"YOUR PLOT "+(me.plot+1)+" • ":"")+"MEMORISE "+model;case BUILD->me.alive?"YOUR PLOT "+(me.plot+1)+" • RECREATE "+model:"SPECTATING • "+model;case RESULT->"ACCURACY • "+model;case FINISHED->winner;default->"";};
         boolean minimized=PartyGamesClient.gameScreenMinimized();
         if(minimized){
             g.centeredText(mc.font,Component.literal(mc.font.plainSubstrByWidth(title+" • "+((ticks+19)/20)+"s • F8",g.guiWidth()-8)),cx,7,0xffffcf58);
@@ -563,6 +679,14 @@ public final class MemoryBuilders {
             g.fill(cx-94,42,cx+94,65,0xdd291e2c);
             String note=phase==Phase.FINISHED?"MATCH COMPLETE • RETURNED":me.eliminated.equals("boundary")?"OUT OF PLOT • ELIMINATED":"ELIMINATED • RETURNED";
             g.centeredText(mc.font,Component.literal(note),cx,49,0xffff9999);return;
+        }
+        if((phase==Phase.MEMORISE||phase==Phase.BUILD)&&me.alive&&mc.level==world&&!inPlot(me,mc.player)){
+            BlockPos corner=arena.plots().get(me.plot);
+            double dx=corner.getX()+SIZE/2.0-mc.player.getX(),dz=corner.getZ()+SIZE/2.0-mc.player.getZ();
+            double degrees=Math.toDegrees(Math.atan2(-dx,dz))-mc.player.getYRot();
+            int bearing=Math.floorMod((int)Math.round(degrees/45),8);
+            String hint="↑↗→↘↓↙←↖".charAt(bearing)+" YOUR PLOT "+(me.plot+1)+" • "+(int)Math.ceil(Math.hypot(dx,dz))+"m";
+            g.centeredText(mc.font,Component.literal(hint),cx,minimized?19:39,0xff60e3ff);
         }
         if(phase==Phase.BUILD&&me.alive&&mc.level==world&&!inPlot(me,mc.player)){
             int outside=Math.max(localOutsideTicks,me.outsideTicks);

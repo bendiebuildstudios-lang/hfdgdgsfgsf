@@ -130,6 +130,14 @@ final class QuickDuelUi {
         }
         for(int row=0;row<b.rows();row++)for(int col=0;col<b.cols();col++){
             int n=row*b.cols()+col,px=x+col*c,py=y+row*c;
+            if(c<5){
+                // At extreme GUI scale, a flat per-cell swatch is still a valid and
+                // exact click target; avoid drawing oversized circles or inverted margins.
+                int colour;
+                if(b.game()==QuickDuelState.Game.MEMORY_MATCH)colour=QuickDuelState.matched(n)?0xff68d98d:QuickDuelState.imageAt(n)>=0?GOLD:0xff7363ac;
+                else {int value=QuickDuelState.cell(n);colour=value==0?0xff304f93:sideColour(value-1);if(winning[n])colour=GOLD;}
+                g.fill(px,py,px+c,py+c,colour);continue;
+            }
             if(b.game()==QuickDuelState.Game.MEMORY_MATCH){memory(g,n,px,py,c,hover);continue;}
             int value=QuickDuelState.cell(n);
             if(b.game()==QuickDuelState.Game.CONNECT_FOUR){

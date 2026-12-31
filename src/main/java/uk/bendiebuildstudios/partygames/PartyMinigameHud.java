@@ -129,13 +129,13 @@ public final class PartyMinigameHud implements HudElement {
             int per=Math.max(1,Math.min(8,(g.guiWidth()/2-6)/20));
             int shown=Math.min(roster.size(),per*2);
             for(int i=0;i<shown;i++){
-                var m=roster.get(i);int x=g.guiWidth()-23-(i%per)*20,py=6+(i/per)*22;
+                var m=roster.get(i);int x=g.guiWidth()-23-(i%per)*20,py=30+(i/per)*22;
                 g.fill(x-1,py-1,x+19,py+19,0xc91a2938);
                 net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g,PartyLobbySkins.skin(m),x,py,18);
                 var player=PartyMinigameState.players().stream().filter(p->p.name.equalsIgnoreCase(m.name())).findFirst().orElse(null);
                 if(player!=null&&!player.alive){g.fill(x,py,x+18,py+18,0x99111111);g.centeredText(mc.font,Component.literal("×"),x+9,py+4,0xffff6666);}
             }
-            if(roster.size()>shown)g.text(mc.font,Component.literal("+"+(roster.size()-shown)),g.guiWidth()-28,50,0xffffffff);
+            if(roster.size()>shown)g.text(mc.font,Component.literal("+"+(roster.size()-shown)),g.guiWidth()-28,74,0xffffffff);
         }
     }
     private static void hungerLocalVitals(GuiGraphicsExtractor g,Minecraft mc,PartyMinigameState.PlayerState me){
@@ -261,7 +261,7 @@ public final class PartyMinigameHud implements HudElement {
         }
         if(!PartyGamesClient.gameScreenMinimized()){
         if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US) {
-            int right=graphics.guiWidth()-10,y=10;
+            int right=graphics.guiWidth()-10,y=30;
             for(PartyMinigameState.PlayerState member:PartyMinigameState.players()){
                 int colour=member.alive?suitColour(member.woolColour):0xff858585;
                 String label=member.name+(member.id.equals(localMemberId)?" (YOU)":"");
@@ -272,7 +272,7 @@ public final class PartyMinigameHud implements HudElement {
                 y+=14;
             }
         } else if(PartyMinigameState.game()==PartyMinigameState.Game.HIDE_AND_SEEK)
-            PartyGamesGameScreen.drawPartyHeadsCentered(graphics,graphics.guiWidth(),8,visibleMembers);
+            PartyGamesGameScreen.drawPartyHeadsCentered(graphics,graphics.guiWidth(),30,visibleMembers);
         else if(PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES)PartyGamesGameScreen.drawPartyHeads(graphics,graphics.guiWidth(),54,visibleMembers);
         }
         if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES){

@@ -32,6 +32,7 @@ public final class PartyCheckersScreen extends Screen {
     public PartyCheckersScreen(){super(Component.literal("Checkers"));boardAtInit=PartyCheckersState.hasMatch();lobbyAtInit=PartyGamesRelayClient.lobbyCode();if(boardAtInit)selected=PartyCheckersPopout.takeSelection();}
     public static void open(){
         if(!PartyTabletopPolicy.allow("checkers"))return;
+        SharedPartyGame.selectForOpen("checkers");
         if(!PartyCheckersState.hasMatch()&&(!PartyCheckersState.incomingInviter().isBlank()||!PartyCheckersState.outgoingTarget().isBlank()))openInvitations();
         else Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
     }
@@ -49,7 +50,7 @@ public final class PartyCheckersScreen extends Screen {
                 Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
             });
             add("PARTY 1V1 • INVITE PLAYER",cx-menuW/2,height/2-12,menuW,28,PartyCheckersScreen::openInvitations);
-            add("PARTY",cx-menuW/2,height/2+24,menuW,24,SharedPartyGame::open);
+            add("PARTY",cx-menuW/2,height/2+24,menuW,24,()->SharedPartyGame.openFor("checkers"));
             add("CHECKERS SHOP",cx-footW-4,height-44,footW,24,()->{shopOpen=true;shopPage=0;selectedPreviewId="";shopConfirm=false;shopMessage="";clearWidgets();init();});
             add("INVENTORY",cx+4,height-44,footW,24,()->{inventoryOpen=true;clearWidgets();init();});
         }else if(inventoryOpen){

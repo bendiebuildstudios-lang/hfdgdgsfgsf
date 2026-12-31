@@ -12,15 +12,15 @@ import net.minecraft.network.chat.Component;
 /** Simple, fully interactive lobby and in-round screen for the party minigames. */
 public final class PartyMinigameScreen extends Screen {
     private String lobbyCodeAtInit = "";
-    private boolean activeAtInit;
+    private boolean activeAtInit,resultAtInit;
     public PartyMinigameScreen() { super(Component.literal("Party Minigames")); }
 
     @Override protected void init() {
         lobbyCodeAtInit = PartyGamesRelayClient.lobbyCode();
-        activeAtInit = PartyMinigameState.active();
+        activeAtInit = PartyMinigameState.active();resultAtInit=!activeAtInit&&PartyMinigameState.resultVisible();
         int cx = width / 2;
         int y = Math.max(72, Math.min(height - 92, height / 2 - 50));
-        if (!PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.ROCK_PAPER_SCISSORS&&!PartyMinigameState.winner().isBlank()){
+        if(resultAtInit){
             addWide("BACK TO PARTY",cx-90,height-48,180,SharedPartyGame::open);add("CLOSE",width-82,12,()->Minecraft.getInstance().gui.setScreen(null));return;
         }
         if (!PartyMinigameState.active()) {
@@ -134,6 +134,7 @@ public final class PartyMinigameScreen extends Screen {
     @Override public void tick() {
         super.tick();
         String currentLobbyCode = PartyGamesRelayClient.lobbyCode();
+        if(resultAtInit&&!PartyMinigameState.active()&&!PartyMinigameState.resultVisible()){Minecraft.getInstance().gui.setScreen(null);return;}
         if (PartyMinigameState.active() != activeAtInit || !currentLobbyCode.equals(lobbyCodeAtInit))
             Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
     }
@@ -166,7 +167,13 @@ public final class PartyMinigameScreen extends Screen {
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         int cx = width / 2;
-        if (PartyMinigameState.game()==PartyMinigameState.Game.ROCK_PAPER_SCISSORS&&(PartyMinigameState.active()||!PartyMinigameState.winner().isBlank())) {
+        if(resultAtInit&&!PartyMinigameState.active()){
+            graphics.fill(0,0,width,height,0xF0101728);
+            graphics.centeredText(font,Component.literal("ROUND COMPLETE"),cx,40,0xFFFFD84D);
+            graphics.centeredText(font,Component.literal(font.plainSubstrByWidth(PartyMinigameState.winnerDetails(),Math.max(10,width-24))),cx,Math.max(55,height/2-8),0xFFFFFFFF);
+            super.extractRenderState(graphics,mouseX,mouseY,delta);return;
+        }
+        if (PartyMinigameState.game()==PartyMinigameState.Game.ROCK_PAPER_SCISSORS&&PartyMinigameState.active()) {
             boolean active=PartyMinigameState.active();int pw=Math.min(width-14,354),left=cx-pw/2;
             graphics.fill(left,16,left+pw,59,0xe516132b);graphics.fill(left,16,left+pw,19,0xffffcf58);
             graphics.centeredText(font,Component.literal("ROCK • PAPER • SCISSORS"),cx,25,0xffffffff);
@@ -203,24 +210,6 @@ public final class PartyMinigameScreen extends Screen {
                 : PartyGamesRelayClient.isHost() ? "HOST: CHOOSE A MINIGAME" : "WAITING FOR THE PARTY HOST";
             graphics.centeredText(font, Component.literal(lobbyMessage), cx, 58, 0xFFFFFFFF);
             graphics.centeredText(font, Component.literal(PartyGamesRelayClient.status()), cx, 78, 0xFFB8C8FF);
-            int podiumWidth = Math.min(300, width - 32);
-            int podiumLeft = cx - podiumWidth / 2;
-            int podiumTop = 104;
-            graphics.fill(podiumLeft, podiumTop, podiumLeft + podiumWidth, podiumTop + 116, 0xDD171820);
-            graphics.fill(podiumLeft, podiumTop, podiumLeft + podiumWidth, podiumTop + 4, 0xFFFFD84D);
-            graphics.centeredText(font, Component.literal("WINNERS PODIUM"), cx, podiumTop + 14, 0xFFFFE45C);
-            if(!PartyMinigameState.winner().isBlank())
-                graphics.centeredText(font,Component.literal(PartyMinigameState.winnerDetails()),cx,podiumTop+34,0xFFFFFFFF);
-            int stepWidth = Math.max(42, (podiumWidth - 32) / 3);
-            int firstX = cx - stepWidth - 8;
-            int secondX = cx - stepWidth / 2;
-            int thirdX = cx + 8;
-            graphics.fill(firstX, podiumTop + 56, firstX + stepWidth, podiumTop + 96, 0xFFB78B35);
-            graphics.fill(secondX, podiumTop + 72, secondX + stepWidth, podiumTop + 96, 0xFF8D96A5);
-            graphics.fill(thirdX, podiumTop + 82, thirdX + stepWidth, podiumTop + 96, 0xFF9A6848);
-            graphics.centeredText(font, Component.literal("1ST"), firstX + stepWidth / 2, podiumTop + 66, 0xFFFFFFFF);
-            graphics.centeredText(font, Component.literal("2ND"), secondX + stepWidth / 2, podiumTop + 78, 0xFFFFFFFF);
-            graphics.centeredText(font, Component.literal("3RD"), thirdX + stepWidth / 2, podiumTop + 84, 0xFFFFFFFF);
         } else {
             graphics.centeredText(font, Component.literal(PartyMinigameState.game().name().replace('_',' ')), cx, 54, 0xFFFFD84D);
             graphics.centeredText(font, Component.literal(PartyMinigameState.status()), cx, 72, 0xFFFFFFFF);

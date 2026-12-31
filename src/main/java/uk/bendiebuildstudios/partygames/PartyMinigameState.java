@@ -664,7 +664,7 @@ public final class PartyMinigameState {
                 client.player.sendSystemMessage(Component.literal("§cChoose a saved Hide and Seek map before testing."));
                 return;
             }
-            if(PartyMapEditor.botIds().isEmpty()){
+            if(!PracticeBots.custom()&&PartyMapEditor.botIds().isEmpty()){
                 client.player.sendSystemMessage(Component.literal("§cSave a practice bot spawn in this map with /amap setbot 1 before testing Hide and Seek."));
                 return;
             }
@@ -676,13 +676,26 @@ public final class PartyMinigameState {
         } else if(selected==Game.AMONG_US||selected==Game.MURDER_MYSTERY||selected==Game.HIDE_AND_SEEK) {
             List<PartyGamesRelayClient.Player> placed=new ArrayList<>();
             placed.add(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid));
-            for(int i:PartyMapEditor.botIds())
-                placed.add(new PartyGamesRelayClient.Player("practice-bot-"+i,"Bot "+i,false,""));
-            if(placed.size()==1&&selected==Game.MURDER_MYSTERY)placed.add(new PartyGamesRelayClient.Player("practice-bot-1","Bot 1",false,""));
+            if(PracticeBots.custom()){
+                var roster=PracticeBots.roster();
+                if(roster.isEmpty()){client.player.sendSystemMessage(Component.literal("§cYour practice lobby is empty. Use /partybots invite <name>."));return;}
+                var missing=roster.stream().filter(bot->PartyMapEditor.botSpawn(bot.slot())==null).map(PracticeBots.Bot::name).toList();
+                if(!missing.isEmpty()){client.player.sendSystemMessage(Component.literal("§cMissing bot spawns on this map: "+String.join(", ",missing)+". Aim at the floor and use /partybots spawn <name>."));return;}
+                for(var bot:roster)placed.add(new PartyGamesRelayClient.Player("practice-bot-"+bot.slot(),bot.name()+" [Bot]",false,""));
+            }else{
+                for(int i:PartyMapEditor.botIds())placed.add(new PartyGamesRelayClient.Player("practice-bot-"+i,"Bot "+i,false,""));
+                if(placed.size()==1&&selected==Game.MURDER_MYSTERY)placed.add(new PartyGamesRelayClient.Player("practice-bot-1","Bot 1",false,""));
+            }
             practice=placed;
         } else {
+            String botName="Practice Bot";
+            if(selected==Game.ROCK_PAPER_SCISSORS&&PracticeBots.custom()){
+                var roster=PracticeBots.roster();
+                if(roster.isEmpty()){client.player.sendSystemMessage(Component.literal("§cInvite a practice bot with /partybots invite <name> first."));return;}
+                botName=roster.get(0).name()+" [Bot]";
+            }
             practice=List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid),
-                new PartyGamesRelayClient.Player("practice-bot","Practice Bot",false,""));
+                new PartyGamesRelayClient.Player("practice-bot",botName,false,""));
         }
         startRound(selected,practice,true,hotPotatoMap);
     }
@@ -926,6 +939,7 @@ public final class PartyMinigameState {
         if(roundWarp.isBlank()&&selected==Game.AMONG_US&&!activeMapName.isBlank())roundWarp="warp "+activeMapName;
         if(selected==Game.HOT_POTATO)roundWarp=HotPotatoMapPolicy.travel(activeMapName,roundWarp);
         WorldGameExclusivity.tick();
+        PartyMapEditor.finishEditingForGame();
         travel();
         if(PartyGamesRelayClient.isHost()&&!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
     }
@@ -1069,6 +1083,7 @@ public final class PartyMinigameState {
     public static synchronized void receiveAction(String from, JsonObject data) {
         if (!active || (!PartyGamesRelayClient.isHost()&&!soloTest) || data == null || (hungerTraining&&!from.equals(soloPlayerId))) return;
         if(!soloTest&&game==Game.ROCK_PAPER_SCISSORS&&data.has("action")&&"leave_arena".equals(data.get("action").getAsString())&&data.has("target")&&Integer.toString(round).equals(data.get("target").getAsString())&&!localPlayerId().equals(from)){handlePlayerDisconnect(from);return;}
+        if(!soloTest&&game==Game.HOT_POTATO&&data.has("action")&&"leave_arena".equals(data.get("action").getAsString())&&data.has("target")&&Integer.toString(round).equals(data.get("target").getAsString())&&!localPlayerId().equals(from)){handlePlayerDisconnect(from);return;}
         if(!soloTest && (game==Game.AMONG_US||game==Game.MURDER_MYSTERY||game==Game.HIDE_AND_SEEK)
                 && data.has("action")&&"leave_arena".equals(data.get("action").getAsString())
                 && data.has("target")&&Integer.toString(round).equals(data.get("target").getAsString())
@@ -2276,8 +2291,10 @@ public final class PartyMinigameState {
         if (game == Game.HUNGER_GAMES && !hungerTraining) excludeClearedHungerRoster();
         end("GAME ENDED BY HOST");
     }
+    static synchronized void dismissResult(){resultUntil=0;winner="";}
     public static synchronized void leaveGame(){
-        if(active&&!soloTest&&!PartyGamesRelayClient.isHost()&&(game==Game.AMONG_US||game==Game.MURDER_MYSTERY||game==Game.HIDE_AND_SEEK||game==Game.ROCK_PAPER_SCISSORS)){
+        if(hungerTraining){stopTraining();return;}
+        if(active&&!soloTest&&!PartyGamesRelayClient.isHost()&&(game==Game.AMONG_US||game==Game.MURDER_MYSTERY||game==Game.HIDE_AND_SEEK||game==Game.HOT_POTATO||game==Game.ROCK_PAPER_SCISSORS)){
             leftArenaRound=round;leftArenaSession=lastSession;
             PartyGamesRelayClient.sendMinigameAction("leave_arena",Integer.toString(round));
         }

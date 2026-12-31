@@ -54,10 +54,12 @@ final class FamilyCardsSmoke {
     solo.join("me");solo.join("bee");solo.join("frog");check(solo.start(now),"practice setup");
     Set<String> bots=Set.of("bee","frog");
     if(!solo.judge.equals("me"))check(solo.submit("me",solo.hand("me").get(0),now+1),"practice human answer");
-    solo.tick(now+1300,bots);
+    check(!solo.tick(now+1300,bots),"bots wait so the cards can be read");
+    solo.tick(now+PartyCardRules.BOT_SUBMIT_DELAY_MS+PartyCardRules.BOT_STAGGER_MS,bots);
     check(solo.phase==PartyCardRules.Phase.JUDGE,"bot responses");
-    if(solo.judge.equals("me"))check(solo.choose("me",solo.options.get(0),now+1400),"practice human judge");
-    else check(solo.tick(now+3000,bots),"practice bot judge");
+    long judgeStart=solo.deadline-PartyCardRules.JUDGE_MS;
+    if(solo.judge.equals("me"))check(solo.choose("me",solo.options.get(0),judgeStart+1000),"practice human judge");
+    else {check(!solo.tick(judgeStart+2000,bots),"bot judge reading time");check(solo.tick(judgeStart+PartyCardRules.BOT_JUDGE_DELAY_MS,bots),"practice bot judge");}
     check(solo.phase==PartyCardRules.Phase.RESULT,"practice round scored");
     check(new HashSet<>(PartyCardRules.ANSWERS).size()==PartyCardRules.ANSWERS.size(),"answer deck unique");
     check(PartyCardRules.ANSWERS.size()>=PartyCardRules.MAX_PLAYERS*PartyCardRules.HAND_SIZE,"deck capacity");

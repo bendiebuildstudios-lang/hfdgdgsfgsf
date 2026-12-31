@@ -750,19 +750,30 @@ public final class PartyGamesGameScreen extends Screen {
     // instead of constructing mobs, tracking data and skin objects each frame.
     private static net.minecraft.client.multiplayer.ClientLevel previewLevel;
     private static final java.util.LinkedHashMap<String,LivingEntity> PREVIEW_MOBS=new java.util.LinkedHashMap<>(16,.75f,true);
-    private static final java.util.Set<String> FAILED_PREVIEWS=new java.util.HashSet<>();
+    // Do not permanently blacklist all player-shaped previews (all NPC pets use
+    // the same render type). Cool down just the failed instance/model and retry.
+    private static final java.util.LinkedHashMap<String,Long> PREVIEW_RETRY_AT=new java.util.LinkedHashMap<>(16,.75f,true);
+    private static boolean previewRetryReady(String key){
+        return System.currentTimeMillis()>=PREVIEW_RETRY_AT.getOrDefault(key,0L);
+    }
+    private static void previewFailed(String key,String message,RuntimeException ex){
+        if(previewRetryReady(key))System.err.println("[Party Games] "+message+" ("+ex+")");
+        PREVIEW_RETRY_AT.put(key,System.currentTimeMillis()+2500L);
+        while(PREVIEW_RETRY_AT.size()>128)PREVIEW_RETRY_AT.remove(PREVIEW_RETRY_AT.keySet().iterator().next());
+    }
     public static void clearPreviewIfWorldChanged(net.minecraft.client.multiplayer.ClientLevel level){
-        if(previewLevel!=level){PREVIEW_MOBS.clear();FAILED_PREVIEWS.clear();previewLevel=level;}
+        if(previewLevel!=level){PREVIEW_MOBS.clear();PREVIEW_RETRY_AT.clear();previewLevel=level;}
     }
     static LivingEntity previewMob(String pet,String accessory){
         var level=Minecraft.getInstance().level;if(level==null||pet==null||pet.isBlank())return null;
         clearPreviewIfWorldChanged(level);
-        String key=pet+"|"+accessory;
-        if(FAILED_PREVIEWS.contains(key))return null;
+        final String selectedAccessory=accessory==null?"":accessory;
+        String key=pet+"|"+selectedAccessory;
+        if(!previewRetryReady("model:"+key))return null;
         var cached=PREVIEW_MOBS.get(key);if(cached!=null)return cached;
         try{
             LivingEntity mob=CosmeticProfile.isNpcPet(pet)?new PartyNpcPet(level,pet):switch(pet){
-                case "wolf" -> new Wolf(petEntityType("wolf"),level){@Override public net.minecraft.world.item.DyeColor getCollarColor(){return net.minecraft.world.item.DyeColor.values()[new int[]{14,3,4,5,6,9,10,11,1,15}[accessory.startsWith("wolf_dye_")?Integer.parseInt(accessory.substring(9)):CosmeticProfile.dye()]];}};
+                case "wolf" -> new Wolf(petEntityType("wolf"),level){@Override public net.minecraft.world.item.DyeColor getCollarColor(){int dye=CosmeticProfile.dye();if(selectedAccessory.startsWith("wolf_dye_"))try{dye=Math.floorMod(Integer.parseInt(selectedAccessory.substring(9)),10);}catch(NumberFormatException ignored){}return net.minecraft.world.item.DyeColor.values()[new int[]{14,3,4,5,6,9,10,11,1,15}[dye]];}};
                 case "toy_duck" -> new Chicken(petEntityType("chicken"),level);
                 case "mini_bee" -> new Bee(petEntityType("bee"),level);
                 case "slime" -> new Slime(petEntityType("slime"),level);
@@ -775,24 +786,26 @@ public final class PartyGamesGameScreen extends Screen {
             if(mob==null)return null;
             mob.setId(-1000-Math.floorMod(key.hashCode(),10000));
             if(mob instanceof Wolf wolf)wolf.setTame(true,true);
-            PREVIEW_MOBS.put(key,mob);
+            PREVIEW_MOBS.put(key,mob);PREVIEW_RETRY_AT.remove("model:"+key);
             while(PREVIEW_MOBS.size()>24)PREVIEW_MOBS.remove(PREVIEW_MOBS.keySet().iterator().next());
             return mob;
         }catch(RuntimeException ex){
-            if(FAILED_PREVIEWS.add(key))System.err.println("[Party Games] Pet preview unavailable: "+pet+" ("+ex+")");
+            previewFailed("model:"+key,"Pet preview unavailable: "+pet,ex);
             return null;
         }
     }
     /** Vanilla inventory extraction gets absolute screen coordinates. */
     public static boolean drawPlayerPreviewSafe(GuiGraphicsExtractor graphics,int x1,int y1,int x2,int y2,int size,int mouseX,int mouseY,LivingEntity entity){
         if(entity==null||x2<=x1||y2<=y1||size<=0)return false;
+        clearPreviewIfWorldChanged(Minecraft.getInstance().level);
+        String key="render:"+entity.getUUID()+":"+System.identityHashCode(entity);
+        if(!previewRetryReady(key))return false;
         try{
             InventoryScreen.extractEntityInInventoryFollowsMouse(graphics,x1,y1,x2,y2,size,0f,mouseX,mouseY,entity);
-            return true;
+            PREVIEW_RETRY_AT.remove(key);return true;
         }catch(RuntimeException ex){
-            // A malformed model or renderer should not close the whole menu.
-            String key="render:"+entity.getType();
-            if(FAILED_PREVIEWS.add(key))System.err.println("[Party Games] Entity preview failed: "+key+" ("+ex+")");
+            // One NPC failing must not hide other NPCs, pets or the player's own preview.
+            previewFailed(key,"Entity preview failed: "+entity.getType(),ex);
             try{graphics.disableScissor();}catch(RuntimeException ignored){}
             return false;
         }
@@ -809,6 +822,7 @@ public final class PartyGamesGameScreen extends Screen {
     }
     public static void drawPetPreviewAt(GuiGraphicsExtractor graphics,net.minecraft.client.gui.Font font,int left,int top,int mouseX,int mouseY,float scale,String pet,String accessory,String particle,boolean card){
         if(pet==null||pet.isBlank()||!Float.isFinite(scale)||scale<=0)return;
+        if(accessory==null)accessory="";
         scale=Math.max(.10f,Math.min(3f,scale));
         if(card){
             if(PartyBingoPopout.enabled())PartyHudStyle.panel(graphics,left,top,Math.round(108*scale),Math.round(134*scale),PartyHudStyle.GOLD);
@@ -820,7 +834,7 @@ public final class PartyGamesGameScreen extends Screen {
         String key=pet+"|"+accessory;
         LivingEntity companion=previewMob(pet,accessory);
         boolean rendered=false;
-        if(companion!=null&&!FAILED_PREVIEWS.contains("render:"+companion.getType())){
+        if(companion!=null){
             try{
                 PartyPetHats.setHat(companion,accessory.equals("party_host")||accessory.startsWith("wolf_dye_")?"":accessory,pet);
                 if(companion instanceof Villager)companion.setItemSlot(EquipmentSlot.MAINHAND,
@@ -853,7 +867,8 @@ public final class PartyGamesGameScreen extends Screen {
                     rendered|=drawPlayerPreviewSafe(graphics,x1+offset,y1,x2+offset,y2,Math.max(1,Math.round(size*scale*(card?1.22f:1f)/parts)),mouseX,mouseY,companion);
                 }
             }catch(RuntimeException ex){
-                if(FAILED_PREVIEWS.add(key))System.err.println("[Party Games] Pet setup failed: "+pet+" ("+ex+")");
+                PREVIEW_MOBS.remove(key);
+                previewFailed("model:"+key,"Pet setup failed: "+pet,ex);
             }
         }
         graphics.pose().pushMatrix();graphics.pose().translate(left,top);graphics.pose().scale(scale,scale);

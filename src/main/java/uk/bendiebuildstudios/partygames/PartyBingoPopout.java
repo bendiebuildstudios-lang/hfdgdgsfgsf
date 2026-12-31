@@ -22,6 +22,9 @@ public final class PartyBingoPopout {
     private static int petX=-1,petY=-1,playersX=-1,playersY=-1,cardX=-1,cardY=-1;
     private static float petScale=.78F,playersScale=1.0F,cardScale=1.0F;
     private static int draggingWidget=-1,resizingWidget=-1;
+    private static PopoutGeometry.Resize resizeStart;
+    private static double resizeDx,resizeDy;
+    private static int[] resizeBase;
     static { loadLayout(); }
     private static boolean mainCardVisible = true;
     public static boolean mainCardVisible() { return mainCardVisible; }
@@ -57,9 +60,9 @@ public final class PartyBingoPopout {
     private PartyBingoPopout() {}
 
     public static boolean enabled() { return enabled; }
-    public static void toggle() { enabled = !enabled; if(enabled)hidePopoutGui=false; }
-    public static void open(){enabled=true;hidePopoutGui=false;Minecraft.getInstance().gui.setScreen(null);}
-    private static void openFull(){Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());}
+    public static void toggle() { finishWidgetEdit();enabled = !enabled; if(enabled)hidePopoutGui=false; }
+    public static void open(){finishWidgetEdit();enabled=true;hidePopoutGui=false;Minecraft.getInstance().gui.setScreen(null);}
+    private static void openFull(){finishWidgetEdit();Minecraft.getInstance().gui.setScreen(new PartyGamesGameScreen());}
     private static int playerRows(){return Math.min(5,PartyGamesGameScreen.displayPlayers().size());}
     private static int playersHeight(){return 23+playerRows()*15+(PartyGamesGameScreen.displayPlayers().size()>5?12:0);}
     private static int gridSize(){return PartyGamesGameState.mode==PartyGamesGameState.Mode.ARCADE_4X4?4:5;}
@@ -88,7 +91,7 @@ public final class PartyBingoPopout {
         int[] size=sizes(widget);return position(width,height,widget,size[0],size[1]);
     }
 
-    public static void toggleMinimized() { hidePopoutGui = !hidePopoutGui; saveLayout(); }
+    public static void toggleMinimized() { finishWidgetEdit();hidePopoutGui = !hidePopoutGui; saveLayout(); }
     public static boolean hideEntireGui() { return hidePopoutGui; }
     public static boolean hideCountdown() { return hideCountdown; }
     public static boolean hideRecentCalls() { return hideRecentCalls; }
@@ -97,6 +100,7 @@ public final class PartyBingoPopout {
     public static void render(GuiGraphicsExtractor g) {
         if (!enabled || !PartyGamesGameState.active || PartyGamesGameState.won) return;
         Minecraft mc = Minecraft.getInstance();
+        if(!(mc.gui.screen() instanceof ChatScreen))finishWidgetEdit();
         int w = g.guiWidth(), h = g.guiHeight();
         if (!hidePopoutGui) {
             if (popoutPetsVisible && !CosmeticProfile.equipped().isEmpty()) {
@@ -107,7 +111,7 @@ public final class PartyBingoPopout {
             if (!PartyGamesGameState.hideBingoHeadsForHunger) drawPlayers(g, mc, w, h);
             drawCard(g, mc, w, h);
             drawBingoButton(g, mc, w, h);
-            if(popoutSettingsOpen)drawResizeHandles(g,w,h);
+            drawResizeHandles(g,w,h,popoutSettingsOpen);
             drawRecentCallsAndCaption(g,mc,w);
         }
         String[] labels={"⚙","↗",hidePopoutGui?"+":"−"};
@@ -125,7 +129,7 @@ public final class PartyBingoPopout {
         int left=Math.max(8,width-218),top=30;
         PartyHudStyle.panel(g,left,top,width-8-left,164,PartyHudStyle.GOLD);
         g.text(mc.font,Component.literal("POPOUT SETTINGS"),left+8,top+8,PartyHudStyle.GOLD);
-        g.text(mc.font,Component.literal("Drag headers / bottom-right handles"),left+8,top+21,PartyHudStyle.MUTED);
+        g.text(mc.font,Component.literal("Drag headers / either gold corner"),left+8,top+21,PartyHudStyle.MUTED);
         var values=settingValues();
         for(int i=0;i<SETTING_NAMES.length;i++){
             int y=top+35+i*17;
@@ -135,16 +139,28 @@ public final class PartyBingoPopout {
         }
     }
     private static String onOff(boolean value){return value?"ON":"OFF";}
+    private static PopoutGeometry.Area editArea(int width,int height){return new PopoutGeometry.Area(4,4,Math.max(5,width-4),Math.max(5,height-4));}
+    private static PopoutGeometry.Rect widgetRect(int width,int height,int widget){
+        int[] pos=position(width,height,widget),size=sizes(widget);float scale=widgetScale(widget);
+        return new PopoutGeometry.Rect(pos[0],pos[1],Math.max(1,Math.round(size[0]*scale)),Math.max(1,Math.round(size[1]*scale)));
+    }
+    private static void widgetPosition(int widget,int x,int y){
+        if(widget==0){petX=x;petY=y;}else if(widget==1){playersX=x;playersY=y;}else{cardX=x;cardY=y;}
+    }
     private static boolean beginWidgetEdit(double x,double y,int width,int height){
-        for(int i=0;i<3;i++){
+        // Card corners and header are directly editable. Settings still enable editing
+        // the other two widgets and provide their existing show/hide and reset controls.
+        for(int i:new int[]{2,1,0}){
+            if(i!=2&&!popoutSettingsOpen)continue;
             if(i==0&&(!popoutPetsVisible||CosmeticProfile.equipped().isEmpty())||i==1&&(!popoutPlayersVisible||PartyGamesGameState.hideBingoHeadsForHunger))continue;
-            int[] pos=position(width,height,i),size=sizes(i);float scale=widgetScale(i);
-            int left=pos[0],top=pos[1],w=Math.round(size[0]*scale),h=Math.round(size[1]*scale);
-            boolean resize=x>=left+w-12&&x<=left+w+2&&y>=top+h-12&&y<=top+h+2;
-            boolean drag=x>=left&&x<=left+w&&y>=top&&y<=top+13;
-            if(!resize&&!drag)continue;
-            if(i==0){petX=left;petY=top;}else if(i==1){playersX=left;playersY=top;}else{cardX=left;cardY=top;}
-            resizingWidget=resize?i:-1;draggingWidget=resize?-1:i;return true;
+            var r=widgetRect(width,height,i);
+            var corner=PopoutGeometry.corner(r,x,y);
+            boolean drag=x>=r.x()&&x<r.right()&&y>=r.y()&&y<r.y()+13;
+            if(corner==null&&!drag)continue;
+            widgetPosition(i,r.x(),r.y());
+            if(corner!=null){resizeDx=resizeDy=0;resizeStart=new PopoutGeometry.Resize(r,corner,x,y);resizeBase=sizes(i);resizingWidget=i;draggingWidget=-1;}
+            else{draggingWidget=i;resizingWidget=-1;resizeStart=null;resizeBase=null;}
+            return true;
         }
         return false;
     }
@@ -166,18 +182,30 @@ public final class PartyBingoPopout {
         saveLayout();return true;
     }
     public static boolean handleChatDrag(Screen screen,MouseButtonEvent event,double dx,double dy){
-        if(!enabled||!(screen instanceof ChatScreen)||!popoutSettingsOpen||event.button()!=0)return false;
-        if(draggingWidget>=0){if(draggingWidget==0){petX+=Math.round(dx);petY+=Math.round(dy);}
-            else if(draggingWidget==1){playersX+=Math.round(dx);playersY+=Math.round(dy);}
-            else{cardX+=Math.round(dx);cardY+=Math.round(dy);}return true;}
-        if(resizingWidget>=0){float s=widgetScale(resizingWidget)+(float)((dx+dy)/180.0);
-            s=Math.max(0.65F,Math.min(1.8F,s));if(resizingWidget==0)petScale=s;else if(resizingWidget==1)playersScale=s;else cardScale=s;return true;}
+        if(!enabled||hidePopoutGui||!(screen instanceof ChatScreen)||event.button()!=0)return false;
+        var area=editArea(screen.width,screen.height);
+        if(draggingWidget>=0){
+            var r=PopoutGeometry.move(area,widgetRect(screen.width,screen.height,draggingWidget),dx,dy);
+            widgetPosition(draggingWidget,r.x(),r.y());return true;
+        }
+        if(resizingWidget>=0&&resizeStart!=null&&resizeBase!=null){
+            if(!java.util.Arrays.equals(resizeBase,sizes(resizingWidget))){finishWidgetEdit();return true;}
+            float max=Math.max(.1f,Math.min(1.8f,Math.min((screen.width-10f)/resizeBase[0],(screen.height-34f)/resizeBase[1])));
+            resizeDx+=dx;resizeDy+=dy;
+            var next=PopoutGeometry.aspect(area,resizeStart,resizeStart.mouseX()+resizeDx,resizeStart.mouseY()+resizeDy,resizeBase[0],resizeBase[1],.65f,max);
+            float s=next.scale();if(resizingWidget==0)petScale=s;else if(resizingWidget==1)playersScale=s;else cardScale=s;
+            widgetPosition(resizingWidget,next.rect().x(),next.rect().y());return true;
+        }
         return false;
+    }
+    private static boolean finishWidgetEdit(){
+        boolean changed=draggingWidget>=0||resizingWidget>=0;
+        draggingWidget=-1;resizingWidget=-1;resizeStart=null;resizeBase=null;
+        if(changed)saveLayout();return changed;
     }
     public static boolean handleChatRelease(Screen screen,MouseButtonEvent event){
         if(!(screen instanceof ChatScreen)||event.button()!=0)return false;
-        boolean changed=draggingWidget>=0||resizingWidget>=0;draggingWidget=-1;resizingWidget=-1;
-        if(changed)saveLayout();return changed;
+        return finishWidgetEdit();
     }
     private static float safeScale(String value){try{float s=Float.parseFloat(value);return Float.isFinite(s)?Math.max(.65f,Math.min(1.8f,s)):1f;}catch(RuntimeException ex){return 1f;}}
     private static void loadLayout(){
@@ -208,13 +236,13 @@ public final class PartyBingoPopout {
         }catch(Exception ignored){}
     }
 
-    private static void drawResizeHandles(GuiGraphicsExtractor g,int width,int height){
+    private static void drawResizeHandles(GuiGraphicsExtractor g,int width,int height,boolean settings){
         for(int i=0;i<3;i++){
+            if(i!=2&&!settings)continue;
             if(i==0&&(!popoutPetsVisible||CosmeticProfile.equipped().isEmpty())||i==1&&(!popoutPlayersVisible||PartyGamesGameState.hideBingoHeadsForHunger))continue;
-            int[] pos=position(width,height,i),size=sizes(i);float scale=widgetScale(i);
-            int x=pos[0],y=pos[1],w=Math.round(size[0]*scale),h=Math.round(size[1]*scale);
-            g.fill(x+2,y,x+w-2,y+2,PartyHudStyle.MINT);
-            g.fill(x+w-7,y+h-7,x+w,y+h,PartyHudStyle.GOLD);
+            var r=widgetRect(width,height,i);
+            if(settings)g.fill(r.x()+2,r.y(),r.right()-2,r.y()+2,PartyHudStyle.MINT);
+            PopoutGrip.draw(g,r);
         }
     }
     private static void drawRecentCallsAndCaption(GuiGraphicsExtractor g, Minecraft mc, int width) {
@@ -465,14 +493,14 @@ public final class PartyBingoPopout {
             return false;
         double mx = event.x(), my = event.y();
         if (mx >= screen.width-77 && mx < screen.width-56 && my >= 5 && my < 24) {
-            popoutSettingsOpen = !popoutSettingsOpen;
+            finishWidgetEdit();popoutSettingsOpen = !popoutSettingsOpen;
             return true;
         }
         if(mx>=screen.width-53&&mx<screen.width-32&&my>=5&&my<24){openFull();return true;}
         if (popoutSettingsOpen && handleSettingsClick(mx, my, screen.width)) return true;
-        if (popoutSettingsOpen&&!hidePopoutGui && beginWidgetEdit(mx,my,screen.width,screen.height)) return true;
+        if (!hidePopoutGui && beginWidgetEdit(mx,my,screen.width,screen.height)) return true;
         if (mx >= screen.width-29 && mx < screen.width-8 && my >= 5 && my < 24) {
-            hidePopoutGui = !hidePopoutGui;
+            finishWidgetEdit();hidePopoutGui = !hidePopoutGui;
             saveLayout();
             return true;
         }

@@ -15,7 +15,7 @@ final class SharedPartyGame {
     private static int ticks;
     static String canonical(String value){
         String s=value.toLowerCase(Locale.ROOT).replace("_","").replace("-","");
-        return s.equals("br")||s.equals("hg")?"hungergames":s.equals("bingo")?"british":s;
+        return s.equals("br")||s.equals("hg")?"hungergames":s.equals("bingo")?"british":s.equals("rps")?"rockpaperscissors":s;
     }
     static String title(String s){return switch(canonical(s)){
         case "british"->"BRITISH BINGO";case "american"->"AMERICAN BINGO";case "arcade"->"ARCADE BINGO";case "image"->"IMAGE BINGO";
@@ -24,7 +24,7 @@ final class SharedPartyGame {
         case "connectfour"->"CONNECT FOUR";case "tictactoe"->"TIC-TAC-TOE";case "memorymatch"->"MEMORY MATCH";
         case "drawguess"->"DRAW & GUESS";case "garticphone"->"GARTIC PHONE";case "hangman"->"HANGMAN";case "partycards"->"PARTY CARDS";case "buildguess"->"BUILD & GUESS";case "rhythm"->"KEYBOARD HERO";default->"CHECKERS";};}
     static boolean host(){return !PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost();}
-    static boolean busy(){return PartyRhythm.active()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
+    static boolean busy(){return QuickDuelState.active()||PartyCheckersState.active()||PartyRhythm.active()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
     static String current(){
         if(PartyMinigameState.active()&&PartyMinigameState.game()!=null)return canonical(PartyMinigameState.game().name());
         if(MemoryBuilders.active())return "memorybuilders";
@@ -34,6 +34,7 @@ final class SharedPartyGame {
         if(PartyFamilyCards.active())return "partycards";
         if(PartyRhythm.active())return "rhythm";
         if(PartyCheckersState.active())return "checkers";
+        if(QuickDuelState.active()&&QuickDuelState.game()!=null)return canonical(PartyTabletopPolicy.id(QuickDuelState.game()));
         if(PartyGamesGameState.active&&!PartyGamesGameState.won)return switch(PartyGamesGameState.mode){case BRITISH_90->"british";case AMERICAN_75->"american";case ARCADE_4X4->"arcade";case IMAGE_5X5->"image";};
         return game;
     }
@@ -43,6 +44,13 @@ final class SharedPartyGame {
         String id=canonical(value);if(!host()||!GAMES.contains(id)||busy())return false;
         game=id;map=arena==null?"":arena;publish();return true;
     }
+    /** Selection is a lobby preference, not a new party. Guests never override the host. */
+    static boolean selectForOpen(String value){
+        String id=canonical(value);
+        if(!GAMES.contains(id)||!host()||busy())return false;
+        return id.equals(game)||choose(id,"");
+    }
+    static void openFor(String value){selectForOpen(value);open();}
     static void noteGame(String value,String arena){if(!host()||!GAMES.contains(canonical(value)))return;game=canonical(value);map=arena==null?"":arena;publish();}
     private static void publish(){
         if(!PartyGamesRelayClient.isHost())return;

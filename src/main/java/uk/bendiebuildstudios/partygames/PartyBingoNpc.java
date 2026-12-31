@@ -32,7 +32,19 @@ public final class PartyBingoNpc {
             case BRITISH_90->"british";case AMERICAN_75->"american";case IMAGE_5X5->"image";case ARCADE_4X4->"arcade";
         };
         String key=profileKey(mode,PartyGamesGameState.imageTheme.id());
-        return profiles.has(key)?profiles.get(key).getAsString():callerSkin();
+        String selected=validSkinValue(profiles.get(key));
+        return selected.isBlank()?callerSkin():selected;
+    }
+    private static boolean validSkinUrl(String url){
+        if(url==null||url.isBlank()||url.length()>2048)return false;
+        try{
+            java.net.URI parsed=java.net.URI.create(url);
+            return parsed.getHost()!=null&&("https".equalsIgnoreCase(parsed.getScheme())||"http".equalsIgnoreCase(parsed.getScheme()));
+        }catch(RuntimeException ex){return false;}
+    }
+    private static String validSkinValue(com.google.gson.JsonElement raw){
+        if(raw==null||!raw.isJsonPrimitive()||!raw.getAsJsonPrimitive().isString())return "";
+        String url=raw.getAsString();return validSkinUrl(url)?url:"";
     }
     private static String hallKey() {
         String hall=BingoHallManager.activeHallName();
@@ -61,7 +73,7 @@ public final class PartyBingoNpc {
             z = data.has("z") ? data.get("z").getAsDouble() : 0;
             yaw = data.has("yaw") ? data.get("yaw").getAsFloat() : 0;
             name = data.has("name") ? data.get("name").getAsString() : "Bingo Caller";
-            skinUrl = data.has("skinUrl") ? data.get("skinUrl").getAsString() : "";
+            skinUrl = validSkinValue(data.get("skinUrl"));
             gameMode = data.has("gameMode") ? data.get("gameMode").getAsString() : "british";
             imageTheme = data.has("imageTheme") ? data.get("imageTheme").getAsString() : "food";
             if(data.has("skins")&&data.get("skins").isJsonObject())profiles=data.getAsJsonObject("skins");
@@ -154,7 +166,7 @@ public final class PartyBingoNpc {
     }
     public static synchronized int setSkinUrl(String value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         if(!requireHall(source))return 0; load(); String url=value==null?"":value.trim();
-        if(!(url.startsWith("https://")||url.startsWith("http://"))||url.length()>2048){source.sendFeedback(Component.literal("§cUse a direct HTTP(S) skin-image URL."));return 0;}
+        if(!validSkinUrl(url)){source.sendFeedback(Component.literal("§cUse a valid direct HTTP(S) skin-image URL."));return 0;}
         profiles.addProperty(profileKey(gameMode,imageTheme),url);skinUrl=url; return saveFeedback(source,"Skin image URL saved for "+name+".");
     }
     public static synchronized int setNumber(int value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
@@ -220,11 +232,8 @@ public final class PartyBingoNpc {
     public static synchronized String callerSkin(){
         load();
         String key=profileKey(gameMode,imageTheme);
-        if(profiles.has(key)){
-            String configuredSkin=profiles.get(key).getAsString();
-            if(!configuredSkin.isBlank())return configuredSkin;
-        }
-        return skinUrl;
+        String configuredSkin=validSkinValue(profiles.get(key));
+        return configuredSkin.isBlank()?skinUrl:configuredSkin;
     }
     public static synchronized boolean hasConfiguredSkin(){return !callerSkin().isBlank();}
     public static synchronized boolean walking(){load();return playingWalk;}

@@ -42,6 +42,7 @@ public final class QuickDuelState {
     public static synchronized boolean hasMatch(){return hasMatch;}
     public static synchronized boolean active(){return active;}
     public static synchronized boolean multiplayer(){return multiplayer;}
+    static synchronized boolean canEnd(){return !multiplayer||authority();}
     static synchronized String tablePeer(){return hasMatch&&multiplayer?(localSide()==0?opponent:authority):"";}
     public static synchronized String matchId(){return match;}
     public static synchronized int localSide(){return !multiplayer||authority()?0:1;}

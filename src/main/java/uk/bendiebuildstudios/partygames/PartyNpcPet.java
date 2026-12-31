@@ -54,35 +54,55 @@ public final class PartyNpcPet extends PartySkinPlayer {
         public Identifier id(){return DEADPOOL_TEXTURE;}
         public Identifier texturePath(){return DEADPOOL_TEXTURE;}
     },null,null,PlayerModelType.WIDE);
-    private PlayerSkin fallbackSkin(){return "deadpool_pet".equals(pet)?DEADPOOL_SKIN:super.getSkin();}
+    private PlayerSkin fallbackSkin(){
+        return "deadpool_pet".equals(pet)?DEADPOOL_SKIN:net.minecraft.client.resources.DefaultPlayerSkin.get(getUUID());
+    }
     @Override public PlayerSkin getSkin(){
         if(pet==null)return super.getSkin();
-        String url=skinSource();
-        if(url.isBlank())return fallbackSkin();
+        final String url;
+        try{url=skinSource();}catch(RuntimeException invalidConfig){return fallbackSkin();}
+        if(url==null||url.isBlank())return fallbackSkin();
         PlayerSkin cached=SKINS.get(url);
         if(cached!=null)return cached;
         if(System.currentTimeMillis()>=RETRY_AT.getOrDefault(url,0L)&&PENDING.add(url)){
-            HTTP.sendAsync(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(12)).GET().build(),
-                HttpResponse.BodyHandlers.ofInputStream()).whenComplete((response,error)->{
-                    RETRY_AT.put(url,System.currentTimeMillis()+30_000L);
-                    if(error!=null||response==null){PENDING.remove(url);return;}
-                    try(var input=response.body()){
-                        if(response.statusCode()!=200)return;
-                        byte[] bytes=input.readNBytes(262145);
-                        if(bytes.length>262144)return;
-                        var img=NativeImage.read(new java.io.ByteArrayInputStream(bytes));
-                        if(img.getWidth()!=64||img.getHeight()!=64){img.close();return;}
-                        Minecraft.getInstance().execute(()->{
-                            Identifier id=Identifier.fromNamespaceAndPath("partygames","npcskins/"+UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-                            Minecraft.getInstance().getTextureManager().register(id,new DynamicTexture(()->"Party NPC "+pet,img));
-                            ClientAsset.Texture skin=new ClientAsset.Texture(){
-                                public Identifier id(){return id;}
-                                public Identifier texturePath(){return id;}
-                            };
-                            SKINS.put(url,PlayerSkin.insecure(skin,null,null,PlayerModelType.WIDE));
-                        });
-                    }catch(Exception ignored){}finally{PENDING.remove(url);}
-                });
+            try{
+                URI uri=URI.create(url);
+                if(uri.getHost()==null||!("https".equalsIgnoreCase(uri.getScheme())||"http".equalsIgnoreCase(uri.getScheme())))
+                    throw new IllegalArgumentException("Invalid NPC image URL");
+                HTTP.sendAsync(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(12)).GET().build(),
+                    HttpResponse.BodyHandlers.ofInputStream()).whenComplete((response,error)->{
+                        RETRY_AT.put(url,System.currentTimeMillis()+30_000L);
+                        if(error!=null||response==null){PENDING.remove(url);return;}
+                        try(var input=response.body()){
+                            if(response.statusCode()!=200)return;
+                            byte[] bytes=input.readNBytes(262145);
+                            if(bytes.length>262144)return;
+                            var img=NativeImage.read(new java.io.ByteArrayInputStream(bytes));
+                            if(img.getWidth()!=64||img.getHeight()!=64){img.close();return;}
+                            try{
+                                Minecraft.getInstance().execute(()->{
+                                    DynamicTexture texture=null;
+                                    try{
+                                        Identifier id=Identifier.fromNamespaceAndPath("partygames","npcskins/"+UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                                        texture=new DynamicTexture(()->"Party NPC "+pet,img);
+                                        Minecraft.getInstance().getTextureManager().register(id,texture);
+                                        ClientAsset.Texture skin=new ClientAsset.Texture(){
+                                            public Identifier id(){return id;}
+                                            public Identifier texturePath(){return id;}
+                                        };
+                                        SKINS.put(url,PlayerSkin.insecure(skin,null,null,PlayerModelType.WIDE));
+                                    }catch(RuntimeException ignored){
+                                        if(texture==null)img.close();else texture.close();
+                                    }
+                                });
+                            }catch(RuntimeException stopped){img.close();}
+                        }catch(Exception ignored){}finally{PENDING.remove(url);}
+                    });
+            }catch(RuntimeException invalidRequest){
+                // A bad/expired configured skin may fall back, but must never
+                // break the menu entity extraction or blacklist every NPC.
+                RETRY_AT.put(url,System.currentTimeMillis()+30_000L);PENDING.remove(url);
+            }
         }
         return fallbackSkin();
     }

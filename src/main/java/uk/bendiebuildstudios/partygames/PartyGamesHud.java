@@ -52,7 +52,7 @@ public final class PartyGamesHud implements HudElement {
         PartyRewardService.render(graphics);
         if(walletClient.gui.screen()==null){PartyCheckersPopout.render(graphics);QuickDuelPopout.render(graphics);PartyFamilyCardPopout.render(graphics);}
         if (PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS
-            && (PartyMinigameState.active() || !PartyMinigameState.winner().isEmpty())) {
+            && (PartyMinigameState.active() || PartyMinigameState.resultVisible())) {
             if(!PartyGamesClient.gameScreenMinimized())renderRockPaperScissors(graphics);
             return;
         }
@@ -60,7 +60,7 @@ public final class PartyGamesHud implements HudElement {
         Minecraft client = Minecraft.getInstance();
         int width = graphics.guiWidth();
         int centre = width / 2;
-        if (!PartyBingoPopout.hideEntireGui() && !PartyBingoPopout.enabled() && PartyBingoPopout.mainPlayersVisible()) PartyGamesGameScreen.drawPartyHeads(graphics, width);
+        if (!PartyBingoPopout.hideEntireGui() && !PartyBingoPopout.enabled() && PartyBingoPopout.mainPlayersVisible()) PartyGamesGameScreen.drawPartyHeads(graphics, width,30);
         if (!(client.gui.screen() instanceof PartyGamesGameScreen)&&!(client.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) PartyBingoPopout.render(graphics);
         int max = PartyGamesGameState.maximumCalls();
         int calls = PartyGamesGameState.called.size();

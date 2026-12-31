@@ -35,6 +35,11 @@ jobs:
         run: |
           bash tests/hot-potato-map-smoke.sh
           bash tests/hunger-powerup-smoke.sh
+          bash tests/memory-builder-show-smoke.sh
+          bash tests/drawing-solo-smoke.sh
+          mkdir -p /tmp/hangman-session
+          javac -d /tmp/hangman-session src/main/java/uk/bendiebuildstudios/partygames/HangmanRound.java src/main/java/uk/bendiebuildstudios/partygames/HangmanSessionPolicy.java tests/HangmanSessionSmoke.java
+          java -cp /tmp/hangman-session uk.bendiebuildstudios.partygames.HangmanSessionSmoke
           bash tests/profile-smoke.sh
           bash tests/hunger-smoke.sh
           bash tests/checkers-smoke.sh

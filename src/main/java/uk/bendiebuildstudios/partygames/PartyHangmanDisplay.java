@@ -36,7 +36,8 @@ public final class PartyHangmanDisplay {
     private static final Map<String,String> selected=new LinkedHashMap<>();
     private static boolean loaded;
     private static Placement preview,remote;
-    private static Object previewLevel;
+    private static Object previewLevel,victoryLevel;
+    private static net.minecraft.world.phys.Vec3 victoryAnchor;
     private static long previewUntil,remoteAt,lastPublish,remoteSequence,sequence;
     private static int previewMisses=6;
     private static String remoteScope="",publishScope="";
@@ -113,6 +114,7 @@ public final class PartyHangmanDisplay {
         var old=map.get(k);if(old!=null)p=new Placement(p.name(),p.x(),p.y(),p.z(),p.surface(),p.rotation(),old.warp());map.put(k,p);String oldSelected=selected.put(d,k);
         try{write();}
         catch(Exception ex){if(old==null)map.remove(k);else map.put(k,old);if(oldSelected==null)selected.remove(d);else selected.put(d,oldSelected);return feedback(s,"Could not save the Hangman display.",false);}
+        if(!PartyHangman.hasMatch()){preview=p;previewLevel=Minecraft.getInstance().level;previewMisses=0;previewUntil=System.currentTimeMillis()+60_000;}
         lastPublish=0;return feedback(s,"Saved and selected '"+name+"'. Preview with /amap hangmandisplay preview "+name+"; assign its warp with /amap hangmandisplay warp "+name+" <warp-name>.",true);
     }
     private static synchronized int select(String name,FabricClientCommandSource s){
@@ -148,13 +150,20 @@ public final class PartyHangmanDisplay {
         return feedback(s,"Previewing '"+p.name()+"' with "+previewMisses+" Steve pieces for one minute.",true);
     }
     private static synchronized void cancelPreview(){preview=null;previewUntil=0;previewLevel=null;}
+    static synchronized void roundChanged(){cancelPreview();remote=null;remoteScope="";remoteSequence=remoteAt=0;lastPublish=0;victoryAnchor=null;victoryLevel=null;}
+    static synchronized void celebrateAtPlayer(){
+        var c=Minecraft.getInstance();if(c.player==null||c.level==null)return;var f=c.player.getLookAngle();
+        double len=Math.hypot(f.x,f.z);double dx=len<1e-6?0:f.x/len*5,dz=len<1e-6?5:f.z/len*5;
+        victoryAnchor=c.player.position().add(dx,3.1,dz);victoryLevel=c.level;
+    }
+    private static boolean victoryVisible(){return victoryAnchor!=null&&victoryLevel==Minecraft.getInstance().level&&PartyHangman.displayPhase()==1&&PartyHangman.resultAge()<2400;}
     private static synchronized int list(FabricClientCommandSource s){
         load();String active=selected.getOrDefault(dimension(),"");var labels=new ArrayList<String>();
         for(var p:displays().values())labels.add((key(p.name()).equals(active)?"✓ ":"")+p.name()+(p.warp().isBlank()?" (no warp)":" → "+p.warp()));
         return feedback(s,labels.isEmpty()?"No saved Hangman displays in this dimension.":"Hangman displays: "+String.join(", ",labels),true);
     }
     private static int help(FabricClientCommandSource s){
-        return feedback(s,"Look at front-centre floor: /amap hangmandisplay set <name> • use <name> • preview <name> [0-6] • preview stop • remove <name> • warp <name> <warp-name> • goto <name> • list. Virtual display only; play with /hangman.",true);
+        return feedback(s,"Look at front-centre floor: /amap hangmandisplay set <name> • use <name> • preview <name> [0-6] • preview stop • remove <name> • warp <name> <warp-name> • goto <name> • list. Virtual display only; right-click the display or use /hangman. The live word and hints appear above it.",true);
     }
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         return ClientCommands.literal("hangmandisplay").executes(c->help(c.getSource()))
@@ -183,7 +192,20 @@ public final class PartyHangmanDisplay {
         if(!PartyHangman.multiplayer()||PartyHangman.isAuthoritative())return local();
         return remote!=null&&remoteScope.equals(scope())&&System.currentTimeMillis()-remoteAt<=EXPIRE?remote:null;
     }
-    public static synchronized boolean visible(){return activePlacement()!=null;}
+    public static synchronized boolean visible(){return activePlacement()!=null||victoryVisible();}
+    /** Right-click the actual virtual set piece to open its existing Hangman keyboard. */
+    public static synchronized boolean interact(){
+        var c=Minecraft.getInstance();if(c.player==null||c.level==null||c.gui.screen()!=null||WorldGameExclusivity.active())return false;
+        var p=activePlacement();if(p==null)return false;
+        var eye=c.player.getEyePosition(1f);var ray=c.player.getLookAngle();
+        double reach=Math.min(6.0,c.player.blockInteractionRange());
+        if(c.hitResult!=null&&c.hitResult.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)
+            reach=Math.min(reach,eye.distanceTo(c.hitResult.getLocation())+.035);
+        int misses=previewing()?previewMisses:PartyHangman.displayWrong();
+        double contact=HangmanSessionPolicy.displayHit(p.x(),p.surface(),p.z(),p.rotation(),misses,eye.x,eye.y,eye.z,ray.x,ray.y,ray.z,reach);
+        if(!Double.isFinite(contact))return false;
+        PartyHangman.openWorld();return true;
+    }
     public static synchronized void tick(){
         previewing();
         String current=scope();
@@ -210,7 +232,9 @@ public final class PartyHangmanDisplay {
         }catch(RuntimeException ignored){}
     }
     public static synchronized void render(LevelRenderContext ctx,PoseStack stack){
-        var p=activePlacement();if(p==null)return;
+        var p=activePlacement();if(p==null){if(victoryVisible()){
+            var anchor=victoryAnchor;long age=PartyHangman.resultAge();stack.pushPose();try{stack.translate(anchor.x,anchor.y,anchor.z);fireworks(ctx,stack,age,0);}finally{stack.popPose();}
+        }return;}
         var client=Minecraft.getInstance();
         if(client.player==null||client.player.distanceToSqr(p.x()+.5,p.surface(),p.z()+.5)>4096)return;
         int misses=previewing()?previewMisses:Math.max(0,Math.min(6,PartyHangman.displayWrong()));
@@ -232,7 +256,48 @@ public final class PartyHangmanDisplay {
                 boolean vanilla=client.getResourceManager().getResource(STEVE).isPresent();
                 ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(vanilla?STEVE:WHITE),(pose,out)->figure(out,pose,misses,vanilla));
             }
+            long age=PartyHangman.resultAge();
+            if(!previewing()&&PartyHangman.displayPhase()==1&&age<2400)fireworks(ctx,stack,age,4.35f);
         }finally{stack.popPose();}
+        if(!previewing()&&PartyHangman.hasMatch())wordDisplay(ctx,stack,p);
+    }
+    /** Purely visual, fixed-position rising sparks followed by three colored bursts. */
+    private static void fireworks(LevelRenderContext ctx,PoseStack stack,long age,float base){
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(WHITE),(pose,out)->{
+            int[] colors={0xffffd84d,0xff56e0c4,0xffff7899,0xffb990ff,0xfff4f9ff};
+            for(int b=0;b<3;b++){
+                long at=age-b*220L;if(at<0||at>1950)continue;float cx=(b-1)*1.45f,cz=.3f+(b%2)*.65f;
+                if(at<450){float yy=base+1.5f*at/450f;for(int i=0;i<6;i++){float y=yy-i*.105f;float q=.032f;box(out,pose,cx-q,y-q,cz-q,cx+q,y+q,cz+q,colors[(i+b)%colors.length]);}continue;}
+                double t=(at-450)/1000.0,fade=1-t/1.5;if(fade<=0)continue;
+                for(int i=0;i<28;i++){
+                    double a=i*2.399963,up=-.85+1.7*(i+.5)/28,flat=Math.sqrt(1-up*up),v=.9+(i%5)*.20;
+                    float xx=cx+(float)(Math.cos(a)*flat*v*t),zz=cz+(float)(Math.sin(a)*flat*v*t),yy=base+1.5f+(float)(up*v*t-.48*t*t);
+                    float q=(float)(.048*fade);box(out,pose,xx-q,yy-q,zz-q,xx+q,yy+q,zz+q,colors[(i+b)%colors.length]);
+                }
+            }
+        });
+    }
+    /** Native text submit uses the exact camera snapshot, only revealed dashes/letters and public hint. */
+    private static void wordDisplay(LevelRenderContext ctx,PoseStack stack,Placement p){
+        var state=ctx.levelState().cameraRenderState;if(state==null||state.pos==null)return;
+        var font=Minecraft.getInstance().font;
+        String word=PartyHangman.displayMask(),hint=PartyHangman.displayCategory(),turn=PartyHangman.displayTurn();
+        if(word.isBlank())return;
+        double x=p.x()+.5,y=p.surface()+5.12,z=p.z()+.5;
+        double dx=state.pos.x-x,dy=state.pos.y-y,dz=state.pos.z-z;
+        float scale=Math.max(.018f,Math.min(.04f,3.25f/Math.max(1,font.width(word))));
+        stack.pushPose();try{
+            stack.translate(x,y,z);stack.mulPose(Axis.YP.rotationDegrees((float)Math.toDegrees(Math.atan2(dx,dz))));
+            stack.mulPose(Axis.XP.rotationDegrees((float)-Math.toDegrees(Math.atan2(dy,Math.hypot(dx,dz)))));stack.scale(scale,-scale,scale);
+            int color=PartyHangman.displayPhase()==1?0xff68e2c3:PartyHangman.displayPhase()==2?0xffff8d9e:0xfff4f9ff;
+            submitLabel(ctx,stack,font,word,-13,color);
+            submitLabel(ctx,stack,font,"THEME: "+hint,0,0xffffd84d);
+            submitLabel(ctx,stack,font,turn,12,0xff68e2c3);
+        }finally{stack.popPose();}
+    }
+    private static void submitLabel(LevelRenderContext ctx,PoseStack stack,net.minecraft.client.gui.Font font,String text,int y,int color){
+        ctx.submitNodeCollector().submitText(stack,-font.width(text)/2f,y,Component.literal(text).getVisualOrderText(),true,
+            net.minecraft.client.gui.Font.DisplayMode.NORMAL,FULL_BRIGHT,color,0x780e1524,0);
     }
     /** Six blocky, intact toy pieces; no wounds, rope, effects, or in-world entity. */
     private static void figure(VertexConsumer out,PoseStack.Pose p,int m,boolean skin){

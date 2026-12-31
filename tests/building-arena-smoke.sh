@@ -14,7 +14,9 @@ public final class BuildingArenaSmoke {
         check(BuildingArenaRules.warpName("Bingo-Hall_2").equals("Bingo-Hall_2"),"valid independent arena warp");
         for(String bad:new String[]{"", "no spaces", "warp admin", "/warp foo", "foo;op admin","foo\nstop","foo:bar","foo/../../x","x".repeat(49)})
             check(BuildingArenaRules.warpName(bad).isEmpty(),"command injection rejected");
-        check(BuildingArenaRules.inside(0,0,0,8)&&BuildingArenaRules.inside(7.99,7.99,7.99,8),"inside 8³");
+        check(BuildingArenaRules.inside(0,0,0,8)&&BuildingArenaRules.inside(7.99,7.99,7.99,8),"legacy inside 8³");
+        check(BuildingArenaRules.inside(8.99,8.99,8.99,9)&&!BuildingArenaRules.inside(9.26,1,1,9),"9³ boundary");
+        check(BuildingArenaRules.inside(4.5,1,4.5,9)&&BuildingArenaRules.inside(14.99,14.99,14.99,15)&&!BuildingArenaRules.inside(15.26,1,1,15),"Memory Builders centre and fifteen-block Build & Guess");
         check(BuildingArenaRules.inside(-.2,-.5,8.2,8),"slab and edge tolerances");
         check(!BuildingArenaRules.inside(-.26,0,1,8)&&!BuildingArenaRules.inside(8.26,0,1,8)&&!BuildingArenaRules.inside(1,-.61,1,8)&&!BuildingArenaRules.inside(1,8.26,1,8),"outside all 3 axes");
         check(!BuildingArenaRules.inside(Double.NaN,0,0,8)&&!BuildingArenaRules.inside(Double.POSITIVE_INFINITY,0,0,8),"malformed telemetry");

@@ -107,8 +107,8 @@ public final class PartyMapEditor {
  /** Selects a saved map from the in-game Play Map screen without requiring a command source. */
  public static synchronized boolean selectForMenu(String name,String requestedMode){
   String safe=safeName(name),gameMode=normaliseGameMode(requestedMode);
-  if(!mapHasGameMode(safe,gameMode)||!load(safe))return false;
-  mapName=safe;activeMap=safe;recording=false;beacons=true;mapGameMode=gameMode;
+  if(!mapHasGameMode(safe,gameMode)||!finishEditingForGame()||!load(safe))return false;
+  mapName=safe;activeMap=safe;recording=false;beacons=false;mapGameMode=gameMode;
   return true;
  }
  /** Creates a mode-specific map from the in-game Create Map screen. */
@@ -316,6 +316,14 @@ public final class PartyMapEditor {
   BlockPos p=Minecraft.getInstance().player.blockPosition();boundsPos2=new Point(p.getX(),p.getY()-1,p.getZ());
   try{saveToDisk();source.sendFeedback(Component.literal("§aAmap corner 2 saved. Use /amap fillinside to fill the rectangle, or keep walking the outline."));return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save corner 2."));return 0;}
  }
+ /** Game entry is an implicit done: preserve edits before moving, and hide all editing markers. */
+ static boolean finishEditingForGame(){
+  if(!recording&&!beacons)return true;
+  recording=false;beacons=false;lastPoint=null;
+  if(mapName.isBlank())return true;
+  try{saveToDisk();activeMap=mapName;return true;}
+  catch(IOException ex){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§cCouldn't save the current map while leaving edit mode. Existing saved map wasn't overwritten; use /amap save to retry."));return false;}
+ }
  public static int done(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(mapName.isBlank()){source.sendFeedback(Component.literal("§cNo map creation is active."));return 0;}
   recording=false;beacons=false;
@@ -391,7 +399,10 @@ public final class PartyMapEditor {
   if(meetingButton!=null){JsonArray button=new JsonArray();button.add(meetingButton.x());button.add(meetingButton.y());button.add(meetingButton.z());root.add("meetingButton",button);}
   if(waypoint!=null){JsonArray mark=new JsonArray();mark.add(waypoint.x());mark.add(waypoint.y());mark.add(waypoint.z());root.add("waypoint",mark);}
   JsonObject bots=new JsonObject();botSpawns.forEach((id,point)->{JsonArray pos=new JsonArray();pos.add(point.x());pos.add(point.y());pos.add(point.z());bots.add(Integer.toString(id),pos);});root.add("bots",bots);
-  Files.writeString(file(mapName),root.toString(),StandardCharsets.UTF_8);
+  var target=file(mapName);var tmp=target.resolveSibling(target.getFileName()+".tmp");
+  Files.writeString(tmp,root.toString(),StandardCharsets.UTF_8);
+  try{Files.move(tmp,target,java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+  catch(java.nio.file.AtomicMoveNotSupportedException ex){Files.move(tmp,target,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
  }
  public static int setTheme(String requested,String theme,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
