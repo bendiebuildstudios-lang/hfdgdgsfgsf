@@ -44,6 +44,7 @@ public final class PartyParade {
     private static final Map<String,Long> SKIN_RETRY=new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.net.http.HttpClient SKIN_HTTP=java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(8)).build();
     private static final Set<String> SKIN_SLOTS=Set.of("hook","mickey","walt","buzz","woody","marcher_a","marcher_b","marcher_c","princess_blue","princess_gold","princess_rose","princess_green","mirabel","isabela","ralph","vanellope","judy","nick","jessie","bo_peep","mr_incredible","elastigirl","peter_pan","pinocchio","jack_skellington","joy","sadness","thor","black_panther","loki","doctor_strange","scarlet_witch","miguel","merida","linguini","ellie","barley","hulk","ironman","starlord","rocket","stitch","deadpool","alien","surprise","walle","cars","tech1","tech2","tech3");
+    static List<String> wardrobeRoles(){return SKIN_SLOTS.stream().sorted().toList();}
     private static final Set<String> RETIRED=new LinkedHashSet<>();
     private static final Map<String,PartySkinPlayer> MODELS=new LinkedHashMap<>();
     private static boolean loaded;
@@ -260,7 +261,7 @@ public final class PartyParade {
         save();MODELS.clear();return say(s,"Saved local costume for "+role+".",true);
     }
     private static PlayerSkin localSkin(String role,PlayerSkin fallback){
-        String url=LOCAL_SKINS.getOrDefault(role,"");if(url.isBlank())return fallback;
+        String override=CharacterWardrobe.skin("parade_"+role);String url=override.isBlank()?LOCAL_SKINS.getOrDefault(role,""):override;if(url.isBlank())return fallback;
         var cached=SKIN_CACHE.get(url);if(cached!=null)return cached;
         if(System.currentTimeMillis()>=SKIN_RETRY.getOrDefault(url,0L)&&SKIN_PENDING.add(url)){
             try{var request=java.net.http.HttpRequest.newBuilder(java.net.URI.create(url)).timeout(java.time.Duration.ofSeconds(10)).GET().build();

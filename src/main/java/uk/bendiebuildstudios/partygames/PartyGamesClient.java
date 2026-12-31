@@ -175,6 +175,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         amap.addChild(PartyRhythmRide.setupCommands().build());
         amap.addChild(PartyMemoryFour.setupCommands().build());
         amap.addChild(PartyStageShow.commands().build());
+        amap.addChild(CharacterWardrobe.commands().build());
         amap.addChild(PartyBoardTables.commands().requires(src->authorizedDeveloper()).build());
         amap.addChild(PartyHangmanDisplay.commands().build());
         amap.addChild(PartyParade.commands().build());

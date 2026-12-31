@@ -18,6 +18,10 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -47,6 +51,12 @@ public final class PartyStageShow {
     private static Object cachedMirrorWorld;
     private static ItemStack cachedMirrorStack=ItemStack.EMPTY;
     private static long mirrorRetryAt;
+    private record StageAvatar(String role,PartyNpcPet npc){}
+    private record NativeFrame(Stage stage,String session,StageShowFrames.Data data,long ms,Set<String> ids){}
+    private static final Map<String,StageAvatar> ACTORS=new HashMap<>();
+    private static Object actorWorld;
+    private static String actorSession="";
+    private static NativeFrame nativeFrame;
     private static final Map<String,String> SELECTED=new HashMap<>(),LAST_VARIANTS=new HashMap<>();
     private static final LinkedHashSet<String> RETIRED=new LinkedHashSet<>();
     private static final Map<String,StageShowFrames.Data> CACHE=new HashMap<>();
@@ -349,7 +359,7 @@ public final class PartyStageShow {
     private static void retire(String id){if(id==null||id.isEmpty())return;RETIRED.add(id);while(RETIRED.size()>40)RETIRED.remove(RETIRED.iterator().next());}
     private static void clear(boolean remember){
         if(remember)retire(session);if(sound!=null){try{Minecraft.getInstance().getSoundManager().stop(sound);}catch(RuntimeException ignored){}sound=null;}
-        stage=null;data=null;world=null;session=owner=variant="";shared=remote=false;
+        stage=null;data=null;world=null;session=owner=variant="";shared=remote=false;ACTORS.clear();nativeFrame=null;actorWorld=null;actorSession="";
     }
     private static void publish(boolean active){
         if(!shared||remote||stage==null||!PartyGamesRelayClient.isHost())return;
@@ -422,12 +432,66 @@ public final class PartyStageShow {
             if(s.viewer!=null){Point v=s.viewer;line(out,p,v.x-.5,v.y+.1,v.z,v.x+.5,v.y+.1,v.z,0xffffd350,5);line(out,p,v.x,v.y+.1,v.z-.5,v.x,v.y+.1,v.z+.5,0xffffd350,5);line(out,p,v.x,v.y,v.z,v.x,v.y+2,v.z,0xffffd350,5);}
         });
     }
+    static String wardrobeKey(String role){return "stage_"+role.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]","_");}
+    private static Point actorPosition(Stage s,StageShowFrames.Actor a){
+        double y=s.floor.minY()+1+a.y()*Math.max(0,s.floor.height()-1);
+        return s.floor.at(s.facing,.04+.92*a.x(),y,.04+.92*a.z());
+    }
+    static float actorYaw(PartyNightShowSetup.Facing f,double cueYaw){
+        return (float)(Math.toDegrees(Math.atan2(-f.dx(),f.dz()))+cueYaw);
+    }
+    /** Native local-only display players, using the exact projection-frame cue interpolation. */
+    public static void extract(LevelRenderState state){
+        var mc=Minecraft.getInstance();nativeFrame=null;
+        if(actorWorld!=mc.level||!actorSession.equals(session)){ACTORS.clear();actorWorld=mc.level;actorSession=session;}
+        Stage s=stage;StageShowFrames.Data ref=data;
+        if(mc.level==null||mc.player==null||s==null||ref==null||world!=mc.level||s.floor==null){ACTORS.clear();return;}
+        long ms=elapsed();Point origin=s.floor.center();
+        if(ms<0||ms>=ref.durationMs()||mc.player.distanceToSqr(origin.x,origin.y,origin.z)>384*384){ACTORS.clear();return;}
+        StageShowFrames.Pair pair=ref.pair(ms);Set<String> keep=new HashSet<>(),rendered=new HashSet<>();
+        for(StageShowFrames.Actor previous:pair.a().actors()){
+            StageShowFrames.Actor a=StageShowFrames.actorAt(previous,pair.b().actors(),pair.fraction());
+            keep.add(a.id());
+            try{
+                String role=wardrobeKey(a.role()); StageAvatar cached=ACTORS.get(a.id());
+                if(cached==null||!cached.role.equals(role)){
+                    PartyNpcPet npc=new PartyNpcPet(mc.level,"wardrobe_"+role);
+                    npc.setId(-310000-Math.floorMod(a.id().hashCode(),20000));
+                    cached=new StageAvatar(role,npc);ACTORS.put(a.id(),cached);
+                }
+                PartyNpcPet npc=cached.npc;Point pos=actorPosition(s,a);
+                float yaw=actorYaw(s.facing,a.yaw()),size=(float)(a.height()/1.8);
+                npc.setPos(pos.x,pos.y,pos.z);npc.setPose(Pose.STANDING);
+                npc.setYRot(yaw);npc.yBodyRot=yaw;npc.setYHeadRot(yaw);
+                npc.setXRot((float)(Math.sin(ms*.003+a.id().hashCode()*.01)*3.5));npc.attackAnim=0;
+                var extracted=mc.getEntityRenderDispatcher().extractEntity(npc,1f);
+                if(!(extracted instanceof AvatarRenderState avatar))continue;
+                avatar.x=pos.x;avatar.y=pos.y;avatar.z=pos.z;avatar.lightCoords=FULL_BRIGHT;avatar.nameTag=null;
+                avatar.scale=size;avatar.bodyRot=yaw;avatar.yRot=0;
+                // Cue arms-up means both empty arms raised. No real equipment or actions are sent.
+                if(a.armsUp()){
+                    avatar.leftArmPose=HumanoidModel.ArmPose.THROW_TRIDENT;
+                    avatar.rightArmPose=HumanoidModel.ArmPose.THROW_TRIDENT;avatar.attackTime=0;
+                }
+                StageShowFrames.Actor next=pair.b().actors().stream().filter(v->v.id().equals(a.id())).findFirst().orElse(previous);
+                Point before=actorPosition(s,previous),after=actorPosition(s,next);
+                float stride=(float)Math.min(.85,Math.hypot(after.x-before.x,after.z-before.z)*.35);
+                avatar.walkAnimationSpeed=stride;avatar.walkAnimationPos=(float)(ms*.006);
+                state.entityRenderStates.add(avatar);rendered.add(a.id());
+            }catch(RuntimeException modelFailure){/* The procedural actor remains visible if native extraction fails. */}
+        }
+        ACTORS.keySet().retainAll(keep);
+        nativeFrame=new NativeFrame(s,session,ref,ms,Set.copyOf(rendered));
+    }
     public static void render(LevelRenderContext ctx,PoseStack stack){
         showPreview(ctx,stack);
         Stage decorated=stage!=null?stage:decorPreviewVisible()?named(decorPreview):null;
         if(decorated!=null&&inWorld(decorated)&&decorReady(decorated))renderDecor(ctx,stack,decorated,stage!=null);
         Stage s=stage;StageShowFrames.Data ref=data;if(s==null||ref==null||s.floor==null)return;
-        long ms=elapsed();if(ms<0||ms>=ref.durationMs())return;Point origin=s.floor.center();var player=Minecraft.getInstance().player;
+        NativeFrame frame=nativeFrame;
+        boolean sameFrame=frame!=null&&frame.stage==s&&frame.data==ref&&frame.session.equals(session);
+        long ms=sameFrame?frame.ms:elapsed();if(ms<0||ms>=ref.durationMs())return;Point origin=s.floor.center();var player=Minecraft.getInstance().player;
+        Set<String> nativeIds=sameFrame?frame.ids:Set.of();
         if(player==null||player.distanceToSqr(origin.x,origin.y,origin.z)>384*384)return;
         final StageShowFrames.Pair pair=ref.pair(ms);final boolean low=reduced;
         float nx=s.facing.dx(),nz=s.facing.dz(),rx=nz,rz=-nx;
@@ -435,7 +499,7 @@ public final class PartyStageShow {
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(p,out)->{
             projection(out,p,s.backdrop,s.facing,origin,pair.a().backdrop(),pair.b().backdrop(),pair.fraction(),rx,rz,nx,nz,low);
             projection(out,p,s.upper,s.facing,origin,pair.a().upper(),pair.b().upper(),pair.fraction(),rx,rz,nx,nz,low);
-            for(StageShowFrames.Actor a:pair.a().actors())actor(out,p,s,origin,StageShowFrames.actorAt(a,pair.b().actors(),pair.fraction()),ms,rx,rz,nx,nz);
+            for(StageShowFrames.Actor a:pair.a().actors())if(!nativeIds.contains(a.id()))actor(out,p,s,origin,StageShowFrames.actorAt(a,pair.b().actors(),pair.fraction()),ms,rx,rz,nx,nz);
         });
         stack.popPose();
     }
@@ -553,8 +617,7 @@ public final class PartyStageShow {
         }
     }
     private static void actor(VertexConsumer out,PoseStack.Pose p,Stage s,Point origin,StageShowFrames.Actor a,long ms,float rx,float rz,float nx,float nz){
-        double gy=s.floor.minY()+1+a.y()*Math.max(0,s.floor.height()-1);
-        Point pos=s.floor.at(s.facing,.04+.92*a.x(),gy,.04+.92*a.z());float x=(float)(pos.x-origin.x),y=(float)(pos.y-origin.y),z=(float)(pos.z-origin.z),scale=(float)(a.height()/1.9);
+        Point pos=actorPosition(s,a);float x=(float)(pos.x-origin.x),y=(float)(pos.y-origin.y),z=(float)(pos.z-origin.z),scale=(float)(a.height()/1.9);
         float sin=(float)Math.sin(Math.toRadians(a.yaw())),cos=(float)Math.cos(Math.toRadians(a.yaw()));
         float R=rx*cos+nx*sin,S=rz*cos+nz*sin,N=nx*cos-rx*sin,Z=nz*cos-rz*sin;
         int primary=0xff000000|a.color(),head=0xff000000|a.headColor(),dark=shade(primary,.55f),accent=shade(primary,1.23f);

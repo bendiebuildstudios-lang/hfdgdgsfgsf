@@ -137,15 +137,47 @@ public final class PartyNightShowHideArea {
           .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b))
             .executes(c->action.apply(StringArgumentType.getString(c,"name"),c.getSource())));
     }
+    private static int adjust(String name,String operation,String direction,int n,FabricClientCommandSource src){
+        try{
+            var stage=require(name);String k=key(stage);
+            if(PartyNightShow.active())return say(src,"Stop the show before adjusting its hide area.",false);
+            Saved old=saved.get(k);if(old==null)return say(src,"Mark the two hide area corners first.",false);
+            var b=old.bounds();var f=stage.facing();int x=b.minX(),y=b.minY(),z=b.minZ(),X=b.maxX(),Y=b.maxY(),Z=b.maxZ();
+            if(operation.equals("move")){
+                int dx=0,dy=0,dz=0;
+                switch(direction){case "forward"->{dx=f.dx()*n;dz=f.dz()*n;}case "backward"->{dx=-f.dx()*n;dz=-f.dz()*n;}case "left"->{dx=-f.dz()*n;dz=f.dx()*n;}case "right"->{dx=f.dz()*n;dz=-f.dx()*n;}case "up"->dy=n;case "down"->dy=-n;default->throw new IllegalArgumentException("Unknown movement direction");}
+                x+=dx;X+=dx;y+=dy;Y+=dy;z+=dz;Z+=dz;
+            }else{
+                switch(direction){case "width"->{if(f.dx()==0){x-=n;X+=n;}else{z-=n;Z+=n;}}case "height"->Y+=n;case "depth"->{switch(f){case NORTH->Z+=n;case SOUTH->z-=n;case EAST->x-=n;case WEST->X+=n;}}default->throw new IllegalArgumentException("Unknown size axis");}
+            }
+            var next=new NightShowHideBounds(x,y,z,X,Y,Z);
+            boolean wasVisible=active!=null&&active.preview&&active.key.equals(k);
+            saved.put(k,new Saved(stage.worldKey(),stage.name(),next));try{save();}catch(Exception e){saved.put(k,old);throw e;}
+            marks.remove(k);if(wasVisible&&!activate(stage,next,true))return say(src,"Saved "+next.size()+"; preview refresh unavailable. Retry preview.",true);
+            return say(src,"Hide area "+stage.name()+" is now "+next.size()+". World unchanged.",true);
+        }catch(Exception e){return say(src,e.getMessage()==null?"Could not adjust hide area.":e.getMessage(),false);}
+    }
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         var root=ClientCommands.literal("hidearea").requires(s->PartyGamesClient.authorizedDeveloper());
         for(String op:List.of("pos1","pos2","preview","clear","status"))root.then(named(op,(name,src)->run(name,src,op)));
+        for(String op:List.of("move","expand")){
+            var branch=ClientCommands.literal(op);
+            for(String direction:op.equals("move")?List.of("forward","backward","left","right","up","down"):List.of("width","height","depth")){
+                var amount=ClientCommands.argument("blocks",com.mojang.brigadier.arguments.IntegerArgumentType.integer(op.equals("move")?1:-80,160))
+                    .executes(ctx->adjust("",op,direction,com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx,"blocks"),ctx.getSource()))
+                    .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((ctx,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b))
+                       .executes(ctx->adjust(StringArgumentType.getString(ctx,"name"),op,direction,com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx,"blocks"),ctx.getSource())));
+                branch.then(ClientCommands.literal(direction).then(amount));
+            }
+            root.then(branch);
+        }
         root.then(ClientCommands.literal("guide").executes(c->{
             say(c.getSource(),"Tower visual hide area (local only; collision stays):",true);
             say(c.getSource(),"1. Look at opposite corner blocks: /amap show hidearea pos1 then pos2 [name].",true);
             say(c.getSource(),"2. /amap show hidearea preview [name] hides/restores; orange outline marks the selection.",true);
-            say(c.getSource(),"3. /amap show test [name] or start [name] applies the saved mask until show ends.",true);
-            return say(c.getSource(),"4. /amap show hidearea clear [name] removes the selection. Works with vanilla renderer and compatible Sodium 0.9.x.",true);
+            say(c.getSource(),"3. Adjust with /amap show hidearea move <direction> <blocks> or expand <width|height|depth> <signed blocks>.",true);
+            say(c.getSource(),"4. /amap show test [name] or start [name] applies the saved mask until show ends.",true);
+            return say(c.getSource(),"5. /amap show hidearea clear [name] removes the selection. Works with vanilla renderer and compatible Sodium 0.9.x.",true);
         }));
         return root;
     }

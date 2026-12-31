@@ -39,6 +39,9 @@ jobs:
           javac -d /tmp/ride-tuning src/main/java/uk/bendiebuildstudios/partygames/RideTuning.java src/main/java/uk/bendiebuildstudios/partygames/RideLyrics.java tests/RideTuningSmoke.java tests/RideLyricsSmoke.java
           java -cp /tmp/ride-tuning uk.bendiebuildstudios.partygames.RideTuningSmoke
           java -cp /tmp/ride-tuning uk.bendiebuildstudios.partygames.RideLyricsSmoke
+          mkdir -p /tmp/bingo-caller-walk
+          javac -d /tmp/bingo-caller-walk src/main/java/uk/bendiebuildstudios/partygames/BingoCallerWalk.java tests/BingoCallerWalkSmoke.java
+          java -cp /tmp/bingo-caller-walk uk.bendiebuildstudios.partygames.BingoCallerWalkSmoke
           bash tests/memory-builder-show-smoke.sh
           bash tests/drawing-solo-smoke.sh
           mkdir -p /tmp/hangman-session

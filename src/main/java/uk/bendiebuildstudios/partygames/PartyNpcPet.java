@@ -41,6 +41,8 @@ public final class PartyNpcPet extends PartySkinPlayer {
         callerHatModel=model;
     }
     private String skinSource(){
+        if(pet.startsWith("wardrobe_preview_"))return CharacterWardrobe.previewSkin(pet.substring("wardrobe_preview_".length()));
+        if(pet.startsWith("wardrobe_"))return CharacterWardrobe.skin(pet.substring("wardrobe_".length()));
         if(pet.equals("screen_host")||pet.equals("tutorial_british")){
             String selected=PartyBingoNpc.screenSkin();
             if(!selected.isBlank())return selected;
@@ -48,13 +50,23 @@ public final class PartyNpcPet extends PartySkinPlayer {
             if(PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5&&PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.FORTNITE)return FORTNITE;
             return "";
         }
-        if(pet.equals("snowwoman_olaf"))return PartyDisneySnowWoman.olafSkinUrl();
+        if(pet.equals("snowwoman_olaf")){
+            String override=CharacterWardrobe.skin("bingo_snowwoman_olaf");
+            return override==null||override.isBlank()?PartyDisneySnowWoman.olafSkinUrl():override;
+        }
         if(pet.startsWith("caller_")){
             String configured=PartyBingoNpc.callerSkin();
             if(!configured.isBlank())return configured;
             return "";
         }
         if(pet.startsWith("launcher_"))return GameLaunchers.skinSource(pet.substring(9));
+        // A wardrobe override changes only an already humanoid cosmetic's skin,
+        // never the original catalog entry, equipment, unlocks, or species/animations.
+        if(CosmeticProfile.isNpcPet(pet)){
+            String key=pet.equals("deadpool")?"deadpool_pet":pet;
+            String override=CharacterWardrobe.skin("pet_"+key);
+            if(override!=null&&!override.isBlank())return override;
+        }
         String value=CosmeticProfile.npcSkin(pet);
         return pet.equals("deadpool_pet")&&value.isBlank()?CosmeticProfile.npcSkin("deadpool"):value;
     }
@@ -69,6 +81,16 @@ public final class PartyNpcPet extends PartySkinPlayer {
     private static final PlayerSkin OLAF_SKIN=PlayerSkin.insecure(new ClientAsset.Texture(){public Identifier id(){return OLAF_TEXTURE;} public Identifier texturePath(){return OLAF_TEXTURE;}},null,null,PlayerModelType.WIDE);
     private PlayerSkin fallbackSkin(){
         if("snowwoman_olaf".equals(pet))return OLAF_SKIN;
+        String role=pet.startsWith("wardrobe_preview_")?pet.substring("wardrobe_preview_".length()):pet.startsWith("wardrobe_")?pet.substring("wardrobe_".length()):"";
+        if(role.equals("bingo_snowwoman_olaf"))return OLAF_SKIN;
+        if(role.equals("pet_deadpool_pet"))return DEADPOOL_SKIN;
+        if(role.startsWith("stage_")||role.startsWith("parade_")){
+            String folder=role.startsWith("stage_")?"stage":"parade",name=role.substring(folder.length()+1);
+            if(name.matches("[a-z0-9_]{1,64}")){
+                Identifier texture=Identifier.fromNamespaceAndPath("partygames","textures/entity/"+folder+"/"+name+".png");
+                if(Minecraft.getInstance().getResourceManager().getResource(texture).isPresent())return PlayerSkin.insecure(new ClientAsset.Texture(){public Identifier id(){return texture;}public Identifier texturePath(){return texture;}},null,null,PlayerModelType.WIDE);
+            }
+        }
         return "deadpool_pet".equals(pet)?DEADPOOL_SKIN:net.minecraft.client.resources.DefaultPlayerSkin.get(getUUID());
     }
     private static java.nio.file.Path skinCache(String url){

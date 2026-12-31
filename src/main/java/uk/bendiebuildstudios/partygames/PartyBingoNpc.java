@@ -22,6 +22,11 @@ public final class PartyBingoNpc {
     private static String name = "Bingo Caller", skinUrl = "", gameMode = "british", imageTheme = "food";
     private static int number = 1, previewTicks, walkIndex, talkTicks, captureDivider, playbackDivider;
     private static final List<WalkFrame> walkFrames = new ArrayList<>();
+    private static long lastWalkTickNanos,headPitchNanos;
+    private static double walkDistance;
+    private static float smoothedHeadPitch;
+    record RenderPose(double x,double y,double z,float yaw,float limbPhase,float limbSpeed){}
+    private static final int WALK_FRAME_TICKS=4;
     
     private PartyBingoNpc() {}
     private static JsonObject profiles=new JsonObject(), hats=new JsonObject();
@@ -73,7 +78,11 @@ public final class PartyBingoNpc {
         var data=profileData(hall);String skin=savedSkin(hall,key),hat=savedText(nested(data,"hats"),key,"");
         return new CallerLook(skin,hat);
     }
-    static synchronized String screenSkin(){return gameLook().skin();}
+    private static String wardrobeCallerSkin(String key,String existing){
+        String override=CharacterWardrobe.skin("bingo_"+key);
+        return override==null||override.isBlank()?existing:override;
+    }
+    static synchronized String screenSkin(){return wardrobeCallerSkin(profileKey(liveMode(),liveTheme()),gameLook().skin());}
     static synchronized String screenHat(){return gameLook().hatModel();}
     static synchronized String snowwomanHat(){load();return savedText(hats,"image_disney","");}
     static synchronized String callerHat(){
@@ -109,7 +118,7 @@ public final class PartyBingoNpc {
         configured=false; x=0; y=0; z=0; yaw=0; name="Bingo Caller"; skinUrl="";
         gameMode="british"; imageTheme="food"; number=1; walkFrames.clear();
         String template=BingoHallManager.themeOf(hall);if(!template.isBlank()){gameMode=List.of("british","american","arcade").contains(template)?template:"image";if(gameMode.equals("image"))imageTheme=template;}
-        recordingWalk=false; playingWalk=false; walkIndex=0; talkTicks=0; previewTicks=0;
+        recordingWalk=false; playingWalk=false; walkIndex=0; playbackDivider=0;walkDistance=0;lastWalkTickNanos=0;headPitchNanos=0;smoothedHeadPitch=0; talkTicks=0; previewTicks=0;
         try {
             JsonObject data = JsonParser.parseString(Files.readString(file(), StandardCharsets.UTF_8)).getAsJsonObject();
             configured = data.has("configured") && data.get("configured").getAsBoolean();
@@ -268,7 +277,9 @@ public final class PartyBingoNpc {
     }
     public static synchronized int playWalk(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         if(!requireHall(source))return 0;load(); if(walkFrames.size()<2){source.sendFeedback(Component.literal("§cRecord a route first with /bmap recordwalk."));return 0;}
-        walkIndex=0; playbackDivider=0; playingWalk=true; previewTicks=Math.max(20*60,walkFrames.size()*2+40);
+        walkIndex=0; playbackDivider=0;walkDistance=0;lastWalkTickNanos=System.nanoTime();playingWalk=true;
+        var first=walkFrames.get(0);x=first.x();y=first.y();z=first.z();yaw=first.yaw();
+        previewTicks=Math.max(20*60,walkFrames.size()*WALK_FRAME_TICKS+40);
         source.sendFeedback(Component.literal("§aPlaying the recorded caller walk for "+hallKey()+"."));
         return 1;
     }
@@ -286,10 +297,15 @@ public final class PartyBingoNpc {
             walkFrames.add(new WalkFrame(c.player.getX(),c.player.getY(),c.player.getZ(),c.player.getYRot()));
         }
         if (playingWalk && !walkFrames.isEmpty()) {
-            WalkFrame f=walkFrames.get(Math.min(walkIndex,walkFrames.size()-1));
-            x=f.x();y=f.y();z=f.z();yaw=f.yaw();
+            lastWalkTickNanos=System.nanoTime();
             playbackDivider++;
-            if (playbackDivider % 4 == 0) { walkIndex++; if(walkIndex>=walkFrames.size())playingWalk=false; }
+            int next=Math.min(walkFrames.size()-1,playbackDivider/WALK_FRAME_TICKS);
+            while(walkIndex<next){
+                walkDistance+=segmentDistance(walkFrames.get(walkIndex),walkFrames.get(walkIndex+1));walkIndex++;
+            }
+            RenderPose f=walkPose(0);
+            x=f.x();y=f.y();z=f.z();yaw=f.yaw();
+            if(playbackDivider>=walkFrames.size()*WALK_FRAME_TICKS)playingWalk=false;
         }
         if (talkTicks > 0) talkTicks--;
         if (previewTicks>0) previewTicks--;
@@ -306,6 +322,34 @@ public final class PartyBingoNpc {
             return new PartyDisneySnowWoman.Anchor(ax,ay,az,facing);
         }catch(Exception ignored){return null;}
     }
+    private static double segmentDistance(WalkFrame a,WalkFrame b){
+        return Math.hypot(b.x()-a.x(),b.z()-a.z());
+    }
+    private static RenderPose walkPose(double partial){
+        double t=playbackDivider+Math.max(0,Math.min(1,partial));
+        int from=Math.min(walkFrames.size()-1,(int)(t/WALK_FRAME_TICKS));
+        int to=Math.min(walkFrames.size()-1,from+1);
+        WalkFrame a=walkFrames.get(from),b=walkFrames.get(to);
+        double f=from==to?0:Math.max(0,Math.min(1,(t-from*WALK_FRAME_TICKS)/WALK_FRAME_TICKS));
+        double distance=segmentDistance(a,b);
+        // A render sample may cross the next segment boundary just before its client tick.
+        double travelled=walkDistance;
+        if(from>walkIndex)travelled+=segmentDistance(walkFrames.get(walkIndex),a);
+        travelled+=distance*f;
+        double remaining=(walkFrames.size()-1)*WALK_FRAME_TICKS-t;
+        double fade=Math.max(0,Math.min(1,Math.min(t,remaining)/2));
+        return new RenderPose(
+            BingoCallerWalk.lerp(a.x(),b.x(),f),BingoCallerWalk.lerp(a.y(),b.y(),f),BingoCallerWalk.lerp(a.z(),b.z(),f),
+            BingoCallerWalk.yaw(a.yaw(),b.yaw(),f),(float)(travelled*5),
+            (float)(Math.min(1,distance*6/WALK_FRAME_TICKS)*fade));
+    }
+    /** Sample at frame rate while ticks own the route clock; no extra route advancement on a fast GPU. */
+    static synchronized RenderPose renderPose(){
+        load();
+        if(!playingWalk||walkFrames.isEmpty())return new RenderPose(x,y,z,yaw,(float)(walkDistance*5),0);
+        double partial=(System.nanoTime()-lastWalkTickNanos)/50_000_000.0;
+        return walkPose(partial);
+    }
     public static synchronized boolean visible(){load();return configured&&(previewTicks>0||playingWalk||PartyGamesGameState.active);}
     public static synchronized double x(){load();return x;}
     public static synchronized double y(){load();return y;}
@@ -318,7 +362,7 @@ public final class PartyBingoNpc {
         load();
         if(PartyGamesGameState.active)return screenSkin();
         String configuredSkin=validSkinValue(profiles.get(configuredProfile()));
-        return configuredSkin.isBlank()?skinUrl:configuredSkin;
+        return wardrobeCallerSkin(configuredProfile(),configuredSkin.isBlank()?skinUrl:configuredSkin);
     }
     public static synchronized boolean hasConfiguredSkin(){return !callerSkin().isBlank();}
     public static synchronized boolean walking(){load();return playingWalk;}
@@ -326,10 +370,13 @@ public final class PartyBingoNpc {
     /** SoundManager tracks the true lifetime of both prerecorded number calls and announcements. */
     public static synchronized boolean isSpeaking(){load();return talkTicks > 0||PartyGamesAudio.isAnnouncementPlaying();}
     public static synchronized float headPitch(){
-        if(!isSpeaking())return 0;
-        double phase=System.nanoTime()/1_000_000_000.0*Math.PI*2.0;
-        // A repeated, visible 2 Hz downward nod throughout the entire current audio clip.
-        return (float)(11.0-11.0*Math.cos(phase*2.0));
+        long now=System.nanoTime();
+        double phase=now/1_000_000_000.0*Math.PI*2.0;
+        // Real-time nod with a short, frame-rate independent envelope at speech starts/stops.
+        float target=isSpeaking()?(float)(11.0-11.0*Math.cos(phase*2.0)):0;
+        double dt=headPitchNanos==0?0:Math.max(0,Math.min(.25,(now-headPitchNanos)/1e9));headPitchNanos=now;
+        smoothedHeadPitch+=(target-smoothedHeadPitch)*(float)(1-Math.exp(-dt/.035));
+        return smoothedHeadPitch;
     }
     public static synchronized float armSwing(){return isSpeaking()?0.0f:(float)Math.sin((System.currentTimeMillis()%1600L)/1600.0*Math.PI*2.0)*32.0f;}
 }

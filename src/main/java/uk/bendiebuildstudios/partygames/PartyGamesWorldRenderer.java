@@ -52,7 +52,7 @@ public final class PartyGamesWorldRenderer {
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
             extractTablePets(context.levelState());
-            extractHungerBots(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());
+            extractHungerBots(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());PartyStageShow.extract(context.levelState());
         });
     }
 
@@ -660,8 +660,9 @@ public final class PartyGamesWorldRenderer {
         // Preload an optional user-selected skin while the ingredients assemble, but do not show the caller yet.
         if(snow&&!PartyDisneySnowWoman.assembled()){if(presenter instanceof PartyNpcPet npc)npc.getSkin();return;}
         if(presenter instanceof PartyNpcPet npc)npc.syncCallerHat();
-        double x=snow?PartyDisneySnowWoman.callerX():PartyBingoNpc.x(),y=snow?PartyDisneySnowWoman.callerY():PartyBingoNpc.y(),z=snow?PartyDisneySnowWoman.callerZ():PartyBingoNpc.z();
-        float yaw=snow?PartyDisneySnowWoman.yaw():PartyBingoNpc.yaw();
+        var walk=PartyBingoNpc.renderPose();
+        double x=snow?PartyDisneySnowWoman.callerX():walk.x(),y=snow?PartyDisneySnowWoman.callerY():walk.y(),z=snow?PartyDisneySnowWoman.callerZ():walk.z();
+        float yaw=snow?PartyDisneySnowWoman.yaw():walk.yaw();
         presenter.setPos(x,y,z);presenter.setYRot(yaw);presenter.setYHeadRot(yaw);presenter.yBodyRot=yaw;presenter.setXRot(PartyBingoNpc.headPitch());
         if(!snow&&PartyGamesAudio.danceUntil>System.currentTimeMillis()&&PartyBingoNpc.gameMode().equals("image")&&PartyBingoNpc.imageTheme().equals("fortnite")){
             double beat=System.currentTimeMillis()*.012;
@@ -671,6 +672,9 @@ public final class PartyGamesWorldRenderer {
             presenter.attackAnim=(float)(.5+.48*Math.sin(beat*2));
         }else presenter.attackAnim=0;
         var render=c.getEntityRenderDispatcher().extractEntity(presenter,1f);
+        if(!snow&&render instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState living){
+            living.walkAnimationPos=walk.limbPhase();living.walkAnimationSpeed=walk.limbSpeed();
+        }
         render.x=x;render.y=y;render.z=z;render.lightCoords=FULL_BRIGHT;render.nameTag=null;state.entityRenderStates.add(render);
     }
     private static void billboard(LevelRenderContext context,PoseStack stack,BingoHologramManager.Position p){
