@@ -248,13 +248,15 @@ public final class PartyMapEditor {
   mapName=name;activeMap=name;BlockPos b=hit.getBlockPos();rooms.put(room.trim().toLowerCase(Locale.ROOT),new Point(b.getX(),b.getY(),b.getZ()));
   try{saveToDisk();source.sendFeedback(Component.literal("§aRoom entrance saved: "+room.trim()+"."));return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save room: "+ex.getMessage()));return 0;}
  }
+ public static boolean validTravelCommand(String value){return value!=null&&!value.isBlank()&&value.length()<=256&&value.codePoints().noneMatch(Character::isISOControl)&&value.matches("/?[A-Za-z0-9_:-]+(?: .*)?");}
  public static int setWarp(String requested,String command,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
   String value=command==null?"":command.trim();
   if(name.isBlank()||value.isBlank()){source.sendFeedback(Component.literal("§cUsage: /amap setwarp <map> <command>"));return 0;}
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
-  if(value.matches("[A-Za-z0-9_-]{1,64}"))value="warp "+value;
-  if(!value.matches("/?warp [A-Za-z0-9_-]{1,64}")){source.sendFeedback(Component.literal("Use a warp name or /warp <name>."));return 0;}
+  if(value.startsWith("/"))value=value.substring(1);
+  else if(value.matches("[A-Za-z0-9_-]{1,64}")&&!value.equalsIgnoreCase("spawn"))value="warp "+value;
+  if(!validTravelCommand(value)){source.sendFeedback(Component.literal("Use a single server command, e.g. /visit Ellaslive or /spawn."));return 0;}
   mapName=name;activeMap=name;warpCommand=value;
   try{saveToDisk();source.sendFeedback(Component.literal("§aWarp command saved for "+name+": "+value));return 1;}
   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save warp command: "+ex.getMessage()));return 0;}
