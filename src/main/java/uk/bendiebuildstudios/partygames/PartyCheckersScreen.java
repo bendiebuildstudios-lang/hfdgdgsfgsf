@@ -22,6 +22,9 @@ public final class PartyCheckersScreen extends Screen {
     private record ShopOffer(String id,String name,int price){}
     private record ShopAction(int x,int y,int w,int h,Runnable action){}
     private final java.util.ArrayList<ShopAction> shopActions=new java.util.ArrayList<>();
+    private record StoneButton(String label,int x,int y,int w,int h){}
+    private final java.util.ArrayList<StoneButton> stoneButtons=new java.util.ArrayList<>();
+    private static final net.minecraft.resources.Identifier STONE=net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft","textures/block/stone.png");
     private String selectedPreviewId="";
     private EditBox code;
     private final boolean boardAtInit;
@@ -31,6 +34,7 @@ public final class PartyCheckersScreen extends Screen {
     public static void open(){Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());}
 
     @Override protected void init(){
+        stoneButtons.clear();shopActions.clear();
         int cx=width/2;
         if(!boardAtInit){
             if(shopOpen)return; // custom catalogue uses its own drawn buttons and hit zones
@@ -71,6 +75,7 @@ public final class PartyCheckersScreen extends Screen {
 
     private void add(String label,int x,int y,int w,int h,Runnable run){
         addRenderableWidget(Button.builder(Component.literal(label),b->run.run()).bounds(x,y,w,h).build());
+        stoneButtons.add(new StoneButton(label,x,y,w,h));
     }
     private void addOwned(String id,String label,int x,int y){
         if(!CosmeticProfile.isOwned(id))return;
@@ -107,8 +112,7 @@ public final class PartyCheckersScreen extends Screen {
 
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
         int cx=width/2;
-        g.fill(0,0,width,height,0xff101725);
-        for(int i=0;i<height;i+=12)g.fill(0,i,width,i+12,((12+36*i/height)<<24)|0x49869f);
+        checkerBackdrop(g);
         g.fill(0,0,width,34,0xff101521);g.fill(0,33,width,35,0xffd8b073);
         g.centeredText(font,Component.literal("C H E C K E R S"),cx,18,0xFFFFD84D);
         if(!PartyCheckersState.active()){
@@ -135,8 +139,8 @@ public final class PartyCheckersScreen extends Screen {
             for(int row=0;row<8;row++)for(int col=0;col<8;col++){
                 int sq=PartyCheckersState.localRed()?row*8+col:63-row*8-col,x=left+col*cell,y=top+row*cell;
                 String boardStyle=CosmeticProfile.equippedCheckerBoard();
-                int light=boardStyle.equals("checker_board_candy")?0xFFFFC6E6:boardStyle.equals("checker_board_royal")?0xFFE8D18C:0xFFE9D2AE;
-                int dark=boardStyle.equals("checker_board_candy")?0xFF4A6BD9:boardStyle.equals("checker_board_royal")?0xFF263C72:0xFF79543D;
+                int light=boardStyle.equals("checker_board_candy")?0xFFFFC6E6:boardStyle.equals("checker_board_royal")?0xFFE8D18C:0xFFECE9E2;
+                int dark=boardStyle.equals("checker_board_candy")?0xFF4A6BD9:boardStyle.equals("checker_board_royal")?0xFF263C72:0xFF28282B;
                 int color=((row+col)&1)==0?light:dark;
                 if(PartyCheckersState.recentOpponent(sq))color=0xffb48b62;
                 if(selected==sq||PartyCheckersState.chain()==sq)color=0xffefbf55;
@@ -159,6 +163,10 @@ public final class PartyCheckersScreen extends Screen {
             g.centeredText(font,Component.literal(PartyCheckersState.multiplayer()?(PartyCheckersState.localRed()?"You are Red":"You are Black"):"You are Red • Bot is Black"),cx,top+size+8,0xFFB8C8FF);
         }
         super.extractRenderState(g,mx,my,delta);
+        for(var button:stoneButtons){
+            boolean hover=mx>=button.x()&&mx<button.x()+button.w()&&my>=button.y()&&my<button.y()+button.h();
+            stoneKey(g,button.label(),button.x(),button.y(),button.w(),button.h(),false,hover);
+        }
     }
 
     private java.util.List<ShopOffer> shopOffers(){
@@ -176,10 +184,28 @@ public final class PartyCheckersScreen extends Screen {
     private void shopText(GuiGraphicsExtractor g,String text,int x,int y,int color){g.centeredText(font,Component.literal(text),x,y,color);}
     private void shopKey(GuiGraphicsExtractor g,String text,int x,int y,int w,int h,boolean active,Runnable action){
         boolean hover=shopMouseX>=x&&shopMouseX<x+w&&shopMouseY>=y&&shopMouseY<y+h;
-        shopPad(g,x,y+2,w,h,0xff110f24);
-        shopPad(g,x,y,w,h,hover?SHOP_WHITE:active?SHOP_GOLD:0xff383357);
-        shopText(g,font.plainSubstrByWidth(text,Math.max(1,w-4)),x+w/2,y+(h-8)/2,hover||active?SHOP_INK:SHOP_WHITE);
+        stoneKey(g,text,x,y,w,h,active,hover);
         shopActions.add(new ShopAction(x,y,w,h,action));
+    }
+    private void checkerBackdrop(GuiGraphicsExtractor g){
+        g.fill(0,0,width,height,0xff111111);
+        int cell=Math.max(18,Math.min(44,width/12));
+        for(int y=0;y<height;y+=cell)for(int x=0;x<width;x+=cell){
+            int colour=((x/cell+y/cell)&1)==0?0xffdbdbd8:0xff141416;
+            g.fill(x,y,Math.min(width,x+cell),Math.min(height,y+cell),colour);
+        }
+        // Keep the monochrome motif visible without overpowering the board, text or coloured shop cards.
+        g.fill(0,0,width,height,0xa9111116);
+    }
+    private void stoneKey(GuiGraphicsExtractor g,String text,int x,int y,int w,int h,boolean active,boolean hover){
+        if(w<=0||h<=0)return;
+        g.fill(x,y+2,x+w,y+h+2,0xff101012);
+        g.fill(x,y,x+w,y+h,active?SHOP_GOLD:hover?0xffe2e2e2:0xff777777);
+        if(w>4&&h>4){
+            g.blit(STONE,x+2,y+2,x+w-2,y+h-2,0,1,0,1);
+            g.fill(x+2,y+2,x+w-2,y+h-2,hover?0x10000000:0x55000000);
+        }
+        shopText(g,font.plainSubstrByWidth(text,Math.max(1,w-6)),x+w/2,y+(h-8)/2,SHOP_WHITE);
     }
     private int shopCost(ShopOffer offer){return CosmeticProfile.plunderSecondsRemaining()>0?0:CosmeticProfile.shopPrice(offer.id(),offer.price());}
     private void shopArt(GuiGraphicsExtractor g,String id,int cx,int cy,int size){
@@ -200,8 +226,7 @@ public final class PartyCheckersScreen extends Screen {
     private void drawCheckersShop(GuiGraphicsExtractor g,int mx,int my){
         shopActions.clear();shopMouseX=mx;shopMouseY=my;
         int accent=PassArt.palette[CosmeticProfile.tint(false)];
-        g.fill(0,0,width,height,0xff121127);
-        for(int i=0;i<32;i++)g.fill(0,35+i*(height-35)/32,width,36+(i+1)*(height-35)/32,((68-i*2)<<24)|(accent&0xffffff));
+        checkerBackdrop(g);
         g.fill(0,0,width,35,0xff16132b);g.fill(0,34,width,36,accent);
         shopKey(g,"BACK",7,6,58,21,false,()->{shopOpen=false;selectedPreviewId="";shopConfirm=false;shopActions.clear();clearWidgets();init();});
         shopText(g,"CHECKERS SHOP",width/2,13,SHOP_WHITE);
@@ -248,8 +273,8 @@ public final class PartyCheckersScreen extends Screen {
     }
     private void drawBoardSwatch(GuiGraphicsExtractor g,int left,int top,int cell,String style){
         boolean candy=style.equals("checker_board_candy"),royal=style.equals("checker_board_royal");
-        int light=candy?0xFFFFC6E6:royal?0xFFE8D18C:0xFFE9D2AE;
-        int dark=candy?0xFF4A6BD9:royal?0xFF263C72:0xFF79543D;
+        int light=candy?0xFFFFC6E6:royal?0xFFE8D18C:0xFFECE9E2;
+        int dark=candy?0xFF4A6BD9:royal?0xFF263C72:0xFF28282B;
         for(int row=0;row<4;row++)for(int col=0;col<4;col++)
             g.fill(left+col*cell,top+row*cell,left+(col+1)*cell,top+(row+1)*cell,((row+col)&1)==0?light:dark);
     }
