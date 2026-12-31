@@ -3,7 +3,7 @@ import worker,{BingoLobby} from "../src/index.ts";
 const state=new Map();
 const storage={async get(key){return state.get(key)},async put(key,value){state.set(key,value)},async delete(key){return state.delete(key)},async transaction(callback){return await callback(this)}};
 const lobby=new BingoLobby({storage});
-const env={BINGO_LOBBIES:{idFromName(name){assert.equal(name,"GLOBAL_COSMETIC_CATALOG_V1");return name},get(){return {fetch(url,opts){return lobby.fetch(new Request(url,opts))}}}}};
+const env={BINGO_LOBBIES:{idFromName(name){assert.ok(["GLOBAL_COSMETIC_CATALOG_V1","GLOBAL_REDEEM_CODES"].includes(name));return name},get(){return {fetch(url,opts){return lobby.fetch(new Request(url,opts))}}}}};
 const owner="fc07f665-4187-42de-bcc9-fa13eef49145",guest="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 globalThis.fetch=async input=>{
  const url=new URL(input);
@@ -32,11 +32,15 @@ console.log("PASS: developer authentication, private-key rejection, revision con
 
 const guestAuth={...auth,uuid:guest,username:"GuestPlayer"};
 assert.equal((await call("/api/admin/developers",{...guestAuth,action:"grant",target:"GuestPlayer"})).status,403);
+assert.equal((await call("/api/admin/code",{...guestAuth,reward:"bingold:100",code:"12345"})).status,403);
 assert.equal((await call("/api/admin/developers",{...auth,action:"grant",target:"GuestPlayer"})).status,200);
+assert.equal((await call("/api/admin/code",{...guestAuth,reward:"bingold:100",code:"12345"})).status,201);
 const listed=await (await call("/api/developers")).json();
 assert.deepEqual(listed.developers.map(x=>[x.username,x.owner]),[["CodeBendie",true],["GuestPlayer",false]]);
 assert.equal((await call("/api/admin/catalog",{...guestAuth,baseRevision:2,entries:{"cosmeticPrice.wolf":"500"}})).status,200);
 assert.equal((await call("/api/admin/developers",{...auth,action:"revoke",target:"GuestPlayer"})).status,200);
+assert.equal((await call("/api/admin/code",{...guestAuth,reward:"bingold:100",code:"12346"})).status,403);
+assert.equal((await call("/api/redeem",{...guestAuth,code:"12345"})).status,200);
 assert.equal((await call("/api/admin/catalog",{...guestAuth,baseRevision:3,entries:{"cosmeticPrice.wolf":"999"}})).status,403);
 assert.equal((await call("/api/admin/developers",{...auth,action:"revoke",target:"CodeBendie"})).status,403);
 console.log("PASS: immutable owner, delegated role publication, revoked developer immediately rejected");

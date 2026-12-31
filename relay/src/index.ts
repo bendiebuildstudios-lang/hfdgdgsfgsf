@@ -230,10 +230,10 @@ export default {
       if (!payload || typeof payload !== "object") return json({ error: "Invalid request" }, 400);
       const admin = url.pathname.startsWith("/api/admin/");
       const verified = await authenticatePlayer(payload);
-      const developerAccount = verified && developerOwner(payload.uuid);
+      const developerAccount = verified && (developerOwner(payload.uuid) || (url.pathname === "/api/admin/code" && await isVerifiedRole(env,String(payload.uuid).toLowerCase())));
       const tokenFallback = !!env.ADMIN_TOKEN && request.headers.get("Authorization") === "Bearer " + env.ADMIN_TOKEN;
-      if (admin && !developerAccount && !tokenFallback)
-        return json({ error: "Verified CodeBendie account required" }, 403);
+      if (admin && !developerAccount && (!tokenFallback || url.pathname==="/api/admin/code"))
+        return json({ error: url.pathname==="/api/admin/code"?"Verified developer role required":"Verified owner account required" }, 403);
       // Keep legacy static codes usable from old clients, but never expose
       // dynamic rewards/gifts to an unverified player.
       if (!admin && !verified && (url.pathname !== "/api/redeem" || !REDEEM_REWARDS[String(payload.code)]))

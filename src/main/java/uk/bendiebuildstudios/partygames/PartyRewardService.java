@@ -131,13 +131,13 @@ public final class PartyRewardService {
         }));
     }
     private static String label(String reward){return reward.startsWith("bingold:")?"+"+reward.substring(8)+" Bingold":reward.replace("crate:","").replace('_',' ');}
-    private static boolean allowed(Consumer<Result> callback){
-        if(!PartyDeveloperRoles.isOwner()){callback.accept(new Result(403,"Verified owner access required to create codes or gifts."));return false;}
+    private static boolean allowed(Consumer<Result> callback,boolean code){
+        if(code?!PartyDeveloperRoles.localDeveloper():!PartyDeveloperRoles.isOwner()){callback.accept(new Result(403,code?"Verified developer access required to create codes.":"Verified owner access required to send gifts."));return false;}
         if(CosmeticProfile.anyPlunderActive()){callback.accept(new Result(403,"Wait until Plunder expires before creating codes or gifting."));return false;}
         return true;
     }
     private static void adminRequest(String endpoint,JsonObject body,Consumer<Result> callback){
-        if(!allowed(callback))return;
+        if(!allowed(callback,endpoint.equals("/api/admin/code")))return;
         authorizedRequest(endpoint,body).whenComplete((response,error)->Minecraft.getInstance().execute(()->{
             if(error!=null||response==null){callback.accept(new Result(503,"Reward service unavailable."));return;}
             try{
@@ -151,7 +151,7 @@ public final class PartyRewardService {
         JsonObject body=new JsonObject();body.addProperty("reward",reward);body.addProperty("code",code);adminRequest("/api/admin/code",body,callback);
     }
     public static void gift(String player,String reward,Consumer<Result> callback){
-        if(!allowed(callback))return;
+        if(!allowed(callback,false))return;
         var connection=Minecraft.getInstance().getConnection();
         UUID uuid=null;
         try{uuid=UUID.fromString(player);}catch(IllegalArgumentException ignored){}

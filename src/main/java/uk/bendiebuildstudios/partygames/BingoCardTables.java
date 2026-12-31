@@ -158,15 +158,25 @@ public final class BingoCardTables {
     private static void show(Table t){
         hide();local=t;localHall=effectiveHall();localGame=PartyGamesGameState.currentGameId();localLobby=PartyGamesRelayClient.lobbyCode();publish();
     }
-    private static void autoSeat(){
-        var c=Minecraft.getInstance();Table best=null;double distance=.82*.82;
-        for(Table t:activeTables())if(t.linked()){
-            double d=t.chairDistance(c.player.getX(),c.player.getY(),c.player.getZ());
+    private static Table nearestChair(List<Table> tables,double px,double py,double pz){
+        Table best=null;double distance=.82*.82;
+        for(Table t:tables)if(t.linked()){
+            double d=t.chairDistance(px,py,pz);
             if(d<distance||d==distance&&best!=null&&t.seat().compareTo(best.seat())<0){best=t;distance=d;}
         }
+        return best;
+    }
+    private static void autoSeat(){
+        var c=Minecraft.getInstance();var tables=activeTables();Table best=nearestChair(tables,c.player.getX(),c.player.getY(),c.player.getZ());
         if(best==null){manuallyHidden=null;if(local!=null&&local.linked())hide();return;}
         if(manuallyHidden!=null&&sameBlock(best,manuallyHidden))return;
-        for(var p:c.level.players())if(p!=c.player){double d=best.chairDistance(p.getX(),p.getY(),p.getZ());if(d<distance-1e-6||Math.abs(d-distance)<1e-6&&p.getGameProfile().name().compareToIgnoreCase(c.player.getGameProfile().name())<0){if(local!=null&&local.linked())hide();return;}}
+        double distance=best.chairDistance(c.player.getX(),c.player.getY(),c.player.getZ());
+        if(PartyGamesRelayClient.isConnected())for(var p:c.level.players())if(p!=c.player&&PartyGamesRelayClient.players().stream().anyMatch(member->PartyGamesRelayClient.playerName(member.id()).equalsIgnoreCase(p.getGameProfile().name()))){
+            Table other=nearestChair(tables,p.getX(),p.getY(),p.getZ());
+            if(other==null||!sameBlock(best,other))continue;
+            double d=best.chairDistance(p.getX(),p.getY(),p.getZ());
+            if(d<distance-1e-6||Math.abs(d-distance)<1e-6&&p.getGameProfile().name().compareToIgnoreCase(c.player.getGameProfile().name())<0){if(local!=null&&local.linked())hide();return;}
+        }
         if(local==null||local.linked()&&!sameBlock(local,best))show(best);
     }
     private static void hide(){

@@ -151,6 +151,11 @@ public final class PartyGamesClient implements ClientModInitializer {
         bmap.addChild(menuIconCommand("reseticon",MenuIcons.BINGO,true).build());
         bmap.addChild(menuIconList(MenuIcons.BINGO).build());
         BingoHallCommands.attach(bmap);
+        var redeemEditor=ClientCommands.literal("redeem").requires(src->authorizedDeveloper())
+            .executes(ctx->{ctx.getSource().sendFeedback(Component.literal("§e/bmap redeem create \"bingold:500\" [five-digit code]"));return 1;})
+            .then(redeemCodeCommand("create"));
+        bmap.addChild(redeemEditor.build());
+        dispatcher.register(redeemCodeCommand("bingocodecreate"));
         bmap.addChild(ClientCommands.literal("developers").requires(src->authorizedDeveloper())
             .executes(c->PartyDeveloperRoles.list(c.getSource()))
             .then(ClientCommands.literal("list").executes(c->PartyDeveloperRoles.list(c.getSource())))
@@ -283,6 +288,21 @@ public final class PartyGamesClient implements ClientModInitializer {
         bmap.addChild(commandAlias("cosmetics",cosmetics).build());
     }
 
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> redeemCodeCommand(String name){
+        return ClientCommands.literal(name).requires(src->authorizedDeveloper())
+            .then(ClientCommands.argument("reward",StringArgumentType.string())
+                .executes(ctx->createRedeemCode(StringArgumentType.getString(ctx,"reward"),"",ctx.getSource()))
+                .then(ClientCommands.argument("code",StringArgumentType.word())
+                    .executes(ctx->createRedeemCode(StringArgumentType.getString(ctx,"reward"),StringArgumentType.getString(ctx,"code"),ctx.getSource()))));
+    }
+    private static int createRedeemCode(String reward,String code,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        if(!authorizedDeveloper()){source.sendFeedback(Component.literal("§cVerified developer access required."));return 0;}
+        if(!CosmeticProfile.validRewardId(reward)||(!code.isBlank()&&!code.matches("[0-9]{5}"))){
+            source.sendFeedback(Component.literal("§cChoose a valid reward and an optional five-digit code."));return 0;
+        }
+        PartyRewardService.createCode(reward,code,res->source.sendFeedback(Component.literal((res.status()==201?"§a":"§c")+res.text())));
+        return 1;
+    }
     private static int reopenPass(int tier,int slot,String reward,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
         boolean ok=CosmeticProfile.reopenPassReward(tier,slot,reward);
         source.sendFeedback(Component.literal(ok?"§aThis reward can be claimed once more by eligible players after publication.":"§cThat reward is not in this Battle Pass slot."));
