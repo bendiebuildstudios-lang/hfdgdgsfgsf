@@ -1,8 +1,12 @@
 package uk.bendiebuildstudios.partygames;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
@@ -10,60 +14,105 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** A single cosmetic for the existing virtual HG/BR gun projectile, independent from damage and loot. */
+/** Cosmetic model overrides for existing virtual HG/BR gun shots. No change to gameplay or inventory. */
 final class HungerBulletCosmetic {
-    private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-hg-bullet.txt");
-    // One bounded cosmetic in the multiplayer round snapshot, not repeated for each weapon.
-    private static final int MAX_MODEL=8192;
+    private static final Path LEGACY=FabricLoader.getInstance().getConfigDir().resolve("partygames-hg-bullet.txt");
+    private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-hg-bullets.json");
+    private static final int MAX_MODEL=8192,MAX_TOTAL=20000,MAX_OVERRIDES=64;
     private static String saved="",round="";
+    private static Map<String,String> savedGuns=Map.of(),roundGuns=Map.of();
     private static boolean loaded;
     private static Object decodedLevel;
-    private static ItemStack decoded=ItemStack.EMPTY;
-    private static long retryAt;
+    private record Cached(ItemStack item,long retry){}
+    private static final Map<String,Cached> decoded=new LinkedHashMap<>();
     private HungerBulletCosmetic(){}
     private static boolean valid(String model){return model!=null&&(model.isEmpty()||model.startsWith("nbt64:")&&model.length()<=MAX_MODEL);}
+    private static boolean validId(String id){return id!=null&&id.matches("[A-Za-z0-9_-]{1,80}");}
+    private static String value(JsonObject json,String key){
+        if(!json.has(key)||!json.get(key).isJsonPrimitive()||!json.get(key).getAsJsonPrimitive().isString())return "";
+        String raw=json.get(key).getAsString();return valid(raw)?raw:"";
+    }
+    private static Map<String,String> decodeOverrides(JsonObject json,String base){
+        Map<String,String> keys=new LinkedHashMap<>();int total=base.length();
+        if(json==null||json.size()>MAX_OVERRIDES)return Map.of();
+        for(var e:json.entrySet()){
+            String id=e.getKey(),model=value(json,id);
+            if(!validId(id)||model.isEmpty())continue;
+            total+=id.length()+model.length()+8;
+            if(total>MAX_TOTAL)return Map.of();
+            keys.put(id,model);
+        }
+        return Map.copyOf(keys);
+    }
+    private static JsonObject overrides(Map<String,String> models){
+        JsonObject result=new JsonObject();models.forEach(result::addProperty);return result;
+    }
     private static void load(){
         if(loaded)return;loaded=true;
-        try{if(Files.isRegularFile(FILE)&&Files.size(FILE)<=MAX_MODEL){String value=Files.readString(FILE);if(valid(value))saved=value;}}catch(Exception ignored){}
-    }
-    private static boolean save(String value){
         try{
-            Files.createDirectories(FILE.getParent());Path tmp=FILE.resolveSibling(FILE.getFileName()+".tmp");Files.writeString(tmp,value);
+            if(Files.isRegularFile(FILE)&&Files.size(FILE)<=MAX_TOTAL+2048){
+                var json=JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();saved=value(json,"default");
+                savedGuns=decodeOverrides(json.has("guns")&&json.get("guns").isJsonObject()?json.getAsJsonObject("guns"):new JsonObject(),saved);
+            }else if(Files.isRegularFile(LEGACY)&&Files.size(LEGACY)<=MAX_MODEL){
+                String old=Files.readString(LEGACY);if(valid(old))saved=old;
+            }
+        }catch(Exception ignored){}
+    }
+    private static boolean save(String base,Map<String,String> models){
+        if(!valid(base)||models.size()>MAX_OVERRIDES||!decodeOverrides(overrides(models),base).equals(models))return false;
+        try{
+            Files.createDirectories(FILE.getParent());Path tmp=FILE.resolveSibling(FILE.getFileName()+".tmp");
+            JsonObject json=new JsonObject();json.addProperty("default",base);json.add("guns",overrides(models));Files.writeString(tmp,json.toString());
             try{Files.move(tmp,FILE,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}
             catch(java.nio.file.AtomicMoveNotSupportedException ex){Files.move(tmp,FILE,StandardCopyOption.REPLACE_EXISTING);}
-            saved=value;loaded=true;return true;
+            saved=base;savedGuns=Map.copyOf(models);loaded=true;return true;
         }catch(Exception ignored){return false;}
     }
     private static int feedback(FabricClientCommandSource src,String msg,boolean ok){src.sendFeedback(Component.literal((ok?"§a":"§c")+msg));return ok?1:0;}
-    static int capture(FabricClientCommandSource src){
+    private static HungerArsenal.Model gun(String name){
+        return HungerArsenal.resolve(HungerArsenal.models().stream().filter(m->m.type()==HungerArsenal.Type.GUN).toList(),name);
+    }
+    static int capture(String gunName,FabricClientCommandSource src){
         if(!PartyGamesClient.authorizedDeveloper())return feedback(src,"Developer access required.",false);
         var c=Minecraft.getInstance();if(c.player==null||c.level==null||c.player.getMainHandItem().isEmpty())return feedback(src,"Hold the item you want to use as the visual bullet.",false);
+        var gun=gunName.isBlank()?null:gun(gunName);
+        if(!gunName.isBlank()&&gun==null)return feedback(src,"Choose a uniquely named gun in /hgmap models.",false);
         var model=RideCosmeticSnapshot.capture(c.player.getMainHandItem());
         if(!model.ok())return feedback(src,model.error(),false);
         if(!valid(model.model()))return feedback(src,"The exact bullet cosmetic is too large to share in a game.",false);
-        if(!save(model.model()))return feedback(src,"Could not save the bullet cosmetic; previous selection unchanged.",false);
+        load();var next=new LinkedHashMap<>(savedGuns);String base=saved;
+        if(gun==null)base=model.model();else next.put(gun.id(),model.model());
+        if(!save(base,next))return feedback(src,"Could not save the bullet cosmetic (size limit or save failure); previous selection unchanged.",false);
         boolean training=PartyMinigameState.hungerTraining();
-        if(training){applySnapshot(saved);decoded=model.live();decodedLevel=c.level;}
-        return feedback(src,"Saved "+c.player.getMainHandItem().getHoverName().getString()+" as the HG/BR visual bullet for all guns. "+(training?"Active in training now.":"Active from the next round."),true);
+        if(training){beginRound();decodedLevel=c.level;decoded.put(model.model(),new Cached(model.live(),Long.MAX_VALUE));}
+        return feedback(src,"Saved "+c.player.getMainHandItem().getHoverName().getString()+" as "+(gun==null?"the default HG/BR bullet":"the bullet for "+gun.name())+". "+(training?"Active in training now.":"Active from the next round."),true);
     }
-    static int reset(FabricClientCommandSource src){
+    static int reset(String gunName,FabricClientCommandSource src){
         if(!PartyGamesClient.authorizedDeveloper())return feedback(src,"Developer access required.",false);
-        if(!save(""))return feedback(src,"Could not restore the default bullet.",false);
-        if(PartyMinigameState.hungerTraining())applySnapshot("");
-        return feedback(src,"Restored the default visual bullet.",true);
+        var gun=gunName.isBlank()?null:gun(gunName);
+        if(!gunName.isBlank()&&gun==null)return feedback(src,"Choose a uniquely named gun in /hgmap models.",false);
+        load();var next=new LinkedHashMap<>(savedGuns);String base=saved;
+        if(gun==null)base="";else next.remove(gun.id());
+        if(!save(base,next))return feedback(src,"Could not restore the default bullet.",false);
+        if(PartyMinigameState.hungerTraining())beginRound();
+        return feedback(src,gun==null?"Restored the default visual bullet; individual overrides are unchanged.":"Restored the default bullet for "+gun.name()+".",true);
     }
-    static void beginRound(){load();applySnapshot(saved);}
+    static void beginRound(){load();applySnapshot(saved,overrides(savedGuns));}
     static String snapshot(){return round;}
-    static void applySnapshot(String model){
-        String value=valid(model)?model:"";
-        if(!round.equals(value)){round=value;decoded=ItemStack.EMPTY;decodedLevel=null;retryAt=0;}
+    static JsonObject overrideSnapshot(){return overrides(roundGuns);}
+    static void applySnapshot(String model,JsonObject guns){
+        String value=valid(model)?model:"";Map<String,String> next=decodeOverrides(guns,value);
+        if(!round.equals(value)||!roundGuns.equals(next)){round=value;roundGuns=next;decoded.clear();decodedLevel=null;}
     }
-    static ItemStack preview(){
+    static ItemStack preview(String gunId){
+        String model=roundGuns.getOrDefault(gunId,round);
+        if(model.isEmpty())return new ItemStack(Items.IRON_NUGGET);
         var c=Minecraft.getInstance();
-        if(round.isEmpty())return new ItemStack(Items.IRON_NUGGET);
-        if(decodedLevel!=c.level){decodedLevel=c.level;decoded=ItemStack.EMPTY;retryAt=0;}
-        long now=System.currentTimeMillis();
-        if(decoded.isEmpty()&&now>=retryAt){retryAt=now+2000;decoded=RideCosmeticSnapshot.decode(round);}
-        return decoded;
+        if(decodedLevel!=c.level){decodedLevel=c.level;decoded.clear();}
+        long now=System.currentTimeMillis();Cached cache=decoded.get(model);
+        if(cache==null||cache.item().isEmpty()&&now>=cache.retry()){
+            ItemStack item=RideCosmeticSnapshot.decode(model);cache=new Cached(item,now+2000);decoded.put(model,cache);
+        }
+        return cache.item();
     }
 }

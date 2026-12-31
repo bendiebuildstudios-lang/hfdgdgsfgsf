@@ -28,8 +28,9 @@ public abstract class HungerHandMixin {
     @Unique private ItemStack partyGames$originalOff;
     @Unique private boolean partyGames$replaceMain;
     @Unique private boolean partyGames$replaceOff;
-    @Inject(method="submitHandsWithItems",at=@At("HEAD"))
+    @Inject(method="submitHandsWithItems",at=@At("HEAD"),cancellable=true)
     private void partyGames$heldModel(float partial,PoseStack pose,SubmitNodeCollector collector,LocalPlayer player,int light,CallbackInfo ci){
+        if(PartyMinigameState.hungerSpectating()){ci.cancel();return;}
         if(PartyRhythmRideCosmetics.overrideHands()){
             partyGames$originalMain=mainHandItem;partyGames$originalOff=offHandItem;partyGames$replaceMain=partyGames$replaceOff=true;
             mainHandItem=PartyRhythmRideCosmetics.mainHand(player);offHandItem=PartyRhythmRideCosmetics.offHand(player);return;

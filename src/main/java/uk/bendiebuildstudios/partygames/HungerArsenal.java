@@ -111,6 +111,23 @@ public final class HungerArsenal {
             new Model("SHIELD","Shield","minecraft:shield","",Type.SHIELD,Rarity.COMMON,0,0,10),
             new Model("GRENADE","Grenade","minecraft:fire_charge","",Type.GRENADE,Rarity.EPIC,12,0,0));
     }
+    static Model resolve(List<Model> models,String name){
+        if(name==null||name.isBlank())return null;
+        for(Model m:models)if(m.id().equalsIgnoreCase(name))return m;
+        List<Model> matches=models.stream().filter(m->m.name().equalsIgnoreCase(name)).toList();
+        return matches.size()==1?matches.get(0):null;
+    }
+    static synchronized List<String> grantNames(){
+        load();var choices=new java.util.LinkedHashSet<String>();
+        CATALOG.values().forEach(m->choices.add(m.name()));ROUND.values().forEach(m->choices.add(m.name()));return List.copyOf(choices);
+    }
+    static synchronized Model grantModel(String name,boolean training){
+        if(training){
+            load();Model selected=resolve(List.copyOf(CATALOG.values()),name);
+            if(selected!=null){ROUND.put(selected.id(),selected);return selected;}
+        }
+        return resolve(List.copyOf(ROUND.values()),name);
+    }
     public static synchronized List<Model> roundModels(){return List.copyOf(ROUND.values());}
     public static synchronized Model roundModel(String id){return ROUND.get(id);}
     public static synchronized Model loot(boolean rare,Random random){

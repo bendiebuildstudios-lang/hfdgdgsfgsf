@@ -56,6 +56,7 @@ public final class HungerArsenalScreen extends Screen {
         button(">",34,height-35,22,20,b->{keepDraft();if((page+1)*rows<models.size())page++;refresh();});
         var model=selectedModel();if(model==null)return;
         if(type==null)loadDraft(model);
+        button("GRANT",width-70,8,62,20,b->{var result=PartyMinigameState.grantHungerItem(model.id());status=result.message();});
         int half=(rw-4)/2;
         button(rules?"Basic":"BASIC •",right,36,half,20,b->{keepDraft();rules=false;refresh();});
         button(rules?"RULES •":"Rules",right+half+4,36,half,20,b->{keepDraft();rules=true;refresh();});

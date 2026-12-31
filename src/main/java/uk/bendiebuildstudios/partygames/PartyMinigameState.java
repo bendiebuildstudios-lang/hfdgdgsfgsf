@@ -179,6 +179,7 @@ public final class PartyMinigameState {
     public static synchronized int timer() { return timer; }
     public static synchronized int amongUsCountdownSeconds(){return (amongUsCountdownTicks+19)/20;}
     public static synchronized boolean amongUsGo(){return amongUsGoTicks>0;}
+    public static synchronized boolean hungerSpectating(){var me=PLAYERS.get(localPlayerId());return active&&game==Game.HUNGER_GAMES&&!hungerTraining&&me!=null&&!me.alive;}
     public static synchronized boolean hungerTraining(){return hungerTraining&&active&&game==Game.HUNGER_GAMES;}
     static synchronized boolean hungerDuos(){return hungerDuos&&!hungerTraining;}
     static synchronized boolean hungerHudActive(){return active&&game==Game.HUNGER_GAMES&&hungerCountdownTicks==0&&PLAYERS.containsKey(localPlayerId());}
@@ -1378,10 +1379,8 @@ public final class PartyMinigameState {
             return false;
         }
         if(!active||game!=Game.HUNGER_GAMES)return false;
-        var me=PLAYERS.get(localPlayerId());
-        if(me==null||!me.alive)return false;
-        var p=PLAYERS.get(playerIdForName(entity.getName().getString()));
-        return p!=null&&!p.alive;
+        for(var member:PLAYERS.values())if(!member.alive&&!(hungerTraining&&member.id.equals(localPlayerId()))&&matchEntity(member)==entity)return true;
+        return false;
     }
     // startAttack is cancelled for virtual weapons. Use the inherited two-argument
     // animation path to avoid LocalPlayer.swing(hand)'s outgoing swing packet.
@@ -1481,6 +1480,30 @@ public final class PartyMinigameState {
         PLAYERS.put(TRAINING_TARGET,target);
         source.sendFeedback(Component.literal("§aTraining mannequin placed. Test your hotbar items; use /hgmap mannequin equip <name> or /hgmap mannequin remove."));
         return 1;
+    }
+    public record HungerGrant(boolean ok,String message){}
+    /** Developer/host-only virtual hotbar grant. No server item or inventory commands. */
+    public static synchronized HungerGrant grantHungerItem(String name){
+        if(!PartyGamesClient.authorizedDeveloper())return new HungerGrant(false,"Developer access required.");
+        if(!active||game!=Game.HUNGER_GAMES||hungerCountdownTicks>0)return new HungerGrant(false,"Start Hunger Games or mannequin training first.");
+        if(!soloTest&&!PartyGamesRelayClient.isHost())return new HungerGrant(false,"Only the game host can grant items.");
+        var me=PLAYERS.get(localPlayerId());
+        if(me==null||!me.alive)return new HungerGrant(false,"Spectators cannot receive items.");
+        var model=HungerArsenal.grantModel(name,hungerTraining);
+        if(model==null)return new HungerGrant(false,"Choose a unique model from /hgmap models; new models enter the next normal round.");
+        int slot=-1;
+        if(hungerTraining){slot=me.selectedSlot;}
+        else{
+            for(int i=0;i<9;i++)if(me.hotbar[i].equals(model.id())&&me.hotbarCounts[i]<model.maxStack()){slot=i;break;}
+            if(slot<0)for(int i=0;i<9;i++)if(me.hotbarCounts[i]<=0||me.hotbar[i].equals("EMPTY")){slot=i;break;}
+        }
+        if(slot<0)return new HungerGrant(false,"Your virtual hotbar is full.");
+        me.put(slot,model.id(),model.maxStack());
+        if(!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
+        return new HungerGrant(true,"Granted "+model.name()+" in "+(hungerTraining?"training":"virtual hotbar")+" slot "+(slot+1)+".");
+    }
+    public static synchronized int grantHungerItem(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        var result=grantHungerItem(name);source.sendFeedback(Component.literal((result.ok()?"§a":"§c")+result.message()));return result.ok()?1:0;
     }
     public static synchronized int equipHungerTraining(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
         if(!hungerTraining())return 0;
@@ -1733,7 +1756,7 @@ public final class PartyMinigameState {
                 case MURDER_MYSTERY -> !member.alive;
                 case AMONG_US -> true;
                 case HIDE_AND_SEEK -> "HIDER".equals(member.role) && !member.ready;
-                case HUNGER_GAMES -> viewer != null && viewer.alive && !member.alive;
+                case HUNGER_GAMES -> !member.alive&&!(hungerTraining&&member.id.equals(localPlayerId()));
                 default -> false;
             };
             if (!hide) continue;
@@ -2049,7 +2072,7 @@ public final class PartyMinigameState {
         out.add("players",people);
         if(game==Game.MURDER_MYSTERY)PartyMystery.write(out);
         if(game==Game.HUNGER_GAMES){
-            out.addProperty("hungerArena",hungerArenaSnapshot);out.add("arsenal",HungerArsenal.snapshot());out.addProperty("bulletCosmetic",HungerBulletCosmetic.snapshot());
+            out.addProperty("hungerArena",hungerArenaSnapshot);out.add("arsenal",HungerArsenal.snapshot());out.addProperty("bulletCosmetic",HungerBulletCosmetic.snapshot());out.add("bulletOverrides",HungerBulletCosmetic.overrideSnapshot());
             JsonArray shots=new JsonArray();
             for(Projectile p:projectiles){JsonObject shot=new JsonObject();shot.addProperty("owner",p.owner());shot.addProperty("model",p.model());shot.addProperty("x",p.pos().x);shot.addProperty("y",p.pos().y);shot.addProperty("z",p.pos().z);shot.addProperty("age",p.age());shot.addProperty("traveled",p.traveled());shots.add(shot);}
             out.add("projectiles",shots);out.addProperty("grenadeEventId",grenadeEventId);out.addProperty("grenadeX",grenadeX);out.addProperty("grenadeY",grenadeY);out.addProperty("grenadeZ",grenadeZ);
@@ -2144,7 +2167,7 @@ public final class PartyMinigameState {
             if(game==Game.HUNGER_GAMES){
                 if(in.has("hungerArena"))HungerGamesMapManager.applyMatchArena(activeMapName,in.get("hungerArena").getAsString());
                 if(in.has("arsenal"))HungerArsenal.applySnapshot(in.getAsJsonArray("arsenal"));
-                HungerBulletCosmetic.applySnapshot(in.has("bulletCosmetic")&&in.get("bulletCosmetic").isJsonPrimitive()&&in.get("bulletCosmetic").getAsJsonPrimitive().isString()?in.get("bulletCosmetic").getAsString():"");
+                HungerBulletCosmetic.applySnapshot(in.has("bulletCosmetic")&&in.get("bulletCosmetic").isJsonPrimitive()&&in.get("bulletCosmetic").getAsJsonPrimitive().isString()?in.get("bulletCosmetic").getAsString():"",in.has("bulletOverrides")&&in.get("bulletOverrides").isJsonObject()?in.getAsJsonObject("bulletOverrides"):new JsonObject());
                 projectiles.clear();
                 if(in.has("projectiles"))for(var v:in.getAsJsonArray("projectiles")){
                     JsonObject shot=v.getAsJsonObject();projectiles.add(new Projectile(shot.get("owner").getAsString(),shot.get("model").getAsString(),new net.minecraft.world.phys.Vec3(shot.get("x").getAsDouble(),shot.get("y").getAsDouble(),shot.get("z").getAsDouble()),net.minecraft.world.phys.Vec3.ZERO,shot.get("age").getAsInt(),shot.has("traveled")?shot.get("traveled").getAsDouble():0));

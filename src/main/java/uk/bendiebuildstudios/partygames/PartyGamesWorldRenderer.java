@@ -448,7 +448,7 @@ public final class PartyGamesWorldRenderer {
         for(var shot:PartyMinigameState.hungerProjectiles()){
             var model=HungerArsenal.roundModel(shot.model());if(model==null)continue;
             boolean bullet=model.type()==HungerArsenal.Type.GUN;
-            ItemStack displayed=bullet?HungerBulletCosmetic.preview():model.preview();
+            ItemStack displayed=bullet?HungerBulletCosmetic.preview(model.id()):model.preview();
             if(displayed.isEmpty())continue;
             var item=new ItemStackRenderState();
             c.getItemModelResolver().updateForTopItem(item,displayed,ItemDisplayContext.FIXED,c.level,null,0);

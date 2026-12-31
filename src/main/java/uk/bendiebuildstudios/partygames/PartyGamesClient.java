@@ -250,7 +250,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             arena.then(ClientCommands.literal("check").executes(c->HungerGamesMapManager.check(c.getSource())));
             var arsenal = ClientCommands.literal("arsenal");
             for (var child : hgmap.getChildren())
-                if (child.getName().startsWith("create") && !child.getName().equals("create") || child.getName().equals("models") || child.getName().equals("mannequin") || child.getName().equals("setbullet") || child.getName().equals("resetbullet"))
+                if (child.getName().startsWith("create") && !child.getName().equals("create") || child.getName().equals("models") || child.getName().equals("mannequin") || child.getName().equals("setbullet") || child.getName().equals("resetbullet") || child.getName().equals("grant"))
                     arsenal.then(child);
             arena.then(arsenal);
             amap.addChild(arena.build());
@@ -461,6 +461,12 @@ public final class PartyGamesClient implements ClientModInitializer {
         }
     }
 
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> hungerGrantCommand(){
+        return ClientCommands.literal("grant").requires(src->authorizedDeveloper())
+            .then(ClientCommands.argument("model",StringArgumentType.greedyString())
+                .suggests((c,b)->SharedSuggestionProvider.suggest(HungerArsenal.grantNames(),b))
+                .executes(c->PartyMinigameState.grantHungerItem(StringArgumentType.getString(c,"model"),c.getSource())));
+    }
     private static int testImage(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source,
                                  PartyGamesImageTheme.Theme theme) {
         Minecraft.getInstance().execute(() ->
@@ -785,8 +791,13 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .executes(c->HungerGamesMapManager.clear(StringArgumentType.getString(c,"section"),c.getSource())))));
             java.util.function.Consumer<String> arsenalCommands=root->{
                 var branch=ClientCommands.literal(root);
-                for(String bulletCommand:List.of("createbullet","setbullet"))branch.then(ClientCommands.literal(bulletCommand).requires(src->authorizedDeveloper()).executes(c->HungerBulletCosmetic.capture(c.getSource())));
-                branch.then(ClientCommands.literal("resetbullet").requires(src->authorizedDeveloper()).executes(c->HungerBulletCosmetic.reset(c.getSource())));
+                for(String bulletCommand:List.of("createbullet","setbullet"))branch.then(ClientCommands.literal(bulletCommand).requires(src->authorizedDeveloper()).executes(c->HungerBulletCosmetic.capture("",c.getSource()))
+                    .then(ClientCommands.argument("gun",StringArgumentType.greedyString()).suggests((c,b)->SharedSuggestionProvider.suggest(HungerArsenal.models().stream().filter(m->m.type()==HungerArsenal.Type.GUN).map(HungerArsenal.Model::name).toList(),b))
+                        .executes(c->HungerBulletCosmetic.capture(StringArgumentType.getString(c,"gun"),c.getSource()))));
+                branch.then(ClientCommands.literal("resetbullet").requires(src->authorizedDeveloper()).executes(c->HungerBulletCosmetic.reset("",c.getSource()))
+                    .then(ClientCommands.argument("gun",StringArgumentType.greedyString()).suggests((c,b)->SharedSuggestionProvider.suggest(HungerArsenal.models().stream().filter(m->m.type()==HungerArsenal.Type.GUN).map(HungerArsenal.Model::name).toList(),b))
+                        .executes(c->HungerBulletCosmetic.reset(StringArgumentType.getString(c,"gun"),c.getSource()))));
+                branch.then(hungerGrantCommand());
                 branch.then(ClientCommands.literal("models").requires(src->authorizedDeveloper()).executes(c->{
                     Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new HungerArsenalScreen()));return 1;
                 }));
@@ -1215,6 +1226,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("remove").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.removeHungerGamesPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
+                .then(hungerGrantCommand())
                 .then(ClientCommands.literal("kill").requires(src->authorizedDeveloper()).then(ClientCommands.argument("player",StringArgumentType.greedyString())
                     .executes(c->PartyMinigameState.killHungerTestSubject(StringArgumentType.getString(c,"player"),c.getSource()))))
                 .then(ClientCommands.literal("list").executes(context -> PartyMinigameState.listHungerGamesPlayers(context.getSource())))
