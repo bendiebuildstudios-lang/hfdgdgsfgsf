@@ -58,7 +58,7 @@ public final class PartyRhythmRide {
     private static Invite invitation;
     private static boolean mapsLoaded,preview,immersive=false,audioStarted;
     private static int down,consumed,countdownCue=-1;
-    private static long startNano,finishedAt,lastPublish;
+    private static long startNano,finishedAt,lastPublish,finishElapsed;
     private static Object world;
     private static Arena arena;
     private static RhythmEngine game;
@@ -285,15 +285,15 @@ public final class PartyRhythmRide {
         if(previousRideFov!=null){mc.options.fov().set(previousRideFov);previousRideFov=null;}
     }
     private static void install(Song s,Difficulty d,Arena a,String id,String host,long wall){
-        var mc=Minecraft.getInstance();restoreRideFov(mc);previousRideFov=mc.options.fov().get();mc.options.fov().set(90);arena=a;game=new RhythmEngine(s.charts().get(d));tuning=tuneFor(s.id());lyrics=lyricsFor(s.id());calibrating=false;recording=false;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=s.lighting();endGlowZ=visibleGlowEnd(a);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
+        var mc=Minecraft.getInstance();restoreRideFov(mc);previousRideFov=mc.options.fov().get();mc.options.fov().set(90);arena=a;game=new RhythmEngine(s.charts().get(d));tuning=tuneFor(s.id());lyrics=lyricsFor(s.id());calibrating=false;recording=false;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=s.lighting();endGlowZ=visibleGlowEnd(a);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
     }
     static void stop(boolean announce){
         restoreRideFov(Minecraft.getInstance());
         if(announce&&!session.isBlank()&&sessionHost.equals(PartyGamesRelayClient.playerId())&&PartyGamesRelayClient.isConnected()){JsonObject j=new JsonObject();j.addProperty("kind","stop");j.addProperty("session",session);PartyGamesRelayClient.sendRideEvent(j,true);}
         if(audio!=null){try{Minecraft.getInstance().getSoundManager().stop(audio);}catch(RuntimeException ignored){}audio=null;}
-        game=null;lyrics=List.of();calibrating=false;recording=false;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;tuning=RideTuning.DEFAULT;lightTimeline=RhythmRideEffects.Timeline.EMPTY;arena=null;world=null;session=sessionHost="";finishedAt=0;BURSTS.clear();SCORES.clear();consumed=down=0;
+        game=null;lyrics=List.of();calibrating=false;recording=false;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;tuning=RideTuning.DEFAULT;lightTimeline=RhythmRideEffects.Timeline.EMPTY;arena=null;world=null;session=sessionHost="";finishedAt=finishElapsed=0;BURSTS.clear();SCORES.clear();consumed=down=0;
     }
-    static long elapsed(){return game==null?0:(System.nanoTime()-startNano)/1_000_000;}
+    static long elapsed(){return game==null?0:finishedAt>0?finishElapsed:(System.nanoTime()-startNano)/1_000_000;}
     private static int mouseMask(){long handle=GLFW.glfwGetCurrentContext();if(handle==0||GLFW.glfwGetWindowAttrib(handle,GLFW.GLFW_FOCUSED)==0)return 0;return (GLFW.glfwGetMouseButton(handle,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS?1:0)|(GLFW.glfwGetMouseButton(handle,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS?2:0);}
     /** Called by vanilla mouse attack/use mixin. Never sends an attack, item, block or swing packet. */
     public static boolean intercept(int side){
@@ -332,8 +332,8 @@ public final class PartyRhythmRide {
         if(t>=0&&!audioStarted){audioStarted=true;Song song=SONGS.get(game.chart().id());if(song!=null&&!song.audio().isBlank()){
             try{audio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(MOD,song.audio())),1f,.95f);mc.getSoundManager().play(audio);}catch(Exception e){notice("Sound could not play.");}
         }}
-        if(calibrating||recording){BURSTS.removeIf(b->t-b.at()>400);if(t>=game.chart().durationMs()+1000&&finishedAt==0){finishedAt=System.currentTimeMillis();restoreRideFov(mc);}return;}
-        if(t>=0&&finishedAt==0){game.tick(chartTime(t));BURSTS.removeIf(b->t-b.at()>400);if(game.finished()){finishedAt=System.currentTimeMillis();restoreRideFov(mc);PartyGamesClient.triggerBingoFireworks();publish(true);}else if(t-lastPublish>=1000){lastPublish=t;publish(false);}}
+        if(calibrating||recording){BURSTS.removeIf(b->t-b.at()>400);if(t>=game.chart().durationMs()&&finishedAt==0){finishElapsed=t;finishedAt=System.currentTimeMillis();BURSTS.clear();restoreRideFov(mc);}return;}
+        if(t>=0&&finishedAt==0){game.tick(chartTime(t));BURSTS.removeIf(b->t-b.at()>400);if(game.finished()&&t>=game.chart().durationMs()){finishElapsed=t;finishedAt=System.currentTimeMillis();BURSTS.clear();restoreRideFov(mc);PartyGamesClient.triggerBingoFireworks();publish(true);}else if(t-lastPublish>=1000){lastPublish=t;publish(false);}}
         if(finishedAt>0&&System.currentTimeMillis()-finishedAt>30000)stop(false);
     }
     private static void publish(boolean finish){
@@ -386,7 +386,7 @@ public final class PartyRhythmRide {
         g.fill(0,0,w,h,0xff020309);
         int cx=w/2,hy=h*35/100,nearY=h*78/100;double max=Math.min(w*.45,h*.69);
         // Tiny streaks live outside the two gameplay rails; depth brings them toward the rider.
-        for(var s:RhythmRideEffects.sparks(t,31f)){
+        if(finishedAt==0)for(var s:RhythmRideEffects.sparks(t,31f)){
             double k=.038+.962*s.approach()*s.approach();
             int xx=cx+(int)(Math.copySign(max*(.70+Math.abs(s.x())*.17)*k,s.x()));
             int yy=hy+(int)((nearY-hy)*k-(s.y()+.35)*h*.10*k);
@@ -545,7 +545,7 @@ public final class PartyRhythmRide {
         // Fullbright, translucent light and streaks, independent from hit/miss particles.
         List<RenderBox> effects=new ArrayList<>();
         if(game!=null){
-            for(var s:RhythmRideEffects.sparks(t,31f))
+            if(finishedAt==0)for(var s:RhythmRideEffects.sparks(t,31f))
                 effects.add(new RenderBox(s.x()-s.size()*.5f,s.y(),s.z(),s.size(),s.size(),s.length(),s.color()));
             double pulse=lightTimeline.pulse(t);
             float glowSize=Math.max(.50f,Math.min(1.35f,endGlowZ*.085f));

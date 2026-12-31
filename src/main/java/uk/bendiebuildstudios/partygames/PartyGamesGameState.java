@@ -706,7 +706,7 @@ public final class PartyGamesGameState {
                     Minecraft.getInstance().gui.setScreen(new PartyGamesTutorialScreen(remoteMode, remoteTheme, true));
             }
             mode = remoteMode;
-            imageTheme = remoteTheme;if(newGame)BingoHallManager.selectPreset(remoteMode,remoteTheme);
+            imageTheme = remoteTheme;if(newGame)BingoHallManager.selectRemoteHall(snapshot.has("bingoHall")?snapshot.get("bingoHall").getAsString():"",remoteMode,remoteTheme);
             deadpoolRecording = remoteDeadpoolRecording;
             active = snapshot.get("active").getAsBoolean();
             won = snapshot.get("won").getAsBoolean();

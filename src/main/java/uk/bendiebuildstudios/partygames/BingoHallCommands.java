@@ -41,6 +41,7 @@ final class BingoHallCommands {
     static void attach(CommandNode<FabricClientCommandSource> bmap){
         bmap.addChild(BingoCardTables.commands().build());
         var venue=bmap.getChild("hall");
+        venue.addChild(ClientCommands.literal("auto").executes(c->BingoHallManager.auto(c.getSource())).build());
         extend(venue.getChild("addwarp"),BingoHallManager::setWarpPoint);
         extend(venue.getChild("waypoint"),BingoHallManager::setWaypoint);
         extend(venue.getChild("track"),BingoHallManager::toggleWaypoint);
