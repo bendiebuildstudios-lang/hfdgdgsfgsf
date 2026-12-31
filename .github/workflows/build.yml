@@ -35,6 +35,7 @@ jobs:
         run: |
           bash tests/profile-smoke.sh
           bash tests/hunger-smoke.sh
+          bash tests/checkers-smoke.sh
 
       - name: Build (retry transient dependency-download failures)
         shell: bash
@@ -81,14 +82,12 @@ jobs:
           PLAYABLE_JAR: ${{ steps.verify.outputs.jar }}
         shell: bash
         run: |
-          if ! gh release view latest-build >/dev/null 2>&1; then
-            gh release create latest-build --title "Latest Minecraft Party Games build" --notes "Latest verified Minecraft Party Games build." --latest
-          else
-            gh release edit latest-build --title "Latest Minecraft Party Games build" --latest
-          fi
-
+          # Do not edit existing rolling release metadata on each build.
           for attempt in 1 2 3; do
             echo "Release upload attempt $attempt/3"
+            if ! gh release view latest-build >/dev/null 2>&1; then
+              gh release create latest-build --title "Latest Minecraft Party Games build" --notes "Latest verified Minecraft Party Games build." --latest || true
+            fi
             if gh release upload latest-build "$PLAYABLE_JAR" --clobber; then
               exit 0
             fi

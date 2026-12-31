@@ -12,11 +12,21 @@ public final class PartyCheckersState {
     private static String message="Red to move";
     private static String opponent="";
     private static int lastFrom=-1,lastTo=-1,quiet=0;
+    private static Move pendingBotMove;
+    private static long botReadyAt,botMoveStarted;
+    private static final long BOT_THINK_MS=500,BOT_SLIDE_MS=330,BOT_CHAIN_MS=280;
+    record BotMotion(int from,int to,char piece,double progress){}
+    static synchronized BotMotion botMotion(){
+        if(pendingBotMove==null)return null;
+        double t=Math.min(1,Math.max(0,(System.currentTimeMillis()-botMoveStarted)/(double)BOT_SLIDE_MS));
+        return new BotMotion(pendingBotMove.from(),pendingBotMove.to(),board[pendingBotMove.from()],t*t*(3-2*t));
+    }
+    private static void resetBot(){pendingBotMove=null;botReadyAt=botMoveStarted=0;}
     private static final Map<String,Integer> repeats=new HashMap<>();
     static int chain(){return forcedFrom;}
     static boolean recent(int i){return i==lastFrom||i==lastTo;}
     static int count(boolean red){int n=0;for(char c:board)if(red?isRed(c):isBlack(c))n++;return n;}
-    private static void reset(){quiet=0;lastFrom=lastTo=-1;repeats.clear();repeats.put(START+"R",1);}
+    private static void reset(){resetBot();quiet=0;lastFrom=lastTo=-1;repeats.clear();repeats.put(START+"R",1);}
     private static String seat(){return PartyGamesRelayClient.players().stream().filter(p->!p.host()).map(p->p.id()).findFirst().orElse("");}
     private record Move(int from,int to,int captured) {}
     public static synchronized boolean active(){return active;}
@@ -27,7 +37,7 @@ public final class PartyCheckersState {
     public static synchronized void startSolo(){reset();board=START.toCharArray();active=true;multiplayer=false;redTurn=true;forcedFrom=-1;update();}
     public static synchronized void startMultiplayer(){if(!PartyGamesRelayClient.isConnected()||!PartyGamesRelayClient.isHost())return;opponent=seat();if(opponent.isBlank()){message="Invite a second player first";return;}reset();board=START.toCharArray();active=true;multiplayer=true;redTurn=true;forcedFrom=-1;update();publish();}
     public static synchronized void stop(){
-        active=false;forcedFrom=-1;message="Match closed";
+        resetBot();active=false;forcedFrom=-1;message="Match closed";
         if(multiplayer&&PartyGamesRelayClient.isHost())publish();
         multiplayer=false;
     }
@@ -45,7 +55,7 @@ public final class PartyCheckersState {
         List<Move> normal=new ArrayList<>(),captures=new ArrayList<>();
         for(int s=0;s<64;s++)if((forcedFrom<0||s==forcedFrom)&&(red?isRed(board[s]):isBlack(board[s])))
             for(Move m:movesFromRaw(s))(m.captured()>=0?captures:normal).add(m);
-        return captures.isEmpty()?normal:captures;
+        return forcedFrom>=0?captures:captures.isEmpty()?normal:captures;
     }
     private static List<Move> movesFrom(int s){
         if(s<0||s>=64||(forcedFrom>=0&&s!=forcedFrom))return List.of();
@@ -68,17 +78,26 @@ public final class PartyCheckersState {
         if(multiplayer&&!PartyGamesRelayClient.isHost()){PartyGamesRelayClient.sendCheckersAction(from+":"+to);return;}
         apply(m);
         if(multiplayer)publish();
-        else if(active&&!redTurn)runBot();
+        else if(active&&!redTurn){botReadyAt=System.currentTimeMillis()+BOT_THINK_MS;message="Opponent thinking…";}
     }
-    private static void runBot(){
-        int safety=0;
-        while(active&&!redTurn&&safety++<12){
-            List<Move> options=allMoves(false);if(options.isEmpty()){update();return;}
-            List<Move> captures=options.stream().filter(m->m.captured()>=0).toList();
-            List<Move> pool=captures.isEmpty()?options:captures;
-            Move chosen=pool.stream().max(Comparator.comparingInt(m->evaluate(m,false,5,-100000,100000))).orElseThrow();apply(chosen);
-            if(forcedFrom<0)return;
+    public static synchronized void tick(){
+        if(!active||multiplayer||redTurn){resetBot();return;}
+        long now=System.currentTimeMillis();
+        if(pendingBotMove!=null){
+            if(now-botMoveStarted<BOT_SLIDE_MS)return;
+            Move completed=pendingBotMove;
+            pendingBotMove=null;
+            apply(completed);
+            if(active&&!redTurn){botReadyAt=now+BOT_CHAIN_MS;message="Opponent continues jumping…";}
+            else resetBot();
+            return;
         }
+        if(now<botReadyAt)return;
+        List<Move> options=allMoves(false);
+        if(options.isEmpty()){update();resetBot();return;}
+        pendingBotMove=options.stream().max(Comparator.comparingInt(m->evaluate(m,false,5,-100000,100000))).orElseThrow();
+        botMoveStarted=System.currentTimeMillis();
+        message=pendingBotMove.captured()>=0?"Opponent jumping…":"Opponent moving…";
     }
     // Search full turns, including all forced jumps, without publishing simulated positions.
     private static int evaluate(Move m,boolean red,int depth,int alpha,int beta){

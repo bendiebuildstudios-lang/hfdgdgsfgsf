@@ -160,6 +160,7 @@ public final class PartyCheckersScreen extends Screen {
             g.fill(left-3,top-3,left+size+3,top+size+3,0xff231e29);
             g.centeredText(font,Component.literal("RED  "+PartyCheckersState.count(true)),52,13,0xffff8484);
             g.centeredText(font,Component.literal("BLACK  "+PartyCheckersState.count(false)),width-52,13,0xffdddded);
+            var motion=PartyCheckersState.botMotion();
             for(int row=0;row<8;row++)for(int col=0;col<8;col++){
                 int sq=PartyCheckersState.localRed()?row*8+col:63-row*8-col,x=left+col*cell,y=top+row*cell;
                 String boardStyle=CosmeticProfile.equippedCheckerBoard();
@@ -170,10 +171,19 @@ public final class PartyCheckersScreen extends Screen {
                 if(selected==sq||PartyCheckersState.chain()==sq)color=0xffefbf55;
                 g.fill(x,y,x+cell,y+cell,color);
                 String piece=PartyCheckersState.pieceAt(sq);
-                if(!piece.equals(".")){
+                if(!piece.equals(".")&&(motion==null||sq!=motion.from())){
                     boolean red=piece.equals("r")||piece.equals("R");
                     drawCheckerPiece(g,x,y,cell,red,Character.isUpperCase(piece.charAt(0)),CosmeticProfile.equippedCheckerPiece());
                 }
+            }
+            if(motion!=null){
+                int from=PartyCheckersState.localRed()?motion.from():63-motion.from();
+                int to=PartyCheckersState.localRed()?motion.to():63-motion.to();
+                double t=motion.progress();
+                int px=left+(int)Math.round((from%8+(to%8-from%8)*t)*cell);
+                int py=top+(int)Math.round((from/8+(to/8-from/8)*t)*cell);
+                char p=motion.piece();
+                drawCheckerPiece(g,px,py,cell,p=='r'||p=='R',Character.isUpperCase(p),CosmeticProfile.equippedCheckerPiece());
             }
             g.centeredText(font,Component.literal(PartyCheckersState.multiplayer()?(PartyCheckersState.localRed()?"You are Red":"You are Black"):"You are Red • Bot is Black"),cx,top+size+8,0xFFB8C8FF);
         }
