@@ -371,12 +371,16 @@ public final class PartyParade {
         return p!=null&&player!=null&&player.distanceToSqr(p.x(),p.y(),p.z())<=48*48;
     }
     private static void oneShot(long ms,long at,String key,String id,ParadeTimeline.Pose p){
-        if(!ParadeAudioTiming.consume(ms,at,PLAYED_CUES,key)||!audible(p)||!cuePresent(id))return;
+        if(!ParadeAudioTiming.consume(ms,at,PLAYED_CUES,key)||!audible(p))return;
+        // Use vanilla effects for the two cues that do not need owner-supplied recordings.
+        String vanilla=switch(id){case "events/parade_magic"->"block.enchantment_table.use";case "events/parade_fireworks"->"entity.firework_rocket.blast";default->"";};
+        if(vanilla.isBlank()&&!cuePresent(id))return;
         try{
             var manager=Minecraft.getInstance().getSoundManager();
             var old=ONE_SHOTS.get(id);
-            if(old!=null&&manager.isActive(old))return; // never overlap the same supplied clip
-            var sound=new OneShotCue(id,p);ONE_SHOTS.put(id,sound);manager.play(sound);
+            if(old!=null&&manager.isActive(old))return; // never overlap the same clip
+            var sound=vanilla.isBlank()?new OneShotCue(id,p):new OneShotCue("minecraft",vanilla,p);
+            ONE_SHOTS.put(id,sound);manager.play(sound);
         }catch(RuntimeException ignored){}
     }
     private static void tickOneShots(long ms){

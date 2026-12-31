@@ -8495,26 +8495,10 @@
       }
     ]
   },
-  "events/parade_magic": {
-    "sounds": [
-      {
-        "name": "partygames:events/parade_magic",
-        "stream": false
-      }
-    ]
-  },
   "events/parade_balloon": {
     "sounds": [
       {
         "name": "partygames:events/parade_balloon",
-        "stream": false
-      }
-    ]
-  },
-  "events/parade_fireworks": {
-    "sounds": [
-      {
-        "name": "partygames:events/parade_fireworks",
         "stream": false
       }
     ]
