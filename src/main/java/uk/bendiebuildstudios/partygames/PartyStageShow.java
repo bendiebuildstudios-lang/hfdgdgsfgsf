@@ -42,6 +42,8 @@ public final class PartyStageShow {
     private static boolean loaded,opted=readWatch(),audioAttempted,remote,shared,reduced;
     private static String preview="",session="",owner="",variant="",ignored="";
     private static Object previewWorld,world;
+    private static String decorPreview="";
+    private static Object decorWorld;
     private static Stage stage;
     private static StageShowFrames.Data data;
     private static Pending pending;
@@ -170,9 +172,31 @@ public final class PartyStageShow {
     private static LiteralArgumentBuilder<FabricClientCommandSource> namedCommand(String command,java.util.function.BiFunction<FabricClientCommandSource,String,Integer> action){
         return ClientCommands.literal(command).executes(c->action.apply(c.getSource(),"")).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->action.apply(c.getSource(),StringArgumentType.getString(c,"name"))));
     }
+    private static boolean decorReady(Stage s){
+        return s!=null&&s.floor!=null&&s.floor.ready()&&s.backdrop!=null&&s.backdrop.ready()&&s.upper!=null&&s.upper.ready()&&s.backdrop.width(s.facing)>=2&&s.backdrop.height()>=2&&s.upper.width(s.facing)>=2&&s.upper.height()>=2;
+    }
+    public static void hideDecorPreview(){decorPreview="";decorWorld=null;}
+    private static boolean decorPreviewVisible(){return !decorPreview.isBlank()&&decorWorld==Minecraft.getInstance().level;}
+    private static int decorPreview(FabricClientCommandSource src,String name){
+        try{
+            if(stage!=null||pending!=null)return say(src,"Stop the current stage performance before previewing decorations.",false);
+            Stage s=require(name);
+            if(!decorReady(s))return say(src,"Map stage, backdrop and upper/mirror corners before previewing decorations.",false);
+            if(decorPreviewVisible()&&decorPreview.equalsIgnoreCase(s.name)){hideDecorPreview();return say(src,"Stage decorations hidden.",true);}
+            preview="";previewWorld=null;decorPreview=s.name;decorWorld=Minecraft.getInstance().level;
+            return say(src,"Stage decorations and mirror visible. No audio or performance started. /amap stageshow decor stop hides them.",true);
+        }catch(Exception e){return say(src,e.getMessage(),false);}
+    }
+    /** Decorations belong to the mapped theatre, not the separate Tower show. */
+    public static LiteralArgumentBuilder<FabricClientCommandSource> decorCommands(){
+        var branch=ClientCommands.literal("decor").requires(s->PartyGamesClient.authorizedDeveloper());
+        branch.then(namedCommand("preview",PartyStageShow::decorPreview));
+        for(String command:List.of("stop","hide","clear"))branch.then(ClientCommands.literal(command).executes(c->{hideDecorPreview();return say(c.getSource(),"Stage decoration preview hidden.",true);}));
+        return branch;
+    }
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         var root=ClientCommands.literal("stageshow");
-        root.then(ClientCommands.literal("guide").executes(c->say(c.getSource(),"/amap stageshow create <name>, then stage|backdrop|upper pos1 and pos2, facing <direction>, viewer, preview, test or start. Spectators: watch on.",true)));
+        root.then(ClientCommands.literal("guide").executes(c->say(c.getSource(),"/amap stageshow create <name>, then stage|backdrop|upper pos1 and pos2, facing <direction>, viewer, decor preview, preview, test or start. Spectators: watch on.",true)));
         root.then(ClientCommands.literal("create").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("name",StringArgumentType.word())
             .executes(c->create(c.getSource(),StringArgumentType.getString(c,"name"),"villains")).then(ClientCommands.argument("reference",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(REFERENCES,b)).executes(c->create(c.getSource(),StringArgumentType.getString(c,"name"),StringArgumentType.getString(c,"reference"))))));
         for(String zone:List.of("stage","backdrop","upper","mirror")){
@@ -184,12 +208,13 @@ public final class PartyStageShow {
         root.then(namedCommand("viewer",(src,name)->update(src,name,s->s.view(feet()))).requires(s->PartyGamesClient.authorizedDeveloper()));
         root.then(namedCommand("use",(src,name)->update(src,name,s->s)).requires(s->PartyGamesClient.authorizedDeveloper()));
         root.then(namedCommand("preview",(src,name)->{try{Stage s=require(name);preview=s.name;previewWorld=Minecraft.getInstance().level;return say(src,"Stage (green), backdrop (cyan), upper (magenta), viewer (gold) visible. Hide with /amap stageshow hide.",true);}catch(Exception e){return say(src,e.getMessage(),false);}}).requires(s->PartyGamesClient.authorizedDeveloper()));
-        root.then(ClientCommands.literal("hide").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->{preview="";previewWorld=null;return say(c.getSource(),"Theatre outline hidden.",true);}));
+        root.then(decorCommands());
+        root.then(ClientCommands.literal("hide").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->{preview="";previewWorld=null;hideDecorPreview();return say(c.getSource(),"Theatre outline and decoration preview hidden.",true);}));
         root.then(ClientCommands.literal("list").executes(c->{for(String name:names()){Stage s=named(name);c.getSource().sendFeedback(Component.literal("§e"+name+" • "+(s.ready()?"ready":"not fully mapped")));}return 1;}));
         var reference=ClientCommands.literal("reference").requires(s->PartyGamesClient.authorizedDeveloper());
         for(String r:REFERENCES)reference.then(namedCommand(r,(src,name)->update(src,name,s->s.ref(r))));root.then(reference);
         root.then(namedCommand("clear",(src,name)->{
-            try{Stage s=require(name);String k=key(s.scope,s.name),before=SELECTED.get(s.scope);STAGES.remove(k);if(s.name.equals(before))SELECTED.remove(s.scope);try{save();}catch(IOException e){STAGES.put(k,s);if(before!=null)SELECTED.put(s.scope,before);throw e;}if(preview.equals(s.name))preview="";return say(src,"Removed mapped theatre. World unchanged.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
+            try{Stage s=require(name);String k=key(s.scope,s.name),before=SELECTED.get(s.scope);STAGES.remove(k);if(s.name.equals(before))SELECTED.remove(s.scope);try{save();}catch(IOException e){STAGES.put(k,s);if(before!=null)SELECTED.put(s.scope,before);throw e;}if(preview.equals(s.name))preview="";if(decorPreview.equalsIgnoreCase(s.name))hideDecorPreview();return say(src,"Removed mapped theatre. World unchanged.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
         }).requires(s->PartyGamesClient.authorizedDeveloper()));
         for(boolean test:new boolean[]{true,false}){
             var branch=ClientCommands.literal(test?"test":"start").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->request(c.getSource(),"",null,test));
@@ -197,7 +222,7 @@ public final class PartyStageShow {
             arg.then(ClientCommands.argument("variant",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(REFERENCES,b)).executes(c->request(c.getSource(),StringArgumentType.getString(c,"name"),StringArgumentType.getString(c,"variant"),test)));
             root.then(branch.then(arg));
         }
-        root.then(ClientCommands.literal("stop").executes(c->{if(stage==null&&pending==null)return say(c.getSource(),"No stage show running.",false);if(stage!=null){if(shared&&!remote)publish(false);if(remote)ignored=session;clear(true);}pending=null;return say(c.getSource(),"Stage show stopped.",true);}));
+        root.then(ClientCommands.literal("stop").executes(c->{if(stage==null&&pending==null){if(decorPreviewVisible()){hideDecorPreview();return say(c.getSource(),"Stage decoration preview hidden.",true);}return say(c.getSource(),"No stage show running.",false);}if(stage!=null){if(shared&&!remote)publish(false);if(remote)ignored=session;clear(true);}pending=null;return say(c.getSource(),"Stage show stopped.",true);}));
         root.then(ClientCommands.literal("status").executes(c->say(c.getSource(),stage!=null?"Stage show "+stage.name+" ("+Math.max(0,elapsed()/1000)+" / "+expectedDuration/1000+"s)":pending!=null?"Stage show reference loading.":"Stage show idle.",true)));
         root.then(ClientCommands.literal("watch").then(ClientCommands.literal("on").executes(c->{setWatch(true);return say(c.getSource(),"Stage show viewing enabled.",true);})).then(ClientCommands.literal("off").executes(c->{setWatch(false);return say(c.getSource(),"Stage show viewing disabled.",true);})));
         root.then(ClientCommands.literal("effects").then(ClientCommands.literal("low").executes(c->{reduced=true;return say(c.getSource(),"Reduced stage projection effects.",true);})).then(ClientCommands.literal("full").executes(c->{reduced=false;return say(c.getSource(),"Full stage projection effects.",true);})));
@@ -217,7 +242,7 @@ public final class PartyStageShow {
             if(PartyParade.active()||PartyNightShow.active())return say(src,"Stop the other active show first.",false);
             String selected=choose(s,forced==null?s.reference:variantOrThrow(forced));
             if(stage!=null){if(shared&&!remote)publish(false);clear(true);}
-            preview="";pending=new Pending(s,selected,Minecraft.getInstance().level,test);ensureData(selected);
+            preview="";hideDecorPreview();pending=new Pending(s,selected,Minecraft.getInstance().level,test);ensureData(selected);
             if(CACHE.containsKey(selected)){beginPending();return say(src,"Stage performance starts in four seconds.",true);}
             return say(src,"Loading the installed stage reference.",true);
         }catch(Exception e){return say(src,e.getMessage(),false);}
@@ -245,13 +270,13 @@ public final class PartyStageShow {
         LAST_VARIANTS.put(key(p.stage.scope,p.stage.name),p.variant);try{save();}catch(IOException ignored){}publish(true);
     }
     private static void install(Stage next,String ref,String id,long start,boolean guest,boolean party,String host,long duration){
-        clear(true);stage=next;variant=ref;session=id;startAt=start;remote=guest;shared=party;owner=host;expectedDuration=duration;world=Minecraft.getInstance().level;
+        clear(true);hideDecorPreview();stage=next;variant=ref;session=id;startAt=start;remote=guest;shared=party;owner=host;expectedDuration=duration;world=Minecraft.getInstance().level;
         audioAttempted=false;sequence=lastSequence=0;ticks=0;data=CACHE.get(ref);ensureData(ref);
     }
     private static long elapsed(){return System.currentTimeMillis()-startAt;}
     public static boolean active(){return stage!=null;}
     private static boolean previewVisible(){return !preview.isBlank()&&previewWorld==Minecraft.getInstance().level;}
-    public static boolean visible(){return previewVisible()||stage!=null&&data!=null;}
+    public static boolean visible(){return previewVisible()||decorPreviewVisible()||stage!=null;}
     private static void retire(String id){if(id==null||id.isEmpty())return;RETIRED.add(id);while(RETIRED.size()>40)RETIRED.remove(RETIRED.iterator().next());}
     private static void clear(boolean remember){
         if(remember)retire(session);if(sound!=null){try{Minecraft.getInstance().getSoundManager().stop(sound);}catch(RuntimeException ignored){}sound=null;}
@@ -293,7 +318,7 @@ public final class PartyStageShow {
         try{sound=new ShowSound(data.audio());Minecraft.getInstance().getSoundManager().play(sound);}catch(RuntimeException ignored){}
     }
     public static void tick(){
-        var c=Minecraft.getInstance();if(previewWorld!=c.level)preview="";if(pending!=null&&pending.world!=c.level)pending=null;
+        var c=Minecraft.getInstance();if(previewWorld!=c.level)preview="";if(decorWorld!=c.level)hideDecorPreview();if(pending!=null&&pending.world!=c.level)pending=null;
         if(loading!=null&&loading.isDone()){
             String ref=loadingVariant;try{StageShowFrames.Data d=loading.join();CACHE.put(ref,d);}
             catch(RuntimeException e){if(pending!=null&&pending.variant.equals(ref)){pending=null;notice("Stage show reference could not be loaded.");}
@@ -330,6 +355,8 @@ public final class PartyStageShow {
     }
     public static void render(LevelRenderContext ctx,PoseStack stack){
         showPreview(ctx,stack);
+        Stage decorated=stage!=null?stage:decorPreviewVisible()?named(decorPreview):null;
+        if(decorated!=null&&inWorld(decorated)&&decorReady(decorated))renderDecor(ctx,stack,decorated,stage!=null);
         Stage s=stage;StageShowFrames.Data ref=data;if(s==null||ref==null||s.floor==null)return;
         long ms=elapsed();if(ms<0||ms>=ref.durationMs())return;Point origin=s.floor.center();var player=Minecraft.getInstance().player;
         if(player==null||player.distanceToSqr(origin.x,origin.y,origin.z)>384*384)return;
@@ -342,6 +369,81 @@ public final class PartyStageShow {
             for(StageShowFrames.Actor a:pair.a().actors())actor(out,p,s,origin,StageShowFrames.actorAt(a,pair.b().actors(),pair.fraction()),ms,rx,rz,nx,nz);
         });
         stack.popPose();
+    }
+    /**
+     * Static architectural accents based on the supplied theatre's oval mirror, portrait frames and gold arch.
+     * Render solid trim behind the existing projection plane during performance; preview glass is never rendered during a show.
+     */
+    private static void renderDecor(LevelRenderContext ctx,PoseStack stack,Stage s,boolean running){
+        Point origin=s.floor.center();var player=Minecraft.getInstance().player;
+        if(player==null||player.distanceToSqr(origin.x,origin.y,origin.z)>384*384)return;
+        float nx=s.facing.dx(),nz=s.facing.dz(),rx=nz,rz=-nx;
+        stack.pushPose();stack.translate(origin.x,origin.y,origin.z);
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(CANVAS),(p,out)->{
+            // Lower arch is outside the mapped panel edges. Upper portrait trim sits behind projection in a show.
+            double bw=s.backdrop.width(s.facing),bh=s.backdrop.height(),uw=s.upper.width(s.facing),uh=s.upper.height();
+            Point bc=s.backdrop.at(s.facing,.5,s.backdrop.minY(),0),uc=s.upper.at(s.facing,.5,s.upper.minY()+uh*.48,0);
+            float bx=(float)(bc.x-origin.x),by=(float)(bc.y-origin.y),bz=(float)(bc.z-origin.z);
+            float ux=(float)(uc.x-origin.x),uy=(float)(uc.y-origin.y),uz=(float)(uc.z-origin.z);
+            float trim=(float)Math.max(.07,Math.min(.34,Math.min(bw,bh)*.021));
+            float archW=(float)(bw*.51),archTop=(float)(bh*1.025),shoulder=(float)(bh*.81);
+            float archRise=archTop-shoulder;
+            for(int side:new int[]{-1,1}){
+                box(out,p,bx,by,bz,side*(archW+trim),shoulder*.5f,.02f,trim*2,shoulder*.5f,trim*.85f,rx,rz,nx,nz,0xff26182e);
+                box(out,p,bx,by,bz,side*archW,shoulder*.5f,.06f,trim*.50f,shoulder*.5f,trim*.48f,rx,rz,nx,nz,0xffae8350);
+                box(out,p,bx,by,bz,side*(archW+trim),trim*.85f,.12f,trim*3,trim*.85f,trim*1.25f,rx,rz,nx,nz,0xff493041);
+            }
+            for(int i=0;i<36;i++){
+                double a=Math.PI*i/36,b=Math.PI*(i+1)/36;
+                float x=(float)(archW*Math.cos(a)),y=shoulder+(float)(archRise*Math.sin(a)),X=(float)(archW*Math.cos(b)),Y=shoulder+(float)(archRise*Math.sin(b));
+                float d=running?-.04f:.035f;
+                ribbon(out,p,bx,by,bz,x,y,X,Y,trim*2.2f,d,rx,rz,nx,nz,0xff291b34);
+                ribbon(out,p,bx,by,bz,x,y,X,Y,trim*.46f,d+.01f,rx,rz,nx,nz,i%3==0?0xffd9b46b:0xff9e7748);
+            }
+            float mw=(float)Math.max(.16,Math.min(uw*.115,uh*.38)),mh=(float)(uh*.43);
+            float gold=(float)Math.max(.045,Math.min(mw,mh)*.09),frameDepth=running?-.045f:.075f;
+            // The oval opening remains clear for the existing upper projection.
+            for(int i=0;i<48;i++){
+                double a=i*Math.PI*2/48,b=(i+1)*Math.PI*2/48;
+                float x=mw*(float)Math.cos(a),y=mh*(float)Math.sin(a),X=mw*(float)Math.cos(b),Y=mh*(float)Math.sin(b);
+                if(!running){
+                    float d=frameDepth-.018f,cx=ux+d*nx,cz=uz+d*nz;
+                    int glass=shade(0xff293345,.75f+(float)(.22*Math.sin(a)));
+                    face(out,p,cx,uy,cz,cx+x*rx,uy+y,cz+x*rz,cx+X*rx,uy+Y,cz+X*rz,cx,uy,cz,nx,0,nz,glass);
+                }
+                ribbon(out,p,ux,uy,uz,x,y,X,Y,gold*2.1f,frameDepth,rx,rz,nx,nz,0xff35223d);
+                ribbon(out,p,ux,uy,uz,x,y,X,Y,gold*.82f,frameDepth+.004f,rx,rz,nx,nz,i%4==0?0xffd3a75c:0xff9d733d);
+                if(i%6==0)box(out,p,ux,uy,uz,x,y,frameDepth+.012f,gold*.72f,gold*.72f,gold*.42f,rx,rz,nx,nz,0xffc5a269);
+            }
+            // Curved portrait gallery surrounding the central mirror, matching the broad visual arrangement.
+            float portraitW=(float)Math.min(uw*.071,uh*.21),portraitH=(float)(uh*.20);
+            for(int side:new int[]{-1,1})for(int i=0;i<3;i++){
+                float px=side*(float)(uw*(.23+i*.108)),py=(float)(uh*(.07+(i%2)*.17));
+                portrait(out,p,ux,uy,uz,px,py,portraitW,portraitH,side*(12+i*8),gold*.58f,frameDepth,rx,rz,nx,nz,!running);
+            }
+            // Low, flanking theatre plinths stay clear of the main acting space.
+            float plinth=(float)Math.max(.08,Math.min(.45,s.floor.width(s.facing)*.035));
+            for(double u:new double[]{.035,.965}){
+                Point a=s.floor.at(s.facing,u,s.floor.minY()+1,.90);
+                box(out,p,(float)(a.x-origin.x),(float)(a.y-origin.y),(float)(a.z-origin.z),0,plinth*.6f,0,plinth,plinth*.6f,plinth,rx,rz,nx,nz,0xff281c36);
+                box(out,p,(float)(a.x-origin.x),(float)(a.y-origin.y),(float)(a.z-origin.z),0,plinth*1.25f,0,plinth*.72f,plinth*.12f,plinth*.72f,rx,rz,nx,nz,0xffb18b50);
+            }
+        });
+        stack.popPose();
+    }
+    private static void portrait(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float cx,float cy,float w,float h,float degrees,float t,float d,float rx,float rz,float nx,float nz,boolean glass){
+        double a=Math.toRadians(degrees);float c=(float)Math.cos(a),s=(float)Math.sin(a);
+        float[] xx=new float[4],yy=new float[4];float[] u={-w,w,w,-w},v={-h,-h,h,h};
+        for(int i=0;i<4;i++){xx[i]=cx+u[i]*c-v[i]*s;yy[i]=cy+u[i]*s+v[i]*c;}
+        if(glass)face(out,p,x+xx[0]*rx+d*nx,y+yy[0],z+xx[0]*rz+d*nz,x+xx[1]*rx+d*nx,y+yy[1],z+xx[1]*rz+d*nz,x+xx[2]*rx+d*nx,y+yy[2],z+xx[2]*rz+d*nz,x+xx[3]*rx+d*nx,y+yy[3],z+xx[3]*rz+d*nz,nx,0,nz,0xff241d37);
+        for(int i=0;i<4;i++){int j=(i+1)%4;ribbon(out,p,x,y,z,xx[i],yy[i],xx[j],yy[j],t*2,d+.005f,rx,rz,nx,nz,0xff4d3155);ribbon(out,p,x,y,z,xx[i],yy[i],xx[j],yy[j],t*.58f,d+.009f,rx,rz,nx,nz,0xffbc8d4a);}
+    }
+    private static void ribbon(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float u,float v,float U,float V,float width,float d,float rx,float rz,float nx,float nz,int color){
+        double length=Math.hypot(U-u,V-v);if(length<.0001)return;
+        float a=(float)(-(V-v)*width*.5/length),b=(float)((U-u)*width*.5/length);
+        float x1=x+(u-a)*rx+d*nx,z1=z+(u-a)*rz+d*nz,x2=x+(U-a)*rx+d*nx,z2=z+(U-a)*rz+d*nz;
+        float x3=x+(U+a)*rx+d*nx,z3=z+(U+a)*rz+d*nz,x4=x+(u+a)*rx+d*nx,z4=z+(u+a)*rz+d*nz;
+        face(out,p,x1,y+v-b,z1,x2,y+V-b,z2,x3,y+V+b,z3,x4,y+v+b,z4,nx,0,nz,color);
     }
     private static void projection(VertexConsumer out,PoseStack.Pose p,Bounds zone,PartyNightShowSetup.Facing f,Point origin,StageShowFrames.Panel a,StageShowFrames.Panel b,double fraction,float rx,float rz,float nx,float nz,boolean low){
         if(zone==null||(a==null&&b==null))return;int w=Math.max(a==null?1:a.w(),b==null?1:b.w()),h=Math.max(a==null?1:a.h(),b==null?1:b.h());if(low){w=Math.max(1,w/2);h=Math.max(1,h/2);}double width=zone.width(f),height=zone.height();
