@@ -468,8 +468,8 @@ public final class PartyMinigameState {
     public static synchronized String botAwaitingPlacement() { return botAwaitingPlacement; }
     public static synchronized int beginBotPlacement(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         String id = requested == null ? "" : requested.trim().toLowerCase(java.util.Locale.ROOT);
-        if (!active || !soloTest || game != Game.AMONG_US || !id.matches("[1-3]")) {
-            source.sendFeedback(Component.literal("§cUse /amap placebot 1, 2 or 3 during a solo Among Us test.")); return 0;
+        if (!active || !soloTest || game != Game.AMONG_US || !id.matches("[1-9][0-9]*")) {
+            source.sendFeedback(Component.literal("§cUse /amap placebot <bot number> during a solo Among Us test.")); return 0;
         }
         String botId = "practice-bot-" + id;
         if (!PLAYERS.containsKey(botId)) { source.sendFeedback(Component.literal("§cThat practice bot is not in this round.")); return 0; }
@@ -530,7 +530,7 @@ public final class PartyMinigameState {
         } else if(selected==Game.AMONG_US||selected==Game.MURDER_MYSTERY||selected==Game.HIDE_AND_SEEK) {
             List<PartyGamesRelayClient.Player> placed=new ArrayList<>();
             placed.add(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid));
-            for(int i=1;i<=3;i++)if(PartyMapEditor.botSpawn(i)!=null)
+            for(int i:PartyMapEditor.botIds())
                 placed.add(new PartyGamesRelayClient.Player("practice-bot-"+i,"Bot "+i,false,""));
             if(placed.size()==1&&selected!=Game.AMONG_US)placed.add(new PartyGamesRelayClient.Player("practice-bot-1","Bot 1",false,""));
             practice=placed;
