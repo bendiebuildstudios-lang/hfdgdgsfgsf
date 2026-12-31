@@ -21,6 +21,13 @@ public final class PartyGamesAudio {
     public static String currentCaption() { return currentCaption; }
 
     private PartyGamesAudio() {}
+    private static String britishCaption(int number) {
+        String key="partygames.call.british."+number;
+        if(net.minecraft.client.resources.language.I18n.exists(key))
+            return net.minecraft.client.resources.language.I18n.get(key);
+        String[] calls=("Kelly's eye|One little duck|Cup of tea|Knock at the door|Man alive|Half a dozen|Lucky seven|Garden gate|Doctor's orders|Downing Street|Legs eleven|One dozen|Unlucky for some|Valentine's Day|Young and keen|Sweet sixteen|Dancing queen|Coming of age|Goodbye teens|One score|Key of the door|Two little ducks|Thee and me|Two dozen|Duck and dive|Pick and mix|Gateway to heaven|In a state|Rise and shine|Dirty Gertie|Get up and run|Buckle my shoe|All the threes|Ask for more|Jump and jive|Three dozen|More than eleven|Christmas cake|Steps|Life begins|Time for fun|Winnie the Pooh|Down on your knees|Droopy drawers|Halfway there|Up to tricks|Four and seven|Four dozen|PC|Half a century|Tweak of the thumb|Deck of cards|Here comes Herbie|Clean the floor|Snakes alive|Was she worth it?|Heinz varieties|Make them wait|Brighton line|Five dozen|Baker's bun|Tickety-boo|Tickle me|Red raw|Old age pension|Clickety click|Stairway to heaven|Saving grace|Either way up|Three score and ten|Bang on the drum|Six dozen|Queen bee|Hit the floor|Strive and strive|Trombones|Sunset strip|Heaven's gate|One more time|Eight and blank|Stop and run|Straight on through|Time for tea|Seven dozen|Staying alive|Between the sticks|Torquay in Devon|Two fat ladies|Nearly there|Top of the shop").split("[|]");
+        return calls[number-1]+" • "+number;
+    }
 
     public static float volume() { return volume; }
     public static float sliderPosition() { return sliderPosition; }
@@ -41,7 +48,7 @@ public final class PartyGamesAudio {
         if (--pendingAmericanDelay <= 0) {
             var soundManager = Minecraft.getInstance().getSoundManager();
             if (currentNumberCall != null && soundManager.isActive(currentNumberCall)) return;
-            currentNumberCall = SimpleSoundInstance.forUI(pendingAmericanNumber, volume, 1.0F);
+            currentNumberCall = SimpleSoundInstance.forUI(pendingAmericanNumber, 1.0F, volume);
             soundManager.play(currentNumberCall);
             pendingAmericanNumber = null;
         }
@@ -61,7 +68,7 @@ public final class PartyGamesAudio {
     public static void playTutorialDing() {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling");
         SoundEvent event = SoundEvent.createVariableRangeEvent(id);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, 1.35F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, 1.35F, volume));
     }
 
     public static void playAnnouncement(String clip) {
@@ -75,8 +82,8 @@ public final class PartyGamesAudio {
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         if (currentAnnouncement != null) Minecraft.getInstance().getSoundManager().stop(currentAnnouncement);
         currentCaption = PartyGamesCallouts.announcement(PartyGamesGameState.imageTheme, clip);
-        float announcementPitch = PartyGamesGameState.mode == PartyGamesGameState.Mode.BRITISH_90 ? 1.06F : 1.0F;
-        currentAnnouncement = SimpleSoundInstance.forUI(sound, volume, announcementPitch);
+        float announcementPitch = 1.0F;
+        currentAnnouncement = SimpleSoundInstance.forUI(sound, announcementPitch, volume);
         Minecraft.getInstance().getSoundManager().play(currentAnnouncement);
     }
 
@@ -93,7 +100,7 @@ public final class PartyGamesAudio {
     public static void playMarkSound() {
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, "bingo/scribble");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0F, volume));
     }
 
     public static void playInvalidBingo() {
@@ -103,7 +110,7 @@ public final class PartyGamesAudio {
     static void playMinecraftSound(String path, float pitch) {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", path);
         SoundEvent event = SoundEvent.createVariableRangeEvent(id);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, volume, pitch));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, pitch, volume));
     }
 
     private static String imageAudioTheme() {
@@ -155,7 +162,7 @@ public final class PartyGamesAudio {
         currentAnnouncement = null;
         currentCaption = "";
         var event=SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames","bingo/claim"));
-        currentAnnouncement=SimpleSoundInstance.forUI(event,volume,1.0f);
+        currentAnnouncement=SimpleSoundInstance.forUI(event, 1.0f, volume);
         manager.play(currentAnnouncement);claimDelay=2;
     }
 
@@ -167,26 +174,26 @@ public final class PartyGamesAudio {
     public static void playHostEnded() {
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "block.bell.use");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 0.8F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 0.8F, volume));
     }
 
     public static void playWolfReaction(String reaction, float pitch) {
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "entity.wolf." + reaction);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, pitch));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
     }
 
     public static void playCountdown(int number) {
         float pitch = switch (number) { case 3 -> 0.95F; case 2 -> 1.15F; default -> 1.45F; };
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, pitch));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
     }
 
     public static void playGo() {
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.pling");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 1.15F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.15F, volume));
     }
 
     public static void playEmeraldCollect() {
@@ -196,7 +203,7 @@ public final class PartyGamesAudio {
     public static void playDailyReward() {
         Identifier soundId = Identifier.fromNamespaceAndPath("minecraft", "entity.player.levelup");
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, volume, 1.15F));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.15F, volume));
     }
 
     public static void stopNumberCall() {
@@ -340,7 +347,7 @@ public final class PartyGamesAudio {
         Identifier soundId = Identifier.fromNamespaceAndPath(PartyGamesClient.MOD_ID, path);
         SoundEvent sound = SoundEvent.createVariableRangeEvent(soundId);
         currentCaption = imageCaption(theme, number, path);
-        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, 1.0F);
+        currentNumberCall = SimpleSoundInstance.forUI(sound, 1.0F, volume);
         Minecraft.getInstance().getSoundManager().play(currentNumberCall);
     }
 
@@ -368,7 +375,7 @@ public final class PartyGamesAudio {
                 "bingo/american/letter-" + letter.toLowerCase(java.util.Locale.ROOT));
             SoundEvent letterSound = SoundEvent.createVariableRangeEvent(letterId);
             currentCaption = letter + " " + number;
-            currentNumberCall = SimpleSoundInstance.forUI(letterSound, volume, 1.0F);
+            currentNumberCall = SimpleSoundInstance.forUI(letterSound, 1.0F, volume);
             Minecraft.getInstance().getSoundManager().play(currentNumberCall);
             pendingAmericanNumber = sound;
             pendingAmericanDelay = 18;
@@ -376,9 +383,11 @@ public final class PartyGamesAudio {
         }
         currentCaption = mode == PartyGamesGameState.Mode.IMAGE_5X5
             ? (PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.IMAGINEFUN?ParkItems.caption(number):imageCaption(PartyGamesGameState.imageTheme, number, path))
-            : "Number " + number;
-        float numberPitch = mode == PartyGamesGameState.Mode.BRITISH_90 ? 1.08F : 1.0F;
-        currentNumberCall = SimpleSoundInstance.forUI(sound, volume, numberPitch);
+            : mode == PartyGamesGameState.Mode.ARCADE_4X4
+                ? new String[]{"Red","Yellow","Blue","White"}[(number-1)/20]+" "+number
+                : britishCaption(number);
+        float numberPitch = 1.0F;
+        currentNumberCall = SimpleSoundInstance.forUI(sound, numberPitch, volume);
         Minecraft.getInstance().getSoundManager().play(currentNumberCall);
     }
 }

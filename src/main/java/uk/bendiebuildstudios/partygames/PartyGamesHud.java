@@ -34,7 +34,7 @@ public final class PartyGamesHud implements HudElement {
         if (walletClient.player != null) {
             String wallet = "Bingold: " + CosmeticProfile.bingold();
             boolean compact=PartyBingoPopout.enabled()&&PartyGamesGameState.active;
-            int right=compact?6+walletClient.font.width(wallet)+12:graphics.guiWidth()-6;
+            int right=compact?graphics.guiWidth()-81:graphics.guiWidth()-6;
             int leftWallet = right - walletClient.font.width(wallet) - 12;
             graphics.fill(leftWallet, 5, right, 20, 0xCC171321);
             graphics.centeredText(walletClient.font, Component.literal(wallet),

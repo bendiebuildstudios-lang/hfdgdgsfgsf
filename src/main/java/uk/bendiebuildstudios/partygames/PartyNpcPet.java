@@ -31,7 +31,13 @@ public final class PartyNpcPet extends PartySkinPlayer {
         this.pet=pet;
     }
     private String skinSource(){
-        if(pet.equals("tutorial_british"))return BRITISH;
+        if(pet.equals("screen_host")||pet.equals("tutorial_british")){
+            String selected=PartyBingoNpc.screenSkin();
+            if(!selected.isBlank())return selected;
+            if(PartyGamesGameState.mode==PartyGamesGameState.Mode.BRITISH_90)return BRITISH;
+            if(PartyGamesGameState.mode==PartyGamesGameState.Mode.IMAGE_5X5&&PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.FORTNITE)return FORTNITE;
+            return "";
+        }
         if(pet.startsWith("caller_")){
             String configured=PartyBingoNpc.skinUrl();
             if(!configured.isBlank())return configured;

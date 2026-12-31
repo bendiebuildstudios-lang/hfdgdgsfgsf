@@ -66,7 +66,7 @@ public final class PartyGamesGameScreen extends Screen {
             Minecraft.getInstance().gui.setScreen(null)
         ).bounds(this.width - 34, 8, 24, 22).build());
         var popout=Button.builder(Component.literal("POPOUT"),b->PartyBingoPopout.open())
-            .bounds(this.width-122,13,82,17).build();
+            .bounds(this.width-130,60,82,17).build();
         popout.active=PartyGamesGameState.active&&!PartyGamesGameState.won;
         this.addRenderableWidget(popout);
         this.addRenderableWidget(Button.builder(Component.literal("HOST END GAME"), b -> {
@@ -88,8 +88,8 @@ public final class PartyGamesGameScreen extends Screen {
         graphics.fill(this.width - 34, 8, this.width - 10, 30, 0xFF1679D2);
         graphics.centeredText(this.font, Component.literal("X"), this.width - 22, 14, 0xFFFFFFFF);
         if(PartyGamesGameState.active&&!PartyGamesGameState.won){
-            PartyHudStyle.button(graphics,this.width-122,13,82,17,PartyHudStyle.MINT);
-            graphics.centeredText(font,Component.literal("POPOUT ↗"),this.width-81,18,0xff172532);
+            PartyHudStyle.button(graphics,this.width-130,60,82,17,PartyHudStyle.MINT);
+            graphics.centeredText(font,Component.literal("POPOUT ↗"),this.width-89,65,0xff172532);
         }
         int centre = this.width / 2;
         List<PartyGamesGameState.WinnerCard> claimWinners = PartyGamesGameState.roundClaimed
@@ -127,7 +127,7 @@ public final class PartyGamesGameScreen extends Screen {
             // Four previous calls stay compact; the newest/current call is larger
             // and visually distinct in the fifth (right-most) slot.
             List<Integer> recent = PartyGamesGameState.recentCalls();
-            int smallW = 28, smallH = 22, currentW = 42, currentH = 34, gap = 5;
+            int smallW = 28, smallH = 22, currentW = 48, currentH = 34, gap = 5;
             int stripW = smallW * 4 + currentW + gap * 4;
             int stripX = centre - stripW / 2;
             graphics.fill(stripX - 8, 37, stripX + stripW + 8, 77, 0xAA101318);
@@ -170,9 +170,9 @@ public final class PartyGamesGameScreen extends Screen {
                         x + 2, y + 2, x + boxW - 2, y + boxH - 2, 0.0F, 1.0F, 0.0F, 1.0F);
                 } else if (isCurrent) {
                     graphics.pose().pushMatrix();
-                    graphics.pose().scale(1.45F, 1.45F);
+                    graphics.pose().scale(1.78F, 1.78F);
                     graphics.centeredText(this.font, Component.literal(recentNumber),
-                        Math.round((x + boxW / 2.0F) / 1.45F), Math.round((y + boxH / 2.0F - 5) / 1.45F), recentTextColour);
+                        Math.round((x + boxW / 2.0F) / 1.78F), Math.round((y + boxH / 2.0F - 5) / 1.78F), recentTextColour);
                     graphics.pose().popMatrix();
                 } else {
                     graphics.centeredText(this.font, Component.literal(recentNumber),
@@ -236,7 +236,12 @@ public final class PartyGamesGameScreen extends Screen {
             int cellW = BRITISH_CELL_WIDTH;
             int cellH = BRITISH_CELL_HEIGHT;
             int ticketHeight = 3 * cellH + 15;
-            int startY = Math.max(110, (this.height - 156 - 3 * ticketHeight) / 2);
+            int startY=0;
+                float fit=ticketScale();
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(centre,104);
+                graphics.pose().scale(fit,fit);
+                graphics.pose().translate(-centre,0);
             int startX = centre - (9 * cellW) / 2;
             for (int ticket = 0; ticket < 3; ticket++) {
                 int headerY = startY + ticket * (ticketHeight + BRITISH_TICKET_GAP);
@@ -270,7 +275,8 @@ public final class PartyGamesGameScreen extends Screen {
                     
                 }
             }
-        } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
+        graphics.pose().popMatrix();
+            } else if (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4) {
             int cellW = ARCADE_CELL_WIDTH;
             int cellH = ARCADE_CELL_HEIGHT;
             int startX = centre - (4 * cellW) / 2;
@@ -830,7 +836,7 @@ public final class PartyGamesGameScreen extends Screen {
                 int parts=pet.equals("slime")?PartyGamesGameState.slimeParts():1;
                 for(int i=0;i<parts;i++){
                     int offset=Math.round((2*i-parts+1)*scale*17);
-                    rendered|=drawPlayerPreviewSafe(graphics,x1+offset,y1,x2+offset,y2,Math.max(1,Math.round(size*scale/parts)),mouseX,mouseY,companion);
+                    rendered|=drawPlayerPreviewSafe(graphics,x1+offset,y1,x2+offset,y2,Math.max(1,Math.round(size*scale*(card?1.22f:1f)/parts)),mouseX,mouseY,companion);
                 }
             }catch(RuntimeException ex){
                 if(FAILED_PREVIEWS.add(key))System.err.println("[Party Games] Pet setup failed: "+pet+" ("+ex+")");
@@ -858,7 +864,7 @@ public final class PartyGamesGameScreen extends Screen {
                     graphics.centeredText(font,Component.literal("GRR!"),54,31-rise,0xFFFF7777);
                 }
             }
-            if(card&&PartyGamesGameState.petEmeraldVisible())graphics.item(PartyGamesGameState.gift(),83,12);
+            if(card&&PartyGamesGameState.petEmeraldVisible())graphics.item(PartyGamesGameState.gift(),pet.equals("wolf")?46:83,pet.equals("wolf")?80:12);
             if(card){
                 if(PartyBingoPopout.enabled())graphics.fill(4,114,104,130,0xdd23374d);
                 graphics.centeredText(font,Component.literal(font.plainSubstrByWidth(CosmeticProfile.petName(pet),94)),54,119,0xFFFFFFFF);
@@ -975,6 +981,10 @@ public final class PartyGamesGameScreen extends Screen {
         g.fill(x+1,y+1,x+5,y+4,ash);g.fill(x+17,y-1,x+21,y+3,ash);g.fill(x+9,y-3,x+13,y,ash);
     }
 
+    private float ticketScale(){
+        return Math.max(.1f, Math.min(1f, Math.min((height-110f)/223f,Math.max(.46f,(width-274f)/249f))));
+    }
+    private PartyNpcPet caller;
     private void drawAnnouncer(GuiGraphicsExtractor graphics) {
         int x=this.width-104,y=this.height-174;
         PartyGamesGameState.Mode mode=PartyGamesGameState.mode;
@@ -986,59 +996,19 @@ public final class PartyGamesGameScreen extends Screen {
             };
             case ARCADE_4X4 -> "PUPPET BINGO";
         };
-        int skin=mode==PartyGamesGameState.Mode.IMAGE_5X5&&PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.MARVEL?0xFF9A684F:0xFFF0C69E;
-        int hair=switch(mode){
-            case BRITISH_90 -> 0xFF4A2D25; case AMERICAN_75 -> 0xFF252B38;
-            case IMAGE_5X5 -> switch(PartyGamesGameState.imageTheme){
-                case FOOD -> 0xFF5A3420; case FORTNITE -> 0xFFB87B36; case MARVEL -> 0xFF171B25; case POKEMON -> 0xFF173B72; case IMAGINEFUN,DISNEY -> 0xFF6B3A73;
-            };
-            case ARCADE_4X4 -> 0xFF287B70;
-        };
-        int jacket=switch(mode){
-            case BRITISH_90 -> 0xFF315F91; case AMERICAN_75 -> 0xFF8B303C;
-            case IMAGE_5X5 -> switch(PartyGamesGameState.imageTheme){
-                case FOOD -> 0xFF9B4F2C; case FORTNITE -> 0xFF2C79B9; case MARVEL -> 0xFF7B253B; case POKEMON -> 0xFFF1B92C; case IMAGINEFUN,DISNEY -> 0xFF7B54A5;
-            };
-            case ARCADE_4X4 -> 0xFF5D3E91;
-        };
         graphics.fill(x-7,y-31,x+78,y+2,CosmeticProfile.hud());
         graphics.centeredText(this.font,Component.literal(PartyGamesGameState.stageName().replace("WIN: ", "")),
             x+35,y-26,0xFFFFFFFF);
         graphics.centeredText(this.font,Component.literal(heading),x+35,y-12,0xFFFFE45C);
-        if(mode==PartyGamesGameState.Mode.ARCADE_4X4){
-            graphics.fill(x+8,y+2,x+66,y+59,jacket);graphics.fill(x+14,y+8,x+34,y+28,0xFFFFFFFF);graphics.fill(x+42,y+8,x+60,y+28,0xFFFFFFFF);
-            graphics.fill(x+22,y+14,x+29,y+24,0xFF111827);graphics.fill(x+48,y+14,x+55,y+24,0xFF111827);
-            graphics.fill(x+25,y+39,x+52,y+50,0xFF35151C);graphics.fill(x+5,y+59,x+69,y+78,0xFF5D3E91);
-        }else{
-            graphics.fill(x+7,y+1,x+68,y+61,hair);graphics.fill(x+14,y+8,x+61,y+56,skin);graphics.fill(x+14,y+8,x+61,y+18,hair);
-            graphics.fill(x+7,y+17,x+17,y+48,hair);graphics.fill(x+58,y+17,x+68,y+48,hair);
-            graphics.fill(x+22,y+25,x+29,y+32,0xFF211B19);graphics.fill(x+46,y+25,x+53,y+32,0xFF211B19);
-            graphics.fill(x+35,y+31,x+41,y+39,0xFFD69F78);
-            graphics.fill(x+4,y+60,x+71,y+82,jacket);graphics.fill(x+29,y+60,x+46,y+70,0xFFE2E8F0);
-            graphics.fill(x+35,y+68,x+40,y+79,mode==PartyGamesGameState.Mode.BRITISH_90?0xFFB63D4D:0xFFFFD84D);
-            if(mode==PartyGamesGameState.Mode.BRITISH_90){graphics.fill(x+10,y-2,x+65,y+5,0xFF1F2937);graphics.fill(x+27,y-8,x+48,y-2,0xFF1F2937);}
-            else if(mode==PartyGamesGameState.Mode.AMERICAN_75){graphics.fill(x+8,y+2,x+66,y+8,0xFF252B38);graphics.fill(x+29,y-4,x+45,y+3,0xFF252B38);}
-            else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.FORTNITE){graphics.fill(x+12,y+2,x+64,y+8,0xFF2C79B9);graphics.fill(x+17,y-5,x+60,y+3,0xFF2C79B9);}
-            else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.DISNEY){
-                graphics.fill(x-5,y+16,x+12,y+39,0xFFDDF7FF);graphics.fill(x+63,y+16,x+80,y+39,0xFFDDF7FF);
-                graphics.fill(x+17,y-8,x+58,y+9,0xFFFFD76A);graphics.fill(x+31,y-14,x+47,y-7,0xFFFFEBA1);
-                graphics.fill(x+4,y+60,x+71,y+82,0xFF58B957);
-            } else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.MARVEL){
-                graphics.fill(x+7,y+1,x+68,y+61,0xFFB51F2B);
-                graphics.fill(x+17,y+20,x+34,y+34,0xFF171717);graphics.fill(x+43,y+20,x+60,y+34,0xFF171717);
-                graphics.fill(x+21,y+24,x+31,y+29,0xFFF5F5F5);graphics.fill(x+47,y+24,x+57,y+29,0xFFF5F5F5);
-                graphics.fill(x+4,y+60,x+71,y+82,0xFFB51F2B);
-            } else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.FOOD){
-                graphics.fill(x+1,y-5,x+74,y+4,0xFF6B3B20);graphics.fill(x+17,y-14,x+58,y-4,0xFF8A512B);
-                graphics.fill(x+34,y+30,x+48,y+48,0xFFD69F78);graphics.fill(x+38,y+39,x+51,y+50,0xFFB97855);
-                graphics.fill(x+4,y+60,x+71,y+82,0xFF9B4F2C);
-            } else if(PartyGamesGameState.imageTheme==PartyGamesImageTheme.Theme.FORTNITE){
-                graphics.fill(x+1,y-5,x+74,y+4,0xFF2C79B9);graphics.fill(x+17,y-14,x+58,y-4,0xFFB87B36);
-            }
+        var level=Minecraft.getInstance().level;
+        if(level==null)return;
+        if(caller==null||caller.level()!=level){
+            caller=new PartyNpcPet(level,"screen_host");
+            caller.setId(-79004);
         }
-        boolean talking=PartyGamesAudio.isAnnouncementPlaying()&&(System.currentTimeMillis()/135L)%2L==0L;
-        graphics.fill(x+28,y+39,x+45,y+(talking?53:44),0xFF35151C);
-        if(talking){graphics.fill(x+30,y+40,x+43,y+43,0xFFFFFFFF);}
+        double t=System.currentTimeMillis()/440.0;
+        caller.attackAnim=PartyGamesAudio.isAnnouncementPlaying()?(float)(.35+.3*Math.sin(t*4)):0f;
+        drawPlayerPreviewSafe(graphics,x-7,y+3,x+78,height-49,54,x+35+(int)(Math.sin(t)*13),y+36,caller);
     }
 
     private void drawScribble(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
@@ -1057,7 +1027,7 @@ public final class PartyGamesGameScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
-        if(event.button()==0&&PartyGamesGameState.active&&!PartyGamesGameState.won&&mouseX>=width-122&&mouseX<width-40&&mouseY>=13&&mouseY<30){
+        if(event.button()==0&&PartyGamesGameState.active&&!PartyGamesGameState.won&&mouseX>=width-130&&mouseX<width-48&&mouseY>=60&&mouseY<77){
             PartyBingoPopout.open();return true;
         }
         if (event.button() == 0 && PartyGamesGameState.won) {
@@ -1083,7 +1053,7 @@ public final class PartyGamesGameScreen extends Screen {
             PartyGamesGameState.interactWithPet();
             return true;
         }
-        if (event.button() == 0 && mouseX >= 21 && mouseX <= 111 && mouseY >= panelY + 100 && mouseY <= panelY + 116) {
+        if (event.button() == 0 && mouseX >= 21 && mouseX <= 115 && mouseY >= panelY + 100 && mouseY <= panelY + 116) {
             PartyGamesAudio.setVolume((float) Math.max(0.0, Math.min(1.0, (mouseX - 24.0) / 88.0)));
             return true;
         }
@@ -1093,10 +1063,12 @@ public final class PartyGamesGameScreen extends Screen {
                 int cellW = BRITISH_CELL_WIDTH;
                 int cellH = BRITISH_CELL_HEIGHT;
                 int ticketHeight = 3 * cellH + 15;
-                int startY = Math.max(99, (this.height - 156 - 3 * ticketHeight) / 2);
+                int startY=0;
+                mouseX=centre+(mouseX-centre)/ticketScale();
+                mouseY=(mouseY-104)/ticketScale();
                 int startX = centre - (9 * cellW) / 2;
                 int col = (int) ((mouseX - startX) / cellW);
-                if (col >= 0 && col < 9) {
+                if (mouseX>=startX && col >= 0 && col < 9) {
                     for (int ticket = 0; ticket < 3; ticket++) {
                         int gridY = startY + ticket * (ticketHeight + BRITISH_TICKET_GAP) + 12;
                         int row = (int) ((mouseY - gridY) / cellH);

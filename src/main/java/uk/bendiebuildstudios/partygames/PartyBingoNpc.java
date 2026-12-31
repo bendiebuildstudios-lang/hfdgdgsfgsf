@@ -24,6 +24,16 @@ public final class PartyBingoNpc {
     private static final List<WalkFrame> walkFrames = new ArrayList<>();
     
     private PartyBingoNpc() {}
+    private static JsonObject profiles=new JsonObject();
+    private static String profileKey(String mode,String theme){return mode.equals("image")?"image_"+theme:mode;}
+    static synchronized String screenSkin(){
+        load();
+        String mode=switch(PartyGamesGameState.mode){
+            case BRITISH_90->"british";case AMERICAN_75->"american";case IMAGE_5X5->"image";case ARCADE_4X4->"arcade";
+        };
+        String key=profileKey(mode,PartyGamesGameState.imageTheme.id());
+        return profiles.has(key)?profiles.get(key).getAsString():profiles.size()==1?skinUrl:"";
+    }
     private static String hallKey() {
         String hall=BingoHallManager.activeHallName();
         return hall==null||hall.isBlank()?"":hall.trim().replaceAll("[^A-Za-z0-9_-]","_");
@@ -39,6 +49,7 @@ public final class PartyBingoNpc {
         if (loaded && hall.equals(loadedForMap)) return;
         loaded = true;
         loadedForMap = hall;
+        profiles=new JsonObject();
         configured=false; x=0; y=0; z=0; yaw=0; name="Bingo Caller"; skinUrl="";
         gameMode="british"; imageTheme="food"; number=1; walkFrames.clear();
         recordingWalk=false; playingWalk=false; walkIndex=0; talkTicks=0;
@@ -53,6 +64,8 @@ public final class PartyBingoNpc {
             skinUrl = data.has("skinUrl") ? data.get("skinUrl").getAsString() : "";
             gameMode = data.has("gameMode") ? data.get("gameMode").getAsString() : "british";
             imageTheme = data.has("imageTheme") ? data.get("imageTheme").getAsString() : "food";
+            if(data.has("skins")&&data.get("skins").isJsonObject())profiles=data.getAsJsonObject("skins");
+            else if(!skinUrl.isBlank())profiles.addProperty(profileKey(gameMode,imageTheme),skinUrl);
             number = data.has("number") ? Math.max(1, Math.min(90, data.get("number").getAsInt())) : 1;
             walkFrames.clear();
             if (data.has("walkFrames") && data.get("walkFrames").isJsonArray())
@@ -66,6 +79,7 @@ public final class PartyBingoNpc {
     private static synchronized void save() throws IOException {
         Path path = file(); Files.createDirectories(path.getParent());
         JsonObject data = new JsonObject();
+        data.add("skins",profiles);
         data.addProperty("configured", configured); data.addProperty("x", x); data.addProperty("y", y); data.addProperty("z", z);
         data.addProperty("yaw", yaw); data.addProperty("name", name); data.addProperty("skinUrl", skinUrl); data.addProperty("number", number);
         data.addProperty("gameMode", gameMode); data.addProperty("imageTheme", imageTheme);
@@ -126,7 +140,7 @@ public final class PartyBingoNpc {
     public static synchronized int setSkinUrl(String value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load(); String url=value==null?"":value.trim();
         if(!(url.startsWith("https://")||url.startsWith("http://"))||url.length()>2048){source.sendFeedback(Component.literal("§cUse a direct HTTP(S) skin-image URL."));return 0;}
-        skinUrl=url; return saveFeedback(source,"Skin image URL saved for "+name+".");
+        profiles.addProperty(profileKey(gameMode,imageTheme),url);skinUrl=url; return saveFeedback(source,"Skin image URL saved for "+name+".");
     }
     public static synchronized int setNumber(int value, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         load(); number=value; startTalk(); return saveFeedback(source,"Bingo hologram number set to "+number+".");

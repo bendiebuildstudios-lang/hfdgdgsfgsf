@@ -422,7 +422,31 @@ public final class CosmeticProfile {
 
     /** Each named hat has a stable ID and its own held-item snapshot and availability. */
     public record CustomHat(String id,String name,String itemId,String model,String availability,int price,int tier){}
-    public record HatFit(double height,double scale){}
+    public record HatFit(double height,double scale,double x,double z,double rotation){
+        public HatFit(double height,double scale){this(height,scale,0,0,0);}
+    }
+    static synchronized HatFit adjustment(String pet,String id){
+        readCatalog();
+        try{
+            String[] v=CATALOG.getProperty("adjust."+id+"."+pet,"").split(",");
+            double[] d=new double[5];
+            for(int i=0;i<5;i++){
+                d[i]=Double.parseDouble(v[i]);
+                if(!Double.isFinite(d[i])||Math.abs(d[i])>(i==4?180:2))return null;
+            }
+            return d[1]<.1?null:new HatFit(d[0],d[1],d[2],d[3],d[4]);
+        }catch(RuntimeException ignored){return null;}
+    }
+    static synchronized boolean saveAdjustment(String pet,String id,HatFit fit){
+        readCatalog();
+        String key="adjust."+id+"."+pet;
+        String old=CATALOG.getProperty(key);
+        if(fit==null)CATALOG.remove(key);
+        else CATALOG.setProperty(key,fit.height()+","+fit.scale()+","+fit.x()+","+fit.z()+","+fit.rotation());
+        if(saveCatalog())return true;
+        if(old==null)CATALOG.remove(key);else CATALOG.setProperty(key,old);
+        return false;
+    }
     public static boolean isCustomHat(String id){return id!=null&&(id.equals("custom_pet_hat")||id.startsWith("custom_pet_hat_"));}
     private static int catalogInt(String key,int fallback){try{return Integer.parseInt(CATALOG.getProperty(key,Integer.toString(fallback)));}catch(NumberFormatException ex){return fallback;}}
     public static synchronized CustomHat customHat(String id){
@@ -495,7 +519,11 @@ public final class CosmeticProfile {
     public static synchronized boolean setHatFit(String pet,String id,double height,double scale){
         if(pet==null||!pet.matches("[a-z0-9_]{1,48}")||customHat(id)==null||!Double.isFinite(height)||height< -1||height>2||!Double.isFinite(scale)||scale<.1||scale>2)return false;
         String key="hatFit."+id+"."+pet;String previous=CATALOG.getProperty(key);CATALOG.setProperty(key,height+","+scale);
+        String adjustmentKey="adjust."+id+"."+pet;
+        String old=CATALOG.getProperty(adjustmentKey);
+        CATALOG.remove(adjustmentKey);
         if(saveCatalog())return true;
+        if(old!=null)CATALOG.setProperty(adjustmentKey,old);
         if(previous==null)CATALOG.remove(key);else CATALOG.setProperty(key,previous);return false;
     }
     public static synchronized String equippedAccessory() {

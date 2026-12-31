@@ -63,10 +63,10 @@ public final class PartyBingoPopout {
     private static int playerRows(){return Math.min(5,PartyGamesGameScreen.displayPlayers().size());}
     private static int playersHeight(){return 23+playerRows()*15+(PartyGamesGameScreen.displayPlayers().size()>5?12:0);}
     private static int gridSize(){return PartyGamesGameState.mode==PartyGamesGameState.Mode.ARCADE_4X4?4:5;}
-    private static int gridWidth(){return britishCard()?126:gridSize()*22;}
+    private static int gridWidth(){return britishCard()?153:gridSize()*24;}
     private static int cardWidth(){return gridWidth()+12;}
     private static int gridTop(){return PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75?37:28;}
-    private static int cardHeight(){return cardContentHeight()+26;}
+    private static int cardHeight(){return cardContentHeight()+29;}
     private static int[] sizes(int widget){return widget==0?new int[]{108,134}:widget==1?new int[]{124,playersHeight()}:new int[]{cardWidth(),cardHeight()};}
 
     private static float widgetScale(int widget){
@@ -79,7 +79,7 @@ public final class PartyBingoPopout {
         float s=widgetScale(widget);
         int x=widget==0?petX:widget==1?playersX:cardX,y=widget==0?petY:widget==1?playersY:cardY;
         if(x<0)x=widget==0?7:width-Math.round(widgetWidth*s)-8;
-        if(y<0)y=widget==2?height-Math.round(widgetHeight*s)-25:width<440?98:widget==0?26:30;
+        if(y<0)y=widget==2?height-Math.round(widgetHeight*s)-5:width<560?98:widget==0?26:30;
         x=Math.max(4,Math.min(x,Math.max(4,width-Math.round(widgetWidth*s)-4)));
         y=Math.max(4,Math.min(y,Math.max(4,height-Math.round(widgetHeight*s)-4)));
         return new int[]{x,y};
@@ -219,11 +219,11 @@ public final class PartyBingoPopout {
     }
     private static void drawRecentCallsAndCaption(GuiGraphicsExtractor g, Minecraft mc, int width) {
         int centre=width/2,y=5,barWidth=Math.min(202,Math.max(100,width-166));
-        if(width<440)barWidth=Math.min(202,width-26);
+        if(width<560)barWidth=Math.min(202,width-26);
         if(!hideCountdown){
             int seconds=(PartyGamesGameState.ticksUntilNextCall()+19)/20;
             if(PartyGamesGameState.mode==PartyGamesGameState.Mode.AMERICAN_75)seconds=Math.min(10,seconds);
-            if(width<440)y=28;
+            if(width<560)y=28;
             PartyHudStyle.panel(g,centre-barWidth/2,y,barWidth,25,PartyHudStyle.MINT);
             String title=PartyGamesGameState.called.isEmpty()?"FIRST CALL":"NEXT CALL";
             g.text(mc.font,Component.literal(title),centre-barWidth/2+7,y+7,PartyHudStyle.MUTED);
@@ -237,7 +237,7 @@ public final class PartyBingoPopout {
         if(!hideRecentCalls){
             List<Integer> recent=PartyGamesGameState.recentCalls();
             int boxW=29,gap=4,stripW=5*boxW+4*gap,left=centre-stripW/2;
-            if(width<440&&hideCountdown)y=28;
+            if(width<560&&hideCountdown)y=28;
             PartyHudStyle.panel(g,left-5,y,stripW+10,31,0xff768cbe);
             for(int i=0;i<5;i++){
                 int x=left+i*(boxW+gap),index=i-(5-recent.size());
@@ -254,7 +254,12 @@ public final class PartyBingoPopout {
                     int colour=PartyHudStyle.TEXT;
                     if(PartyGamesGameState.mode==PartyGamesGameState.Mode.ARCADE_4X4)
                         colour=new int[]{0xffff7777,0xffffe678,0xff77baff,0xffffffff}[Math.max(0,Math.min(3,(value-1)/20))];
-                    g.centeredText(mc.font,Component.literal(label),x+boxW/2,y+12,colour);
+                    float zoom=index==recent.size()-1?Math.min(1.65f,26f/mc.font.width(label)):1f;
+                    g.pose().pushMatrix();
+                    g.pose().translate(x+boxW/2,y+15);
+                    g.pose().scale(zoom,zoom);
+                    g.centeredText(mc.font,Component.literal(label),0,-4,colour);
+                    g.pose().popMatrix();
                 }
             }
             y+=35;
@@ -300,14 +305,14 @@ public final class PartyBingoPopout {
     private static boolean britishCard(){return PartyGamesGameState.mode==PartyGamesGameState.Mode.BRITISH_90;}
     private static int cardX(int width){return position(width,Minecraft.getInstance().getWindow().getGuiScaledHeight(),2)[0];}
     private static int cardY(int height){return position(Minecraft.getInstance().getWindow().getGuiScaledWidth(),height,2)[1];}
-    private static int cardContentHeight(){return gridTop()+(britishCard()?103:gridSize()*19)+5;}
+    private static int cardContentHeight(){return gridTop()+(britishCard()?127:gridSize()*21)+5;}
     private static int bingoButtonX(int width){return cardX(width)+Math.round(6*widgetScale(2));}
     private static int bingoButtonY(int height){return cardY(height)+Math.round((cardContentHeight()+4)*widgetScale(2));}
     private static void drawBingoButton(GuiGraphicsExtractor g,Minecraft mc,int width,int height){
         float scale=widgetScale(2);
         g.pose().pushMatrix();g.pose().translate(bingoButtonX(width),bingoButtonY(height));g.pose().scale(scale,scale);
-        PartyHudStyle.button(g,0,0,gridWidth(),18,PartyHudStyle.GOLD);
-        g.centeredText(mc.font,Component.literal("BINGO!"),gridWidth()/2,5,0xff172532);
+        PartyHudStyle.button(g,0,0,gridWidth(),23,PartyHudStyle.GOLD);
+        g.centeredText(mc.font,Component.literal("BINGO!"),gridWidth()/2,8,0xff172532);
         g.pose().popMatrix();
     }
 
@@ -318,8 +323,8 @@ public final class PartyBingoPopout {
         boolean british = britishCard();
         int rows = british ? 9 : (PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5);
         int cols = british ? 9 : rows;
-        int cellW = british ? 14 : 22;
-        int cellH = british ? 11 : 19;
+        int cellW = british ? 17 : 24;
+        int cellH = british ? 13 : 21;
         int cardH=cardContentHeight();
         List<PartyGamesGameState.WinnerCard> winners = PartyGamesGameState.winnerCardsForStage(PartyGamesGameState.roundStage);
         int winnerIndex = winners.isEmpty() ? 0 : (int)((System.currentTimeMillis() / 4000L) % winners.size());
@@ -338,7 +343,7 @@ public final class PartyBingoPopout {
         int[][] winning = winner == null ? null : shownCards[0];
         if (british) {
             for (int t = 0; t < 3; t++) {
-                int sy = y + gridTop() + t * 35;
+                int sy = y + gridTop() + t * 44;
                 for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) {
                     int n = shownCards[t][r][c];
                     int cx = x + c * cellW, cy = sy + r * cellH;
@@ -349,7 +354,7 @@ public final class PartyBingoPopout {
                             || PartyGamesGameState.called.size() >= PartyGamesGameState.maximumCalls());
                     int colour = marked ? CosmeticProfile.markColour() : calledOutsideRecent ? 0xFFFFD34E : baseColour;
                     g.fill(cx, cy, cx + cellW - 1, cy + cellH - 1, colour);
-                    if (n > 0) g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 1, 0xFFFFFFFF);
+                    if (n > 0) g.centeredText(mc.font, Component.literal(Integer.toString(n)), cx + cellW / 2, cy + 2, 0xFFFFFFFF);
                     if (!marked && calledOutsideRecent) drawCallOutline(g, cx, cy, cellW - 1, cellH - 1);
                     if (winner != null && blink && isWinningSquare(shownCards, shownMarks, t, r, c)) drawRedOutline(g, cx, cy, cellW - 1, cellH - 1);
                 }
@@ -479,7 +484,7 @@ public final class PartyBingoPopout {
         }
         if (hidePopoutGui) return false;
         int buttonX = bingoButtonX(screen.width), buttonY = bingoButtonY(screen.height);
-        if (mx >= buttonX && mx < buttonX + gridWidth()*cardSize && my >= buttonY && my < buttonY + 18*cardSize) {
+        if (mx >= buttonX && mx < buttonX + gridWidth()*cardSize && my >= buttonY && my < buttonY + 23*cardSize) {
             if (!PartyGamesGameState.claimBingo()) PartyGamesAudio.playInvalidBingo();
             return true;
         }
@@ -489,9 +494,9 @@ public final class PartyBingoPopout {
             double cardMx=(mx-x)/cardSize,cardMy=(my-y)/cardSize;
             x=6;y=0;mx=cardMx;my=cardMy;
             if (britishCard()) {
-                int cellW = 14, cellH = 11;
+                int cellW = 17, cellH = 13;
                 for (int ticket = 0; ticket < 3; ticket++) {
-                    int gridY = y + gridTop() + ticket * 35;
+                    int gridY = y + gridTop() + ticket * 44;
                     int col = (int) ((mx - x) / cellW);
                     int row = (int) ((my - gridY) / cellH);
                     if (col >= 0 && col < 9 && row >= 0 && row < 3
@@ -503,7 +508,7 @@ public final class PartyBingoPopout {
                 }
             } else {
                 int grid = PartyGamesGameState.mode == PartyGamesGameState.Mode.ARCADE_4X4 ? 4 : 5;
-                int cellW = 22, cellH = 19;
+                int cellW = 24, cellH = 21;
                 int startY = y + gridTop();
                 int col = (int) ((mx - x) / cellW);
                 int row = (int) ((my - startY) / cellH);

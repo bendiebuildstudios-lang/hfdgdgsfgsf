@@ -247,7 +247,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     public static final String MOD_ID = "partygames";
     public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 1061;
+    public static final int VARIANT = 1062;
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -867,7 +867,12 @@ public final class PartyGamesClient implements ClientModInitializer {
                 "particle_hearts","particle_sparkles","particle_stars","particle_notes","particle_fireflies",
                 "sound_default","sound_wolf","sound_dragon","sound_party","sound_robot");
             dispatcher.register(ClientCommands.literal("bcosmetics").requires(source->authorizedDeveloper())
+                .then(ClientCommands.literal("accessories").executes(c->{
+                    Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new PartyAccessoriesScreen()));
+                    return 1;
+                }))
                 .executes(context -> {
+                    context.getSource().sendFeedback(Component.literal("§b[Accessories • fit to pet]").withStyle(Style.EMPTY.withClickEvent(new ClickEvent.RunCommand("/bcosmetics accessories"))));
                     context.getSource().sendFeedback(Component.literal("§6§lCOSMETIC CATALOG — click an item to edit its shop settings:"));
                     for (String id : cosmeticIdsWithHats(cosmeticIds)) {
                         Component line = Component.literal("§e• " + id.replace('_',' '))

@@ -35,11 +35,12 @@ public final class PartyPetHats {
     public static void register(){
         LivingEntityRenderLayerRegistrationCallback.EVENT.register((type,renderer,helper,context)->helper.register(new HatLayer((RenderLayerParent)renderer)));
     }
-    public static void setHat(LivingEntity entity,String accessory,String pet){
-        if(accessory==null||accessory.isBlank()){HATS.remove(entity);return;}
-        try{
-            String fingerprint=accessory;
-            CosmeticProfile.HatFit fit=switch(pet){
+    static CosmeticProfile.HatFit defaultFit(String pet,String accessory){
+        if(CosmeticProfile.isCustomHat(accessory)){
+            var specific=CosmeticProfile.hatFit(pet,accessory);
+            if(specific.height()!=.31||specific.scale()!=.62)return specific;
+        }
+        return switch(pet){
                 case "mini_bee"->new CosmeticProfile.HatFit(.24,.44);
                 case "toy_duck","parrot"->new CosmeticProfile.HatFit(.29,.38);
                 case "wolf","fox"->new CosmeticProfile.HatFit(.24,.50);
@@ -47,12 +48,20 @@ public final class PartyPetHats {
                 case "enderman"->new CosmeticProfile.HatFit(.52,.6);
                 case "turtle","axolotl"->new CosmeticProfile.HatFit(.19,.40);
                 default->new CosmeticProfile.HatFit(.49,.62);};
+    }
+    public static void setHat(LivingEntity entity,String accessory,String pet){
+        if(accessory==null||accessory.isBlank()){HATS.remove(entity);return;}
+        try{
+            String fingerprint=accessory;
+            CosmeticProfile.HatFit fit=defaultFit(pet,accessory);
             CosmeticProfile.CustomHat custom=null;
             if(CosmeticProfile.isCustomHat(accessory)){
                 custom=CosmeticProfile.customHat(accessory);
                 if(custom==null){HATS.remove(entity);return;}
-                fingerprint=custom.itemId()+"|"+custom.model();var specific=CosmeticProfile.hatFit(pet,accessory);if(specific.height()!=.31||specific.scale()!=.62)fit=specific;
+                fingerprint=custom.itemId()+"|"+custom.model();
             }else if(!accessory.startsWith("accessory_")){HATS.remove(entity);return;}
+            var adjusted=PartyAccessoriesScreen.preview!=null?PartyAccessoriesScreen.preview:CosmeticProfile.adjustment(pet,accessory);
+            if(adjusted!=null)fit=adjusted;
             var old=HATS.get(entity);
             if(old!=null&&old.id().equals(accessory)&&old.fingerprint().equals(fingerprint)&&old.fit().equals(fit))return;
             ItemStack hat;
@@ -103,7 +112,8 @@ public final class PartyPetHats {
                 root.translateAndRotate(pose);
                 ModelPart part=root;
                 for(String segment:path){part=part.getChild(segment);part.translateAndRotate(pose);}
-                pose.translate(0,-hat.fit().height(),0);
+                pose.translate(hat.fit().x(),-hat.fit().height(),hat.fit().z());
+                pose.mulPose(Axis.YP.rotationDegrees((float)hat.fit().rotation()));
                 pose.mulPose(Axis.ZP.rotationDegrees(180));
                 float scale=(float)hat.fit().scale();pose.scale(scale,scale,scale);
                 hat.model().submit(pose,collector,light,OverlayTexture.NO_OVERLAY,0);
