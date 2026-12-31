@@ -3,7 +3,6 @@ package uk.bendiebuildstudios.partygames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -26,13 +25,16 @@ public final class PartyCheckersScreen extends Screen {
     private final java.util.ArrayList<StoneButton> stoneButtons=new java.util.ArrayList<>();
     private static final net.minecraft.resources.Identifier STONE=net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft","textures/block/stone.png");
     private String selectedPreviewId="";
-    private EditBox code;
     private Button restartButton;
     private final boolean boardAtInit;
     private final String lobbyAtInit;
 
-    public PartyCheckersScreen(){super(Component.literal("Checkers"));boardAtInit=PartyCheckersState.hasMatch();lobbyAtInit=PartyGamesRelayClient.lobbyCode();}
-    public static void open(){Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());}
+    public PartyCheckersScreen(){super(Component.literal("Checkers"));boardAtInit=PartyCheckersState.hasMatch();lobbyAtInit=PartyGamesRelayClient.lobbyCode();if(boardAtInit)selected=PartyCheckersPopout.takeSelection();}
+    public static void open(){
+        if(!PartyCheckersState.hasMatch()&&(!PartyCheckersState.incomingInviter().isBlank()||!PartyCheckersState.outgoingTarget().isBlank()))openInvitations();
+        else Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
+    }
+    public static void openInvitations(){Minecraft.getInstance().gui.setScreen(new PartyCheckersInviteScreen());}
 
     @Override protected void init(){
         stoneButtons.clear();shopActions.clear();restartButton=null;
@@ -40,20 +42,15 @@ public final class PartyCheckersScreen extends Screen {
         int cx=width/2;
         if(!boardAtInit&&!inventoryOpen){
             if(shopOpen)return; // custom catalogue uses its own drawn buttons and hit zones
-            if(!PartyGamesRelayClient.isConnected()){
-                add("SINGLEPLAYER",cx-110,height/2-35,220,30,()->{SharedPartyGame.noteGame("checkers","");PartyCheckersState.startSolo();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
-                add("CHECKERS SHOP",cx-138,height-44,133,24,()->{shopOpen=true;shopPage=0;selectedPreviewId="";shopConfirm=false;shopMessage="";clearWidgets();init();});
-                add("INVENTORY",cx+5,height-44,133,24,()->{inventoryOpen=true;clearWidgets();init();});
-                add("CREATE MULTIPLAYER PARTY",cx-110,height/2+4,220,28,()->PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()));
-                code=new EditBox(font,cx-110,height/2+42,150,22,Component.literal("Party code"));code.setMaxLength(6);addRenderableWidget(code);
-                add("JOIN",cx+46,height/2+42,64,22,()->PartyGamesRelayClient.joinLobby(code.getValue(),Minecraft.getInstance().getUser().getName()));
-            }else{
-                add("SINGLEPLAYER",cx-110,height/2-54,220,28,()->{SharedPartyGame.noteGame("checkers","");PartyCheckersState.startSolo();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
-                add("CHECKERS SHOP",cx-138,height-44,133,24,()->{shopOpen=true;shopPage=0;selectedPreviewId="";shopConfirm=false;shopMessage="";clearWidgets();init();});
-                add("INVENTORY",cx+5,height-44,133,24,()->{inventoryOpen=true;clearWidgets();init();});
-                if(PartyGamesRelayClient.isHost())add("START MULTIPLAYER CHECKERS",cx-110,height/2-16,220,30,()->{SharedPartyGame.noteGame("checkers","");PartyCheckersState.startMultiplayer();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
-                add("LEAVE PARTY",cx-110,height/2+24,220,24,()->{PartyGamesRelayClient.leave();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
-            }
+            int menuW=Math.min(220,width-24),footW=Math.min(133,(width-24)/2);
+            add("SINGLEPLAYER",cx-menuW/2,height/2-48,menuW,28,()->{
+                PartyCheckersState.startSolo();
+                Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
+            });
+            add("PARTY 1V1 • INVITE PLAYER",cx-menuW/2,height/2-12,menuW,28,PartyCheckersScreen::openInvitations);
+            add("PARTY",cx-menuW/2,height/2+24,menuW,24,SharedPartyGame::open);
+            add("CHECKERS SHOP",cx-footW-4,height-44,footW,24,()->{shopOpen=true;shopPage=0;selectedPreviewId="";shopConfirm=false;shopMessage="";clearWidgets();init();});
+            add("INVENTORY",cx+4,height-44,footW,24,()->{inventoryOpen=true;clearWidgets();init();});
         }else if(inventoryOpen){
             add("BACK",cx-48,24,96,24,()->{inventoryOpen=false;clearWidgets();init();});
             add("PIECES",cx-100,60,96,22,()->{inventoryCategory=Category.PIECES;clearWidgets();init();});
@@ -71,10 +68,11 @@ public final class PartyCheckersScreen extends Screen {
                 addOwned("checker_board_royal","ROYAL BOARD",cx-145,132);
             }
         }else{
-            int buttonW=Math.max(54,Math.min(112,(width-24)/3));
-            restartButton=add("RESTART",cx-buttonW*3/2-4,height-42,buttonW,24,()->{PartyCheckersState.restart();selected=-1;});
-            add("INVENTORY",cx-buttonW/2,height-42,buttonW,24,()->{inventoryOpen=true;clearWidgets();init();});
-            add("CLOSE",cx+buttonW/2+4,height-42,buttonW,24,()->{PartyCheckersState.stop();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
+            int buttonW=Math.max(30,Math.min(105,(width-26)/4)),left=cx-(4*buttonW+12)/2;
+            restartButton=add("RESTART",left,height-42,buttonW,24,()->{PartyCheckersState.restart();selected=-1;});
+            add("INVENTORY",left+buttonW+4,height-42,buttonW,24,()->{inventoryOpen=true;clearWidgets();init();});
+            add("POPOUT",left+2*(buttonW+4),height-42,buttonW,24,()->PartyCheckersPopout.open(selected));
+            add("CLOSE",left+3*(buttonW+4),height-42,buttonW,24,()->{PartyCheckersState.stop();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
         }
     }
 
@@ -132,11 +130,9 @@ public final class PartyCheckersScreen extends Screen {
         if(!PartyCheckersState.hasMatch()&&!inventoryOpen){
             if(shopOpen){drawCheckersShop(g,mx,my);return;}
             else g.centeredText(font,Component.literal(PartyCheckersState.message().equals("Red to move")?"CHOOSE YOUR TABLE":PartyCheckersState.message()),cx,height/2-82,0xFFFFFFFF);
-            if(!shopOpen&&PartyGamesRelayClient.isConnected()){
-                g.centeredText(font,Component.literal("PARTY CODE: "+PartyGamesRelayClient.lobbyCode()),cx,height/2+104,0xFFFFE45C);
-                g.centeredText(font,Component.literal(PartyGamesRelayClient.isHost()?"You are Red • host starts":"Waiting for host to start checkers"),cx,height/2+122,0xFFFFFFFF);
-                int y=height/2+148;for(var p:PartyGamesRelayClient.players()){g.centeredText(font,Component.literal(p.name()+(p.host()?" • HOST":"")),cx,y,0xFFFFFFFF);y+=15;}
-            }
+            if(!shopOpen&&PartyGamesRelayClient.hasPartyMembership())
+                g.centeredText(font,Component.literal("PARTY "+PartyGamesRelayClient.lobbyCode()+" • CHOOSE ANY MEMBER TO INVITE"),cx,height/2-62,0xFFFFE45C);
+            else if(!shopOpen)g.centeredText(font,Component.literal("SOLO OR INVITE A PARTY MEMBER"),cx,height/2-62,0xFFFFE45C);
         }else if(inventoryOpen){
             g.fill(cx-170,42,cx+170,266,0xEE151B2A);g.fill(cx-170,42,cx+170,46,0xFFFFD84D);
             g.centeredText(font,Component.literal("CHECKERS INVENTORY"),cx,52,0xFFFFD84D);
@@ -322,7 +318,7 @@ public final class PartyCheckersScreen extends Screen {
     }
 
     private static final net.minecraft.resources.Identifier PIECE_ART=net.minecraft.resources.Identifier.fromNamespaceAndPath("partygames","textures/gui/checkers/pieces.png");
-    private static void drawCheckerPiece(GuiGraphicsExtractor g,int x,int y,int cell,boolean red,boolean king,String style){
+    static void drawCheckerPiece(GuiGraphicsExtractor g,int x,int y,int cell,boolean red,boolean king,String style){
         int icon=switch(style){
             case "checker_piece_gummy"->0;
             case "checker_piece_lollipop"->1;

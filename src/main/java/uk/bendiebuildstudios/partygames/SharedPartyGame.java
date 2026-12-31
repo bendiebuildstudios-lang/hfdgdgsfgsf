@@ -86,7 +86,7 @@ final class SharedPartyGame {
             case "american"->PartyGamesMenuScreen.startBingoMode(PartyGamesGameState.Mode.AMERICAN_75);
             case "arcade"->PartyGamesMenuScreen.startBingoMode(PartyGamesGameState.Mode.ARCADE_4X4);
             case "image"->PartyGamesImageVoteScreen.openHostVote();
-            case "checkers"->{if(PartyGamesRelayClient.isConnected())PartyCheckersState.startMultiplayer();else PartyCheckersState.startSolo();PartyCheckersScreen.open();}
+            case "checkers"->{if(PartyGamesRelayClient.hasPartyMembership())PartyCheckersScreen.openInvitations();else{PartyCheckersState.startSolo();PartyCheckersScreen.open();}}
             case "memorybuilders"->{if(!map.isBlank()&&MemoryBuilders.startNamed(map)){mc.gui.setScreen(null);}else MemoryBuilders.open();}
             case "rockpaperscissors"->PartyGamesMenuScreen.startPartyMode(PartyMinigameState.Game.ROCK_PAPER_SCISSORS);
             default->{var mode=switch(game){case "hungergames"->PartyMinigameState.Game.HUNGER_GAMES;case "amongus"->PartyMinigameState.Game.AMONG_US;case "hidenseek"->PartyMinigameState.Game.HIDE_AND_SEEK;case "hotpotato"->PartyMinigameState.Game.HOT_POTATO;default->PartyMinigameState.Game.MURDER_MYSTERY;};

@@ -382,12 +382,17 @@ public final class PartyGamesClient implements ClientModInitializer {
         return "";
     }
     public static boolean gameScreenMinimized(){
+        if(PartyCheckersPopout.enabled())return true; // keep relay snapshots from reopening the full board
         return !minimizedGameSheet.isEmpty()&&minimizedGameSheet.equals(gameSheetKind());
     }
     private static void toggleGameSheet(Minecraft client){
         if(client.level==null||client.player==null)return;
         String kind=gameSheetKind();if(kind.isEmpty())return;
         var current=client.gui.screen();
+        if(kind.equals("checkers")&&PartyCheckersPopout.enabled()&&(current==null||current instanceof ChatScreen)){
+            long now=System.currentTimeMillis();if(now-lastGameSheetToggle<200)return;lastGameSheetToggle=now;
+            PartyCheckersPopout.toggleVisibility();return;
+        }
         if(current!=null&&!isGameSheet(current))return; // don't replace chat, inventory, or unrelated screens
         long now=System.currentTimeMillis();if(now-lastGameSheetToggle<200)return;lastGameSheetToggle=now;
         if(current!=null){minimizedGameSheet=kind;client.gui.setScreen(null);return;}
@@ -1239,7 +1244,13 @@ public final class PartyGamesClient implements ClientModInitializer {
                 return true;
             });
             if (screen instanceof ChatScreen) {
-                ScreenEvents.afterExtract(screen).register((currentScreen, graphics, mouseX, mouseY, tickProgress) -> PartyBingoPopout.render(graphics));
+                net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.allowKeyPress(screen).register((current,event)->{
+                    if(PartyCheckersPopout.enabled()&&TOGGLE_BOARD.matches(event)){screenToggleRequested=true;return false;}return true;
+                });
+                ScreenEvents.afterExtract(screen).register((currentScreen, graphics, mouseX, mouseY, tickProgress) -> {PartyBingoPopout.render(graphics);PartyCheckersPopout.render(graphics);});
+                ScreenMouseEvents.allowMouseClick(screen).register((current,click)->!PartyCheckersPopout.click(current,click));
+                ScreenMouseEvents.allowMouseDrag(screen).register((current,drag,dx,dy)->!PartyCheckersPopout.drag(current,drag,dx,dy));
+                ScreenMouseEvents.allowMouseRelease(screen).register((current,release)->!PartyCheckersPopout.release(current,release));
                 ScreenMouseEvents.afterMouseClick(screen).register((currentScreen, click, doubleClick) ->
                     PartyBingoPopout.handleChatClick(currentScreen, click));
                 ScreenMouseEvents.afterMouseDrag(screen).register((currentScreen, drag, dx, dy, consumed) ->
@@ -1264,6 +1275,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyServerLobby.tick(client);
             PartyGamesGameState.tick();
             PartyCheckersState.tick();
+            PartyCheckersPopout.tick(client);
             MemoryBuilders.tick();
             SharedPartyGame.tick();
             PartyProfiles.tick();

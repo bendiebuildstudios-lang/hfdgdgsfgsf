@@ -31,6 +31,7 @@ public final class PartyGamesRelayClient {
 
     public record Player(String id, String name, boolean host, String uuid) {}
     private PartyGamesRelayClient() {}
+    static {PartyCheckersState.setBusyCheck(()->PartyMinigameState.active()||MemoryBuilders.active()||(PartyGamesGameState.active&&!PartyGamesGameState.won));}
 
     public static void createLobby(String name) {
         status = "Creating party...";
@@ -217,24 +218,41 @@ public final class PartyGamesRelayClient {
                 } else if(event.equals("memory_snapshot")&&!isHost()&&message.has("data")){
                     String sender=message.has("from")?message.get("from").getAsString():"";if(players().stream().noneMatch(p->p.host()&&p.id().equals(sender)))return;
                     var data=message.getAsJsonObject("data");Minecraft.getInstance().execute(()->MemoryBuilders.applySnapshot(data));
-                } else if (event.equals("checkers_action") && isHost() && message.has("data")) {
+                } else if (event.equals("checkers_action") && message.has("data")) {
                     String actor = message.has("from") ? message.get("from").getAsString() : "";
                     String move = message.getAsJsonObject("data").get("move").getAsString();
-                    Minecraft.getInstance().execute(() -> PartyCheckersState.receiveRemoteAction(actor, move));
+                    if(actor.equals(playerId())||players().stream().noneMatch(p->p.id().equals(actor)))return;
+                    Minecraft.getInstance().execute(() -> {
+                        var before=PartyCheckersState.incomingInvitation();boolean hadMatch=PartyCheckersState.hasMatch();
+                        PartyCheckersState.receiveRemoteAction(actor,move);
+                        var now=PartyCheckersState.incomingInvitation();var mc=Minecraft.getInstance();
+                        if(now!=null&&!now.equals(before)){
+                            if(!PartyCheckersState.otherGameActive()&&(mc.gui.screen()==null||mc.gui.screen() instanceof PartyCheckersScreen))
+                                PartyCheckersScreen.openInvitations();
+                            else if(mc.player!=null)mc.player.sendSystemMessage(Component.literal("§eCheckers invitation received. Type /checkers to view it."));
+                        }
+                        if(!hadMatch&&PartyCheckersState.hasMatch())openNewCheckersMatch();
+                    });
                 } else if (event.equals("checkers_snapshot") && message.has("data")) {
                     String sender=message.has("from")?message.get("from").getAsString():"";
-                    if(players().stream().noneMatch(p->p.host()&&p.id().equals(sender))||isHost())return;
+                    if(sender.equals(playerId())||players().stream().noneMatch(p->p.id().equals(sender)))return;
                     String board = message.getAsJsonObject("data").get("board").getAsString();
                     Minecraft.getInstance().execute(() -> {
-                        PartyCheckersState.applyRemoteSnapshot(board);
-                        if (PartyCheckersState.hasMatch() && !PartyGamesClient.gameScreenMinimized() && !(Minecraft.getInstance().gui.screen() instanceof PartyCheckersScreen))
-                            Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
+                        boolean hadMatch=PartyCheckersState.hasMatch();
+                        PartyCheckersState.applyRemoteSnapshot(sender,board);
+                        if(!hadMatch&&PartyCheckersState.hasMatch())openNewCheckersMatch();
                     });
                 }
             }
         } catch (RuntimeException ignored) { status = "Received an invalid party message"; }
     }
 
+    private static void openNewCheckersMatch(){
+        var mc=Minecraft.getInstance();
+        if(PartyGamesClient.gameScreenMinimized()||PartyCheckersState.otherGameActive())return;
+        if(mc.gui.screen()==null||mc.gui.screen() instanceof PartyCheckersScreen)mc.gui.setScreen(new PartyCheckersScreen());
+        else if(mc.player!=null)mc.player.sendSystemMessage(Component.literal("§aCheckers match ready. Type /checkers to open the board."));
+    }
     private static void readPlayers(JsonArray array) {
         List<Player> previous = players;
         List<Player> parsed = new ArrayList<>();
@@ -531,7 +549,7 @@ public final class PartyGamesRelayClient {
         JsonObject data=new JsonObject();data.addProperty("move",move);message.add("data",data);ws.sendText(message.toString(),true);
     }
     public static void publishCheckersSnapshot(String board) {
-        WebSocket ws=socket;if(ws==null||!host||ws.isOutputClosed())return;
+        WebSocket ws=socket;if(ws==null||ws.isOutputClosed())return;
         JsonObject message=new JsonObject();message.addProperty("type","event");message.addProperty("event","checkers_snapshot");
         JsonObject data=new JsonObject();data.addProperty("board",board);message.add("data",data);ws.sendText(message.toString(),true);
     }

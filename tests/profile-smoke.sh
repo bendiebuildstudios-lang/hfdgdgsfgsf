@@ -206,7 +206,10 @@ class CheckersTest {
         if(!PartyCheckersState.active())throw new AssertionError("reply");
         char[] cells=new char[64];Arrays.fill(cells,'.');cells[17]='B';cells[26]='r';cells[28]='r';cells[1]='b';
         PartyCheckersState.stop();
-        PartyCheckersState.applyRemoteSnapshot("v2|"+new String(cells)+"B|17|3|17|guest||11111111-1111-1111-1111-111111111111|1|1|0|0|checker_board_classic|checker_board_classic|checker_piece_classic|checker_piece_classic||");
+        String ticket="22222222-2222-2222-2222-222222222222";
+        PartyCheckersState.receiveRemoteAction("host","invite:guest:"+ticket);
+        if(!PartyCheckersState.acceptInvite())throw new AssertionError("invite");
+        PartyCheckersState.applyRemoteSnapshot("host","v3|"+new String(cells)+"B|17|3|17|guest||11111111-1111-1111-1111-111111111111|1|1|0|0|checker_board_classic|checker_board_classic|checker_piece_classic|checker_piece_classic|||host|"+ticket);
         if(!PartyCheckersState.canMove(17,35)||PartyCheckersState.canSelect(1))throw new AssertionError("forced jump");
         System.out.println("PASS Checkers opening, bot and forced jump");
     }

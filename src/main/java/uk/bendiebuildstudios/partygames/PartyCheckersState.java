@@ -9,18 +9,100 @@ public final class PartyCheckersState {
     private static char[] board=START.toCharArray();
     private static boolean active,multiplayer,redTurn=true;
     private static boolean hasMatch,redVote,blackVote;
-    private static String matchId="",hostId="",localBoardPref="checker_board_classic",localPiecePref="checker_piece_classic";
+    private static String matchId="",hostId="",linkTicket="",localBoardPref="checker_board_classic",localPiecePref="checker_piece_classic";
     private static String redBoard=localBoardPref,blackBoard="checker_board_classic",redPiece=localPiecePref,blackPiece="checker_piece_classic";
     private static String redCaptures="",blackCaptures="";
     private static long revision;
+    private static boolean localRematchRequested;
+    public record Invitation(String playerId,String ticket,long expiresAt){}
+    private static Invitation incoming,outgoing,accepted;
+    private static final Set<String> usedTickets=new LinkedHashSet<>();
+    private static void used(String ticket){usedTickets.add(ticket);while(usedTickets.size()>128)usedTickets.remove(usedTickets.iterator().next());}
+    private static String inviteStatus="";
+    private static java.util.function.BooleanSupplier otherGameBusy=()->false;
+    private static final long INVITE_MS=45_000,ACCEPT_MS=20_000;
+    static synchronized boolean otherGameActive(){return busy();}
+    static synchronized void setBusyCheck(java.util.function.BooleanSupplier check){otherGameBusy=Objects.requireNonNull(check);}
+    private static boolean busy(){return otherGameBusy.getAsBoolean();}
+    private static boolean member(String id){return id!=null&&!id.isBlank()&&PartyGamesRelayClient.isConnected()&&PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(id));}
+    private static boolean authority(){return multiplayer&&hostId.equals(PartyGamesRelayClient.playerId());}
+    private static boolean validTicket(String s){return s!=null&&s.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}");}
+    private static boolean expired(Invitation i){return i!=null&&(System.currentTimeMillis()>=i.expiresAt()||!member(i.playerId()));}
+    private static void expireInvites(){
+        if(expired(incoming)){used(incoming.ticket());incoming=null;inviteStatus="Invitation expired.";}
+        if(expired(outgoing)){used(outgoing.ticket());outgoing=null;inviteStatus="Invitation expired.";}
+        if(expired(accepted)){used(accepted.ticket());accepted=null;inviteStatus="The match did not start.";}
+    }
+    public static synchronized Invitation incomingInvitation(){expireInvites();return incoming;}
+    public static synchronized Invitation outgoingInvitation(){expireInvites();return outgoing;}
+    public static synchronized String incomingInviter(){var i=incomingInvitation();return i==null?"":i.playerId();}
+    public static synchronized String outgoingTarget(){expireInvites();var i=outgoing!=null?outgoing:accepted;return i==null?"":i.playerId();}
+    public static synchronized String inviteStatus(){expireInvites();return inviteStatus;}
+    public static synchronized boolean canInvite(String target){
+        expireInvites();return !hasMatch&&!busy()&&member(PartyGamesRelayClient.playerId())&&incoming==null&&outgoing==null&&accepted==null&&member(target)&&!target.equals(PartyGamesRelayClient.playerId());
+    }
+    public static synchronized boolean invite(String target){
+        if(!canInvite(target)){inviteStatus="Choose an available party member first.";return false;}
+        outgoing=new Invitation(target,UUID.randomUUID().toString(),System.currentTimeMillis()+INVITE_MS);
+        PartyGamesRelayClient.sendCheckersAction("invite:"+target+":"+outgoing.ticket());inviteStatus="Invitation sent.";return true;
+    }
+    public static synchronized boolean acceptInvite(){return acceptInvitation();}
+    public static synchronized boolean declineInvite(){return declineInvitation();}
+    public static synchronized boolean cancelInvite(){return cancelInvitation();}
+    public static synchronized boolean acceptInvitation(){
+        expireInvites();if(incoming==null||hasMatch)return false;if(busy()){inviteStatus="Finish your current game first.";return false;}
+        accepted=new Invitation(incoming.playerId(),incoming.ticket(),System.currentTimeMillis()+ACCEPT_MS);incoming=null;
+        PartyGamesRelayClient.sendCheckersAction("accept:"+accepted.playerId()+":"+accepted.ticket());
+        inviteStatus="Waiting for match to start…";return true;
+    }
+    public static synchronized boolean declineInvitation(){
+        expireInvites();if(incoming==null)return false;
+        PartyGamesRelayClient.sendCheckersAction("decline:"+incoming.playerId()+":"+incoming.ticket());used(incoming.ticket());incoming=null;inviteStatus="Invitation declined.";return true;
+    }
+    public static synchronized boolean cancelInvitation(){
+        expireInvites();Invitation i=outgoing!=null?outgoing:accepted;
+        if(i==null)return false;PartyGamesRelayClient.sendCheckersAction("cancel:"+i.playerId()+":"+i.ticket());
+        used(i.ticket());outgoing=null;accepted=null;inviteStatus="Invitation cancelled.";return true;
+    }
+    private static boolean same(Invitation i,String actor,String ticket){return i!=null&&i.playerId().equals(actor)&&i.ticket().equals(ticket);}
+    private static boolean receiveInviteAction(String actor,String value){
+        String[] f=value.split(":",-1);if(f.length!=3||!List.of("invite","accept","decline","cancel").contains(f[0]))return false;
+        if(!f[1].equals(PartyGamesRelayClient.playerId())||!validTicket(f[2]))return true;
+        expireInvites();
+        switch(f[0]){
+            case "invite" -> {
+                if(same(incoming,actor,f[2])||usedTickets.contains(f[2]))return true;
+                if(hasMatch||incoming!=null||outgoing!=null||accepted!=null){
+                    used(f[2]);PartyGamesRelayClient.sendCheckersAction("decline:"+actor+":"+f[2]);return true;
+                }
+                incoming=new Invitation(actor,f[2],System.currentTimeMillis()+INVITE_MS);inviteStatus="Checkers invitation received.";
+            }
+            case "accept" -> {
+                if(!same(outgoing,actor,f[2]))return true;
+                if(hasMatch||busy()){cancelInvitation();return true;}
+                used(f[2]);outgoing=null;opponent=actor;linkTicket=f[2];
+                blackBoard="checker_board_classic";blackPiece="checker_piece_classic";
+                startMatch(true);inviteStatus="Invitation accepted.";publish();
+            }
+            case "decline" -> {if(same(outgoing,actor,f[2])){used(f[2]);outgoing=null;inviteStatus="Invitation declined or player unavailable.";}}
+            case "cancel" -> {
+                if(same(incoming,actor,f[2])){used(f[2]);incoming=null;inviteStatus="Invitation cancelled.";}
+                if(same(accepted,actor,f[2])){used(f[2]);accepted=null;inviteStatus="Invitation cancelled.";}
+                if(same(outgoing,actor,f[2])){used(f[2]);outgoing=null;inviteStatus="Invitation cancelled.";}
+                if(hasMatch&&authority()&&opponent.equals(actor)&&linkTicket.equals(f[2]))stop();
+            }
+        }
+        return true;
+    }
     private static final Set<String> retiredMatches=new LinkedHashSet<>();
     private static final Set<String> BOARDS=Set.of("checker_board_classic","checker_board_candy","checker_board_royal");
     private static final Set<String> PIECES=Set.of("checker_piece_classic","checker_piece_gummy","checker_piece_lollipop","checker_piece_jellybean","checker_piece_star","checker_piece_heart");
     private static String boardStyle(String style){return style!=null&&BOARDS.contains(style)?style:"checker_board_classic";}
     private static String pieceStyleId(String style){return style!=null&&PIECES.contains(style)?style:"checker_piece_classic";}
     public static synchronized boolean hasMatch(){return hasMatch;}
+    public static synchronized String matchId(){return matchId;}
     public static synchronized int restartVotes(){return (redVote?1:0)+(blackVote?1:0);}
-    public static synchronized boolean localRestartVoted(){return localRed()?redVote:blackVote;}
+    public static synchronized boolean localRestartVoted(){return localRed()?redVote:blackVote||localRematchRequested;}
     public static synchronized String localBoard(){return localBoardPref;}
     public static synchronized String opponentBoard(){return !multiplayer?"checker_board_classic":localRed()?blackBoard:redBoard;}
     public static synchronized String pieceStyle(boolean red){return red==localRed()?localPiecePref:red?redPiece:blackPiece;}
@@ -57,7 +139,7 @@ public final class PartyCheckersState {
         return localRed()?isBlack(board[lastTo]):isRed(board[lastTo]);
     }
     static int count(boolean red){int n=0;for(char c:board)if(red?isRed(c):isBlack(c))n++;return n;}
-    private static void reset(){resetBot();quiet=0;lastFrom=lastTo=-1;redVote=blackVote=false;redCaptures=blackCaptures="";repeats.clear();repeats.put(START+(redTurn?"R":"B"),1);}
+    private static void reset(){resetBot();quiet=0;lastFrom=lastTo=-1;redVote=blackVote=localRematchRequested=false;redCaptures=blackCaptures="";repeats.clear();repeats.put(START+(redTurn?"R":"B"),1);}
     private static void startMatch(boolean multi){
         retire(matchId);matchId=UUID.randomUUID().toString();revision=0;
         active=true;hasMatch=true;multiplayer=multi;hostId=multi?PartyGamesRelayClient.playerId():"";redTurn=java.util.concurrent.ThreadLocalRandom.current().nextBoolean();forcedFrom=-1;
@@ -66,36 +148,34 @@ public final class PartyCheckersState {
         update();
         if(!multi&&!redTurn){botReadyAt=System.currentTimeMillis()+BOT_THINK_MS;message="Opponent thinking…";}
     }
-    private static String seat(){return PartyGamesRelayClient.players().stream().filter(p->!p.host()).map(p->p.id()).findFirst().orElse("");}
     private record Move(int from,int to,int captured) {}
     public static synchronized boolean active(){return active;}
     public static synchronized boolean multiplayer(){return multiplayer;}
-    static synchronized boolean profileParticipant(){return multiplayer&&(PartyGamesRelayClient.isHost()||opponent.equals(PartyGamesRelayClient.playerId()));}
+    static synchronized boolean profileParticipant(){return multiplayer&&(authority()||opponent.equals(PartyGamesRelayClient.playerId()));}
     public static synchronized String message(){return message;}
-    public static synchronized boolean localRed(){return !multiplayer||PartyGamesRelayClient.isHost();}
+    public static synchronized boolean localRed(){return !multiplayer||authority();}
     public static synchronized String snapshot(){
-        return "v2|"+new String(board)+(redTurn?"R":"B")+"|"+forcedFrom+"|"+lastFrom+"|"+lastTo+"|"+opponent+"|"+(active?"":message)+"|"+matchId+"|"+revision+"|"+(hasMatch?"1":"0")+"|"+(redVote?"1":"0")+"|"+(blackVote?"1":"0")+"|"+redBoard+"|"+blackBoard+"|"+redPiece+"|"+blackPiece+"|"+redCaptures+"|"+blackCaptures;
+        return "v3|"+new String(board)+(redTurn?"R":"B")+"|"+forcedFrom+"|"+lastFrom+"|"+lastTo+"|"+opponent+"|"+(active?"":message)+"|"+matchId+"|"+revision+"|"+(hasMatch?"1":"0")+"|"+(redVote?"1":"0")+"|"+(blackVote?"1":"0")+"|"+redBoard+"|"+blackBoard+"|"+redPiece+"|"+blackPiece+"|"+redCaptures+"|"+blackCaptures+"|"+hostId+"|"+linkTicket;
     }
     public static synchronized void startSolo(){
         if(hasMatch&&multiplayer){restart();return;}
-        opponent="";startMatch(false);
+        if(busy())return;
+        declineInvitation();cancelInvitation();opponent="";linkTicket="";startMatch(false);
     }
     public static synchronized void startMultiplayer(){
-        if(!PartyGamesRelayClient.isConnected()||!PartyGamesRelayClient.isHost())return;
         if(hasMatch&&multiplayer){restart();return;}
-        opponent=seat();if(opponent.isBlank()){message="Invite a second player first";return;}
-        blackBoard="checker_board_classic";blackPiece="checker_piece_classic";startMatch(true);publish();
+        inviteStatus="Choose a party member to invite.";message=inviteStatus;
     }
     public static synchronized void stop(){
         resetBot();active=false;hasMatch=false;forcedFrom=-1;redVote=blackVote=false;message="Match closed";
-        if(multiplayer&&PartyGamesRelayClient.isHost())publish();
+        if(multiplayer&&authority())publish();
         else if(multiplayer&&profileParticipant()&&!matchId.isBlank())PartyGamesRelayClient.sendCheckersAction("leave:"+matchId);
         retire(matchId);multiplayer=false;
     }
     public static synchronized String pieceAt(int s){return s>=0&&s<64?Character.toString(board[s]):".";}
     public static synchronized boolean canSelect(int s){return active&&canMoveTurn()&&s>=0&&s<64&&isOwn(board[s])&&!movesFrom(s).isEmpty();}
     public static synchronized boolean canMove(int from,int to){return active&&canMoveTurn()&&movesFrom(from).stream().anyMatch(m->m.to()==to);}
-    private static boolean canMoveTurn(){return active&&(!multiplayer?redTurn:redTurn?PartyGamesRelayClient.isHost():opponent.equals(PartyGamesRelayClient.playerId()));}
+    private static boolean canMoveTurn(){return active&&(!multiplayer?redTurn:redTurn?authority():opponent.equals(PartyGamesRelayClient.playerId()));}
     private static boolean isRed(char p){return p=='r'||p=='R';}
     private static boolean isBlack(char p){return p=='b'||p=='B';}
     private static boolean isOwn(char p){return redTurn?isRed(p):isBlack(p);}
@@ -128,13 +208,15 @@ public final class PartyCheckersState {
     public static synchronized void move(int from,int to){
         if(!canMoveTurn())return;
         Move m=movesFrom(from).stream().filter(v->v.to()==to).findFirst().orElse(null);if(m==null)return;
-        if(multiplayer&&!PartyGamesRelayClient.isHost()){PartyGamesRelayClient.sendCheckersAction("move:"+matchId+":"+from+":"+to);return;}
+        if(multiplayer&&!authority()){PartyGamesRelayClient.sendCheckersAction("move:"+matchId+":"+from+":"+to);return;}
         apply(m);
         if(multiplayer)publish();
         else if(active&&!redTurn){botReadyAt=System.currentTimeMillis()+BOT_THINK_MS;message="Opponent thinking…";}
     }
     public static synchronized void tick(){
-        if(hasMatch&&multiplayer&&(!PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.players().stream().noneMatch(p->p.id().equals(opponent))||PartyGamesRelayClient.players().stream().noneMatch(p->p.host()&&p.id().equals(hostId)))){
+        expireInvites();
+        if(busy()){cancelInvitation();if(hasMatch)stop();return;}
+        if(hasMatch&&multiplayer&&(!member(hostId)||!member(opponent))){
             active=false;hasMatch=false;multiplayer=false;redVote=blackVote=false;retire(matchId);message="Opponent disconnected";
         }
         if(!active||multiplayer||redTurn){resetBot();return;}
@@ -204,8 +286,9 @@ public final class PartyCheckersState {
         }
     }
     public static synchronized void receiveRemoteAction(String actor,String value){
-        if(!hasMatch||!multiplayer||!PartyGamesRelayClient.isHost()||value==null||actor==null)return;
-        if(!actor.equals(opponent)||PartyGamesRelayClient.players().stream().noneMatch(p->p.id().equals(actor)&&!p.host()))return;
+        if(value==null||value.length()>512||actor==null||actor.equals(PartyGamesRelayClient.playerId())||!member(actor)||!member(PartyGamesRelayClient.playerId()))return;
+        if(receiveInviteAction(actor,value))return;
+        if(!hasMatch||!authority()||!actor.equals(opponent)||busy())return;
         if(value.equals("restart:"+matchId)){if(!blackVote){blackVote=true;resolveRestartVotes();}return;}
         if(value.equals("leave:"+matchId)){stop();return;}
         if(value.startsWith("style:")){
@@ -221,43 +304,33 @@ public final class PartyCheckersState {
         try{int from=Integer.parseInt(a[2]),to=Integer.parseInt(a[3]);Move m=movesFrom(from).stream().filter(v->v.to()==to).findFirst().orElse(null);if(m==null)return;apply(m);publish();}
         catch(NumberFormatException ignored){}
     }
-    public static synchronized void applyRemoteSnapshot(String data){
-        if(data==null||PartyGamesRelayClient.isHost())return;
-        if(data.startsWith("v2|")){applyVersion2(data);return;}
-        if(!matchId.isBlank())return;
-        String[] fields=data.split(":",6);
-        if(!fields[0].matches("[.rRbB]{64}[RB]"))return;
-        try{
-            int lock=fields.length==6?Integer.parseInt(fields[1]):-1;
-            lastFrom=fields.length==6?Integer.parseInt(fields[2]):-1;
-            lastTo=fields.length==6?Integer.parseInt(fields[3]):-1;
-            opponent=fields.length==6?fields[4]:seat();
-            board=data.substring(0,64).toCharArray();redTurn=data.charAt(64)=='R';forcedFrom=lock;active=true;hasMatch=true;multiplayer=true;update();
-            if(lock>=0)message="Continue jumping with the same piece";
-            if(fields.length==6&&!fields[5].isBlank()){active=false;message=fields[5];if(message.equals("Match closed"))hasMatch=false;}
-        }catch(NumberFormatException ignored){}
-    }
-    private static void applyVersion2(String data){
+    /** Accept snapshots only from the inviter whose invitation the local opponent explicitly accepted. */
+    public static synchronized void applyRemoteSnapshot(String actor,String data){
+        expireInvites();
+        if(data==null||data.length()>1024||!member(actor)||!member(PartyGamesRelayClient.playerId())||actor.equals(PartyGamesRelayClient.playerId())||busy())return;
         String[] f=data.split("\\|",-1);
-        if(f.length!=18||!f[1].matches("[.rRbB]{64}[RB]")||!f[7].matches("[a-f0-9-]{36}")||retiredMatches.contains(f[7])
+        if(f.length!=20||!f[0].equals("v3")||!f[1].matches("[.rRbB]{64}[RB]")||!validTicket(f[7])||retiredMatches.contains(f[7])
             ||!(f[9].equals("0")||f[9].equals("1"))||!(f[10].equals("0")||f[10].equals("1"))||!(f[11].equals("0")||f[11].equals("1"))
-            ||!f[16].matches("[bB]{0,12}")||!f[17].matches("[rR]{0,12}"))return;
-        if(!f[5].equals(PartyGamesRelayClient.playerId()))return; // other party members are not the selected opponent
-        if(hasMatch&&!multiplayer)return; // don't interrupt an independent solo match
+            ||!f[16].matches("[bB]{0,12}")||!f[17].matches("[rR]{0,12}")||!f[18].equals(actor)||!validTicket(f[19]))return;
+        if(!f[5].equals(PartyGamesRelayClient.playerId()))return;
+        boolean newLink=same(accepted,actor,f[19])&&!hasMatch;
+        boolean existing=hasMatch&&multiplayer&&!authority()&&hostId.equals(actor)&&linkTicket.equals(f[19]);
+        if(!newLink&&!existing)return;
         try{
             int lock=Integer.parseInt(f[2]),from=Integer.parseInt(f[3]),to=Integer.parseInt(f[4]);long seq=Long.parseLong(f[8]);
             if(lock< -1||lock>=64||from< -1||from>=64||to< -1||to>=64||seq<0||f[6].length()>100)return;
             boolean fresh=!f[7].equals(matchId);
             if(!fresh&&seq<=revision)return;
+            if(fresh&&existing&&!localRematchRequested)return; // inviter cannot unilaterally reset an existing match
             if(fresh)retire(matchId);
-            matchId=f[7];revision=seq;opponent=f[5];hostId=PartyGamesRelayClient.players().stream().filter(p->p.host()).map(p->p.id()).findFirst().orElse("");
+            matchId=f[7];revision=seq;opponent=f[5];hostId=actor;linkTicket=f[19];used(f[19]);accepted=null;
             lastFrom=from;lastTo=to;forcedFrom=lock;board=f[1].substring(0,64).toCharArray();redTurn=f[1].charAt(64)=='R';
             hasMatch=f[9].equals("1");active=hasMatch&&f[6].isBlank();multiplayer=hasMatch;
-            redVote=f[10].equals("1");blackVote=f[11].equals("1");
+            redVote=f[10].equals("1");blackVote=f[11].equals("1");if(fresh)localRematchRequested=false;
             redBoard=boardStyle(f[12]);blackBoard=boardStyle(f[13]);redPiece=pieceStyleId(f[14]);blackPiece=pieceStyleId(f[15]);redCaptures=f[16];blackCaptures=f[17];
             if(active){update();if(lock>=0)message="Continue jumping with the same piece";}else message=f[6];
             if(!hasMatch)retire(matchId);
-            if(fresh&&hasMatch)PartyGamesRelayClient.sendCheckersAction("style:"+matchId+":"+localBoardPref+":"+localPiecePref);
+            if(fresh&&hasMatch){inviteStatus="Match started.";PartyGamesRelayClient.sendCheckersAction("style:"+matchId+":"+localBoardPref+":"+localPiecePref);}
         }catch(NumberFormatException ignored){}
     }
     private static void publish(){revision++;PartyGamesRelayClient.publishCheckersSnapshot(snapshot());}
@@ -272,7 +345,7 @@ public final class PartyCheckersState {
     public static synchronized void restart(){
         if(!hasMatch||!multiplayer){startSolo();return;}
         if(!profileParticipant()||!PartyGamesRelayClient.isConnected()||matchId.isBlank())return;
-        if(PartyGamesRelayClient.isHost()){if(!redVote){redVote=true;resolveRestartVotes();}}
-        else if(!blackVote)PartyGamesRelayClient.sendCheckersAction("restart:"+matchId);
+        if(authority()){if(!redVote){redVote=true;resolveRestartVotes();}}
+        else if(!localRematchRequested){localRematchRequested=true;PartyGamesRelayClient.sendCheckersAction("restart:"+matchId);}
     }
 }
