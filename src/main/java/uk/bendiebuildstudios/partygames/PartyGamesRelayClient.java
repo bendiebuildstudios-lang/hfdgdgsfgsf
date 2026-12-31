@@ -124,6 +124,7 @@ public final class PartyGamesRelayClient {
                 Minecraft.getInstance().execute(() -> PartyGamesGameState.applyRelaySnapshot(state));
             } else if (type.equals("event") && message.has("event")) {
                 String event = message.get("event").getAsString();
+                if(WorldGameExclusivity.blocksEvent(event))return;
                 if(event.equals("companion_presence")&&message.has("data")){
                     String sender=message.has("from")?message.get("from").getAsString():"";
                     JsonObject data=message.getAsJsonObject("data");
@@ -174,8 +175,8 @@ public final class PartyGamesRelayClient {
                         try { choices.add(PartyGamesImageTheme.Theme.valueOf(item.getAsString())); }
                         catch (IllegalArgumentException ignored) { }
                     }
-                    if (choices.size() == 3) Minecraft.getInstance().execute(() ->
-                        Minecraft.getInstance().gui.setScreen(new PartyGamesImageVoteScreen(choices, false)));
+                    if (choices.size() == 3) Minecraft.getInstance().execute(() -> {
+                        if(!WorldGameExclusivity.active())Minecraft.getInstance().gui.setScreen(new PartyGamesImageVoteScreen(choices, false));});
                 } else if (event.equals("image_vote") && isHost() && message.has("data")) {
                     String voterId = message.has("from") ? message.get("from").getAsString() : "";
                     String theme = message.getAsJsonObject("data").get("theme").getAsString();
@@ -184,8 +185,8 @@ public final class PartyGamesRelayClient {
                     JsonObject data = message.getAsJsonObject("data");
                     PartyGamesGameState.Mode tutorialMode = PartyGamesGameState.Mode.valueOf(data.get("mode").getAsString());
                     PartyGamesImageTheme.Theme tutorialTheme = PartyGamesImageTheme.Theme.valueOf(data.get("imageTheme").getAsString());
-                    Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.setScreen(
-                        new PartyGamesTutorialScreen(tutorialMode, tutorialTheme, true)));
+                    Minecraft.getInstance().execute(() -> {if(!WorldGameExclusivity.active())Minecraft.getInstance().gui.setScreen(
+                        new PartyGamesTutorialScreen(tutorialMode, tutorialTheme, true));});
                 } else if (event.equals("minigame_action") && isHost() && message.has("data")) {
                     JsonObject data = message.getAsJsonObject("data");
                     String actor = message.has("from") ? message.get("from").getAsString() : "";

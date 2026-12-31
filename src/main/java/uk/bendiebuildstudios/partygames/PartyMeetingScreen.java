@@ -112,7 +112,7 @@ public final class PartyMeetingScreen extends Screen {
 
     @Override public void tick(){
         super.tick();
-        if(!PartyMinigameState.meetingActive()){onClose();return;}
+        if(!PartyMinigameState.meetingActive()||PartyMinigameState.ejectionPresentation()){onClose();return;}
         if(pendingTicks>0)pendingTicks--;
         if(!signature().equals(signature)){
             if(!canVote())selected="";

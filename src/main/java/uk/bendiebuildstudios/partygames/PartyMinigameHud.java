@@ -46,7 +46,8 @@ public final class PartyMinigameHud implements HudElement {
         int w=g.guiWidth(),h=g.guiHeight(),cx=w/2,cy=h/2;
         var panel=PartyMinigameState.darkPanel();
         if(panel!=null){
-            g.fill(0,0,w,h,0xd0000000);
+            // The actual vanilla blindness effect now produces fog/darkness.
+            // Keep only the helpful navigation arrow (impostors may use the panel too).
             double dx=panel.x()+.5-c.player.getX(),dz=panel.z()+.5-c.player.getZ();
             double a=Math.atan2(-dx,dz)-Math.toRadians(c.player.getYRot());
             double len=Math.min(85,Math.max(22,Math.hypot(dx,dz)*3));

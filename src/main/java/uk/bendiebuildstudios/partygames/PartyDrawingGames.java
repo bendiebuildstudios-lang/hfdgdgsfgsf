@@ -123,7 +123,7 @@ public final class PartyDrawingGames {
         if(!noticeGame.equals(selected.name()))return "Waiting for the party host to open this game.";
         return readyLocal()?"You are ready. Waiting for host.":"Press READY to join.";
     }
-    public static void open(Game game){
+    public static void open(Game game){if(!WorldGameExclusivity.allowOther())return;
         if(!hasSession()){
             selected=Objects.requireNonNull(game);
             if(isHost()&&!busyOther()&&(!lobbyMode.equals(game.name())||lobbyId.isBlank()||!lobbyLeader.equals(me())))createLobby(game);

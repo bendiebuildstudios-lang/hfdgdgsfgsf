@@ -35,6 +35,7 @@ public final class PartyMinigameState {
         public boolean deadBody, votedOut;
         public int blindTicks;
         public long shotTime,deathTime;
+        int amongKillCooldown;
         public double deadX, deadY, deadZ;
         public double botX, botY, botZ;
         public boolean botPositionSet;
@@ -148,8 +149,8 @@ public final class PartyMinigameState {
     private static final List<PartyMapEditor.TaskModel> mapTaskModels = new ArrayList<>();
     private static int worldActionCooldown;
     private static String botAwaitingPlacement = "";
-    private static boolean lightsSabotaged;
-    private static int sabotageTicks;
+    private static boolean lightsSabotaged,localBlackoutTest;
+    private static int sabotageTicks,lightsMask=AmongLightsCircuit.ALL_ON,lightsCycle;
     private static final Map<String,String> votes = new LinkedHashMap<>();
     private static final Map<net.minecraft.world.entity.player.Player,Boolean> originalInvisibility = new LinkedHashMap<>();
     private static final Map<UUID,Boolean> originalPotatoGlow = new LinkedHashMap<>();
@@ -335,17 +336,69 @@ public final class PartyMinigameState {
     public static synchronized int meetingVoteCount() { return votes.size(); }
     static String ejected(){return meetingEjected;}
     static float ejectionProgress(){return Math.max(0,Math.min(1,1-meetingTicks/100f));}
+    static synchronized boolean ejectionPresentation(){return active&&game==Game.AMONG_US&&meetingActive&&meetingResolved&&!meetingEjected.isBlank();}
+    static synchronized boolean amongEliminationPresentation(){
+        if(game!=Game.AMONG_US||meetingActive)return false;
+        var me=PLAYERS.get(localPlayerId());if(me==null)return false;
+        long now=System.currentTimeMillis();
+        for(PlayerState p:PLAYERS.values()){
+            long age=now-p.deathTime;
+            if(p.deadBody&&age>=0&&age<=1450&&(p.id.equals(me.id)||"IMPOSTOR".equals(me.role)))return true;
+        }
+        return false;
+    }
     public static synchronized int meetingSeconds() { return Math.max(0,(meetingTicks+19)/20); }
+    private static void startLightsCircuit(){
+        lightsCycle=lightsCycle==Integer.MAX_VALUE?1:lightsCycle+1;
+        lightsMask=AmongLightsCircuit.randomBrokenMask(RANDOM);
+    }
+    static synchronized void prepareLightsTest(){startLightsCircuit();}
     static synchronized boolean testBlackout(){
         if(!active||game!=Game.AMONG_US||meetingActive||mapLightsSwitch==null||(!soloTest&&!PartyGamesRelayClient.isHost()))return false;
-        lightsSabotaged=true;
+        startLightsCircuit();
+        lightsSabotaged=true;localBlackoutTest=true;sabotageTicks=0;
         if(!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
         return true;
     }
-    static PartyMapEditor.Point darkPanel(){
+    private static boolean lightsDisrupted(){
+        return active&&game==Game.AMONG_US&&!meetingActive&&(lightsSabotaged||
+            PLAYERS.values().stream().anyMatch(p->p.alive&&p.blindTicks>0));
+    }
+    /** Only crew receive sabotage blindness; impostors can still interact with the shared panel.
+        The explicit developer test blinds its local tester regardless of role. */
+    public static synchronized boolean localLightsBlindness(){
+        if(!active)return PartyMapEditor.lightsTest();
+        if(game!=Game.AMONG_US||meetingActive||amongUsCountdownTicks>0)return false;
+        var me=PLAYERS.get(localPlayerId());
+        return me!=null&&me.alive&&(me.blindTicks>0||lightsSabotaged&&("CREWMATE".equals(me.role)||localBlackoutTest));
+    }
+    static synchronized PartyMapEditor.Point darkPanel(){
         if(!active)return PartyMapEditor.lightsTest()?PartyMapEditor.activeLightsSwitch():null;
         var p=PLAYERS.get(localPlayerId());
-        return game==Game.AMONG_US&&!meetingActive&&p!=null&&p.alive&&(lightsSabotaged||p.blindTicks>0)?mapLightsSwitch:null;
+        return lightsDisrupted()&&p!=null&&p.alive?mapLightsSwitch:null;
+    }
+    static synchronized int lightsPanelMask(){return lightsMask;}
+    static synchronized int lightsPanelCycle(){return lightsCycle;}
+    static synchronized boolean canUseLightsPanel(int panelRound,int cycle){
+        if(panelRound!=round||cycle!=lightsCycle)return false;
+        if(!active)return PartyMapEditor.lightsTest()&&near(PartyMapEditor.activeLightsSwitch(),null);
+        var me=PLAYERS.get(localPlayerId());
+        return me!=null&&me.alive&&amongUsCountdownTicks==0&&lightsDisrupted()&&near(mapLightsSwitch,me);
+    }
+    static synchronized void openLightsPanel(){
+        var c=Minecraft.getInstance();if(c.player==null)return;
+        if(!canUseLightsPanel(round,lightsCycle)){
+            c.player.sendSystemMessage(Component.literal("§eMove close to the lights panel while the lights are out."));
+            return;
+        }
+        c.gui.setScreen(new PartyLightsPanelScreen(round,lightsCycle));
+    }
+    static synchronized void toggleLightsSwitch(int panelRound,int cycle,int index){
+        if(!canUseLightsPanel(panelRound,cycle)||index<0||index>=AmongLightsCircuit.SWITCH_COUNT)return;
+        if(!active){
+            lightsMask=AmongLightsCircuit.toggle(lightsMask,index);
+            if(AmongLightsCircuit.repaired(lightsMask))PartyMapEditor.clearLightsTest();
+        }else requestAction("lights_toggle",AmongLightsCircuit.target(panelRound,cycle,index));
     }
     static boolean near(PartyMapEditor.Point point,PlayerState actor){
         var entity=actor==null?Minecraft.getInstance().player:matchEntity(actor);
@@ -544,8 +597,8 @@ public final class PartyMinigameState {
     public static synchronized String botAwaitingPlacement() { return botAwaitingPlacement; }
     public static synchronized int beginBotPlacement(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         String id = requested == null ? "" : requested.trim().toLowerCase(java.util.Locale.ROOT);
-        if (!active || !soloTest || game != Game.AMONG_US || !id.matches("[1-9][0-9]*")) {
-            source.sendFeedback(Component.literal("§cUse /amap placebot <bot number> during a solo Among Us test.")); return 0;
+        if (!active || !soloTest || (game != Game.AMONG_US&&game!=Game.HIDE_AND_SEEK) || !id.matches("[1-9][0-9]*")) {
+            source.sendFeedback(Component.literal("§cUse /amap placebot <bot number> during a solo Among Us or Hide and Seek test.")); return 0;
         }
         String botId = "practice-bot-" + id;
         if (!PLAYERS.containsKey(botId)) { source.sendFeedback(Component.literal("§cThat practice bot is not in this round.")); return 0; }
@@ -599,6 +652,16 @@ public final class PartyMinigameState {
 
     public static synchronized void startSolo(Game selected) {
         Minecraft client=Minecraft.getInstance();if(client.player==null)return;
+        if(selected==Game.HIDE_AND_SEEK){
+            if(PartyMapEditor.activeMapName().isBlank()||(!PartyMapEditor.activeGameModes().isEmpty()&&!PartyMapEditor.activeGameModes().contains("hidenseek")&&!"hidenseek".equals(PartyMapEditor.activeGameMode()))){
+                client.player.sendSystemMessage(Component.literal("§cChoose a saved Hide and Seek map before testing."));
+                return;
+            }
+            if(PartyMapEditor.botIds().isEmpty()){
+                client.player.sendSystemMessage(Component.literal("§cSave a practice bot spawn in this map with /amap setbot 1 before testing Hide and Seek."));
+                return;
+            }
+        }
         String uuid=client.player.getUUID().toString();soloPlayerId="solo:"+uuid;
         List<PartyGamesRelayClient.Player> practice;
         if(selected==Game.HOT_POTATO&&!POTATO_SELECTION.isEmpty()) {
@@ -608,7 +671,7 @@ public final class PartyMinigameState {
             placed.add(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid));
             for(int i:PartyMapEditor.botIds())
                 placed.add(new PartyGamesRelayClient.Player("practice-bot-"+i,"Bot "+i,false,""));
-            if(placed.size()==1&&selected!=Game.AMONG_US)placed.add(new PartyGamesRelayClient.Player("practice-bot-1","Bot 1",false,""));
+            if(placed.size()==1&&selected==Game.MURDER_MYSTERY)placed.add(new PartyGamesRelayClient.Player("practice-bot-1","Bot 1",false,""));
             practice=placed;
         } else {
             practice=List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid),
@@ -628,6 +691,7 @@ public final class PartyMinigameState {
         return member.name();
     }
     private static synchronized void startRound(Game selected,List<PartyGamesRelayClient.Player> party,boolean solo) {
+        if(active||WorldGameExclusivity.otherWorld()){WorldGameExclusivity.notice();return;}
         hungerTraining=false;trainingShooter="";trainingLevel=null;amongUsCountdownTicks=0;amongUsGoTicks=0;
         leftHungerRound = -1;
         soloTest=solo;
@@ -636,7 +700,7 @@ public final class PartyMinigameState {
         if (selected == Game.HUNGER_GAMES) PartyGamesGameState.hideBingoHeadsForHunger = true;
         SharedPartyGame.noteGame(selected.name(),"");
         game = selected; active = true; round++; timer = selected == Game.ROCK_PAPER_SCISSORS ? 10 * 20 : 20 * 180; winner = ""; hungerCountdownTicks = 0;
-        meetingActive = false;meetingResolved=false;meetingReporter="";meetingEjected="";meetingResult="";meetingFlashTicks=0;meetingTicks=0;lightsSabotaged = false; sabotageTicks = 0; votes.clear();
+        meetingActive = false;meetingResolved=false;meetingReporter="";meetingEjected="";meetingResult="";meetingFlashTicks=0;meetingTicks=0;lightsSabotaged = false;localBlackoutTest=false;lightsMask=AmongLightsCircuit.ALL_ON;sabotageTicks = 0; votes.clear();
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
@@ -842,6 +906,7 @@ public final class PartyMinigameState {
         roundWarp=selected==Game.HUNGER_GAMES?HungerGamesMapManager.warpCommand():
             selected==Game.ROCK_PAPER_SCISSORS?"":PartyMapEditor.activeWarpCommand().trim();
         if(roundWarp.isBlank()&&selected==Game.AMONG_US&&!activeMapName.isBlank())roundWarp="warp "+activeMapName;
+        WorldGameExclusivity.tick();
         travel();
         if(PartyGamesRelayClient.isHost()&&!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
     }
@@ -853,6 +918,8 @@ public final class PartyMinigameState {
         applyHideVisibility();
         applyPotatoGlow();
         if(amongUsGoTicks>0)amongUsGoTicks--;
+        if(active&&game==Game.AMONG_US&&(soloTest||PartyGamesRelayClient.isHost()))
+            for(PlayerState member:PLAYERS.values())if(member.amongKillCooldown>0)member.amongKillCooldown--;
         if(game==Game.HUNGER_GAMES){
             if(hungerInputCooldown>0)hungerInputCooldown--;
             for(PlayerState p:PLAYERS.values()){
@@ -1051,20 +1118,28 @@ public final class PartyMinigameState {
                     && PLAYERS.get(soloPlayerId).tasksDone>=tasksRequired)
                 : PLAYERS.values().stream().filter(x -> x.alive && "CREWMATE".equals(x.role)).allMatch(x -> x.tasksDone >= tasksRequired);
             if (allCrewTasksDone) end("CREWMATES WIN — all tasks completed!");
-        } else if ("sabotage".equals(action) && "IMPOSTOR".equals(p.role) && !lightsSabotaged && !meetingActive) {
-            lightsSabotaged = true; sabotageTicks = 0;
+        } else if ("sabotage".equals(action) && "IMPOSTOR".equals(p.role) && !lightsSabotaged && !meetingActive&&mapLightsSwitch!=null) {
+            if(!lightsDisrupted())startLightsCircuit();
+            lightsSabotaged = true;localBlackoutTest=false;sabotageTicks = 0;
             note("The lights were sabotaged!");
             status = "LIGHTS SABOTAGED — crewmates must repair them.";
-        } else if ("repair".equals(action) && (lightsSabotaged||p.blindTicks>0)&&near(mapLightsSwitch,p)) {
-            for(var participant:PLAYERS.values())participant.blindTicks=0;
-            lightsSabotaged = false; sabotageTicks = 0;
-            note(p.name + " repaired the lights.");
-            status = "Lights restored.";
+        } else if ("lights_toggle".equals(action)&&lightsDisrupted()&&p.alive&&near(mapLightsSwitch,p)&&data.has("target")&&data.get("target").isJsonPrimitive()&&data.get("target").getAsJsonPrimitive().isString()) {
+            // Each click toggles one host-owned switch. Independent simultaneous clicks
+            // are serialized, never overwrite another player's full panel state.
+            int index=AmongLightsCircuit.parseTarget(data.get("target").getAsString(),round,lightsCycle);
+            if(index<0)return;
+            lightsMask=AmongLightsCircuit.toggle(lightsMask,index);
+            if(AmongLightsCircuit.repaired(lightsMask)){
+                for(var participant:PLAYERS.values())participant.blindTicks=0;
+                lightsSabotaged = false;localBlackoutTest=false;sabotageTicks = 0;
+                note(p.name + " repaired the lights.");
+                status = "Lights restored.";
+            }
         } else if ("report".equals(action) && !meetingActive&&(bodyNearby(p)||near(mapMeetingButton,p))) {
             meetingActive = true;meetingResolved=false;meetingReporter=p.id;meetingEjected="";meetingResult="";meetingFlashTicks=24;meetingTicks=20*30;votes.clear();
             status = "MEETING CALLED — players may vote.";
             note(p.name + " called a meeting.");
-            lightsSabotaged=false;PartyMapEditor.clearLightsTest();for(var participant:PLAYERS.values())participant.blindTicks=0;
+            lightsSabotaged=false;localBlackoutTest=false;lightsMask=AmongLightsCircuit.ALL_ON;PartyMapEditor.clearLightsTest();for(var participant:PLAYERS.values())participant.blindTicks=0;
             travel();
         } else if ("vote".equals(action) && meetingActive && data.has("target")) {
             if(votes.containsKey(p.id)) return;
@@ -1081,23 +1156,19 @@ public final class PartyMinigameState {
             if(PLAYERS.values().stream().filter(x->x.alive).allMatch(x->votes.containsKey(x.id))) resolveMeeting();
         } else if ("kill".equals(action) && "IMPOSTOR".equals(p.role) && !meetingActive && data.has("target")) {
             PlayerState target=PLAYERS.get(data.get("target").getAsString());
-            if(target==null||!target.alive||!"CREWMATE".equals(target.role))return;
-            Minecraft client=Minecraft.getInstance();
-            boolean inRange=soloTest&&target.id.startsWith("practice-bot")&&target.botPositionSet&&client.player!=null&&client.player.distanceToSqr(target.botX,target.botY,target.botZ)<=16.0;
-            if(!soloTest&&client.level!=null){
-                var actor=matchEntity(p);
-                var victim=matchEntity(target);
-                inRange=actor!=null&&victim!=null&&actor.distanceToSqr(victim)<=16.0;
-                if(inRange&&victim!=null){target.deadX=victim.getX();target.deadY=victim.getY();target.deadZ=victim.getZ();}
-            }
-            if(!inRange)return;
-            if(soloTest&&target.id.startsWith("practice-bot")){
-                target.deadX=target.botX;target.deadY=target.botY;target.deadZ=target.botZ;
-            }
+            // Only the authoritative host/solo state awards a kill. Validate actual loaded
+            // player positions or registered solo bot positions, never a client-supplied coordinate.
+            if(p.amongKillCooldown>0||!canAmongKill(p,target))return;
+            var foot=amongFeet(target);if(foot==null)return;
+            target.deadX=foot.x;target.deadY=foot.y;target.deadZ=foot.z;
+            p.amongKillCooldown=12;
             target.alive=false;target.deadBody=true;target.deathTime=System.currentTimeMillis();p.eliminations++;playAmongUsSplat(target);note(target.name+" was eliminated.");
         } else if ("blind".equals(action) && "IMPOSTOR".equals(p.role) && !meetingActive && data.has("target")) {
             PlayerState target=PLAYERS.get(data.get("target").getAsString());
-            if(target!=null&&target.alive&&"CREWMATE".equals(target.role)){target.blindTicks=Integer.MAX_VALUE;note(p.name+" blinded "+target.name+".");}
+            if(target!=null&&target.alive&&"CREWMATE".equals(target.role)&&mapLightsSwitch!=null){
+                if(!lightsDisrupted())startLightsCircuit();
+                target.blindTicks=Integer.MAX_VALUE;note(p.name+" blinded "+target.name+".");
+            }
         }
     }
 
@@ -1150,15 +1221,66 @@ public final class PartyMinigameState {
         }
     }
 
+    /** Shared seeker/tag validation. Simulated hiders are only present in solo tests. */
+    private static boolean canTagHideSeekTarget(PlayerState seeker,PlayerState target){
+        if(seeker==null||target==null||!seeker.alive||!target.alive||
+            !"SEEKER".equals(seeker.role)||!"HIDER".equals(target.role))return false;
+        var entity=matchEntity(seeker);if(entity==null)return false;
+        if(!target.id.startsWith("practice-bot")){
+            var real=matchEntity(target);return real!=null&&entity.distanceToSqr(real)<=9.0;
+        }
+        if(!soloTest||!target.botPositionSet||entity.distanceToSqr(target.botX,target.botY,target.botZ)>9.0)return false;
+        var client=Minecraft.getInstance();if(client.level==null)return false;
+        var eye=entity.getEyePosition(1f);
+        // A hidden bot cannot be tagged through a wall. Check body and head samples
+        // so partially visible bots can still be found.
+        for(double dy:new double[]{.35,.95,1.65}){
+            var point=new net.minecraft.world.phys.Vec3(target.botX,target.botY+dy,target.botZ);
+            if(client.level.clip(new net.minecraft.world.level.ClipContext(eye,point,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,entity))
+                .getType()==net.minecraft.world.phys.HitResult.Type.MISS)return true;
+        }
+        return false;
+    }
     private static void hideSeekAction(PlayerState p, String action, JsonObject data) {
-        if ("tag".equals(action) && "SEEKER".equals(p.role) && data.has("target")) {
+        if ("tag".equals(action) && "SEEKER".equals(p.role) && data.has("target")&&data.get("target").isJsonPrimitive()) {
             PlayerState target = PLAYERS.get(data.get("target").getAsString());
-            if (target != null && target.alive && "HIDER".equals(target.role)) {
-                target.alive=false; note(p.name + " found " + target.name + "!");
+            if(canTagHideSeekTarget(p,target)){
+                target.alive=false;target.ready=true;note(p.name+" found "+target.name+"!");
             }
         } else if ("hide".equals(action) && "HIDER".equals(p.role)) {
             p.ready = !p.ready; note(p.name + (p.ready ? " left their hiding spot." : " is hiding."));
         }
+    }
+    /** Menu practice action targets the nearest actual positioned bot, not a fabricated ID. */
+    static synchronized boolean tagNearestHideSeekPracticeBot(){
+        if(!active||game!=Game.HIDE_AND_SEEK||!soloTest)return false;
+        var me=PLAYERS.get(localPlayerId());var client=Minecraft.getInstance();
+        if(me==null||client.player==null)return false;
+        var target=PLAYERS.values().stream().filter(p->p.id.startsWith("practice-bot")&&canTagHideSeekTarget(me,p))
+            .min(java.util.Comparator.comparingDouble(p->client.player.distanceToSqr(p.botX,p.botY,p.botZ))).orElse(null);
+        if(target==null){client.player.sendSystemMessage(Component.literal("§eFind a visible practice bot within three blocks."));return false;}
+        requestAction("tag",target.id);return true;
+    }
+    /** Ray hit against local display-only bots. No real server player is attacked. */
+    private static void attackHideSeekPracticeBot(){
+        if(worldActionCooldown>0)return;
+        var client=Minecraft.getInstance();var me=PLAYERS.get(localPlayerId());
+        if(client.level==null||client.player==null||me==null||!me.alive||!"SEEKER".equals(me.role))return;
+        var eye=client.player.getEyePosition(1f);var end=eye.add(client.player.getLookAngle().scale(4.5));
+        var wall=client.level.clip(new net.minecraft.world.level.ClipContext(eye,end,
+            net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,client.player));
+        if(wall.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)end=wall.getLocation();
+        double nearest=eye.distanceToSqr(end);PlayerState chosen=null;
+        for(var p:PLAYERS.values()){
+            if(!p.id.startsWith("practice-bot")||!p.botPositionSet||!canTagHideSeekTarget(me,p))continue;
+            var hit=new net.minecraft.world.phys.AABB(p.botX-.36,p.botY,p.botZ-.36,p.botX+.36,p.botY+1.86,p.botZ+.36).clip(eye,end);
+            if(hit.isPresent()){
+                double distance=eye.distanceToSqr(hit.get());
+                if(distance<nearest){nearest=distance;chosen=p;}
+            }
+        }
+        if(chosen!=null){requestAction("tag",chosen.id);worldActionCooldown=8;}
     }
 
     private static void potatoAction(PlayerState p, String action, JsonObject data) {
@@ -1456,6 +1578,7 @@ public final class PartyMinigameState {
     }
     public static synchronized boolean attackHunger(){
         if(PartyMystery.playing()){PartyMystery.input(false);return true;}
+        if(active&&game==Game.HIDE_AND_SEEK&&soloTest){attackHideSeekPracticeBot();return true;}
         if(active&&game==Game.AMONG_US)return true;
         if(!active||game!=Game.HUNGER_GAMES)return false;
         if(hungerCountdownTicks>0)return true;
@@ -1483,12 +1606,31 @@ public final class PartyMinigameState {
     }
     public static synchronized boolean useHungerItem(){
         if(PartyMystery.playing()){PartyMystery.input(true);return true;}
+        if(active&&game==Game.HIDE_AND_SEEK&&soloTest&&!botAwaitingPlacement.isEmpty()){
+            // Reposition a practice display without sending a real item/block use.
+            var client=Minecraft.getInstance();
+            if(client.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit&&
+                hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&hit.getDirection()==net.minecraft.core.Direction.UP){
+                var bot=PLAYERS.get(botAwaitingPlacement);
+                if(bot!=null&&bot.alive){
+                    var foot=hit.getBlockPos().relative(hit.getDirection());
+                    bot.botX=foot.getX()+.5;bot.botY=foot.getY();bot.botZ=foot.getZ()+.5;bot.botPositionSet=true;
+                    note(bot.name+" was manually placed.");
+                }
+                botAwaitingPlacement="";worldActionCooldown=12;
+            }
+            return true;
+        }
         String prompt=contextAction();
         if(!prompt.isEmpty()){
-            if(!active)PartyMapEditor.clearLightsTest();
-            else if(worldActionCooldown<=0){
+            if(prompt.startsWith("REPAIR")){
+                if(!active||worldActionCooldown<=0){
+                    openLightsPanel();
+                    if(active)worldActionCooldown=15;
+                }
+            }else if(active&&worldActionCooldown<=0){
                 worldActionCooldown=15;
-                requestAction(prompt.startsWith("REPAIR")?"repair":"report",null);
+                requestAction("report",null);
             }
             return true;
         }
@@ -1530,6 +1672,7 @@ public final class PartyMinigameState {
     public static synchronized int placeHungerMannequin(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
         var c=Minecraft.getInstance();
         if(!PartyGamesClient.authorizedDeveloper()||c.player==null||c.level==null)return 0;
+        if(WorldGameExclusivity.otherWorld()){WorldGameExclusivity.notice();return 0;}
         if(active&&!hungerTraining){source.sendFeedback(Component.literal("§cLeave the current minigame before opening training."));return 0;}
         if(!(c.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)||hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK){
             source.sendFeedback(Component.literal("§cLook at a solid block to place the mannequin."));return 0;
@@ -1638,26 +1781,74 @@ public final class PartyMinigameState {
         JsonObject data=new JsonObject();data.addProperty("action","hitpass");data.addProperty("target",target);receiveAction(actor,data);
     }
 
-    private static boolean meIsImpostor(String id) { PlayerState me = PLAYERS.get(id); return me != null && "IMPOSTOR".equals(me.role); }
+    private static final double AMONG_KILL_RANGE_SQ=16.0;
+    private static net.minecraft.world.phys.Vec3 amongFeet(PlayerState member){
+        if(member==null)return null;
+        if(member.id.startsWith("practice-bot")){
+            return soloTest&&member.botPositionSet?new net.minecraft.world.phys.Vec3(member.botX,member.botY,member.botZ):null;
+        }
+        var entity=matchEntity(member);return entity==null?null:entity.position();
+    }
+    private static boolean canAmongKill(PlayerState impostor,PlayerState target){
+        if(!active||game!=Game.AMONG_US||meetingActive||amongUsCountdownTicks>0||impostor==null||target==null||impostor==target||
+            !impostor.alive||!"IMPOSTOR".equals(impostor.role)||!target.alive||!"CREWMATE".equals(target.role))return false;
+        var from=amongFeet(impostor);var to=amongFeet(target);
+        if(from==null||to==null||from.distanceToSqr(to)>AMONG_KILL_RANGE_SQ)return false;
+        var client=Minecraft.getInstance();var actor=matchEntity(impostor);
+        if(client.level==null||actor==null)return false;
+        // Hologram suits are not entities; use their real-world anchor. No kills through solid walls.
+        var ray=client.level.clip(new net.minecraft.world.level.ClipContext(actor.getEyePosition(1f),to.add(0,1.0,0),
+            net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,actor));
+        return ray.getType()==net.minecraft.world.phys.HitResult.Type.MISS;
+    }
+    private static PlayerState chooseAmongKill(PlayerState me,boolean aimedOnly){
+        var client=Minecraft.getInstance();if(client.player==null||client.level==null||me==null)return null;
+        var eye=client.player.getEyePosition(1f);var look=client.player.getLookAngle();
+        PlayerState nearest=null,aimed=null;double nearestSq=Double.POSITIVE_INFINITY,aimedDist=Double.POSITIVE_INFINITY;
+        for(PlayerState candidate:PLAYERS.values()){
+            if(!canAmongKill(me,candidate))continue;
+            var foot=amongFeet(candidate);if(foot==null)continue;
+            // Native hit is optional because suit proxies are client-only and real players are invisible.
+            if(client.hitResult instanceof EntityHitResult hit&&matchEntity(candidate)==hit.getEntity())return candidate;
+            double distance=client.player.position().distanceToSqr(foot);
+            if(distance<nearestSq){nearest=candidate;nearestSq=distance;}
+            var offset=foot.add(0,1.0,0).subtract(eye);
+            double projection=offset.dot(look);
+            if(projection>0&&projection<aimedDist&&offset.subtract(look.scale(projection)).lengthSqr()<=.85){
+                aimed=candidate;aimedDist=projection;
+            }
+        }
+        return aimed!=null?aimed:aimedOnly?null:nearest;
+    }
+    private static boolean queueAmongKill(PlayerState target,boolean feedback){
+        var client=Minecraft.getInstance();var me=PLAYERS.get(localPlayerId());
+        if(worldActionCooldown>0||me==null||!me.alive||!"IMPOSTOR".equals(me.role))return false;
+        if(!canAmongKill(me,target)){
+            if(feedback&&client.player!=null)client.player.sendSystemMessage(Component.literal("§eNo living crewmate in kill range (4 blocks)."));
+            return false;
+        }
+        // Send only the matched participant id; relay host rechecks actual positions and role.
+        requestAction("kill",target.id);worldActionCooldown=12;return true;
+    }
+    static synchronized boolean killAmongFromMenu(String targetId){
+        var me=PLAYERS.get(localPlayerId());
+        var target=targetId==null||targetId.isBlank()?chooseAmongKill(me,false):PLAYERS.get(targetId);
+        return queueAmongKill(target,true);
+    }
+    static synchronized void amongKillInput(Minecraft client){
+        if(!active||game!=Game.AMONG_US||!PLAYERS.containsKey(localPlayerId()))return;
+        // START_CLIENT_TICK occurs BEFORE vanilla Q handling. Always consume the in-game
+        // drop binding so even crewmates/spectators cannot accidentally drop a server item.
+        while(client.options.keyDrop.consumeClick()){
+            if(client.gui.screen()!=null||client.player==null||client.level==null||meetingActive||amongUsCountdownTicks>0)continue;
+            var me=PLAYERS.get(localPlayerId());if(me==null||!me.alive||!"IMPOSTOR".equals(me.role))continue;
+            queueAmongKill(chooseAmongKill(me,false),true);
+        }
+    }
 
     private static void handleWorldInteractions() {
         Minecraft client=Minecraft.getInstance();if(client.player==null||client.level==null||client.gui.screen()!=null)return;
         String local=localPlayerId();
-        if (game == Game.AMONG_US && meIsImpostor(local) && !meetingActive
-            && client.options.keyDrop.consumeClick() && worldActionCooldown == 0) {
-            String targetId = "";
-            if (client.hitResult instanceof EntityHitResult hit
-                && hit.getEntity() instanceof net.minecraft.world.entity.player.Player victim) {
-                targetId = playerIdForName(victim.getName().getString());
-            } else if (soloTest) {
-                PlayerState nearest = PLAYERS.values().stream()
-                    .filter(p -> p.id.startsWith("practice-bot") && p.botPositionSet && p.alive && "CREWMATE".equals(p.role))
-                    .min(java.util.Comparator.comparingDouble(p -> client.player.distanceToSqr(p.botX, p.botY, p.botZ))).orElse(null);
-                if (nearest != null && client.player.distanceToSqr(nearest.botX, nearest.botY, nearest.botZ) <= 16.0)
-                    targetId = nearest.id;
-            }
-            if (!targetId.isBlank()) { requestAction("kill", targetId); worldActionCooldown = 12; }
-        }
         if(game==Game.AMONG_US&&active&&(client.options.keyAttack.isDown()||client.options.keyUse.isDown())&&worldActionCooldown==0){
             PlayerState me=PLAYERS.get(local);
             if(me!=null&&me.alive&&!meetingActive&&("CREWMATE".equals(me.role)||soloTest)&&botAwaitingPlacement.isEmpty()){
@@ -1684,8 +1875,8 @@ public final class PartyMinigameState {
                 }
                 if(mapMeetingButton!=null&&Math.abs(pos.getX()-mapMeetingButton.x())<=1&&pos.getY()==mapMeetingButton.y()&&Math.abs(pos.getZ()-mapMeetingButton.z())<=1){
                     requestAction("report",null);worldActionCooldown=15;
-                }else if(me!=null&&("CREWMATE".equals(me.role)||soloTest)&&mapLightsSwitch!=null&&Math.abs(pos.getX()-mapLightsSwitch.x())<=1&&pos.getY()>=mapLightsSwitch.y()&&pos.getY()<=mapLightsSwitch.y()+2&&pos.getZ()==mapLightsSwitch.z()&&lightsSabotaged){
-                    requestAction("repair",null);worldActionCooldown=15;
+                }else if(me!=null&&me.alive&&mapLightsSwitch!=null&&Math.abs(pos.getX()-mapLightsSwitch.x())<=1&&pos.getY()>=mapLightsSwitch.y()&&pos.getY()<=mapLightsSwitch.y()+2&&pos.getZ()==mapLightsSwitch.z()&&lightsDisrupted()){
+                    if(canUseLightsPanel(round,lightsCycle)){openLightsPanel();worldActionCooldown=15;}
                 }else if(me!=null&&("CREWMATE".equals(me.role)||soloTest)){
                     int nearestTask=-1;double nearestTaskDistance=Double.MAX_VALUE;
                     for(int i=0;i<mapTasks.size();i++){
@@ -1703,11 +1894,9 @@ public final class PartyMinigameState {
                         if(lookingAtTask&&closeEnough){client.gui.setScreen(new PartyTaskScreen(nearestTask));worldActionCooldown=15;}
                     }
                 }
-            }else if(me!=null&&"IMPOSTOR".equals(me.role)&&client.hitResult instanceof EntityHitResult hit
-                &&hit.getEntity() instanceof net.minecraft.world.entity.player.Player victim){
-                String target=playerIdForName(victim.getName().getString());
-                if(!target.isBlank()){requestAction("kill",target);worldActionCooldown=15;}
             }
+            if(me!=null&&"IMPOSTOR".equals(me.role)&&worldActionCooldown==0)
+                queueAmongKill(chooseAmongKill(me,true),false);
         }
         // Hot Potato passes on a direct punch input, even when the server has PvP damage disabled.
     }
@@ -2121,6 +2310,7 @@ public final class PartyMinigameState {
         out.addProperty("round",round);out.addProperty("mapName",activeMapName);
         if(mapMeetingButton!=null){JsonArray b=new JsonArray();b.add(mapMeetingButton.x());b.add(mapMeetingButton.y());b.add(mapMeetingButton.z());out.add("meetingButton",b);}
         out.addProperty("lightsSabotaged", lightsSabotaged); out.addProperty("sabotageTicks", sabotageTicks);
+        if(game==Game.AMONG_US){out.addProperty("lightsMask",lightsMask);out.addProperty("lightsCycle",lightsCycle);}
         out.addProperty("rpsPlayerA", rpsPlayerA); out.addProperty("rpsPlayerB", rpsPlayerB); out.addProperty("rpsRound", rpsRound);
         JsonObject voteData = new JsonObject(); votes.forEach(voteData::addProperty); out.add("votes", voteData);
         JsonArray people = new JsonArray();
@@ -2197,6 +2387,7 @@ public final class PartyMinigameState {
                 }
             }
             if(active&&soloTest)return;
+            if(WorldGameExclusivity.otherWorld()||active&&game!=Game.valueOf(in.get("game").getAsString()))return;
             soloTest=false;
             boolean wasMeeting=meetingActive;int previousRound=round;
             game = Game.valueOf(in.get("game").getAsString());
@@ -2266,6 +2457,11 @@ public final class PartyMinigameState {
             if(wasActive&&!active)resultUntil=System.currentTimeMillis()+6000;
             lightsSabotaged=in.has("lightsSabotaged") && in.get("lightsSabotaged").getAsBoolean();
             sabotageTicks=in.has("sabotageTicks")?in.get("sabotageTicks").getAsInt():0;
+            if(game==Game.AMONG_US){
+                lightsMask=in.has("lightsMask")?in.get("lightsMask").getAsInt()&AmongLightsCircuit.ALL_ON:
+                    (lightsSabotaged?0:AmongLightsCircuit.ALL_ON);
+                lightsCycle=in.has("lightsCycle")?Math.max(0,in.get("lightsCycle").getAsInt()):0;
+            }
             rpsPlayerA=in.has("rpsPlayerA")?in.get("rpsPlayerA").getAsString():"";
             rpsPlayerB=in.has("rpsPlayerB")?in.get("rpsPlayerB").getAsString():"";
             rpsRound=in.has("rpsRound")?in.get("rpsRound").getAsInt():1;

@@ -101,7 +101,7 @@ public final class PartyRhythmRide {
     static boolean visible(){return game!=null&&!immersive||preview&&current()!=null;}
     static boolean immersive(){return immersive;}
     static void toggleView(){immersive=!immersive;}
-    static void open(){Minecraft.getInstance().execute(()->{if(finishedAt>0)stop(false);reloadSongs();Minecraft.getInstance().gui.setScreen(new PartyRhythmRideScreen());});}
+    static void open(){if(WorldGameExclusivity.active()&&!PartyRhythmRide.active()){WorldGameExclusivity.notice();return;}Minecraft.getInstance().execute(()->{if(finishedAt>0)stop(false);reloadSongs();Minecraft.getInstance().gui.setScreen(new PartyRhythmRideScreen());});}
     private static void decode(JsonObject j,String expected,boolean local){
         String id=safe(str(j,"id",expected)),title=str(j,"title",id),artist=str(j,"artist","");
         if(!id.equals(expected)||title.isBlank()||title.length()>80||artist.length()>100)throw new IllegalArgumentException("Invalid song metadata");

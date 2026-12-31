@@ -20,9 +20,9 @@ final class PartySetupGuides {
         "Create /amap create <map> hidenseek, or reopen /amap edit <map>.",
         "Walk the closed floor perimeter with /amap boundary paint, or use /amap boundary pos1 and /amap boundary pos2. Finish with /amap boundary fillinside.",
         "Use /amap route warpmap <map> warp <warp-name>. Stand at the arena destination and run /amap route waypoint, then /amap route track to test the arrow.",
-        "Optional solo bot positions: aim at a floor block and use /amap amongus setbot 1, 2 or 3 (the shared practice bot editor). No tasks or meeting button are needed.",
+        "Optional solo bot positions: aim at the top of a floor block and use /amap setbot 1, then 2 or 3 for additional hiding spots.",
         "Finish with /amap boundary done and /amap save. Check /amap preview <map>, then /amap use <map>.",
-        "Run /amap test <map> hidenseek. Use /hidenseek start for a party. Check boundary, seeker tagging and eliminated-player display."
+        "Run /hidenseek test <map> for solo practice. Use /hidenseek start for a party. Check boundary, seeker tagging and eliminated-player display."
     );
     static final List<String> HOT_POTATO = List.of(
         "Create /amap create <map> hotpotato, or reopen /amap edit <map>.",

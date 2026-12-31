@@ -57,7 +57,7 @@ public final class PartyRhythm {
     public static boolean active(){return engine!=null;}
     public static boolean playing(){return engine!=null&&completeAt==0;}
     public static boolean toggleVisibility(){if(engine==null)return false;hidden=!hidden;return true;}
-    public static void open(){Minecraft.getInstance().execute(()->{if(engine!=null&&completeAt>0)stop(false);songScanUntil=0;Minecraft.getInstance().gui.setScreen(new PartyRhythmScreen());});}
+    public static void open(){if(!WorldGameExclusivity.allowOther())return;Minecraft.getInstance().execute(()->{if(engine!=null&&completeAt>0)stop(false);songScanUntil=0;Minecraft.getInstance().gui.setScreen(new PartyRhythmScreen());});}
     static int feedback(FabricClientCommandSource source,String value,boolean ok){
         source.sendFeedback(Component.literal((ok?"§a":"§e")+value));return ok?1:0;
     }

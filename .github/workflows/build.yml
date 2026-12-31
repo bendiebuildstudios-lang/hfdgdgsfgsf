@@ -47,6 +47,8 @@ jobs:
           java -cp /tmp/c4table uk.bendiebuildstudios.partygames.TableSeatOrientationSmoke
           java -cp /tmp/c4table uk.bendiebuildstudios.partygames.BingoSeatLayoutSmoke
           java -cp /tmp/c4table uk.bendiebuildstudios.partygames.BingoWarpCommandSmoke
+          javac -d /tmp/among-lights-test src/main/java/uk/bendiebuildstudios/partygames/AmongLightsCircuit.java tests/AmongLightsCircuitSmoke.java
+          java -cp /tmp/among-lights-test uk.bendiebuildstudios.partygames.AmongLightsCircuitSmoke
           bash tests/drawing-smoke.sh
           bash tests/hangman-smoke.sh
           bash tests/family-cards-smoke.sh

@@ -458,8 +458,9 @@ public final class PartyMapEditor {
   }else{
    if(lightsSwitch==null){source.sendFeedback(Component.literal("Set the lights panel with /amap setlights <map> first."));return 0;}
    lightsTest=true;
+   PartyMinigameState.prepareLightsTest();
   }
-  source.sendFeedback(Component.literal("Lights off. Follow the line and right-click the repair panel."));
+  source.sendFeedback(Component.literal("Lights off. Follow the line and right-click the repair panel to flip its switches."));
   return 1;
  }
  private static void showGuide(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){

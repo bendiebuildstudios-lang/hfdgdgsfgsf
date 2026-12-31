@@ -39,7 +39,7 @@ public final class PartyHangman {
     public static boolean isAuthoritative(){return owned!=null&&(!party||PartyGamesRelayClient.isHost());}
     public static String matchId(){return round;}
     public static boolean isScreen(Screen screen){return screen instanceof HangmanScreen;}
-    public static void open(){Minecraft.getInstance().gui.setScreen(new HangmanScreen());}
+    public static void open(){if(!WorldGameExclusivity.allowOther())return;Minecraft.getInstance().gui.setScreen(new HangmanScreen());}
     private static void retire(String id){
         if(id.isBlank())return;
         retired.add(id);while(retired.size()>64)retired.remove(retired.iterator().next());

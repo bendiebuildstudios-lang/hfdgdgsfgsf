@@ -99,6 +99,7 @@ public final class PartyMemoryFour {
     private static void clear(){rules=null;arena=null;world=null;shared=false;session=authority=opponent="";seq=0;drop=null;inviteExpiry=botAt=0;invitation=null;}
     private static void send(JsonObject j,boolean hostOnly){PartyGamesRelayClient.sendMemoryFourEvent(j,hostOnly);}
     private static JsonObject packet(String kind){JsonObject j=new JsonObject();j.addProperty("kind",kind);j.addProperty("session",session);j.addProperty("target",localAuthority()?opponent:authority);return j;}
+    static void leaveForWorld(){if(active())stop(true);}
     private static void stop(boolean outgoing){if(outgoing&&shared&&member(localAuthority()?opponent:authority)){JsonObject j=packet(localAuthority()?"stop":"leave");send(j,localAuthority());}clear();}
     private static boolean invite(String name){
         if(!PartyTabletopPolicy.allow("memoryfour")||active()){notice("Finish the current tabletop game first.");return false;}

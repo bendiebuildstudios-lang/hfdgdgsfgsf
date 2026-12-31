@@ -38,7 +38,7 @@ public final class PartyMinigameScreen extends Screen {
             switch (game) {
                 case AMONG_US -> {
                     if (isRole("IMPOSTOR")) {
-                        if (PartyMinigameState.soloTest()) addWide("KILL NEAREST (Q)", cx - 90, y, 180, () -> action("kill", nearestPracticeBot()));
+                        if (PartyMinigameState.soloTest()) addWide("KILL NEAREST (Q)", cx - 90, y, 180, () -> action("kill", null));
                         add("SABOTAGE LIGHTS", cx - 90, y + 22, () -> action("sabotage", null));
                         if(PartyMinigameState.soloTest()){
                             add("BLIND PRACTICE BOT",cx-90,y+44,()->action("blind","practice-bot-1"));
@@ -46,9 +46,9 @@ public final class PartyMinigameScreen extends Screen {
                     } else {
                         if (PartyMinigameState.taskCount() == 0)
                             add("COMPLETE TASK", cx - 90, y, () -> action("task", null));
-                        if (PartyMinigameState.lightsSabotaged())
-                            add("REPAIR LIGHTS", cx + 110, y, () -> action("repair", null));
                     }
+                    if(PartyMinigameState.darkPanel()!=null)
+                        addWide("LIGHTS PANEL",cx+5,y+24,100,PartyMinigameState::openLightsPanel);
                     if (PartyMinigameState.meetingActive()) {
                         addWide("SKIP VOTE", cx + 5, y + 28, 100, () -> action("vote", "SKIP"));
                         if (PartyGamesRelayClient.isHost()||PartyMinigameState.soloTest())
@@ -59,7 +59,9 @@ public final class PartyMinigameScreen extends Screen {
                 }
                 case HIDE_AND_SEEK -> {
                     if(isRole("SEEKER")&&PartyMinigameState.soloTest())
-                        add("TAG PRACTICE BOT",cx-90,y,()->action("tag","practice-bot"));
+                        addWide("TAG NEARBY BOT",cx-90,y,180,()->{
+                            if(PartyMinigameState.tagNearestHideSeekPracticeBot())Minecraft.getInstance().gui.setScreen(null);
+                        });
                     else if(isRole("HIDER"))
                         add("HIDE / UNHIDE", cx - 90, y, () -> action("hide", null));
                 }
@@ -144,6 +146,10 @@ public final class PartyMinigameScreen extends Screen {
         Minecraft.getInstance().gui.setScreen(null);
     }
     private void action(String action, String target) {
+        if("kill".equals(action)&&PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US){
+            if(PartyMinigameState.killAmongFromMenu(target))Minecraft.getInstance().gui.setScreen(null);
+            return;
+        }
         PartyMinigameState.requestAction(action,target);
         Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
     }
@@ -151,13 +157,7 @@ public final class PartyMinigameScreen extends Screen {
         PartyMinigameState.requestChoice(choice);
         Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
     }
-    private String nearestPracticeBot() {
-        var client = Minecraft.getInstance();
-        if (client.player == null) return "practice-bot-1";
-        return PartyMinigameState.players().stream().filter(p -> p.id.startsWith("practice-bot-") && p.alive && "CREWMATE".equals(p.role))
-            .min(java.util.Comparator.comparingDouble(p -> client.player.distanceToSqr(p.botX, p.botY, p.botZ)))
-            .map(p -> p.id).orElse("practice-bot-1");
-    }
+
 
     private boolean isRole(String role) {
         PartyMinigameState.PlayerState p = PartyMinigameState.player(PartyMinigameState.localPlayerId());

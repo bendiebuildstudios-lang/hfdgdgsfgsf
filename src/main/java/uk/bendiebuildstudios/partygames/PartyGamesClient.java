@@ -406,7 +406,16 @@ public final class PartyGamesClient implements ClientModInitializer {
         if(screen instanceof PartyGamesGameScreen)return "bingo";
         return "";
     }
+    private static void closeConflictingWorldSheet(Minecraft c){
+        if(!WorldGameExclusivity.active())return;
+        var screen=c.gui.screen();String kind=screenKind(screen),allowed=WorldGameExclusivity.sheet();
+        if(screen==null||screen instanceof ChatScreen)return;
+        if(!kind.isEmpty()&&!kind.equals(allowed)||screen instanceof PartyGamesTutorialScreen||screen instanceof PartyGamesImageVoteScreen||
+                screen instanceof PartyGamesMenuScreen||screen instanceof PartyRhythmScreen||screen instanceof PartyRhythmRideScreen&&!allowed.equals("ride"))
+            c.gui.setScreen(null);
+    }
     private static boolean sheetAvailable(String kind){
+        if(WorldGameExclusivity.active()&&!WorldGameExclusivity.sheet().equals(kind))return false;
         return switch(kind){
             case "quickduel"->QuickDuelState.hasMatch();
             case "checkers"->PartyCheckersState.hasMatch();
@@ -421,6 +430,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         };
     }
     private static String gameSheetKind(){
+        if(WorldGameExclusivity.active())return WorldGameExclusivity.sheet();
         if(QuickDuelState.active())return "quickduel";
         if(PartyCheckersState.active())return "checkers";
         if(PartyMinigameState.active())return "minigame";
@@ -444,7 +454,9 @@ public final class PartyGamesClient implements ClientModInitializer {
         return !minimizedGameSheet.isEmpty()&&!"quickduel".equals(minimizedGameSheet)&&sheetAvailable(minimizedGameSheet);
     }
     private static void toggleGameSheet(Minecraft client){
-        if(PartyRhythm.toggleVisibility())return;
+        if(PartyMinigameState.ejectionPresentation()||PartyMinigameState.amongEliminationPresentation())return;
+        if(WorldGameExclusivity.active()&&WorldGameExclusivity.sheet().equals("ride"))return;
+        if(!WorldGameExclusivity.active()&&PartyRhythm.toggleVisibility())return;
         if(client.level==null||client.player==null)return;
         var current=client.gui.screen();String visible=screenKind(current);
         if(current!=null&&visible.isEmpty()&&!(current instanceof ChatScreen))return;
@@ -744,6 +756,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     if(PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost()){c.getSource().sendFeedback(Component.literal("Only the host can end Bingo."));return 0;}
                     PartyGamesGameState.endByHost();return 1;}))
                 .executes(context -> {
+                    if(!WorldGameExclusivity.allowOther())return 0;
                     var client = net.minecraft.client.Minecraft.getInstance();
                     if (PartyGamesGameState.active && !PartyGamesGameState.won) {
                         client.execute(() -> {
@@ -760,6 +773,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return 1;
                 })
                 .then(ClientCommands.literal("popout").executes(context -> {
+                    if(!WorldGameExclusivity.allowOther())return 0;
                     PartyBingoPopout.toggle();
                     context.getSource().sendFeedback(Component.literal(PartyBingoPopout.enabled()
                         ? "§aBingo popout enabled." : "§eBingo popout disabled."));
@@ -1223,7 +1237,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 String name=StringArgumentType.getString(context,"game").toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");
                 PartyMinigameState.Game selected=switch(name){case "amongus"->PartyMinigameState.Game.AMONG_US;case "hidenseek"->PartyMinigameState.Game.HIDE_AND_SEEK;case "hotpotato"->PartyMinigameState.Game.HOT_POTATO;case "hungergames"->PartyMinigameState.Game.HUNGER_GAMES;default->null;};
                 if(selected==null){context.getSource().sendFeedback(Component.literal("§cUnknown game. Use amongus, hidenseek, hotpotato or hungergames."));return 0;}
-                Minecraft.getInstance().execute(()->{PartyMinigameState.startSolo(selected);if(selected==PartyMinigameState.Game.AMONG_US||selected==PartyMinigameState.Game.HUNGER_GAMES)Minecraft.getInstance().gui.setScreen(null);else Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());});
+                Minecraft.getInstance().execute(()->{PartyMinigameState.startSolo(selected);if(selected==PartyMinigameState.Game.AMONG_US||selected==PartyMinigameState.Game.HIDE_AND_SEEK||selected==PartyMinigameState.Game.HUNGER_GAMES)Minecraft.getInstance().gui.setScreen(null);else Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());});
                 context.getSource().sendFeedback(Component.literal("§aStarting solo test: "+selected.name()+"."));return 1;
             })));
             dispatcher.register(ClientCommands.literal("npcpet").requires(source->authorizedDeveloper())
@@ -1409,10 +1423,12 @@ public final class PartyGamesClient implements ClientModInitializer {
         ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying&&!PartyMinigameState.hungerJetpackFlying()){client.player.getAbilities().flying=false;}});
         BendieFireworkLauncher.setSender(PartyGamesRelayClient::sendBendieFirework);
         ClientTickEvents.START_CLIENT_TICK.register(HungerInventoryOverlay::tickInput);
+        ClientTickEvents.START_CLIENT_TICK.register(PartyMinigameState::amongKillInput);
         ClientTickEvents.START_CLIENT_TICK.register(PartyRhythm::suppressBindings);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying&&!PartyMinigameState.hungerJetpackFlying())client.player.getAbilities().flying=false;
             if(client.level==null)ParkItems.cache.clear();PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);
+            WorldGameExclusivity.tick();closeConflictingWorldSheet(client);
             if(client.level==null)minimizedGameSheet="";
             else if(!minimizedGameSheet.isBlank()&&(!sheetAvailable(minimizedGameSheet)||isGameSheet(client.gui.screen())))minimizedGameSheet="";
             boolean toggleRequested=screenToggleRequested;screenToggleRequested=false;
@@ -1447,9 +1463,15 @@ public final class PartyGamesClient implements ClientModInitializer {
             SharedPartyGame.tick();
             PartyProfiles.tick();
             PartyMinigameState.tick();
+            WorldGameExclusivity.tick();closeConflictingWorldSheet(client);
             HungerMovementLock.tick(client);
             boolean meetingNow=PartyMinigameState.meetingActive()&&client.level!=null;
-            if(meetingNow&&!gameScreenMinimized()&&(!meetingWasOpen||client.gui.screen() instanceof PartyMinigameScreen))
+            boolean amongPresentation=PartyMinigameState.ejectionPresentation()||PartyMinigameState.amongEliminationPresentation();
+            // An "empty" open Screen is still blurred by the game renderer. Play the
+            // HUD animation on the actual world instead, with no voting/task UI behind it.
+            if(amongPresentation&&(client.gui.screen() instanceof PartyMeetingScreen||client.gui.screen() instanceof PartyMinigameScreen||client.gui.screen() instanceof PartyTaskScreen))
+                client.gui.setScreen(null);
+            else if(meetingNow&&!amongPresentation&&!gameScreenMinimized()&&(!meetingWasOpen||client.gui.screen() instanceof PartyMinigameScreen))
                 client.gui.setScreen(new PartyMeetingScreen());
             else if(!meetingNow&&client.gui.screen() instanceof PartyMeetingScreen)client.gui.setScreen(null);
             meetingWasOpen=meetingNow;

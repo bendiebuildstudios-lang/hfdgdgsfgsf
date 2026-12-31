@@ -52,7 +52,7 @@ public final class PartyGamesWorldRenderer {
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
             extractTablePets(context.levelState());
-            extractHungerBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());PartyParade.extract(context.levelState());
+            extractHungerBots(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());PartyParade.extract(context.levelState());
         });
     }
 
@@ -339,6 +339,38 @@ public final class PartyGamesWorldRenderer {
         state.nameTag=net.minecraft.network.chat.Component.literal(champ.name+" • "+champ.eliminations+" KILLS").withColor(0xFFD84D);
         state.nameTagAttachment=new Vec3(0,2.4,0);
         levelState.entityRenderStates.add(state);
+    }
+
+    private static final java.util.Map<String,PartySkinPlayer> HIDE_SEEK_BOTS=new java.util.HashMap<>();
+    private static Object hideSeekBotLevel;
+    private static int hideSeekBotId=-87000;
+    /** Add only client render states, never actual entities to the world. */
+    private static void extractHideSeekBots(net.minecraft.client.renderer.state.level.LevelRenderState state){
+        var c=Minecraft.getInstance();
+        if(hideSeekBotLevel!=c.level){HIDE_SEEK_BOTS.clear();hideSeekBotLevel=c.level;hideSeekBotId=-87000;}
+        if(c.level==null||!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HIDE_AND_SEEK||!PartyMinigameState.soloTest()){
+            HIDE_SEEK_BOTS.clear();return;
+        }
+        var alive=new HashSet<String>();
+        for(var p:PartyMinigameState.players()){
+            if(!p.alive||!p.botPositionSet||!p.id.startsWith("practice-bot"))continue;
+            alive.add(p.id);
+            if(c.player!=null&&c.player.distanceToSqr(p.botX,p.botY,p.botZ)>16384)continue;
+            var npc=HIDE_SEEK_BOTS.computeIfAbsent(p.id,id->{
+                var profile=new com.mojang.authlib.GameProfile(UUID.nameUUIDFromBytes(("hide-seek:"+id).getBytes(java.nio.charset.StandardCharsets.UTF_8)),p.name.replace(" ","_"));
+                var model=new PartySkinPlayer(c.level,profile);model.setId(hideSeekBotId--);
+                float yaw=Math.floorMod(id.hashCode(),360);
+                model.setYRot(yaw);model.setYHeadRot(yaw);model.yBodyRot=yaw;
+                return model;
+            });
+            npc.setPos(p.botX,p.botY,p.botZ);
+            var render=c.getEntityRenderDispatcher().extractEntity(npc,1f);
+            render.x=p.botX;render.y=p.botY;render.z=p.botZ;render.lightCoords=FULL_BRIGHT;
+            // Do not expose a nametag through walls; the seeker must see the model.
+            render.nameTag=null;
+            state.entityRenderStates.add(render);
+        }
+        HIDE_SEEK_BOTS.keySet().retainAll(alive);
     }
 
     private static void extractHungerBots(net.minecraft.client.renderer.state.level.LevelRenderState state){

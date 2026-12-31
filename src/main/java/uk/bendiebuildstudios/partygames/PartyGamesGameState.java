@@ -78,6 +78,7 @@ public final class PartyGamesGameState {
     }
 
     private static void startImageBingo(PartyGamesImageTheme.Theme theme, int recording) {
+        if(!WorldGameExclusivity.allowOther())return;
         imageTheme = theme;
         start(Mode.IMAGE_5X5, recording);
         if (theme == PartyGamesImageTheme.Theme.DISNEY) PartyDisneySnowWoman.begin();
@@ -91,6 +92,7 @@ public final class PartyGamesGameState {
     }
 
     private static void start(Mode selectedMode, int recording) {
+        if(!WorldGameExclusivity.allowOther())return;leftForWorld="";
         // Choose a single voice recording before generating any player's card.
         deadpoolRecording = DeadpoolCall.validRecording(recording);
         hideBingoHeadsForHunger = false;
@@ -432,6 +434,15 @@ public final class PartyGamesGameState {
         }else CosmeticProfile.addBattlePassXP(250);
     }
 
+    private static String leftForWorld="";
+    static void leaveForWorld(){
+        if(!active)return;
+        leftForWorld=gameId;
+        if(!PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost())PartyGamesRelayClient.sendHostEndedGame();
+        PartyGamesAudio.stopNumberCall();
+        active=false;won=false;roundClaimed=false;claimPromptPending=false;replayLastCallPending=false;
+        claimAudioHoldTicks=0;deferredStageAnnouncement=null;transitionTicks=0;hostEndedTicks=0;
+    }
     public static void endByHost() {
         if (PartyGamesRelayClient.isConnected() && !PartyGamesRelayClient.isHost()) return;
         PartyGamesRelayClient.sendHostEndedGame();
@@ -669,6 +680,9 @@ public final class PartyGamesGameState {
 
     public static void applyRelaySnapshot(JsonObject snapshot) {
         try {
+            String incoming=snapshot.has("gameId")?snapshot.get("gameId").getAsString():"";
+            if(WorldGameExclusivity.active()){leftForWorld=incoming;return;}
+            if(!incoming.isBlank()&&incoming.equals(leftForWorld))return;
             boolean wasActive = active;
             boolean wasWon = won;
             int previousStage = roundStage;

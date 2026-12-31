@@ -777,6 +777,7 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     private void start(PartyGamesGameState.Mode mode) {
+        if(!WorldGameExclusivity.allowOther())return;
         if(PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost()){if(Minecraft.getInstance().player!=null)Minecraft.getInstance().player.sendSystemMessage(Component.literal("§cOnly the party host can start Bingo."));return;}
         SharedPartyGame.noteGame(switch(mode){case BRITISH_90->"british";case AMERICAN_75->"american";case ARCADE_4X4->"arcade";case IMAGE_5X5->"image";},"");
         PartyGamesGameState.mode = mode;
@@ -832,6 +833,7 @@ public final class PartyGamesMenuScreen extends Screen {
     }
 
     public static void startImageBingo(PartyGamesImageTheme.Theme theme) {
+        if(!WorldGameExclusivity.allowOther())return;
         SharedPartyGame.noteGame("image","");
         PartyGamesGameState.mode = PartyGamesGameState.Mode.IMAGE_5X5;
         PartyGamesGameState.imageTheme = theme;

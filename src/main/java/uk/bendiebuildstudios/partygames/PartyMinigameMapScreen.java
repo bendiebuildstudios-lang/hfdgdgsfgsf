@@ -63,9 +63,17 @@ public final class PartyMinigameMapScreen extends Screen {
     }
     static List<String> mapsFor(PartyMinigameState.Game game){return game==PartyMinigameState.Game.HUNGER_GAMES?HungerGamesMapManager.mapNames():PartyMapEditor.savedMapNames(mode(game));}
     public static void openPlay(PartyMinigameState.Game game) {
+        if(WorldGameExclusivity.active()){
+            if(WorldGameExclusivity.main()&&PartyMinigameState.game()==game&&!PartyMinigameState.ejectionPresentation()&&!PartyMinigameState.amongEliminationPresentation()){
+                Minecraft.getInstance().gui.setScreen(game==PartyMinigameState.Game.HUNGER_GAMES&&PartyMinigameState.hungerLobbyActive()?new PartyServerLobbyScreen(true):
+                    PartyMinigameState.meetingActive()?new PartyMeetingScreen():new PartyMinigameScreen());
+            }else WorldGameExclusivity.notice();
+            return;
+        }
         Minecraft.getInstance().gui.setScreen(new PartyMinigameMapScreen(game, View.PLAY, mapsFor(game), false));
     }
     public static void openVote(PartyMinigameState.Game game, List<String> maps, boolean host) {
+        if(WorldGameExclusivity.active())return;
         Minecraft.getInstance().gui.setScreen(new PartyMinigameMapScreen(game, View.VOTE, maps, host));
     }
     public static void receiveVote(String voterId, String map) {

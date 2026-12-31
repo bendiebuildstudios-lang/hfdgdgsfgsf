@@ -11,6 +11,7 @@ final class PartyTabletopPolicy{
   return "";
  }
  static boolean allow(String requested){
+  if(!WorldGameExclusivity.allowOther())return false;
   String active=current();
   if(!active.isBlank()&&!active.equals(requested)){
    var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§cLeave your current tabletop game ("+active+") first: /"+active+(active.equals("memoryfour")?" stop":" leave")+"."));
