@@ -8550,5 +8550,13 @@
         "stream": true
       }
     ]
+  },
+  "events/rhythm_neon_steps": {
+    "sounds": [
+      {
+        "name": "partygames:events/rhythm_neon_steps",
+        "stream": true
+      }
+    ]
   }
 }

@@ -645,6 +645,7 @@ export class BingoLobby {
       const toHost = event === "drawing_action" || event === "family_cards_action" || event === "hangman_action" || event === "build_guess_action";
       const publicHostView = event === "hangman_snapshot" || event === "build_guess_snapshot" || event === "hangman_display" || event === "parade_view" || event === "nightshow_view";
       if ((hostView || publicHostView) && !session.host) return;
+      if(event === "rhythm_event" && message.data && typeof message.data === "object") { const kind=(message.data as Record<string,unknown>).kind; if((kind==="start"||kind==="stop")&&!session.host)return; }
       if (directedDuel || hostView || toHost) {
         if (!message.data || typeof message.data !== "object" || Array.isArray(message.data)) return;
         const to = event === "party_board_table" ? (message.data as Record<string, unknown>).target : (message.data as Record<string, unknown>).to;

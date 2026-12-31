@@ -1,0 +1,523 @@
+{
+  "id": "twinkle",
+  "title": "Twinkle Twinkle Little Star",
+  "bpm": 100,
+  "durationMs": 31200,
+  "source": {
+    "edition": "Wolfgang Amadeus Mozart, 12 Variationen über Ah vous dirais-je, Maman K.265, Breitkopf & Härtel, Mozarts Werke Serie 21 No. 6, 1878, p. 236 (Tema).",
+    "url": "https://vmirror.imslp.org/files/imglnks/usimg/b/b3/IMSLP56885-PMLP55775-Mozart_Werke_Breitkopf_Serie_21_KV265.pdf",
+    "adaptation": "Melody-only simplified nursery tune in C; repeated cadence tones consolidated, ornaments omitted; theme sections played once without printed repeats; same note sequence on all difficulties."
+  },
+  "charts": {
+    "easy": [
+      {
+        "ms": 1200,
+        "lane": 3
+      },
+      {
+        "ms": 1800,
+        "lane": 3
+      },
+      {
+        "ms": 2400,
+        "lane": 7
+      },
+      {
+        "ms": 3000,
+        "lane": 7
+      },
+      {
+        "ms": 3600,
+        "lane": 8
+      },
+      {
+        "ms": 4200,
+        "lane": 8
+      },
+      {
+        "ms": 4800,
+        "lane": 7
+      },
+      {
+        "ms": 6000,
+        "lane": 6
+      },
+      {
+        "ms": 6600,
+        "lane": 6
+      },
+      {
+        "ms": 7200,
+        "lane": 5
+      },
+      {
+        "ms": 7800,
+        "lane": 5
+      },
+      {
+        "ms": 8400,
+        "lane": 4
+      },
+      {
+        "ms": 9000,
+        "lane": 4
+      },
+      {
+        "ms": 9600,
+        "lane": 3
+      },
+      {
+        "ms": 10800,
+        "lane": 7
+      },
+      {
+        "ms": 11400,
+        "lane": 7
+      },
+      {
+        "ms": 12000,
+        "lane": 6
+      },
+      {
+        "ms": 12600,
+        "lane": 6
+      },
+      {
+        "ms": 13200,
+        "lane": 5
+      },
+      {
+        "ms": 13800,
+        "lane": 5
+      },
+      {
+        "ms": 14400,
+        "lane": 4
+      },
+      {
+        "ms": 15600,
+        "lane": 7
+      },
+      {
+        "ms": 16200,
+        "lane": 7
+      },
+      {
+        "ms": 16800,
+        "lane": 6
+      },
+      {
+        "ms": 17400,
+        "lane": 6
+      },
+      {
+        "ms": 18000,
+        "lane": 5
+      },
+      {
+        "ms": 18600,
+        "lane": 5
+      },
+      {
+        "ms": 19200,
+        "lane": 4
+      },
+      {
+        "ms": 20400,
+        "lane": 3
+      },
+      {
+        "ms": 21000,
+        "lane": 3
+      },
+      {
+        "ms": 21600,
+        "lane": 7
+      },
+      {
+        "ms": 22200,
+        "lane": 7
+      },
+      {
+        "ms": 22800,
+        "lane": 8
+      },
+      {
+        "ms": 23400,
+        "lane": 8
+      },
+      {
+        "ms": 24000,
+        "lane": 7
+      },
+      {
+        "ms": 25200,
+        "lane": 6
+      },
+      {
+        "ms": 25800,
+        "lane": 6
+      },
+      {
+        "ms": 26400,
+        "lane": 5
+      },
+      {
+        "ms": 27000,
+        "lane": 5
+      },
+      {
+        "ms": 27600,
+        "lane": 4
+      },
+      {
+        "ms": 28200,
+        "lane": 4
+      },
+      {
+        "ms": 28800,
+        "lane": 3
+      }
+    ],
+    "normal": [
+      {
+        "ms": 1200,
+        "lane": 3
+      },
+      {
+        "ms": 1800,
+        "lane": 3
+      },
+      {
+        "ms": 2400,
+        "lane": 7
+      },
+      {
+        "ms": 3000,
+        "lane": 7
+      },
+      {
+        "ms": 3600,
+        "lane": 8
+      },
+      {
+        "ms": 4200,
+        "lane": 8
+      },
+      {
+        "ms": 4800,
+        "lane": 7
+      },
+      {
+        "ms": 6000,
+        "lane": 6
+      },
+      {
+        "ms": 6600,
+        "lane": 6
+      },
+      {
+        "ms": 7200,
+        "lane": 5
+      },
+      {
+        "ms": 7800,
+        "lane": 5
+      },
+      {
+        "ms": 8400,
+        "lane": 4
+      },
+      {
+        "ms": 9000,
+        "lane": 4
+      },
+      {
+        "ms": 9600,
+        "lane": 3
+      },
+      {
+        "ms": 10800,
+        "lane": 7
+      },
+      {
+        "ms": 11400,
+        "lane": 7
+      },
+      {
+        "ms": 12000,
+        "lane": 6
+      },
+      {
+        "ms": 12600,
+        "lane": 6
+      },
+      {
+        "ms": 13200,
+        "lane": 5
+      },
+      {
+        "ms": 13800,
+        "lane": 5
+      },
+      {
+        "ms": 14400,
+        "lane": 4
+      },
+      {
+        "ms": 15600,
+        "lane": 7
+      },
+      {
+        "ms": 16200,
+        "lane": 7
+      },
+      {
+        "ms": 16800,
+        "lane": 6
+      },
+      {
+        "ms": 17400,
+        "lane": 6
+      },
+      {
+        "ms": 18000,
+        "lane": 5
+      },
+      {
+        "ms": 18600,
+        "lane": 5
+      },
+      {
+        "ms": 19200,
+        "lane": 4
+      },
+      {
+        "ms": 20400,
+        "lane": 3
+      },
+      {
+        "ms": 21000,
+        "lane": 3
+      },
+      {
+        "ms": 21600,
+        "lane": 7
+      },
+      {
+        "ms": 22200,
+        "lane": 7
+      },
+      {
+        "ms": 22800,
+        "lane": 8
+      },
+      {
+        "ms": 23400,
+        "lane": 8
+      },
+      {
+        "ms": 24000,
+        "lane": 7
+      },
+      {
+        "ms": 25200,
+        "lane": 6
+      },
+      {
+        "ms": 25800,
+        "lane": 6
+      },
+      {
+        "ms": 26400,
+        "lane": 5
+      },
+      {
+        "ms": 27000,
+        "lane": 5
+      },
+      {
+        "ms": 27600,
+        "lane": 4
+      },
+      {
+        "ms": 28200,
+        "lane": 4
+      },
+      {
+        "ms": 28800,
+        "lane": 3
+      }
+    ],
+    "hard": [
+      {
+        "ms": 1200,
+        "lane": 3
+      },
+      {
+        "ms": 1800,
+        "lane": 3
+      },
+      {
+        "ms": 2400,
+        "lane": 7
+      },
+      {
+        "ms": 3000,
+        "lane": 7
+      },
+      {
+        "ms": 3600,
+        "lane": 8
+      },
+      {
+        "ms": 4200,
+        "lane": 8
+      },
+      {
+        "ms": 4800,
+        "lane": 7
+      },
+      {
+        "ms": 6000,
+        "lane": 6
+      },
+      {
+        "ms": 6600,
+        "lane": 6
+      },
+      {
+        "ms": 7200,
+        "lane": 5
+      },
+      {
+        "ms": 7800,
+        "lane": 5
+      },
+      {
+        "ms": 8400,
+        "lane": 4
+      },
+      {
+        "ms": 9000,
+        "lane": 4
+      },
+      {
+        "ms": 9600,
+        "lane": 3
+      },
+      {
+        "ms": 10800,
+        "lane": 7
+      },
+      {
+        "ms": 11400,
+        "lane": 7
+      },
+      {
+        "ms": 12000,
+        "lane": 6
+      },
+      {
+        "ms": 12600,
+        "lane": 6
+      },
+      {
+        "ms": 13200,
+        "lane": 5
+      },
+      {
+        "ms": 13800,
+        "lane": 5
+      },
+      {
+        "ms": 14400,
+        "lane": 4
+      },
+      {
+        "ms": 15600,
+        "lane": 7
+      },
+      {
+        "ms": 16200,
+        "lane": 7
+      },
+      {
+        "ms": 16800,
+        "lane": 6
+      },
+      {
+        "ms": 17400,
+        "lane": 6
+      },
+      {
+        "ms": 18000,
+        "lane": 5
+      },
+      {
+        "ms": 18600,
+        "lane": 5
+      },
+      {
+        "ms": 19200,
+        "lane": 4
+      },
+      {
+        "ms": 20400,
+        "lane": 3
+      },
+      {
+        "ms": 21000,
+        "lane": 3
+      },
+      {
+        "ms": 21600,
+        "lane": 7
+      },
+      {
+        "ms": 22200,
+        "lane": 7
+      },
+      {
+        "ms": 22800,
+        "lane": 8
+      },
+      {
+        "ms": 23400,
+        "lane": 8
+      },
+      {
+        "ms": 24000,
+        "lane": 7
+      },
+      {
+        "ms": 25200,
+        "lane": 6
+      },
+      {
+        "ms": 25800,
+        "lane": 6
+      },
+      {
+        "ms": 26400,
+        "lane": 5
+      },
+      {
+        "ms": 27000,
+        "lane": 5
+      },
+      {
+        "ms": 27600,
+        "lane": 4
+      },
+      {
+        "ms": 28200,
+        "lane": 4
+      },
+      {
+        "ms": 28800,
+        "lane": 3
+      }
+    ]
+  }
+}

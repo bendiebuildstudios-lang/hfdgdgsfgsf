@@ -421,6 +421,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         return !minimizedGameSheet.isEmpty()&&!"quickduel".equals(minimizedGameSheet)&&sheetAvailable(minimizedGameSheet);
     }
     private static void toggleGameSheet(Minecraft client){
+        if(PartyRhythm.toggleVisibility())return;
         if(client.level==null||client.player==null)return;
         var current=client.gui.screen();String visible=screenKind(current);
         if(current!=null&&visible.isEmpty()&&!(current instanceof ChatScreen))return;
@@ -1285,6 +1286,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("disney").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.DISNEY))));
             registerImageTest.accept("bingotestsound");
             registerImageTest.accept("bingosoundpreview");
+            dispatcher.register(PartyRhythm.commands("rhythm"));
+            dispatcher.register(PartyRhythm.commands("guitarhero"));
             organizeCommands(dispatcher);
         });
 
@@ -1301,6 +1304,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             new PartyMinigameHud()
         );
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_builders_hud"),(g,d)->MemoryBuilders.hud(g));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"rhythm_hud"),(g,d)->PartyRhythm.render(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"parade_hud"),(g,d)->{PartyParadeFinale.renderHud(g);PartyParadeBoundary.hud(g);});
 
         ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
@@ -1357,6 +1361,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyParade.tick();
             PartyNightShowSetup.tick();
             PartyNightShow.tick();
+            PartyRhythm.tick(client);
             PartyFamilyCards.tick();
             PartyFamilyCardPopout.tick(client);
             SharedPartyGame.tick();
