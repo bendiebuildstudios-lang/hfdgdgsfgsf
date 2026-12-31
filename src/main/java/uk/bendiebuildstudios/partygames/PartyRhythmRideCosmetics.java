@@ -47,12 +47,12 @@ public final class PartyRhythmRideCosmetics {
         if(!PartyGamesClient.authorizedDeveloper()||side<0||side>1)return feedback(src,"Developer access required.",false);
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return feedback(src,"Join the world first.",false);
         ItemStack stack=mc.player.getMainHandItem();if(stack.isEmpty())return feedback(src,"Hold the actual custom saber item first.",false);
-        String model=HeldModel.encode(stack);if(model.isBlank()||model.length()>MAX_MODEL)return feedback(src,"Could not preserve the full held model.",false);
-        ItemStack check=HeldModel.decode(model,"minecraft:air");if(check.isEmpty()||!ItemStack.isSameItemSameComponents(check,stack))return feedback(src,"The item's complete component data could not be round-tripped.",false);
+        var snapshot=RideCosmeticSnapshot.capture(stack);if(!snapshot.ok())return feedback(src,snapshot.error(),false);
+        String model=snapshot.model();if(model.length()>MAX_MODEL)return feedback(src,"The complete item snapshot exceeds the cosmetic size limit.",false);
         load();String before=models[side],beforeName=names[side];String name=stack.getHoverName().getString();if(name.length()>256)name=name.substring(0,256);
         models[side]=model;names[side]=name;
         try{save();}catch(Exception ex){models[side]=before;names[side]=beforeName;return feedback(src,"Could not save the cosmetic.",false);}
-        refreshWorld(mc);decoded[side]=check;retryAt[side]=0;
+        refreshWorld(mc);decoded[side]=snapshot.live();retryAt[side]=0;
         return feedback(src,"Saved "+SIDES[side]+" saber: "+name+". Its full resource-pack item model will render during Rhythm Ride.",true);
     }
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(){return commands("setcosmetic");}
@@ -66,7 +66,7 @@ public final class PartyRhythmRideCosmetics {
     }
     private static ItemStack stack(int side){
         load();var mc=Minecraft.getInstance();refreshWorld(mc);if(mc.level==null||models[side].isBlank())return ItemStack.EMPTY;
-        long now=System.currentTimeMillis();if(decoded[side].isEmpty()&&now>=retryAt[side]){retryAt[side]=now+2500;decoded[side]=HeldModel.decode(models[side],"minecraft:air");}
+        long now=System.currentTimeMillis();if(decoded[side].isEmpty()&&now>=retryAt[side]){retryAt[side]=now+2500;decoded[side]=RideCosmeticSnapshot.decode(models[side]);}
         return decoded[side];
     }
     public static boolean overrideHands(){return PartyRhythmRide.controlsActive();}
