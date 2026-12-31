@@ -1187,11 +1187,12 @@ public final class PartyMinigameState {
                     var c=Minecraft.getInstance();if(c.level==null)return;
                     var entity=c.level.players().stream().filter(e->e.getName().getString().equalsIgnoreCase(p.name)).findFirst().orElse(null);
                     if(entity==null||projectiles.size()>=40)return;
+                    if(model.type()==HungerArsenal.Type.THROW&&projectiles.stream().anyMatch(q->q.owner().equals(p.id)&&q.model().equals(model.id())))return;
                     var origin=entity.getEyePosition(1f);
                     var velocity=entity.getLookAngle().scale(model.type()==HungerArsenal.Type.GUN?1.6:.72);
                     p.cooldown(model.cooldownTicks());
                     projectiles.add(new Projectile(p.id,model.id(),origin,velocity,0,0));
-                    if(model.type()!=HungerArsenal.Type.GUN)p.consume();
+                    if(model.type()!=HungerArsenal.Type.GUN&&model.type()!=HungerArsenal.Type.THROW)p.consume();
                 }
                 default -> {}
             }
@@ -1262,6 +1263,15 @@ public final class PartyMinigameState {
         for(int i=projectiles.size()-1;i>=0;i--){
             Projectile shot=projectiles.get(i);var model=HungerArsenal.roundModel(shot.model());var owner=PLAYERS.get(shot.owner());
             if(model==null||owner==null){projectiles.remove(i);continue;}
+            if(model.type()==HungerArsenal.Type.THROW&&shot.traveled()<0){
+                var target=hungerPosition(owner);
+                if(!owner.alive||target==null||shot.age()>=480){projectiles.remove(i);continue;}
+                var delta=target.subtract(shot.pos());
+                if(delta.lengthSqr()<=1.44){projectiles.remove(i);owner.cooldown(model.cooldownTicks());continue;}
+                var velocity=delta.normalize().scale(1.2);
+                projectiles.set(i,new Projectile(shot.owner(),shot.model(),shot.pos().add(velocity),velocity,shot.age()+1,-1));
+                continue;
+            }
             double speed=Math.sqrt(shot.velocity().lengthSqr());
             double step=HungerRules.stepDistance(model.range()-shot.traveled(),speed);
             var next=speed>.0001?shot.pos().add(shot.velocity().scale(step/speed)):shot.pos();
@@ -1282,7 +1292,8 @@ public final class PartyMinigameState {
             if(victim!=null)next=shot.pos().add(segment.scale(first));
             double traveled=shot.traveled()+Math.sqrt(shot.pos().distanceToSqr(next));
             if(wall||victim!=null||traveled>=model.range()-.001||age>=240||step<=.0001){
-                projectiles.remove(i);
+                if(model.type()==HungerArsenal.Type.THROW)projectiles.set(i,new Projectile(shot.owner(),shot.model(),next,net.minecraft.world.phys.Vec3.ZERO,age,-1));
+                else projectiles.remove(i);
                 if(model.type()==HungerArsenal.Type.GRENADE){
                     grenadeEventId++;grenadeX=next.x;grenadeY=next.y;grenadeZ=next.z;showGrenadeEffect(next);
                     for(PlayerState p:PLAYERS.values()){
