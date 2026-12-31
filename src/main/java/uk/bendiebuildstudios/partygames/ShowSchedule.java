@@ -19,9 +19,10 @@ final class ShowSchedule {
     private record Job(String kind,String title,String name,String warp,String id,long due,Object world,Object connection,Runnable start,Consumer<JsonObject> relay){}
     private record Remote(String id,String kind,String host,long due,Object world,Object connection){}
     private static final class Circle {
-        final double x,y,z;final int radius;final Object world,connection;Object nightOwner;
+        final double x,y,z;final int radius;final Object world,connection;Object nightOwner;boolean nightActive;
         Circle(double x,double y,double z,int radius,Object world,Object connection){this.x=x;this.y=y;this.z=z;this.radius=radius;this.world=world;this.connection=connection;}
     }
+    record TimeLease(Object connection,boolean night){}
     private ShowSchedule(){}
     private static int say(FabricClientCommandSource src,String msg,boolean ok){src.sendFeedback(Component.literal((ok?"§a":"§c")+msg));return ok?1:0;}
     private static void notice(String line){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal(line));}
@@ -104,14 +105,14 @@ final class ShowSchedule {
         if(c.nightOwner!=null&&mc.player!=null&&c.nightOwner==mc.player.connection){
             try{mc.player.connection.sendCommand("ptime reset");}catch(RuntimeException ignored){}
         }
-        c.nightOwner=null;
+        c.nightOwner=null;c.nightActive=false;
     }
     static void clearCircle(String kind){var c=CIRCLES.remove(kind);if(c!=null)resetNight(c);}
-    static Object takeCircleConnection(String kind){
+    static TimeLease takeCircleConnection(String kind){
         if(!STARTING.containsKey(kind))return null;
         STARTING.remove(kind);Circle circle=CIRCLES.remove(kind);if(circle==null)return null;
         var mc=Minecraft.getInstance();if(!PartyNightShow.autoNightEnabled()||!same(circle.world,circle.connection,mc)){resetNight(circle);return null;}
-        Object result=circle.nightOwner;circle.nightOwner=null;return result;
+        Object result=circle.nightOwner;boolean night=circle.nightActive;circle.nightOwner=null;circle.nightActive=false;return result==null?null:new TimeLease(result,night);
     }
     static boolean visible(){return CIRCLES.values().stream().anyMatch(c->c.world==Minecraft.getInstance().level);}
     static void render(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext ctx,com.mojang.blaze3d.vertex.PoseStack stack){
@@ -143,10 +144,13 @@ final class ShowSchedule {
         for(var entry:List.copyOf(CIRCLES.entrySet())){
             String kind=entry.getKey();Circle c=entry.getValue();
             if(!same(c.world,c.connection,mc)||(!JOBS.containsKey(kind)&&!REMOTE.containsKey(kind)&&!STARTING.containsKey(kind))){clearCircle(kind);continue;}
-            boolean inside=PartyNightShow.autoNightEnabled()&&Math.abs(mc.player.getY()-c.y)<=24&&Math.pow(mc.player.getX()-c.x,2)+Math.pow(mc.player.getZ()-c.z,2)<=Math.pow(c.radius,2);
-            if(inside&&c.nightOwner==null){
-                try{mc.player.connection.sendCommand("ptime night");c.nightOwner=mc.player.connection;}catch(RuntimeException ignored){}
-            }else if(!inside&&c.nightOwner!=null)resetNight(c);
+            if(!PartyNightShow.autoNightEnabled()){if(c.nightOwner!=null)resetNight(c);continue;}
+            boolean inside=Math.abs(mc.player.getY()-c.y)<=24&&Math.pow(mc.player.getX()-c.x,2)+Math.pow(mc.player.getZ()-c.z,2)<=Math.pow(c.radius,2);
+            if(inside&&(c.nightOwner==null||!c.nightActive)){
+                try{mc.player.connection.sendCommand("ptime night");c.nightOwner=mc.player.connection;c.nightActive=true;}catch(RuntimeException ignored){}
+            }else if(!inside&&c.nightOwner==mc.player.connection&&c.nightActive){
+                try{mc.player.connection.sendCommand("ptime day");c.nightActive=false;}catch(RuntimeException ignored){}
+            }
         }
     }
 }

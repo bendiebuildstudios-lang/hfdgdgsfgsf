@@ -28,7 +28,7 @@ public final class PartyNightShow {
     private static final long COUNTDOWN=4000,END=NightShowFrames.END_MS;
     private static final int FULL_BRIGHT=15728880,MAX_CELLS=4096;
     private static final String TRACK="events/nightshow_avengers";
-    private static final Identifier CANVAS=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png");
+    private static final Identifier CANVAS=Identifier.fromNamespaceAndPath("partygames","textures/misc/nightshow_white.png");
     private static final Set<String> RETIRED=new LinkedHashSet<>();
     private static NightShowFrames.Data data;
     private static CompletableFuture<NightShowFrames.Data> loading;
@@ -38,21 +38,39 @@ public final class PartyNightShow {
     private static String session="",owner="",ignored="";
     private static boolean shared,remote,audioAttempted,reduced;
     private static Object personalNightConnection;
+    private static boolean personalNightActive;
     private static final java.nio.file.Path NIGHT_PREF=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("partygames-night-show-autonight.txt");
     private static boolean personalNightEnabled=readNightPreference();
     static boolean autoNightEnabled(){return personalNightEnabled;}
     private static boolean readNightPreference(){try{return !java.nio.file.Files.exists(NIGHT_PREF)||!java.nio.file.Files.readString(NIGHT_PREF).trim().equalsIgnoreCase("off");}catch(Exception e){return true;}}
     private static void setNightPreference(boolean value){personalNightEnabled=value;try{java.nio.file.Files.writeString(NIGHT_PREF,value?"on":"off");}catch(Exception ignored){}if(!value)leaveWatchArea();}
-    private static void leaveWatchArea(){Object previous=personalNightConnection;personalNightConnection=null;var c=Minecraft.getInstance();if(previous!=null&&c.player!=null&&c.player.connection==previous){try{c.player.connection.sendCommand("ptime reset");}catch(RuntimeException ignored){}}}
-    private static void watchArea(){var c=Minecraft.getInstance();var v=stage==null?null:stage.viewer();boolean inside=personalNightEnabled&&v!=null&&c.player!=null&&world==c.level&&Math.abs(c.player.getY()-v.y())<=24&&Math.pow(c.player.getX()-v.x(),2)+Math.pow(c.player.getZ()-v.z(),2)<=Math.pow(stage.watchRadius(),2);if(!inside){leaveWatchArea();return;}if(personalNightConnection==c.player.connection)return;leaveWatchArea();try{c.player.connection.sendCommand("ptime night");personalNightConnection=c.player.connection;}catch(RuntimeException ignored){}}
+    private static void leaveWatchArea(){Object previous=personalNightConnection;personalNightConnection=null;personalNightActive=false;var c=Minecraft.getInstance();if(previous!=null&&c.player!=null&&c.player.connection==previous){try{c.player.connection.sendCommand("ptime reset");}catch(RuntimeException ignored){}}}
+    private static void watchArea(){
+        var c=Minecraft.getInstance();var v=stage==null?null:stage.viewer();
+        if(!personalNightEnabled||v==null||c.player==null||world!=c.level){leaveWatchArea();return;}
+        boolean inside=Math.abs(c.player.getY()-v.y())<=24&&Math.pow(c.player.getX()-v.x(),2)+Math.pow(c.player.getZ()-v.z(),2)<=Math.pow(stage.watchRadius(),2);
+        if(personalNightConnection!=null&&personalNightConnection!=c.player.connection)leaveWatchArea();
+        if(inside&&(personalNightConnection==null||!personalNightActive)){
+            try{c.player.connection.sendCommand("ptime night");personalNightConnection=c.player.connection;personalNightActive=true;}catch(RuntimeException ignored){}
+        }else if(!inside&&personalNightConnection==c.player.connection&&personalNightActive){
+            // Explicit daytime makes the exit visible even if the server's natural time is already night.
+            try{c.player.connection.sendCommand("ptime day");personalNightActive=false;}catch(RuntimeException ignored){}
+        }
+    }
     public static LiteralArgumentBuilder<FabricClientCommandSource> autoNightCommand(){return ClientCommands.literal("autonight").then(ClientCommands.literal("on").executes(c->{setNightPreference(true);return feedback(c.getSource(),"Personal night mode enabled for this client.",true);})).then(ClientCommands.literal("off").executes(c->{setNightPreference(false);return feedback(c.getSource(),"Personal night mode disabled for this client.",true);}));}
     private static long startAt,sequence,lastSequence;
     private static int ticks,pairIndex=-1;
     private static NightShowFrames.Pair pair;
     private static ShowSound sound;
     private static List<Cell> cells=List.of();
+    private static String projectionPreviewName="";private static Object projectionPreviewWorld;
+    private static long projectionPreviewMs=-1;
+    private static PartyNightShowSetup.Stage previewCellsStage;
+    private static List<Cell> previewCells=List.of();
+    private static int previewGridW,previewGridH;
+    private static float sampledPlane;
     private record Pending(PartyNightShowSetup.Stage stage,Object world,boolean practice){}
-    private record Cell(float x,float y,float z,float half,int pixel){}
+    private record Cell(float x,float y,float z,float halfW,float halfH,int pixel){}
     private PartyNightShow(){}
 
     private static int feedback(FabricClientCommandSource src,String message,boolean ok){
@@ -117,7 +135,7 @@ public final class PartyNightShow {
         if(!practice&&PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost())
             return feedback(source,"The party host starts the shared show. Use /amap show test for a local rehearsal.",false);
         if(stage!=null){if(shared&&!remote)publish(false);clear();}
-        pending=new Pending(selected,c.level,practice);ensureData();
+        hideProjectionPreview();pending=new Pending(selected,c.level,practice);ensureData();
         if(data!=null){beginPending();return feedback(source,"Night show starts in four seconds.",true);}
         return feedback(source,"Loading the installed night show reference.",true);
     }
@@ -155,13 +173,14 @@ public final class PartyNightShow {
     private static void install(PartyNightShowSetup.Stage next,String id,long start,boolean guest,boolean party,String host){
         clear();stage=next;session=id;startAt=start;remote=guest;shared=party;owner=host;
         world=Minecraft.getInstance().level;
+        PartyNightShowSetup.rememberPlayed(next);
         var mc=Minecraft.getInstance();
-        if(personalNightEnabled&&mc.player!=null){Object prior=ShowSchedule.takeCircleConnection("tower");if(prior!=null&&prior==mc.player.connection)personalNightConnection=prior;}
+        if(personalNightEnabled&&mc.player!=null){var prior=ShowSchedule.takeCircleConnection("tower");if(prior!=null&&prior.connection()==mc.player.connection){personalNightConnection=prior.connection();personalNightActive=prior.night();}}
         PartyNightShowHideArea.start(next);audioAttempted=false;sequence=lastSequence=0;ticks=0;pairIndex=-1;
         ensureData();if(data!=null)buildCells();
     }
     private static long elapsed(){return System.currentTimeMillis()-startAt;}
-    public static boolean visible(){return stage!=null&&data!=null;}
+    public static boolean visible(){return stage!=null&&data!=null||projectionPreviewVisible();}
     public static boolean active(){return stage!=null;}
     private static void retire(String id){if(id==null||id.isEmpty())return;RETIRED.add(id);while(RETIRED.size()>32)RETIRED.remove(RETIRED.iterator().next());}
     private static void clear(){
@@ -213,6 +232,7 @@ public final class PartyNightShow {
     }
     public static void tick(){
         var c=Minecraft.getInstance();
+        if(projectionPreviewWorld!=c.level||stage!=null)hideProjectionPreview();
         if(pending!=null&&pending.world()!=c.level)pending=null;
         if(loading!=null&&loading.isDone()){
             try{data=loading.join();}catch(RuntimeException e){
@@ -241,31 +261,66 @@ public final class PartyNightShow {
         if(!remote&&++ticks>=80){ticks=0;publish(true);}
     }
 
+    public static void hideProjectionPreview(){projectionPreviewName="";projectionPreviewWorld=null;projectionPreviewMs=-1;previewCellsStage=null;previewCells=List.of();}
+    private static boolean projectionPreviewVisible(){return !projectionPreviewName.isBlank()&&projectionPreviewWorld==Minecraft.getInstance().level;}
+    static int projectionPreview(String name,FabricClientCommandSource src,long time){
+        if(stage!=null||pending!=null)return feedback(src,"Stop the current show before previewing alignment.",false);
+        var s=name==null||name.isBlank()?PartyNightShowSetup.current():PartyNightShowSetup.named(name);
+        if(!inWorld(s)||s.facade().isEmpty())return feedback(src,"Choose and scan a saved facade first.",false);
+        projectionPreviewName=s.name();projectionPreviewWorld=Minecraft.getInstance().level;projectionPreviewMs=time;previewCellsStage=null;
+        if(time>=0)ensureData();
+        return feedback(src,time<0?"Static color calibration visible on the scanned façade. No audio or show started.":"Static reference frame at "+time/1000+"s selected. No audio or show started.",true);
+    }
+    private static List<Cell> layout(PartyNightShowSetup.Stage current,int sourceW,int sourceH){
+        if(current==null||current.center()==null)return List.of();
+        var out=new ArrayList<Cell>();var center=current.center();var p=current.projection();
+        int w=current.width(),h=current.height(),stride=NightShowProjectionLayout.stride(w,h,MAX_CELLS);
+        float nx=current.facing().dx(),nz=current.facing().dz(),rx=nz,rz=-nx;
+        for(var sample:current.facade()){
+            if(out.size()>=MAX_CELLS)break;
+            var tile=NightShowProjectionLayout.tile(w,h,sample.u(),sample.v(),stride,sourceW,sourceH,p.scale(),p.shiftX(),p.shiftY());
+            if(tile==null)continue;
+            double side=tile.u()-sample.u()-.5,up=tile.v()-sample.v()-.5,depth=.5+p.depth();
+            // The sampled block's outward surface is the anchor; stride tiles fill the gaps between scan rays.
+            out.add(new Cell((float)(sample.x()+.5+nx*depth+rx*side-center.x()),(float)(sample.y()+.5+up-center.y()),
+                (float)(sample.z()+.5+nz*depth+rz*side-center.z()),(float)(tile.halfW()+.002),(float)(tile.halfH()+.002),tile.pixel()));
+        }
+        return List.copyOf(out);
+    }
+    private static float medianSurface(PartyNightShowSetup.Stage current){
+        var c=current.center();float nx=current.facing().dx(),nz=current.facing().dz();
+        if(current.facade().isEmpty())return (float)((current.frontX()-c.x())*nx+(current.frontZ()-c.z())*nz);
+        double[] levels=current.facade().stream().mapToDouble(f->(f.x()+.5-c.x())*nx+(f.z()+.5-c.z())*nz+.5).sorted().toArray();
+        int mid=levels.length/2;return(float)(levels.length%2==0?(levels[mid-1]+levels[mid])*.5:levels[mid]);
+    }
     private static void buildCells(){
         if(data==null||stage==null)return;
-        var out=new ArrayList<Cell>();var center=stage.center();
-        if(center==null)return;
-        int w=stage.width(),h=stage.height();double nx=stage.facing().dx(),nz=stage.facing().dz();
-        if(!stage.facade().isEmpty()){
-            for(var cell:stage.facade()){
-                if(out.size()>=MAX_CELLS)break;
-                out.add(new Cell((float)(cell.x()+.5+nx*.51-center.x()),(float)(cell.y()+.5-center.y()),(float)(cell.z()+.5+nz*.51-center.z()),
-                    .495f,pixel(cell.u(),cell.v(),w,h)));
-            }
-        }else{
-            int step=Math.max(1,(int)Math.ceil(Math.sqrt((double)w*h/MAX_CELLS)));
-            for(int v=0;v<h&&out.size()<MAX_CELLS;v+=step)for(int u=0;u<w&&out.size()<MAX_CELLS;u+=step){
-                int cw=Math.min(step,w-u),ch=Math.min(step,h-v);
-                var p=stage.at(u+(cw-1)/2,v+(ch-1)/2,0);
-                out.add(new Cell((float)(p.x()+nx*.51-center.x()),(float)(p.y()-center.y()),(float)(p.z()+nz*.51-center.z()),Math.min(cw,ch)*.495f,pixel(u+cw/2,v+ch/2,w,h)));
-            }
-        }
-        cells=List.copyOf(out);
+        cells=layout(stage,data.width(),data.height());sampledPlane=medianSurface(stage);
     }
-    private static int pixel(int u,int v,int w,int h){
-        int x=Math.max(0,Math.min(data.width()-1,(int)((u+.5)/w*data.width())));
-        int row=Math.max(0,Math.min(data.height()-1,(int)((h-v-.5)/h*data.height())));
-        return row*data.width()+x;
+    private static int calibrationColor(int pixel,int w,int h){
+        int x=pixel%w,y=pixel/w;
+        if(x==0||y==0||x==w-1||y==h-1)return 0xffe9c450;
+        if(Math.abs(x-w/2)<=1||Math.abs(y-h/2)<=1)return 0xffe6f4ff;
+        int[] colors={0xffa72e3f,0xff296fb8,0xff389c62,0xff7b4ab2};
+        return colors[(x<w/2?0:1)+(y<h/2?0:2)];
+    }
+    private static void renderProjectionPreview(LevelRenderContext ctx,PoseStack stack){
+        if(!projectionPreviewVisible())return;
+        var s=PartyNightShowSetup.named(projectionPreviewName);
+        if(!inWorld(s)||s.facade().isEmpty()||!near(s))return;
+        var ref=data;NightShowFrames.Frame frame=projectionPreviewMs<0||ref==null?null:ref.frames().get(ref.index(projectionPreviewMs));
+        int w=frame==null?24:ref.width(),h=frame==null?32:ref.height();
+        if(previewCellsStage!=s||previewGridW!=w||previewGridH!=h){previewCellsStage=s;previewGridW=w;previewGridH=h;previewCells=layout(s,w,h);}
+        var surface=previewCells;var c=s.center();float nx=s.facing().dx(),nz=s.facing().dz(),rx=nz,rz=-nx;
+        stack.pushPose();stack.translate(c.x(),c.y(),c.z());
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(CANVAS),(pose,out)->{
+            for(var tile:surface){
+                int color=frame==null?calibrationColor(tile.pixel(),w,h):NightShowFrames.pixel(frame,tile.pixel());
+                if(frame!=null&&NightShowFrames.intensity(color)<3)continue;
+                quad(out,pose,tile.x(),tile.y(),tile.z(),tile.halfW(),tile.halfH(),rx,rz,nx,nz,0xff000000|color);
+            }
+        });
+        stack.popPose();
     }
     private static boolean near(PartyNightShowSetup.Stage s){
         var p=Minecraft.getInstance().player;var center=s.center();
@@ -275,49 +330,61 @@ public final class PartyNightShow {
     }
     public static void render(LevelRenderContext ctx,PoseStack stack){
         var current=stage;var framePair=pair;var activeData=data;
-        if(current==null||framePair==null||activeData==null||!near(current))return;
+        if(current==null){renderProjectionPreview(ctx,stack);return;}
+        if(framePair==null||activeData==null||!near(current))return;
         long ms=elapsed();if(ms<0||ms>END)return;
-        // Capture immutable frame references and primitive values; rendering callback may execute later.
         double fraction=activeData.index(ms)==pairIndex?activeData.fraction(ms):1;
-        var center=current.center();List<Cell> surface=cells;
+        var center=current.center();List<Cell> surface=cells;var alignment=current.projection();
         float nx=current.facing().dx(),nz=current.facing().dz(),rx=nz,rz=-nx;
-        // Match exact stage left-to-right mapping regardless of facing convention.
-        if(current.width()>1){var a=current.at(0,0,0);var b=current.at(1,0,0);rx=(float)(b.x()-a.x());rz=(float)(b.z()-a.z());}
-        final float rightX=rx,rightZ=rz,scale=current.height()/1000f,dronePlane=(float)((current.frontX()-center.x())*nx+(current.frontZ()-center.z())*nz);
+        final float scale=(float)(current.height()/1000d*alignment.scale()),plane=(float)(sampledPlane+alignment.depth());
+        final float shiftX=(float)alignment.shiftX(),shiftY=(float)(alignment.shiftY()+current.height()*(1-alignment.scale())*.5);
         final boolean low=reduced;final int height=current.height(),width=current.width();
         stack.pushPose();stack.translate(center.x(),center.y(),center.z());
-        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
-            int skip=low?2:1;
-            for(int i=0;i<surface.size();i+=skip){
-                var cell=surface.get(i);int color=NightShowFrames.blend(NightShowFrames.pixel(framePair.a(),cell.pixel()),NightShowFrames.pixel(framePair.b(),cell.pixel()),fraction);
-                int intensity=NightShowFrames.intensity(color);if(intensity<14)continue;
-                quad(out,pose,cell.x(),cell.y(),cell.z(),cell.half(),cell.half(),rightX,rightZ,nx,nz,0xc9000000|color);
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(CANVAS),(pose,out)->{
+            // The projection is a continuous opaque image, never a checkerboard of omitted sample faces.
+            for(var cell:surface){
+                int color=NightShowFrames.blend(NightShowFrames.pixel(framePair.a(),cell.pixel()),NightShowFrames.pixel(framePair.b(),cell.pixel()),fraction);
+                if(NightShowFrames.intensity(color)<3)continue;
+                quad(out,pose,cell.x(),cell.y(),cell.z(),cell.halfW(),cell.halfH(),rx,rz,nx,nz,0xff000000|color);
             }
-            drawPoints(out,pose,framePair,fraction,scale,rightX,rightZ,nx,nz,dronePlane,low);
-            if(!low)drawAmbience(out,pose,framePair,fraction,ms,width,height,rightX,rightZ,nx,nz);
+            drawPoints(out,pose,framePair,fraction,scale,rx,rz,nx,nz,plane,shiftX,shiftY,low);
         });
+        if(!low)ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(pose,out)->
+            drawAmbience(out,pose,framePair,fraction,ms,width,height,rx,rz,nx,nz,plane));
         stack.popPose();
     }
-    private static void drawPoints(VertexConsumer out,PoseStack.Pose pose,NightShowFrames.Pair pair,double f,float scale,float rx,float rz,float nx,float nz,float plane,boolean low){
-        var a=pair.a();var b=pair.b();int stride=low?2:1;
-        for(int i=0;i<a.count();i+=stride){
+    private static void drawPoints(VertexConsumer out,PoseStack.Pose pose,NightShowFrames.Pair pair,double f,float scale,float rx,float rz,float nx,float nz,float plane,float shiftX,float shiftY,boolean low){
+        var a=pair.a();var b=pair.b();
+        for(int i=0;i<a.count();i++){
             int j=pair.mapping()[i];if(j<0&&f>=.5)continue;
             double x=a.x()[i],y=a.y()[i];int color=a.color()[i],alpha=255;
             if(j>=0){x+=(b.x()[j]-x)*f;y+=(b.y()[j]-y)*f;color=NightShowFrames.blend(color,b.color()[j],f);}
             else alpha=(int)(255*(1-2*f));
-            point(out,pose,(float)x*scale,(float)y*scale,color,alpha,scale,rx,rz,nx,nz,plane,low);
+            point(out,pose,(float)x*scale+shiftX,(float)y*scale+shiftY,color,alpha,scale,rx,rz,nx,nz,plane,low);
         }
-        if(f>=.5)for(int j=0;j<b.count();j+=stride)if(!pair.matched()[j])
-            point(out,pose,b.x()[j]*scale,b.y()[j]*scale,b.color()[j],(int)(255*(2*f-1)),scale,rx,rz,nx,nz,plane,low);
+        if(f>=.5)for(int j=0;j<b.count();j++)if(!pair.matched()[j])
+            point(out,pose,b.x()[j]*scale+shiftX,b.y()[j]*scale+shiftY,b.color()[j],(int)(255*(2*f-1)),scale,rx,rz,nx,nz,plane,low);
     }
     private static void point(VertexConsumer out,PoseStack.Pose pose,float side,float y,int color,int alpha,float scale,float rx,float rz,float nx,float nz,float plane,boolean low){
-        if(alpha<=12||NightShowFrames.intensity(color)<10)return;
-        float size=Math.max(.09f,Math.min(.48f,scale*3.7f)),x=side*rx+nx*(plane+.07f),z=side*rz+nz*(plane+.07f);
-        if(!low)quad(out,pose,x,y,z,size*2.15f,size*2.15f,rx,rz,nx,nz,(alpha/4)<<24|color);
-        quad(out,pose,x+nx*.02f,y,z+nz*.02f,size,size,rx,rz,nx,nz,alpha<<24|color);
-        if(!low)quad(out,pose,x,y,z,size*.65f,size*.65f,nx,nz,rx,rz,alpha<<24|color);
+        if(alpha<=12||NightShowFrames.intensity(color)<3)return;
+        float base=Math.max(.19f,Math.min(.72f,scale*6.0f)),size=base*(float)Math.sqrt(alpha/255d);
+        float x=side*rx+nx*(plane+.05f+base),z=side*rz+nz*(plane+.05f+base);
+        int rgb=0xff000000|color;
+        if(low){quad(out,pose,x+nx*size,y,z+nz*size,size,size,rx,rz,nx,nz,rgb);return;}
+        // Six solid faces, unlit by world light. Fade by size so points remain discernible without transparency.
+        quad(out,pose,x+nx*size,y,z+nz*size,size,size,rx,rz,nx,nz,rgb);
+        quad(out,pose,x-nx*size,y,z-nz*size,size,size,-rx,-rz,-nx,-nz,rgb);
+        quad(out,pose,x+rx*size,y,z+rz*size,size,size,-nx,-nz,rx,rz,rgb);
+        quad(out,pose,x-rx*size,y,z-rz*size,size,size,nx,nz,-rx,-rz,rgb);
+        horizontal(out,pose,x,y+size,z,size,rx,rz,nx,nz,1,rgb);
+        horizontal(out,pose,x,y-size,z,size,rx,rz,nx,nz,-1,rgb);
     }
-    private static void drawAmbience(VertexConsumer out,PoseStack.Pose pose,NightShowFrames.Pair pair,double f,long ms,int width,int height,float rx,float rz,float nx,float nz){
+    private static void horizontal(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float s,float rx,float rz,float nx,float nz,int direction,int color){
+        float[] xx={x-rx*s-nx*s,x+rx*s-nx*s,x+rx*s+nx*s,x-rx*s+nx*s};
+        float[] zz={z-rz*s-nz*s,z+rz*s-nz*s,z+rz*s+nz*s,z-rz*s+nz*s};
+        for(int i=0;i<4;i++){int j=direction>0?3-i:i;out.addVertex(p,xx[j],y,zz[j]).setColor(color).setUv(i==0||i==3?0:1,i<2?1:0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(p,0,direction,0);}
+    }
+    private static void drawAmbience(VertexConsumer out,PoseStack.Pose pose,NightShowFrames.Pair pair,double f,long ms,int width,int height,float rx,float rz,float nx,float nz,float plane){
         int color=NightShowFrames.blend(pair.a().effect(),pair.b().effect(),f);
         int confidence=(int)Math.round(pair.a().confidence()*(1-f)+pair.b().confidence()*f);
         int power=NightShowFrames.intensity(color);if(power<42||confidence<30)return;
@@ -326,19 +393,19 @@ public final class PartyNightShow {
             float base=(i-1.5f)*width*.22f;
             float dest=base+(float)Math.sin(ms*.0018+i*1.8)*width*.65f;
             float y=height*(.7f+.16f*(float)Math.sin(ms*.0011+i));
-            beam(out,pose,base,dest,y,(alpha<<24)|color,rx,rz,nx,nz);
+            beam(out,pose,base,dest,y,(alpha<<24)|color,rx,rz,nx,nz,plane);
         }
         if(power>150){
             double beat=(ms%900)/900d;float radius=(float)(height*.05+height*.13*beat);
             for(int i=0;i<14;i++){
                 double angle=i*Math.PI*2/14+ms*.001;
                 float side=(float)Math.cos(angle)*radius,y=height*1.08f+(float)Math.sin(angle)*radius;
-                quad(out,pose,side*rx+nx*.12f,y,side*rz+nz*.12f,.15f,.15f,rx,rz,nx,nz,((int)(alpha*(1-beat))<<24)|color);
+                quad(out,pose,side*rx+nx*(plane+.12f),y,side*rz+nz*(plane+.12f),.15f,.15f,rx,rz,nx,nz,((int)(alpha*(1-beat))<<24)|color);
             }
         }
     }
-    private static void beam(VertexConsumer out,PoseStack.Pose p,float base,float dest,float y,int color,float rx,float rz,float nx,float nz){
-        float off=.09f;float x1=(base-.18f)*rx+nx*off,z1=(base-.18f)*rz+nz*off;
+    private static void beam(VertexConsumer out,PoseStack.Pose p,float base,float dest,float y,int color,float rx,float rz,float nx,float nz,float plane){
+        float off=plane+.09f;float x1=(base-.18f)*rx+nx*off,z1=(base-.18f)*rz+nz*off;
         float x2=(base+.18f)*rx+nx*off,z2=(base+.18f)*rz+nz*off;
         float x3=(dest+.8f)*rx+nx*off,z3=(dest+.8f)*rz+nz*off;
         float x4=(dest-.8f)*rx+nx*off,z4=(dest-.8f)*rz+nz*off;
