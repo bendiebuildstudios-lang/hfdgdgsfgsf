@@ -121,8 +121,8 @@ public final class PartyGamesClient implements ClientModInitializer {
 
     private static void organizeCommands(com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> dispatcher) {
         dispatcher.register(ClientCommands.literal("checkers").executes(c->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;})
-            .then(ClientCommands.literal("solo").executes(c->{PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
-            .then(ClientCommands.literal("start").executes(c->{if(PartyGamesRelayClient.isConnected())PartyCheckersState.startMultiplayer();else PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
+            .then(ClientCommands.literal("solo").executes(c->{SharedPartyGame.noteGame("checkers","");PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
+            .then(ClientCommands.literal("start").executes(c->{SharedPartyGame.noteGame("checkers","");if(PartyGamesRelayClient.isConnected())PartyCheckersState.startMultiplayer();else PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
             .then(ClientCommands.literal("restart").executes(c->{PartyCheckersState.restart();PartyCheckersScreen.open();return 1;}))
             .then(ClientCommands.literal("leave").executes(c->{PartyCheckersState.stop();return 1;}))
             .then(ClientCommands.literal("end").executes(c->{if(PartyCheckersState.multiplayer()&&!PartyGamesRelayClient.isHost())return 0;PartyCheckersState.stop();return 1;})));
@@ -365,7 +365,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
 
     private static int startHungerGames(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
-        Minecraft.getInstance().execute(HungerGamesMapScreen::open);
+        Minecraft.getInstance().execute(()->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HUNGER_GAMES));
         source.sendFeedback(Component.literal("§eChoose a saved Hunger Games / Battle Royale arena before starting."));
         return 1;
     }
@@ -1060,7 +1060,12 @@ public final class PartyGamesClient implements ClientModInitializer {
             registerHungerGamesCommands.accept("hg");
             registerHungerGamesCommands.accept("br");
             registerHungerGamesCommands.accept("hungergames");
-            for(String alias:List.of("memorybuilders","rockpaperscissors"))dispatcher.register(ClientCommands.literal(alias).executes(ctx->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;}));
+            dispatcher.register(ClientCommands.literal("memorybuilders").executes(ctx->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;}));
+            for(String alias:List.of("rockpaperscissors","rps"))dispatcher.register(ClientCommands.literal(alias).executes(ctx->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;})
+                .then(ClientCommands.literal("start").executes(ctx->{PartyGamesMenuScreen.startPartyMode(PartyMinigameState.Game.ROCK_PAPER_SCISSORS);return 1;}))
+                .then(ClientCommands.literal("open").executes(ctx->{if(PartyMinigameState.game()!=PartyMinigameState.Game.ROCK_PAPER_SCISSORS)return 0;Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());return 1;}))
+                .then(ClientCommands.literal("end").executes(ctx->{if(!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.ROCK_PAPER_SCISSORS||!PartyMinigameState.soloTest()&&!PartyGamesRelayClient.isHost())return 0;PartyMinigameState.endByHost();return 1;}))
+                .then(ClientCommands.literal("leave").executes(ctx->{if(PartyMinigameState.game()!=PartyMinigameState.Game.ROCK_PAPER_SCISSORS)return 0;PartyMinigameState.leaveGame();return 1;})));
             dispatcher.register(ClientCommands.literal("partyminigames").executes(context -> {
                 var client = Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));

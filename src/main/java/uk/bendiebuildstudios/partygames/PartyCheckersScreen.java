@@ -39,15 +39,15 @@ public final class PartyCheckersScreen extends Screen {
         if(!boardAtInit){
             if(shopOpen)return; // custom catalogue uses its own drawn buttons and hit zones
             if(!PartyGamesRelayClient.isConnected()){
-                add("SINGLEPLAYER",cx-110,height/2-35,220,30,()->{PartyCheckersState.startSolo();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
+                add("SINGLEPLAYER",cx-110,height/2-35,220,30,()->{SharedPartyGame.noteGame("checkers","");PartyCheckersState.startSolo();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
                 add("CHECKERS SHOP",cx-70,height-44,140,24,()->{shopOpen=true;shopPage=0;selectedPreviewId="";shopConfirm=false;shopMessage="";clearWidgets();init();});
                 add("CREATE MULTIPLAYER PARTY",cx-110,height/2+4,220,28,()->PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()));
                 code=new EditBox(font,cx-110,height/2+42,150,22,Component.literal("Party code"));code.setMaxLength(6);addRenderableWidget(code);
                 add("JOIN",cx+46,height/2+42,64,22,()->PartyGamesRelayClient.joinLobby(code.getValue(),Minecraft.getInstance().getUser().getName()));
             }else{
-                add("SINGLEPLAYER",cx-110,height/2-54,220,28,()->{PartyCheckersState.startSolo();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
+                add("SINGLEPLAYER",cx-110,height/2-54,220,28,()->{SharedPartyGame.noteGame("checkers","");PartyCheckersState.startSolo();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
                 add("CHECKERS SHOP",cx-70,height-44,140,24,()->{shopOpen=true;shopPage=0;selectedPreviewId="";shopConfirm=false;shopMessage="";clearWidgets();init();});
-                if(PartyGamesRelayClient.isHost())add("START MULTIPLAYER CHECKERS",cx-110,height/2-16,220,30,()->{PartyCheckersState.startMultiplayer();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
+                if(PartyGamesRelayClient.isHost())add("START MULTIPLAYER CHECKERS",cx-110,height/2-16,220,30,()->{SharedPartyGame.noteGame("checkers","");PartyCheckersState.startMultiplayer();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
                 add("LEAVE PARTY",cx-110,height/2+24,220,24,()->{PartyGamesRelayClient.leave();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
             }
         }else if(inventoryOpen){

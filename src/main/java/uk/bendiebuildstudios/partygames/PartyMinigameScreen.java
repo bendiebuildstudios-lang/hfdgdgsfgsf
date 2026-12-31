@@ -20,6 +20,9 @@ public final class PartyMinigameScreen extends Screen {
         activeAtInit = PartyMinigameState.active();
         int cx = width / 2;
         int y = Math.max(72, Math.min(height - 92, height / 2 - 50));
+        if (!PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.ROCK_PAPER_SCISSORS&&!PartyMinigameState.winner().isBlank()){
+            addWide("BACK TO PARTY",cx-90,height-48,180,SharedPartyGame::open);add("CLOSE",width-82,12,()->Minecraft.getInstance().gui.setScreen(null));return;
+        }
         if (!PartyMinigameState.active()) {
             if (!PartyGamesRelayClient.isConnected() || PartyGamesRelayClient.lobbyCode().isEmpty())
                 add("CREATE PARTY", cx - 50, y + 42, () -> PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName()));
@@ -73,7 +76,7 @@ public final class PartyMinigameScreen extends Screen {
                 }
                 case ROCK_PAPER_SCISSORS -> {
                     int choiceWidth=Math.min(104,Math.max(68,(width-48)/3));
-                    int gap=10,total=choiceWidth*3+gap*2,left=(width-total)/2,choiceY=Math.max(92,height/2-20);
+                    int gap=10,total=choiceWidth*3+gap*2,left=(width-total)/2,choiceY=Math.max(66,Math.min(height-100,height/2-15));
                     addChoice("ROCK",left,choiceY,choiceWidth,()->choose("ROCK"));
                     addChoice("PAPER",left+choiceWidth+gap,choiceY,choiceWidth,()->choose("PAPER"));
                     addChoice("SCISSORS",left+(choiceWidth+gap)*2,choiceY,choiceWidth,()->choose("SCISSORS"));
@@ -113,8 +116,8 @@ public final class PartyMinigameScreen extends Screen {
     }
     private void addChoice(String label,int x,int y,int buttonWidth,Runnable action){
         int safeX=Math.max(2,Math.min(this.width-buttonWidth-2,x));
-        int safeY=Math.max(2,Math.min(this.height-58,y));
-        addRenderableWidget(Button.builder(Component.literal(label),b->action.run()).bounds(safeX,safeY,buttonWidth,54).build());
+        int safeY=Math.max(2,Math.min(this.height-68,y));
+        addRenderableWidget(Button.builder(Component.literal(label),b->action.run()).bounds(safeX,safeY,buttonWidth,64).build());
     }
 
     private void addWide(String label, int x, int y, int width, Runnable action) {
@@ -163,12 +166,31 @@ public final class PartyMinigameScreen extends Screen {
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         int cx = width / 2;
-        if (PartyMinigameState.active() && PartyMinigameState.game() == PartyMinigameState.Game.ROCK_PAPER_SCISSORS) {
-            graphics.centeredText(font,Component.literal("ROCK PAPER SCISSORS"),cx,28,0xFFFFFFFF);
-            graphics.centeredText(font,Component.literal("TIME LEFT: "+(PartyMinigameState.timer()/20)+"s"),cx,54,0xFFFFD84D);
-            graphics.centeredText(font,Component.literal("MAKE YOUR CHOICE"),cx,76,0xFFFFFFFF);
-            if(!PartyMinigameState.winner().isEmpty())graphics.centeredText(font,Component.literal(PartyMinigameState.winner()),cx,height-42,0xFFFFD84D);
+        if (PartyMinigameState.game()==PartyMinigameState.Game.ROCK_PAPER_SCISSORS&&(PartyMinigameState.active()||!PartyMinigameState.winner().isBlank())) {
+            boolean active=PartyMinigameState.active();int pw=Math.min(width-14,354),left=cx-pw/2;
+            graphics.fill(left,16,left+pw,59,0xe516132b);graphics.fill(left,16,left+pw,19,0xffffcf58);
+            graphics.centeredText(font,Component.literal("ROCK • PAPER • SCISSORS"),cx,25,0xffffffff);
+            var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());
+            String status=active?(me!=null&&!me.choice.isBlank()?"CHOICE LOCKED • WAITING":"CHOOSE YOUR MOVE • "+((PartyMinigameState.timer()+19)/20)+"s"):PartyMinigameState.winner();
+            graphics.centeredText(font,Component.literal(font.plainSubstrByWidth(status,pw-6)),cx,40,active?0xffffcf58:0xff70ef98);
+            if(active){int progress=Math.max(0,Math.min(pw-8,(pw-8)*PartyMinigameState.timer()/200));graphics.fill(left+4,53,left+pw-4,56,0xff403657);graphics.fill(left+4,53,left+4+progress,56,0xffffcf58);}
             super.extractRenderState(graphics,mouseX,mouseY,delta);
+            for(var child:children())if(child instanceof Button b&&b.visible){
+                String name=b.getMessage().getString();int x=b.getX(),y=b.getY(),w=b.getWidth(),h=b.getHeight();
+                boolean hover=mouseX>=x&&mouseX<x+w&&mouseY>=y&&mouseY<y+h;
+                var item=switch(name){case "ROCK"->net.minecraft.world.item.Items.COBBLESTONE;case "PAPER"->net.minecraft.world.item.Items.PAPER;case "SCISSORS"->net.minecraft.world.item.Items.SHEARS;default->null;};
+                boolean choice=item!=null,locked=choice&&me!=null&&name.equals(me.choice);
+                int colour=choice?switch(name){case "ROCK"->0xff586b86;case "PAPER"->0xff5c8a80;default->0xff8d5ba7;}:0xff383357;
+                graphics.fill(x,y+3,x+w,y+h+3,0xcb100d1c);
+                graphics.fill(x,y,x+w,y+h,hover||locked?0xffffcf58:colour);
+                graphics.fill(x+2,y+2,x+w-2,y+h-2,choice?colour:0xff37334f);
+                if(choice){
+                    int size=Math.min(34,Math.min(w-10,h-25));
+                    graphics.pose().pushMatrix();graphics.pose().translate(x+(w-size)/2f,y+5);graphics.pose().scale(size/16f,size/16f);graphics.item(new net.minecraft.world.item.ItemStack(item),0,0);graphics.pose().popMatrix();
+                    graphics.fill(x+3,y+h-20,x+w-3,y+h-3,0xd918142b);
+                    graphics.centeredText(font,Component.literal(locked?"LOCKED":name),x+w/2,y+h-15,0xffffffff);
+                }else graphics.centeredText(font,Component.literal(font.plainSubstrByWidth(name,w-4)),x+w/2,y+(h-8)/2,0xffffffff);
+            }
             return;
         }
         if (PartyMinigameState.game() != PartyMinigameState.Game.ROCK_PAPER_SCISSORS)

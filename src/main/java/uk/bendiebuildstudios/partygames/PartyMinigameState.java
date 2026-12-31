@@ -800,7 +800,7 @@ public final class PartyMinigameState {
                 List<PartyGamesRelayClient.Player> members = party.stream().filter(p -> PLAYERS.containsKey(p.id())).toList();
                 if (members.size() < 2) { active = false; status = "Rock Paper Scissors needs two party players."; return; }
                 rpsPlayerA = members.get(0).id(); rpsPlayerB = members.get(1).id();
-                status = "Best of three. Both players choose at the same time.";
+                status = "Both players choose at the same time.";
                 note(PLAYERS.get(rpsPlayerA).name + " vs " + PLAYERS.get(rpsPlayerB).name + " — Round 1.");
             }
         }
@@ -933,12 +933,13 @@ public final class PartyMinigameState {
                 choosePotatoHolder();
             }
         }
-        if(timer==0){if(game==Game.MURDER_MYSTERY)end("INNOCENTS WIN • TIME UP");else finishByRemaining();}
+        if(timer==0){if(game==Game.MURDER_MYSTERY)end("INNOCENTS WIN • TIME UP");else if(game==Game.ROCK_PAPER_SCISSORS){var a=PLAYERS.get(rpsPlayerA);var b=PLAYERS.get(rpsPlayerB);boolean ac=a!=null&&!a.choice.isBlank(),bc=b!=null&&!b.choice.isBlank();if(ac!=bc)end((ac?a:b).name+" WINS BY TIMEOUT!");else end("ROCK PAPER SCISSORS DRAW!");}else finishByRemaining();}
         if (!soloTest&&timer % 20 == 0&&PartyGamesRelayClient.isHost()) PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
     }
 
     public static synchronized void receiveAction(String from, JsonObject data) {
         if (!active || (!PartyGamesRelayClient.isHost()&&!soloTest) || data == null || (hungerTraining&&!from.equals(soloPlayerId))) return;
+        if(!soloTest&&game==Game.ROCK_PAPER_SCISSORS&&data.has("action")&&"leave_arena".equals(data.get("action").getAsString())&&data.has("target")&&Integer.toString(round).equals(data.get("target").getAsString())&&!localPlayerId().equals(from)){handlePlayerDisconnect(from);return;}
         if(!soloTest && (game==Game.AMONG_US||game==Game.MURDER_MYSTERY||game==Game.HIDE_AND_SEEK)
                 && data.has("action")&&"leave_arena".equals(data.get("action").getAsString())
                 && data.has("target")&&Integer.toString(round).equals(data.get("target").getAsString())
@@ -1153,7 +1154,7 @@ public final class PartyMinigameState {
             }
             if (a.choice.equals(b.choice)) {
                 note("DRAW — both chose " + a.choice + ". Choose again!");
-                a.choice = ""; b.choice = ""; rpsRound++; status = "DRAW — choose again!";
+                a.choice = ""; b.choice = ""; rpsRound++; timer=200; status = "DRAW — choose again!";
                 return;
             }
             boolean aWins = (a.choice.equals("ROCK") && b.choice.equals("SCISSORS"))
@@ -1947,7 +1948,7 @@ public final class PartyMinigameState {
         end("GAME ENDED BY HOST");
     }
     public static synchronized void leaveGame(){
-        if(active&&!soloTest&&!PartyGamesRelayClient.isHost()&&(game==Game.AMONG_US||game==Game.MURDER_MYSTERY||game==Game.HIDE_AND_SEEK)){
+        if(active&&!soloTest&&!PartyGamesRelayClient.isHost()&&(game==Game.AMONG_US||game==Game.MURDER_MYSTERY||game==Game.HIDE_AND_SEEK||game==Game.ROCK_PAPER_SCISSORS)){
             leftArenaRound=round;leftArenaSession=lastSession;
             PartyGamesRelayClient.sendMinigameAction("leave_arena",Integer.toString(round));
         }
@@ -2201,6 +2202,8 @@ public final class PartyMinigameState {
                 if(game==Game.HUNGER_GAMES && oldAlive.contains(p.id) && !p.alive)playHungerCannon(p);
             }
             if(game==Game.HUNGER_GAMES&&active&&hungerCountdownTicks>0&&(!wasActive||previousRound!=round))Minecraft.getInstance().gui.setScreen(new PartyServerLobbyScreen(true));
+            if(game==Game.ROCK_PAPER_SCISSORS&&active&&(!wasActive||previousRound!=round))Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
+            if(game==Game.ROCK_PAPER_SCISSORS&&wasActive&&!active){var me=PLAYERS.get(localPlayerId());if(me!=null&&!PartyGamesRelayClient.isHost()&&winner.startsWith(me.name+" WINS"))playRpsResult(true);}
             mapArea.clear();
             if(in.has("mapArea")&&in.get("mapArea").isJsonArray()) for(var value:in.getAsJsonArray("mapArea")){
                 JsonArray coords=value.getAsJsonArray();if(coords.size()==3)mapArea.add(new PartyMapEditor.Point(coords.get(0).getAsInt(),coords.get(1).getAsInt(),coords.get(2).getAsInt()));

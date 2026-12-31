@@ -218,12 +218,12 @@ public final class PartyMinigameMapScreen extends Screen {
         graphics.fill(left,top,left+panelWidth,top+panelHeight,0xdf19162e);
         graphics.fill(left,top,left+panelWidth,top+3,accent);
         String title = switch(game){case MURDER_MYSTERY->"MURDER MYSTERY";case AMONG_US->"AMONG US";case HUNGER_GAMES->"HUNGER GAMES / BR";case HOT_POTATO->"HOT POTATO";default->"HIDE AND SEEK";};
-        graphics.centeredText(font, Component.literal(title + (view == View.PLAY ? " • PLAY MAP" : view == View.CREATE ? " • CREATE MAP" : " • PARTY MAP VOTE")),
+        graphics.centeredText(font, Component.literal(title + (view == View.PLAY ? " • CHOOSE AN ARENA" : view == View.CREATE ? " • CREATE MAP" : " • PARTY MAP VOTE")),
             width / 2, 6, 0xFFFFD84D);
         if (view == View.PLAY) {
             graphics.centeredText(font, Component.literal(PartyGamesRelayClient.isConnected()
-                ? (PartyGamesRelayClient.isHost() ? "Choose a party vote, then everyone picks the map." : "Waiting for the party host to start a map vote.")
-                : "Choose a saved map or create a new one."), width / 2, 90, 0xFFFFFFFF);
+                ? (PartyGamesRelayClient.isHost() ? "Choose an arena or start a party map vote." : "Waiting for the party host to start a map vote.")
+                : "Choose a saved arena or create a new one."), width / 2, 90, 0xFFFFFFFF);
             if (maps.isEmpty()) graphics.centeredText(font, Component.literal("NO SAVED MAPS YET • CREATE ONE TO GET STARTED"),
                 width / 2, 138, 0xFFFFC56B);
         } else if (view == View.CREATE) {

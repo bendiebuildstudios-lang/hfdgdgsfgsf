@@ -157,6 +157,9 @@ public final class PartyMinigameHud implements HudElement {
             crewOverlay(graphics,client);
             if(PartyMinigameState.darkPanel()!=null||PartyMinigameState.meetingActive())return;
         }
+        if(PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.ROCK_PAPER_SCISSORS){
+            if(!(client.gui.screen() instanceof PartyMinigameScreen)){int cx=graphics.guiWidth()/2;graphics.fill(cx-95,8,cx+95,34,0xdd17142b);graphics.centeredText(client.font,Component.literal("ROCK PAPER SCISSORS • "+((PartyMinigameState.timer()+19)/20)+"s"),cx,12,0xffffcf58);graphics.centeredText(client.font,Component.literal("F8 to choose • /rps end"),cx,24,0xffffffff);}return;
+        }
         if(PartyMystery.playing()){
             var p=PartyMinigameState.player(PartyMinigameState.localPlayerId());if(p==null)return;
             int row=8;
