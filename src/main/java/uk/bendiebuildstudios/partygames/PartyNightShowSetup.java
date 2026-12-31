@@ -7,6 +7,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;

@@ -68,6 +68,7 @@ public final class PartyNightShow {
     private static PartyNightShowSetup.Stage previewCellsStage;
     private static List<Cell> previewCells=List.of();
     private static int previewGridW,previewGridH;
+    private static float previewPlane;
     private static float sampledPlane;
     private record Pending(PartyNightShowSetup.Stage stage,Object world,boolean practice){}
     private record Cell(float x,float y,float z,float halfW,float halfH,int pixel){}
@@ -236,7 +237,7 @@ public final class PartyNightShow {
         if(pending!=null&&pending.world()!=c.level)pending=null;
         if(loading!=null&&loading.isDone()){
             try{data=loading.join();}catch(RuntimeException e){
-                if(pending!=null||stage!=null)notice("Night show reference could not be loaded.");
+                if(pending!=null||stage!=null||projectionPreviewMs>=0)notice("Night show reference could not be loaded.");
                 pending=null;ShowSchedule.clearCircle("tower");if(stage!=null){if(shared&&!remote)publish(false);clear();}
             }finally{loading=null;}
             if(data!=null){if(stage!=null)buildCells();if(pending!=null)beginPending();}
@@ -310,8 +311,9 @@ public final class PartyNightShow {
         if(!inWorld(s)||s.facade().isEmpty()||!near(s))return;
         var ref=data;NightShowFrames.Frame frame=projectionPreviewMs<0||ref==null?null:ref.frames().get(ref.index(projectionPreviewMs));
         int w=frame==null?24:ref.width(),h=frame==null?32:ref.height();
-        if(previewCellsStage!=s||previewGridW!=w||previewGridH!=h){previewCellsStage=s;previewGridW=w;previewGridH=h;previewCells=layout(s,w,h);}
+        if(previewCellsStage!=s||previewGridW!=w||previewGridH!=h){previewCellsStage=s;previewGridW=w;previewGridH=h;previewCells=layout(s,w,h);previewPlane=medianSurface(s);}
         var surface=previewCells;var c=s.center();float nx=s.facing().dx(),nz=s.facing().dz(),rx=nz,rz=-nx;
+        var a=s.projection();float scale=(float)(s.height()/1000d*a.scale()),plane=(float)(previewPlane+a.depth()),sx=(float)a.shiftX(),sy=(float)(a.shiftY()+s.height()*(1-a.scale())*.5);boolean low=reduced;
         stack.pushPose();stack.translate(c.x(),c.y(),c.z());
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(CANVAS),(pose,out)->{
             for(var tile:surface){
@@ -319,6 +321,7 @@ public final class PartyNightShow {
                 if(frame!=null&&NightShowFrames.intensity(color)<3)continue;
                 quad(out,pose,tile.x(),tile.y(),tile.z(),tile.halfW(),tile.halfH(),rx,rz,nx,nz,0xff000000|color);
             }
+            if(frame!=null)for(int i=0;i<frame.count();i++)point(out,pose,frame.x()[i]*scale+sx,frame.y()[i]*scale+sy,frame.color()[i],255,scale,rx,rz,nx,nz,plane,low);
         });
         stack.popPose();
     }
