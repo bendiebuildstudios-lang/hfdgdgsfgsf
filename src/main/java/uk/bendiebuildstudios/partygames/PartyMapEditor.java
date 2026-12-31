@@ -90,6 +90,7 @@ public final class PartyMapEditor {
  public static boolean mapHasGameMode(String name,String gameMode){try{JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();String mode=normaliseGameMode(gameMode);if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))if(normaliseGameMode(v.getAsString()).equals(mode))return true;return root.has("gameMode")&&normaliseGameMode(root.get("gameMode").getAsString()).equals(mode);}catch(Exception ignored){return false;}}
  static void clearLightsTest(){lightsTest=false;}
  public static boolean lightsTest(){return lightsTest;}
+ public static java.util.List<Integer> botIds(){return botSpawns.keySet().stream().sorted().toList();}
  public static Point botSpawn(int id){return botSpawns.get(id);}
  public static List<String> savedMapNames(){
   List<String> names=new ArrayList<>();
@@ -181,7 +182,7 @@ public final class PartyMapEditor {
    waypoint=root.has("waypoint")&&root.get("waypoint").isJsonArray()?readPoint(root.getAsJsonArray("waypoint")):null;
    boundsPos1=root.has("pos1")&&root.get("pos1").isJsonArray()?readPoint(root.getAsJsonArray("pos1")):null;
    boundsPos2=root.has("pos2")&&root.get("pos2").isJsonArray()?readPoint(root.getAsJsonArray("pos2")):null;
-   if(root.has("bots")&&root.get("bots").isJsonObject())for(var entry:root.getAsJsonObject("bots").entrySet()){try{int id=Integer.parseInt(entry.getKey());Point spawn=readPoint(entry.getValue().getAsJsonArray());if(id>=1&&id<=3&&spawn!=null)botSpawns.put(id,spawn);}catch(RuntimeException ignored){}}
+   if(root.has("bots")&&root.get("bots").isJsonObject())for(var entry:root.getAsJsonObject("bots").entrySet()){try{int id=Integer.parseInt(entry.getKey());Point spawn=readPoint(entry.getValue().getAsJsonArray());if(id>=1&&spawn!=null)botSpawns.put(id,spawn);}catch(RuntimeException ignored){}}
    return true;
   }catch(Exception ignored){return false;}
  }
@@ -494,7 +495,7 @@ public final class PartyMapEditor {
  }
  public static int setBotSpawn(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   int id;try{id=Integer.parseInt(requested);}catch(Exception ex){id=0;}
-  if(id<1||id>3||mapName.isBlank()){source.sendFeedback(Component.literal("§cUse /amap setbot 1, 2 or 3 while editing a map."));return 0;}
+  if(id<1||mapName.isBlank()){source.sendFeedback(Component.literal("§cUse /amap setbot <positive bot number> while editing a map."));return 0;}
   Minecraft client=Minecraft.getInstance();if(!(client.hitResult instanceof BlockHitResult hit) || hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK || hit.getDirection()!=net.minecraft.core.Direction.UP){source.sendFeedback(Component.literal("§cAim at the top of the floor block where the bot should stand."));return 0;}
   BlockPos p=hit.getBlockPos().relative(hit.getDirection());Point previous=botSpawns.put(id,new Point(p.getX(),p.getY(),p.getZ()));
   try{saveToDisk();source.sendFeedback(Component.literal("§aPractice Bot "+id+" spawn saved. It will only appear in solo tests."));completeGuide(mapGameMode.equals("hidenseek")?3:5,source);return 1;}
