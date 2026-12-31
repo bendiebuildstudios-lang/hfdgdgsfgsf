@@ -13,6 +13,7 @@ public final class PartyRhythmRideScreen extends Screen {
     private final ArrayList<Button> buttons=new ArrayList<>();
     private String notice="";
     void showNotice(String text){notice=text;}
+    private boolean choosingRecord;
     private PartyRhythmRide.Difficulty difficulty=PartyRhythmRide.Difficulty.NORMAL;
     public PartyRhythmRideScreen(){super(Component.literal("Rhythm Ride"));}
     private void label(GuiGraphicsExtractor g,String text,int y,int color,int max){g.centeredText(font,Component.literal(font.plainSubstrByWidth(text,max)),width/2,y,color);}
@@ -27,6 +28,11 @@ public final class PartyRhythmRideScreen extends Screen {
             label(g,"The music continues while menus are open.",y+4,0xffffd56b,w);y+=17;
             button(g,"RETURN TO RIDE",x,y,w,20,true,true,mx,my,()->Minecraft.getInstance().gui.setScreen(null));y+=24;
             button(g,"STOP RIDE",x,y,w,20,false,true,mx,my,()->PartyRhythmRide.stop(true));
+        }else if(choosingRecord){
+            label(g,"RECORD A MISSING DIFFICULTY",y,0xffffd56b,w);y+=15;
+            int recordRow=Math.max(10,Math.min(17,(height-y-28)/6-2));
+            for(var d:PartyRhythmRide.Difficulty.values()){boolean missing=!PartyRhythmRide.hasDifficulty(d);button(g,d.name()+(missing?" • RECORD":" • EXISTS"),x,y,w,recordRow,false,missing,mx,my,()->{if(PartyRhythmRide.recordChart(d))choosingRecord=false;});y+=recordRow+2;}
+            button(g,"BACK TO SONG",x,y,w,recordRow,false,true,mx,my,()->choosingRecord=false);
         }else{
             int row=Math.max(12,Math.min(19,(height-y-58)/7));difficulty=PartyRhythmRide.availableDifficulty(difficulty);
             label(g,PartyRhythmRide.selectedTitle(),y+1,0xffb6e8cc,w-50);
@@ -40,9 +46,9 @@ public final class PartyRhythmRideScreen extends Screen {
             y+=row+2;
             button(g,"PLAY SOLO",x,y,half,row,true,true,mx,my,()->PartyRhythmRide.launch(difficulty,false));
             button(g,"CALIBRATE",x+half+4,y,half,row,false,true,mx,my,()->PartyRhythmRide.calibrate(difficulty));y+=row+2;
-            if(PartyRhythmRide.inviteAvailable())button(g,"JOIN PARTY RIDE",x,y,w,row,true,true,mx,my,PartyRhythmRide::join);
-            else if(!PartyGamesRelayClient.hasPartyMembership())button(g,"OPEN SHARED PARTY",x,y,w,row,false,true,mx,my,SharedPartyGame::open);
-            else button(g,"START PARTY RIDE",x,y,w,row,false,true,mx,my,()->PartyRhythmRide.launch(difficulty,true));
+            button(g,"RECORD CHART",x,y,half,row,false,true,mx,my,()->choosingRecord=true);
+            if(PartyRhythmRide.inviteAvailable())button(g,"JOIN PARTY RIDE",x+half+4,y,half,row,true,true,mx,my,PartyRhythmRide::join);
+            else button(g,"PARTY RIDE",x+half+4,y,half,row,false,PartyGamesRelayClient.hasPartyMembership(),mx,my,()->PartyRhythmRide.launch(difficulty,true));
         }
         if(!notice.isBlank()){
             String first=font.plainSubstrByWidth(notice,w-10);
