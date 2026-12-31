@@ -1652,6 +1652,7 @@ public final class PartyGamesMenuScreen extends Screen {
         }else if(page==Page.PARTY)lobby(g);
         else if(page==Page.CRATE_ROOM)room(g);
         else catalogue(g);
+        if(page==Page.SHOP){g.fill(0,height-12,width,height,0xff16132b);centered(g,"FOR NOW, THIS SHOP ONLY AFFECTS BINGO",width/2,height-10,0xffc8c3e0);}
         header(g);
     }
     private void pet(GuiGraphicsExtractor g,String id,String hat,int x,int y,float s){
@@ -1828,7 +1829,7 @@ public final class PartyGamesMenuScreen extends Screen {
         zones.add(new Area(x,y,w,h,action));
     }
     private void catalogue(GuiGraphicsExtractor g){
-        boolean shop=page==Page.SHOP;int count=shop?8:7,w=(width-12)/count;
+        boolean shop=page==Page.SHOP;int footer=shop?12:0,count=shop?8:7,w=(width-12)/count;
         if(locker){
             int h=(height-64)/4;
             for(int i=0;i<7;i++){int n=i;key(g,tabs[i],8+i%2*width/4,50+i/2*h,width/4-5,h-6,false,()->{locker=false;section=n;offset=0;chosen=-1;});}
@@ -1844,7 +1845,7 @@ public final class PartyGamesMenuScreen extends Screen {
         if(chosen<0||split&&!confirm){
             int cols=split?2:width>=480?4:3,rows=height-top>206?2:1,per=rows*cols,pagesCount=Math.max(1,(items.length+per-1)/per);
             offset=Math.min(offset,pagesCount-1);
-            int cw=((split?width/2:width)-42)/cols,ch=(height-top-30-(shop&&!notice.isBlank()?12:0))/rows;
+            int cw=((split?width/2:width)-42)/cols,ch=(height-top-30-footer-(shop&&!notice.isBlank()?12:0))/rows;
             for(int i=0;i<per&&offset*per+i<items.length;i++){
                 int n=offset*per+i,x=8+i%cols*cw,y=top+i/cols*ch;var item=items[n];String id=item[0];
                 int color=rarityColour(id);pad(g,x,y,cw-5,ch-6,color);
@@ -1861,10 +1862,10 @@ public final class PartyGamesMenuScreen extends Screen {
             if(chosen<0){
                 if(shop){
                     int bw=Math.min(124,(width-20)/2);
-                    if(!notice.isBlank())centered(g,font.plainSubstrByWidth(notice,Math.max(1,width-18)),width/2,height-37,GOLD);
-                    giftShopButton(g,7,height-25,bw,20,"GIFTS ("+CosmeticProfile.pendingGifts().size()+")",()->Minecraft.getInstance().gui.setScreen(new PartyGiftInboxScreen(this)));
+                    if(!notice.isBlank())centered(g,font.plainSubstrByWidth(notice,Math.max(1,width-18)),width/2,height-37-footer,GOLD);
+                    giftShopButton(g,7,height-25-footer,bw,20,"GIFTS ("+CosmeticProfile.pendingGifts().size()+")",()->Minecraft.getInstance().gui.setScreen(new PartyGiftInboxScreen(this)));
                     if(PartyGamesClient.authorizedDeveloper())
-                        giftShopButton(g,width-bw-7,height-25,bw,20,"SEND GIFT",()->Minecraft.getInstance().gui.setScreen(new PartyGiftScreen(this)));
+                        giftShopButton(g,width-bw-7,height-25-footer,bw,20,"SEND GIFT",()->Minecraft.getInstance().gui.setScreen(new PartyGiftScreen(this)));
                 }else centered(g,notice,width/2,height-17,GOLD);
                 return;
             }
@@ -1880,7 +1881,7 @@ public final class PartyGamesMenuScreen extends Screen {
             key(g,"CANCEL",cx+4,top+56,104,23,false,()->confirm=false);return;
         }
         centered(g,item[1]+"  •  "+rarity(id),cx,top,WHITE);
-        int size=Math.min(115,Math.max(24,height-top-104));
+        int size=Math.min(115,Math.max(24,height-top-104-footer));
         model(g,id,cx,top+16+size/2,size);
         if(petReward(id)){
             zones.add(new Area(cx-size/2,top+16,size,size,()->previewPetInteraction(id)));
@@ -1895,18 +1896,18 @@ public final class PartyGamesMenuScreen extends Screen {
             }
         }
         wrappedLabel(g,notice.isEmpty()?shopItemDescription(id):notice,x+3,top+size+20,space-6,10,2,WHITE);
-        if(section==2&&sub==0){for(int i=0;i<3;i++){int action=i;key(g,new String[]{"MARK","MISS","PET"}[i],x+i*space/3,height-57,space/3-2,19,false,()->previewSound(id,action));}}
-        else if(section==2)key(g,"PLAY",x,height-57,space,19,false,()->listen(id));
-        if(section==7&&!id.equals("crate_key"))key(g,"PREVIEW CONTENTS",x,height-57,space,19,false,()->{go(Page.CRATE_ROOM);fromShop=true;crateRoomId=id;contents=0;});
-        if(section==6&&shop)key(g,"PREVIEW",x,height-57,space,19,false,()->demo(id));
-        if(petReward(id))key(g,"PREVIEW INTERACTION",x,height-57,space,19,false,()->previewPetInteraction(id));
+        if(section==2&&sub==0){for(int i=0;i<3;i++){int action=i;key(g,new String[]{"MARK","MISS","PET"}[i],x+i*space/3,height-57-footer,space/3-2,19,false,()->previewSound(id,action));}}
+        else if(section==2)key(g,"PLAY",x,height-57-footer,space,19,false,()->listen(id));
+        if(section==7&&!id.equals("crate_key"))key(g,"PREVIEW CONTENTS",x,height-57-footer,space,19,false,()->{go(Page.CRATE_ROOM);fromShop=true;crateRoomId=id;contents=0;});
+        if(section==6&&shop)key(g,"PREVIEW",x,height-57-footer,space,19,false,()->demo(id));
+        if(petReward(id))key(g,"PREVIEW INTERACTION",x,height-57-footer,space,19,false,()->previewPetInteraction(id));
         boolean giftable=shop&&PartyGamesClient.authorizedDeveloper()&&PartyGiftCatalog.listed(id);
         int side=space/3;
-        key(g,"BACK",x,height-31,giftable?side-3:side,21,false,()->{chosen=-1;stopSample();});
-        if(giftable)giftShopButton(g,x+side,height-31,side-3,21,"GIFT",()->Minecraft.getInstance().gui.setScreen(new PartyGiftScreen(this,PartyGiftCatalog.normalizeShopId(id))));
+        key(g,"BACK",x,height-31-footer,giftable?side-3:side,21,false,()->{chosen=-1;stopSample();});
+        if(giftable)giftShopButton(g,x+side,height-31-footer,side-3,21,"GIFT",()->Minecraft.getInstance().gui.setScreen(new PartyGiftScreen(this,PartyGiftCatalog.normalizeShopId(id))));
         boolean owned=(!shop&&section==2&&sub==0)||CosmeticProfile.isOwned(id)&&!id.startsWith("crate_");
         int buyX=giftable?x+2*side:x+side+3;
-        if(section!=2||sub==0)key(g,owned?"EQUIP":price>CosmeticProfile.bingold()?"NEED "+price:"BUY ◆ "+price,buyX,height-31,x+space-buyX,21,true,()->{
+        if(section!=2||sub==0)key(g,owned?"EQUIP":price>CosmeticProfile.bingold()?"NEED "+price:"BUY ◆ "+price,buyX,height-31-footer,x+space-buyX,21,true,()->{
             if(owned||(!shop&&section==2&&sub==0)){CosmeticProfile.buyOrEquip(id,0);notice="Equipped";}else if(price<=CosmeticProfile.bingold())confirm=true;});
     }
     private void demo(String animation){
