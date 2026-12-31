@@ -274,6 +274,7 @@ public final class PartyNightShow {
     }
     private static List<Cell> layout(PartyNightShowSetup.Stage current,int sourceW,int sourceH){
         if(current==null||current.center()==null)return List.of();
+        if(current.projection().angle()!=null)return angledLayout(current,sourceW,sourceH);
         var out=new ArrayList<Cell>();var center=current.center();var p=current.projection();
         int w=current.width(),h=current.height(),stride=NightShowProjectionLayout.stride(w,h,MAX_CELLS);
         float nx=current.facing().dx(),nz=current.facing().dz(),rx=nz,rz=-nx;
@@ -288,8 +289,54 @@ public final class PartyNightShow {
         }
         return List.copyOf(out);
     }
+    private static float lateralCenter(PartyNightShowSetup.Stage s){
+        if(s.projection().angle()==null)return 0;var c=s.center();return (float)(((s.minX()+s.maxX()+1)*.5-c.x())*normalZ(s)-((s.minZ()+s.maxZ()+1)*.5-c.z())*normalX(s));
+    }
+    private static float normalX(PartyNightShowSetup.Stage s){return s.projection().angle()==null?s.facing().dx():(float)Math.sin(Math.toRadians(s.projection().angle()));}
+    private static float normalZ(PartyNightShowSetup.Stage s){return s.projection().angle()==null?s.facing().dz():(float)-Math.cos(Math.toRadians(s.projection().angle()));}
+    /** Orthographic rays walk voxel boundaries in the saved region, from the selected audience angle.
+     * Image tiles follow the first solid block on each ray without changing terrain. */
+    private static List<Cell> angledLayout(PartyNightShowSetup.Stage s,int w,int h){
+        var level=Minecraft.getInstance().level;if(level==null)return List.of();
+        var c=s.center();var p=s.projection();double nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
+        double u0=Double.POSITIVE_INFINITY,u1=Double.NEGATIVE_INFINITY,d0=Double.POSITIVE_INFINITY,d1=Double.NEGATIVE_INFINITY;
+        for(double x:new double[]{s.minX()-c.x(),s.maxX()+1-c.x()})for(double z:new double[]{s.minZ()-c.z(),s.maxZ()+1-c.z()}){
+            double u=x*rx+z*rz,d=x*nx+z*nz;u0=Math.min(u0,u);u1=Math.max(u1,u);d0=Math.min(d0,d);d1=Math.max(d1,d);
+        }
+        double imageW=(u1-u0)*p.scale(),imageH=s.height()*p.scale();
+        double left=(u0+u1-imageW)*.5+p.shiftX(),bottom=s.minY()-c.y()+(s.height()-imageH)*.5+p.shiftY();
+        double dw=imageW/w,dh=imageH/h,maxY=s.maxY()+1-c.y(),minY=s.minY()-c.y();
+        var out=new ArrayList<Cell>(Math.min(MAX_CELLS,w*h));
+        var block=new net.minecraft.core.BlockPos.MutableBlockPos();
+        for(int row=0;row<h;row++)for(int col=0;col<w;col++){
+            double l=Math.max(u0,left+col*dw),r=Math.min(u1,left+(col+1)*dw);
+            double b=Math.max(minY,bottom+(h-1-row)*dh),t=Math.min(maxY,bottom+(h-row)*dh);
+            if(r-l<.001||t-b<.001)continue;
+            double u=(l+r)*.5,y=(b+t)*.5,front=d1+.01,sx=c.x()+rx*u+nx*front,sz=c.z()+rz*u+nz*front;
+            int iy=(int)Math.floor(c.y()+y),ix=(int)Math.floor(sx),iz=(int)Math.floor(sz);
+            double vx=-nx,vz=-nz,deltaX=Math.abs(vx)<1e-7?Double.POSITIVE_INFINITY:1/Math.abs(vx),deltaZ=Math.abs(vz)<1e-7?Double.POSITIVE_INFINITY:1/Math.abs(vz);
+            int stepX=vx>0?1:-1,stepZ=vz>0?1:-1;
+            double nextX=Double.isInfinite(deltaX)?deltaX:((stepX>0?ix+1:ix)-sx)/vx;
+            double nextZ=Double.isInfinite(deltaZ)?deltaZ:((stepZ>0?iz+1:iz)-sz)/vz;
+            double travel=0,extent=d1-d0+.03;
+            for(int steps=0;steps<326&&travel<=extent;steps++){
+                if(ix>=s.minX()&&ix<=s.maxX()&&iz>=s.minZ()&&iz<=s.maxZ()&&iy>=s.minY()&&iy<=s.maxY()){
+                    block.set(ix,iy,iz);
+                    if(!level.hasChunkAt(block))break;
+                    if(!level.getBlockState(block).isAir()){
+                        double d=front-travel+p.depth()+.012;
+                        out.add(new Cell((float)(rx*u+nx*d),(float)y,(float)(rz*u+nz*d),(float)((r-l)*.5+.001),(float)((t-b)*.5+.001),row*w+col));break;
+                    }
+                }
+                if(nextX<nextZ){travel=nextX;nextX+=deltaX;ix+=stepX;}
+                else{travel=nextZ;nextZ+=deltaZ;iz+=stepZ;}
+            }
+        }
+        return List.copyOf(out);
+    }
     private static float medianSurface(PartyNightShowSetup.Stage current){
-        var c=current.center();float nx=current.facing().dx(),nz=current.facing().dz();
+        var c=current.center();float nx=normalX(current),nz=normalZ(current);
+        if(current.projection().angle()!=null){var mapped=stage==current?cells:previewCells;if(!mapped.isEmpty()){double[] ds=mapped.stream().mapToDouble(t->t.x()*nx+t.z()*nz).sorted().toArray();return (float)(ds[ds.length/2]-current.projection().depth());}}
         if(current.facade().isEmpty())return (float)((current.frontX()-c.x())*nx+(current.frontZ()-c.z())*nz);
         double[] levels=current.facade().stream().mapToDouble(f->(f.x()+.5-c.x())*nx+(f.z()+.5-c.z())*nz+.5).sorted().toArray();
         int mid=levels.length/2;return(float)(levels.length%2==0?(levels[mid-1]+levels[mid])*.5:levels[mid]);
@@ -312,8 +359,8 @@ public final class PartyNightShow {
         var ref=data;NightShowFrames.Frame frame=projectionPreviewMs<0||ref==null?null:ref.frames().get(ref.index(projectionPreviewMs));
         int w=frame==null?24:ref.width(),h=frame==null?32:ref.height();
         if(previewCellsStage!=s||previewGridW!=w||previewGridH!=h){previewCellsStage=s;previewGridW=w;previewGridH=h;previewCells=layout(s,w,h);previewPlane=medianSurface(s);}
-        var surface=previewCells;var c=s.center();float nx=s.facing().dx(),nz=s.facing().dz(),rx=nz,rz=-nx;
-        var a=s.projection();float scale=(float)(s.height()/1000d*a.scale()),plane=(float)(previewPlane+a.depth()),sx=(float)a.shiftX(),sy=(float)(a.shiftY()+s.height()*(1-a.scale())*.5);boolean low=reduced;
+        var surface=previewCells;var c=s.center();float nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
+        var a=s.projection();float scale=(float)(s.height()/1000d*a.scale()),plane=(float)(previewPlane+a.depth()),sx=(float)a.shiftX()+lateralCenter(s),sy=(float)(a.shiftY()+s.height()*(1-a.scale())*.5);boolean low=reduced;
         stack.pushPose();stack.translate(c.x(),c.y(),c.z());
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(CANVAS),(pose,out)->{
             for(var tile:surface){
@@ -338,9 +385,9 @@ public final class PartyNightShow {
         long ms=elapsed();if(ms<0||ms>END)return;
         double fraction=activeData.index(ms)==pairIndex?activeData.fraction(ms):1;
         var center=current.center();List<Cell> surface=cells;var alignment=current.projection();
-        float nx=current.facing().dx(),nz=current.facing().dz(),rx=nz,rz=-nx;
+        float nx=normalX(current),nz=normalZ(current),rx=nz,rz=-nx;
         final float scale=(float)(current.height()/1000d*alignment.scale()),plane=(float)(sampledPlane+alignment.depth());
-        final float shiftX=(float)alignment.shiftX(),shiftY=(float)(alignment.shiftY()+current.height()*(1-alignment.scale())*.5);
+        final float shiftX=(float)alignment.shiftX()+lateralCenter(current),shiftY=(float)(alignment.shiftY()+current.height()*(1-alignment.scale())*.5);
         final boolean low=reduced;final int height=current.height(),width=current.width();
         stack.pushPose();stack.translate(center.x(),center.y(),center.z());
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(CANVAS),(pose,out)->{
