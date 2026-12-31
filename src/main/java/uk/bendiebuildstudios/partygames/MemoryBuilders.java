@@ -206,7 +206,7 @@ public final class MemoryBuilders {
         load();if(editingBlocked()||!MAPS.containsKey(name))return false;draft=null;return persist(new LinkedHashMap<>(MAPS),name);
     }
     private static String readyMessage(Arena a){String issue=problem(a);if(!issue.isEmpty())return issue;return a.warp().isBlank()?"Plot layout ready for solo. Set warp <name> before multiplayer.":"Ready • /warp "+a.warp();}
-    private static int select(String name,FabricClientCommandSource source){boolean ok=selectNamed(name);return feedback(source,ok?"Selected "+name+". "+readyMessage(selectedArena()):"Unknown arena, round active, or configuration unavailable.",ok);
+    private static int select(String name,FabricClientCommandSource source){boolean ok=selectNamed(name);return feedback(source,ok?"Selected "+name+". "+readyMessage(selectedArena()):"Unknown arena, round active, or configuration unavailable.",ok);}
     private static int delete(String name,FabricClientCommandSource s){
         load();if(editingBlocked()||!MAPS.containsKey(name))return feedback(s,"Unknown arena or a building round is active.",false);
         var next=new LinkedHashMap<>(MAPS);next.remove(name);String pick=selected.equals(name)?"":selected;
