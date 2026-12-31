@@ -49,8 +49,8 @@ public final class PartyGamesRelayClient {
     public record Player(String id, String name, boolean host, String uuid) {}
     private PartyGamesRelayClient() {}
     static {
-        PartyCheckersState.setBusyCheck(()->PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||QuickDuelState.hasMatch()||(PartyGamesGameState.active&&!PartyGamesGameState.won));
-        QuickDuelState.setBusyCheck(()->PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyCheckersState.hasMatch());
+        PartyCheckersState.setBusyCheck(()->QuickDuelState.active()||PartyMemoryFour.tabletopActive());
+        QuickDuelState.setBusyCheck(()->PartyCheckersState.active()||PartyMemoryFour.tabletopActive());
     }
 
     public static void createLobby(String name) {
@@ -294,7 +294,7 @@ public final class PartyGamesRelayClient {
                         var before=QuickDuelState.incomingInvitation();boolean had=QuickDuelState.hasMatch();QuickDuelState.receiveAction(actor,action);
                         var incoming=QuickDuelState.incomingInvitation();var mc=Minecraft.getInstance();
                         if(incoming!=null&&!incoming.equals(before)){
-                            if(!QuickDuelState.otherGameActive()&&!(PartyGamesGameState.active&&!PartyGamesGameState.won)&&(mc.gui.screen()==null||mc.gui.screen() instanceof QuickDuelScreen))QuickDuelScreen.open();
+                            if(!QuickDuelState.otherGameActive()&&!PartyMinigameState.active()&&!(PartyGamesGameState.active&&!PartyGamesGameState.won)&&(mc.gui.screen()==null||mc.gui.screen() instanceof QuickDuelScreen))QuickDuelScreen.open();
                             else if(mc.player!=null)mc.player.sendSystemMessage(Component.literal("§eMini-game invitation received. Open Party Minigames to respond."));
                         }
                         if(!had&&QuickDuelState.hasMatch())openNewQuickDuelMatch();
@@ -313,7 +313,7 @@ public final class PartyGamesRelayClient {
                         PartyCheckersState.receiveRemoteAction(actor,move);
                         var now=PartyCheckersState.incomingInvitation();var mc=Minecraft.getInstance();
                         if(now!=null&&!now.equals(before)){
-                            if(!PartyCheckersState.otherGameActive()&&(mc.gui.screen()==null||mc.gui.screen() instanceof PartyCheckersScreen))
+                            if(!PartyCheckersState.otherGameActive()&&!PartyMinigameState.active()&&!(PartyGamesGameState.active&&!PartyGamesGameState.won)&&(mc.gui.screen()==null||mc.gui.screen() instanceof PartyCheckersScreen))
                                 PartyCheckersScreen.openInvitations();
                             else if(mc.player!=null)mc.player.sendSystemMessage(Component.literal("§eCheckers invitation received. Type /checkers to view it."));
                         }
@@ -335,13 +335,13 @@ public final class PartyGamesRelayClient {
 
     private static void openNewQuickDuelMatch(){
         var mc=Minecraft.getInstance();
-        if(PartyGamesClient.quickDuelScreenMinimized()||QuickDuelState.otherGameActive()||(PartyGamesGameState.active&&!PartyGamesGameState.won))return;
+        if(PartyGamesClient.quickDuelScreenMinimized()||QuickDuelState.otherGameActive()||PartyMinigameState.active()||(PartyGamesGameState.active&&!PartyGamesGameState.won))return;
         if(mc.gui.screen()==null||mc.gui.screen() instanceof QuickDuelScreen)QuickDuelScreen.open();
         else if(mc.player!=null)mc.player.sendSystemMessage(Component.literal("§aMini-game match ready. Open Party Minigames to play."));
     }
     private static void openNewCheckersMatch(){
         var mc=Minecraft.getInstance();
-        if(PartyGamesClient.gameScreenMinimized()||PartyCheckersState.otherGameActive())return;
+        if(PartyGamesClient.gameScreenMinimized()||PartyCheckersState.otherGameActive()||PartyMinigameState.active()||(PartyGamesGameState.active&&!PartyGamesGameState.won))return;
         if(mc.gui.screen()==null||mc.gui.screen() instanceof PartyCheckersScreen)mc.gui.setScreen(new PartyCheckersScreen());
         else if(mc.player!=null)mc.player.sendSystemMessage(Component.literal("§aCheckers match ready. Type /checkers to open the board."));
     }

@@ -15,7 +15,7 @@ public final class QuickDuelScreen extends Screen {
     private int page;
     public QuickDuelScreen(){super(Component.literal("Party Quick Duels"));QuickDuelPopout.disableForFull();}
     public static void open(QuickDuelState.Game game){
-        if(game!=null)QuickDuelState.openGame(game);
+        if(game!=null){if(!PartyTabletopPolicy.allow(PartyTabletopPolicy.id(game)))return;QuickDuelState.openGame(game);}
         open();
     }
     public static void open(){Minecraft.getInstance().gui.setScreen(new QuickDuelScreen());}

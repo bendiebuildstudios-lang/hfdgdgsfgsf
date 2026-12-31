@@ -22,8 +22,7 @@ public final class PartyCheckersPopout {
     }
     private PartyCheckersPopout(){}
     private static boolean available(){
-        return PartyCheckersState.hasMatch()&&!PartyMinigameState.active()&&!MemoryBuilders.active()
-            &&!(PartyGamesGameState.active&&!PartyGamesGameState.won);
+        return PartyCheckersState.hasMatch();
     }
     public static boolean enabled(){return enabled&&available();}
     public static void open(){open(-1);}

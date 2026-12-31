@@ -31,10 +31,11 @@ public final class PartyCheckersScreen extends Screen {
 
     public PartyCheckersScreen(){super(Component.literal("Checkers"));boardAtInit=PartyCheckersState.hasMatch();lobbyAtInit=PartyGamesRelayClient.lobbyCode();if(boardAtInit)selected=PartyCheckersPopout.takeSelection();}
     public static void open(){
+        if(!PartyTabletopPolicy.allow("checkers"))return;
         if(!PartyCheckersState.hasMatch()&&(!PartyCheckersState.incomingInviter().isBlank()||!PartyCheckersState.outgoingTarget().isBlank()))openInvitations();
         else Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
     }
-    public static void openInvitations(){Minecraft.getInstance().gui.setScreen(new PartyCheckersInviteScreen());}
+    public static void openInvitations(){if(PartyTabletopPolicy.allow("checkers"))Minecraft.getInstance().gui.setScreen(new PartyCheckersInviteScreen());}
 
     @Override protected void init(){
         stoneButtons.clear();shopActions.clear();restartButton=null;

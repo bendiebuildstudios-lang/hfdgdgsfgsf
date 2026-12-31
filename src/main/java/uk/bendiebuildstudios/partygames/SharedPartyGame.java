@@ -24,7 +24,7 @@ final class SharedPartyGame {
         case "connectfour"->"CONNECT FOUR";case "tictactoe"->"TIC-TAC-TOE";case "memorymatch"->"MEMORY MATCH";
         case "drawguess"->"DRAW & GUESS";case "garticphone"->"GARTIC PHONE";case "hangman"->"HANGMAN";case "partycards"->"PARTY CARDS";case "buildguess"->"BUILD & GUESS";case "rhythm"->"KEYBOARD HERO";default->"CHECKERS";};}
     static boolean host(){return !PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost();}
-    static boolean busy(){return PartyRhythm.active()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyCheckersState.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
+    static boolean busy(){return PartyRhythm.active()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
     static String current(){
         if(PartyMinigameState.active()&&PartyMinigameState.game()!=null)return canonical(PartyMinigameState.game().name());
         if(MemoryBuilders.active())return "memorybuilders";

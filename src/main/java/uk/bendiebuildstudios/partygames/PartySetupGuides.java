@@ -99,7 +99,7 @@ final class PartySetupGuides {
         "Use /amap gametable set all <name> on a tabletop. Existing named tables automatically support Connect Four, Checkers, Memory Match and Tic-Tac-Toe; no server blocks change.",
         "Set an arrival destination with /amap gametable warp <game> <name> <warp-name>. Use /gametable goto <game> <name> to travel explicitly.",
         "Use /amap gametable preview <game> <name> to check the board position, or list to inspect saved tables. Remove an entry using /amap gametable remove <game> <name>.",
-        "Start a solo match or invite a party member. Right-click the table to activate it. One active party match occupies each table; use another when busy. Connect Four stands upright: right-click any column; other boards stay flat. The compact and full-screen views stay synchronized.");
+        "Open /tabletop or the TABLETOP GAMES category in /minigames. One active tabletop per player, but you can play alongside Bingo or a world minigame. Start a solo match or invite a party member. Right-click the table to activate it. One active party match occupies each table; use another when busy. Connect Four stands upright: right-click any column; other boards stay flat. The compact and full-screen views stay synchronized.");
     static final List<String> HANGMAN_DISPLAY=List.of(
         "Look at the floor where the three-by-two slab platform should stand; face the intended direction.",
         "Use /amap hangmandisplay set <name>. Set a distinct name for every location.",

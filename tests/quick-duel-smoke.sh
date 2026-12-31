@@ -51,6 +51,7 @@ final class QuickDuelSmoke {
     static String hash(String match,int round,int choice,String nonce)throws Exception{return (String)call("hash",new Class[]{String.class,int.class,int.class,String.class},match,round,choice,nonce);}
     public static void main(String[] args)throws Exception{
         QuickDuelState.startSolo(CONNECT_FOUR);set("turn",0);
+        QuickDuelState.startSolo(TIC_TAC_TOE);ensure(QuickDuelState.game()==CONNECT_FOUR&&QuickDuelState.active(),"active tabletop cannot be replaced by another");
         for(int i=0;i<3;i++){ensure(move(0,0),"C4 drop");ensure(move(1,1),"C4 reply");}
         ensure(QuickDuelState.cell(35)==1&&QuickDuelState.cell(28)==1&&QuickDuelState.cell(21)==1&&QuickDuelState.cell(0)==0,"gravity");
         ensure(move(0,0)&&!QuickDuelState.active()&&QuickDuelState.winner()==0,"four vertically");

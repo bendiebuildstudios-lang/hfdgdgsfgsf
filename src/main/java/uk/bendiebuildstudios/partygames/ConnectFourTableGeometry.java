@@ -35,20 +35,8 @@ final class ConnectFourTableGeometry {
         }
         return best;
     }
-    /** Exactly one deterministic contiguous four-piece line for the actual winner. */
+    /** Shared exact four-piece line used by the board and legacy geometry tests. */
     static int[] winningLine(int[] cells,int winnerValue){
-        if(cells==null||cells.length!=ROWS*COLS||(winnerValue!=1&&winnerValue!=2))return new int[0];
-        int[][] directions={{0,1},{1,0},{1,1},{1,-1}};
-        for(int row=0;row<ROWS;row++)for(int col=0;col<COLS;col++){
-            if(cells[row*COLS+col]!=winnerValue)continue;
-            for(int[] direction:directions){
-                int rr=row+3*direction[0],cc=col+3*direction[1];
-                if(rr<0||rr>=ROWS||cc<0||cc>=COLS)continue;
-                int[] line=new int[4];boolean ok=true;
-                for(int i=0;i<4;i++){line[i]=(row+i*direction[0])*COLS+col+i*direction[1];if(cells[line[i]]!=winnerValue){ok=false;break;}}
-                if(ok)return line;
-            }
-        }
-        return new int[0];
+        return BoardWinningLine.find(cells,ROWS,COLS,4,winnerValue);
     }
 }

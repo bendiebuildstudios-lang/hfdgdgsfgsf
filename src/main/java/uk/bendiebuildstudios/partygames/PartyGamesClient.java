@@ -139,10 +139,10 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
 
     private static void organizeCommands(com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> dispatcher) {
-        dispatcher.register(ClientCommands.literal("checkers").executes(c->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;})
-            .then(ClientCommands.literal("solo").executes(c->{SharedPartyGame.noteGame("checkers","");PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
-            .then(ClientCommands.literal("start").executes(c->{SharedPartyGame.noteGame("checkers","");if(PartyGamesRelayClient.isConnected())PartyCheckersState.startMultiplayer();else PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
-            .then(ClientCommands.literal("restart").executes(c->{PartyCheckersState.restart();PartyCheckersScreen.open();return 1;}))
+        dispatcher.register(ClientCommands.literal("checkers").executes(c->{PartyCheckersScreen.open();return 1;})
+            .then(ClientCommands.literal("solo").executes(c->{if(!PartyTabletopPolicy.allow("checkers"))return 0;PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
+            .then(ClientCommands.literal("start").executes(c->{if(!PartyTabletopPolicy.allow("checkers"))return 0;if(PartyGamesRelayClient.isConnected())PartyCheckersState.startMultiplayer();else PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
+            .then(ClientCommands.literal("restart").executes(c->{if(!PartyTabletopPolicy.allow("checkers"))return 0;PartyCheckersState.restart();PartyCheckersScreen.open();return 1;}))
             .then(ClientCommands.literal("leave").executes(c->{PartyCheckersState.stop();return 1;}))
             .then(ClientCommands.literal("end").executes(c->{if(PartyCheckersState.multiplayer()&&!PartyGamesRelayClient.isHost())return 0;PartyCheckersState.stop();return 1;})));
         var root = dispatcher.getRoot();
@@ -1297,6 +1297,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(PartyRhythmRide.commands("rhythmride"));
             dispatcher.register(PartyMemoryFour.commands("memoryfour"));
             dispatcher.register(PartyMemoryFour.commands("insideout"));
+            dispatcher.register(ClientCommands.literal("tabletop").executes(ctx->{PartyGamesMenuScreen.openTabletopGames();return 1;}));
             organizeCommands(dispatcher);
         });
 
@@ -1348,10 +1349,10 @@ public final class PartyGamesClient implements ClientModInitializer {
             if(client.player!=null&&client.gui.screen()==null&&client.options.keyPickItem.isDown()&&PartyParadeFinale.handleMiddleClick())
                 while(client.options.keyPickItem.consumeClick()){}
         });
-        ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||QuickDuelState.active())&&client.player.getAbilities().flying){client.player.getAbilities().flying=false;}});
+        ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying){client.player.getAbilities().flying=false;}});
         ClientTickEvents.START_CLIENT_TICK.register(PartyRhythm::suppressBindings);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if(client.player!=null&&(PartyMinigameState.active()||PartyCheckersState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||QuickDuelState.active())&&client.player.getAbilities().flying)client.player.getAbilities().flying=false;
+            if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying)client.player.getAbilities().flying=false;
             if(client.level==null)ParkItems.cache.clear();PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);
             if(client.level==null)minimizedGameSheet="";
             else if(!minimizedGameSheet.isBlank()&&(!sheetAvailable(minimizedGameSheet)||isGameSheet(client.gui.screen())))minimizedGameSheet="";

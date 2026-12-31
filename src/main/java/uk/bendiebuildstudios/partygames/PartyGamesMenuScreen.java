@@ -42,6 +42,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private final java.util.List<MenuIconSlot> menuIconSlots=new java.util.ArrayList<>();
     private int comingSoonPage = 0;
     private int minigamePage = 0;
+    private boolean tabletopGamesView;
     private boolean shopPopupOpen;
     private String selectedCratePreview = "";
     private InventoryCategory inventoryCategory = InventoryCategory.PETS;
@@ -128,6 +129,7 @@ public final class PartyGamesMenuScreen extends Screen {
 
     void catalogueChanged(){if(page==Page.SHOP||page==Page.BATTLE_PASS||page==Page.INVENTORY){shopPopupOpen=false;rebuildWidgets();}}
     static void openMinigames(){var screen=new PartyGamesMenuScreen();screen.page=Page.MINIGAMES;screen.minigamePage=0;Minecraft.getInstance().gui.setScreen(screen);}
+    static void openTabletopGames(){var screen=new PartyGamesMenuScreen();screen.page=Page.MINIGAMES;screen.tabletopGamesView=true;screen.minigamePage=0;Minecraft.getInstance().gui.setScreen(screen);}
     static void openSeatedParty(){var screen=new PartyGamesMenuScreen();screen.page=Page.PARTY;Minecraft.getInstance().gui.setScreen(screen);}
     static void openJoinParty(){var screen=new PartyGamesMenuScreen();screen.page=Page.CODE;Minecraft.getInstance().gui.setScreen(screen);}
     static void startBingoMode(PartyGamesGameState.Mode mode){new PartyGamesMenuScreen().start(mode);}
@@ -1558,7 +1560,7 @@ public final class PartyGamesMenuScreen extends Screen {
     }
     @Override public void removed(){stopSample();super.removed();}
     private void head(){
-        if(++secretHeadClicks>=10){secretHeadClicks=0;secretModesOpen=true;minigamePage=0;show(Page.MINIGAMES);}
+        if(++secretHeadClicks>=10){secretHeadClicks=0;secretModesOpen=true;tabletopGamesView=false;minigamePage=0;show(Page.MINIGAMES);}
         else go(Page.PROFILE);
     }
     private void header(GuiGraphicsExtractor g){
@@ -1600,7 +1602,7 @@ public final class PartyGamesMenuScreen extends Screen {
             centered(g,"MINECRAFT",cx,titleTop+13,GOLD);centered(g,"★ PARTY GAMES ★",cx,titleTop+26,WHITE);
             int buttonY=titleTop+52;
             menuKey(g,pageIcon(Page.PARTY),"PARTY",cx-half,buttonY,half*2,bh,false,()->go(Page.PARTY));
-            menuKey(g,"minigames","PARTY MINIGAMES",cx-half,buttonY+bh+4,half*2,bh,true,()->{minigamePage=0;show(Page.MINIGAMES);});
+            menuKey(g,"minigames","PARTY MINIGAMES",cx-half,buttonY+bh+4,half*2,bh,true,()->{tabletopGamesView=false;minigamePage=0;show(Page.MINIGAMES);});
             menuKey(g,"battlepass","✦ BATTLE PASS ✦",cx-half,buttonY+2*(bh+4),half*2,bh,false,()->go(Page.BATTLE_PASS));
             menuKey(g,pageIcon(Page.INVENTORY),"LOCKER",cx-half,buttonY+3*(bh+4),half*2,bh,false,()->go(Page.INVENTORY));
         }else if(page==Page.PROFILE){
@@ -1625,17 +1627,27 @@ public final class PartyGamesMenuScreen extends Screen {
             centered(g,redeemStatus,cx,y+162,WHITE);
             if(System.currentTimeMillis()<celebration)for(int i=0;i<36;i++){int x=i*73%width,py=40+(int)((System.currentTimeMillis()/6+i*41)%(height-40));g.fill(x,py,x+3,py+5,i%2==0?GOLD:WHITE);}
         }else if(page==Page.MINIGAMES){
-            centered(g,"PARTY MINIGAMES",cx,54,GOLD);
-            String[] names={"BRITISH BINGO","AMERICAN BINGO","ARCADE BINGO","IMAGE BINGO","HUNGER GAMES / BR","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MURDER MYSTERY","MEMORY BUILDERS","CONNECT FOUR","TIC-TAC-TOE","MEMORY MATCH","DRAW & GUESS","GARTIC PHONE","HANGMAN","PARTY CARDS","BUILD & GUESS","KEYBOARD HERO","RHYTHM RIDE","MEMORY FOUR"};
-            var ids=new java.util.ArrayList<String>(MenuIcons.BINGO);ids.addAll(MenuIcons.GAMES);
+            centered(g,tabletopGamesView?"TABLETOP GAMES":"PARTY MINIGAMES",cx,54,GOLD);
+            String[] fullNames={"BRITISH BINGO","AMERICAN BINGO","ARCADE BINGO","IMAGE BINGO","HUNGER GAMES / BR","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MURDER MYSTERY","MEMORY BUILDERS","CONNECT FOUR","TIC-TAC-TOE","MEMORY MATCH","DRAW & GUESS","GARTIC PHONE","HANGMAN","PARTY CARDS","BUILD & GUESS","KEYBOARD HERO","RHYTHM RIDE","MEMORY FOUR"};
+            var allIds=new java.util.ArrayList<String>(MenuIcons.BINGO);allIds.addAll(MenuIcons.GAMES);
+            var tabletop=java.util.Set.of("checkers","connectfour","memorymatch","tictactoe","memoryfour");
+            var ids=new java.util.ArrayList<String>();var labels=new java.util.ArrayList<String>();
+            if(!tabletopGamesView){ids.add("tabletop");labels.add("TABLETOP GAMES");}
+            for(int n=0;n<Math.min(allIds.size(),fullNames.length);n++){
+                String value=allIds.get(n);if(tabletop.contains(value)==tabletopGamesView){ids.add(value);labels.add(fullNames[n]);}
+            }
+            if(tabletopGamesView){ids.add("tabletop_back");labels.add("ALL MINIGAMES");}
+            String[] names=labels.toArray(String[]::new);
             int cols=width>=480?3:2,rows=Math.max(1,Math.min(4,(height-92)/27)),per=cols*rows,pagesCount=Math.max(1,(names.length+per-1)/per);
             minigamePage=Math.max(0,Math.min(minigamePage,pagesCount-1));
             int w=Math.max(35,Math.min(205,(width-48)/cols)),h=Math.max(18,Math.min(44,(height-89)/rows));
             int startX=(width-cols*w)/2-(pagesCount>1?7:0);
             for(int i=0;i<per&&minigamePage*per+i<names.length;i++){
                 int n=minigamePage*per+i;String id=ids.get(n);
-                menuKey(g,id,names[n],startX+i%cols*w+3,76+i/cols*h,w-6,h-6,false,()->{
+                menuKey(g,id.equals("tabletop")?"connectfour":id.equals("tabletop_back")?"minigames":id,names[n],startX+i%cols*w+3,76+i/cols*h,w-6,h-6,false,()->{
                     switch(id){
+                        case "tabletop"->{tabletopGamesView=true;minigamePage=0;}
+                        case "tabletop_back"->{tabletopGamesView=false;minigamePage=0;}
                         case "british"->start(PartyGamesGameState.Mode.BRITISH_90);
                         case "american"->start(PartyGamesGameState.Mode.AMERICAN_75);
                         case "arcade"->start(PartyGamesGameState.Mode.ARCADE_4X4);

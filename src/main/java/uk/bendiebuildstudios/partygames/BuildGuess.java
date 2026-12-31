@@ -48,7 +48,7 @@ public final class BuildGuess {
     private static boolean returned(){return !session.isBlank()&&session.equals(warpedSession);}
     public static synchronized boolean controlsActive(){return active()&&!returned();}
     static synchronized boolean visible(){return active()&&!returned()&&Minecraft.getInstance().level==world||preview&&!active()&&selectedArena()!=null;}
-    private static boolean otherGame(){return MemoryBuilders.active()||PartyMinigameState.active()||PartyCheckersState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
+    private static boolean otherGame(){return MemoryBuilders.active()||PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
     private static Arena selectedArena(){load();return MAPS.get(selected);}
     private static List<String> names(){load();return List.copyOf(MAPS.keySet());}
     private static JsonArray pos(BlockPos p){var a=new JsonArray();a.add(p.getX());a.add(p.getY());a.add(p.getZ());return a;}

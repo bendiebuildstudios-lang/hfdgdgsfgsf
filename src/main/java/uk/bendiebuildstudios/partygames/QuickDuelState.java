@@ -123,7 +123,7 @@ public final class QuickDuelState {
         return true;
     }
     public static synchronized void startSolo(Game selected){
-        if(selected==null||busy()||hasMatch&&multiplayer)return;
+        if(selected==null||busy()||hasMatch&&multiplayer||active&&game!=selected)return;
         declineInvite();cancelInvite();game=selected;authority="";opponent="";link="";start(false);
     }
     private static void start(boolean multi){

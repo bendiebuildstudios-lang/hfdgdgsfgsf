@@ -40,8 +40,9 @@ jobs:
           bash tests/menu-command-smoke.sh
           bash tests/quick-duel-smoke.sh
           mkdir -p /tmp/c4table
-          javac -d /tmp/c4table src/main/java/uk/bendiebuildstudios/partygames/ConnectFourTableGeometry.java tests/ConnectFourTableSmoke.java
+          javac -d /tmp/c4table src/main/java/uk/bendiebuildstudios/partygames/BoardWinningLine.java src/main/java/uk/bendiebuildstudios/partygames/ConnectFourTableGeometry.java tests/ConnectFourTableSmoke.java tests/BoardWinningLineSmoke.java
           java -cp /tmp/c4table uk.bendiebuildstudios.partygames.ConnectFourTableSmoke
+          java -cp /tmp/c4table uk.bendiebuildstudios.partygames.BoardWinningLineSmoke
           bash tests/drawing-smoke.sh
           bash tests/hangman-smoke.sh
           bash tests/family-cards-smoke.sh

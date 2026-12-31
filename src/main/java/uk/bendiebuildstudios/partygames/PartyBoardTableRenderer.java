@@ -82,6 +82,8 @@ final class PartyBoardTableRenderer {
     private static void draw(LevelRenderContext ctx,PoseStack stack,PartyBoardTables.View v){
         var t=v.table();var game=t.game();if(game==PartyBoardTables.Game.CONNECT_FOUR){drawConnectFour(ctx,stack,v);return;}int rows=game.rows,cols=game.cols;
         double cell=CARD_SIZE/Math.max(rows,cols),w=cell*cols,h=cell*rows,left=-w/2,top=-h/2;
+        int[] win=game==PartyBoardTables.Game.TIC_TAC_TOE&&!v.sample()?BoardWinningLine.find(v.cells(),rows,cols,3):new int[0];
+        var winSegment=BoardWinningLine.segment(win,cols,left,top,cell,cell,cell*.23);
         stack.pushPose();stack.translate(t.x()+.5,t.surface()+SURFACE_OFFSET,t.z()+.5);stack.mulPose(Axis.YP.rotationDegrees(180f-t.turning()*90f));
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(WHITE),(pose,out)->{
             rect(out,pose,left-.020,0,top-.020,left+w+.020,top+h+.020,0xffb68a52);
@@ -108,6 +110,7 @@ final class PartyBoardTableRenderer {
                 }
             }
             if(game==PartyBoardTables.Game.CHECKERS)eachPiece(v,left,top,cell,(p,cx,cz)->checkerClassic(out,pose,v,p,cx,cz,cell));
+            if(winSegment!=null){flatWinLine(out,pose,winSegment,cell*.065,.013,0xff14362e);flatWinLine(out,pose,winSegment,cell*.041,.015,0xffe8ffdf);}
         });
         if(game==PartyBoardTables.Game.CHECKERS){
             ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(PIECES),(pose,out)->eachPiece(v,left,top,cell,(p,cx,cz)->checkerIcon(out,pose,v,p,cx,cz,cell)));
@@ -171,11 +174,27 @@ final class PartyBoardTableRenderer {
             else quad(out,p,x,y,z,x+CX[c]*r,y+CY[c]*r,z,x+CX[b]*r,y+CY[b]*r,z,x+CX[a]*r,y+CY[a]*r,z,0,0,-1,color);
         }
     }
+    private static void flatWinLine(VertexConsumer out,PoseStack.Pose p,BoardWinningLine.Segment line,double half,double y,int color){
+        double dx=line.x2()-line.x1(),dz=line.y2()-line.y1(),len=line.length();
+        if(len<1e-8)return;double nx=-dz*half/len,nz=dx*half/len;
+        // X/Z strip wound upwards, just above the X/O marks: no z-fighting.
+        quad(out,p,line.x1()-nx,y,line.y1()-nz,line.x1()+nx,y,line.y1()+nz,
+            line.x2()+nx,y,line.y2()+nz,line.x2()-nx,y,line.y2()-nz,0,1,0,color);
+    }
+    private static void uprightWinLine(VertexConsumer out,PoseStack.Pose p,BoardWinningLine.Segment line,double half,double z,int color){
+        double dx=line.x2()-line.x1(),dy=line.y2()-line.y1(),len=line.length();
+        if(len<1e-8)return;double nx=-dy*half/len,ny=dx*half/len;
+        double ax=line.x1()-nx,ay=line.y1()-ny,bx=line.x2()-nx,by=line.y2()-ny;
+        double cx=line.x2()+nx,cy=line.y2()+ny,ex=line.x1()+nx,ey=line.y1()+ny;
+        // Each board face sees the same canonical piece line, even from behind.
+        if(z>0)quad(out,p,ax,ay,z,bx,by,z,cx,cy,z,ex,ey,z,0,0,1,color);
+        else quad(out,p,ex,ey,z,cx,cy,z,bx,by,z,ax,ay,z,0,0,-1,color);
+    }
     private static void drawConnectFour(LevelRenderContext ctx,PoseStack stack,PartyBoardTables.View v){
         var t=v.table();double w=ConnectFourTableGeometry.WIDTH,h=ConnectFourTableGeometry.HEIGHT,cell=ConnectFourTableGeometry.CELL;
         double left=-w/2,bottom=ConnectFourTableGeometry.BOTTOM,top=bottom+h,z=ConnectFourTableGeometry.HALF_DEPTH;
-        int[] win=v.sample()?new int[0]:ConnectFourTableGeometry.winningLine(v.cells(),1);
-        if(!v.sample()&&win.length==0)win=ConnectFourTableGeometry.winningLine(v.cells(),2);
+        int[] win=v.sample()?new int[0]:BoardWinningLine.find(v.cells(),ConnectFourTableGeometry.ROWS,ConnectFourTableGeometry.COLS,4);
+        var winSegment=BoardWinningLine.segment(win,ConnectFourTableGeometry.COLS,left,top,cell,-cell,cell*.23);
         int winner=win.length==4?v.cells()[win[0]]-1:-1;
         boolean[] flash=new boolean[ConnectFourTableGeometry.ROWS*ConnectFourTableGeometry.COLS];
         if((System.currentTimeMillis()/450)%2==0)for(int i:win)flash[i]=true;
@@ -202,6 +221,10 @@ final class PartyBoardTableRenderer {
                 int i=row*ConnectFourTableGeometry.COLS+col;
                 double cx=left+(col+.5)*cell,cy=top-(row+.5)*cell;
                 aperture(out,pose,cx,cy,cell,v.cells()[i],flash[i]);
+            }
+            if(winSegment!=null)for(int side:new int[]{-1,1}){
+                uprightWinLine(out,pose,winSegment,cell*.105,side*(z+.010),0xff14362e);
+                uprightWinLine(out,pose,winSegment,cell*.062,side*(z+.012),0xffe8ffdf);
             }
         });
         stack.popPose();

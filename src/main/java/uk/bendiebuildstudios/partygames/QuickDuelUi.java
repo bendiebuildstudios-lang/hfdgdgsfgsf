@@ -90,6 +90,18 @@ final class QuickDuelUi {
             if(matched){g.fill(x+3,y+3,x+c-3,y+6,0xff68d98d);}
         }else label(g,"?",x+2,y+c/2-4,c-4,GOLD);
     }
+    private static void winningStroke(GuiGraphicsExtractor g,BoardWinningLine.Segment line,int cell){
+        if(line==null||line.length()<1)return;
+        int outer=Math.max(2,(int)Math.round(cell*.095)),inner=Math.max(1,(int)Math.round(cell*.05));
+        int length=Math.max(1,(int)Math.round(line.length()));
+        var pose=g.pose();pose.pushMatrix();
+        try {
+            pose.translate((float)line.x1(),(float)line.y1());
+            pose.rotate((float)Math.atan2(line.y2()-line.y1(),line.x2()-line.x1()));
+            g.fill(0,-outer,length,outer,0xff14362e);
+            g.fill(0,-inner,length,inner,0xffe8ffdf);
+        } finally {pose.popMatrix();}
+    }
     static void draw(GuiGraphicsExtractor g,Board b,int mx,int my){
         int x=b.x(),y=b.y(),w=b.width(),h=b.height(),c=b.cell();
         g.fill(x-3,y-3,x+w+3,y+h+3,0xffc69c5d);g.fill(x-1,y-1,x+w+1,y+h+1,INK);
@@ -109,11 +121,12 @@ final class QuickDuelUi {
                 label(g,choiceName(n),left+2,y+h-12,cw-4,WHITE);
             }return;
         }
-        boolean[] winning=new boolean[42];
-        if(b.game()==QuickDuelState.Game.CONNECT_FOUR&&!QuickDuelState.active()){
-            int[] cells=new int[42];for(int i=0;i<42;i++)cells[i]=QuickDuelState.cell(i);
-            int[] line=ConnectFourTableGeometry.winningLine(cells,1);if(line.length==0)line=ConnectFourTableGeometry.winningLine(cells,2);
-            if((System.currentTimeMillis()/420)%2==0)for(int i:line)winning[i]=true;
+        boolean[] winning=new boolean[b.rows()*b.cols()];
+        int[] winningLine=new int[0];
+        if((b.game()==QuickDuelState.Game.CONNECT_FOUR||b.game()==QuickDuelState.Game.TIC_TAC_TOE)&&!QuickDuelState.active()&&QuickDuelState.winner()>=0){
+            int[] cells=new int[b.rows()*b.cols()];for(int i=0;i<cells.length;i++)cells[i]=QuickDuelState.cell(i);
+            winningLine=BoardWinningLine.find(cells,b.rows(),b.cols(),b.game()==QuickDuelState.Game.CONNECT_FOUR?4:3,QuickDuelState.winner()+1);
+            if(b.game()==QuickDuelState.Game.CONNECT_FOUR&&(System.currentTimeMillis()/420)%2==0)for(int i:winningLine)winning[i]=true;
         }
         for(int row=0;row<b.rows();row++)for(int col=0;col<b.cols();col++){
             int n=row*b.cols()+col,px=x+col*c,py=y+row*c;
@@ -132,6 +145,7 @@ final class QuickDuelUi {
                 else if(value==2){int r=Math.max(2,c/2-c/6);circle(g,px+c/2,py+c/2,r,sideColour(1));circle(g,px+c/2,py+c/2,Math.max(1,r-Math.max(2,c/8)),bg);}
             }
         }
+        winningStroke(g,BoardWinningLine.segment(winningLine,b.cols(),x,y,c,c,c*.23),c);
     }
     static String scores(){
         int a=QuickDuelState.score(0),b=QuickDuelState.score(1);

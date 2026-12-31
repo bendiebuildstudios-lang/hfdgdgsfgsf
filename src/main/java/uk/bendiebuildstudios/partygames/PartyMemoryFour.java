@@ -84,11 +84,13 @@ public final class PartyMemoryFour {
     private static boolean localAuthority(){return !shared||authority.equals(me());}
     private static int side(){return localAuthority()?0:1;}
     public static boolean active(){return rules!=null;}
+    static boolean tabletopActive(){return rules!=null&&rules.winner()<0;}
+    static void closeFinishedTabletop(){if(rules!=null&&rules.winner()>=0)stop(true);}
     public static boolean visible(){return active()||preview&&current()!=null;}
-    private static boolean otherGame(){return QuickDuelState.hasMatch()||PartyCheckersState.active()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyRhythm.playing()||PartyRhythmRide.active();}
+    private static boolean otherGame(){return QuickDuelState.active()||PartyCheckersState.active();}
     private static boolean nearby(Arena a){var p=Minecraft.getInstance().player;if(p==null||a==null)return false;double x=p.getX()-a.x(),y=p.getY()-a.y(),z=p.getZ()-a.z();return x*x+y*y+z*z<=196;}
     private static boolean solo(){
-        if(otherGame()||active()){notice("Finish your current game first.");return false;}Arena a=current();if(!nearby(a)){notice("Select a saved board and stand nearby first.");return false;}
+        if(!PartyTabletopPolicy.allow("memoryfour"))return false;if(active()){notice("Finish your current Memory Four game first.");return false;}Arena a=current();if(!nearby(a)){notice("Select a saved board and stand nearby first.");return false;}
         install(a,"","","",false);notice("Right-click a colored memory orb, then /memoryfour start. Click the held color to return it; click another free orb to swap.");return true;
     }
     private static void install(Arena a,String id,String h,String peer,boolean party){
@@ -99,7 +101,7 @@ public final class PartyMemoryFour {
     private static JsonObject packet(String kind){JsonObject j=new JsonObject();j.addProperty("kind",kind);j.addProperty("session",session);j.addProperty("target",localAuthority()?opponent:authority);return j;}
     private static void stop(boolean outgoing){if(outgoing&&shared&&member(localAuthority()?opponent:authority)){JsonObject j=packet(localAuthority()?"stop":"leave");send(j,localAuthority());}clear();}
     private static boolean invite(String name){
-        if(active()||otherGame()){notice("Finish the current game first.");return false;}
+        if(!PartyTabletopPolicy.allow("memoryfour")||active()){notice("Finish the current tabletop game first.");return false;}
         if(!member(me())||!partyHost(me())){notice("Create/join a shared party as leader first.");return false;}
         String target=PartyGamesRelayClient.players().stream().filter(p->p.name().equalsIgnoreCase(name)||p.id().equals(name)).map(p->p.id()).findFirst().orElse("");
         if(target.equals(me())||!member(target)){notice("Choose another party member by name.");return false;}
@@ -182,7 +184,7 @@ public final class PartyMemoryFour {
     }
     public static boolean aiming(){return target()!=null;}
     private static boolean warp(){Arena a=current();var p=Minecraft.getInstance().player;if(a==null||a.warp().isBlank()||p==null){notice("No warp set for this board.");return false;}p.connection.sendCommand("warp "+a.warp());return true;}
-    public static void open(){notice("§eMemory Four: §f/memoryfour solo • /memoryfour party <player> • /memoryfour join • /memoryfour start • /memoryfour stop. Choose the physical orb and click a column.");}
+    public static void open(){if(!PartyTabletopPolicy.allow("memoryfour"))return;notice("§eMemory Four: §f/memoryfour solo • /memoryfour party <player> • /memoryfour join • /memoryfour start • /memoryfour stop. Choose the physical orb and click a column.");}
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(String name){
         var root=ClientCommands.literal(name).executes(c->{open();return 1;});
         root.then(ClientCommands.literal("solo").executes(c->solo()?1:0)).then(ClientCommands.literal("party").then(ClientCommands.argument("player",StringArgumentType.word()).executes(c->invite(StringArgumentType.getString(c,"player"))?1:0))).then(ClientCommands.literal("join").executes(c->join()?1:0)).then(ClientCommands.literal("start").executes(c->start()?1:0)).then(ClientCommands.literal("stop").executes(c->{stop(true);return 1;})).then(ClientCommands.literal("rematch").executes(c->rematch()?1:0)).then(ClientCommands.literal("warp").executes(c->warp()?1:0));
