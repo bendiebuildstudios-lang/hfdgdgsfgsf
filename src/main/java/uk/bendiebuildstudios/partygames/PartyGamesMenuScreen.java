@@ -1603,6 +1603,7 @@ public final class PartyGamesMenuScreen extends Screen {
             pad(g,x+5,175,x-15,13,CosmeticProfile.hud());
             centered(g,"HUD EXAMPLE  •  42",x+x/2,178,WHITE);
             key(g,"PET SETTINGS",6,height-28,x-12,21,false,this::editPet);
+            key(g,"VIEW PLAYER PROFILE",x+5,height-51,x-15,18,false,PartyProfiles::open);
             key(g,"EDIT COSMETICS",x+5,height-28,x-15,21,true,()->go(Page.INVENTORY));
             zones.add(new Area(Math.max(4,x-88),height-128,Math.min(88,x-4),96,()->{if(!PartyGamesGameState.collectPetEmerald())PartyGamesGameState.interactWithPet();PartyGamesGameState.petMoodTicks=24;PartyGamesGameState.petHappyReaction=true;}));
         }else if(page==Page.REDEEM){
@@ -1701,6 +1702,7 @@ public final class PartyGamesMenuScreen extends Screen {
             g.fill(x-16,y+3,x+16,y+rh-4,0xff48203d);
             if(occupied){
                 var person=list.get(i);
+                zones.add(new Area(x-21,y,42,Math.max(10,rh-2),()->PartyProfiles.open(person)));
                 try{
                     PlayerSkin skin;
                     if(mc.player!=null&&(mc.player.getUUID().toString().equalsIgnoreCase(person.uuid())||mc.player.getGameProfile().name().equalsIgnoreCase(person.name())))skin=mc.player.getSkin();

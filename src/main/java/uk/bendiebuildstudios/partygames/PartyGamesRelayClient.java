@@ -198,6 +198,8 @@ public final class PartyGamesRelayClient {
                     String map = data.get("map").getAsString();
                     String mapJson = data.has("mapJson") ? data.get("mapJson").getAsString() : "";
                     Minecraft.getInstance().execute(() -> PartyMinigameMapScreen.receiveResult(game, map, mapJson));
+                } else if(event.equals("party_profile")&&message.has("data")){
+                    String actor=message.has("from")?message.get("from").getAsString():"";var data=message.getAsJsonObject("data");Minecraft.getInstance().execute(()->PartyProfiles.receive(actor,data));
                 } else if(event.equals("party_game")&&!isHost()&&message.has("data")){
                     String sender=message.has("from")?message.get("from").getAsString():"";if(players().stream().noneMatch(p->p.host()&&p.id().equals(sender)))return;
                     var data=message.getAsJsonObject("data");Minecraft.getInstance().execute(()->SharedPartyGame.receive(data));
@@ -506,6 +508,7 @@ public final class PartyGamesRelayClient {
     }
 
 
+    public static void publishPublicProfile(JsonObject data){memoryEvent("party_profile",data,false);}
     public static void publishPartyGame(JsonObject data){memoryEvent("party_game",data,true);}
     public static void sendMemoryAction(JsonObject data){memoryEvent("memory_action",data,false);}
     public static void publishMemorySnapshot(JsonObject data){memoryEvent("memory_snapshot",data,true);}

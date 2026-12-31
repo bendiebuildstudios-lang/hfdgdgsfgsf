@@ -285,11 +285,15 @@ final class PartyServerLobbyScreen extends Screen {
     @Override public void tick(){super.tick();if(hunger&&(!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES))SharedPartyGame.open();else if(hunger&&openedWhileWaiting&&!PartyMinigameState.hungerLobbyActive())Minecraft.getInstance().gui.setScreen(null);else if(shared&&SharedPartyGame.bingoLobby())SharedPartyGame.open();}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
         if(super.mouseClicked(e,twice))return true;
-        if(e.button()!=0||emoteMenu||CosmeticProfile.equipped().isBlank())return false;
+        if(e.button()!=0||emoteMenu)return false;
         var all=members();
-        for(var slot:slots())if(slot.index()<all.size()&&all.get(slot.index()).local()&&slot.petHit(e.x(),e.y())){
+        if(!CosmeticProfile.equipped().isBlank())for(var slot:slots())if(slot.index()<all.size()&&all.get(slot.index()).local()&&slot.petHit(e.x(),e.y())){
             PartyServerLobby.petReaction();return true;
         }
+        if(hunger){int per=Math.max(1,Math.min(10,(width-20)/23));var roster=roster();
+            for(int i=0;i<Math.min(20,roster.size());i++){int x=width-23-(i%per)*23,y=5+(i/per)*23;if(e.x()>=x&&e.x()<x+18&&e.y()>=y&&e.y()<y+18){PartyProfiles.open(roster.get(i));return true;}}
+        }
+        for(var slot:slots())if(slot.index()<all.size()&&Math.abs(e.x()-slot.x())<=slot.radiusX()&&e.y()>=slot.avatarTop()-12&&e.y()<=slot.floor()+5){PartyProfiles.open(all.get(slot.index()));return true;}
         return false;
     }
 }

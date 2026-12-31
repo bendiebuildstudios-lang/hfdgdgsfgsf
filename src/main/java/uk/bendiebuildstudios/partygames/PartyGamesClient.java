@@ -1157,6 +1157,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyCheckersState.tick();
             MemoryBuilders.tick();
             SharedPartyGame.tick();
+            PartyProfiles.tick();
             PartyMinigameState.tick();
             boolean meetingNow=PartyMinigameState.meetingActive()&&client.level!=null;
             if(meetingNow&&(!meetingWasOpen||client.gui.screen() instanceof PartyMinigameScreen))
