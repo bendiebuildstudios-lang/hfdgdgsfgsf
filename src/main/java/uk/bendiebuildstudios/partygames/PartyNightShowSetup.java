@@ -31,8 +31,10 @@ public final class PartyNightShowSetup {
         Point move(int x,int y,int z){return new Point(this.x+x,this.y+y,this.z+z);}
     }
     public record Facade(int x,int y,int z,int u,int v){}
-    public record Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade){
+    public record Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius){
+        public Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade){this(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,32);}
         public Stage{
+            if(watchRadius<4||watchRadius>128)throw new IllegalArgumentException("Watch radius must be 4–128 blocks");
             if(!name.matches("[A-Za-z0-9_-]{1,40}")||worldKey==null||dimension==null||dimension.isBlank()||dimension.length()>160||facing==null||warp==null||!warp.matches("[A-Za-z0-9_-]{0,48}"))throw new IllegalArgumentException("Invalid stage");
             int sx=maxX-minX+1,sy=maxY-minY+1,sz=maxZ-minZ+1;
             if(Math.abs((long)minX)>29_999_900||Math.abs((long)maxX)>29_999_900||Math.abs((long)minZ)>29_999_900||Math.abs((long)maxZ)>29_999_900||minY< -2048||maxY>2048||sx<1||sy<1||sz<1||sx>160||sy>160||sz>160||(long)sx*sy*sz>1_048_576L||(facing.dx()==0?sz:sx)>64)throw new IllegalArgumentException("Stage bounds exceed 160×160×64 or volume limit");
@@ -56,11 +58,12 @@ public final class PartyNightShowSetup {
             switch(facing){case NORTH->{x=maxX-u;z=minZ+depth;}case SOUTH->{x=minX+u;z=maxZ-depth;}case WEST->{x=minX+depth;z=minZ+u;}case EAST->{x=maxX-depth;z=maxZ-u;}default->throw new IllegalStateException();}
             return new Point(x+.5,minY+v+.5,z+.5);
         }
-        Stage geometry(int a,int b,int c,int d,int e,int f,Facing direction,Point anchor){return new Stage(name,worldKey,dimension,a,b,c,d,e,f,direction,viewer,anchor,warp,List.of());}
-        Stage withViewer(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,p,center,warp,facade);}
-        Stage withCenter(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,p,warp,facade);}
-        Stage withWarp(String value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,value,facade);}
-        Stage withFacade(List<Facade> samples){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,samples);}
+        Stage geometry(int a,int b,int c,int d,int e,int f,Facing direction,Point anchor){return new Stage(name,worldKey,dimension,a,b,c,d,e,f,direction,viewer,anchor,warp,List.of(),watchRadius);}
+        Stage withViewer(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,p,center,warp,facade,watchRadius);}
+        Stage withCenter(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,p,warp,facade,watchRadius);}
+        Stage withWarp(String value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,value,facade,watchRadius);}
+        Stage withWatchRadius(int radius){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,radius);}
+        Stage withFacade(List<Facade> samples){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,samples,watchRadius);}
     }
     private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("party-night-show-stages.json");
     private static final Path EXPORT=FabricLoader.getInstance().getConfigDir().resolve("party-night-show-exports");
@@ -85,7 +88,7 @@ public final class PartyNightShowSetup {
     static JsonObject encodeStage(Stage s){
         var j=new JsonObject();j.addProperty("name",s.name());j.addProperty("dimension",s.dimension());j.addProperty("facing",s.facing().name());
         j.add("min",point(new Point(s.minX(),s.minY(),s.minZ())));j.add("max",point(new Point(s.maxX(),s.maxY(),s.maxZ())));
-        j.add("center",point(s.center()));if(s.viewer()!=null)j.add("viewer",point(s.viewer()));j.addProperty("warp",s.warp());
+        j.add("center",point(s.center()));if(s.viewer()!=null)j.add("viewer",point(s.viewer()));j.addProperty("warp",s.warp());j.addProperty("watchRadius",s.watchRadius());
         StringJoiner packed=new StringJoiner(",");
         for(var f:s.facade()){int d=switch(s.facing()){case NORTH->f.z()-s.minZ();case SOUTH->s.maxZ()-f.z();case WEST->f.x()-s.minX();case EAST->s.maxX()-f.x();};
             packed.add(Integer.toString((d*s.height()+f.v())*s.width()+f.u(),36));}
@@ -96,7 +99,7 @@ public final class PartyNightShowSetup {
     private static Stage decode(JsonObject data,String world){
         Point min=point(data.get("min")),max=point(data.get("max"));Facing facing=Facing.valueOf(data.get("facing").getAsString());
         Stage s=new Stage(data.get("name").getAsString(),world,data.get("dimension").getAsString(),integral(min.x()),integral(min.y()),integral(min.z()),integral(max.x()),integral(max.y()),integral(max.z()),facing,
-            data.has("viewer")?point(data.get("viewer")):null,data.has("center")?point(data.get("center")):null,data.has("warp")?data.get("warp").getAsString():"",List.of());
+            data.has("viewer")?point(data.get("viewer")):null,data.has("center")?point(data.get("center")):null,data.has("warp")?data.get("warp").getAsString():"",List.of(),data.has("watchRadius")?data.get("watchRadius").getAsInt():32);
         String packed=data.has("facade")?data.get("facade").getAsString():"";
         if(packed.length()>32768)throw new IllegalArgumentException("Facade data too large");
         ArrayList<Facade> list=new ArrayList<>();if(!packed.isBlank())for(String item:packed.split(",",-1)){
@@ -233,6 +236,7 @@ public final class PartyNightShowSetup {
         root.then(ClientCommands.literal("warp").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b))
             .then(ClientCommands.argument("warp",StringArgumentType.word()).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->s.withWarp(StringArgumentType.getString(c,"warp").equalsIgnoreCase("none")?"":StringArgumentType.getString(c,"warp")))))));
         root.then(ClientCommands.literal("goto").then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->{try{Stage s=require(StringArgumentType.getString(c,"name"));var p=Minecraft.getInstance().player;if(p==null||s.warp().isBlank())return say(c.getSource(),"No arrival warp configured.",false);p.connection.sendCommand("warp "+s.warp());return say(c.getSource(),"Requested /warp "+s.warp(),true);}catch(Exception e){return say(c.getSource(),e.getMessage(),false);}})));
+        root.then(ClientCommands.literal("watchradius").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("blocks",IntegerArgumentType.integer(4,128)).executes(c->update("",c.getSource(),s->s.withWatchRadius(IntegerArgumentType.getInteger(c,"blocks")))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->s.withWatchRadius(IntegerArgumentType.getInteger(c,"blocks")))))));
         root.then(ClientCommands.literal("list").executes(c->list(c.getSource())));
         root.then(ClientCommands.literal("hide").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->{previewName="";return say(c.getSource(),"Stage outline hidden.",true);}));
         return root;
@@ -255,7 +259,7 @@ public final class PartyNightShowSetup {
             if(s.facing().dx()==0){double f=s.frontZ();line(out,pose,a,b,f,x,b,f,cyan,6);line(out,pose,a,y,f,x,y,f,cyan,6);line(out,pose,a,b,f,a,y,f,cyan,6);line(out,pose,x,b,f,x,y,f,cyan,6);}
             else{double f=s.frontX();line(out,pose,f,b,c,f,b,z,cyan,6);line(out,pose,f,y,c,f,y,z,cyan,6);line(out,pose,f,b,c,f,y,c,cyan,6);line(out,pose,f,b,z,f,y,z,cyan,6);}
             Point p=s.center();line(out,pose,p.x()-.65,p.y(),p.z(),p.x()+.65,p.y(),p.z(),gold,5);line(out,pose,p.x(),p.y()-.65,p.z(),p.x(),p.y()+.65,p.z(),gold,5);line(out,pose,p.x(),p.y(),p.z()-.65,p.x(),p.y(),p.z()+.65,gold,5);
-            if(s.viewer()!=null){Point v=s.viewer();line(out,pose,v.x(),v.y(),v.z(),v.x(),v.y()+2,v.z(),gold,5);line(out,pose,v.x(),v.y()+1.5,v.z(),s.frontX(),(b+y)/2,s.frontZ(),gold,2);}
+            if(s.viewer()!=null){Point v=s.viewer();line(out,pose,v.x(),v.y(),v.z(),v.x(),v.y()+2,v.z(),gold,5);line(out,pose,v.x(),v.y()+1.5,v.z(),s.frontX(),(b+y)/2,s.frontZ(),gold,2);for(int i=0;i<64;i++){double aa=i*Math.PI/32,bb=(i+1)*Math.PI/32,rr=s.watchRadius();line(out,pose,v.x()+rr*Math.cos(aa),v.y()+.06,v.z()+rr*Math.sin(aa),v.x()+rr*Math.cos(bb),v.y()+.06,v.z()+rr*Math.sin(bb),0xffffa84a,3);}}
         });
     }
 }

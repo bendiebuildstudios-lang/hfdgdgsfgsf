@@ -36,6 +36,14 @@ public final class PartyNightShow {
     private static Object world;
     private static String session="",owner="",ignored="";
     private static boolean shared,remote,audioAttempted,reduced;
+    private static Object personalNightConnection;
+    private static final java.nio.file.Path NIGHT_PREF=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("partygames-night-show-autonight.txt");
+    private static boolean personalNightEnabled=readNightPreference();
+    private static boolean readNightPreference(){try{return !java.nio.file.Files.exists(NIGHT_PREF)||!java.nio.file.Files.readString(NIGHT_PREF).trim().equalsIgnoreCase("off");}catch(Exception e){return true;}}
+    private static void setNightPreference(boolean value){personalNightEnabled=value;try{java.nio.file.Files.writeString(NIGHT_PREF,value?"on":"off");}catch(Exception ignored){}if(!value)leaveWatchArea();}
+    private static void leaveWatchArea(){Object previous=personalNightConnection;personalNightConnection=null;var c=Minecraft.getInstance();if(previous!=null&&c.player!=null&&c.player.connection==previous){try{c.player.connection.sendCommand("ptime reset");}catch(RuntimeException ignored){}}}
+    private static void watchArea(){var c=Minecraft.getInstance();var v=stage==null?null:stage.viewer();boolean inside=personalNightEnabled&&v!=null&&c.player!=null&&world==c.level&&Math.abs(c.player.getY()-v.y())<=24&&Math.pow(c.player.getX()-v.x(),2)+Math.pow(c.player.getZ()-v.z(),2)<=Math.pow(stage.watchRadius(),2);if(!inside){leaveWatchArea();return;}if(personalNightConnection==c.player.connection)return;leaveWatchArea();try{c.player.connection.sendCommand("ptime night");personalNightConnection=c.player.connection;}catch(RuntimeException ignored){}}
+    public static LiteralArgumentBuilder<FabricClientCommandSource> autoNightCommand(){return ClientCommands.literal("autonight").then(ClientCommands.literal("on").executes(c->{setNightPreference(true);return feedback(c.getSource(),"Personal night mode enabled for this client.",true);})).then(ClientCommands.literal("off").executes(c->{setNightPreference(false);return feedback(c.getSource(),"Personal night mode disabled for this client.",true);}));}
     private static long startAt,sequence,lastSequence;
     private static int ticks,pairIndex=-1;
     private static NightShowFrames.Pair pair;
@@ -124,7 +132,7 @@ public final class PartyNightShow {
     public static boolean active(){return stage!=null;}
     private static void retire(String id){if(id==null||id.isEmpty())return;RETIRED.add(id);while(RETIRED.size()>32)RETIRED.remove(RETIRED.iterator().next());}
     private static void clear(){
-        retire(session);if(sound!=null){try{Minecraft.getInstance().getSoundManager().stop(sound);}catch(RuntimeException ignored){}sound=null;}
+        leaveWatchArea();retire(session);if(sound!=null){try{Minecraft.getInstance().getSoundManager().stop(sound);}catch(RuntimeException ignored){}sound=null;}
         stage=null;world=null;session=owner="";shared=remote=false;pair=null;pairIndex=-1;cells=List.of();
     }
     private static void publish(boolean active){
@@ -179,13 +187,14 @@ public final class PartyNightShow {
             }finally{loading=null;}
             if(data!=null){if(stage!=null)buildCells();if(pending!=null)beginPending();}
         }
-        if(stage==null)return;
+        if(stage==null){leaveWatchArea();return;}
         if(c.level==null||world!=c.level||shared&&!PartyGamesRelayClient.isConnected()||
             remote&&!host(owner)||shared&&!remote&&!PartyGamesRelayClient.isHost()){
             clear();return;
         }
         long ms=elapsed();
         if(ms>END){if(!remote)publish(false);clear();notice("Night show finished.");return;}
+        watchArea();
         // Clock/audio remain tied to the supplied soundtrack even if the graphics file is loading.
         audio(ms);
         if(data!=null&&ms>=0){
@@ -265,7 +274,7 @@ public final class PartyNightShow {
             point(out,pose,(float)x*scale,(float)y*scale,color,alpha,scale,rx,rz,nx,nz,plane,low);
         }
         if(f>=.5)for(int j=0;j<b.count();j+=stride)if(!pair.matched()[j])
-            point(out,pose,b.x()[j]*scale,b.y()[j]*scale,b.color()[j],(int)(255*(2*f-1)),scale,rx,rz,nx,nz,low);
+            point(out,pose,b.x()[j]*scale,b.y()[j]*scale,b.color()[j],(int)(255*(2*f-1)),scale,rx,rz,nx,nz,plane,low);
     }
     private static void point(VertexConsumer out,PoseStack.Pose pose,float side,float y,int color,int alpha,float scale,float rx,float rz,float nx,float nz,float plane,boolean low){
         if(alpha<=12||NightShowFrames.intensity(color)<10)return;

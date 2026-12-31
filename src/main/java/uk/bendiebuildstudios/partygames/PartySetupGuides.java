@@ -110,6 +110,7 @@ final class PartySetupGuides {
         "Create a named nighttime show with /amap show create <name>. Look at opposite corners of the target facade and set /amap show pos1 <name> and pos2 <name>.",
         "Use /amap show facing north|east|south|west <name> for its front direction. Move the outline with /amap show move forward|backward|left|right|up|down <blocks> <name> and resize with /amap show expand width|height|depth <blocks> <name>.",
         "Use /amap show preview <name> to check the hologram, /amap show center <name> to set the looked-at center, and /amap show viewer <name> while standing at the intended viewing location.",
+        "Set the watch radius around your viewer marker with /amap show watchradius <blocks> <name> (default 32). During a synced show, each participating client sets personal night on entry and requests a reset on exit. A player can use /amap show autonight off to opt out.",
         "Load the chunks containing the facade and run /amap show scan <name>. Use /amap show export <name> to save its coordinates. No server blocks are changed.",
         "When the placement is ready, /amap show test <name> rehearses locally. /amap show start <name> begins a synchronized party performance. /amap show stop ends it. All visual effects are virtual."
     );
