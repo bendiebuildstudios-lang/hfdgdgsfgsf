@@ -21,6 +21,8 @@ public final class BingoHallManager {
     private static Point waypoint;
     private static Point warpPoint;
     private static boolean waypointTracking;
+    private static String activeWarpCommand="", defaultWarpCommand;
+    private static final String LEGACY_WARP="/warp shmoozies";
     private BingoHallManager() {}
 
     private static Path directory() {
@@ -62,15 +64,50 @@ public final class BingoHallManager {
         if(!Files.isRegularFile(file(id)))return;
         try{var data=JsonParser.parseString(Files.readString(file(id))).getAsJsonObject();
             var wp=readPoint(data.get("waypoint"));var warp=readPoint(data.get("warpPoint"));
-            activeHall=id;waypoint=wp;warpPoint=warp;waypointTracking=false;
+            activeHall=id;waypoint=wp;warpPoint=warp;activeWarpCommand=readWarpCommand(data);waypointTracking=false;
         }catch(Exception ignored){}
     }
-    public static void announceBingoStart() {
-        Minecraft client=Minecraft.getInstance();
+    private static Path warpSettings(){return directory().resolveSibling("bingo-warp-command.json");}
+    private static String readWarpCommand(JsonObject data){
+        try{return BingoWarpCommand.normalize(data.has("warpCommand")?data.get("warpCommand").getAsString():"");}
+        catch(RuntimeException ignored){return "";}
+    }
+    private static String globalWarp(){
+        if(defaultWarpCommand==null){
+            defaultWarpCommand=LEGACY_WARP;
+            try{String cmd=readWarpCommand(JsonParser.parseString(Files.readString(warpSettings())).getAsJsonObject());if(!cmd.isBlank())defaultWarpCommand=cmd;}
+            catch(Exception ignored){}
+        }
+        return defaultWarpCommand;
+    }
+    public static String travelCommand(){return activeWarpCommand.isBlank()?globalWarp():activeWarpCommand;}
+    public static int setTravelCommand(String requested,String value,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+        boolean all=requested.equalsIgnoreCase("all");
+        String hall=all?"all":resolveTarget(requested,source);if(hall.isBlank())return 0;
+        String command=BingoWarpCommand.normalize(value);
+        if(command.isBlank()){source.sendFeedback(Component.literal("§cEnter a travel command, for example /visit bendie."));return 0;}
+        try{
+            Path path=all?warpSettings():file(hall);
+            JsonObject data=all?new JsonObject():JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+            data.addProperty("warpCommand",command);
+            Files.createDirectories(path.getParent());
+            Path tmp=path.resolveSibling(path.getFileName()+".tmp");
+            Files.writeString(tmp,data.toString(),StandardCharsets.UTF_8);
+            try{Files.move(tmp,path,java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+            catch(java.nio.file.AtomicMoveNotSupportedException e){Files.move(tmp,path,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+            if(all)defaultWarpCommand=command;else if(hall.equals(activeHall))activeWarpCommand=command;
+            source.sendFeedback(Component.literal("§aBingo travel command for "+(all?"all halls without an override":hall)+": "+command+" (announcement only; not executed)."));
+            return 1;
+        }catch(Exception e){source.sendFeedback(Component.literal("§cCould not save Bingo travel command: "+e.getMessage()));return 0;}
+    }
+    public static void announceBingoStart(){announceBingoStart(activeHall,travelCommand());}
+    public static void announceBingoStart(String hall,String command) {
+        Minecraft client = Minecraft.getInstance();
         if(client.player==null)return;
-        String place=activeHall.isBlank()?"the selected Bingo venue":activeHall;
+        String place=hall!=null&&hall.matches("[A-Za-z0-9_-]{1,80}")?hall:"the selected Bingo venue";
+        String travel=BingoWarpCommand.normalize(command);
         client.player.sendSystemMessage(Component.literal("§6BINGO IS STARTING AT "+place.toUpperCase(java.util.Locale.ROOT)+"!"));
-        client.player.sendSystemMessage(Component.literal("§eGoing to the hall is OPTIONAL. To join in person, use /warp shmoozies."));
+        if(!travel.isBlank())client.player.sendSystemMessage(Component.literal("§eGoing to the hall is OPTIONAL. To join in person, use "+travel+"."));
     }
     public static int create(String requested, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         String name = safeName(requested);
@@ -89,7 +126,7 @@ public final class BingoHallManager {
             JsonObject data = new JsonObject();
             data.addProperty("name", name);
             Files.writeString(target, data.toString(), StandardCharsets.UTF_8);
-            activeHall = name; waypoint = null; warpPoint = null; waypointTracking = false;
+            activeHall = name; waypoint = null; warpPoint = null; activeWarpCommand=""; waypointTracking = false;
             source.sendFeedback(Component.literal("§aCreated Bingo hall " + name + ". Bingo NPC setup and animations will be saved separately for this hall."));
             return 1;
         } catch (IOException ex) {
@@ -122,6 +159,7 @@ public final class BingoHallManager {
             activeHall = name;
             waypoint = readPoint(data.get("waypoint"));
             warpPoint = readPoint(data.get("warpPoint"));
+            activeWarpCommand=readWarpCommand(data);
             waypointTracking = false;
             source.sendFeedback(Component.literal("§a" + (editing ? "Editing" : "Active Bingo hall") + ": " + name + ". Minigame maps are unchanged."));
             return 1;
@@ -212,7 +250,7 @@ public final class BingoHallManager {
         String hall=resolveTarget(requested,source); if(hall.isBlank())return 0;
         try{
             JsonObject data=JsonParser.parseString(Files.readString(file(hall),StandardCharsets.UTF_8)).getAsJsonObject();
-            source.sendFeedback(Component.literal("§e"+hall+(hall.equals(activeHall)?" (active)":"")+": warp "+readPoint(data.get("warpPoint"))+" • waypoint "+readPoint(data.get("waypoint"))));
+            source.sendFeedback(Component.literal("§e"+hall+(hall.equals(activeHall)?" (active)":"")+": warp "+readPoint(data.get("warpPoint"))+" • waypoint "+readPoint(data.get("waypoint"))+" • travel command "+(readWarpCommand(data).isBlank()?globalWarp():readWarpCommand(data))));
             return BingoHologramManager.status(hall,source);
         }catch(Exception e){source.sendFeedback(Component.literal("§cCould not read hall "+hall+": "+e.getMessage()));return 0;}
     }

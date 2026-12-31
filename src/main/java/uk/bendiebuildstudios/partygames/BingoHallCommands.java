@@ -51,6 +51,12 @@ final class BingoHallCommands {
         for(String name:List.of("create","edit","use","list","waypoint","track","addwarp"))
             bmap.addChild(alias(name,venue.getChild(name)).build());
         bmap.addChild(alias("warp",venue.getChild("addwarp")).build());
+        var travel=ClientCommands.literal("warpcommand").then(ClientCommands.argument("hall",StringArgumentType.word())
+            .suggests((c,b)->{var names=new java.util.ArrayList<String>(BingoHallManager.hallNames());names.add("all");return SharedSuggestionProvider.suggest(names,b);})
+            .then(ClientCommands.argument("command",StringArgumentType.greedyString())
+                .executes(c->BingoHallManager.setTravelCommand(target(c),StringArgumentType.getString(c,"command"),c.getSource()))));
+        venue.addChild(travel.build());
+        bmap.addChild(alias("warpcommand",venue.getChild("warpcommand")).build());
 
         extend(bmap.getChild("setupnpc"),PartyBingoNpc::setup);
         extend(bmap.getChild("recordwalk"),PartyBingoNpc::recordWalk);

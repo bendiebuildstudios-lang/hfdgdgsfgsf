@@ -40,11 +40,12 @@ jobs:
           bash tests/menu-command-smoke.sh
           bash tests/quick-duel-smoke.sh
           mkdir -p /tmp/c4table
-          javac -d /tmp/c4table src/main/java/uk/bendiebuildstudios/partygames/BoardWinningLine.java src/main/java/uk/bendiebuildstudios/partygames/ConnectFourTableGeometry.java tests/ConnectFourTableSmoke.java tests/BoardWinningLineSmoke.java src/main/java/uk/bendiebuildstudios/partygames/TableSeatOrientation.java tests/TableSeatOrientationSmoke.java src/main/java/uk/bendiebuildstudios/partygames/BingoSeatLayout.java tests/BingoSeatLayoutSmoke.java
+          javac -d /tmp/c4table src/main/java/uk/bendiebuildstudios/partygames/BoardWinningLine.java src/main/java/uk/bendiebuildstudios/partygames/ConnectFourTableGeometry.java tests/ConnectFourTableSmoke.java tests/BoardWinningLineSmoke.java src/main/java/uk/bendiebuildstudios/partygames/TableSeatOrientation.java tests/TableSeatOrientationSmoke.java src/main/java/uk/bendiebuildstudios/partygames/BingoSeatLayout.java tests/BingoSeatLayoutSmoke.java src/main/java/uk/bendiebuildstudios/partygames/BingoWarpCommand.java tests/BingoWarpCommandSmoke.java
           java -cp /tmp/c4table uk.bendiebuildstudios.partygames.ConnectFourTableSmoke
           java -cp /tmp/c4table uk.bendiebuildstudios.partygames.BoardWinningLineSmoke
           java -cp /tmp/c4table uk.bendiebuildstudios.partygames.TableSeatOrientationSmoke
           java -cp /tmp/c4table uk.bendiebuildstudios.partygames.BingoSeatLayoutSmoke
+          java -cp /tmp/c4table uk.bendiebuildstudios.partygames.BingoWarpCommandSmoke
           bash tests/drawing-smoke.sh
           bash tests/hangman-smoke.sh
           bash tests/family-cards-smoke.sh

@@ -94,7 +94,8 @@ public final class PartyGamesGameState {
         // Choose a single voice recording before generating any player's card.
         deadpoolRecording = DeadpoolCall.validRecording(recording);
         hideBingoHeadsForHunger = false;
-        BingoHallManager.selectPreset(selectedMode,imageTheme);BingoHallManager.announceBingoStart();
+        BingoHallManager.selectPreset(selectedMode,imageTheme);
+        if(!PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost())BingoHallManager.announceBingoStart();
         gameId = UUID.randomUUID().toString();
         acceptedRemoteClaims.clear();
         stageWinners.clear();
@@ -607,6 +608,8 @@ public final class PartyGamesGameState {
     public static JsonObject relaySnapshot() {
         JsonObject snapshot = new JsonObject();
         snapshot.addProperty("gameId", gameId);
+        snapshot.addProperty("bingoHall",BingoHallManager.activeHallName());
+        snapshot.addProperty("bingoTravelCommand",BingoHallManager.travelCommand());
         snapshot.addProperty("mode", mode.name());
         snapshot.addProperty("imageTheme", imageTheme.name());
         snapshot.addProperty("deadpoolRecording", deadpoolRecording);
@@ -681,6 +684,8 @@ public final class PartyGamesGameState {
                 if (remoteMode == Mode.IMAGE_5X5) startImageBingo(remoteTheme, remoteDeadpoolRecording);
                 else start(remoteMode);
                 gameId = remoteGameId;
+                if(snapshot.has("bingoTravelCommand"))BingoHallManager.announceBingoStart(snapshot.has("bingoHall")?snapshot.get("bingoHall").getAsString():"",snapshot.get("bingoTravelCommand").getAsString());
+                else BingoHallManager.announceBingoStart();
                 boolean showingRemoteTutorial = Minecraft.getInstance().gui.screen() instanceof PartyGamesTutorialScreen tutorial
                     && tutorial.isRemotePreview();
                 if (!showingRemoteTutorial)
