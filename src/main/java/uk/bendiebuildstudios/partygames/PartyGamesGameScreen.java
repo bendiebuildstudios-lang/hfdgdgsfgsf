@@ -411,7 +411,7 @@ public final class PartyGamesGameScreen extends Screen {
         } else if (PartyGamesGameState.active && !PartyGamesGameState.won) drawAnnouncer(graphics);
         String spokenCaption=PartyGamesAudio.currentCaption();
         if(PartyGamesGameState.active && !PartyGamesGameState.won && !PartyBingoPopout.hideSubtitles() && !spokenCaption.isBlank()){
-            int captionWidth=Math.min(600,this.width-180);
+            int captionWidth=Math.max(24,Math.min(280,this.width/2-24));
             java.util.List<String> lines=new java.util.ArrayList<>();
             StringBuilder line=new StringBuilder();
             for(String word:spokenCaption.split("\\s+")){
@@ -435,10 +435,12 @@ public final class PartyGamesGameScreen extends Screen {
             int lineHeight=11;
             int captionBase=boardBottomForCaption>0?Math.min(this.height-58,boardBottomForCaption+18):88;
             int captionY=captionBase-(lines.size()-1)*lineHeight;
-            graphics.fill(centre-captionWidth/2-8,captionY-5,centre+captionWidth/2+8,
-                captionY+lines.size()*lineHeight+3,0xCC101827);
+            // Keep short captions snug around their actual text, not a fixed screen-wide banner.
+            int actualWidth=Math.min(captionWidth,lines.stream().mapToInt(this.font::width).max().orElse(0))+12;
+            int left=centre-actualWidth/2;
+            graphics.fill(left,captionY-5,left+actualWidth,captionY+lines.size()*lineHeight+3,0xCC101827);
             for(int i=0;i<lines.size();i++)
-                graphics.centeredText(this.font,Component.literal(lines.get(i)),centre,captionY+i*lineHeight,0xFFFFFFFF);
+                graphics.centeredText(this.font,Component.literal(this.font.plainSubstrByWidth(lines.get(i),captionWidth)),centre,captionY+i*lineHeight,0xFFFFFFFF);
         }
         // Compact, clearly labelled claim button at the bottom-right.
         graphics.fill(this.width - 132, this.height - 46, this.width - 16, this.height - 16, 0xFFFFD83D);
