@@ -193,7 +193,7 @@ public final class BingoCardTables {
     }
     public static boolean interact(){
         var c=Minecraft.getInstance();
-        if(c.player==null||!PartyGamesGameState.active||PartyMinigameState.active()||!(c.hitResult instanceof BlockHitResult hit))return false;
+        if(c.player==null||!PartyGamesRelayClient.hasPartyMembership()||!PartyGamesGameState.active||PartyMinigameState.active()||!(c.hitResult instanceof BlockHitResult hit))return false;
         Table t=findLooked(activeTables());
         if(t==null&&local!=null&&local.block().equals(hit.getBlockPos()))t=local;
         if(t==null){for(var remote:remotes.values())if(remote.display().table().block().equals(hit.getBlockPos())){t=remote.display().table();break;}}
@@ -234,11 +234,11 @@ public final class BingoCardTables {
         if(best==null){manuallyHidden=null;if(local!=null&&local.linked())hide();return;}
         if(manuallyHidden!=null&&sameBlock(best,manuallyHidden))return;
         double distance=best.chairDistance(c.player.getX(),c.player.getY(),c.player.getZ());
-        if(PartyGamesRelayClient.isConnected())for(var p:c.level.players())if(p!=c.player&&PartyGamesRelayClient.players().stream().anyMatch(member->PartyGamesRelayClient.playerName(member.id()).equalsIgnoreCase(p.getGameProfile().name()))){
+        if(PartyGamesRelayClient.isConnected())for(var p:c.level.players())if(p!=c.player&&PartyGamesRelayClient.players().stream().anyMatch(member->member.uuid().equalsIgnoreCase(p.getUUID().toString()))){
             Table other=nearestChair(tables,p.getX(),p.getY(),p.getZ());
             if(other==null||!sameBlock(best,other))continue;
             double d=best.chairDistance(p.getX(),p.getY(),p.getZ());
-            if(d<distance-1e-6||Math.abs(d-distance)<1e-6&&p.getGameProfile().name().compareToIgnoreCase(c.player.getGameProfile().name())<0){if(local!=null&&local.linked())hide();return;}
+            if(d<distance-1e-6||Math.abs(d-distance)<1e-6&&p.getUUID().compareTo(c.player.getUUID())<0){if(local!=null&&local.linked())hide();return;}
         }
         if(local==null||local.linked()&&!sameBlock(local,best))show(best);
     }
@@ -283,12 +283,14 @@ public final class BingoCardTables {
     }
     private static boolean member(String actor){return !actor.isBlank()&&PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(actor));}
     private static boolean nearbyOwner(String actor,Table t){
-        var c=Minecraft.getInstance();if(c.level==null)return false;String name=PartyGamesRelayClient.playerName(actor);
-        for(var p:c.level.players())if(p.getGameProfile().name().equalsIgnoreCase(name)&&p.distanceToSqr(t.x()+.5,t.surface(),t.z()+.5)<64&&(!t.linked()||t.chairDistance(p.getX(),p.getY(),p.getZ())<1.2*1.2))return true;
+        var c=Minecraft.getInstance();if(c.level==null)return false;
+        String uuid=PartyGamesRelayClient.players().stream().filter(p->p.id().equals(actor)).map(PartyGamesRelayClient.Player::uuid).findFirst().orElse("");
+        if(uuid.isBlank())return false;
+        for(var p:c.level.players())if(p.getUUID().toString().equalsIgnoreCase(uuid)&&p.distanceToSqr(t.x()+.5,t.surface(),t.z()+.5)<64&&(!t.linked()||t.chairDistance(p.getX(),p.getY(),p.getZ())<1.2*1.2))return true;
         return false;
     }
     public static void receive(String sender,JsonObject v){
-        if(!PartyGamesGameState.active||sender.equals(PartyGamesRelayClient.playerId())||!member(sender))return;
+        if(!PartyGamesRelayClient.hasPartyMembership()||!PartyGamesGameState.active||sender.equals(PartyGamesRelayClient.playerId())||!member(sender))return;
         try{
             if(!PartyGamesGameState.currentGameId().equals(v.get("game").getAsString()))return;
             if(v.has("kind")&&v.get("kind").getAsString().equals("layout")){
@@ -336,7 +338,7 @@ public final class BingoCardTables {
         if(!c.options.keyUse.isDown())lastUse=0;
         if(c.level!=level){hide();remotes.clear();preview=null;sharedTables=List.of();sharedScope="";lastLayout=0;level=c.level;}
         if(preview!=null&&(previewLevel!=c.level||now>previewUntil))preview=null;
-        if(!PartyGamesGameState.active||c.player==null||c.level==null){hide();manuallyHidden=null;remotes.clear();return;}
+        if(!PartyGamesRelayClient.hasPartyMembership()||!PartyGamesGameState.active||c.player==null||c.level==null){hide();manuallyHidden=null;remotes.clear();return;}
         if(local!=null&&(!localGame.equals(PartyGamesGameState.currentGameId())||!localHall.equals(effectiveHall())
             ||!localLobby.equals(PartyGamesRelayClient.lobbyCode())||c.player.distanceToSqr(local.x()+.5,local.surface(),local.z()+.5)>64))hide();
         String scope=scope();
@@ -350,9 +352,9 @@ public final class BingoCardTables {
         else remotes.entrySet().removeIf(e->now-e.getValue().updated()>EXPIRE||!member(e.getKey())||!nearbyOwner(e.getKey(),e.getValue().display().table()));
     }
     public static List<Display> displays(){
-        var result=new ArrayList<Display>();if(local!=null&&PartyGamesGameState.active)result.add(localDisplay(local,false));
+        var result=new ArrayList<Display>();boolean live=PartyGamesRelayClient.hasPartyMembership()&&PartyGamesGameState.active;if(local!=null&&live)result.add(localDisplay(local,false));
         if(preview!=null)result.add(localDisplay(preview,!PartyGamesGameState.active));
-        if(PartyGamesGameState.active)for(var r:remotes.values())if(result.stream().noneMatch(d->sameBlock(d.table(),r.display().table())))result.add(r.display());
+        if(live)for(var r:remotes.values())if(result.stream().noneMatch(d->sameBlock(d.table(),r.display().table())))result.add(r.display());
         return List.copyOf(result);
     }
 }

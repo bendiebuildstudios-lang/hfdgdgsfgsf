@@ -52,6 +52,7 @@ public final class PartyGamesRelayClient {
         String clean = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
         if (!clean.matches("[A-HJ-NP-Z2-9]{6}")) { status = "Enter a valid six-character invite code"; return; }
         leaveSocketOnly();
+        playerId = ""; host = false; players = List.of();
         lobbyCode = clean;
         status = "Connecting...";
         URI uri = URI.create(BASE_URL.replace("https://", "wss://") + "/api/lobbies/" + clean + "/ws");
@@ -67,18 +68,20 @@ public final class PartyGamesRelayClient {
                 ws.request(1);
             }
             @Override public CompletableFuture<?> onText(WebSocket ws, CharSequence data, boolean last) {
-                if (last) handleMessage(data.toString());
+                if (last && socket == ws) handleMessage(data.toString());
                 ws.request(1);
                 return CompletableFuture.completedFuture(null);
             }
             @Override public CompletableFuture<?> onClose(WebSocket ws, int code, String reason) {
-                if (socket == ws) socket = null;
-                host = false; status = "Disconnected"; players = List.of();verifiedDeveloperIds=java.util.Set.of();
+                if (socket == ws) {
+                    socket = null; playerId = ""; host = false; status = "Disconnected"; players = List.of();verifiedDeveloperIds=java.util.Set.of();
+                }
                 return CompletableFuture.completedFuture(null);
             }
             @Override public void onError(WebSocket ws, Throwable error) {
-                if (socket == ws) socket = null;
-                host = false; status = "Connection error";
+                if (socket == ws) {
+                    socket = null; playerId = ""; host = false; players = List.of();verifiedDeveloperIds=java.util.Set.of(); status = "Connection error";
+                }
             }
         }).whenComplete((ws, error) -> {
             if (error != null) { socket = null; host = false; status = "Could not connect to party"; }
@@ -545,6 +548,10 @@ public final class PartyGamesRelayClient {
         if (ws != null && !ws.isOutputClosed()) ws.sendClose(WebSocket.NORMAL_CLOSURE, "Leaving party");
     }
     public static boolean isConnected() { WebSocket ws = socket; return ws != null && !ws.isOutputClosed(); }
+    public static boolean hasPartyMembership() {
+        String id = playerId;
+        return isConnected() && !id.isBlank() && players.stream().anyMatch(p -> id.equals(p.id()));
+    }
     public static boolean isHost() { return isConnected() && host; }
     public static String playerId() { return playerId; }
     public static String playerName(String id) {

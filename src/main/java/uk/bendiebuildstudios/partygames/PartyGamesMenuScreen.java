@@ -1693,19 +1693,14 @@ public final class PartyGamesMenuScreen extends Screen {
         pet(g,"villager","party_host",cx,80,.67f);
         g.fill(cx-90,105,cx+90,109,GOLD);
         var mc=Minecraft.getInstance();
-        var list=new java.util.ArrayList<>(PartyGamesRelayClient.players());
-        if(mc.player!=null){
-            String name=mc.player.getGameProfile().name(),uuid=mc.player.getUUID().toString();
-            if(list.stream().noneMatch(p->uuid.equalsIgnoreCase(p.uuid())||name.equalsIgnoreCase(p.name())))
-                list.add(0,new PartyGamesRelayClient.Player("local",name,list.isEmpty(),uuid));
-        }
+        // No synthetic local member: only the relay-confirmed party roster occupies seats.
+        var list=PartyGamesRelayClient.hasPartyMembership()?PartyGamesRelayClient.players():java.util.List.<PartyGamesRelayClient.Player>of();
         int rows=Math.max(3,(list.size()+3)/4),rh=Math.max(1,(height-176)/rows);
         for(int i=0;i<rows*4;i++){
             int x=cx+(i%4*2-3)*Math.min(53,width/9),y=111+i/4*rh;
             int size=Math.max(6,Math.min(24,rh-10));
             boolean occupied=i<list.size(),host=occupied&&list.get(i).host();
-            pad(g,x-21,y,42,Math.max(10,rh-2),host?GOLD:0xff69385b);
-            g.fill(x-16,y+3,x+16,y+rh-4,0xff48203d);
+            // The chair back is drawn below the avatar; no head-level border or panel.
             if(occupied){
                 var person=list.get(i);
                 zones.add(new Area(x-21,y,42,Math.max(10,rh-2),()->PartyProfiles.open(person)));
