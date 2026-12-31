@@ -15,7 +15,7 @@ public final class HungerBowVisual {
     private HungerBowVisual(){}
     public static void begin(LocalPlayer player,ItemStack stack){
         end();var mc=Minecraft.getInstance();
-        if(!PartyMinigameState.hungerVirtualBowActive()||stack==null||!stack.is(Items.BOW)||mc.screen!=null||!mc.options.keyUse.isDown()){
+        if(!PartyMinigameState.hungerVirtualBowActive()||stack==null||!stack.is(Items.BOW)||mc.gui.screen()!=null||!mc.options.keyUse.isDown()){
             started=lastFrame=0;return;
         }
         long now=System.nanoTime();
