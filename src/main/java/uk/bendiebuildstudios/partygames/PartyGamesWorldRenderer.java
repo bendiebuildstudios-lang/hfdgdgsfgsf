@@ -299,7 +299,7 @@ public final class PartyGamesWorldRenderer {
                     .map(info->info.getProfile()).findFirst().orElse(null);
             if (profile == null) profile = new com.mojang.authlib.GameProfile(
                 java.util.UUID.nameUUIDFromBytes(("OfflinePlayer:"+champ.name).getBytes(java.nio.charset.StandardCharsets.UTF_8)), champ.name);
-            winnerNpc = new net.minecraft.client.player.RemotePlayer(client.level, profile);
+            winnerNpc = new PartySkinPlayer(client.level, profile);
             winnerNpc.setId(-79001);
             winnerNpcLevel = client.level;
             winnerNpcName = champ.name;
@@ -323,7 +323,7 @@ public final class PartyGamesWorldRenderer {
         if(c.level==null||!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES)return;
         if(PartyMinigameState.hungerTraining())return;
         for(var p:PartyMinigameState.players())if(p.alive&&p.botPositionSet){
-            var npc=new net.minecraft.client.player.RemotePlayer(c.level,new com.mojang.authlib.GameProfile(
+            var npc=new PartySkinPlayer(c.level,new com.mojang.authlib.GameProfile(
                 java.util.UUID.nameUUIDFromBytes(p.id.getBytes(java.nio.charset.StandardCharsets.UTF_8)),p.name.replace(" ","_")));
             npc.setPos(p.botX,p.botY,p.botZ);npc.setId(-78000-Math.abs(p.id.hashCode()%1000));
             var render=c.getEntityRenderDispatcher().extractEntity(npc,1f);
@@ -818,7 +818,7 @@ public final class PartyGamesWorldRenderer {
             var model=models.get(p.id);
             if(model==null||model.level()!=mc.level){
                 var profile=entity==null?new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes(p.id.getBytes(java.nio.charset.StandardCharsets.UTF_8)),p.name):entity.getGameProfile();
-                model=new net.minecraft.client.player.RemotePlayer(mc.level,profile);
+                model=new PartySkinPlayer(mc.level,profile);
                 model.setId(-81000-models.size());models.put(p.id,model);
             }
             double x=p.deadBody?p.deadX:p.botX,y=p.deadBody?p.deadY+.24:p.botY,z=p.deadBody?p.deadZ:p.botZ;

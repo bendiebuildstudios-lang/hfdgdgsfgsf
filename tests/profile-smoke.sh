@@ -262,3 +262,30 @@ public class PartyListTest {
 TEST
 javac -d "$p" "$p/PartyListParser.java" "$p/PartyListTest.java"
 java -cp "$p" uk.bendiebuildstudios.partygames.PartyListTest
+
+cp src/main/java/uk/bendiebuildstudios/partygames/PartyLobbyLayout.java "$p/"
+cat > "$p/PartyLobbyLayoutTest.java" <<'TEST'
+package uk.bendiebuildstudios.partygames;
+public class PartyLobbyLayoutTest {
+    public static void main(String[] args){
+        for(int w:new int[]{320,426,640,960})for(int h:new int[]{180,240,360,540})for(int count=0;count<=15;count++){
+            var slots=PartyLobbyLayout.slots(w,h,count);
+            if(slots.size()!=(count>4?8:4))throw new AssertionError("slot count");
+            for(var s:slots){
+                if(s.x()<0||s.x()>=w||s.floor()>h-40||s.modelSize()<1||s.avatarTop()>=s.floor())
+                    throw new AssertionError("stage bounds "+s);
+                if(!s.petHit(s.petX(),s.floor()-s.petSize()/2.0))throw new AssertionError("pet click");
+            }
+            if(count>4){
+                var rear=slots.stream().filter(s->s.index()==4).findFirst().orElseThrow();
+                var front=slots.stream().filter(s->s.index()==0).findFirst().orElseThrow();
+                if(rear.floor()>=front.floor()||rear.radiusX()>=front.radiusX())throw new AssertionError("rear row");
+            }
+            if((PartyLobbyLayout.overflowInset(w,count)>0)!=(count>8))throw new AssertionError("overflow");
+        }
+        System.out.println("PASS party stage layout, podium count and pet hitboxes");
+    }
+}
+TEST
+javac -d "$p" "$p/PartyLobbyLayout.java" "$p/PartyLobbyLayoutTest.java"
+java -cp "$p" uk.bendiebuildstudios.partygames.PartyLobbyLayoutTest

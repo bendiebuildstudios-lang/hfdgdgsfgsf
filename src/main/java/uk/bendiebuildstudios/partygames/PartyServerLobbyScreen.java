@@ -14,24 +14,44 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.client.input.MouseButtonEvent;
 
-/** A Minecraft party showroom with models drawn outside the world. */
+/** Client-only showroom for the server's real party. */
 final class PartyServerLobbyScreen extends Screen {
     private final Map<String,RemotePlayer> avatars=new HashMap<>();
-    private int page;
+    private int overflowPage;
+    private String notice="";
+    private long noticeUntil;
     private static final int INK=0xff121c2e,ICE=0xffacf5f5,GOLD=0xffffdf7b,WHITE=0xfff2f7ff;
     PartyServerLobbyScreen(){super(Component.literal("Server party"));}
-    private int capacity(){return Math.max(1,Math.min(5,(width-24)/104));}
-    private int pages(){return Math.max(1,(PartyServerLobby.members().size()+capacity()-1)/capacity());}
-    void refreshMembers(){page=Math.max(0,Math.min(page,pages()-1));avatars.clear();init();}
+    private List<PartyLobbyLayout.Slot> slots(){return PartyLobbyLayout.slots(width,height,PartyServerLobby.members().size());}
+    private int overflowRows(){return Math.max(1,(height-112)/17);}
+    private int overflowPages(){return Math.max(1,(Math.max(0,PartyServerLobby.members().size()-8)+overflowRows()-1)/overflowRows());}
+    private void add(String label,int x,int y,int w,int h,Runnable action){
+        addRenderableWidget(Button.builder(Component.literal(label),b->action.run()).bounds(x,y,w,h).build());
+    }
+    void refreshMembers(){
+        overflowPage=Math.max(0,Math.min(overflowPage,overflowPages()-1));
+        avatars.keySet().removeIf(name->PartyServerLobby.members().stream().noneMatch(m->m.name().equals(name)));
+        init();
+    }
+    void inviteRequested(String name){notice="Invite requested for "+name;noticeUntil=System.currentTimeMillis()+6000;}
+    private void openInvite(){Minecraft.getInstance().gui.setScreen(new PartyServerInviteScreen(this));}
     @Override protected void init(){
         clearWidgets();
-        addRenderableWidget(Button.builder(Component.literal("Refresh party"),b->PartyServerLobby.refresh()).bounds(12,height-32,100,22).build());
-        addRenderableWidget(Button.builder(Component.literal("Back"),b->onClose()).bounds(width-78,height-32,66,22).build());
-        if(pages()>1){
-            var prev=Button.builder(Component.literal("<"),b->{page--;init();}).bounds(width/2-39,height-32,22,22).build();
-            var next=Button.builder(Component.literal(">"),b->{page++;init();}).bounds(width/2+17,height-32,22,22).build();
-            prev.active=page>0;next.active=page+1<pages();addRenderableWidget(prev);addRenderableWidget(next);
+        add("Refresh party",12,height-32,92,22,PartyServerLobby::refresh);
+        add("Invite +",110,height-32,66,22,this::openInvite);
+        add("Back",width-74,height-32,62,22,this::onClose);
+        int count=PartyServerLobby.members().size();
+        for(var slot:slots())if(slot.index()>=count){
+            int size=slot.rear()?17:23;
+            add("+",slot.x()-size/2,slot.floor()-size-9,size,size,this::openInvite);
+        }
+        if(overflowPages()>1){
+            int inset=PartyLobbyLayout.overflowInset(width,count);
+            var prev=Button.builder(Component.literal("<"),b->{overflowPage--;init();}).bounds(7,height-76,18,17).build();
+            var next=Button.builder(Component.literal(">"),b->{overflowPage++;init();}).bounds(inset-24,height-76,18,17).build();
+            prev.active=overflowPage>0;next.active=overflowPage+1<overflowPages();addRenderableWidget(prev);addRenderableWidget(next);
         }
     }
     @Override public boolean isPauseScreen(){return false;}
@@ -43,9 +63,23 @@ final class PartyServerLobbyScreen extends Screen {
         return 0xff000000|r<<16|g<<8|v;
     }
     private void ellipse(GuiGraphicsExtractor g,int cx,int cy,int rx,int ry,int color){
+        rx=Math.max(1,rx);ry=Math.max(1,ry);
         for(int y=-ry;y<=ry;y++){
             int span=Math.round(rx*(float)Math.sqrt(Math.max(0,1-(y/(float)ry)*(y/(float)ry))));
             g.fill(cx-span,cy+y,cx+span+1,cy+y+1,color);
+        }
+    }
+    private void podium(GuiGraphicsExtractor g,PartyLobbyLayout.Slot s,boolean occupied,boolean local,float time){
+        int x=s.x(),y=s.floor(),rx=s.radiusX(),ry=s.radiusY();
+        ellipse(g,x,y+5,rx+3,ry+2,0x99101928);
+        ellipse(g,x,y+3,rx,ry+2,0xff101923);
+        ellipse(g,x,y+1,rx,ry+1,occupied?0xff578e98:0xff65717e);
+        ellipse(g,x,y,rx-2,ry,occupied?0xff378b8b:0xff253849);
+        ellipse(g,x,y-1,rx-5,ry-2,occupied?(local?0xffb1f7dc:0xff83cfc6):0xff142331);
+        if(occupied){
+            int glow=18+(int)(Math.sin(time*2+s.index())*12);
+            ellipse(g,x,y-1,rx+2,ry+3,(Math.max(6,glow)<<24)|0x85ffe9);
+            ellipse(g,x,y-1,rx-11,ry-3,0x239effdf);
         }
     }
     private RemotePlayer model(PartyServerLobby.Member member){
@@ -53,7 +87,7 @@ final class PartyServerLobbyScreen extends Screen {
         var existing=avatars.get(member.name());
         if(existing!=null&&existing.level()==mc.level)return existing;
         UUID id=member.uuid()!=null?member.uuid():UUID.nameUUIDFromBytes(("party:"+member.name()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        var avatar=new RemotePlayer(mc.level,new GameProfile(id,member.name())){
+        var avatar=new PartySkinPlayer(mc.level,new GameProfile(id,member.name())){
             @Override public PlayerSkin getSkin(){
                 var client=Minecraft.getInstance();
                 if(member.local()&&client.player!=null)return client.player.getSkin();
@@ -63,7 +97,7 @@ final class PartyServerLobbyScreen extends Screen {
         };
         avatar.setId(-22000-avatars.size());avatars.put(member.name(),avatar);return avatar;
     }
-    private void pet(GuiGraphicsExtractor g,PartyServerLobby.Member member,int cx,int floor,int slot,float phase){
+    private void pet(GuiGraphicsExtractor g,PartyServerLobby.Member member,PartyLobbyLayout.Slot slot,float phase){
         var companion=PartyServerLobby.companion(member);
         if(companion==null||companion.pet().isBlank())return;
         String id=companion.pet();
@@ -74,62 +108,69 @@ final class PartyServerLobbyScreen extends Screen {
         mob.setItemSlot(EquipmentSlot.MAINHAND,ItemStack.EMPTY);
         if(mob instanceof Wolf wolf)wolf.setInSittingPose(false);
         if(mob instanceof Slime slime)slime.setSize(1,true);
-        int size=Math.max(6,Math.min(Math.min(20,slot/5),(floor-90)/2));
+        int size=slot.petSize();
         if(id.equals("ender_dragon"))size=Math.max(4,size/4);
-        if(id.equals("enderman"))size=Math.max(8,size*3/4);
-        int x=cx+slot/4,y=floor-3;
-        PartyGamesGameScreen.drawPlayerPreviewSafe(g,x-slot/4,Math.max(94,y-62),x+slot/4,y+2,size,x+(int)(Math.sin(phase+2)*9),y-29,mob);
+        else if(id.equals("enderman")||id.equals("villager")||CosmeticProfile.isNpcPet(id))size=Math.max(6,size*2/3);
+        int x=slot.petX(),y=slot.feet()-1;
+        float bodyHeight=mob.getBbHeight();
+        int halfHeight=Math.max(4,Math.round(bodyHeight*size*.5f));
+        int halfWidth=Math.max(7,slot.radiusX()/2);
+        PartyGamesGameScreen.drawPlayerPreviewSafe(g,x-halfWidth,y-2*halfHeight-3,x+halfWidth,y+3,size,
+            x+(int)(Math.sin(phase+2)*12),y-halfHeight,mob);
+    }
+    private void avatar(GuiGraphicsExtractor g,PartyServerLobby.Member member,PartyLobbyLayout.Slot slot,float time){
+        var avatar=model(member);if(avatar==null)return;
+        int x=slot.x(),floor=slot.feet(),size=slot.modelSize(),top=slot.avatarTop();
+        int sway=(int)(Math.sin(time*.8+slot.index())*12);
+        PartyGamesGameScreen.drawPlayerPreviewSafe(g,x-slot.radiusX(),top-3,x+slot.radiusX(),floor+3,size,x+sway,(top+floor)/2,avatar);
+        String label=member.name();
+        int labelW=slot.radiusX()*2-4;
+        g.fill(x-Math.min(labelW,font.width(label)+8)/2,slot.nameY()-2,x+Math.min(labelW,font.width(label)+8)/2+1,slot.nameY()+10,0xd01b2e42);
+        centered(g,font.plainSubstrByWidth(label,labelW-5),x,slot.nameY(),member.leader()?GOLD:WHITE);
+    }
+    private void overflow(GuiGraphicsExtractor g,List<PartyServerLobby.Member> all){
+        int inset=PartyLobbyLayout.overflowInset(width,all.size());
+        if(inset==0)return;
+        int start=8+overflowPage*overflowRows(),end=Math.min(all.size(),start+overflowRows());
+        PartyHudStyle.panel(g,5,62,inset-10,22+Math.max(0,end-start)*17,0xff8db3cf);
+        g.text(font,Component.literal("+"+(all.size()-8)+" members"),10,69,ICE);
+        for(int i=start;i<end;i++){
+            var m=all.get(i);int y=83+(i-start)*17;
+            String id=m.uuid()==null?"":m.uuid().toString();
+            PartyGamesGameScreen.drawCompactHead(g,new PartyGamesRelayClient.Player(id,m.name(),m.leader(),id),10,y,12);
+            g.text(font,Component.literal(font.plainSubstrByWidth(m.name(),inset-34)),25,y+2,m.leader()?GOLD:WHITE);
+        }
+        if(overflowPages()>1)centered(g,(overflowPage+1)+"/"+overflowPages(),inset/2,height-72,WHITE);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
-        int ground=Math.max(90,height-65);
+        int ground=Math.max(80,height-70);
         for(int y=0;y<height;y+=2){
             int colour=blend(0xff111b37,0xff31586b,Math.min(1,y/(float)Math.max(1,ground)));
             if(y>ground)colour=blend(0xff273a4b,0xff101a2d,(y-ground)/(float)Math.max(1,height-ground));
             g.fill(0,y,width,Math.min(height,y+2),colour);
         }
-        // Stage lighting, tiled steps and a warm rim light give the showroom its own identity.
-        for(int i=0;i<10;i++){
-            int half=Math.max(1,width/2-i*width/22);
-            g.fill(width/2-half,ground-5-i*3,width/2+half,ground-3-i*3,0x1c9de9ef);
+        for(int i=0;i<11;i++){
+            int half=Math.max(1,width/2-i*width/25);
+            g.fill(width/2-half,ground+2-i*4,width/2+half,ground+4-i*4,0x1c9de9ef);
+        }
+        List<PartyServerLobby.Member> all=PartyServerLobby.members();
+        float time=(System.currentTimeMillis()%12000)/1000f;
+        for(var slot:slots()){
+            boolean occupied=slot.index()<all.size();
+            var member=occupied?all.get(slot.index()):null;
+            podium(g,slot,occupied,member!=null&&member.local(),time);
+            if(member==null)continue;
+            try{avatar(g,member,slot,time);pet(g,member,slot,time+slot.index());}catch(RuntimeException ignored){}
         }
         g.fill(0,0,width,45,INK);g.fill(0,44,width,46,0xff49cbbd);
         g.text(font,Component.literal("PARTY GAMES"),12,9,ICE);
         g.pose().pushMatrix();g.pose().scale(1.5f,1.5f);
         g.text(font,Component.literal("YOUR PARTY"),8,15,WHITE);g.pose().popMatrix();
-        String detail=PartyServerLobby.status();
+        String detail=PartyServerLobby.waiting()?"Refreshing...":PartyServerLobby.status();
         g.text(font,Component.literal(font.plainSubstrByWidth(detail,Math.max(50,width-24))),12,51,ICE);
-        List<PartyServerLobby.Member> all=PartyServerLobby.members();
-        int start=page*capacity(),count=Math.min(capacity(),Math.max(0,all.size()-start));
-        int slot=Math.min(168,(width-20)/Math.max(1,count)),modelSize=Math.max(8,Math.min(slot*5/12,(ground-98)*4/9));
-        float time=(System.currentTimeMillis()%12000)/1000f;
-        for(int i=0;i<count;i++){
-            var member=all.get(start+i);
-            int cx=width/2+(2*i-count+1)*slot/2;
-            int floor=ground-3+(member.local()?4:-5);
-            int rx=Math.min(65,slot/2-5),ry=Math.max(4,rx/5);
-            int pulse=(int)(Math.sin(time*2+i)*12)+25;
-            ellipse(g,cx,floor+4,rx+2,ry+2,0xff111c2b);
-            ellipse(g,cx,floor,rx,ry,member.local()?0xff59cbbc:0xff668796);
-            ellipse(g,cx,floor-1,rx-3,Math.max(2,ry-2),member.local()?0xff9ceee3:0xff375666);
-            ellipse(g,cx,floor-1,Math.max(2,rx-9),Math.max(2,ry-3),(pulse<<24)|0xffffff);
-            String label=member.name();
-            centered(g,font.plainSubstrByWidth(label,slot-12),cx,69,member.local()?ICE:WHITE);
-            String role=member.leader()?"PARTY LEADER":member.local()?"YOU":member.uuid()==null?"SKIN UNAVAILABLE":"PARTY MEMBER";
-            centered(g,role,cx,81,member.leader()?GOLD:0xff9dbbce);
-            try{
-                var avatar=model(member);
-                int sway=(int)(Math.sin(time*.8+i)*12),bob=(int)Math.round(Math.sin(time*1.3+i));
-                var companion=PartyServerLobby.companion(member);
-                int px=cx-(companion!=null&&!companion.pet().isBlank()?slot/9:0);
-                PartyGamesGameScreen.drawPlayerPreviewSafe(g,px-slot/2+8,94,px+slot/2-8,floor+bob,modelSize,px+sway,(94+floor)/2+9,avatar);
-                pet(g,member,cx,floor,slot,time+i);
-            }catch(RuntimeException ignored){}
-        }
-        if(count==0)centered(g,PartyServerLobby.waiting()?"Waiting for the server...":"No party members to display",width/2,height/2,WHITE);
-        g.fill(0,height-43,width,height,INK);
-        if(pages()>1)centered(g,(page+1)+"/"+pages(),width/2,height-24,WHITE);
-        if(PartyServerLobby.waiting())centered(g,"Refreshing...",width/2,height-51,GOLD);
-        else if(width>=400)centered(g,"Companions sync with others using this party screen",width/2,height-51,0xffa4c4d2);
+        overflow(g,all);
+        g.fill(0,height-39,width,height,INK);
+        if(System.currentTimeMillis()<noticeUntil)centered(g,notice,width/2,height-48,GOLD);
         super.extractRenderState(g,mx,my,delta);
     }
 }

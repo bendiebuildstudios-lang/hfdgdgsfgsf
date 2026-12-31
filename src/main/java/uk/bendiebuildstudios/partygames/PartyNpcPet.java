@@ -13,7 +13,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
@@ -21,7 +20,7 @@ import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.entity.player.PlayerModelType;
 
 /** Real vanilla humanoid model with a configurable user-supplied skin, not a second animal. */
-public final class PartyNpcPet extends RemotePlayer {
+public final class PartyNpcPet extends PartySkinPlayer {
     private static final HttpClient HTTP=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
     private static final Map<String,PlayerSkin> SKINS=new ConcurrentHashMap<>();
     private static final Set<String> PENDING=ConcurrentHashMap.newKeySet();
