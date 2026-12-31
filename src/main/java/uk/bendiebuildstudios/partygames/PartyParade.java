@@ -410,11 +410,13 @@ public final class PartyParade {
             clearShow();return;
         }
         long elapsed=System.currentTimeMillis()-startAt;
-        tickAudio(elapsed);
-        if(!remote&&show.loop()&&drainMs<0&&elapsed>show.durationSeconds()*1000L&&!show.exit().isEmpty()){drainMs=elapsed;publish(true);}
+        if(!remote&&show.loop()&&drainMs<0&&elapsed>show.durationSeconds()*1000L){drainMs=elapsed;publish(true);}
         long travel=(long)Math.ceil((timeline.length()+ParadeTimeline.entranceDistance(ParadeTimeline.TAIL_OFFSET,spacingExtra)+ParadeTimeline.CLEARANCE)/showSpeed*1000d)+500;
-        long showEnd=Math.max(travel,clubhouseStartMs()+14_000);
-        boolean finished=!show.loop()?elapsed>showEnd:drainMs>=0?elapsed>Math.max(showEnd,drainMs+travel):elapsed>show.durationSeconds()*1000L;
+        long showEnd=Math.max(travel,clubhouseStartMs()+PartyParadeFinale.showTailMillis());
+        long audioEnd=Math.max(travel,clubhouseStartMs()+PartyParadeFinale.performanceTailMillis());
+        if(drainMs>=0)audioEnd=Math.max(audioEnd,drainMs+travel);
+        if(elapsed<=audioEnd)tickAudio(elapsed);else stopAudio();
+        boolean finished=!show.loop()?elapsed>showEnd:drainMs>=0?elapsed>Math.max(showEnd,drainMs+travel):elapsed>Math.max(show.durationSeconds()*1000L,showEnd);
         if(finished){
             if(!remote)publish(false);
             clearShow();notice("The parade has finished.");return;
@@ -462,7 +464,8 @@ public final class PartyParade {
                 .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b))
                 .then(ClientCommands.argument("minutes",com.mojang.brigadier.arguments.IntegerArgumentType.integer(3,20)).executes(c->duration(StringArgumentType.getString(c,"name"),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"minutes"),c.getSource())))))
             .then(ClientCommands.literal("clubhouse").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->PartyParadeFinale.armClubhouse(c.getSource()))
-                .then(ClientCommands.literal("here").executes(c->PartyParadeFinale.setClubhouse(c.getSource()))))
+                .then(ClientCommands.literal("here").executes(c->PartyParadeFinale.setClubhouse(c.getSource())))
+                .then(ClientCommands.literal("clear").executes(c->PartyParadeFinale.clearClubhouse(c.getSource()))))
             .then(ClientCommands.literal("list").executes(c->say(c.getSource(),"Parades: "+String.join(", ",names())+" • selected "+selected,true)))
             .then(ClientCommands.literal("remove").requires(s->PartyGamesClient.authorizedDeveloper())
                 .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->{

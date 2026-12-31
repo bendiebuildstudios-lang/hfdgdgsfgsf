@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+D=$(mktemp -d)
+trap 'rm -rf "$D"' EXIT
+P="$D/uk/bendiebuildstudios/partygames"
+mkdir -p "$P"
+cp src/main/java/uk/bendiebuildstudios/partygames/ParadeFinaleTiming.java "$P/"
+cat > "$P/FinaleSmoke.java" <<'JAVA'
+package uk.bendiebuildstudios.partygames;
+class FinaleSmoke {
+ static void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
+ static void close(double a,double b){check(Math.abs(a-b)<.0001,"expected "+a+" == "+b);}
+ public static void main(String[] args){
+   var t=ParadeFinaleTiming.class;
+   check(ParadeFinaleTiming.BURSTS==5,"five cosmetic bursts");
+   for(int n=0;n<ParadeFinaleTiming.BURSTS;n++){
+     long launch=1000+n*ParadeFinaleTiming.BURST_SPACING;
+     check(ParadeFinaleTiming.burstAge(launch,1000,n)==0,"staggered launch");
+     check(ParadeFinaleTiming.burstVisible(0)&&!ParadeFinaleTiming.burstVisible(-1)&&!ParadeFinaleTiming.burstVisible(ParadeFinaleTiming.BURST_LIFE),"burst lifetime");
+   }
+   check(4*ParadeFinaleTiming.BURST_SPACING+ParadeFinaleTiming.BURST_LIFE==8000,"fireworks finish before clubhouse");
+   close(ParadeFinaleTiming.drop(ParadeFinaleTiming.DESCENT),12);
+   close(ParadeFinaleTiming.drop(ParadeFinaleTiming.LANDED),0);
+   check(ParadeFinaleTiming.REVERSE-ParadeFinaleTiming.LANDED==180000,"exact three-minute landed hold");
+   close(ParadeFinaleTiming.drop(ParadeFinaleTiming.REVERSE-1),0);
+   close(ParadeFinaleTiming.drop(ParadeFinaleTiming.REVERSE),0);
+   close(ParadeFinaleTiming.drop((ParadeFinaleTiming.REVERSE+ParadeFinaleTiming.END)/2),6);
+   close(ParadeFinaleTiming.drop(ParadeFinaleTiming.END),12);
+   check(ParadeFinaleTiming.building(ParadeFinaleTiming.LANDED)&&ParadeFinaleTiming.building(ParadeFinaleTiming.END-1)&&!ParadeFinaleTiming.building(ParadeFinaleTiming.END),"disappears only after reverse descent");
+   check(ParadeFinaleTiming.DOOR_HALF_WIDTH*2>=2&&ParadeFinaleTiming.DOOR_HEIGHT>=2.4,"walk-in doorway");
+   close(ParadeFinaleTiming.doorsFly(ParadeFinaleTiming.LANDED),0);
+   close(ParadeFinaleTiming.doorsFly(ParadeFinaleTiming.DOORS_GONE),1);
+   var airborne=ParadeFinaleTiming.balloonPose(ParadeFinaleTiming.BALLOON_IN);
+   var parked=ParadeFinaleTiming.balloonPose(ParadeFinaleTiming.BALLOON_LANDED);
+   var gone=ParadeFinaleTiming.balloonPose(ParadeFinaleTiming.BALLOON_GONE);
+   check(airborne.y()>0&&parked.y()==0&&gone.y()>15,"balloon lands and leaves upwards");
+   close(parked.x(),7.1);close(parked.z(),5.7);
+   close(ParadeFinaleTiming.basketDoor(ParadeFinaleTiming.BALLOON_LANDED),0);
+   close(ParadeFinaleTiming.basketDoor(ParadeFinaleTiming.CLIMB_START),1);
+   close(ParadeFinaleTiming.basketDoor(ParadeFinaleTiming.CLIMB_END),1);
+   close(ParadeFinaleTiming.climb(ParadeFinaleTiming.CLIMB_START),0);
+   close(ParadeFinaleTiming.climb(ParadeFinaleTiming.CLIMB_END),1);
+   close(ParadeFinaleTiming.basketDoor(ParadeFinaleTiming.BASKET_CLOSED),0);
+   check(ParadeFinaleTiming.BASKET_CLOSED<ParadeFinaleTiming.BALLOON_DEPART&&!ParadeFinaleTiming.balloon(ParadeFinaleTiming.BALLOON_GONE),"door shuts before takeoff, balloon disappears at exit");
+   System.out.println("Parade finale timeline tests passed");
+ }
+}
+JAVA
+javac -d "$D" "$P/"*.java
+java -cp "$D" uk.bendiebuildstudios.partygames.FinaleSmoke

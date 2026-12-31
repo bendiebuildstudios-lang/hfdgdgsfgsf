@@ -75,6 +75,20 @@ public final class PartyParadeFinale {
         if(message.startsWith("§a"))armed=false;
         if(mc.player!=null)mc.player.sendSystemMessage(Component.literal(message));return true;
     }
+    /** Explicit reset affects only the selected route and currently connected world. */
+    public static synchronized int clearClubhouse(FabricClientCommandSource source){
+        if(!PartyGamesClient.authorizedDeveloper())return 0;
+        String route=PartyParade.routeName(),world=PartyParade.worldKey();
+        if(route==null||route.isBlank()||world==null||world.isBlank()){source.sendFeedback(Component.literal("§cSelect a parade route first."));return 0;}
+        load();CENTERS.remove(key(route,world));armed=false;
+        if(route.equals(remoteRoute)&&world.equals(remoteWorld)){remoteValue="";remoteSession="";}
+        try{Files.createDirectories(FILE.getParent());try(var out=Files.newOutputStream(FILE)){CENTERS.store(out,"Party Games parade clubhouse centres");}}
+        catch(Exception e){source.sendFeedback(Component.literal("§cCould not clear the clubhouse centre."));return 0;}
+        source.sendFeedback(Component.literal("§aClubhouse centre cleared for "+route+" in this world."));return 1;
+    }
+    /** A missing developer marker must not create a three-minute invisible tail. */
+    public static synchronized long showTailMillis(){return center()==null?14_000:ParadeFinaleTiming.END;}
+    public static synchronized long performanceTailMillis(){return center()==null?14_000:ParadeFinaleTiming.BALLOON_GONE;}
     private static String saveLookedAt(String route,String world){
         var mc=Minecraft.getInstance();
         if(route==null||route.isBlank()||world==null||world.isBlank())return "§cSelect a parade route first.";
@@ -92,15 +106,39 @@ public final class PartyParadeFinale {
         if(!clubhouseActive())return fallback;
         Vec3 c=center();String session=PartyParade.sessionId();
         if(actorStart==null||!session.equals(actorSession)){actorStart=fallback;actorSession=session;}
-        // Mickey stops a few blocks in front of the entrance, leaving room for the structure.
-        Vec3 stop=approach(c,actorStart);double q=ParadeFinaleTiming.walk(clubAge());
-        return lerp(actorStart,stop,q);
+        long age=clubAge();
+        if(age>=ParadeFinaleTiming.BALLOON_GONE)return null; // Mickey left with the departing basket.
+        return mickeyPosition(c,actorStart,age);
     }
-    public static synchronized boolean mickeyWaving(){return clubhouseActive()&&ParadeFinaleTiming.wand(clubAge());}
+    public static synchronized boolean mickeyWaving(){long age=clubAge();return clubhouseActive()&&(ParadeFinaleTiming.wand(age)||age>=ParadeFinaleTiming.CLIMB_END&&age<ParadeFinaleTiming.BALLOON_GONE);}
     public static synchronized float mickeyHeading(float fallback){
         if(!clubhouseActive()||actorStart==null||!actorSession.equals(PartyParade.sessionId()))return fallback;
         Vec3 c=center();if(c==null)return fallback;
-        return (float)(-Math.toDegrees(Math.atan2(c.x-actorStart.x,c.z-actorStart.z)));
+        long age=clubAge();Vec3 pos=mickeyPosition(c,actorStart,age);
+        Vec3 target=age>=ParadeFinaleTiming.CLIMB_START&&age<ParadeFinaleTiming.CLIMB_END
+            ?localWorld(c,clubAngle(c,actorStart),7.1,.35,5.7):c;
+        return (float)(-Math.toDegrees(Math.atan2(target.x-pos.x,target.z-pos.z)));
+    }
+    private static float clubAngle(Vec3 c,Vec3 from){return (float)Math.toDegrees(Math.atan2(from.x-c.x,from.z-c.z));}
+    private static Vec3 localWorld(Vec3 c,float angle,double x,double y,double z){
+        double r=Math.toRadians(angle),cos=Math.cos(r),sin=Math.sin(r);
+        return new Vec3(c.x+x*cos+z*sin,c.y+y,c.z-x*sin+z*cos);
+    }
+    /** Local basket translation. This is the same deterministic path used by the render and actor. */
+    private static Vec3 balloonLocal(long age){
+        var p=ParadeFinaleTiming.balloonPose(age);return new Vec3(p.x(),p.y(),p.z());
+    }
+    private static Vec3 mickeyPosition(Vec3 c,Vec3 from,long age){
+        Vec3 stop=approach(c,from);
+        if(age<ParadeFinaleTiming.CLIMB_START)return lerp(from,stop,ParadeFinaleTiming.walk(age));
+        float angle=clubAngle(c,from);
+        Vec3 entry=localWorld(c,angle,7.1,.04,7.05);
+        Vec3 local=balloonLocal(age);
+        Vec3 inBasket=localWorld(c,angle,local.x,ParadeFinaleTiming.BASKET_FLOOR+local.y,local.z);
+        if(age>=ParadeFinaleTiming.CLIMB_END)return inBasket;
+        double q=ParadeFinaleTiming.climb(age);
+        if(q<.68)return lerp(stop,entry,q/.68);
+        return lerp(entry,inBasket,(q-.68)/.32);
     }
     private static Vec3 approach(Vec3 c,Vec3 from){
         double dx=from.x-c.x,dz=from.z-c.z,d=Math.hypot(dx,dz);
@@ -234,7 +272,7 @@ public final class PartyParadeFinale {
 
     private static void drawClubhouseScene(LevelRenderContext ctx,PoseStack stack,Vec3 c,long age){
         Vec3 from=actorStart!=null&&actorSession.equals(PartyParade.sessionId())?actorStart:new Vec3(c.x,c.y,c.z+8);
-        float angle=(float)Math.toDegrees(Math.atan2(from.x-c.x,from.z-c.z));
+        float angle=clubAngle(c,from);
         if(ParadeFinaleTiming.wand(age)){
             Vec3 m=lerp(from,approach(c,from),ParadeFinaleTiming.walk(age));
             stack.pushPose();stack.translate(m.x,m.y+1.05,m.z);stack.mulPose(Axis.YP.rotationDegrees(angle+180));
@@ -244,11 +282,12 @@ public final class PartyParadeFinale {
             stack.popPose();
         }
         stack.pushPose();stack.translate(c.x,c.y,c.z);stack.mulPose(Axis.YP.rotationDegrees(angle));
-        if(age>=ParadeFinaleTiming.DOORS){
-            double q=ParadeFinaleTiming.doors(age),open=ParadeFinaleTiming.smooth((age-ParadeFinaleTiming.SPELL)/1400.0);
+        if(age>=ParadeFinaleTiming.DOORS&&age<ParadeFinaleTiming.DOORS_GONE){
+            double q=ParadeFinaleTiming.doors(age),open=ParadeFinaleTiming.smooth((age-ParadeFinaleTiming.SPELL)/1400.0),fly=ParadeFinaleTiming.doorsFly(age);
             for(int side:new int[]{-1,1}){
-                stack.pushPose();stack.translate(side*(8.5-7.15*q),.15+1.1*(1-q),3.4+2.6*(1-q));
-                stack.mulPose(Axis.YP.rotationDegrees((float)(side*78*open)));
+                stack.pushPose();stack.translate(side*(8.5-7.15*q+18*fly),.15+1.1*(1-q)+10*fly,3.4+2.6*(1-q)+3*fly);
+                stack.mulPose(Axis.YP.rotationDegrees((float)(side*(78*open+235*fly))));
+                stack.mulPose(Axis.ZP.rotationDegrees((float)(side*115*fly)));
                 boxes(ctx,stack,side<0?"yellow":"light_blue",b(-.65,0,-.12,.65,2.6,.12));
                 boxes(ctx,stack,"white",b(-.73,0,-.17,-.57,2.72,.17),b(.57,0,-.17,.73,2.72,.17),b(-.73,2.58,-.17,.73,2.74,.17));
                 boxes(ctx,stack,"orange",b(side*.35-.07,1.12,.12,side*.35+.07,1.26,.25));
@@ -266,7 +305,41 @@ public final class PartyParadeFinale {
             stack.pushPose();stack.translate(0,ParadeFinaleTiming.drop(age),0);
             drawClubhouse(ctx,stack);stack.popPose();
         }
+        if(ParadeFinaleTiming.balloon(age)){
+            Vec3 p=balloonLocal(age);
+            stack.pushPose();stack.translate(p.x,p.y,p.z);
+            drawGloveBalloon(ctx,stack,age);stack.popPose();
+        }
         stack.popPose();
+    }
+
+    /** A white cartoon glove balloon with a woven, hollow boarding basket and a hinged front gate. */
+    private static void drawGloveBalloon(LevelRenderContext ctx,PoseStack stack,long age){
+        boxes(ctx,stack,"brown",b(-1.03,0,-.90,1.03,.35,.90),b(-1.03,.35,-.90,-.84,1.37,.90),
+            b(.84,.35,-.90,1.03,1.37,.90),b(-.84,.35,-.90,.84,1.37,-.71),
+            b(-.84,.35,.71,-.56,1.37,.90),b(.56,.35,.71,.84,1.37,.90));
+        boxes(ctx,stack,"orange",b(-1.09,1.32,-.94,-.82,1.46,.94),b(.82,1.32,-.94,1.09,1.46,.94),
+            b(-.82,1.32,-.94,.82,1.46,-.69),b(-.82,1.32,.69,-.56,1.46,.94),b(.56,1.32,.69,.82,1.46,.94),
+            b(-1.09,.21,-.94,1.09,.36,-.83),b(-1.09,.21,.83,1.09,.36,.94));
+        // Gate hinges toward the exterior, leaving an unobstructed doorway while boarding.
+        stack.pushPose();stack.translate(-.56,.35,.87);
+        stack.mulPose(Axis.YP.rotationDegrees((float)(-108*ParadeFinaleTiming.basketDoor(age))));
+        boxes(ctx,stack,"brown",b(0,0,-.08,1.12,.92,.08));
+        boxes(ctx,stack,"orange",b(0,.83,-.09,1.12,.98,.09),b(.93,.42,.08,1.05,.55,.16));
+        stack.popPose();
+        // Four visible suspension straps and the cuff underneath the envelope.
+        for(int sx:new int[]{-1,1})for(int sz:new int[]{-1,1})
+            boxes(ctx,stack,"brown",b(sx*.76-.045,1.43,sz*.60-.045,sx*.76+.045,4.2,sz*.60+.045));
+        boxes(ctx,stack,"light_gray",b(-.88,3.98,-.68,.88,4.58,.68));
+        boxes(ctx,stack,"white",b(-1.13,4.40,-.80,1.13,4.85,.80),b(-1.2,4.84,-.91,1.65,6.39,.91),
+            b(-1.05,4.65,-.77,1.48,6.62,.77),
+            b(-1.08,6.22,-.69,-.38,8.15,.69),b(-.98,8.15,-.56,-.48,8.39,.56),
+            b(-.34,6.38,-.73,.38,8.64,.73),b(-.23,8.64,-.59,.27,8.86,.59),
+            b(.42,6.33,-.69,1.12,8.25,.69),b(.54,8.25,-.54,1.00,8.47,.54),
+            b(1.16,6.12,-.58,1.78,7.56,.58),b(1.27,7.56,-.47,1.67,7.79,.47),
+            b(-2.10,5.18,-.63,-1.10,6.20,.63),b(-2.28,5.35,-.52,-1.88,6.07,.52));
+        // Three iconic glove stitch marks on the palm, kept as stylized fabric geometry.
+        boxes(ctx,stack,"light_gray",b(-.65,5.35,.911,-.53,6.04,.96),b(.05,5.38,.911,.17,6.08,.96),b(.75,5.33,.911,.87,5.97,.96));
     }
 
     /** An original, toy-like block-built clubhouse: stepped round body, black domed roof,
@@ -274,20 +347,37 @@ public final class PartyParadeFinale {
     private static void drawClubhouse(LevelRenderContext ctx,PoseStack stack){
         boxes(ctx,stack,"lime",b(-4.5,0,-3.8,4.5,.28,3.8),b(-3.9,.28,-4.2,3.9,.42,4.2));
         boxes(ctx,stack,"yellow",b(-3.4,.42,-2.75,3.4,.70,2.75),b(-1.5,.42,2.75,1.5,.70,4.15));
+        // A grounded hollow shell, rather than a solid prop: the player can walk through
+        // the 2.3-block-wide, 2.6-block-high entrance and explore the virtual interior.
         List<float[]> red=new ArrayList<>();
         for(int z=-3;z<=3;z++){
             double width=Math.abs(z)==3?1.8:Math.abs(z)==2?2.7:3.25;
-            // Leave a full doorway in the front strip.
-            if(z==3){red.add(b(-width,.7,z-.5,-.76,3.6,z+.5));red.add(b(.76,.7,z-.5,width,3.6,z+.5));red.add(b(-.76,2.6,z-.5,.76,3.6,z+.5));}
-            else red.add(b(-width,.7,z-.5,width,3.6,z+.5));
+            if(z==3){
+                red.add(b(-width,.7,z-.5,-ParadeFinaleTiming.DOOR_HALF_WIDTH,3.6,z+.5));red.add(b(ParadeFinaleTiming.DOOR_HALF_WIDTH,.7,z-.5,width,3.6,z+.5));
+                red.add(b(-ParadeFinaleTiming.DOOR_HALF_WIDTH,ParadeFinaleTiming.DOOR_HEIGHT,z-.5,ParadeFinaleTiming.DOOR_HALF_WIDTH,3.6,z+.5));
+            }else if(z==-3){red.add(b(-width,.7,z-.5,width,3.6,z+.5));}
+            else{
+                red.add(b(-width,.7,z-.5,-width+.34,3.6,z+.5));
+                red.add(b(width-.34,.7,z-.5,width,3.6,z+.5));
+                if(Math.abs(z)==2){
+                    double edge=z<0?z-.5:z+.16;
+                    red.add(b(-width,.7,edge,-1.46,3.6,edge+.34));
+                    red.add(b(1.46,.7,edge,width,3.6,edge+.34));
+                }
+            }
         }
         boxes(ctx,stack,"red",red.toArray(float[][]::new));
-        boxes(ctx,stack,"white",b(-1.75,1.65,3.51,-.96,2.44,3.60),b(.96,1.65,3.51,1.75,2.44,3.60),
-            b(-.90,.7,3.51,-.72,2.7,3.67),b(.72,.7,3.51,.90,2.7,3.67),b(-.90,2.54,3.51,.90,2.74,3.67));
-        boxes(ctx,stack,"light_blue",b(-1.66,1.75,3.60,-1.05,2.35,3.66),b(1.05,1.75,3.60,1.66,2.35,3.66),
+        boxes(ctx,stack,"white",b(-1.75,1.65,3.51,-1.26,2.44,3.60),b(1.26,1.65,3.51,1.75,2.44,3.60),
+            b(-1.30,.7,3.51,-1.15,2.8,3.67),b(1.15,.7,3.51,1.30,2.8,3.67),b(-1.30,2.64,3.51,1.30,2.80,3.67));
+        boxes(ctx,stack,"light_blue",b(-1.68,1.75,3.60,-1.32,2.35,3.66),b(1.32,1.75,3.60,1.68,2.35,3.66),
             b(-3.27,1.6,-1.1,-3.19,2.38,-.10),b(3.19,1.6,-1.1,3.27,2.38,-.10));
-        boxes(ctx,stack,"yellow",b(-.67,.70,3.49,.67,2.50,3.61),b(-.95,.42,3.60,.95,.70,4.48),b(-1.2,.24,4.48,1.2,.45,4.87));
-        boxes(ctx,stack,"orange",b(.43,1.55,3.62,.54,1.66,3.76));
+        // Yellow arch trim and steps, intentionally no closing door or solid centre block.
+        boxes(ctx,stack,"yellow",b(-1.36,.70,3.48,-1.19,2.62,3.63),b(1.19,.70,3.48,1.36,2.62,3.63),
+            b(-1.36,2.62,3.48,1.36,2.82,3.66),b(-1.32,.42,3.60,1.32,.70,4.48),b(-1.50,.24,4.48,1.50,.45,4.87));
+        // Interior benches and a small bright table leave the central walkway free.
+        boxes(ctx,stack,"cyan",b(-2.76,.70,-1.6,-2.01,1.05,.6),b(-2.76,1.05,-1.6,-2.56,1.55,.6),
+            b(2.01,.70,-1.6,2.76,1.05,.6),b(2.56,1.05,-1.6,2.76,1.55,.6));
+        boxes(ctx,stack,"yellow",b(-.36,.70,-1.8,.36,1.32,-1.08),b(-.82,1.28,-2.10,.82,1.48,-.78));
         // Stepped black cap and round-profile ear volumes.
         boxes(ctx,stack,"black",b(-3.5,3.58,-2.96,3.5,4.15,2.96),b(-2.85,4.15,-2.55,2.85,4.75,2.55),
             b(-2.0,4.75,-1.75,2.0,5.18,1.75),b(-1.25,5.18,-1.10,1.25,5.40,1.10));
