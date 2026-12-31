@@ -68,7 +68,7 @@ public final class PartyGamesWorldRenderer {
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
         if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
-            && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
+            && !MemoryBuilders.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         Vec3 camera = context.gameRenderer().mainCamera().position();
         // Use a private stack: other renderers (notably shader pipelines) may leave the event stack empty.
@@ -78,6 +78,7 @@ public final class PartyGamesWorldRenderer {
         poseStack.translate(-camera.x, -camera.y, -camera.z);
         if (editing && !area.isEmpty())
             drawNearbyFloorHolograms(context, poseStack, client, area);
+        if(MemoryBuilders.visible())drawMemoryBuilders(context,poseStack);
         if(PartyMystery.playing())drawMystery(context,poseStack,client);
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
         if (amongUs || amongUsPreview || PartyMapEditor.lightsTest())drawAmongUsMapProps(context,poseStack);
@@ -837,6 +838,16 @@ public final class PartyGamesWorldRenderer {
     private static void block(LevelRenderContext ctx,PoseStack stack,String texture,float x,float y,float z){
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(Identifier.fromNamespaceAndPath("minecraft","textures/block/"+texture+".png")),
             (pose,out)->box(out,pose,-x,0,-z,x,y,z));
+    }
+    private static void drawMemoryBuilders(LevelRenderContext ctx,PoseStack stack){
+        var plots=MemoryBuilders.floorPlots();
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{
+            for(int i=0;i<plots.size();i++){var p=plots.get(i);double x=p.getX(),y=p.getY()+.016,z=p.getZ();int red=i==0?255:55,green=i==0?220:245,blue=i==0?65:160;
+                floorQuad(out,pose,x,y,z,x+5,y,z+.06,red,green,blue,225);floorQuad(out,pose,x,y,z+4.94,x+5,y,z+5,red,green,blue,225);
+                floorQuad(out,pose,x,y,z,x+.06,y,z+5,red,green,blue,225);floorQuad(out,pose,x+4.94,y,z,x+5,y,z+5,red,green,blue,225);
+            }
+        });
+        for(var b:MemoryBuilders.renderBlocks()){var p=b.pos();stack.pushPose();stack.translate(p.getX()+.5,p.getY(),p.getZ()+.5);block(ctx,stack,b.texture(),.5f,1f,.5f);stack.popPose();}
     }
     private static void drawMystery(LevelRenderContext ctx,PoseStack stack,Minecraft mc){
         double t=System.currentTimeMillis()/450d;

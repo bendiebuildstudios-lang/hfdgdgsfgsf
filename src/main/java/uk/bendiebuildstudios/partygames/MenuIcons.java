@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** One saved held-item snapshot per menu target, with a per-screen render cache. */
 final class MenuIcons {
-    static final List<String> GAMES=List.of("hungergames","amongus","hidenseek","hotpotato","rockpaperscissors","checkers","murdermystery");
+    static final List<String> GAMES=List.of("hungergames","amongus","hidenseek","hotpotato","rockpaperscissors","checkers","murdermystery","memorybuilders");
     static final List<String> BINGO=List.of("british","american","arcade","image");
     static final List<String> PAGES=List.of("home","party","comingsoon","inventory","shop","redeem","battlepass","crates","playbingo","minigames","coin","emerald","mic");
     static final List<String> ALL;
@@ -49,6 +49,7 @@ final class MenuIcons {
                 case "hotpotato"->net.minecraft.world.item.Items.BAKED_POTATO;
                 case "checkers"->net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse("minecraft:red_dye"));
                 case "rockpaperscissors"->net.minecraft.world.item.Items.SHEARS;
+                case "memorybuilders"->net.minecraft.world.item.Items.BRICKS;
                 case "emerald"->net.minecraft.world.item.Items.EMERALD;
                 default->net.minecraft.world.item.Items.AIR;
             };

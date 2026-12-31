@@ -72,12 +72,21 @@ final class PartySetupGuides {
         "To replace a specific item, hold the replacement and run /amap imaginefun <slot> <name> | <subtitle>.",
         "Open Image Bingo and test the ImagineFun theme. Verify the held models and subtitles match the names."
     );
+    static final List<String> MEMORY_BUILDERS=List.of(
+        "Stand at the lower northwest corner of the central 5x5 plot and run /amap create <name> memorybuilders. Four surrounding 5x5x5 plots are automatically saved.",
+        "Move the central reference with /amap memorybuilders reference. To reposition a player plot, stand in its lower corner and run /amap memorybuilders plot 1, 2, 3 or 4. Plots cannot overlap.",
+        "Use /amap memorybuilders preview to see the five plot outlines. Leave all five spaces empty. The game renders virtual blocks without changing the server world.",
+        "Run /amap memorybuilders test for solo practice. Memorise the centre for five seconds, and then use the supplied hotbar: right-click place, left-click remove.",
+        "Create or join a normal Bingo party. The host uses /amap memorybuilders start, and up to four players get assigned a plot. Lower accuracy is eliminated; tied scores continue if everyone ties.",
+        "Each round gets shorter. End with /amap memorybuilders end and switch saved arenas with /amap memorybuilders use <name>."
+    );
     static List<String> forMode(String mode) {
         return switch (mode) {
             case "murdermystery" -> List.of("Create with /amap create <name> murdermystery.",
                 "Paint walkable floor or mark /amap pos1 and /amap pos2 then /amap fillinside. Gold appears on clear tiles.",
                 "Use /amap setwarp warp <destination>. Aim at the floor for /amap setbot 1, 2 and 3. Remove the nearest with /amap removebot murdermystery.",
                 "Run /amap save and /murdermystery test <name>. Left click with the sword or collect ten gold and right click to fire.");
+            case "memorybuilders" -> MEMORY_BUILDERS;
             case "amongus" -> AMONG_US;
             case "hidenseek" -> HIDE_SEEK;
             case "hotpotato" -> HOT_POTATO;

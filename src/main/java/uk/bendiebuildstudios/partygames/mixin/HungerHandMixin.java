@@ -17,7 +17,8 @@ public abstract class HungerHandMixin {
     @Unique private ItemStack partyGames$original;
     @Inject(method="submitHandsWithItems",at=@At("HEAD"))
     private void partyGames$heldModel(float partial,PoseStack pose,SubmitNodeCollector collector,LocalPlayer player,int light,CallbackInfo ci){
-        ItemStack actual=PartyMinigameState.hungerHeldStack();
+        ItemStack actual=uk.bendiebuildstudios.partygames.MemoryBuilders.heldStack();
+        if(actual==null)actual=PartyMinigameState.hungerHeldStack();
         if(actual!=null){partyGames$original=mainHandItem;mainHandItem=actual;}
     }
     @Inject(method="submitHandsWithItems",at=@At("RETURN"))
