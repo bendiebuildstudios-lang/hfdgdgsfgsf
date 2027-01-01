@@ -37,7 +37,6 @@ public final class PartySmallWorld {
     private static final double START_RADIUS=12, ROUTE_RADIUS=7.5;
     private static final long AHEAD_MS=40_000, BEHIND_MS=22_000;
     private static final String DEFAULT="Pirates";
-    private static final Identifier OPTIONAL_AUDIO=Identifier.fromNamespaceAndPath("partygames","events/small_world");
     private static long generation;
     private static boolean loading;
     private static Session session;
@@ -60,26 +59,32 @@ public final class PartySmallWorld {
         int cursor,offRoute,unmounted,maskBucket=Integer.MIN_VALUE;
         double distance;
         long ms;
-        boolean started,maskOn,maskWarned,audioAttempted;
+        boolean started,maskOn,maskWarned;
+        String audioCue="";long audioStartNano;
         SimpleSoundInstance audio;
         Session(SmallWorldPath p,ClientLevel w,boolean preview){path=p;world=w;this.preview=preview;slots=stationSlots(p.nodes());}
     }
     private static Minecraft mc(){return Minecraft.getInstance();}
-    static boolean visible(){Session s=session;return s!=null&&s.world==mc().level&&(s.preview||s.started);}
-    static boolean active(){return session!=null||loading;}
+    static boolean visible(){Session s=session;return PartySmallWorldClassic.visible()||s!=null&&s.world==mc().level&&(s.preview||s.started);}
+    static boolean active(){return session!=null||loading||PartySmallWorldClassic.active();}
     private static int say(FabricClientCommandSource s,String text,boolean good){s.sendFeedback(Component.literal((good?"§a":"§e")+text));return good?1:0;}
-    private static void notice(String text){var p=mc().player;if(p!=null)p.sendSystemMessage(Component.literal("§d[Small World] §r"+text));}
+    private static void notice(String text){var p=mc().player;if(p!=null)p.sendSystemMessage(Component.literal("§d[Small World RELEASE] §r"+text));}
     private static LiteralArgumentBuilder<FabricClientCommandSource> option(String label,boolean preview){
         return ClientCommands.literal(label).executes(c->request(c.getSource(),DEFAULT,preview))
-            .then(ClientCommands.argument("recording",StringArgumentType.string()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyRideRecorder.localRecordings(),b)).executes(c->request(c.getSource(),StringArgumentType.getString(c,"recording"),preview)));
+            .then(ClientCommands.argument("recording",StringArgumentType.string()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyRideRecorder.localRecordings(),b))
+                .executes(c->request(c.getSource(),StringArgumentType.getString(c,"recording"),preview))
+                .then(ClientCommands.literal("release").executes(c->request(c.getSource(),StringArgumentType.getString(c,"recording"),preview)))
+                .then(ClientCommands.literal("test").executes(c->PartySmallWorldClassic.request(c.getSource(),StringArgumentType.getString(c,"recording"),preview))));
     }
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         return ClientCommands.literal("smallworld").executes(c->request(c.getSource(),DEFAULT,false))
             .then(option("start",false)).then(option("preview",true))
+            .then(ClientCommands.literal("test").executes(c->PartySmallWorldClassic.request(c.getSource(),DEFAULT,false)))
+            .then(ClientCommands.literal("release").executes(c->request(c.getSource(),DEFAULT,false)))
             .then(ClientCommands.literal("stop").executes(c->{stop();return say(c.getSource(),"Small World overlay stopped; original terrain is being restored.",true);}))
-            .then(ClientCommands.literal("status").executes(c->{Session s=session;if(loading)return say(c.getSource(),"Preparing recorded route…",true);if(s==null)return say(c.getSource(),"No overlay. /smallworld start [recording]",true);return say(c.getSource(),s.path.source().name()+" • "+(s.preview?"preview":s.started?"riding":"waiting for boat")+" • "+(int)(100*s.distance/s.path.length())+"% • "+SmallWorldPath.theme(s.ms,s.path.duration()).title+" • mask "+(s.maskOn?"on":"unavailable/off"),true);}))
-            .then(ClientCommands.literal("mask").executes(c->{Session s=session;if(s==null)return say(c.getSource(),"Start or preview a recording first.",false);if(s.maskOn){clearMask(s);return say(c.getSource(),"Original terrain restored; scenic overlay remains.",true);}if(!enableMask(s))return say(c.getSource(),"Renderer mask unavailable. Wait for terrain loading or use supported Sodium/vanilla renderer.",false);return say(c.getSource(),"Local corridor mask enabled.",true);}))
-            .then(ClientCommands.literal("guide").executes(c->say(c.getSource(),"At the saved ride entrance, /smallworld start Pirates, then board the real boat normally. /smallworld preview Pirates shows the entrance; /smallworld stop restores the original render. No server blocks/controls are changed.",true)));
+            .then(ClientCommands.literal("status").executes(c->{if(PartySmallWorldClassic.active())return PartySmallWorldClassic.statusFeedback(c.getSource());Session s=session;if(loading)return say(c.getSource(),"Preparing RELEASE recorded route…",true);if(s==null)return say(c.getSource(),"No overlay. /smallworld start Pirates test|release",true);return say(c.getSource(),"RELEASE • "+s.path.source().name()+" • "+(s.preview?"preview":s.started?"riding":"waiting for boat")+" • "+(int)(100*s.distance/s.path.length())+"% • "+SmallWorldPath.theme(s.ms,s.path.duration()).title+" • mask "+(s.maskOn?"on":"unavailable/off"),true);}))
+            .then(ClientCommands.literal("mask").executes(c->{if(PartySmallWorldClassic.active())return PartySmallWorldClassic.maskFeedback(c.getSource());Session s=session;if(s==null)return say(c.getSource(),"Start or preview a recording first.",false);if(s.maskOn){clearMask(s);return say(c.getSource(),"Original terrain restored; scenic overlay remains.",true);}if(!enableMask(s))return say(c.getSource(),"Renderer mask unavailable. Wait for terrain loading or use supported Sodium/vanilla renderer.",false);return say(c.getSource(),"Local corridor mask enabled.",true);}))
+            .then(ClientCommands.literal("guide").executes(c->say(c.getSource(),"At boarding point: /smallworld start Pirates test (original narration) or /smallworld start Pirates release (refined video layout). Board normally. /smallworld preview Pirates test|release previews; /smallworld stop restores terrain. No server blocks/controls are changed.",true)));
     }
     private static int request(FabricClientCommandSource source,String name,boolean preview){
         var c=mc();if(c.player==null||c.level==null||c.getConnection()==null)return say(source,"Enter the recorded ride world first.",false);
@@ -102,14 +107,29 @@ public final class PartySmallWorld {
     }
     private static void begin(Session s){
         s.started=true;if(!s.maskOn&&!s.maskWarned&&!enableMask(s))warnMask(s);
-        if(!s.audioAttempted){s.audioAttempted=true;
-            // Optional resource only: no audio shipped or synthesized here. The
-            // user's separately supplied asset can be registered under this key.
-            try{if(mc().getResourceManager().getResource(Identifier.fromNamespaceAndPath("partygames","sounds/events/small_world.ogg")).isPresent()){
-                s.audio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(OPTIONAL_AUDIO),1f,.87f);mc().getSoundManager().play(s.audio);
-            }}catch(RuntimeException ignored){s.audio=null;}
-        }
+        updateAudio(s);
         notice("Small World overlay started. Ride the real boat normally.");
+    }
+    private static void stopAudio(Session s){
+        if(s.audio!=null){try{mc().getSoundManager().stop(s.audio);}catch(RuntimeException ignored){}s.audio=null;}
+    }
+    private static void updateAudio(Session s){
+        if(s.preview||!s.started)return;
+        var cue=SmallWorldAudioCue.at(s.ms,s.path.duration(),false);
+        long now=System.nanoTime();
+        // The clip only changes when our actual recorded route enters a new
+        // scene. A paused boat can finish and safely replay that scene's clip.
+        if(cue.key().equals(s.audioCue)){
+            if(s.audio==null||(now-s.audioStartNano)/1_000_000L<cue.durationMs()+300)return;
+            try{if(mc().getSoundManager().isActive(s.audio))return;}catch(RuntimeException ignored){return;}
+        }
+        stopAudio(s);
+        s.audioCue=cue.key();s.audioStartNano=now;
+        String event=SmallWorldAudioCue.event(cue);
+        try{if(mc().getResourceManager().getResource(Identifier.fromNamespaceAndPath("partygames","sounds/"+event+".ogg")).isPresent()){
+            s.audio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames",event)),1f,.90f);
+            mc().getSoundManager().play(s.audio);
+        }}catch(RuntimeException ignored){s.audio=null;}
     }
     private static void warnMask(Session s){if(s.maskWarned)return;s.maskWarned=true;notice("Render mask is not available on this renderer yet; the scenery overlay can still be previewed. /smallworld mask retries.");}
     private static boolean enableMask(Session s){
@@ -125,7 +145,7 @@ public final class PartySmallWorld {
         s.maskOn=false;WorldMask w=activeMask;if(w!=null&&w.level==s.world)activeMask=null;
         schedule(s.world,s.mask.changed(SmallWorldPath.Mask.empty()));s.mask=SmallWorldPath.Mask.empty();s.maskBucket=Integer.MIN_VALUE;
     }
-    public static boolean hidden(ClientLevel level,int x,int y,int z){WorldMask mask=activeMask;return mask!=null&&mask.level==level&&mask.mask.hidden(x,y,z);}
+    public static boolean hidden(ClientLevel level,int x,int y,int z){WorldMask mask=activeMask;return PartySmallWorldClassic.hidden(level,x,y,z)||mask!=null&&mask.level==level&&mask.mask.hidden(x,y,z);}
     private static void schedule(ClientLevel world,List<SmallWorldPath.Section> sections){
         if(world!=mc().level)return;
         var p=mc().player;int px=p==null?0:Math.floorDiv((int)Math.floor(p.getX()),16),py=p==null?0:Math.floorDiv((int)Math.floor(p.getY()),16),pz=p==null?0:Math.floorDiv((int)Math.floor(p.getZ()),16);
@@ -144,11 +164,11 @@ public final class PartySmallWorld {
         }
     }
     static void stop(){
-        generation++;loading=false;Session s=session;session=null;
-        if(s!=null){clearMask(s);if(s.audio!=null)try{mc().getSoundManager().stop(s.audio);}catch(RuntimeException ignored){}s.props.clear();}
+        PartySmallWorldClassic.stop();generation++;loading=false;Session s=session;session=null;
+        if(s!=null){clearMask(s);stopAudio(s);s.props.clear();}
     }
     static void tick(){
-        refresh();Session s=session;if(s==null)return;
+        PartySmallWorldClassic.tick();refresh();Session s=session;if(s==null)return;
         var c=mc();if(c.player==null||c.level!=s.world||!PartyRideRecorder.matchesLocalWorld(s.path.source())||WorldGameExclusivity.active()||PartyNightShow.active()||PartyStageShow.active()){stop();return;}
         var p=c.player;
         if(s.preview){if(s.path.startDistance(p.getX(),p.getY(),p.getZ())>22)stop();return;}
@@ -168,7 +188,7 @@ public final class PartySmallWorld {
         // jumps across nearby stacked/parallel segments and doesn't rewind when the boat pauses.
         if(m.distance()+.65>=s.distance){s.cursor=Math.max(s.cursor,m.segment());if(m.distance()>=s.distance){s.distance=m.distance();s.ms=Math.max(s.ms,m.ms());}}
         if(!s.maskOn&&s.maskWarned&&PartyNightShowHideArea.corridorMaskSupported())enableMask(s);
-        updateMask(s);
+        updateMask(s);updateAudio(s);
         if(s.distance>=s.path.length()-1.3&&s.ms>=s.path.duration()-4000){stop();notice("Small World route complete. Original terrain restored.");}
     }
     // The remaining code is drawing only. All positions use recorded world nodes.
@@ -203,6 +223,7 @@ public final class PartySmallWorld {
     private static boolean gallery(SmallWorldPath.Theme t){return !stationTheme(t)&&!flowersTheme(t)&&!tunnel(t);}
     private static int floorColor(SmallWorldPath.Theme t){return stationTheme(t)?0xffdab58b:flowersTheme(t)?0xff467b53:0xff27304b;}
     static void render(LevelRenderContext ctx,PoseStack stack){
+        if(PartySmallWorldClassic.visible()){PartySmallWorldClassic.render(ctx,stack);return;}
         Session s=session;if(s==null||!visible())return;var player=mc().player;if(player==null)return;
         var camera=ctx.levelState().cameraRenderState;if(camera==null||camera.pos==null)return;Vec3 cam=camera.pos;
         List<SmallWorldPath.Node> nodes=s.path.nodes();List<Face> faces=new ArrayList<>();List<Integer> stations=new ArrayList<>();

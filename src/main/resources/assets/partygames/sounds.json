@@ -8761,5 +8761,65 @@
   },
   "events/toy_mania_full_ride": {
     "sounds": [{"name": "partygames:events/toy_mania_full_ride", "stream": true}]
+  },
+  "events/small_world_load": {
+    "sounds": [{"name": "partygames:events/small_world_load", "stream": true}]
+  },
+  "events/small_world_dispatch": {
+    "sounds": [{"name": "partygames:events/small_world_dispatch", "stream": true}]
+  },
+  "events/small_world_greeting": {
+    "sounds": [{"name": "partygames:events/small_world_greeting", "stream": true}]
+  },
+  "events/small_world_north": {
+    "sounds": [{"name": "partygames:events/small_world_north", "stream": true}]
+  },
+  "events/small_world_europe": {
+    "sounds": [{"name": "partygames:events/small_world_europe", "stream": true}]
+  },
+  "events/small_world_drop_a": {
+    "sounds": [{"name": "partygames:events/small_world_drop_a", "stream": true}]
+  },
+  "events/small_world_palace": {
+    "sounds": [{"name": "partygames:events/small_world_palace", "stream": true}]
+  },
+  "events/small_world_drop_b": {
+    "sounds": [{"name": "partygames:events/small_world_drop_b", "stream": true}]
+  },
+  "events/small_world_asia": {
+    "sounds": [{"name": "partygames:events/small_world_asia", "stream": true}]
+  },
+  "events/small_world_india": {
+    "sounds": [{"name": "partygames:events/small_world_india", "stream": true}]
+  },
+  "events/small_world_egypt": {
+    "sounds": [{"name": "partygames:events/small_world_egypt", "stream": true}]
+  },
+  "events/small_world_africa": {
+    "sounds": [{"name": "partygames:events/small_world_africa", "stream": true}]
+  },
+  "events/small_world_oceania": {
+    "sounds": [{"name": "partygames:events/small_world_oceania", "stream": true}]
+  },
+  "events/small_world_tropical": {
+    "sounds": [{"name": "partygames:events/small_world_tropical", "stream": true}]
+  },
+  "events/small_world_latin": {
+    "sounds": [{"name": "partygames:events/small_world_latin", "stream": true}]
+  },
+  "events/small_world_north_am": {
+    "sounds": [{"name": "partygames:events/small_world_north_am", "stream": true}]
+  },
+  "events/small_world_finale": {
+    "sounds": [{"name": "partygames:events/small_world_finale", "stream": true}]
+  },
+  "events/small_world_lift": {
+    "sounds": [{"name": "partygames:events/small_world_lift", "stream": true}]
+  },
+  "events/small_world_return": {
+    "sounds": [{"name": "partygames:events/small_world_return", "stream": true}]
+  },
+  "events/small_world_exit": {
+    "sounds": [{"name": "partygames:events/small_world_exit", "stream": true}]
   }
 }
