@@ -33,6 +33,8 @@ final class PartyRhythmKeyboard {
     private static int savedSlot=-1;
     private static boolean session;
     private static long warningAt;
+    private static int dispatched;
+    private static String lastIssue="";
     private static final ArrayDeque<RhythmEngine.Note> pending=new ArrayDeque<>();
     private PartyRhythmKeyboard(){}
     private static void loadRemembered(Minecraft mc){
@@ -75,14 +77,17 @@ final class PartyRhythmKeyboard {
         if(explicit)remember(mc,anchor);
         return true;
     }
+    private static boolean sameInstrument(ItemStack expected,ItemStack actual){
+        return !actual.isEmpty()&&(ItemStack.isSameItemSameComponents(expected,actual)||(expected.getItem()==actual.getItem()&&expected.getHoverName().getString().equals(actual.getHoverName().getString())));
+    }
     static boolean valid(Minecraft mc,int slot){
         if(captured==null||mc.player==null||capturedWorld!=mc.level||slot<0||slot>=9)return false;
         boolean offMode=!capturedOffhand.isEmpty(),headMode=!capturedHead.isEmpty();
-        if(offMode&&!ItemStack.isSameItemSameComponents(capturedOffhand,mc.player.getOffhandItem()))return false;
-        if(headMode&&!ItemStack.isSameItemSameComponents(capturedHead,head(mc)))return false;
+        if(offMode&&!sameInstrument(capturedOffhand,mc.player.getOffhandItem()))return false;
+        if(headMode&&!sameInstrument(capturedHead,head(mc)))return false;
         ItemStack actual=mc.player.getInventory().getItem(slot);
         if(captured[slot].isEmpty())return (offMode||headMode)&&actual.isEmpty();
-        return !actual.isEmpty()&&ItemStack.isSameItemSameComponents(captured[slot],actual);
+        return !actual.isEmpty()&&(ItemStack.isSameItemSameComponents(captured[slot],actual)||((offMode||headMode)&&sameInstrument(captured[slot],actual)));
     }
     private static boolean layoutMatches(Minecraft mc){
         if(captured==null||mc.player==null||capturedWorld!=mc.level)return false;
@@ -103,7 +108,8 @@ final class PartyRhythmKeyboard {
         if(now<nextObserve)return;nextObserve=now+500;
         if(offhandPiano(mc,mc.player.getOffhandItem())||harmonica(mc,head(mc))||keyboard(mc,mc.player.getMainHandItem()))ready(mc);
     }
-    static void begin(Minecraft mc){session=ready(mc);savedSlot=session?mc.player.getInventory().getSelectedSlot():-1;pending.clear();warningAt=0;}
+    static void begin(Minecraft mc){session=ready(mc);savedSlot=session?mc.player.getInventory().getSelectedSlot():-1;pending.clear();warningAt=0;dispatched=0;lastIssue="";}
+    static String status(Minecraft mc){boolean ok=ready(mc);return (ok?"Instrument ready: "+(!capturedOffhand.isEmpty()?"off-hand piano":!capturedHead.isEmpty()?"head harmonica":"main-hand keyboard"):"No recognized instrument")+" • "+dispatched+" vanilla note actions dispatched"+(lastIssue.isBlank()?"":" • "+lastIssue);}
     static void end(Minecraft mc){
         pending.clear();
         if(session&&savedSlot>=0&&mc.player!=null&&valid(mc,savedSlot)&&valid(mc,mc.player.getInventory().getSelectedSlot())){
@@ -120,13 +126,16 @@ final class PartyRhythmKeyboard {
             // Require the currently selected item and the target slot to match the captured keyboard.
             // Looking into air prevents a vanilla click from mining a block or attacking another player.
             if(!valid(mc,mc.player.getInventory().getSelectedSlot())||!valid(mc,slot)||mc.hitResult==null||mc.hitResult.getType()!=HitResult.Type.MISS){
-                warn(mc,"Keyboard not ready or crosshair is not on clear air. Keep your piano or harmonica equipped and look into empty space.");continue;
+                lastIssue="Keyboard changed or crosshair blocked";warn(mc,"Keyboard not ready or crosshair is not on clear air. Keep your piano or harmonica equipped and look into empty space.");continue;
             }
             try{
                 mc.player.getInventory().setSelectedSlot(slot);
                 syncSlot(mc);
                 var click=(KeyboardHeroClickInvoker)(Object)mc;
-                if(n.high())click.partyGames$keyboardRight();else click.partyGames$keyboardLeft();
+                // The server piano/harmonica reads the selected 1–9 pitch slot on an ordinary use click.
+                // A left-click swings instead and does not trigger the instrument for nearby players.
+                click.partyGames$keyboardRight();
+                dispatched++;lastIssue="";
             }catch(RuntimeException ex){warn(mc,"Keyboard action unavailable. Use /rhythm keyboard to register the active instrument again.");}
         }
     }

@@ -43,11 +43,11 @@ public final class PartyRhythm {
     record Song(String id,String title){}
     private record Result(int score,double accuracy,int combo,boolean done){}
     private PartyRhythm(){}
-    static boolean localNotes(){return localNotes;}
-    static void toggleLocalNotes(){if(!playing())localNotes=!localNotes;}
+    static boolean localNotes(){return playing()?localNotes:localNotes&&!PartyRhythmKeyboard.ready(Minecraft.getInstance());}
+    static void toggleLocalNotes(){if(!playing()){if(PartyRhythmKeyboard.ready(Minecraft.getInstance())){localNotes=false;notice("Equipped instrument takes priority. Unequip it for local practice.");}else localNotes=!localNotes;}}
     static boolean registerKeyboard(){if(playing())return false;boolean ok=PartyRhythmKeyboard.bind(Minecraft.getInstance(),true);notice(ok?"Instrument registered from your equipped piano or harmonica. Keep the keyboard layout active and look at clear air during the game.":"Equip the server piano or wear your harmonica before registering.");return ok;}
     static boolean keyboardReady(){return localNotes||PartyRhythmKeyboard.ready(Minecraft.getInstance());}
-    private static boolean requireKeyboard(){if(keyboardReady())return true;notice("Equip your server piano in either hand or harmonica on your head; it registers automatically. Use /rhythm keyboard once for an unusually named model, or choose local practice.");return false;}
+    private static boolean requireKeyboard(){if(PartyRhythmKeyboard.ready(Minecraft.getInstance())){localNotes=false;return true;}if(localNotes)return true;notice("Equip your server piano in either hand or harmonica on your head; it registers automatically. Use /rhythm keyboard once for an unusually named model, or choose local practice.");return false;}
     static boolean backingEnabled(){return backingEnabled;}
     static void toggleBacking(){backingEnabled=!backingEnabled;}
     static String selectedSong(){return selectedSong;}
@@ -81,6 +81,7 @@ public final class PartyRhythm {
         root.then(ClientCommands.literal("songs").executes(c->{songScanUntil=0;var all=songs();for(int i=0;i<all.size();i+=5){var chunk=all.subList(i,Math.min(i+5,all.size()));feedback(c.getSource(),chunk.stream().map(song->song.id()+" = "+song.title()).reduce((a,b)->a+"; "+b).orElse("Scale Drill"),true);}return 1;}));
         root.then(ClientCommands.literal("song").then(ClientCommands.argument("name",com.mojang.brigadier.arguments.StringArgumentType.word()).suggests((c,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(songs().stream().map(Song::id).toList(),b)).executes(c->{String name=com.mojang.brigadier.arguments.StringArgumentType.getString(c,"name");if(songs().stream().noneMatch(song->song.id().equals(name)))return feedback(c.getSource(),"Unknown song. /rhythm songs",false);selectedSong=name;return feedback(c.getSource(),"Selected "+selectedTitle()+".",true);})));
         root.then(ClientCommands.literal("chartfolder").requires(c->PartyGamesClient.authorizedDeveloper()).executes(c->{try{java.nio.file.Files.createDirectories(CHART_DIR);var example=CHART_DIR.resolve("example.json.template");if(!java.nio.file.Files.exists(example))java.nio.file.Files.writeString(example,"{\"id\":\"my_song\",\"title\":\"My Song\",\"bpm\":120,\"durationMs\":6000,\"charts\":{\"normal\":[{\"ms\":2000,\"lane\":0},{\"ms\":2500,\"lane\":1}]}}");}catch(Exception ignored){}return feedback(c.getSource(),"Put your exact chart JSON files in config/partygames-rhythm (example.json.template included). Legacy lane 0–8 is the pitch slot; optional slot/high specifies register. Four input lanes are assigned automatically; ms from start. Use /rhythm songs to list.",true);}));
+        root.then(ClientCommands.literal("instrumentstatus").executes(c->feedback(c.getSource(),PartyRhythmKeyboard.status(Minecraft.getInstance()),true)));
         root.then(ClientCommands.literal("lead").then(ClientCommands.argument("ms",IntegerArgumentType.integer(1500,4500)).executes(c->{leadMs=IntegerArgumentType.getInteger(c,"ms");return feedback(c.getSource(),"Note preview lead: "+leadMs+"ms.",true);})));
         root.then(ClientCommands.literal("offset").then(ClientCommands.argument("ms",IntegerArgumentType.integer(-250,250)).executes(c->{offsetMs=IntegerArgumentType.getInteger(c,"ms");return feedback(c.getSource(),"Input timing offset "+offsetMs+"ms.",true);})));
         return root;
@@ -187,7 +188,9 @@ public final class PartyRhythm {
     private static JsonObject packet(String kind,String id,String target){var j=new JsonObject();j.addProperty("kind",kind);j.addProperty("session",id);j.addProperty("target",target);return j;}
     private static void send(JsonObject j){PartyGamesRelayClient.sendRhythmEvent(j,false);}
     private static void install(Selection sel,String id,String host,String peer,long wall){
-        var mc=Minecraft.getInstance();if(!localNotes)PartyRhythmKeyboard.begin(mc);engine=new RhythmEngine(sel.chart());soundtrack=backingEnabled&&localNotes&&id.isBlank()?sel.audio():"";world=mc.level;session=id;sessionHost=host;sessionPeer=peer;partyStartWall=wall;
+        var mc=Minecraft.getInstance();if(PartyRhythmKeyboard.ready(mc))localNotes=false;
+        if(!localNotes){PartyRhythmKeyboard.begin(mc);notice("LIVE SERVER INSTRUMENT • look into clear air; successful notes play the equipped instrument.");}
+        engine=new RhythmEngine(sel.chart());soundtrack=backingEnabled&&localNotes&&id.isBlank()?sel.audio():"";world=mc.level;session=id;sessionHost=host;sessionPeer=peer;partyStartWall=wall;
         startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000L;keyMask=readKeys();completeAt=lastPublish=0;hidden=audioStarted=partyResultSent=false;SCORES.clear();mc.gui.setScreen(null);
     }
     static long elapsed(){return engine==null?0:(System.nanoTime()-startNano)/1_000_000L;}
@@ -279,24 +282,28 @@ public final class PartyRhythm {
         if(hidden){g.text(mc.font,Component.literal("Rhythm • F8 to show"),8,sh-48,0xfff3d4a3);return;}
         long ms=elapsed();int w=Math.max(72,Math.min(320,sw-14)),cx=sw/2,left=cx-w/2,laneW=Math.max(8,w/4),right=left+laneW*4;
         int top=32,bottom=Math.max(top+44,sh-42),line=bottom-27;
-        int zone=Math.max(5,(int)Math.round((line-top)*engine.chart().difficulty().window/(double)leadMs));
+        int zone=Math.max(1,(int)Math.round((line-top)*engine.chart().difficulty().window/(double)leadMs));
         int hitTop=Math.max(top,line-zone),hitBottom=Math.min(bottom-12,line+zone);
         g.fill(left-4,top-24,right+4,bottom+15,0xdf151622);
         center(g,engine.chart().title()+(engine.chart().id().startsWith("kb_bs_")?" (approx.)":"")+" · "+engine.chart().difficulty(),cx,top-20,0xfff5d76c);
         center(g,"Score "+engine.score()+"   x"+engine.combo()+"   "+String.format(Locale.ROOT,"%.1f%%",engine.accuracy()),cx,top-9,0xfffaf2e8);
+        g.text(mc.font,Component.literal(localNotes?"LOCAL":"LIVE INSTRUMENT"),left+3,bottom+4,localNotes?0xfff1cb6c:0xff82f4a8);
+        long displayMs=ms+offsetMs;
+        var visible=engine.visible(displayMs,leadMs);boolean[] hittable=new boolean[4];
+        for(var n:visible)if(n.lane()<4&&Math.abs(n.ms()-displayMs)<=engine.chart().difficulty().window)hittable[n.lane()]=true;
         for(int i=0;i<4;i++){
             int x=left+i*laneW;g.fill(x,top,x+laneW-1,bottom,i%2==0?0x881f2939:0x88303746);
-            int keyColor=(keyMask&(1<<i))!=0?COLORS[i]:0xff647081;
-            g.fill(x+1,hitTop,x+laneW-2,hitBottom,0x4421dcb0);
+            int keyColor=(keyMask&(1<<i))!=0?COLORS[i]:hittable[i]?0xff9dffaf:0xff647081;
+            g.fill(x+1,hitTop,x+laneW-2,hitBottom,hittable[i]?0x9951e268:0x4421dcb0);
             g.fill(x+1,hitTop,x+laneW-2,hitTop+2,keyColor);g.fill(x+1,hitBottom-2,x+laneW-2,hitBottom,keyColor);
             g.fill(x+1,line-1,x+laneW-2,line+2,keyColor);
             center(g,HIT_KEYS[i],x+laneW/2,Math.min(bottom-9,hitBottom+4),0xffffffff);
         }
-        long displayMs=ms+offsetMs;
-        for(var n:engine.visible(displayMs,leadMs)){
+        for(var n:visible){
             double fraction=(n.ms()-displayMs)/(double)leadMs;int y=(int)Math.round(line-fraction*(line-top));
-            if(y<top-6||y>hitBottom+6)continue;int x=left+n.lane()*laneW;
-            int y0=Math.max(top,y-6),y1=Math.min(bottom-12,y+7);
+            if(y<top||y>hitBottom+1)continue;int x=left+n.lane()*laneW;
+            // Leading edge enters the upper border at the first accepted timestamp.
+            int y0=Math.max(top,y-13),y1=Math.min(bottom-12,y+1);
             if(y1<=y0)continue;
             g.fill(x+2,y0,x+laneW-3,y1,COLORS[n.lane()]);
             g.fill(x+3,y0+1,x+laneW-4,Math.min(y1,y0+4),0x88ffffff);

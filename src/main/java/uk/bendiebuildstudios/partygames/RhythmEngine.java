@@ -6,7 +6,7 @@ import java.util.List;
 /** Rendering, audio and networking-independent timing/scoring. Times are milliseconds from the song's first sample. */
 final class RhythmEngine {
     enum Difficulty {
-        EASY(230,80,125,3), NORMAL(170,55,100,2), HARD(105,35,65,1);
+        EASY(320,80,145,3), NORMAL(240,55,120,2), HARD(140,35,75,1);
         final int window,perfect,good,vis;
         Difficulty(int window,int perfect,int good,int vis){this.window=window;this.perfect=perfect;this.good=good;this.vis=vis;}
         static Difficulty parse(String value){return valueOf(value.toUpperCase(java.util.Locale.ROOT));}
