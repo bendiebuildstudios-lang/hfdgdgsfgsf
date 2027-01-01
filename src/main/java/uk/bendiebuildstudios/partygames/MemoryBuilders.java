@@ -144,7 +144,7 @@ public final class MemoryBuilders {
     private static String problem(Arena a){
         String issue=layoutIssue(a);if(!issue.isEmpty())return issue;
         if(a.reference()==null)return "Designate a reference with /amap memorybuilders ref <plot number>.";
-        if(a.plots().isEmpty())return "Stand at a lower north-west corner and use /amap memorybuilders addplot.";
+        if(a.plots().isEmpty())return "Stand at the centre floor cell and use /amap memorybuilders addplot.";
         return "";
     }
     private static boolean valid(Arena a){return problem(a).isEmpty();}
@@ -154,7 +154,7 @@ public final class MemoryBuilders {
     static int create(String name,FabricClientCommandSource source){
         load();var player=Minecraft.getInstance().player;
         if(editingBlocked()||player==null||!name.matches("[A-Za-z0-9_-]{1,32}")||MAPS.containsKey(name))return feedback(source,"Choose a new arena name while no building round is active.",false);
-        return saveArena(new Arena(name,null,List.of()),source,"Created empty arena. Stand at each lower north-west corner and use addplot (9×9×9); use addplot ref for the reference.");
+        return saveArena(new Arena(name,null,List.of()),source,"Created empty arena. Stand at the centre of each plot and use addplot (9×9×9); use addplot ref for the reference.");
     }
     private static int saveArena(Arena a,FabricClientCommandSource source,String message){
         if(editingBlocked())return feedback(source,"End the building round before editing.",false);
@@ -185,16 +185,17 @@ public final class MemoryBuilders {
         var old=selectedArena();var p=feet();if(!validPlot(old,plot)||p==null)return feedback(source,"Choose an existing player plot or reference first.",false);
         return saveArena(replaceCorner(old,plot,p),source,"Saved "+label(plot)+" 9×9×9 lower corner.");
     }
-    /** One lower north-west corner automatically defines the full nine-block cube. */
-    private static int addPlot(boolean reference,FabricClientCommandSource source){
+    /** The selected centre cell or explicit lower northwest corner defines the nine-block cube. */
+    private static int addPlot(boolean reference,boolean atCorner,FabricClientCommandSource source){
         var arena=selectedArena();var p=feet();
         if(editingBlocked()||arena==null||p==null)return feedback(source,"Select an arena outside a building round first.",false);
+        if(!atCorner)p=plus(p,-MemoryBuildersRules.centerCell(),0,-MemoryBuildersRules.centerCell());
         if(reference){
             if(arena.reference()!=null)return feedback(source,"A reference already exists. Use /amap memorybuilders reference to move it.",false);
-            return saveArena(new Arena(arena.name(),p,arena.plots(),arena.warp()),source,"Created 9×9×9 reference from this north-west lower corner (+X/+Z). The centre floor cell is 4 blocks east and 4 south.");
+            return saveArena(new Arena(arena.name(),p,arena.plots(),arena.warp()),source,atCorner?"Created reference from this northwest corner.":"Created centered 9×9×9 reference.");
         }
         var next=new ArrayList<>(arena.plots());next.add(p);
-        return saveArena(new Arena(arena.name(),arena.reference(),List.copyOf(next),arena.warp()),source,"Created player plot "+next.size()+" from this corner. It extends 8 blocks east (+X), south (+Z), and upward, including your starting cell (9 total).");
+        return saveArena(new Arena(arena.name(),arena.reference(),List.copyOf(next),arena.warp()),source,"Created player plot "+next.size()+(atCorner?" from this northwest corner.":" centered on your floor cell."));
     }
     private static int pos1(int plot,FabricClientCommandSource s){
         var a=selectedArena();var p=feet();if(editingBlocked()||a==null||p==null||plot>=0&&!validPlot(a,plot))return feedback(s,"Select an arena/plot outside a building round first.",false);
@@ -309,8 +310,9 @@ public final class MemoryBuilders {
             .then(ClientCommands.literal("removeplot")
                 .then(ClientCommands.argument("number",IntegerArgumentType.integer(1,MAX_TOTAL)).executes(c->removePlot(IntegerArgumentType.getInteger(c,"number"),c.getSource())))
                 .then(ClientCommands.literal("ref").executes(c->removePlot(0,c.getSource()))))
-            .then(ClientCommands.literal("addplot").executes(c->addPlot(false,c.getSource()))
-                .then(ClientCommands.literal("ref").executes(c->addPlot(true,c.getSource()))))
+            .then(ClientCommands.literal("addplot").executes(c->addPlot(false,false,c.getSource()))
+                .then(ClientCommands.literal("ref").executes(c->addPlot(true,false,c.getSource())))
+                .then(ClientCommands.literal("corner").executes(c->addPlot(false,true,c.getSource())).then(ClientCommands.literal("ref").executes(c->addPlot(true,true,c.getSource())))))
             .then(ClientCommands.literal("pos1").executes(c->pos1(-1,c.getSource())))
             .then(ClientCommands.literal("pos2").executes(c->pos2(-1,c.getSource()))
                 .then(ClientCommands.literal("ref").executes(c->pos2(-1,true,c.getSource()))))
@@ -368,7 +370,6 @@ public final class MemoryBuilders {
         if(a.plots().size()<2){menuStatus="Create at least two player plots to compete.";return false;}
         if(!solo&&PartyGamesRelayClient.players().size()>a.plots().size()){menuStatus="Too few player plots: add more or reduce the party.";return false;}
         var practiceRoster=solo&&PracticeBots.custom()?PracticeBots.roster():List.<PracticeBots.Bot>of();
-        if(solo&&PracticeBots.custom()&&practiceRoster.isEmpty()){menuStatus="Invite practice bots with /partybots invite <name> first.";return false;}
         if(solo&&PracticeBots.custom()&&practiceRoster.size()>=a.plots().size()){menuStatus="Not enough player plots for the invited practice bots.";return false;}
         authority=true;arena=a;world=mc.level;preview=false;draft=null;PLAYERS.clear();session=UUID.randomUUID().toString();sequence=0;round=1;winner="";localEntered=false;localOutsideTicks=positionPulse=0;returnEligible=true;
         localId=solo?"local:"+mc.player.getUUID():PartyGamesRelayClient.playerId();hostId=solo?localId:currentHost();
@@ -377,9 +378,9 @@ public final class MemoryBuilders {
             var skins=new LinkedHashMap<UUID,String>();
             if(mc.getConnection()!=null)for(var info:mc.getConnection().getOnlinePlayers()){var profile=info.getProfile();if(!profile.id().equals(mc.player.getUUID()))skins.putIfAbsent(profile.id(),profile.name());}
             var available=new ArrayList<>(skins.keySet());Collections.shuffle(available);
-            int botCount=PracticeBots.custom()?practiceRoster.size():a.plots().size()-1;
+            int botCount=a.plots().size()-1;
             for(int p=1;p<=botCount;p++){UUID skin=p<=available.size()?available.get(p-1):UUID.nameUUIDFromBytes(("memory-builders-npc-"+p).getBytes(StandardCharsets.UTF_8));
-                String name=PracticeBots.custom()?practiceRoster.get(p-1).name()+" [Bot]":"MemoryBot"+p;
+                String name=p<=practiceRoster.size()?practiceRoster.get(p-1).name()+" [Bot]":"MemoryBot"+p;
                 PLAYERS.put("bot:"+p,new Builder("bot:"+p,name,p,skin,(p-1)%3));}
         }else{
             var members=new ArrayList<>(PartyGamesRelayClient.players());members.sort(Comparator.comparing(m->!m.id().equals(localId)));
@@ -404,7 +405,13 @@ public final class MemoryBuilders {
         for(var b:alive)b.score=MemoryBuildersRules.accuracy(target,b.blocks);
         if(alive.size()>1){
             int min=alive.stream().mapToInt(b->b.score).min().orElse(0),max=alive.stream().mapToInt(b->b.score).max().orElse(0);
-            if(max>min)for(var b:alive)if(b.score==min){b.alive=false;b.eliminated="score";b.eliminationRound=round;}
+            if(max>min){
+                // Eliminate exactly one lowest-scoring competitor. Tied low scores are resolved
+                // by the host using this round's stable session seed; perfect/all-score ties advance.
+                var lowest=alive.stream().filter(b->b.score==min).toList();
+                var b=lowest.get(Math.floorMod(Objects.hash(session,round),lowest.size()));
+                b.alive=false;b.eliminated="score";b.eliminationRound=round;
+            }
         }
         phase=Phase.RESULT;ticks=MemoryBuilderShowRules.resultTicks(roundEliminated().size());phaseSound(phase);publish();maybeReturn();
     }
