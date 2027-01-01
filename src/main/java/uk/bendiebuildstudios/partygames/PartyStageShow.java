@@ -74,9 +74,11 @@ public final class PartyStageShow {
     private static int ticks;
     private static ShowSound sound;
     private record Pending(Stage stage,String variant,Object world,boolean test){}
-    private record MirrorModel(String stack,String item,float size){
-        MirrorModel{if(stack==null||stack.isBlank()||stack.length()>48_000||item==null||item.length()>256||!Float.isFinite(size)||size<.1f||size>64f)throw new IllegalArgumentException("Invalid mirror model");Identifier.parse(item);}
-        MirrorModel resized(float next){return new MirrorModel(stack,item,next);}
+    private record MirrorModel(String stack,String item,float size,float yaw,float pitch,float roll){
+        MirrorModel(String stack,String item,float size){this(stack,item,size,0,0,0);}
+        MirrorModel{if(stack==null||stack.isBlank()||stack.length()>48_000||item==null||item.length()>256||!Float.isFinite(size)||size<.1f||size>64f||!Float.isFinite(yaw)||!Float.isFinite(pitch)||!Float.isFinite(roll)||Math.abs(yaw)>360||Math.abs(pitch)>360||Math.abs(roll)>360)throw new IllegalArgumentException("Invalid mirror model");Identifier.parse(item);}
+        MirrorModel resized(float next){return new MirrorModel(stack,item,next,yaw,pitch,roll);}
+        MirrorModel rotated(String axis,float value){return switch(axis){case "pitch"->new MirrorModel(stack,item,size,yaw,value,roll);case "roll"->new MirrorModel(stack,item,size,yaw,pitch,value);default->new MirrorModel(stack,item,size,value,pitch,roll);};}
     }
     private record Point(double x,double y,double z){
         Point{if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z)||Math.abs(x)>29_999_984||Math.abs(z)>29_999_984||Math.abs(y)>2048)throw new IllegalArgumentException("Invalid stage coordinate");}
@@ -163,14 +165,14 @@ public final class PartyStageShow {
             }
             if(root.has("mirrors")&&root.get("mirrors").isJsonObject())for(var entry:root.getAsJsonObject("mirrors").entrySet()){
                 if(!STAGES.containsKey(entry.getKey()))continue;
-                try{var j=entry.getValue().getAsJsonObject();MIRRORS.put(entry.getKey(),new MirrorModel(j.get("stack").getAsString(),j.get("item").getAsString(),j.get("size").getAsFloat()));}catch(RuntimeException ignored){}
+                try{var j=entry.getValue().getAsJsonObject();MIRRORS.put(entry.getKey(),new MirrorModel(j.get("stack").getAsString(),j.get("item").getAsString(),j.get("size").getAsFloat(),j.has("yaw")?j.get("yaw").getAsFloat():0,j.has("pitch")?j.get("pitch").getAsFloat():0,j.has("roll")?j.get("roll").getAsFloat():0));}catch(RuntimeException ignored){}
             }
         }catch(Exception ignored){}
     }
     private static void save()throws IOException{
         JsonObject json=new JsonObject(),selected=new JsonObject();SELECTED.forEach(selected::addProperty);json.add("selected",selected);JsonObject last=new JsonObject();LAST_VARIANTS.forEach(last::addProperty);json.add("lastVariants",last);
         JsonArray list=new JsonArray();for(Stage s:STAGES.values()){JsonObject j=encode(s);j.addProperty("scope",s.scope);list.add(j);}json.add("stages",list);
-        JsonObject mirrors=new JsonObject();MIRRORS.forEach((k,m)->{JsonObject j=new JsonObject();j.addProperty("stack",m.stack);j.addProperty("item",m.item);j.addProperty("size",m.size);mirrors.add(k,j);});json.add("mirrors",mirrors);
+        JsonObject mirrors=new JsonObject();MIRRORS.forEach((k,m)->{JsonObject j=new JsonObject();j.addProperty("stack",m.stack);j.addProperty("item",m.item);j.addProperty("size",m.size);j.addProperty("yaw",m.yaw);j.addProperty("pitch",m.pitch);j.addProperty("roll",m.roll);mirrors.add(k,j);});json.add("mirrors",mirrors);
         Files.createDirectories(CONFIG.getParent());Path tmp=CONFIG.resolveSibling(CONFIG.getFileName()+".tmp");Files.writeString(tmp,json.toString());
         try{Files.move(tmp,CONFIG,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(tmp,CONFIG,StandardCopyOption.REPLACE_EXISTING);}
     }
@@ -219,7 +221,7 @@ public final class PartyStageShow {
             String snapshot=HeldModel.encode(held);
             if(snapshot.isBlank()||snapshot.length()>48_000)return say(src,"The held item metadata is missing or too large to save safely.",false);
             MirrorModel old=mirror(s);float size=old!=null?old.size:(float)Math.max(1,Math.min(8,s.upper==null?2:s.upper.height()*.7));
-            saveMirror(s,new MirrorModel(snapshot,BuiltInRegistries.ITEM.getKey(held.getItem()).toString(),size));
+            saveMirror(s,new MirrorModel(snapshot,BuiltInRegistries.ITEM.getKey(held.getItem()).toString(),size,old==null?0:old.yaw,old==null?0:old.pitch,old==null?0:old.roll));
             return say(src,"Saved "+held.getHoverName().getString()+" as the virtual mirror for "+s.name+" (size "+size+"). /amap stageshow decor preview to view.",true);
         }catch(Exception e){return say(src,e.getMessage(),false);}
     }
@@ -233,13 +235,22 @@ public final class PartyStageShow {
             return say(src,"Mirror size "+value+" saved for "+s.name+".",true);
         }catch(Exception e){return say(src,e.getMessage(),false);}
     }
+    private static int rotateMirror(FabricClientCommandSource src,String name,String axis,double value){
+        try{
+            if(stage!=null||pending!=null)return say(src,"Stop the performance before adjusting mirror rotation.",false);
+            Stage s=require(name);MirrorModel model=mirror(s);if(model==null)return say(src,"Hold a custom mirror item and use /amap stageshow mirror set first.",false);
+            if(!Double.isFinite(value)||Math.abs(value)>360)return say(src,"Rotation must be between -360 and 360 degrees.",false);
+            saveMirror(s,model.rotated(axis,(float)value));
+            return say(src,"Mirror "+axis+" set to "+value+"° for "+s.name+". The stage facing is unchanged.",true);
+        }catch(Exception e){return say(src,e.getMessage(),false);}
+    }
     private static int clearMirror(FabricClientCommandSource src,String name){
         try{if(stage!=null||pending!=null)return say(src,"Finish the current stage show before changing its mirror.",false);
             Stage s=require(name);saveMirror(s,null);return say(src,"Restored the built-in procedural mirror for "+s.name+".",true);
         }catch(Exception e){return say(src,e.getMessage(),false);}
     }
     private static int mirrorStatus(FabricClientCommandSource src,String name){
-        try{Stage s=require(name);MirrorModel m=mirror(s);return say(src,m==null?"Using the built-in mirror. Hold an item and use /amap stageshow mirror set to customize.":"Custom virtual mirror: "+m.item+" • size "+m.size+" for "+s.name,true);}catch(Exception e){return say(src,e.getMessage(),false);}
+        try{Stage s=require(name);MirrorModel m=mirror(s);return say(src,m==null?"Using the built-in mirror. Hold an item and use /amap stageshow mirror set to customize.":"Custom virtual mirror: "+m.item+" • size "+m.size+" • yaw "+m.yaw+"° pitch "+m.pitch+"° roll "+m.roll+"° for "+s.name,true);}catch(Exception e){return say(src,e.getMessage(),false);}
     }
     private static boolean decorReady(Stage s){
         return s!=null&&s.floor!=null&&s.floor.ready()&&s.backdrop!=null&&s.backdrop.ready()&&s.upper!=null&&s.upper.ready()&&s.backdrop.width(s.facing)>=2&&s.backdrop.height()>=2&&s.upper.width(s.facing)>=2&&s.upper.height()>=2;
@@ -297,6 +308,10 @@ public final class PartyStageShow {
                     .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b))
                         .executes(c->sizeMirror(c.getSource(),StringArgumentType.getString(c,"name"),DoubleArgumentType.getDouble(c,"scale"))));
                 branch.then(ClientCommands.literal("size").then(size));
+                for(String rotation:List.of("rotate","yaw","pitch","roll")){
+                    var degrees=ClientCommands.argument("degrees",DoubleArgumentType.doubleArg(-360,360)).executes(c->rotateMirror(c.getSource(),"",rotation,DoubleArgumentType.getDouble(c,"degrees"))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->rotateMirror(c.getSource(),StringArgumentType.getString(c,"name"),rotation,DoubleArgumentType.getDouble(c,"degrees"))));
+                    branch.then(ClientCommands.literal(rotation).then(degrees));
+                }
             }
             root.then(branch);
         }
@@ -552,7 +567,8 @@ public final class PartyStageShow {
             stack.pushPose();
             try{
                 stack.translate(point.x-origin.x+d*nx,point.y-origin.y,point.z-origin.z+d*nz);
-                stack.mulPose(Axis.YP.rotationDegrees((float)Math.toDegrees(Math.atan2(nx,nz))));
+                stack.mulPose(Axis.YP.rotationDegrees((float)Math.toDegrees(Math.atan2(nx,nz))+model.yaw));
+                stack.mulPose(Axis.XP.rotationDegrees(model.pitch));stack.mulPose(Axis.ZP.rotationDegrees(model.roll));
                 stack.scale(model.size,model.size,model.size);
                 item.submit(stack,ctx.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);
             }finally{stack.popPose();}
