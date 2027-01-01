@@ -382,6 +382,30 @@ public final class PartyNightShowSetup {
             Stage next=s.withFacade(active.found);if(active.survey!=null)next=next.withMapping(mappingFor(active.survey).preferKnown(next.mapping()));commit(next,true);notice("Saved "+active.found.size()+" facade samples"+(active.survey!=null?" from imported hologram":"")+(active.unloaded>0?" • "+active.unloaded+" rays skipped in unknown/unloaded cells":"")+".");
         }catch(Exception e){notice("Could not save facade scan.");}}
     }
+    private static int importStage(String filename,String newName,FabricClientCommandSource src){
+        try{
+            load();var c=Minecraft.getInstance();
+            if(c.level==null||c.player==null||PartyNightShow.active())return say(src,"Join the intended world and stop the active show before importing.",false);
+            if(!TowerStageImportPolicy.safeFile(filename))return say(src,"Use a plain .json filename in config/party-night-show-exports.",false);
+            Path path=EXPORT.resolve(filename);
+            if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||Files.size(path)>TowerStageImportPolicy.MAX_BYTES)return say(src,"Calibration file missing or too large in config/party-night-show-exports.",false);
+            var data=JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+            if(!data.has("calibrationFormat")||data.get("calibrationFormat").getAsInt()!=1||!data.has("coordinateMode"))return say(src,"This import requires a scoped Tower calibration file (format 1).",false);
+            if(newName!=null&&!newName.isBlank())data.addProperty("name",newName);
+            Stage stage=decode(data,scope());var m=stage.mapping();
+            if(m==null||!TowerStageImportPolicy.knownSource(m.sourceHash())||m.sourceDimension().isBlank())return say(src,"Calibration has no verified original survey identity.",false);
+            String mode=data.get("coordinateMode").getAsString();var integrated=c.getSingleplayerServer();boolean privateWorld=integrated!=null&&!integrated.isPublished();
+            if(!TowerStageImportPolicy.modeAllowed(mode,privateWorld,integrated==null&&c.getCurrentServer()!=null,m.original()))return say(src,"Wrong world for this calibration: use the local file in private singleplayer or original file on its source server.",false);
+            if(!stage.dimension().equals(dimension()))return say(src,"Calibration dimension does not match this world.",false);
+            if("local".equals(mode)){
+                var view=TowerSurveyEditor.installedView();
+                if(view==null||!insideSurvey(stage,view)||!m.compatibleAnchor(mappingFor(view))||!m.sourceHash().equals(mappingFor(view).sourceHash()))return say(src,"Restore the same imported/remembered survey placement in your private Tower world first; local anchor did not match.",false);
+            }else if(!m.matchesDestination(TowerSurveyModel.hashScope(scope()))||!m.sourceDimension().equals(dimension()))return say(src,"This calibration belongs to a different original server or dimension.",false);
+            if(named(stage.name())!=null)return say(src,"Stage already exists; use /amap show importstage "+filename+" <newname> to keep both.",false);
+            if(stages.size()>=64)return say(src,"Stage limit reached; existing stages kept.",false);
+            commit(stage,true);hideAlignmentOutline();PartyNightShow.hideProjectionPreview();return say(src,"Imported "+stage.name()+" in this world; original stages and files unchanged. Test /amap show projection frame 130 "+stage.name()+".",true);
+        }catch(Exception e){return say(src,"Cannot import calibration: "+(e.getMessage()==null?"invalid file":e.getMessage()),false);}
+    }
     private static int export(String name,FabricClientCommandSource src){
         try{Stage s=require(name);Files.createDirectories(EXPORT);Path file=EXPORT.resolve(s.name()+".json");
             var j=encodeSavedStage(s);JsonArray coords=new JsonArray();for(Facade f:s.facade()){JsonArray a=new JsonArray();for(int n:new int[]{f.x(),f.y(),f.z(),f.u(),f.v()})a.add(n);coords.add(a);}j.add("facadeCoordinatesXYZUV",coords);Files.writeString(file,new GsonBuilder().setPrettyPrinting().create().toJson(j));
@@ -545,6 +569,9 @@ public final class PartyNightShowSetup {
         root.then(ClientCommands.literal("watchradius").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("blocks",IntegerArgumentType.integer(4,128)).executes(c->update("",c.getSource(),s->s.withWatchRadius(IntegerArgumentType.getInteger(c,"blocks")))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->s.withWatchRadius(IntegerArgumentType.getInteger(c,"blocks")))))));
         root.then(ClientCommands.literal("list").executes(c->list(c.getSource())));
         root.then(ClientCommands.literal("listall").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->listAll(c.getSource())));
+        root.then(ClientCommands.literal("importstage").requires(src->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("filename",StringArgumentType.word())
+            .executes(c->importStage(StringArgumentType.getString(c,"filename"),"",c.getSource()))
+            .then(ClientCommands.argument("newname",StringArgumentType.word()).executes(c->importStage(StringArgumentType.getString(c,"filename"),StringArgumentType.getString(c,"newname"),c.getSource())))));
         root.then(ClientCommands.literal("copyfrom").requires(src->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("index",IntegerArgumentType.integer(1,64))
             .then(ClientCommands.argument("newname",StringArgumentType.word()).executes(c->copyFrom(IntegerArgumentType.getInteger(c,"index"),StringArgumentType.getString(c,"newname"),c.getSource())))));
         root.then(ClientCommands.literal("transferready").requires(src->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b))
