@@ -12,10 +12,10 @@ import net.minecraft.world.entity.player.Player;
 
 /** A local rendering filter. Does not modify entities, send packets, or affect server gameplay. */
 public final class NearbyPlayerVisibility {
-    private static ClientLevel hiddenWorld;
+    private static java.lang.ref.WeakReference<ClientLevel> hiddenWorld=new java.lang.ref.WeakReference<>(null);
     private static int radius=0; // zero means all loaded remote players
     private NearbyPlayerVisibility(){}
-    private static boolean enabled(){var mc=Minecraft.getInstance();return hiddenWorld!=null&&hiddenWorld==mc.level;}
+    private static boolean enabled(){var mc=Minecraft.getInstance();return mc.level!=null&&hiddenWorld.get()==mc.level;}
     public static boolean hides(Entity entity){
         var mc=Minecraft.getInstance();
         if(!enabled()||mc.player==null||!(entity instanceof Player player)||player==mc.player||!mc.level.players().contains(player))return false;
@@ -24,7 +24,7 @@ public final class NearbyPlayerVisibility {
     private static int set(FabricClientCommandSource source,boolean hide,int blocks){
         var mc=Minecraft.getInstance();
         if(hide&&(mc.level==null||mc.player==null)){source.sendFeedback(Component.literal("§eEnter a world first."));return 0;}
-        hiddenWorld=hide?mc.level:null;radius=hide?blocks:0;
+        hiddenWorld=new java.lang.ref.WeakReference<>(hide?mc.level:null);radius=hide?blocks:0;
         source.sendFeedback(Component.literal(hide?"§aHidden "+(blocks==0?"all nearby players":("players within "+blocks+" blocks"))+" on your client only. /showplayers to restore.":"§aNearby players are visible again."));
         return 1;
     }
