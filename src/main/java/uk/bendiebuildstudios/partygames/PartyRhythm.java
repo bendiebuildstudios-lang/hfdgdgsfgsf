@@ -23,7 +23,7 @@ public final class PartyRhythm {
     private static final int[] GLFW_KEYS={GLFW.GLFW_KEY_D,GLFW.GLFW_KEY_F,GLFW.GLFW_KEY_J,GLFW.GLFW_KEY_K};
     private static final int[] SEMITONES={1,3,5,6,8,10,11,13,15};
     private static final int[] COLORS={0xffdd535a,0xffe7c54d,0xff41c9be,0xff916de3};
-    private static final long LEAD=1800L;
+    private static long leadMs=2700L;
     private static RhythmEngine engine;
     private static Object world;
     private static long startNano,completeAt,partyStartWall,lastPublish;
@@ -81,6 +81,7 @@ public final class PartyRhythm {
         root.then(ClientCommands.literal("songs").executes(c->{songScanUntil=0;var all=songs();for(int i=0;i<all.size();i+=5){var chunk=all.subList(i,Math.min(i+5,all.size()));feedback(c.getSource(),chunk.stream().map(song->song.id()+" = "+song.title()).reduce((a,b)->a+"; "+b).orElse("Scale Drill"),true);}return 1;}));
         root.then(ClientCommands.literal("song").then(ClientCommands.argument("name",com.mojang.brigadier.arguments.StringArgumentType.word()).suggests((c,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(songs().stream().map(Song::id).toList(),b)).executes(c->{String name=com.mojang.brigadier.arguments.StringArgumentType.getString(c,"name");if(songs().stream().noneMatch(song->song.id().equals(name)))return feedback(c.getSource(),"Unknown song. /rhythm songs",false);selectedSong=name;return feedback(c.getSource(),"Selected "+selectedTitle()+".",true);})));
         root.then(ClientCommands.literal("chartfolder").requires(c->PartyGamesClient.authorizedDeveloper()).executes(c->{try{java.nio.file.Files.createDirectories(CHART_DIR);var example=CHART_DIR.resolve("example.json.template");if(!java.nio.file.Files.exists(example))java.nio.file.Files.writeString(example,"{\"id\":\"my_song\",\"title\":\"My Song\",\"bpm\":120,\"durationMs\":6000,\"charts\":{\"normal\":[{\"ms\":2000,\"lane\":0},{\"ms\":2500,\"lane\":1}]}}");}catch(Exception ignored){}return feedback(c.getSource(),"Put your exact chart JSON files in config/partygames-rhythm (example.json.template included). Legacy lane 0–8 is the pitch slot; optional slot/high specifies register. Four input lanes are assigned automatically; ms from start. Use /rhythm songs to list.",true);}));
+        root.then(ClientCommands.literal("lead").then(ClientCommands.argument("ms",IntegerArgumentType.integer(1500,4500)).executes(c->{leadMs=IntegerArgumentType.getInteger(c,"ms");return feedback(c.getSource(),"Note preview lead: "+leadMs+"ms.",true);})));
         root.then(ClientCommands.literal("offset").then(ClientCommands.argument("ms",IntegerArgumentType.integer(-250,250)).executes(c->{offsetMs=IntegerArgumentType.getInteger(c,"ms");return feedback(c.getSource(),"Input timing offset "+offsetMs+"ms.",true);})));
         return root;
     }
@@ -257,7 +258,7 @@ public final class PartyRhythm {
         int keys=readKeys(),pressed=keys&~keyMask;keyMask=keys;
         if(ms>=0&&completeAt==0){
             engine.tick(ms+offsetMs);
-            if(mc.gui.screen()==null&&ms<=engine.chart().durationMs())for(int lane=0;lane<4;lane++)if((pressed&(1<<lane))!=0){RhythmEngine.Hit hit=engine.press(lane,ms+offsetMs);if(hit!=null&&hit.value>0&&engine.lastHitNote()!=null){if(localNotes)noteSound(engine.lastHitNote());else PartyRhythmKeyboard.queue(engine.lastHitNote());}}
+            if(mc.gui.screen()==null&&ms<=engine.chart().durationMs()+engine.chart().difficulty().window)for(int lane=0;lane<4;lane++)if((pressed&(1<<lane))!=0){RhythmEngine.Hit hit=engine.press(lane,ms+offsetMs);if(hit!=null&&hit.value>0&&engine.lastHitNote()!=null){if(localNotes)noteSound(engine.lastHitNote());else PartyRhythmKeyboard.queue(engine.lastHitNote());}}
             if(engine.finished()){
                 PartyRhythmKeyboard.flush(mc);PartyRhythmKeyboard.end(mc);clearBacking();completeAt=System.currentTimeMillis();notice("Finished: "+engine.score()+" points • "+String.format(Locale.ROOT,"%.1f%%",engine.accuracy())+" accuracy. /rhythm to replay.");
                 if(!partyResultSent){partyResultSent=true;publishScore(true);}
@@ -275,20 +276,29 @@ public final class PartyRhythm {
         var mc=Minecraft.getInstance();if(engine==null||mc.gui.screen()!=null)return;
         update(mc);if(engine==null)return;int sw=g.guiWidth(),sh=g.guiHeight();
         if(hidden){g.text(mc.font,Component.literal("Rhythm • F8 to show"),8,sh-48,0xfff3d4a3);return;}
-        long ms=elapsed();int w=Math.max(72,Math.min(252,sw-14)),cx=sw/2,left=cx-w/2,laneW=Math.max(8,w/4),right=left+laneW*4;
-        int top=32,bottom=Math.max(top+28,sh-49),line=bottom-20;
+        long ms=elapsed();int w=Math.max(72,Math.min(320,sw-14)),cx=sw/2,left=cx-w/2,laneW=Math.max(8,w/4),right=left+laneW*4;
+        int top=32,bottom=Math.max(top+44,sh-42),line=bottom-27;
+        int zone=Math.max(5,(int)Math.round((line-top)*engine.chart().difficulty().window/(double)leadMs));
+        int hitTop=Math.max(top,line-zone),hitBottom=Math.min(bottom-12,line+zone);
         g.fill(left-4,top-24,right+4,bottom+15,0xdf151622);
         center(g,engine.chart().title()+(engine.chart().id().startsWith("kb_bs_")?" (approx.)":"")+" · "+engine.chart().difficulty(),cx,top-20,0xfff5d76c);
         center(g,"Score "+engine.score()+"   x"+engine.combo()+"   "+String.format(Locale.ROOT,"%.1f%%",engine.accuracy()),cx,top-9,0xfffaf2e8);
         for(int i=0;i<4;i++){
             int x=left+i*laneW;g.fill(x,top,x+laneW-1,bottom,i%2==0?0x881f2939:0x88303746);
-            g.fill(x+1,line-2,x+laneW-2,line+3,(keyMask&(1<<i))!=0?COLORS[i]:0xff647081);
-            center(g,HIT_KEYS[i],x+laneW/2,line+8,0xffffffff);
+            int keyColor=(keyMask&(1<<i))!=0?COLORS[i]:0xff647081;
+            g.fill(x+1,hitTop,x+laneW-2,hitBottom,0x4421dcb0);
+            g.fill(x+1,hitTop,x+laneW-2,hitTop+2,keyColor);g.fill(x+1,hitBottom-2,x+laneW-2,hitBottom,keyColor);
+            g.fill(x+1,line-1,x+laneW-2,line+2,keyColor);
+            center(g,HIT_KEYS[i],x+laneW/2,Math.min(bottom-9,hitBottom+4),0xffffffff);
         }
-        for(var n:engine.visible(ms,LEAD)){
-            double fraction=(n.ms()-ms)/(double)LEAD;int y=(int)Math.round(line-fraction*(line-top));
-            if(y<top||y>line+9)continue;int x=left+n.lane()*laneW;
-            g.fill(x+2,y-3,x+laneW-3,y+4,COLORS[n.lane()]);g.fill(x+3,y-2,x+laneW-4,y,0x88ffffff);
+        long displayMs=ms+offsetMs;
+        for(var n:engine.visible(displayMs,leadMs)){
+            double fraction=(n.ms()-displayMs)/(double)leadMs;int y=(int)Math.round(line-fraction*(line-top));
+            if(y<top-6||y>hitBottom+6)continue;int x=left+n.lane()*laneW;
+            int y0=Math.max(top,y-6),y1=Math.min(bottom-12,y+7);
+            if(y1<=y0)continue;
+            g.fill(x+2,y0,x+laneW-3,y1,COLORS[n.lane()]);
+            g.fill(x+3,y0+1,x+laneW-4,Math.min(y1,y0+4),0x88ffffff);
         }
         if(ms<0)center(g,"STARTING IN "+Math.max(1,(-ms+999)/1000),cx,top+12,0xffffd87b);
         else if(completeAt>0)center(g,"FINISHED!  /rhythm to replay",cx,top+12,0xff86e4b9);

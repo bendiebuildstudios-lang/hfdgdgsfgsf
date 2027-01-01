@@ -29,6 +29,9 @@ public class RhythmSmoke {
         require(e.score()==2430,"bounded combo score");
         var easy=make(RhythmEngine.Difficulty.EASY);
         require(easy.press(0,630)==RhythmEngine.Hit.OK,"easy window");
+        require(make(RhythmEngine.Difficulty.EASY).press(0,710)==RhythmEngine.Hit.OK,"expanded easy window");
+        require(make(RhythmEngine.Difficulty.NORMAL).press(0,660)==RhythmEngine.Hit.OK,"expanded normal window");
+        require(make(RhythmEngine.Difficulty.NORMAL).press(0,680)==RhythmEngine.Hit.WRONG,"outside expanded normal window");
         var hard=make(RhythmEngine.Difficulty.HARD);
         require(hard.press(0,630)==RhythmEngine.Hit.WRONG,"harder window");
         require(hard.misses()==1,"expired hard note");
