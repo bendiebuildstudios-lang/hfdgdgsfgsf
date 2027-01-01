@@ -30,6 +30,19 @@ final class NightShowProjectionSmoke {
         var bottom=NightShowProjectionLayout.tile(48,64,0,0,1,48,64,1,0,0);
         var top=NightShowProjectionLayout.tile(48,64,47,63,1,48,64,1,0,0);
         check(bottom.pixel()==63*48&&top.pixel()==47,"source row orientation");
+        check(NightShowSilhouette.rotate(170,30)==-160,"rotation wraps");
+        for(double angle:new double[]{-170,-90,-34,0,37,90,179}){
+            var outline=NightShowSilhouette.points(0,0,0,70,55,32,35,0,16,angle,1,0,0,.006);
+            check(outline.size()>16,"whole building silhouette");
+            double nx=Math.sin(Math.toRadians(angle)),nz=-Math.cos(Math.toRadians(angle));
+            double plane=(outline.getFirst().x()-35)*nx+(outline.getFirst().z()-16)*nz;
+            for(var p:outline){
+                check(Math.abs((p.x()-35)*nx+(p.z()-16)*nz-plane)<1e-6,"coplanar rotated contour");
+                check(p.y()>=0&&p.y()<=55,"height range");
+            }
+            check(outline.stream().anyMatch(p->p.y()>54),"upper tower");
+            check(outline.stream().anyMatch(p->p.y()<1),"lower building");
+        }
         if(args.length>0){
             Path p=Path.of(args[0]);List<InputStream> files=new ArrayList<>();
             try{

@@ -138,7 +138,7 @@ public final class PartyNightShow {
         if(!practice&&PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost())
             return feedback(source,"The party host starts the shared show. Use /amap show test for a local rehearsal.",false);
         if(stage!=null){if(shared&&!remote)publish(false);clear();}
-        hideProjectionPreview();pending=new Pending(selected,c.level,practice);ensureData();
+        hideProjectionPreview();PartyNightShowSetup.hideAlignmentOutline();pending=new Pending(selected,c.level,practice);ensureData();
         if(data!=null){beginPending();return feedback(source,"Night show starts in four seconds.",true);}
         return feedback(source,"Loading the installed night show reference.",true);
     }
@@ -273,7 +273,7 @@ public final class PartyNightShow {
         if(stage!=null||pending!=null)return feedback(src,"Stop the current show before previewing alignment.",false);
         var s=name==null||name.isBlank()?PartyNightShowSetup.current():PartyNightShowSetup.named(name);
         if(!inWorld(s)||(!dronesOnly&&!hasProjection(s)))return feedback(src,"Select a saved Tower stage and set its corners, then use projection align or scan.",false);
-        projectionPreviewName=s.name();projectionPreviewWorld=Minecraft.getInstance().level;projectionPreviewMs=time;dronePreviewOnly=dronesOnly;previewCellsStage=null;
+        PartyNightShowSetup.hideAlignmentOutline();projectionPreviewName=s.name();projectionPreviewWorld=Minecraft.getInstance().level;projectionPreviewMs=time;dronePreviewOnly=dronesOnly;previewCellsStage=null;
         if(time>=0)ensureData();
         return feedback(src,dronesOnly?"Drone-only preview at "+time/1000+"s. No audio or show started.":time<0?"Static color calibration visible on the scanned façade. No audio or show started.":"Static reference frame at "+time/1000+"s selected. No audio or show started.",true);
     }

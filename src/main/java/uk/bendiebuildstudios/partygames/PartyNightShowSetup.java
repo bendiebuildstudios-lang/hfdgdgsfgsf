@@ -93,8 +93,8 @@ public final class PartyNightShowSetup {
     private static final Map<String,Stage> stages=new LinkedHashMap<>();
     private static final Map<String,String> selected=new HashMap<>();
     private static boolean loaded;
-    private static String previewName="";
-    private static Object previewWorld;
+    private static String previewName="",silhouetteName="";
+    private static Object previewWorld,silhouetteWorld;
     private static Scan scan;
     private static final int MAX_FACADE=4096;
     private static final class Scan{
@@ -175,13 +175,19 @@ public final class PartyNightShowSetup {
     static List<String> names(){load();return stages.values().stream().filter(s->s.worldKey().equals(scope())).map(Stage::name).toList();}
     private static int say(FabricClientCommandSource src,String text,boolean ok){src.sendFeedback(Component.literal((ok?"§a":"§c")+text));return ok?1:0;}
     private static void notice(String msg){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§e[Night Show] "+msg));}
-    private static BlockPos looked(){var c=Minecraft.getInstance();if(c.player==null)throw new IllegalStateException("Join the world first.");return c.hitResult instanceof BlockHitResult hit?hit.getBlockPos():c.player.blockPosition();}
+    private static BlockPos looked(){
+        var c=Minecraft.getInstance();if(c.player==null)throw new IllegalStateException("Join the world first.");
+        if(c.hitResult instanceof BlockHitResult hit&&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK)return hit.getBlockPos();
+        var distant=c.player.pick(256d,1f,false);
+        if(distant instanceof BlockHitResult hit&&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK)return hit.getBlockPos();
+        return c.player.blockPosition();
+    }
     private static Facing inferFacing(){var p=Minecraft.getInstance().player;if(p==null)return Facing.NORTH;return switch(p.getDirection()){case NORTH->Facing.SOUTH;case SOUTH->Facing.NORTH;case EAST->Facing.WEST;case WEST->Facing.EAST;default->Facing.NORTH;};}
     private static Stage require(String name){Stage s=name==null||name.isBlank()?current():named(name);if(s==null)throw new IllegalArgumentException("Select a stage with /amap show use <name> first.");return s;}
     private static void commit(Stage s,boolean outline) throws Exception{
         String k=key(s.worldKey(),s.name());Stage old=stages.put(k,s);String before=selected.put(s.worldKey(),s.name());
         try{save();}catch(Exception e){if(old==null)stages.remove(k);else stages.put(k,old);if(before==null)selected.remove(s.worldKey());else selected.put(s.worldKey(),before);throw e;}
-        if(outline){previewName=s.name();previewWorld=Minecraft.getInstance().level;}
+        if(outline&&!silhouetteActive(s)){previewName=s.name();previewWorld=Minecraft.getInstance().level;}
     }
     private static int create(String name,FabricClientCommandSource src){
         try{load();var c=Minecraft.getInstance();if(c.level==null||c.player==null)throw new IllegalStateException("Join the world first.");if(named(name)!=null)throw new IllegalArgumentException("Stage already exists in this world.");if(stages.size()>=64)throw new IllegalArgumentException("Too many saved stages");
@@ -213,8 +219,33 @@ public final class PartyNightShowSetup {
         }
         return s.geometry(x,y,z,X,Y,Z,f,null);
     }
+    private static Stage resize(Stage s,int width,int height,int depth){
+        int sx=s.facing().dx()==0?width:depth,sz=s.facing().dx()==0?depth:width;
+        int x=(int)Math.floor((s.minX()+s.maxX()+1.0-sx)/2),z=(int)Math.floor((s.minZ()+s.maxZ()+1.0-sz)/2);
+        return s.geometry(x,s.minY(),z,x+sx-1,s.minY()+height-1,z+sz-1,s.facing(),null);
+    }
+    private static boolean silhouetteActive(Stage s){return s!=null&&silhouetteWorld==Minecraft.getInstance().level&&silhouetteName.equalsIgnoreCase(s.name());}
+    static void hideAlignmentOutline(){silhouetteName="";silhouetteWorld=null;}
+    private static int silhouette(String name,FabricClientCommandSource src){
+        try{if(PartyNightShow.active())return say(src,"Stop the show before calibrating.",false);Stage s=require(name);
+            if(silhouetteActive(s)){hideAlignmentOutline();return say(src,"Tower silhouette hidden.",true);}
+            if(s.width()<2||s.height()<2)return say(src,"Set a rough box first: /amap show resize <width> <height> <depth> "+s.name(),false);
+            previewName="";previewWorld=null;silhouetteName=s.name();silhouetteWorld=Minecraft.getInstance().level;
+            selected.put(s.worldKey(),s.name());PartyNightShow.hideProjectionPreview();
+            return say(src,"Tower-shaped alignment outline enabled. Align from the audience, then move, resize, scale or rotate it. This is a preview only.",true);
+        }catch(Exception e){return say(src,e.getMessage(),false);}
+    }
+    private static int rotateProjection(String name,FabricClientCommandSource src,double degrees){
+        try{Stage s=require(name);Double old=s.projection().angle();
+            double from=old==null?Math.toDegrees(Math.atan2(s.facing().dx(),-s.facing().dz())):old;
+            double angle=NightShowSilhouette.rotate(from,degrees);
+            int result=projectionUpdate(s.name(),src,p->p.angle(angle));
+            if(result>0&&!silhouetteActive(s))silhouette(s.name(),src);
+            return result;
+        }catch(Exception e){return say(src,e.getMessage(),false);}
+    }
     private static int preview(String name,FabricClientCommandSource src){
-        try{Stage s=require(name);selected.put(s.worldKey(),s.name());previewName=s.name();previewWorld=Minecraft.getInstance().level;return say(src,"Stage outline visible for "+s.name()+". /amap show hide to dismiss.",true);}
+        try{Stage s=require(name);hideAlignmentOutline();selected.put(s.worldKey(),s.name());previewName=s.name();previewWorld=Minecraft.getInstance().level;return say(src,"Stage outline visible for "+s.name()+". /amap show hide to dismiss.",true);}
         catch(Exception e){return say(src,e.getMessage(),false);}
     }
     private static int use(String name,FabricClientCommandSource src){
@@ -223,7 +254,7 @@ public final class PartyNightShowSetup {
     private static int clear(String name,FabricClientCommandSource src){
         try{Stage s=require(name);String k=key(s.worldKey(),s.name());stages.remove(k);String before=selected.get(s.worldKey());boolean was=s.name().equalsIgnoreCase(before==null?"":before);if(was)selected.remove(s.worldKey());
             try{save();}catch(Exception e){stages.put(k,s);if(was)selected.put(s.worldKey(),before);throw e;}
-            if(lastPlayed!=null&&lastPlayed.worldKey().equals(s.worldKey())&&lastPlayed.name().equalsIgnoreCase(s.name())){lastPlayed=null;try{Files.deleteIfExists(LAST_PLAYED_FILE);}catch(Exception ignored){}}if(previewName.equalsIgnoreCase(s.name()))previewName="";PartyNightShowHideArea.forget(s);return say(src,"Removed stage "+s.name()+". World unchanged.",true);
+            if(lastPlayed!=null&&lastPlayed.worldKey().equals(s.worldKey())&&lastPlayed.name().equalsIgnoreCase(s.name())){lastPlayed=null;try{Files.deleteIfExists(LAST_PLAYED_FILE);}catch(Exception ignored){}}if(previewName.equalsIgnoreCase(s.name()))previewName="";if(silhouetteActive(s))hideAlignmentOutline();PartyNightShowHideArea.forget(s);return say(src,"Removed stage "+s.name()+". World unchanged.",true);
         }catch(Exception e){return say(src,e.getMessage(),false);}
     }
     private static Point feet(){var p=Minecraft.getInstance().player;if(p==null)throw new IllegalStateException("Join the world first.");return new Point(p.getX(),p.getY(),p.getZ());}
@@ -231,7 +262,7 @@ public final class PartyNightShowSetup {
         try{if(scan!=null)throw new IllegalArgumentException("A facade scan is already running.");var c=Minecraft.getInstance();if(c.level==null)throw new IllegalStateException("Join the world first.");Stage s=require(name);scan=new Scan(s,c.level);return say(src,"Scanning front facade from "+s.facing().name().toLowerCase(Locale.ROOT)+". Only loaded blocks will be sampled.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
     }
     public static void tick(){
-        PartyNightShowHideArea.tick();var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";
+        PartyNightShowHideArea.tick();var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";if(c.level!=silhouetteWorld)hideAlignmentOutline();
         if(scan==null)return;Scan active=scan;
         if(c.level==null||c.level!=active.world||named(active.stage.name())!=active.stage){scan=null;notice("Facade scan cancelled because the world or stage changed.");return;}
         Stage s=active.stage;int budget=128;
@@ -318,6 +349,12 @@ public final class PartyNightShowSetup {
             .executes(c->update("",c.getSource(),s->expand(s,axis,IntegerArgumentType.getInteger(c,"blocks"))))
             .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->expand(s,axis,IntegerArgumentType.getInteger(c,"blocks")))))));
         root.then(expand);
+        var resizeDepth=ClientCommands.argument("depth",IntegerArgumentType.integer(1,64))
+            .executes(c->update("",c.getSource(),st->resize(st,IntegerArgumentType.getInteger(c,"width"),IntegerArgumentType.getInteger(c,"height"),IntegerArgumentType.getInteger(c,"depth"))))
+            .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b))
+            .executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),st->resize(st,IntegerArgumentType.getInteger(c,"width"),IntegerArgumentType.getInteger(c,"height"),IntegerArgumentType.getInteger(c,"depth")))));
+        root.then(ClientCommands.literal("resize").requires(src->PartyGamesClient.authorizedDeveloper())
+            .then(ClientCommands.argument("width",IntegerArgumentType.integer(1,160)).then(ClientCommands.argument("height",IntegerArgumentType.integer(1,160)).then(resizeDepth))));
         root.then(ClientCommands.literal("warp").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b))
             .then(ClientCommands.argument("warp",StringArgumentType.word()).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->s.withWarp(StringArgumentType.getString(c,"warp").equalsIgnoreCase("none")?"":StringArgumentType.getString(c,"warp")))))));
         root.then(ClientCommands.literal("goto").then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->{try{Stage s=require(StringArgumentType.getString(c,"name"));var p=Minecraft.getInstance().player;if(p==null||s.warp().isBlank())return say(c.getSource(),"No arrival warp configured.",false);p.connection.sendCommand("warp "+s.warp());return say(c.getSource(),"Requested /warp "+s.warp(),true);}catch(Exception e){return say(c.getSource(),e.getMessage(),false);}})));
@@ -330,15 +367,22 @@ public final class PartyNightShowSetup {
             .then(ClientCommands.argument("index",IntegerArgumentType.integer(1,64)).executes(c->recover(StringArgumentType.getString(c,"name"),IntegerArgumentType.getInteger(c,"index"),c.getSource())))));
         root.then(PartyNightShowHideArea.commands());
         root.then(projectionCommands());root.then(droneCommands());
-        for(String op:List.of("hide","done","finish"))root.then(ClientCommands.literal(op).requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->{previewName="";PartyNightShowHideArea.hidePreview();PartyNightShow.hideProjectionPreview();return say(c.getSource(),"Tower setup saved; all setup previews dismissed.",true);}));
+        for(String op:List.of("hide","done","finish"))root.then(ClientCommands.literal(op).requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->{previewName="";hideAlignmentOutline();PartyNightShowHideArea.hidePreview();PartyNightShow.hideProjectionPreview();return say(c.getSource(),"Tower setup saved; all setup previews dismissed.",true);}));
         return root;
     }
     private static LiteralArgumentBuilder<FabricClientCommandSource> projectionCommands(){
         var root=ClientCommands.literal("projection").requires(s->PartyGamesClient.authorizedDeveloper());
         root.then(namedCommand("preview",(name,src)->PartyNightShow.projectionPreview(name,src,-1)));
+        root.then(namedCommand("outline",(name,src)->silhouette(name,src)));
+        root.then(namedCommand("silhouette",(name,src)->silhouette(name,src)));
+        var rotation=ClientCommands.argument("degrees",DoubleArgumentType.doubleArg(-180,180))
+            .executes(c->rotateProjection("",c.getSource(),DoubleArgumentType.getDouble(c,"degrees")))
+            .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b))
+            .executes(c->rotateProjection(StringArgumentType.getString(c,"name"),c.getSource(),DoubleArgumentType.getDouble(c,"degrees"))));
+        root.then(ClientCommands.literal("rotate").then(rotation));
         var sec=ClientCommands.argument("seconds",IntegerArgumentType.integer(0,582)).executes(c->PartyNightShow.projectionPreview("",c.getSource(),IntegerArgumentType.getInteger(c,"seconds")*1000L)).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->PartyNightShow.projectionPreview(StringArgumentType.getString(c,"name"),c.getSource(),IntegerArgumentType.getInteger(c,"seconds")*1000L)));
         root.then(ClientCommands.literal("frame").then(sec));
-        root.then(ClientCommands.literal("hide").executes(c->{PartyNightShow.hideProjectionPreview();return say(c.getSource(),"Projection preview hidden.",true);}));
+        root.then(ClientCommands.literal("hide").executes(c->{PartyNightShow.hideProjectionPreview();hideAlignmentOutline();return say(c.getSource(),"Projection preview hidden.",true);}));
         var size=ClientCommands.argument("factor",DoubleArgumentType.doubleArg(.2,2.5)).executes(c->projectionUpdate("",c.getSource(),p->p.size(DoubleArgumentType.getDouble(c,"factor")))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->projectionUpdate(StringArgumentType.getString(c,"name"),c.getSource(),p->p.size(DoubleArgumentType.getDouble(c,"factor")))));
         root.then(ClientCommands.literal("scale").then(size));
         var vertical=ClientCommands.argument("vertical",DoubleArgumentType.doubleArg(-64,64)).executes(c->projectionUpdate("",c.getSource(),p->p.shift(DoubleArgumentType.getDouble(c,"horizontal"),DoubleArgumentType.getDouble(c,"vertical")))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->projectionUpdate(StringArgumentType.getString(c,"name"),c.getSource(),p->p.shift(DoubleArgumentType.getDouble(c,"horizontal"),DoubleArgumentType.getDouble(c,"vertical")))));
@@ -387,14 +431,27 @@ public final class PartyNightShowSetup {
     private static int projectionUpdate(String name,FabricClientCommandSource src,java.util.function.UnaryOperator<Projection> change){
         try{if(PartyNightShow.active())return say(src,"Stop the active show before adjusting projection alignment.",false);Stage s=require(name);Stage next=s.withProjection(change.apply(s.projection()));commit(next,false);var p=next.projection();return say(src,"Saved projection for "+next.name()+": scale "+p.scale()+", shift "+p.shiftX()+"/"+p.shiftY()+", depth "+p.depth()+", angle "+(p.angle()==null?"cardinal":String.format(Locale.ROOT,"%.1f°",p.angle()))+", "+(p.smooth()?"smooth":"wrap")+", drones "+p.droneSize()+"× "+(p.droneAnchor()==null?"default anchor":"custom anchor")+". Facade scan retained.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
     }
-    public static boolean visible(){return PartyNightShowHideArea.previewVisible()||!previewName.isBlank()&&previewWorld==Minecraft.getInstance().level;}
+    public static boolean visible(){return PartyNightShowHideArea.previewVisible()||!previewName.isBlank()&&previewWorld==Minecraft.getInstance().level||!silhouetteName.isBlank()&&silhouetteWorld==Minecraft.getInstance().level;}
     private static void line(VertexConsumer out,PoseStack.Pose pose,double a,double b,double c,double x,double y,double z,int color,float width){
         double dx=x-a,dy=y-b,dz=z-c,len=Math.sqrt(dx*dx+dy*dy+dz*dz);if(len<1e-5)return;
         out.addVertex(pose,(float)a,(float)b,(float)c).setColor((color>>16)&255,(color>>8)&255,color&255,(color>>>24)&255).setNormal(pose,(float)(dx/len),(float)(dy/len),(float)(dz/len)).setLineWidth(width);
         out.addVertex(pose,(float)x,(float)y,(float)z).setColor(color).setNormal(pose,(float)(dx/len),(float)(dy/len),(float)(dz/len)).setLineWidth(width);
     }
     public static void render(LevelRenderContext ctx,PoseStack stack){
-        PartyNightShowHideArea.renderPreview(ctx,stack);if(previewName.isBlank()||previewWorld!=Minecraft.getInstance().level)return;Stage s=named(previewName);if(s==null)return;
+        PartyNightShowHideArea.renderPreview(ctx,stack);
+        if(!silhouetteName.isBlank()&&silhouetteWorld==Minecraft.getInstance().level){
+            Stage st=named(silhouetteName);
+            if(st!=null){var p=st.projection();Point origin=st.center();double angle=p.angle()==null?Math.toDegrees(Math.atan2(st.facing().dx(),-st.facing().dz())):p.angle();
+                var outline=NightShowSilhouette.points(st.minX(),st.minY(),st.minZ(),st.maxX()+1d,st.maxY()+1d,st.maxZ()+1d,origin.x(),origin.y(),origin.z(),angle,p.scale(),p.shiftX(),p.shiftY(),p.depth());
+                ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->{
+                    for(int i=0;i<outline.size();i++){var a=outline.get(i);var b=outline.get((i+1)%outline.size());
+                        line(out,pose,a.x(),a.y(),a.z(),b.x(),b.y(),b.z(),0xff43f6ff,6);
+                    }
+                });
+            }
+            return;
+        }
+        if(previewName.isBlank()||previewWorld!=Minecraft.getInstance().level)return;Stage s=named(previewName);if(s==null)return;
         double a=s.minX(),b=s.minY(),c=s.minZ(),x=s.maxX()+1d,y=s.maxY()+1d,z=s.maxZ()+1d;
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->{
             int green=0xff54ff8c,cyan=0xff52dfff,gold=0xffffd45d;
