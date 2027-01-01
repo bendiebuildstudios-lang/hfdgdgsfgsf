@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
@@ -45,6 +46,20 @@ public final class TowerSurveyEditor {
         if(singleplayer())return true;say(s,"Open a private singleplayer world first. The importer never edits a multiplayer server.",false);return false;
     }
     static boolean visible(){return shown&&model!=null&&origin!=null&&world==mc().level&&singleplayer();}
+    /** Visible imported survey only; never available on a remote/LAN world. */
+    static TowerSurveyModel.WorldView surveyView(){
+        if(!visible())return null;
+        return model.worldView((int)Math.floor(origin.x),(int)Math.floor(origin.y),(int)Math.floor(origin.z));
+    }
+    static boolean surveyUnchanged(TowerSurveyModel.WorldView view){
+        var current=surveyView();return view!=null&&view.unchanged()&&view.equals(current);
+    }
+    static BlockPos lookedSurvey(){
+        var view=surveyView();if(view==null)return null;
+        var p=mc().player;var eye=p.getEyePosition(1f);var direction=p.getLookAngle();
+        var hit=view.ray(eye.x,eye.y,eye.z,direction.x,direction.y,direction.z,256);
+        return hit==null?null:new BlockPos(hit.x(),hit.y(),hit.z());
+    }
     public static boolean intercepting(){return editing&&visible()&&mc().gui.screen()==null&&!PartyGameLeave.anyGame();}
     private static String name(String value,boolean output)throws IOException{
         if(value==null||value.isBlank()||value.length()>160||!value.matches("[A-Za-z0-9][A-Za-z0-9._-]*")||value.contains(".."))throw new IOException("Use a plain file name, not a path.");
@@ -79,6 +94,7 @@ public final class TowerSurveyEditor {
             if(error!=null){notice("Import failed: "+(error.getCause()!=null?error.getCause().getMessage():error.getMessage()));return;}
             model=loaded;sourceFile=path;origin=location(loaded,original);world=targetWorld;colours=loaded.palette.stream().mapToInt(TowerSurveyEditor::colour).toArray();
             shown=true;editing=false;
+            notice(original?"Original survey world coordinates retained. Use this anchor for transferring Tower stage setup.":"Relative preview anchor: before Tower map setup run /toweredit anchor original to preserve original server coordinates.");
             notice("Imported "+loaded.solid()+" blocks ("+loaded.width+" × "+loaded.height+" × "+loaded.depth+"), "+loaded.unknownColumns()+" unloaded columns. /toweredit edit to punch-remove virtual blocks; /toweredit save to export a new edited copy.");
         }));
         return say(s,"Loading "+path.getFileName()+" in the background…",true);
@@ -110,7 +126,7 @@ public final class TowerSurveyEditor {
     }
     private static int anchor(FabricClientCommandSource s,boolean original){
         if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
-        origin=location(model,original);world=mc().level;shown=true;return say(s,original?"Using original survey world coordinates.":"Survey positioned relative to your current location.",true);
+        origin=location(model,original);world=mc().level;shown=true;return say(s,original?"Using original survey world coordinates.":"Survey positioned relative to your current location. Tower map coordinates will not transfer unchanged; use /toweredit anchor original before setup.",true);
     }
     private static int list(FabricClientCommandSource s){
         if(!allowed(s))return 0;var list=files();

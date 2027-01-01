@@ -67,6 +67,7 @@ public final class PartyNightShow {
     private static long projectionPreviewMs=-1;
     private static boolean dronePreviewOnly;
     private static PartyNightShowSetup.Stage previewCellsStage;
+    private static TowerSurveyModel.WorldView previewSurveyView;
     private static List<Cell> previewCells=List.of();
     private static int previewGridW,previewGridH;
     private static float previewPlane;
@@ -265,7 +266,7 @@ public final class PartyNightShow {
         if(!remote&&++ticks>=80){ticks=0;publish(true);}
     }
 
-    public static void hideProjectionPreview(){projectionPreviewName="";projectionPreviewWorld=null;projectionPreviewMs=-1;dronePreviewOnly=false;previewCellsStage=null;previewCells=List.of();}
+    public static void hideProjectionPreview(){projectionPreviewName="";projectionPreviewWorld=null;projectionPreviewMs=-1;dronePreviewOnly=false;previewCellsStage=null;previewSurveyView=null;previewCells=List.of();}
     private static boolean projectionPreviewVisible(){return !projectionPreviewName.isBlank()&&projectionPreviewWorld==Minecraft.getInstance().level;}
     static int projectionPreview(String name,FabricClientCommandSource src,long time){return startPreview(name,src,time,false);}
     static int dronePreview(String name,FabricClientCommandSource src,long time){return startPreview(name,src,time,true);}
@@ -303,6 +304,8 @@ public final class PartyNightShow {
      * Image tiles follow the first solid block on each ray without changing terrain. */
     private static List<Cell> angledLayout(PartyNightShowSetup.Stage s,int w,int h){
         var level=Minecraft.getInstance().level;if(level==null)return List.of();
+        var survey=TowerSurveyEditor.surveyView();
+        int raySteps=Math.min(512,s.maxX()-s.minX()+s.maxZ()-s.minZ()+8);
         var c=s.center();var p=s.projection();double nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
         double u0=Double.POSITIVE_INFINITY,u1=Double.NEGATIVE_INFINITY,d0=Double.POSITIVE_INFINITY,d1=Double.NEGATIVE_INFINITY;
         for(double x:new double[]{s.minX()-c.x(),s.maxX()+1-c.x()})for(double z:new double[]{s.minZ()-c.z(),s.maxZ()+1-c.z()}){
@@ -324,11 +327,12 @@ public final class PartyNightShow {
             double nextX=Double.isInfinite(deltaX)?deltaX:((stepX>0?ix+1:ix)-sx)/vx;
             double nextZ=Double.isInfinite(deltaZ)?deltaZ:((stepZ>0?iz+1:iz)-sz)/vz;
             double travel=0,extent=d1-d0+.03;
-            for(int steps=0;steps<326&&travel<=extent;steps++){
+            for(int steps=0;steps<raySteps&&travel<=extent;steps++){
                 if(ix>=s.minX()&&ix<=s.maxX()&&iz>=s.minZ()&&iz<=s.maxZ()&&iy>=s.minY()&&iy<=s.maxY()){
                     block.set(ix,iy,iz);
-                    if(!level.hasChunkAt(block))break;
-                    if(!level.getBlockState(block).isAir()){
+                    int sample=survey!=null?survey.sample(ix,iy,iz):!level.hasChunkAt(block)?-1:level.getBlockState(block).isAir()?0:1;
+                    if(sample<0)break;
+                    if(sample>0){
                         double d=front-travel+p.depth()+.012;
                         out.add(new Cell((float)(rx*u+nx*d),(float)y,(float)(rz*u+nz*d),(float)((r-l)*.5+.001),(float)((t-b)*.5+.001),row*w+col));break;
                     }
@@ -351,6 +355,8 @@ public final class PartyNightShow {
     /** Project original pixels orthographically onto true exposed block faces, not a floating screen. */
     private static List<Cell> conformingLayout(PartyNightShowSetup.Stage s,int w,int h){
         var level=Minecraft.getInstance().level;if(level==null)return List.of();
+        var survey=TowerSurveyEditor.surveyView();
+        int raySteps=Math.min(512,s.maxX()-s.minX()+s.maxZ()-s.minZ()+8);
         var c=s.center();var p=s.projection();double nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
         double u0=Double.POSITIVE_INFINITY,u1=Double.NEGATIVE_INFINITY,d0=Double.POSITIVE_INFINITY,d1=Double.NEGATIVE_INFINITY;
         for(double x:new double[]{s.minX()-c.x(),s.maxX()+1-c.x()})for(double z:new double[]{s.minZ()-c.z(),s.maxZ()+1-c.z()}){
@@ -359,6 +365,8 @@ public final class PartyNightShow {
         double imageW=(u1-u0)*p.scale(),imageH=s.height()*p.scale(),left=(u0+u1-imageW)*.5+p.shiftX(),bottom=s.minY()-c.y()+(s.height()-imageH)*.5+p.shiftY();
         double dw=imageW/w,dh=imageH/h,minY=s.minY()-c.y(),maxY=s.maxY()+1-c.y(),front=d1+.015;
         int cols=Math.min(160,Math.max(w,(int)Math.ceil((u1-u0)*2))),rows=Math.min(160,Math.max(h,s.height()*2));
+        // Bound worst-case DDA work even for the larger Tower boxes.
+        int rayBudget=Math.max(1,8_000_000/Math.max(1,raySteps));while((long)cols*rows>rayBudget){if(cols>=rows)cols--;else rows--;}
         double vx=-nx,vz=-nz,deltaX=Math.abs(vx)<1e-7?Double.POSITIVE_INFINITY:1/Math.abs(vx),deltaZ=Math.abs(vz)<1e-7?Double.POSITIVE_INFINITY:1/Math.abs(vz);
         int stepX=vx>0?1:-1,stepZ=vz>0?1:-1;
         var found=new LinkedHashSet<VisibleFace>();var block=new net.minecraft.core.BlockPos.MutableBlockPos();
@@ -368,11 +376,15 @@ public final class PartyNightShow {
             int iy=(int)Math.floor(c.y()+y),ix=(int)Math.floor(sx),iz=(int)Math.floor(sz),fnx=0,fnz=0;
             double nextX=Double.isInfinite(deltaX)?deltaX:((stepX>0?ix+1:ix)-sx)/vx,nextZ=Double.isInfinite(deltaZ)?deltaZ:((stepZ>0?iz+1:iz)-sz)/vz;
             double travel=0,extent=d1-d0+.05;
-            for(int steps=0;steps<326&&travel<=extent;steps++){
+            for(int steps=0;steps<raySteps&&travel<=extent;steps++){
                 if(ix>=s.minX()&&ix<=s.maxX()&&iz>=s.minZ()&&iz<=s.maxZ()&&iy>=s.minY()&&iy<=s.maxY()){
-                    block.set(ix,iy,iz);if(!level.hasChunkAt(block))break;
-                    var state=level.getBlockState(block);
-                    if(!state.isAir()&&!state.is(net.minecraft.tags.BlockTags.LEAVES)&&state.getFluidState().isEmpty()){
+                    block.set(ix,iy,iz);
+                    int sample;
+                    if(survey!=null)sample=survey.surfaceSample(ix,iy,iz);
+                    else if(!level.hasChunkAt(block))sample=-1;
+                    else {var state=level.getBlockState(block);sample=!state.isAir()&&!state.is(net.minecraft.tags.BlockTags.LEAVES)&&state.getFluidState().isEmpty()?1:0;}
+                    if(sample<0)break;
+                    if(sample>0){
                         if(fnx==0&&fnz==0){if(Math.abs(nx)>=Math.abs(nz))fnx=nx>=0?1:-1;else fnz=nz>=0?1:-1;}
                         found.add(new VisibleFace(ix,iy,iz,fnx,fnz));break;
                     }
@@ -452,7 +464,7 @@ public final class PartyNightShow {
         if(!inWorld(s)||(!dronePreviewOnly&&!hasProjection(s))||!near(s))return;
         var ref=data;NightShowFrames.Frame frame=projectionPreviewMs<0||ref==null?null:ref.frames().get(ref.index(projectionPreviewMs));
         int w=frame==null?24:ref.width(),h=frame==null?32:ref.height();
-        if(previewCellsStage!=s||previewGridW!=w||previewGridH!=h){previewCellsStage=s;previewGridW=w;previewGridH=h;previewCells=layout(s,w,h);previewPlane=medianSurface(s);}
+        var surveyView=TowerSurveyEditor.surveyView();if(previewCellsStage!=s||previewGridW!=w||previewGridH!=h||!java.util.Objects.equals(previewSurveyView,surveyView)){previewSurveyView=surveyView;previewCellsStage=s;previewGridW=w;previewGridH=h;previewCells=layout(s,w,h);previewPlane=medianSurface(s);}
         var surface=previewCells;var c=s.center();float nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
         var a=s.projection();float scale=(float)(s.height()/1000d*a.scale());var drone=dronePlacement(s,(float)(previewPlane+a.depth()));boolean low=reduced;
         stack.pushPose();stack.translate(c.x(),c.y(),c.z());

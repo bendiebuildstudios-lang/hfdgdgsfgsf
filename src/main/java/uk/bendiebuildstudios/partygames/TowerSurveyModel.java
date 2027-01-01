@@ -27,6 +27,7 @@ final class TowerSurveyModel {
     private final Chunk[] chunks;
     private final ArrayDeque<Edit> undo=new ArrayDeque<>();
     private int solid,erased;
+    private long revision;
     private TowerSurveyModel(int x,int y,int z,int w,int h,int d,Observer obs,List<String> material,int[] data,BitSet absent){
         minX=x;minY=y;minZ=z;width=w;height=h;depth=d;observer=obs;palette=List.copyOf(material);blocks=data;unknown=absent;faces=new byte[data.length];
         chunkWidth=(w+15)/16;chunkHeight=(h+15)/16;chunkDepth=(d+15)/16;chunks=new Chunk[chunkWidth*chunkHeight*chunkDepth];
@@ -43,6 +44,37 @@ final class TowerSurveyModel {
     private int index(int x,int y,int z){return (x*depth+z)*height+y;}
     boolean inside(int x,int y,int z){return x>=0&&x<width&&y>=0&&y<height&&z>=0&&z<depth;}
     int get(int x,int y,int z){return inside(x,y,z)?blocks[index(x,y,z)]:0;}
+    // -1: unknown/outside survey, 0: known air/erased, 1: retained solid.
+    int sample(int x,int y,int z){return !inside(x,y,z)||unknown.get(x*depth+z)?-1:get(x,y,z)==0?0:1;}
+    record Cell(int x,int y,int z){}
+    record Bounds(Cell min,Cell max){}
+    Bounds retainedBounds(){
+        if(solid==0)return null;
+        int a=width,b=height,c=depth,A=-1,B=-1,C=-1;
+        for(int i=0;i<blocks.length;i++)if(blocks[i]!=0){int x=x(i),y=y(i),z=z(i);a=Math.min(a,x);b=Math.min(b,y);c=Math.min(c,z);A=Math.max(A,x);B=Math.max(B,y);C=Math.max(C,z);}
+        return new Bounds(new Cell(a,b,c),new Cell(A,B,C));
+    }
+    long revision(){return revision;}
+    /** Captures a translated, read-only view of the imported voxel model.
+     * Callers check model/revision/anchor equality before each incremental scan. */
+    record WorldView(TowerSurveyModel model,int ox,int oy,int oz,long revision){
+        Cell world(Cell p){return new Cell(ox+p.x,oy+p.y,oz+p.z);}
+        Cell ray(double x,double y,double z,double dx,double dy,double dz,double reach){
+            var hit=model.ray(x-ox,y-oy,z-oz,dx,dy,dz,reach);
+            return hit==null?null:world(new Cell(hit.x,hit.y,hit.z));
+        }
+        int sample(int x,int y,int z){return model.sample(x-ox,y-oy,z-oz);}
+        int surfaceSample(int x,int y,int z){
+            int q=sample(x,y,z);if(q<=0)return q;
+            String id=model.palette.get(model.get(x-ox,y-oy,z-oz));
+            return id.endsWith("_leaves")||id.equals("minecraft:water")||id.equals("minecraft:lava")||id.equals("minecraft:kelp")||id.equals("minecraft:kelp_plant")||id.equals("minecraft:seagrass")||id.equals("minecraft:tall_seagrass")?0:1;
+        }
+        Bounds retainedBounds(){var b=model.retainedBounds();return b==null?null:new Bounds(world(b.min),world(b.max));}
+        boolean originalAnchor(){return ox==model.minX&&oy==model.minY&&oz==model.minZ;}
+        boolean unchanged(){return model.revision()==revision;}
+    }
+    WorldView worldView(int x,int y,int z){return new WorldView(this,x,y,z,revision);}
+
     int material(int i){return blocks[i];}
     String key(int i){return palette.get(blocks[i]);}
     int faceMask(int i){return faces[i]&255;}
@@ -71,10 +103,10 @@ final class TowerSurveyModel {
     }
     boolean erase(int i){
         if(i<0||i>=blocks.length||blocks[i]==0)return false;
-        if(undo.size()>=MAX_UNDO)undo.removeFirst();undo.addLast(new Edit(i,blocks[i]));blocks[i]=0;solid--;erased++;refresh(i);return true;
+        if(undo.size()>=MAX_UNDO)undo.removeFirst();undo.addLast(new Edit(i,blocks[i]));blocks[i]=0;solid--;erased++;revision++;refresh(i);return true;
     }
     boolean undo(){
-        var edit=undo.pollLast();if(edit==null)return false;blocks[edit.index()]=edit.material();solid++;erased--;refresh(edit.index());return true;
+        var edit=undo.pollLast();if(edit==null)return false;blocks[edit.index()]=edit.material();solid++;erased--;revision++;refresh(edit.index());return true;
     }
     Snapshot snapshot(){return new Snapshot(minX,minY,minZ,width,height,depth,observer,palette,blocks.clone(),(BitSet)unknown.clone());}
 

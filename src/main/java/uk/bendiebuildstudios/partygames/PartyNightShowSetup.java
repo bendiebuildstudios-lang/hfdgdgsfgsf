@@ -57,7 +57,7 @@ public final class PartyNightShowSetup {
             if(watchRadius<4||watchRadius>128)throw new IllegalArgumentException("Watch radius must be 4–128 blocks");
             if(!name.matches("[A-Za-z0-9_-]{1,40}")||worldKey==null||dimension==null||dimension.isBlank()||dimension.length()>160||facing==null||warp==null||!warp.matches("[A-Za-z0-9_-]{0,48}"))throw new IllegalArgumentException("Invalid stage");
             int sx=maxX-minX+1,sy=maxY-minY+1,sz=maxZ-minZ+1;
-            if(Math.abs((long)minX)>29_999_900||Math.abs((long)maxX)>29_999_900||Math.abs((long)minZ)>29_999_900||Math.abs((long)maxZ)>29_999_900||minY< -2048||maxY>2048||sx<1||sy<1||sz<1||sx>160||sy>160||sz>160||(long)sx*sy*sz>1_048_576L||(facing.dx()==0?sz:sx)>64)throw new IllegalArgumentException("Stage bounds exceed 160×160×64 or volume limit");
+            if(Math.abs((long)minX)>29_999_900||Math.abs((long)maxX)>29_999_900||Math.abs((long)minZ)>29_999_900||Math.abs((long)maxZ)>29_999_900||minY< -2048||maxY>2048||sx<1||sy<1||sz<1||sx>256||sy>256||sz>256||(long)sx*sy*sz>4_194_304L||(facing.dx()==0?sz:sx)>192)throw new IllegalArgumentException("Stage bounds exceed 256×256×192 or 4,194,304-block volume limit");
             if(center==null)center=new Point(facing==Facing.WEST?minX:facing==Facing.EAST?maxX+1:(minX+maxX+1)/2d,minY,
                 facing==Facing.NORTH?minZ:facing==Facing.SOUTH?maxZ+1:(minZ+maxZ+1)/2d);
             if(center.x()<minX-.01||center.x()>maxX+1.01||center.y()<minY-.01||center.y()>maxY+1.01||center.z()<minZ-.01||center.z()>maxZ+1.01)throw new IllegalArgumentException("Center must be inside the stage");
@@ -100,9 +100,9 @@ public final class PartyNightShowSetup {
     private static Scan scan;
     private static final int MAX_FACADE=4096;
     private static final class Scan{
-        final Stage stage;final Object world;final int stride,cols,rows,total;final ArrayList<Facade> found=new ArrayList<>();
+        final Stage stage;final Object world;final TowerSurveyModel.WorldView survey;final int stride,cols,rows,total;final ArrayList<Facade> found=new ArrayList<>();
         int cursor,unloaded;
-        Scan(Stage s,Object world){this.stage=s;this.world=world;int step=1;while(((s.width()+step-1)/step)*((s.height()+step-1)/step)>MAX_FACADE)step++;stride=step;cols=(s.width()+step-1)/step;rows=(s.height()+step-1)/step;total=cols*rows;}
+        Scan(Stage s,Object world,TowerSurveyModel.WorldView survey){this.stage=s;this.world=world;this.survey=survey;int step=1;while(((s.width()+step-1)/step)*((s.height()+step-1)/step)>MAX_FACADE)step++;stride=step;cols=(s.width()+step-1)/step;rows=(s.height()+step-1)/step;total=cols*rows;}
     }
     private PartyNightShowSetup(){}
     static String dimension(){var c=Minecraft.getInstance();return c.level==null?"":c.level.dimension().toString();}
@@ -179,11 +179,13 @@ public final class PartyNightShowSetup {
     private static void notice(String msg){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§e[Night Show] "+msg));}
     private static BlockPos looked(){
         var c=Minecraft.getInstance();if(c.player==null)throw new IllegalStateException("Join the world first.");
+        if(TowerSurveyEditor.surveyView()!=null){BlockPos hit=TowerSurveyEditor.lookedSurvey();if(hit==null)throw new IllegalArgumentException("Aim at a retained hologram block within 256 blocks, or use /amap show pos1feet / pos2feet.");return hit;}
         if(c.hitResult instanceof BlockHitResult hit&&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK)return hit.getBlockPos();
         var distant=c.player.pick(256d,1f,false);
         if(distant instanceof BlockHitResult hit&&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK)return hit.getBlockPos();
         return c.player.blockPosition();
     }
+    private static String surveyAnchorWarning(){var view=TowerSurveyEditor.surveyView();return view!=null&&!view.originalAnchor()?" Relative hologram anchor: use /toweredit anchor original BEFORE setup if transferring to the server.":"";}
     private static Facing inferFacing(){var p=Minecraft.getInstance().player;if(p==null)return Facing.NORTH;return switch(p.getDirection()){case NORTH->Facing.SOUTH;case SOUTH->Facing.NORTH;case EAST->Facing.WEST;case WEST->Facing.EAST;default->Facing.NORTH;};}
     private static Stage require(String name){Stage s=name==null||name.isBlank()?current():named(name);if(s==null)throw new IllegalArgumentException("Select a stage with /amap show use <name> first.");return s;}
     private static void commit(Stage s,boolean outline) throws Exception{
@@ -194,17 +196,30 @@ public final class PartyNightShowSetup {
     private static int create(String name,FabricClientCommandSource src){
         try{load();var c=Minecraft.getInstance();if(c.level==null||c.player==null)throw new IllegalStateException("Join the world first.");if(named(name)!=null)throw new IllegalArgumentException("Stage already exists in this world.");if(stages.size()>=64)throw new IllegalArgumentException("Too many saved stages");
             BlockPos p=looked();Stage s=new Stage(name,scope(),dimension(),p.getX(),p.getY(),p.getZ(),p.getX(),p.getY(),p.getZ(),inferFacing(),null,null,"",List.of());
-            commit(s,true);return say(src,"Created "+name+". Use pos1 and pos2 for opposite corners, then facing.",true);
+            commit(s,true);return say(src,"Created "+name+". Use pos1 and pos2 for opposite corners, then facing."+surveyAnchorWarning(),true);
         }catch(Exception e){return say(src,e.getMessage(),false);}
     }
     private static int update(String name,FabricClientCommandSource src,java.util.function.UnaryOperator<Stage> fn){
-        try{Stage s=fn.apply(require(name));commit(s,true);return say(src,"Stage "+s.name()+": "+s.width()+" wide × "+s.height()+" high × "+s.depth()+" deep. Facing "+s.facing().name().toLowerCase(Locale.ROOT)+".",true);}
+        try{Stage s=fn.apply(require(name));commit(s,true);return say(src,"Stage "+s.name()+": "+s.width()+" wide × "+s.height()+" high × "+s.depth()+" deep. Facing "+s.facing().name().toLowerCase(Locale.ROOT)+"."+surveyAnchorWarning(),true);}
         catch(Exception e){return say(src,e.getMessage()==null?"Could not save stage.":e.getMessage(),false);}
     }
-    private static Stage corners(Stage s,boolean first){
-        BlockPos p=looked();int x=p.getX(),y=p.getY(),z=p.getZ();
+    private static Stage corners(Stage s,boolean first,boolean atFeet){
+        var player=Minecraft.getInstance().player;if(player==null)throw new IllegalStateException("Join the world first.");
+        BlockPos p=atFeet?player.blockPosition():looked();int x=p.getX(),y=p.getY(),z=p.getZ();
         if(first)return s.geometry(x,y,z,x,y,z,s.facing(),null);
         return s.geometry(Math.min(x,s.minX()),Math.min(y,s.minY()),Math.min(z,s.minZ()),Math.max(x,s.minX()),Math.max(y,s.minY()),Math.max(z,s.minZ()),s.facing(),null);
+    }
+    private static int surveyBounds(String name,FabricClientCommandSource src){
+        try{if(PartyNightShow.active())return say(src,"Stop the show before changing stage geometry.",false);
+            var view=TowerSurveyEditor.surveyView();if(view==null)return say(src,"Show your imported survey in a private singleplayer world first.",false);
+            Stage old=require(name);var b=view.retainedBounds();if(b==null)return say(src,"No retained solid blocks in the survey.",false);
+            var a=b.min();var z=b.max();
+            // Only this deliberate command changes the selected stage; no edits
+            // to the survey, world, or any other stage. Existing stage limits apply.
+            Stage next=old.geometry(a.x(),a.y(),a.z(),z.x(),z.y(),z.z(),old.facing(),null);
+            commit(next,true);
+            return say(src,"Set "+next.name()+" to retained survey solids: "+next.width()+" × "+next.height()+" × "+next.depth()+". Scan again after changing the bounds. Remove unrelated solids first if the outline is too large."+surveyAnchorWarning(),true);
+        }catch(Exception e){return say(src,(e.getMessage()==null?"Could not set survey bounds.":e.getMessage())+" Use pos1/pos2 or pos1feet/pos2feet for smaller bounds.",false);}
     }
     private static Stage move(Stage s,String direction,int n){
         int x=0,y=0,z=0;Facing f=s.facing();
@@ -261,23 +276,27 @@ public final class PartyNightShowSetup {
     }
     private static Point feet(){var p=Minecraft.getInstance().player;if(p==null)throw new IllegalStateException("Join the world first.");return new Point(p.getX(),p.getY(),p.getZ());}
     private static int startScan(String name,FabricClientCommandSource src){
-        try{if(scan!=null)throw new IllegalArgumentException("A facade scan is already running.");var c=Minecraft.getInstance();if(c.level==null)throw new IllegalStateException("Join the world first.");Stage s=require(name);scan=new Scan(s,c.level);return say(src,"Scanning front facade from "+s.facing().name().toLowerCase(Locale.ROOT)+". Only loaded blocks will be sampled.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
+        try{if(scan!=null)throw new IllegalArgumentException("A facade scan is already running.");var c=Minecraft.getInstance();if(c.level==null)throw new IllegalStateException("Join the world first.");Stage s=require(name);var survey=TowerSurveyEditor.surveyView();scan=new Scan(s,c.level,survey);return say(src,"Scanning front facade from "+s.facing().name().toLowerCase(Locale.ROOT)+(survey==null?". Only loaded world blocks will be sampled.":". Using retained imported hologram blocks, NOT terrain."+surveyAnchorWarning()),true);}catch(Exception e){return say(src,e.getMessage(),false);}
     }
     public static void tick(){
         TowerAreaSurvey.tick();PartyNightShowHideArea.tick();var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";if(c.level!=silhouetteWorld)hideAlignmentOutline();
         if(scan==null)return;Scan active=scan;
-        if(c.level==null||c.level!=active.world||named(active.stage.name())!=active.stage){scan=null;notice("Facade scan cancelled because the world or stage changed.");return;}
-        Stage s=active.stage;int budget=128;
+        if(c.level==null||c.level!=active.world||named(active.stage.name())!=active.stage||active.survey!=null&&!TowerSurveyEditor.surveyUnchanged(active.survey)){scan=null;notice("Facade scan cancelled because the world, stage or imported survey/anchor changed.");return;}
+        Stage s=active.stage;int budget=Math.max(1,Math.min(128,8192/s.depth()));
         while(budget-->0&&active.cursor<active.total){
             int i=active.cursor++,u=Math.min(s.width()-1,(i%active.cols)*active.stride),v=Math.min(s.height()-1,(i/active.cols)*active.stride);
             for(int d=0;d<s.depth();d++){
                 Point p=s.at(u,v,d);var pos=BlockPos.containing(p.x(),p.y(),p.z());
-                if(!c.level.hasChunkAt(pos)){active.unloaded++;break;}
-                if(!c.level.getBlockState(pos).isAir()){active.found.add(new Facade(pos.getX(),pos.getY(),pos.getZ(),u,v));break;}
+                int sample;
+                if(active.survey!=null)sample=active.survey.sample(pos.getX(),pos.getY(),pos.getZ());
+                else sample=!c.level.hasChunkAt(pos)?-1:c.level.getBlockState(pos).isAir()?0:1;
+                if(sample<0){active.unloaded++;break;}
+                if(sample>0){active.found.add(new Facade(pos.getX(),pos.getY(),pos.getZ(),u,v));break;}
             }
         }
         if(active.cursor>=active.total){scan=null;try{
-            commit(s.withFacade(active.found),true);notice("Saved "+active.found.size()+" facade samples"+(active.unloaded>0?" • "+active.unloaded+" rays skipped in unloaded chunks":"")+".");
+            if(active.survey!=null&&active.found.isEmpty()){notice("No retained hologram blocks found inside the selected stage. Existing facade kept; check bounds/anchor/facing.");return;}
+            commit(s.withFacade(active.found),true);notice("Saved "+active.found.size()+" facade samples"+(active.survey!=null?" from imported hologram":"")+(active.unloaded>0?" • "+active.unloaded+" rays skipped in unknown/unloaded cells":"")+".");
         }catch(Exception e){notice("Could not save facade scan.");}}
     }
     private static int export(String name,FabricClientCommandSource src){
@@ -331,8 +350,8 @@ public final class PartyNightShowSetup {
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         var root=ClientCommands.literal("show");
         root.then(ClientCommands.literal("create").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->create(StringArgumentType.getString(c,"name"),c.getSource()))));
-        for(String op:List.of("pos1","pos2","viewer","center","use","preview","clear","scan","export"))root.then(namedCommand(op,(name,src)->switch(op){
-            case "pos1"->update(name,src,s->corners(s,true));case "pos2"->update(name,src,s->corners(s,false));case "viewer"->update(name,src,s->s.withViewer(feet()));
+        for(String op:List.of("pos1","pos2","pos1feet","pos2feet","surveybounds","viewer","center","use","preview","clear","scan","export"))root.then(namedCommand(op,(name,src)->switch(op){
+            case "pos1"->update(name,src,s->corners(s,true,false));case "pos2"->update(name,src,s->corners(s,false,false));case "pos1feet"->update(name,src,s->corners(s,true,true));case "pos2feet"->update(name,src,s->corners(s,false,true));case "surveybounds"->surveyBounds(name,src);case "viewer"->update(name,src,s->s.withViewer(feet()));
             case "center"->update(name,src,s->{var p=looked();return s.withCenter(new Point(p.getX()+.5,p.getY()+.5,p.getZ()+.5));});
             case "use"->use(name,src);case "preview"->preview(name,src);case "clear"->clear(name,src);case "scan"->startScan(name,src);default->export(name,src);
         }).requires(s->PartyGamesClient.authorizedDeveloper()));
@@ -342,21 +361,21 @@ public final class PartyNightShowSetup {
             .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->s.geometry(s.minX(),s.minY(),s.minZ(),s.maxX(),s.maxY(),s.maxZ(),f,null)))));
         root.then(face);
         var move=ClientCommands.literal("move").requires(s->PartyGamesClient.authorizedDeveloper());
-        for(String dir:List.of("forward","backward","forwards","backwards","left","right","up","down"))move.then(ClientCommands.literal(dir).then(ClientCommands.argument("blocks",IntegerArgumentType.integer(1,160))
+        for(String dir:List.of("forward","backward","forwards","backwards","left","right","up","down"))move.then(ClientCommands.literal(dir).then(ClientCommands.argument("blocks",IntegerArgumentType.integer(1,256))
             .executes(c->update("",c.getSource(),s->move(s,dir.equals("forwards")?"forward":dir.equals("backwards")?"backward":dir,IntegerArgumentType.getInteger(c,"blocks"))))
             .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->move(s,dir.equals("forwards")?"forward":dir.equals("backwards")?"backward":dir,IntegerArgumentType.getInteger(c,"blocks")))))));
         root.then(move);
         var expand=ClientCommands.literal("expand").requires(s->PartyGamesClient.authorizedDeveloper());
-        for(String axis:List.of("width","height","depth"))expand.then(ClientCommands.literal(axis).then(ClientCommands.argument("blocks",IntegerArgumentType.integer(-80,80))
+        for(String axis:List.of("width","height","depth"))expand.then(ClientCommands.literal(axis).then(ClientCommands.argument("blocks",IntegerArgumentType.integer(-128,128))
             .executes(c->update("",c.getSource(),s->expand(s,axis,IntegerArgumentType.getInteger(c,"blocks"))))
             .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->expand(s,axis,IntegerArgumentType.getInteger(c,"blocks")))))));
         root.then(expand);
-        var resizeDepth=ClientCommands.argument("depth",IntegerArgumentType.integer(1,64))
+        var resizeDepth=ClientCommands.argument("depth",IntegerArgumentType.integer(1,192))
             .executes(c->update("",c.getSource(),st->resize(st,IntegerArgumentType.getInteger(c,"width"),IntegerArgumentType.getInteger(c,"height"),IntegerArgumentType.getInteger(c,"depth"))))
             .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b))
             .executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),st->resize(st,IntegerArgumentType.getInteger(c,"width"),IntegerArgumentType.getInteger(c,"height"),IntegerArgumentType.getInteger(c,"depth")))));
         root.then(ClientCommands.literal("resize").requires(src->PartyGamesClient.authorizedDeveloper())
-            .then(ClientCommands.argument("width",IntegerArgumentType.integer(1,160)).then(ClientCommands.argument("height",IntegerArgumentType.integer(1,160)).then(resizeDepth))));
+            .then(ClientCommands.argument("width",IntegerArgumentType.integer(1,256)).then(ClientCommands.argument("height",IntegerArgumentType.integer(1,256)).then(resizeDepth))));
         root.then(ClientCommands.literal("warp").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b))
             .then(ClientCommands.argument("warp",StringArgumentType.word()).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->s.withWarp(StringArgumentType.getString(c,"warp").equalsIgnoreCase("none")?"":StringArgumentType.getString(c,"warp")))))));
         root.then(ClientCommands.literal("goto").then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->{try{Stage s=require(StringArgumentType.getString(c,"name"));var p=Minecraft.getInstance().player;if(p==null||s.warp().isBlank())return say(c.getSource(),"No arrival warp configured.",false);p.connection.sendCommand("warp "+s.warp());return say(c.getSource(),"Requested /warp "+s.warp(),true);}catch(Exception e){return say(c.getSource(),e.getMessage(),false);}})));
