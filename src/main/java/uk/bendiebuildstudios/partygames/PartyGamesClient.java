@@ -381,8 +381,18 @@ public final class PartyGamesClient implements ClientModInitializer {
         }
     }
     public static final String MOD_ID = "partygames";
-    public static final String VERSION = "1.0.0";
-    public static final int VARIANT = 1063;
+    private static final RunningModVersion RUNNING_VERSION=readRunningVersion();
+    /** Retained for callers expecting the original base-version/build pair. */
+    public static final String VERSION=RUNNING_VERSION.base();
+    public static final int VARIANT=RUNNING_VERSION.build();
+    public static final String FULL_VERSION=RUNNING_VERSION.full();
+    private static RunningModVersion readRunningVersion(){
+        try{
+            String actual=net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(MOD_ID)
+                .map(container->container.getMetadata().getVersion().getFriendlyString()).orElse("unknown");
+            return RunningModVersion.parse(actual);
+        }catch(RuntimeException|LinkageError unavailable){return RunningModVersion.parse(null);}
+    }
 
     private static final KeyMapping.Category BOARD_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "controls"));
@@ -712,14 +722,14 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("bingoversion").executes(context -> {
                 int installs = BingoInstallCounter.successfulInstalls();
                 context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games installed version: "
-                    + VERSION + "+" + VARIANT + " (build " + VARIANT + ")."));
+                    + RUNNING_VERSION.display() + "."));
                 context.getSource().sendFeedback(Component.literal("§7Successful Bingo hot-updater installs: " + installs));
                 return 1;
             }));
             dispatcher.register(ClientCommands.literal("checkversion").executes(context -> {
                 int installs = BingoInstallCounter.successfulInstalls();
                 context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games installed version: "
-                    + VERSION + "+" + VARIANT + " (build " + VARIANT + ")."));
+                    + RUNNING_VERSION.display() + "."));
                 context.getSource().sendFeedback(Component.literal("§7Successful Bingo hot-updater installs: " + installs));
                 return 1;
             }));
@@ -791,7 +801,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                         });
                     } else {
                         client.execute(() -> client.gui.setScreen(new PartyGamesMenuScreen()));
-                        context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games " + VERSION + " • Build " + VARIANT));
+                        context.getSource().sendFeedback(Component.literal("§aMinecraft Party Games " + FULL_VERSION + " • Build " + RUNNING_VERSION.buildLabel()));
                     }
                     return 1;
                 })
