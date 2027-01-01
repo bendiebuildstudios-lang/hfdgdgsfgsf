@@ -491,12 +491,47 @@ public final class PartyNightShow {
         notice("Projection markers: "+mask.positions().size()+" seeds, radius "+mask.radius()+", "+candidates.size()+" candidates; "+covered+" eligible/already mapped; "+air+" air/filtered; "+unknown+" unloaded; "+hidden+" buried/away-facing/blocked; "+outside+" patches outside UV; "+skipped+" patches over budget; "+baseline.size()+" existing tiles retained, "+(out.size()-baseline.size())+" new tiles"+(skipped>0&&!mask.only()?" (try markers only)":"")+". Black source pixels remain dark.");
         return new MarkerResult(List.copyOf(out),out.size()-baseline.size());
     }
+    private static List<Cell> upperSideCells(PartyNightShowSetup.Stage s,PartialShapes shapes,TowerHybridProjection.Plane plane,int w,int h,List<Cell> baseline){
+        int capacity=Math.max(0,MAX_SURFACE_CELLS-baseline.size());var known=new HashSet<TowerPerspectiveProjection.Face>();
+        for(Cell cell:baseline)if(cell.face()!=null)known.add(cell.face());
+        var point=s.sideViewer();var camera=TowerSideProjection.camera(new TowerPerspectiveProjection.Vec(point.x(),point.y(),point.z()),known,plane,w,h);
+        if(camera==null){notice("Supplemental upper sideview could not frame loaded facade; existing tiles retained.");return baseline;}
+        var bounds=new TowerPerspectiveProjection.Bounds(s.minX(),s.minY(),s.minZ(),s.maxX(),s.maxY(),s.maxZ());
+        var visible=TowerPerspectiveProjection.visibleShaped(camera,bounds,w,h,shapes::sample,TowerHybridProjection.WORK_PER_VIEW,TowerHybridProjection.RAYS_PER_VIEW);
+        var groups=new ArrayList<List<MarkerPatch>>();int already=0,east=0,filtered=0;var block=new net.minecraft.core.BlockPos.MutableBlockPos();
+        for(var face:visible){if(!TowerSideProjection.upperRegion(plane.pixel(face.center(),w,h),w,h))continue;
+            if(known.contains(face)){already++;continue;}
+            block.set(face.x(),face.y(),face.z());if(!shapes.level.hasChunkAt(block)||!TowerSideProjection.material(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(shapes.level.getBlockState(block).getBlock()).toString())){filtered++;continue;}
+            var boxes=shapes.sample(face.x(),face.y(),face.z());if(boxes==null||boxes.isEmpty()){filtered++;continue;}
+            var patches=new ArrayList<MarkerPatch>();for(var patch:TowerPartialGeometry.patches(boxes,face)){
+                // Do not paint a buried shared boundary. Partial internal planes remain valid.
+                double coordinate=face.nx()!=0?patch.x():face.ny()!=0?patch.y():patch.z();int direction=face.nx()+face.ny()+face.nz();boolean atEdge=direction>0?coordinate>=.999999:coordinate<=.000001;
+                if(atEdge){var neighbor=shapes.sample(face.x()+face.nx(),face.y()+face.ny(),face.z()+face.nz());if(neighbor==null||neighbor==TowerPartialGeometry.FULL)continue;}
+                if(plane.pixel(patch.center(face),w,h)<0)continue;patches.add(new MarkerPatch(face,patch));
+            }
+            if(patches.isEmpty()){filtered++;continue;}
+            patches.sort(Comparator.comparingDouble((MarkerPatch x)->-x.patch().halfU()*x.patch().halfV()));
+            groups.add(List.copyOf(patches));if(face.nx()>0)east++;
+        }
+        var choice=TowerSideProjection.choose(groups,capacity);var chosen=choice.selected();
+        int[] wanted=new int[chosen.size()];for(int i=0;i<chosen.size();i++){var q=chosen.get(i);wanted[i]=Math.min(3,plane.subdivisions(q.face(),w,h));}
+        int[] counts=TowerPerspectiveProjection.budget(wanted,capacity);var result=new ArrayList<Cell>(Math.min(MAX_SURFACE_CELLS,baseline.size()+capacity));result.addAll(baseline);var center=s.center();double depth=s.projection().depth();
+        for(int i=0;i<chosen.size();i++){var q=chosen.get(i);var face=q.face();var patch=q.patch();var u=face.uAxis();var v=face.vAxis();var origin=patch.center(face);int n=counts[i];if(n<=0)continue;
+            float hu=(float)(patch.halfU()/n),hv=(float)(patch.halfV()/n);for(int y=0;y<n;y++)for(int x=0;x<n;x++){var at=origin.add(u.mul(-patch.halfU()+(x+.5)*2*hu)).add(v.mul(-patch.halfV()+(y+.5)*2*hv));int pixel=plane.pixel(at,w,h);if(pixel<0||result.size()>=MAX_SURFACE_CELLS)continue;
+                result.add(new Cell((float)(at.x()+face.nx()*depth-center.x()),(float)(at.y()+face.ny()*depth-center.y()),(float)(at.z()+face.nz()*depth-center.z()),hu,hv,pixel,face.nx(),face.nz(),face.ny(),face,true));}
+        }
+        notice("Upper sideview: "+already+" already mapped faces; "+groups.size()+" new visible upper faces ("+east+" east), "+filtered+" filtered/blocked, "+choice.missedFaces()+" faces/"+choice.missedPatches()+" patches over budget. "+baseline.size()+" existing tiles retained, "+(result.size()-baseline.size())+" side tiles added.");
+        return List.copyOf(result);
+    }
     private static List<Cell> hybridLayout(PartyNightShowSetup.Stage s,int w,int h){
-        if(s.markers().positions().isEmpty())return hybridBaseLayout(s,w,h);
-        var level=Minecraft.getInstance().level;if(level==null)return List.of();
-        if(TowerSurveyEditor.surveyView()!=null){notice("Hide virtual survey to render explicit markers against actual loaded blocks.");return s.markers().only()?List.of():hybridBaseLayout(s,w,h);}
-        var baseline=s.markers().only()?List.<Cell>of():hybridBaseLayout(s,w,h);
-        return markedCells(s,new PartialShapes(level),hybridPlane(s),w,h,baseline,MAX_SURFACE_CELLS-baseline.size()).cells();
+        boolean hasMarkers=!s.markers().positions().isEmpty();var level=Minecraft.getInstance().level;
+        if(!hasMarkers&&s.sideViewer()==null)return hybridBaseLayout(s,w,h);
+        if(level==null)return List.of();
+        if(TowerSurveyEditor.surveyView()!=null){notice("Hide virtual survey to render explicit markers and sideview against actual loaded blocks.");return s.markers().only()?List.of():hybridBaseLayout(s,w,h);}
+        var baseline=s.markers().only()?List.<Cell>of():hybridBaseLayout(s,w,h);var shapes=new PartialShapes(level);var plane=hybridPlane(s);
+        if(hasMarkers)baseline=markedCells(s,shapes,plane,w,h,baseline,MAX_SURFACE_CELLS-baseline.size()).cells();
+        if(s.sideViewer()!=null&&!s.markers().only())baseline=upperSideCells(s,shapes,plane,w,h,baseline);
+        return baseline;
     }
     private static List<Cell> hybridBaseLayout(PartyNightShowSetup.Stage s,int w,int h){
         var baseline=conformingLayout(s,w,h);var settings=s.projection().hybrid();

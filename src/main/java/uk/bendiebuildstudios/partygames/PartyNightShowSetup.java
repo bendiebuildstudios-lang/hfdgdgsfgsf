@@ -78,8 +78,8 @@ public final class PartyNightShowSetup {
         boolean compatibleAnchor(SurveyMapping other){return other!=null&&dx==other.dx&&dy==other.dy&&dz==other.dz&&(sourceHash.isEmpty()||other.sourceHash.isEmpty()||sourceHash.equals(other.sourceHash));}
         SurveyMapping preferKnown(SurveyMapping other){return compatibleAnchor(other)&&sourceHash.isEmpty()&&!other.sourceHash.isEmpty()?other:this;}
     }
-    public record Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius,Projection projection,SurveyMapping mapping,TowerProjectionMarkers.Mask markers,boolean darkFill,boolean preshow,TowerUpperProjectionWarp.Settings upperWarp){
-        public Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius,Projection projection,SurveyMapping mapping){this(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,TowerProjectionMarkers.Mask.empty(),false,false,null);}
+    public record Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius,Projection projection,SurveyMapping mapping,TowerProjectionMarkers.Mask markers,boolean darkFill,boolean preshow,TowerUpperProjectionWarp.Settings upperWarp,Point sideViewer){
+        public Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius,Projection projection,SurveyMapping mapping){this(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,TowerProjectionMarkers.Mask.empty(),false,false,null,null);}
         public Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius,Projection projection){this(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,null);}
         public Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius){this(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,Projection.defaults());}
         public Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade){this(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,32);}
@@ -111,26 +111,27 @@ public final class PartyNightShowSetup {
             switch(facing){case NORTH->{x=maxX-u;z=minZ+depth;}case SOUTH->{x=minX+u;z=maxZ-depth;}case WEST->{x=minX+depth;z=minZ+u;}case EAST->{x=maxX-depth;z=maxZ-u;}default->throw new IllegalStateException();}
             return new Point(x+.5,minY+v+.5,z+.5);
         }
-        Stage geometry(int a,int b,int c,int d,int e,int f,Facing direction,Point anchor){if(!markers.positions().isEmpty()&&(a!=minX||b!=minY||c!=minZ||d!=maxX||e!=maxY||f!=maxZ))throw new IllegalArgumentException("Clear saved projection markers before changing stage bounds.");return new Stage(name,worldKey,dimension,a,b,c,d,e,f,direction,viewer,anchor,warp,List.of(),watchRadius,projection,mapping,markers,darkFill,preshow,upperWarp);}
+        Stage geometry(int a,int b,int c,int d,int e,int f,Facing direction,Point anchor){if(!markers.positions().isEmpty()&&(a!=minX||b!=minY||c!=minZ||d!=maxX||e!=maxY||f!=maxZ))throw new IllegalArgumentException("Clear saved projection markers before changing stage bounds.");return new Stage(name,worldKey,dimension,a,b,c,d,e,f,direction,viewer,anchor,warp,List.of(),watchRadius,projection,mapping,markers,darkFill,preshow,upperWarp,sideViewer);}
         Stage copyTo(String newName,String newScope,String newDimension,int dx,int dy,int dz){
             // Translate every world-space component together; UVs, projection
             // scale/rotation, offsets and directional facing remain identical.
             List<Facade> points=facade.stream().map(f->new Facade(f.x()+dx,f.y()+dy,f.z()+dz,f.u(),f.v())).toList();
             Projection p=projection.droneAnchor()==null?projection:projection.droneAnchor(projection.droneAnchor().move(dx,dy,dz));
             return new Stage(newName,newScope,newDimension,minX+dx,minY+dy,minZ+dz,maxX+dx,maxY+dy,maxZ+dz,facing,
-                viewer==null?null:viewer.move(dx,dy,dz),center.move(dx,dy,dz),warp,points,watchRadius,p,mapping==null?null:mapping.translated(dx,dy,dz),markers,darkFill,preshow,upperWarp);
+                viewer==null?null:viewer.move(dx,dy,dz),center.move(dx,dy,dz),warp,points,watchRadius,p,mapping==null?null:mapping.translated(dx,dy,dz),markers,darkFill,preshow,upperWarp,sideViewer==null?null:sideViewer.move(dx,dy,dz));
         }
-        Stage withMapping(SurveyMapping value){if(!markers.positions().isEmpty()&&mapping!=null&&!mapping.compatibleAnchor(value))throw new IllegalArgumentException("Clear markers before changing survey anchor.");return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,value,markers,darkFill,preshow,upperWarp);}
-        Stage withViewer(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,p,center,warp,facade,watchRadius,projection,mapping,markers,darkFill,preshow,upperWarp);}
-        Stage withCenter(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,p,warp,facade,watchRadius,projection,mapping,markers,darkFill,preshow,upperWarp);}
-        Stage withWarp(String value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,value,facade,watchRadius,projection,mapping,markers,darkFill,preshow,upperWarp);}
-        Stage withWatchRadius(int radius){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,radius,projection,mapping,markers,darkFill,preshow,upperWarp);}
-        Stage withFacade(List<Facade> samples){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,samples,watchRadius,projection,mapping,markers,darkFill,preshow,upperWarp);}
-        Stage withProjection(Projection p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,p,mapping,markers,darkFill,preshow,upperWarp);}
-        Stage withMarkers(TowerProjectionMarkers.Mask value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,value,darkFill,preshow,upperWarp);}
-        Stage withDarkFill(boolean value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,markers,value,preshow,upperWarp);}
-        Stage withPreshow(boolean value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,markers,darkFill,value,upperWarp);}
-        Stage withUpperWarp(TowerUpperProjectionWarp.Settings value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,markers,darkFill,preshow,value);}
+        Stage withMapping(SurveyMapping value){if(!markers.positions().isEmpty()&&mapping!=null&&!mapping.compatibleAnchor(value))throw new IllegalArgumentException("Clear markers before changing survey anchor.");return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,value,markers,darkFill,preshow,upperWarp,sideViewer);}
+        Stage withViewer(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,p,center,warp,facade,watchRadius,projection,mapping,markers,darkFill,preshow,upperWarp,sideViewer);}
+        Stage withCenter(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,p,warp,facade,watchRadius,projection,mapping,markers,darkFill,preshow,upperWarp,sideViewer);}
+        Stage withWarp(String value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,value,facade,watchRadius,projection,mapping,markers,darkFill,preshow,upperWarp,sideViewer);}
+        Stage withWatchRadius(int radius){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,radius,projection,mapping,markers,darkFill,preshow,upperWarp,sideViewer);}
+        Stage withFacade(List<Facade> samples){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,samples,watchRadius,projection,mapping,markers,darkFill,preshow,upperWarp,sideViewer);}
+        Stage withProjection(Projection p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,p,mapping,markers,darkFill,preshow,upperWarp,sideViewer);}
+        Stage withMarkers(TowerProjectionMarkers.Mask value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,value,darkFill,preshow,upperWarp,sideViewer);}
+        Stage withDarkFill(boolean value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,markers,value,preshow,upperWarp,sideViewer);}
+        Stage withPreshow(boolean value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,markers,darkFill,value,upperWarp,sideViewer);}
+        Stage withUpperWarp(TowerUpperProjectionWarp.Settings value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,markers,darkFill,preshow,value,sideViewer);}
+        Stage withSideViewer(Point value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,markers,darkFill,preshow,upperWarp,value);}
     }
     private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("party-night-show-stages.json");
     private static final Path LAST_PLAYED_FILE=FILE.resolveSibling("party-night-show-last-played.json");
@@ -174,7 +175,7 @@ public final class PartyNightShowSetup {
         StringJoiner packed=new StringJoiner(",");
         for(var f:s.facade()){int d=switch(s.facing()){case NORTH->f.z()-s.minZ();case SOUTH->s.maxZ()-f.z();case WEST->f.x()-s.minX();case EAST->s.maxX()-f.x();};
             packed.add(Integer.toString((d*s.height()+f.v())*s.width()+f.u(),36));}
-        j.addProperty("facade",packed.toString());if(s.preshow())j.addProperty("preshowLighting",true);if(s.upperWarp()!=null){var u=s.upperWarp();var q=new JsonObject();q.addProperty("amount",u.amount());q.addProperty("startU",u.startU());q.addProperty("peakU",u.peakU());q.addProperty("endU",u.endU());q.addProperty("fullUntil",u.fullUntil());q.addProperty("fadeUntil",u.fadeUntil());j.add("upperWarp",q);}if(s.darkFill())j.addProperty("projectionDarkFill",true);if(!s.markers().positions().isEmpty()||s.markers().radius()!=4){j.addProperty("projectionMarkersRadius",s.markers().radius());j.addProperty("projectionMarkers",s.markers().packed());j.addProperty("projectionMarkersOnly",s.markers().only());}return j;
+        j.addProperty("facade",packed.toString());if(s.sideViewer()!=null)j.add("projectionSideViewer",point(s.sideViewer()));if(s.preshow())j.addProperty("preshowLighting",true);if(s.upperWarp()!=null){var u=s.upperWarp();var q=new JsonObject();q.addProperty("amount",u.amount());q.addProperty("startU",u.startU());q.addProperty("peakU",u.peakU());q.addProperty("endU",u.endU());q.addProperty("fullUntil",u.fullUntil());q.addProperty("fadeUntil",u.fadeUntil());j.add("upperWarp",q);}if(s.darkFill())j.addProperty("projectionDarkFill",true);if(!s.markers().positions().isEmpty()||s.markers().radius()!=4){j.addProperty("projectionMarkersRadius",s.markers().radius());j.addProperty("projectionMarkers",s.markers().packed());j.addProperty("projectionMarkersOnly",s.markers().only());}return j;
     }
     /** Local save/export only. Relay stage payloads do not disclose survey provenance. */
     private static JsonObject encodeSavedStage(Stage s){
@@ -197,6 +198,7 @@ public final class PartyNightShowSetup {
             list.add(new Facade((int)Math.floor(p.x()),(int)Math.floor(p.y()),(int)Math.floor(p.z()),u,v));
         }s=s.withFacade(list);
         if(data.has("surveyMapping")&&data.get("surveyMapping").isJsonObject()){var m=data.getAsJsonObject("surveyMapping");s=s.withMapping(new SurveyMapping(m.get("dx").getAsInt(),m.get("dy").getAsInt(),m.get("dz").getAsInt(),m.has("sourceHash")?m.get("sourceHash").getAsString():"",m.has("sourceDimension")?m.get("sourceDimension").getAsString():""));}
+        if(data.has("projectionSideViewer"))s=s.withSideViewer(point(data.get("projectionSideViewer")));
         if(data.has("upperWarp")){var u=data.getAsJsonObject("upperWarp");s=s.withUpperWarp(new TowerUpperProjectionWarp.Settings(u.get("amount").getAsDouble(),u.get("startU").getAsDouble(),u.get("peakU").getAsDouble(),u.get("endU").getAsDouble(),u.get("fullUntil").getAsDouble(),u.get("fadeUntil").getAsDouble()));}
         if(data.has("preshowLighting"))s=s.withPreshow(data.get("preshowLighting").getAsBoolean());
         if(data.has("projectionDarkFill"))s=s.withDarkFill(data.get("projectionDarkFill").getAsBoolean());
@@ -646,6 +648,14 @@ public final class PartyNightShowSetup {
         root.then(namedCommand("partialshapes",(name,src)->partialShapes(name,src)));
         var upper=namedCommand("upperwarp",(name,src)->upperWarp(name,null,src));
         upper.then(ClientCommands.literal("amount").then(ClientCommands.argument("pixels",DoubleArgumentType.doubleArg(0,17)).executes(c->upperWarp("",DoubleArgumentType.getDouble(c,"pixels"),c.getSource())).then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->upperWarp(StringArgumentType.getString(c,"name"),DoubleArgumentType.getDouble(c,"pixels"),c.getSource())))));root.then(upper);
+        var side=ClientCommands.literal("sideview").requires(src->PartyGamesClient.authorizedDeveloper());
+        side.then(namedCommand("here",(name,src)->sideView(name,feet(),src)));
+        side.then(namedCommand("off",(name,src)->sideView(name,null,src)));
+        side.then(namedCommand("status",(name,src)->{try{var s=require(name);return say(src,s.sideViewer()==null?"Supplemental sideview is OFF.":"Supplemental sideview feet: "+s.sideViewer().x()+", "+s.sideViewer().y()+", "+s.sideViewer().z(),true);}catch(Exception e){return say(src,e.getMessage(),false);}}));
+        var zz=ClientCommands.argument("z",DoubleArgumentType.doubleArg(-29999900,29999900))
+            .executes(c->sideView("",new Point(DoubleArgumentType.getDouble(c,"x"),DoubleArgumentType.getDouble(c,"y"),DoubleArgumentType.getDouble(c,"z")),c.getSource()))
+            .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->sideView(StringArgumentType.getString(c,"name"),new Point(DoubleArgumentType.getDouble(c,"x"),DoubleArgumentType.getDouble(c,"y"),DoubleArgumentType.getDouble(c,"z")),c.getSource())));
+        side.then(ClientCommands.literal("at").then(ClientCommands.argument("x",DoubleArgumentType.doubleArg(-29999900,29999900)).then(ClientCommands.argument("y",DoubleArgumentType.doubleArg(-2048,2048)).then(zz))));root.then(side);
         root.then(namedCommand("darkfill",(name,src)->darkFill(name,src)));root.then(namedCommand("blackout",(name,src)->darkFill(name,src)));
         var markerCommands=ClientCommands.literal("markers");for(String mode:List.of("preview","capture","includeall","clear","only","status","off","cleanup","cleanupconfirm"))markerCommands.then(namedCommand(mode,(name,src)->markers(mode,name,src)));markerCommands.then(ClientCommands.literal("radius").then(ClientCommands.argument("blocks",IntegerArgumentType.integer(1,8)).executes(c->markerRadius("",IntegerArgumentType.getInteger(c,"blocks"),c.getSource())).then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->markerRadius(StringArgumentType.getString(c,"name"),IntegerArgumentType.getInteger(c,"blocks"),c.getSource())))));root.then(markerCommands);
         root.then(namedCommand("lowerlight",(name,src)->projectionUpdate(name,src,p->p.withLowerLight(p.lowerLight()==null?TowerProjectionLight.Lower.defaults():null))));
@@ -690,6 +700,12 @@ public final class PartyNightShowSetup {
         if(!p.has("lowerLight")||!p.get("lowerLight").isJsonObject())return null;var q=p.getAsJsonObject("lowerLight");
         return new TowerProjectionLight.Lower(q.has("start")?q.get("start").getAsDouble():.68,q.has("opacityGain")?q.get("opacityGain").getAsDouble():1.85,q.has("brightnessGain")?q.get("brightnessGain").getAsDouble():2);
     }
+    private static int sideView(String name,Point point,FabricClientCommandSource src){try{
+        if(PartyNightShow.active())return say(src,"Stop the show before changing supplemental sideview.",false);Stage s=require(name);
+        if(point!=null){if(s.projection().hybrid()==null||s.projection().angle()==null||s.projection().smooth())return say(src,"Use a calibrated hybrid wrap stage first.",false);
+            var center=s.center();double d=Math.sqrt(Math.pow(center.x()-point.x(),2)+Math.pow(center.y()-point.y(),2)+Math.pow(center.z()-point.z(),2));if(d<5||d>320)return say(src,"Choose an auxiliary viewpoint within 5–320 blocks of the stage center.",false);ensureMapping(s);}
+        commit(s.withSideViewer(point),false);PartyNightShow.hideProjectionPreview();return say(src,point==null?"Supplemental sideview OFF. Prior projection and markers unchanged.":"Saved supplemental upper sideview at player feet. Main audience viewer, existing projection, and marker mask unchanged. Preview frame 8 or 130.",true);
+    }catch(Exception e){return say(src,e.getMessage(),false);}}
     private static int upperWarp(String name,Double pixels,FabricClientCommandSource src){try{
         if(PartyNightShow.active())return say(src,"Stop the show before changing upper UV correction.",false);Stage s=require(name);var old=s.upperWarp();var next=pixels==null?(old==null?TowerUpperProjectionWarp.Settings.defaults():null):(old==null?TowerUpperProjectionWarp.Settings.defaults():old).amount(pixels/144d);
         commit(s.withUpperWarp(next),false);PartyNightShow.hideProjectionPreview();return say(src,"Upper-right UV correction "+(next==null?"OFF.":"ON, "+String.format(Locale.ROOT,"%.1f",next.amount()*144)+" reference pixels. Lower and left regions unchanged.")+" Existing stage and markers retained.",true);
@@ -825,7 +841,7 @@ public final class PartyNightShowSetup {
             double angle=fitAngle(s);var expansion=PartyNightShow.autoExtend(s,angle);int n=expansion.blocks();
             var facade=s.facade().stream().map(f->new Facade(f.x(),f.y(),f.z(),f.u(),f.v()+n)).toList();
             if(!s.markers().positions().isEmpty())return say(src,"Clear saved markers before extending stage bounds.",false);
-            Stage expanded=new Stage(s.name(),s.worldKey(),s.dimension(),s.minX(),s.minY()-n,s.minZ(),s.maxX(),s.maxY(),s.maxZ(),s.facing(),s.viewer(),s.center(),s.warp(),facade,s.watchRadius(),s.projection(),s.mapping(),TowerProjectionMarkers.Mask.empty(),s.darkFill(),s.preshow(),s.upperWarp());
+            Stage expanded=new Stage(s.name(),s.worldKey(),s.dimension(),s.minX(),s.minY()-n,s.minZ(),s.maxX(),s.maxY(),s.maxZ(),s.facing(),s.viewer(),s.center(),s.warp(),facade,s.watchRadius(),s.projection(),s.mapping(),TowerProjectionMarkers.Mask.empty(),s.darkFill(),s.preshow(),s.upperWarp(),s.sideViewer());
             var survey=TowerSurveyEditor.surveyView();if(survey!=null)expanded=expanded.withMapping(mappingFor(survey).preferKnown(s.mapping()));
             var fit=PartyNightShow.autoFit(expanded,angle);
             if(fit.score()<.45||fit.score()<expansion.score()-.10)return say(src,"Lower facade fit did not verify reliably; no bounds changed.",false);

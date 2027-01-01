@@ -548,3 +548,11 @@ tasks.named("check").configure { dependsOn("verifyTowerMarkers") }
     }
     tasks.named("check").configure { dependsOn(taskName) }
 }
+
+// Verify optional upper-side camera mapping.
+tasks.register("verifyTowerSideProjection", JavaExec) {
+    dependsOn(tasks.named("testClasses"))
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "uk.bendiebuildstudios.partygames.TowerSideProjectionSmoke"
+}
+tasks.named("check").configure { dependsOn("verifyTowerSideProjection") }
