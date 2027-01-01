@@ -423,8 +423,8 @@ public final class PartyMinigameState {
         var me=PLAYERS.get(localPlayerId());
         if(!active)return near(darkPanel(),null)?"REPAIR LIGHTS":"";
         if(game!=Game.AMONG_US||meetingActive||me==null||!me.alive)return "";
-        if(bodyNearby(me))return "REPORT BODY";
         if(near(darkPanel(),me))return "REPAIR LIGHTS";
+        if(bodyNearby(me))return "REPORT BODY";
         return near(mapMeetingButton,me)?"CALL MEETING":"";
     }
     public static synchronized boolean lightsSabotaged() { return lightsSabotaged; }
@@ -434,7 +434,6 @@ public final class PartyMinigameState {
     public static synchronized PlayerState player(String id) { return PLAYERS.get(id); }
     public static synchronized int addPotatoPlayer(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         if (name == null || name.isBlank()) return 0;
-        if(HungerPublicLobby.lockedMatch()&&hungerLobbyActive()){feedback.accept(Component.literal("§cThis public round has been locked. Players must join the next lobby."));return 0;}
         var connection = Minecraft.getInstance().getConnection();
         if (connection == null) { source.sendFeedback(Component.literal("§cJoin a server before adding Potato Tag players.")); return 0; }
         var match = connection.getOnlinePlayers().stream()
@@ -488,6 +487,7 @@ public final class PartyMinigameState {
     }
     private static int addHungerRoster(String name,java.util.function.Consumer<Component> feedback){
         if (name == null || name.isBlank()) return 0;
+        if(HungerPublicLobby.lockedMatch()&&hungerLobbyActive()){feedback.accept(Component.literal("§cThis public round has been locked. Players must join the next lobby."));return 0;}
         var connection = Minecraft.getInstance().getConnection();
         if (connection == null) { feedback.accept(Component.literal("§cJoin a server before adding Hunger Games players.")); return 0; }
         var match = connection.getOnlinePlayers().stream()
@@ -1721,7 +1721,13 @@ public final class PartyMinigameState {
         if(!prompt.isEmpty()){
             if(prompt.startsWith("REPAIR")){
                 if(!active||worldActionCooldown<=0){
-                    openLightsPanel();
+                    // Real placed levers are optional inputs to the virtual host circuit.
+                    // This path consumes the click without touching the actual block state.
+                    int index=AmongLightsLevers.clicked(Minecraft.getInstance(),darkPanel());
+                    if(index>=0){
+                        if(AmongLightsLevers.debounce()&&canUseLightsPanel(round,lightsCycle))
+                            toggleLightsSwitch(round,lightsCycle,index);
+                    }else openLightsPanel();
                     if(active)worldActionCooldown=15;
                 }
             }else if(active&&worldActionCooldown<=0){
@@ -2334,6 +2340,7 @@ public final class PartyMinigameState {
     }
 
     private static void clearCancelledHungerMatch() {
+        pendingHungerWarp=false;
         waitingForPads = false;
         padPreviewUntil = 0;
         PartyGamesGameState.hideBingoHeadsForHunger = true;
@@ -2369,6 +2376,7 @@ public final class PartyMinigameState {
                 (!active || (!soloTest && !PartyGamesRelayClient.isHost()))) clearCancelledHungerMatch();
         if(soloTest||PartyGamesRelayClient.isHost())endByHost();
         else {active=false;restoreHiddenPlayers();status="You left the minigame.";}
+        if(game==Game.HUNGER_GAMES){pendingHungerWarp=false;winnerCelebrationTicks=0;dismissResult();}
     }
     private static void note(String message) { log.add(0,message); while(log.size()>8) log.remove(log.size()-1); }
 

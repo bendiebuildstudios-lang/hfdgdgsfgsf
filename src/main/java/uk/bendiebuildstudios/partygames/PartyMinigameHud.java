@@ -45,20 +45,7 @@ public final class PartyMinigameHud implements HudElement {
     private static void crewOverlay(GuiGraphicsExtractor g,Minecraft c){
         int w=g.guiWidth(),h=g.guiHeight(),cx=w/2,cy=h/2;
         var panel=PartyMinigameState.darkPanel();
-        if(panel!=null){
-            // The actual vanilla blindness effect now produces fog/darkness.
-            // Keep only the helpful navigation arrow (impostors may use the panel too).
-            double dx=panel.x()+.5-c.player.getX(),dz=panel.z()+.5-c.player.getZ();
-            double a=Math.atan2(-dx,dz)-Math.toRadians(c.player.getYRot());
-            double len=Math.min(85,Math.max(22,Math.hypot(dx,dz)*3));
-            for(int i=10;i<len;i++){
-                int x=cx+(int)(Math.sin(a)*i),y=cy-(int)(Math.cos(a)*i);
-                g.fill(x-1,y-1,x+2,y+2,0xffffd447);
-            }
-            int ex=cx+(int)(Math.sin(a)*len),ey=cy-(int)(Math.cos(a)*len);
-            g.fill(ex-4,ey-4,ex+5,ey+5,0xffffee92);
-            g.centeredText(c.font,Component.literal("LIGHTS OUT  •  "+Math.round(Math.hypot(dx,dz))+"m"),cx,15,0xffffda65);
-        }
+        AmongBlackoutRoute.hud(g,c,panel);
         String action=PartyMinigameState.contextAction();
         if(!action.isEmpty()){
             g.fill(cx-95,h-78,cx+95,h-58,0xed8a1d32);
@@ -156,7 +143,7 @@ public final class PartyMinigameHud implements HudElement {
         if (client.player == null) return;
         if(PartyMapEditor.lightsTest()||PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US){
             crewOverlay(graphics,client);
-            if(PartyMinigameState.darkPanel()!=null||PartyMinigameState.meetingActive())return;
+            if(PartyMinigameState.localLightsBlindness()||PartyMinigameState.darkPanel()!=null||PartyMinigameState.meetingActive())return;
         }
         if(PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.ROCK_PAPER_SCISSORS){
             if(!(client.gui.screen() instanceof PartyMinigameScreen)){int cx=graphics.guiWidth()/2;graphics.fill(cx-95,8,cx+95,34,0xdd17142b);graphics.centeredText(client.font,Component.literal("ROCK PAPER SCISSORS • "+((PartyMinigameState.timer()+19)/20)+"s"),cx,12,0xffffcf58);graphics.centeredText(client.font,Component.literal("F8 to choose • /rps end"),cx,24,0xffffffff);}return;

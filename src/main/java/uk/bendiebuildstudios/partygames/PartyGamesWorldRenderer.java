@@ -107,13 +107,17 @@ public final class PartyGamesWorldRenderer {
         if (amongUs) drawAmongUsPlayers(context, poseStack, client);
         if (amongUs || amongUsPreview || PartyMapEditor.lightsTest())drawAmongUsMapProps(context,poseStack);
         var panel=PartyMinigameState.darkPanel();
-        if(panel!=null&&client.player!=null){
-            Vec3 start=client.player.getEyePosition(1f).add(0,-.48,0);
-            Vec3 end=new Vec3(panel.x()+.5,panel.y()+1.2,panel.z()+.5);
-            Vec3 d=end.subtract(start).normalize();
+        if(panel!=null&&client.player!=null&&!PartyMinigameState.localLightsBlindness()){
+            // Participants with their normal vision see the same absolute world route.
+            // Blinded participants receive its perspective over the opaque blackout HUD.
+            List<Vec3> route=AmongBlackoutRoute.route(client,panel);
             context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.lines(),(pose,out)->{
-                for(Vec3 v:List.of(start,end))out.addVertex(pose,(float)v.x,(float)v.y,(float)v.z)
-                    .setColor(255,222,70,255).setNormal(pose,(float)d.x,(float)d.y,(float)d.z).setLineWidth(5f);
+                for(int i=1;i<Math.min(route.size(),91);i++){
+                    Vec3 start=route.get(i-1),end=route.get(i),d=end.subtract(start);
+                    if(d.lengthSqr()<1e-8)continue;d=d.normalize();
+                    for(Vec3 v:List.of(start,end))out.addVertex(pose,(float)v.x,(float)v.y,(float)v.z)
+                        .setColor(255,222,70,255).setNormal(pose,(float)d.x,(float)d.y,(float)d.z).setLineWidth(5f);
+                }
             });
         }
         if (hotPotato) drawFloatingPotato(context, poseStack, client);
