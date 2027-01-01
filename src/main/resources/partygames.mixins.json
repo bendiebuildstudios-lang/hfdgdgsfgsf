@@ -19,7 +19,8 @@
     "BuildBattleKeyboardMixin",
     "BuildBattleMouseMixin",
     "ParadeVehicleRendererMixin",
-    "ParadeVehicleDispatcherMixin"
+    "ParadeVehicleDispatcherMixin",
+    "BuildBattleMovementMixin"
   ],
   "injectors": {
     "defaultRequire": 1

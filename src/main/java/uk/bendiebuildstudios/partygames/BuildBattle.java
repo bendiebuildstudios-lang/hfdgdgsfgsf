@@ -309,6 +309,21 @@ public final class BuildBattle {
         var p=Minecraft.getInstance().player;if(p==null||me==null||arena==null)return false;
         return inside(arena.plots().get(me.plot),p.getX(),p.getY(),p.getZ());
     }
+    /** Clip only local SELF movement during BUILD; vanilla still performs actual movement,
+     * and no abilities, on-ground flags, world blocks or network packets are changed. */
+    public static synchronized net.minecraft.world.phys.Vec3 clipMovement(net.minecraft.client.player.LocalPlayer player,net.minecraft.world.phys.Vec3 movement){
+        var mc=Minecraft.getInstance();
+        if(phase!=Phase.BUILD||arena==null||player!=mc.player||mc.level!=world||player.isPassenger()||player.isSpectator())return movement;
+        var me=PLAYERS.get(local);if(me==null||me.left)return movement;
+        var b=player.getBoundingBox();var origin=arena.plots().get(me.plot);
+        var bounds=new BuildBattleCollisionRules.Box(b.minX-origin.getX(),b.minY-origin.getY(),b.minZ-origin.getZ(),b.maxX-origin.getX(),b.maxY-origin.getY(),b.maxZ-origin.getZ());
+        var desired=new BuildBattleCollisionRules.Motion(movement.x,movement.y,movement.z);
+        if(!desired.finite()||Math.max(Math.abs(movement.x),Math.max(Math.abs(movement.y),Math.abs(movement.z)))>8)return movement;
+        var abilities=player.getAbilities();
+        var clipped=BuildBattleCollisionRules.clipPlot(bounds,desired,me.blocks.keySet(),BuildBattleRules.SIZE,BuildBattleRules.HEIGHT,abilities.mayfly&&abilities.flying);
+        if(clipped.x()==movement.x&&clipped.y()==movement.y&&clipped.z()==movement.z)return movement;
+        return new net.minecraft.world.phys.Vec3(clipped.x(),clipped.y(),clipped.z());
+    }
     private static void reportPosition(){
         var p=PLAYERS.get(local);var mc=Minecraft.getInstance();if(p==null||p.left||mc.player==null||++reportCounter%5!=0)return;
         BlockPos origin=arena.plots().get(p.plot);var j=action("position");j.addProperty("x",Math.max(-100,Math.min(100,mc.player.getX()-origin.getX())));j.addProperty("y",Math.max(-100,Math.min(100,mc.player.getY()-origin.getY())));j.addProperty("z",Math.max(-100,Math.min(100,mc.player.getZ()-origin.getZ())));
