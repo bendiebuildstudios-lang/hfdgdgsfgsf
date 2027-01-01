@@ -26,5 +26,9 @@ final class TowerProjectionMarkers {
             }
         }return List.copyOf(out);
     }
+    record AppendBudget(int retained,int available,int omitted){}
+    static AppendBudget appendBudget(int existing,int limit,int requested){
+        if(existing<0||limit<existing||requested<0)throw new IllegalArgumentException("Invalid marker tile budget");int capacity=limit-existing;return new AppendBudget(existing,capacity,Math.max(0,requested-capacity));
+    }
     private TowerProjectionMarkers(){}
 }

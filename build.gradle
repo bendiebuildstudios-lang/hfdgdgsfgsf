@@ -537,3 +537,14 @@ tasks.register("verifyTowerMarkers", JavaExec) {
     mainClass = "uk.bendiebuildstudios.partygames.TowerProjectionMarkersSmoke"
 }
 tasks.named("check").configure { dependsOn("verifyTowerMarkers") }
+
+// Verify pre-show geometry and optional upper source warp.
+["TowerPreshowLightingSmoke","TowerUpperProjectionWarpSmoke"].each { smoke ->
+    def taskName = "verify" + smoke
+    tasks.register(taskName, JavaExec) {
+        dependsOn(tasks.named("testClasses"))
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = "uk.bendiebuildstudios.partygames." + smoke
+    }
+    tasks.named("check").configure { dependsOn(taskName) }
+}

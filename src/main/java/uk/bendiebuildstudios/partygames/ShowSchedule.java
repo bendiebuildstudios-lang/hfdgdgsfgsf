@@ -17,7 +17,7 @@ final class ShowSchedule {
     private static final Map<String,Long> STARTING=new HashMap<>();
     private static final Map<String,Long> LAST_REMOTE=new HashMap<>();
     private record Job(String kind,String title,String name,String warp,String id,long due,Object world,Object connection,Runnable start,Consumer<JsonObject> relay){}
-    private record Remote(String id,String kind,String host,long due,Object world,Object connection){}
+    private record Remote(String id,String kind,String host,String name,long due,Object world,Object connection){}
     private static final class Circle {
         final double x,y,z;final int radius;final Object world,connection;Object nightOwner;boolean nightActive;
         Circle(double x,double y,double z,int radius,Object world,Object connection){this.x=x;this.y=y;this.z=z;this.radius=radius;this.world=world;this.connection=connection;}
@@ -88,7 +88,7 @@ final class ShowSchedule {
             if(phase.equals("announce")){
                 if(previous!=null&&previous.id.equals(id))return true;
                 if(now-LAST_REMOTE.getOrDefault(kind,0L)<10_000)return true;LAST_REMOTE.put(kind,now);
-                REMOTE.put(kind,new Remote(id,kind,actor,now+DELAY,mc.level,mc.player.connection));
+                REMOTE.put(kind,new Remote(id,kind,actor,name,now+DELAY,mc.level,mc.player.connection));
                 notice(announcement(title(kind),name,warp));
                 if("tower".equals(kind)&&payload.has("circleScope")&&scopeKey().equals(payload.get("circleScope").getAsString())&&payload.has("circleX")&&payload.has("circleY")&&payload.has("circleZ")&&payload.has("circleRadius"))
                     setCircle(kind,payload.get("circleX").getAsDouble(),payload.get("circleY").getAsDouble(),payload.get("circleZ").getAsDouble(),payload.get("circleRadius").getAsInt());
@@ -114,6 +114,9 @@ final class ShowSchedule {
         var mc=Minecraft.getInstance();if(!PartyNightShow.autoNightEnabled()||!same(circle.world,circle.connection,mc)){resetNight(circle);return null;}
         Object result=circle.nightOwner;boolean night=circle.nightActive;circle.nightOwner=null;circle.nightActive=false;return result==null?null:new TimeLease(result,night);
     }
+    /** Read-only current schedule identity for scoped preshow effects. */
+    static String scheduledName(String kind){var mc=Minecraft.getInstance();var j=JOBS.get(kind);if(j!=null&&same(j.world,j.connection,mc))return j.name;var r=REMOTE.get(kind);return r!=null&&same(r.world,r.connection,mc)&&System.currentTimeMillis()<=r.due+HANDOFF?r.name:"";}
+    static boolean scopedCircle(String kind){var c=CIRCLES.get(kind);var mc=Minecraft.getInstance();return c!=null&&same(c.world,c.connection,mc);}
     static boolean visible(){return CIRCLES.values().stream().anyMatch(c->c.world==Minecraft.getInstance().level);}
     static void render(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext ctx,com.mojang.blaze3d.vertex.PoseStack stack){
         var camera=ctx.levelState().cameraRenderState;if(camera==null||camera.pos==null)return;

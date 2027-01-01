@@ -15,6 +15,7 @@ public final class TowerProjectionMarkersSmoke {
         var edge=new TowerProjectionMarkers.Mask(List.of(TowerProjectionMarkers.pack(0,0,0),TowerProjectionMarkers.pack(1,0,0)),false,1);
         check(TowerProjectionMarkers.expanded(edge,9,9,9).size()==7,"clipped and deduplicated overlap");
         check(TowerProjectionMarkers.evenly(List.of(0,1,2,3,4,5),3).equals(List.of(0,2,4)),"bounded selection");
+        var append=TowerProjectionMarkers.appendBudget(34272,36000,5000);check(append.retained()==34272&&append.available()==1728&&append.omitted()==3272,"append only retains entire prior layout");
         check(TowerProjectionLight.color(0,2,null,0,false)==0,"legacy black transparent");
         check(TowerProjectionLight.color(0,2,null,0,true)==0xe6000000,"opt-in black overlay");
         check(TowerProjectionLight.color(0x121314,2,null,0,true)==0xe6121314,"actual dark RGB");
