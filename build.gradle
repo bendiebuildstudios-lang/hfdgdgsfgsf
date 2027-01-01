@@ -529,3 +529,11 @@ tasks.register("verifyTowerPartialGeometry", JavaExec) {
     mainClass = "uk.bendiebuildstudios.partygames.TowerPartialGeometrySmoke"
 }
 tasks.named("check").configure { dependsOn("verifyTowerPartialGeometry") }
+
+// Verify sparse Tower markers and opt-in source dark coverage.
+tasks.register("verifyTowerMarkers", JavaExec) {
+    dependsOn(tasks.named("testClasses"))
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "uk.bendiebuildstudios.partygames.TowerProjectionMarkersSmoke"
+}
+tasks.named("check").configure { dependsOn("verifyTowerMarkers") }

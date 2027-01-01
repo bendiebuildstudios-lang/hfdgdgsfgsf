@@ -71,6 +71,7 @@ public final class PartyNightShow {
     private static List<Cell> previewCells=List.of();
     private static int previewGridW,previewGridH;
     private static float previewPlane;
+    private static PartyNightShowSetup.Stage previewCoverageStage;private static long previewCoverageMs=Long.MIN_VALUE;
     private static float sampledPlane;
     private record Pending(PartyNightShowSetup.Stage stage,Object world,boolean practice){}
     private record Cell(float x,float y,float z,float halfW,float halfH,int pixel,float nx,float nz,float ny,TowerPerspectiveProjection.Face face,boolean extra){Cell(float x,float y,float z,float halfW,float halfH,int pixel,float nx,float nz,float ny){this(x,y,z,halfW,halfH,pixel,nx,nz,ny,null,false);}Cell(float x,float y,float z,float halfW,float halfH,int pixel,float nx,float nz){this(x,y,z,halfW,halfH,pixel,nx,nz,0,null,false);}Cell(float x,float y,float z,float halfW,float halfH,int pixel){this(x,y,z,halfW,halfH,pixel,Float.NaN,Float.NaN,0,null,false);}}
@@ -266,7 +267,7 @@ public final class PartyNightShow {
         if(!remote&&++ticks>=80){ticks=0;publish(true);}
     }
 
-    public static void hideProjectionPreview(){projectionPreviewName="";projectionPreviewWorld=null;projectionPreviewMs=-1;dronePreviewOnly=false;previewCellsStage=null;previewSurveyView=null;previewCells=List.of();}
+    public static void hideProjectionPreview(){projectionPreviewName="";projectionPreviewWorld=null;projectionPreviewMs=-1;dronePreviewOnly=false;previewCellsStage=null;previewCoverageStage=null;previewCoverageMs=Long.MIN_VALUE;previewSurveyView=null;previewCells=List.of();}
     private static boolean projectionPreviewVisible(){return !projectionPreviewName.isBlank()&&projectionPreviewWorld==Minecraft.getInstance().level;}
     static int projectionPreview(String name,FabricClientCommandSource src,long time){return startPreview(name,src,time,false);}
     static int dronePreview(String name,FabricClientCommandSource src,long time){return startPreview(name,src,time,true);}
@@ -424,7 +425,77 @@ public final class PartyNightShow {
         for(Cell tile:old){var patch=replaced.get(tile.face());if(patch==null){out.add(tile);continue;}if(emitted.add(tile.face()))out.addAll(patch);}
         return List.copyOf(out);
     }
+    /** Explicit marker blocks prioritize real exposed face geometry. They never modify terrain or source colors. */
+    private record MarkerPatch(TowerPerspectiveProjection.Face face,TowerPartialGeometry.Patch patch){}
+    private record MarkerResult(List<Cell> cells,int added){}
+    private static MarkerResult markedCells(PartyNightShowSetup.Stage s,PartialShapes shapes,TowerHybridProjection.Plane plane,int w,int h,List<Cell> baseline,int budget){
+        var mask=s.markers();if(mask.positions().isEmpty())return new MarkerResult(baseline,0);
+        var known=new HashSet<TowerPerspectiveProjection.Face>();if(!mask.only())for(Cell tile:baseline)if(tile.face()!=null)known.add(tile.face());
+        var selected=new ArrayList<MarkerPatch>();var markedKeys=new HashSet<TowerPerspectiveProjection.Face>();int air=0,unknown=0,hidden=0,covered=0,outside=0;var eye=s.viewer();var c=s.center();
+        int[][] dirs={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+        var candidates=TowerProjectionMarkers.expanded(mask,s.maxX()-s.minX()+1,s.height(),s.maxZ()-s.minZ()+1);
+        if(candidates==null){notice("Marker radius exceeds 45,000 candidates; reduce it. Existing projection retained.");return new MarkerResult(baseline,0);}
+        for(int code:candidates){
+            int x=s.minX()+TowerProjectionMarkers.x(code),y=s.minY()+TowerProjectionMarkers.y(code),z=s.minZ()+TowerProjectionMarkers.z(code);
+            var boxes=shapes.sample(x,y,z);if(boxes==null){unknown++;continue;}if(boxes.isEmpty()){air++;continue;}
+            var blockPos=new net.minecraft.core.BlockPos(x,y,z);var material=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(shapes.level.getBlockState(blockPos).getBlock()).toString();
+            if(!TowerHybridProjection.eligibleExtraMaterial(material)){air++;continue;}
+            boolean exposed=false,hasCoverage=false;
+            for(int[] n:dirs){
+                var f=new TowerPerspectiveProjection.Face(x,y,z,n[0],n[1],n[2]);
+                // Main or elevated audience-facing surfaces only, not the hidden rear of a marked wall.
+                double dot=(eye.x()-x-.5)*n[0]+(eye.y()+1.62-y-.5)*n[1]+(eye.z()-z-.5)*n[2];
+                double elevated=dot+s.projection().hybrid().elevatedEye()*n[1];if(Math.max(dot,elevated)<=0)continue;
+                for(var patch:TowerPartialGeometry.patches(boxes,f)){
+                    double coordinate=n[0]!=0?patch.x():n[1]!=0?patch.y():patch.z();int direction=n[0]+n[1]+n[2];boolean atEdge=direction>0?coordinate>=.999999:coordinate<=.000001;
+                    if(atEdge){
+                        var neighbor=shapes.sample(x+n[0],y+n[1],z+n[2]);
+                        // Unknown neighbor is not safely exposed. Full cube occludes; a partial neighboring
+                        // block is conservatively skipped at its shared boundary to avoid overlapping shapes.
+                        if(neighbor==null||!neighbor.isEmpty())continue;
+                    }
+                    exposed=true;markedKeys.add(f);if(known.contains(f)){hasCoverage=true;continue;}
+                    if(plane.pixel(patch.center(f),w,h)<0){outside++;continue;}
+                    selected.add(new MarkerPatch(f,patch));hasCoverage=true;
+                }
+            }
+            if(!exposed)hidden++;else if(hasCoverage)covered++;
+        }
+        int slots=Math.max(0,budget);
+        // If necessary reclaim only non-marked auxiliary hybrid groups. Never remove legacy
+        // baseline faces or any group already covering a marked block.
+        if(selected.size()>slots&&!mask.only()){
+            var countsByFace=new LinkedHashMap<TowerPerspectiveProjection.Face,Integer>();
+            for(Cell cell:baseline)if(cell.extra()&&cell.face()!=null&&!markedKeys.contains(cell.face()))countsByFace.merge(cell.face(),1,Integer::sum);
+            var remove=new HashSet<TowerPerspectiveProjection.Face>();
+            for(var entry:countsByFace.entrySet()){if(slots>=selected.size())break;remove.add(entry.getKey());slots+=entry.getValue();}
+            if(!remove.isEmpty())baseline=baseline.stream().filter(cell->!cell.extra()||!remove.contains(cell.face())).toList();
+        }
+        int skipped=Math.max(0,selected.size()-slots);
+        var chosen=TowerProjectionMarkers.evenly(selected,slots);int[] wanted=new int[chosen.size()];
+        for(int i=0;i<chosen.size();i++)wanted[i]=Math.min(4,plane.subdivisions(chosen.get(i).face(),w,h));
+        int[] counts=TowerPerspectiveProjection.budget(wanted,slots);
+        var out=new ArrayList<Cell>(Math.min(MAX_SURFACE_CELLS,baseline.size()+slots));out.addAll(baseline);double depth=s.projection().depth();
+        for(int i=0;i<chosen.size();i++){
+            var mp=chosen.get(i);var f=mp.face();var patch=mp.patch();var u=f.uAxis();var v=f.vAxis();var origin=patch.center(f);int n=counts[i];if(n<=0)continue;
+            float hu=(float)(patch.halfU()/n),hv=(float)(patch.halfV()/n);
+            for(int j=0;j<n;j++)for(int k=0;k<n;k++){
+                var at=origin.add(u.mul(-patch.halfU()+(k+.5)*2*hu)).add(v.mul(-patch.halfV()+(j+.5)*2*hv));int pixel=plane.pixel(at,w,h);if(pixel<0)continue;
+                if(out.size()>=MAX_SURFACE_CELLS)break;
+                out.add(new Cell((float)(at.x()+f.nx()*depth-c.x()),(float)(at.y()+f.ny()*depth-c.y()),(float)(at.z()+f.nz()*depth-c.z()),hu,hv,pixel,f.nx(),f.nz(),f.ny(),f,true));
+            }
+        }
+        notice("Projection markers: "+mask.positions().size()+" seeds, radius "+mask.radius()+", "+candidates.size()+" candidates; "+covered+" eligible/already mapped; "+air+" air/filtered; "+unknown+" unloaded; "+hidden+" buried/away-facing/blocked; "+outside+" patches outside UV; "+skipped+" patches over budget"+(skipped>0&&!mask.only()?" (try markers only)":"")+". Black source pixels remain dark.");
+        return new MarkerResult(List.copyOf(out),out.size()-baseline.size());
+    }
     private static List<Cell> hybridLayout(PartyNightShowSetup.Stage s,int w,int h){
+        if(s.markers().positions().isEmpty())return hybridBaseLayout(s,w,h);
+        var level=Minecraft.getInstance().level;if(level==null)return List.of();
+        if(TowerSurveyEditor.surveyView()!=null){notice("Hide virtual survey to render explicit markers against actual loaded blocks.");return s.markers().only()?List.of():hybridBaseLayout(s,w,h);}
+        var baseline=s.markers().only()?List.<Cell>of():hybridBaseLayout(s,w,h);
+        return markedCells(s,new PartialShapes(level),hybridPlane(s),w,h,baseline,MAX_SURFACE_CELLS-baseline.size()).cells();
+    }
+    private static List<Cell> hybridBaseLayout(PartyNightShowSetup.Stage s,int w,int h){
         var baseline=conformingLayout(s,w,h);var settings=s.projection().hybrid();
         int remaining=TowerHybridProjection.remaining(baseline.size(),MAX_SURFACE_CELLS,settings);
         var level=Minecraft.getInstance().level;if(baseline.isEmpty()||level==null)return baseline;
@@ -704,12 +775,16 @@ public final class PartyNightShow {
         var ref=data;NightShowFrames.Frame frame=projectionPreviewMs<0||ref==null?null:ref.frames().get(ref.index(projectionPreviewMs));
         int w=frame==null?24:ref.width(),h=frame==null?32:ref.height();
         var surveyView=TowerSurveyEditor.surveyView();if(previewCellsStage!=s||previewGridW!=w||previewGridH!=h||!java.util.Objects.equals(previewSurveyView,surveyView)){previewSurveyView=surveyView;previewCellsStage=s;previewGridW=w;previewGridH=h;previewCells=layout(s,w,h);previewPlane=medianSurface(s);}
-        var surface=previewCells;var c=s.center();float nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
+        var surface=previewCells;
+        if(frame!=null&&!dronePreviewOnly&&(previewCoverageStage!=s||previewCoverageMs!=projectionPreviewMs)){previewCoverageStage=s;previewCoverageMs=projectionPreviewMs;int dark=0;
+            for(Cell cell:surface){int pixel=sourcePixel(cell.pixel(),w,s.projection().mirrored());if(TowerProjectionLight.color(NightShowFrames.pixel(frame,pixel),s.projection().opacity())==0)dark++;}
+            notice("Frame coverage: "+surface.size()+" mapped tiles; "+dark+" source-dark tiles "+(s.darkFill()?"shaded":"transparent")+". Unmapped surfaces are not counted.");}
+        var c=s.center();float nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
         var a=s.projection();float scale=(float)(s.height()/1000d*a.droneProjectionScale());var drone=dronePlacement(s,(float)(previewPlane+a.depth()));boolean low=reduced;
         stack.pushPose();stack.translate(c.x(),c.y(),c.z());
         if(!dronePreviewOnly)ctx.submitNodeCollector().submitCustomGeometry(stack,frame==null?RenderTypes.entitySolid(CANVAS):RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
             for(var tile:surface){
-                int pixel=sourcePixel(tile.pixel(),w,a.mirrored());int color=frame==null?calibrationColor(pixel,w,h):TowerProjectionLight.color(NightShowFrames.pixel(frame,pixel),a.opacity()*(tile.extra()&&a.hybrid()!=null?a.hybrid().fillGain():1),a.lowerLight(),(pixel/w)/(double)Math.max(1,h-1));
+                int pixel=sourcePixel(tile.pixel(),w,a.mirrored());int color=frame==null?calibrationColor(pixel,w,h):TowerProjectionLight.color(NightShowFrames.pixel(frame,pixel),a.opacity()*(tile.extra()&&a.hybrid()!=null?a.hybrid().fillGain():1),a.lowerLight(),(pixel/w)/(double)Math.max(1,h-1),s.darkFill());
                 if((color>>>24)==0)continue;
                 surfaceQuad(out,pose,tile,nx,nz,color);
             }
@@ -739,7 +814,7 @@ public final class PartyNightShow {
         stack.pushPose();stack.translate(center.x(),center.y(),center.z());
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
             for(var cell:surface){
-                int pixel=sourcePixel(cell.pixel(),activeData.width(),alignment.mirrored());int color=TowerProjectionLight.color(NightShowFrames.blend(NightShowFrames.pixel(framePair.a(),pixel),NightShowFrames.pixel(framePair.b(),pixel),fraction),alignment.opacity()*(cell.extra()&&alignment.hybrid()!=null?alignment.hybrid().fillGain():1),alignment.lowerLight(),(pixel/activeData.width())/(double)Math.max(1,activeData.height()-1));
+                int pixel=sourcePixel(cell.pixel(),activeData.width(),alignment.mirrored());int color=TowerProjectionLight.color(NightShowFrames.blend(NightShowFrames.pixel(framePair.a(),pixel),NightShowFrames.pixel(framePair.b(),pixel),fraction),alignment.opacity()*(cell.extra()&&alignment.hybrid()!=null?alignment.hybrid().fillGain():1),alignment.lowerLight(),(pixel/activeData.width())/(double)Math.max(1,activeData.height()-1),current.darkFill());
                 if((color>>>24)==0)continue;
                 surfaceQuad(out,pose,cell,nx,nz,color);
             }

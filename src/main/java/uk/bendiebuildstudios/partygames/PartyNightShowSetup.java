@@ -78,7 +78,8 @@ public final class PartyNightShowSetup {
         boolean compatibleAnchor(SurveyMapping other){return other!=null&&dx==other.dx&&dy==other.dy&&dz==other.dz&&(sourceHash.isEmpty()||other.sourceHash.isEmpty()||sourceHash.equals(other.sourceHash));}
         SurveyMapping preferKnown(SurveyMapping other){return compatibleAnchor(other)&&sourceHash.isEmpty()&&!other.sourceHash.isEmpty()?other:this;}
     }
-    public record Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius,Projection projection,SurveyMapping mapping){
+    public record Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius,Projection projection,SurveyMapping mapping,TowerProjectionMarkers.Mask markers,boolean darkFill){
+        public Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius,Projection projection,SurveyMapping mapping){this(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,TowerProjectionMarkers.Mask.empty(),false);}
         public Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius,Projection projection){this(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,null);}
         public Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius){this(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,Projection.defaults());}
         public Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade){this(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,32);}
@@ -89,6 +90,7 @@ public final class PartyNightShowSetup {
             int sx=maxX-minX+1,sy=maxY-minY+1,sz=maxZ-minZ+1;
             if(Math.abs((long)minX)>29_999_900||Math.abs((long)maxX)>29_999_900||Math.abs((long)minZ)>29_999_900||Math.abs((long)maxZ)>29_999_900||minY< -2048||maxY>2048||sx<1||sy<1||sz<1)throw new IllegalArgumentException("Invalid stage coordinate bounds.");
             if(sx>256||sy>256||sz>256||(long)sx*sy*sz>TowerSurveyModel.MAX_VOLUME)throw new IllegalArgumentException("Stage is "+sx+"×"+sy+"×"+sz+"; maximum 256 per axis and 12,582,912 positions. Select only the tower using pos1/pos2 or surveybounds crop.");
+            if(markers==null)markers=TowerProjectionMarkers.Mask.empty();markers=markers.checked(sx,sy,sz);
             if(center==null)center=new Point(facing==Facing.WEST?minX:facing==Facing.EAST?maxX+1:(minX+maxX+1)/2d,minY,
                 facing==Facing.NORTH?minZ:facing==Facing.SOUTH?maxZ+1:(minZ+maxZ+1)/2d);
             if(center.x()<minX-.01||center.x()>maxX+1.01||center.y()<minY-.01||center.y()>maxY+1.01||center.z()<minZ-.01||center.z()>maxZ+1.01)throw new IllegalArgumentException("Center must be inside the stage");
@@ -109,22 +111,24 @@ public final class PartyNightShowSetup {
             switch(facing){case NORTH->{x=maxX-u;z=minZ+depth;}case SOUTH->{x=minX+u;z=maxZ-depth;}case WEST->{x=minX+depth;z=minZ+u;}case EAST->{x=maxX-depth;z=maxZ-u;}default->throw new IllegalStateException();}
             return new Point(x+.5,minY+v+.5,z+.5);
         }
-        Stage geometry(int a,int b,int c,int d,int e,int f,Facing direction,Point anchor){return new Stage(name,worldKey,dimension,a,b,c,d,e,f,direction,viewer,anchor,warp,List.of(),watchRadius,projection,mapping);}
+        Stage geometry(int a,int b,int c,int d,int e,int f,Facing direction,Point anchor){if(!markers.positions().isEmpty()&&(a!=minX||b!=minY||c!=minZ||d!=maxX||e!=maxY||f!=maxZ))throw new IllegalArgumentException("Clear saved projection markers before changing stage bounds.");return new Stage(name,worldKey,dimension,a,b,c,d,e,f,direction,viewer,anchor,warp,List.of(),watchRadius,projection,mapping,markers,darkFill);}
         Stage copyTo(String newName,String newScope,String newDimension,int dx,int dy,int dz){
             // Translate every world-space component together; UVs, projection
             // scale/rotation, offsets and directional facing remain identical.
             List<Facade> points=facade.stream().map(f->new Facade(f.x()+dx,f.y()+dy,f.z()+dz,f.u(),f.v())).toList();
             Projection p=projection.droneAnchor()==null?projection:projection.droneAnchor(projection.droneAnchor().move(dx,dy,dz));
             return new Stage(newName,newScope,newDimension,minX+dx,minY+dy,minZ+dz,maxX+dx,maxY+dy,maxZ+dz,facing,
-                viewer==null?null:viewer.move(dx,dy,dz),center.move(dx,dy,dz),warp,points,watchRadius,p,mapping==null?null:mapping.translated(dx,dy,dz));
+                viewer==null?null:viewer.move(dx,dy,dz),center.move(dx,dy,dz),warp,points,watchRadius,p,mapping==null?null:mapping.translated(dx,dy,dz),markers,darkFill);
         }
-        Stage withMapping(SurveyMapping value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,value);}
-        Stage withViewer(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,p,center,warp,facade,watchRadius,projection,mapping);}
-        Stage withCenter(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,p,warp,facade,watchRadius,projection,mapping);}
-        Stage withWarp(String value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,value,facade,watchRadius,projection,mapping);}
-        Stage withWatchRadius(int radius){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,radius,projection,mapping);}
-        Stage withFacade(List<Facade> samples){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,samples,watchRadius,projection,mapping);}
-        Stage withProjection(Projection p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,p,mapping);}
+        Stage withMapping(SurveyMapping value){if(!markers.positions().isEmpty()&&mapping!=null&&!mapping.compatibleAnchor(value))throw new IllegalArgumentException("Clear markers before changing survey anchor.");return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,value,markers,darkFill);}
+        Stage withViewer(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,p,center,warp,facade,watchRadius,projection,mapping,markers,darkFill);}
+        Stage withCenter(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,p,warp,facade,watchRadius,projection,mapping,markers,darkFill);}
+        Stage withWarp(String value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,value,facade,watchRadius,projection,mapping,markers,darkFill);}
+        Stage withWatchRadius(int radius){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,radius,projection,mapping,markers,darkFill);}
+        Stage withFacade(List<Facade> samples){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,samples,watchRadius,projection,mapping,markers,darkFill);}
+        Stage withProjection(Projection p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,p,mapping,markers,darkFill);}
+        Stage withMarkers(TowerProjectionMarkers.Mask value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,value,darkFill);}
+        Stage withDarkFill(boolean value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,mapping,markers,value);}
     }
     private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("party-night-show-stages.json");
     private static final Path LAST_PLAYED_FILE=FILE.resolveSibling("party-night-show-last-played.json");
@@ -139,6 +143,8 @@ public final class PartyNightShowSetup {
     private static Object previewWorld,silhouetteWorld,actualOutlineWorld;
     private static List<PartyNightShow.ScanEdge> actualOutline=List.of();
     private static Scan scan;
+    private static MarkerScan markerScan;
+    private static List<Integer> markerPreview=List.of();private static Stage markerPreviewStage;private static Object markerPreviewWorld;
     private static final int MAX_FACADE=4096;
     private static final class Scan{
         final Stage stage;final Object world;final TowerSurveyModel.WorldView survey;final int stride,cols,rows,total;final ArrayList<Facade> found=new ArrayList<>();
@@ -166,7 +172,7 @@ public final class PartyNightShowSetup {
         StringJoiner packed=new StringJoiner(",");
         for(var f:s.facade()){int d=switch(s.facing()){case NORTH->f.z()-s.minZ();case SOUTH->s.maxZ()-f.z();case WEST->f.x()-s.minX();case EAST->s.maxX()-f.x();};
             packed.add(Integer.toString((d*s.height()+f.v())*s.width()+f.u(),36));}
-        j.addProperty("facade",packed.toString());return j;
+        j.addProperty("facade",packed.toString());if(s.darkFill())j.addProperty("projectionDarkFill",true);if(!s.markers().positions().isEmpty()||s.markers().radius()!=4){j.addProperty("projectionMarkersRadius",s.markers().radius());j.addProperty("projectionMarkers",s.markers().packed());j.addProperty("projectionMarkersOnly",s.markers().only());}return j;
     }
     /** Local save/export only. Relay stage payloads do not disclose survey provenance. */
     private static JsonObject encodeSavedStage(Stage s){
@@ -189,6 +195,8 @@ public final class PartyNightShowSetup {
             list.add(new Facade((int)Math.floor(p.x()),(int)Math.floor(p.y()),(int)Math.floor(p.z()),u,v));
         }s=s.withFacade(list);
         if(data.has("surveyMapping")&&data.get("surveyMapping").isJsonObject()){var m=data.getAsJsonObject("surveyMapping");s=s.withMapping(new SurveyMapping(m.get("dx").getAsInt(),m.get("dy").getAsInt(),m.get("dz").getAsInt(),m.has("sourceHash")?m.get("sourceHash").getAsString():"",m.has("sourceDimension")?m.get("sourceDimension").getAsString():""));}
+        if(data.has("projectionDarkFill"))s=s.withDarkFill(data.get("projectionDarkFill").getAsBoolean());
+        if(data.has("projectionMarkers"))s=s.withMarkers(TowerProjectionMarkers.decode(data.get("projectionMarkers").getAsString(),data.has("projectionMarkersOnly")&&data.get("projectionMarkersOnly").getAsBoolean(),data.has("projectionMarkersRadius")?data.get("projectionMarkersRadius").getAsInt():4,s.maxX()-s.minX()+1,s.height(),s.maxZ()-s.minZ()+1));
         return s;
     }
     private static void load(){
@@ -369,7 +377,7 @@ public final class PartyNightShowSetup {
     }
     public static void tick(){
         TowerAreaSurvey.tick();TowerSurveyOverlay.tick();PartyNightShowHideArea.tick();var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";if(c.level!=silhouetteWorld){silhouetteName="";silhouetteWorld=null;}if(c.level!=actualOutlineWorld){actualOutline=List.of();actualOutlineWorld=null;}
-        if(scan==null)return;Scan active=scan;
+        tickMarkers(c);tickMarkerCleanup(c);if(scan==null)return;Scan active=scan;
         if(c.level==null||c.level!=active.world||named(active.stage.name())!=active.stage||active.survey!=null&&!TowerSurveyEditor.surveyUnchanged(active.survey)){scan=null;notice("Facade scan cancelled because the world, stage or imported survey/anchor changed.");return;}
         Stage s=active.stage;int budget=Math.max(1,Math.min(128,8192/s.depth()));
         while(budget-->0&&active.cursor<active.total){
@@ -414,7 +422,7 @@ public final class PartyNightShowSetup {
     }
     private static int export(String name,FabricClientCommandSource src){
         try{Stage s=require(name);Files.createDirectories(EXPORT);Path file=EXPORT.resolve(s.name()+".json");
-            var j=encodeSavedStage(s);JsonArray coords=new JsonArray();for(Facade f:s.facade()){JsonArray a=new JsonArray();for(int n:new int[]{f.x(),f.y(),f.z(),f.u(),f.v()})a.add(n);coords.add(a);}j.add("facadeCoordinatesXYZUV",coords);Files.writeString(file,new GsonBuilder().setPrettyPrinting().create().toJson(j));
+            var j=encodeSavedStage(s);var mapping=s.mapping();var mc=Minecraft.getInstance();if(mapping!=null&&!mapping.sourceHash().isBlank()&&!mapping.sourceDimension().isBlank()){boolean local=mc.getSingleplayerServer()!=null&&!mc.getSingleplayerServer().isPublished();if(local||mapping.original()&&mc.getCurrentServer()!=null){j.addProperty("calibrationFormat",1);j.addProperty("coordinateMode",local?"local":"original");}}JsonArray coords=new JsonArray();for(Facade f:s.facade()){JsonArray a=new JsonArray();for(int n:new int[]{f.x(),f.y(),f.z(),f.u(),f.v()})a.add(n);coords.add(a);}j.add("facadeCoordinatesXYZUV",coords);Files.writeString(file,new GsonBuilder().setPrettyPrinting().create().toJson(j));
             src.sendFeedback(Component.literal("§e"+s.name()+" ["+s.dimension()+"] • from "+s.minX()+" "+s.minY()+" "+s.minZ()+" to "+s.maxX()+" "+s.maxY()+" "+s.maxZ()+" • facing "+s.facing()));
             src.sendFeedback(Component.literal("§eCenter "+s.center().x()+" "+s.center().y()+" "+s.center().z()+" • viewer "+(s.viewer()==null?"not set":s.viewer().x()+" "+s.viewer().y()+" "+s.viewer().z())));
             return say(src,"Exported "+s.facade().size()+" facade coordinates to "+file,true);
@@ -627,6 +635,8 @@ public final class PartyNightShowSetup {
         root.then(namedCommand("perspective",(name,src)->perspectiveProjection(name,src)));
         root.then(namedCommand("hybrid",(name,src)->hybridProjection(name,src)));
         root.then(namedCommand("partialshapes",(name,src)->partialShapes(name,src)));
+        root.then(namedCommand("darkfill",(name,src)->darkFill(name,src)));root.then(namedCommand("blackout",(name,src)->darkFill(name,src)));
+        var markerCommands=ClientCommands.literal("markers");for(String mode:List.of("preview","capture","includeall","clear","only","status","off","cleanup","cleanupconfirm"))markerCommands.then(namedCommand(mode,(name,src)->markers(mode,name,src)));markerCommands.then(ClientCommands.literal("radius").then(ClientCommands.argument("blocks",IntegerArgumentType.integer(1,8)).executes(c->markerRadius("",IntegerArgumentType.getInteger(c,"blocks"),c.getSource())).then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->markerRadius(StringArgumentType.getString(c,"name"),IntegerArgumentType.getInteger(c,"blocks"),c.getSource())))));root.then(markerCommands);
         root.then(namedCommand("lowerlight",(name,src)->projectionUpdate(name,src,p->p.withLowerLight(p.lowerLight()==null?TowerProjectionLight.Lower.defaults():null))));
         root.then(namedCommand("orthographic",(name,src)->projectionUpdate(name,src,p->p.withPerspective(null))));
         var autofit=namedCommand("autofit",(name,src)->autoFitProjection(name,src));autofit.then(namedCommand("extend",(name,src)->autoExtendProjection(name,src)));root.then(autofit);
@@ -668,6 +678,85 @@ public final class PartyNightShowSetup {
     private static TowerProjectionLight.Lower readLowerLight(JsonObject p){
         if(!p.has("lowerLight")||!p.get("lowerLight").isJsonObject())return null;var q=p.getAsJsonObject("lowerLight");
         return new TowerProjectionLight.Lower(q.has("start")?q.get("start").getAsDouble():.68,q.has("opacityGain")?q.get("opacityGain").getAsDouble():1.85,q.has("brightnessGain")?q.get("brightnessGain").getAsDouble():2);
+    }
+    private static int darkFill(String name,FabricClientCommandSource src){try{if(PartyNightShow.active())return say(src,"Stop the show before changing dark coverage.",false);Stage s=require(name);commit(s.withDarkFill(!s.darkFill()),false);PartyNightShow.hideProjectionPreview();return say(src,"Dark/source coverage "+(!s.darkFill()?"ON: actual dark pixels now shade mapped surfaces; unmapped geometry stays unchanged.":"OFF: dark pixels are transparent."),true);}catch(Exception e){return say(src,e.getMessage(),false);}}
+    private static int markerRadius(String name,int radius,FabricClientCommandSource src){try{if(PartyNightShow.active())return say(src,"Stop the show first.",false);Stage s=require(name);var mask=s.markers().radius(radius);var expanded=TowerProjectionMarkers.expanded(mask,s.maxX()-s.minX()+1,s.height(),s.maxZ()-s.minZ()+1);if(expanded==null)return say(src,"Radius exceeds the 45,000-candidate limit. Use a smaller radius or fewer seeds.",false);commit(s.withMarkers(mask),false);PartyNightShow.hideProjectionPreview();return say(src,"Marker radius "+radius+" blocks; "+expanded.size()+" deduplicated candidates.",true);}catch(Exception e){return say(src,e.getMessage(),false);}}
+    private record CleanupPlan(Stage stage,Object clientWorld,net.minecraft.client.server.IntegratedServer server,net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,UUID player,TowerSurveyModel.WorldView original,List<BlockPos> positions,long until){}
+    private static CleanupPlan cleanupPreview;private static CleanupJob cleanupJob;
+    private static final class CleanupJob{final CleanupPlan plan;volatile boolean cancelled;boolean inFlight;int cursor,removed,skipped;CleanupJob(CleanupPlan p){plan=p;}}
+    private static boolean cleanupContext(CleanupPlan p,Minecraft c){return c.level==p.clientWorld()&&c.getSingleplayerServer()==p.server()&&!p.server().isPublished()&&c.player!=null&&c.player.getUUID().equals(p.player())&&named(p.stage().name())==p.stage()&&Objects.equals(TowerSurveyEditor.installedView(),p.original())&&!PartyNightShow.active();}
+    private static int markerCleanup(Stage s,boolean confirm,FabricClientCommandSource src){
+        var c=Minecraft.getInstance();var server=c.getSingleplayerServer();var original=TowerSurveyEditor.installedView();
+        if(c.level==null||c.player==null||server==null||server.isPublished()||original==null||TowerSurveyEditor.surveyView()!=null||PartyNightShow.active()||TowerSurveyMaterializer.busy()||cleanupJob!=null||markerScan!=null)return say(src,"Use this only in the private real-block Tower world, with no other operation or show active.",false);
+        if(confirm){var plan=cleanupPreview;cleanupPreview=null;if(plan==null||plan.stage()!=s||System.currentTimeMillis()>plan.until()||!cleanupContext(plan,c))return say(src,"Cleanup preview expired or stage changed. Run markers cleanup first.",false);cleanupJob=new CleanupJob(plan);return say(src,"Removing only confirmed still-glowstone seeds originally in AIR. Other blocks untouched.",true);}
+        if(s.markers().positions().isEmpty()||s.mapping()==null||!s.mapping().compatibleAnchor(mappingFor(original)))return say(src,"Save the verified marker mask in this original survey anchor first.",false);
+        int nonAir=0,unavailable=0;var positions=new ArrayList<BlockPos>();
+        for(int code:s.markers().positions()){var pos=new BlockPos(s.minX()+TowerProjectionMarkers.x(code),s.minY()+TowerProjectionMarkers.y(code),s.minZ()+TowerProjectionMarkers.z(code));
+            if(!c.level.hasChunkAt(pos)||!c.level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.GLOWSTONE)){unavailable++;continue;}
+            // Survey stores IDs, not block-state properties. Never guess how to restore
+            // replaced solids or delete them. Air-only markers can be safely removed.
+            if(original.sample(pos.getX(),pos.getY(),pos.getZ())!=0){nonAir++;continue;}positions.add(pos);
+        }
+        cleanupPreview=new CleanupPlan(s,c.level,server,c.level.dimension(),c.player.getUUID(),original,List.copyOf(positions),System.currentTimeMillis()+180000);
+        return say(src,"Cleanup preview: "+positions.size()+" air-placed seeds removable; "+nonAir+" replaced/unknown originals kept (restore those manually); "+unavailable+" changed/unloaded. Mask stays saved. Run /amap show projection markers cleanupconfirm "+s.name()+" within 3 minutes.",true);
+    }
+    private static void tickMarkerCleanup(Minecraft c){
+        var j=cleanupJob;if(j==null||j.inFlight)return;var p=j.plan;
+        if(j.cancelled||!cleanupContext(p,c)||TowerSurveyMaterializer.busy()){cleanupJob=null;notice("Marker cleanup stopped: "+j.removed+" removed, "+j.skipped+" skipped.");return;}
+        if(j.cursor>=p.positions().size()){cleanupJob=null;notice("Marker cleanup finished: "+j.removed+" removed, "+j.skipped+" skipped. Saved marker mask unchanged.");return;}
+        j.inFlight=true;p.server().execute(()->{
+            try{
+                var level=p.server().getLevel(p.dimension());if(level==null||p.server().isPublished()||level.players().stream().noneMatch(pl->pl.getUUID().equals(p.player()))){j.cancelled=true;return;}
+                int end=Math.min(j.cursor+128,p.positions().size());
+                while(j.cursor<end&&!j.cancelled&&!p.server().isPublished()){
+                    var pos=p.positions().get(j.cursor++);
+                    if(level.isOutsideBuildHeight(pos)||!level.getWorldBorder().isWithinBounds(pos)||!level.hasChunkAt(pos)||!level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.GLOWSTONE)||level.players().stream().anyMatch(pl->pl.distanceToSqr(pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5)<2.25)){j.skipped++;continue;}
+                    if(level.setBlock(pos,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),18))j.removed++;else j.skipped++;
+                }
+            }catch(RuntimeException e){j.cancelled=true;}finally{c.execute(()->j.inFlight=false);}
+        });
+    }
+    private static final class MarkerScan {
+        final Stage stage;final Object world;final TowerSurveyModel.WorldView original;final boolean capture,includeOriginal;final List<Integer> positions=new ArrayList<>();final int sx,sy,sz,total;int cursor,unknown,existing,count;
+        MarkerScan(Stage s,Object world,TowerSurveyModel.WorldView original,boolean capture,boolean includeOriginal){stage=s;this.world=world;this.original=original;this.capture=capture;this.includeOriginal=includeOriginal;sx=s.maxX()-s.minX()+1;sy=s.height();sz=s.maxZ()-s.minZ()+1;total=sx*sy*sz;}
+    }
+    private static int markers(String mode,String name,FabricClientCommandSource src){
+        try{if(mode.equals("off")){markerScan=null;cleanupPreview=null;if(cleanupJob!=null)cleanupJob.cancelled=true;markerPreview=List.of();markerPreviewStage=null;return say(src,"Marker scan/outline stopped; saved markers retained.",true);}
+            Stage s=require(name);if(mode.equals("cleanup")||mode.equals("cleanupconfirm"))return markerCleanup(s,mode.equals("cleanupconfirm"),src);if(mode.equals("status"))return say(src,s.name()+": "+s.markers().positions().size()+" saved seeds, radius "+s.markers().radius()+" blocks"+(s.markers().only()?" (marker-only rendering)":" (normal hybrid + markers)")+(markerScan==null?"":", scan "+markerScan.cursor+"/"+markerScan.total)+".",true);
+            if(PartyNightShow.active())return say(src,"Stop the show first.",false);
+            if(mode.equals("clear")||mode.equals("only")){
+                if(mode.equals("only")&&s.markers().positions().isEmpty())return say(src,"Capture markers first.",false);
+                commit(s.withMarkers(mode.equals("clear")?TowerProjectionMarkers.Mask.empty():s.markers().only(!s.markers().only())),false);
+                PartyNightShow.hideProjectionPreview();markerPreview=List.of();return say(src,mode.equals("clear")?"Saved markers cleared; original stage/blocks unchanged.":"Marker-only rendering "+(!s.markers().only()?"enabled":"disabled")+".",true);
+            }
+            var c=Minecraft.getInstance();var integrated=c.getSingleplayerServer();if(c.level==null||integrated==null||integrated.isPublished())return say(src,"Marker scans are only available in your private singleplayer copy.",false);
+            if(s.projection().hybrid()==null||s.projection().angle()==null||s.projection().smooth()||s.viewer()==null)return say(src,"Use the calibrated hybrid wrap stage first.",false);
+            if(TowerSurveyEditor.surveyView()!=null)return say(src,"Hide the hologram so the real glowstone blocks can be scanned.",false);
+            var original=TowerSurveyEditor.installedView();var m=s.mapping();if(original==null||m==null||m.sourceHash().isBlank()||!insideSurvey(s,original)||!m.compatibleAnchor(mappingFor(original))||!m.sourceHash().equals(mappingFor(original).sourceHash()))return say(src,"Restore the original verified survey anchor before scanning marked real blocks.",false);
+            if(markerScan!=null)return say(src,"A marker scan is running; use markers off to cancel.",false);
+            markerPreview=List.of();markerScan=new MarkerScan(s,c.level,original,!mode.equals("preview"),mode.equals("includeall"));
+            return say(src,"Scanning marked glowstone inside "+s.name()+" only. Existing original glowstone "+(mode.equals("includeall")?"included":"excluded")+". No blocks changed.",true);
+        }catch(Exception e){return say(src,e.getMessage()==null?"Marker operation failed.":e.getMessage(),false);}
+    }
+    private static void tickMarkers(Minecraft c){
+        if(c.level!=markerPreviewWorld){markerPreview=List.of();markerPreviewStage=null;}
+        var a=markerScan;if(a==null)return;
+        if(c.level==null||c.level!=a.world||named(a.stage.name())!=a.stage||c.getSingleplayerServer()==null||c.getSingleplayerServer().isPublished()||!Objects.equals(TowerSurveyEditor.installedView(),a.original)){markerScan=null;notice("Marker scan cancelled: world, stage or original anchor changed.");return;}
+        var s=a.stage;var pos=new BlockPos.MutableBlockPos();int budget=24000;
+        while(budget-->0&&a.cursor<a.total){
+            int i=a.cursor++,x=i%a.sx,y=i/a.sx%a.sy,z=i/a.sx/a.sy;pos.set(s.minX()+x,s.minY()+y,s.minZ()+z);
+            if(!c.level.hasChunkAt(pos)){a.unknown++;continue;}
+            if(!c.level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.GLOWSTONE))continue;
+            if(!a.includeOriginal){int id=a.original.model().get(pos.getX()-a.original.ox(),pos.getY()-a.original.oy(),pos.getZ()-a.original.oz());if(id>=0&&id<a.original.model().palette.size()&&"minecraft:glowstone".equals(a.original.model().palette.get(id))){a.existing++;continue;}}
+            a.count++;if(a.positions.size()<TowerProjectionMarkers.MAX_MARKERS)a.positions.add(TowerProjectionMarkers.pack(x,y,z));
+        }
+        if(a.cursor<a.total)return;markerScan=null;markerPreview=TowerProjectionMarkers.evenly(a.positions,1000);markerPreviewStage=s;markerPreviewWorld=c.level;
+        var mask=new TowerProjectionMarkers.Mask(a.positions,false,s.markers().radius());
+        var expanded=TowerProjectionMarkers.expanded(mask,a.sx,a.sy,a.sz);
+        notice("Marker scan: "+a.count+" seeds, "+a.existing+" original glowstone excluded, "+a.unknown+" unloaded positions; radius "+mask.radius()+"; "+(expanded==null?"over 45,000":expanded.size())+" deduplicated candidate positions. Seed outline samples "+markerPreview.size()+".");
+        if(!a.capture)return;
+        if(a.unknown>0||a.count==0||a.count>TowerProjectionMarkers.MAX_MARKERS||expanded==null){notice("Capture not saved: "+(a.unknown>0?"load the entire stage before capture":a.count==0?"no new markers":expanded==null?"45,000-candidate limit exceeded; reduce radius":"12,000-marker limit exceeded")+". Existing mask unchanged.");return;}
+        try{commit(s.withMarkers(mask),false);PartyNightShow.hideProjectionPreview();notice("Saved "+a.count+" relative marker seeds. Copy this stage to the original server; do not transfer glowstone blocks. Source colors and black mask retained.");}catch(Exception e){notice("Could not save marker mask; existing stage unchanged.");}
     }
     private static int partialShapes(String name,FabricClientCommandSource src){
         try{Stage s=require(name);if(s.projection().hybrid()==null)return say(src,"Enable hybrid projection first.",false);boolean next=!s.projection().hybrid().partialShapes();
@@ -719,7 +808,8 @@ public final class PartyNightShowSetup {
             if(named(backupName)!=null)return say(src,"Backup "+backupName+" already exists. Restore or rename it before another automatic extension; nothing overwritten.",false);
             double angle=fitAngle(s);var expansion=PartyNightShow.autoExtend(s,angle);int n=expansion.blocks();
             var facade=s.facade().stream().map(f->new Facade(f.x(),f.y(),f.z(),f.u(),f.v()+n)).toList();
-            Stage expanded=new Stage(s.name(),s.worldKey(),s.dimension(),s.minX(),s.minY()-n,s.minZ(),s.maxX(),s.maxY(),s.maxZ(),s.facing(),s.viewer(),s.center(),s.warp(),facade,s.watchRadius(),s.projection(),s.mapping());
+            if(!s.markers().positions().isEmpty())return say(src,"Clear saved markers before extending stage bounds.",false);
+            Stage expanded=new Stage(s.name(),s.worldKey(),s.dimension(),s.minX(),s.minY()-n,s.minZ(),s.maxX(),s.maxY(),s.maxZ(),s.facing(),s.viewer(),s.center(),s.warp(),facade,s.watchRadius(),s.projection(),s.mapping(),TowerProjectionMarkers.Mask.empty(),s.darkFill());
             var survey=TowerSurveyEditor.surveyView();if(survey!=null)expanded=expanded.withMapping(mappingFor(survey).preferKnown(s.mapping()));
             var fit=PartyNightShow.autoFit(expanded,angle);
             if(fit.score()<.45||fit.score()<expansion.score()-.10)return say(src,"Lower facade fit did not verify reliably; no bounds changed.",false);
@@ -761,6 +851,9 @@ public final class PartyNightShowSetup {
     }
     public static void render(LevelRenderContext ctx,PoseStack stack){
         TowerSurveyOverlay.render(ctx,stack);PartyNightShowHideArea.renderPreview(ctx,stack);
+        if(markerPreviewStage!=null&&markerPreviewWorld==Minecraft.getInstance().level&&!markerPreview.isEmpty()){
+            var ms=markerPreviewStage;var marks=markerPreview;ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->{for(int code:marks){double x=ms.minX()+TowerProjectionMarkers.x(code),y=ms.minY()+TowerProjectionMarkers.y(code),z=ms.minZ()+TowerProjectionMarkers.z(code);for(int a=0;a<2;a++)for(int b=0;b<2;b++){line(out,pose,x,y+a,z+b,x+1,y+a,z+b,0xffffc43c,2);line(out,pose,x+a,y,z+b,x+a,y+1,z+b,0xffffc43c,2);line(out,pose,x+a,y+b,z,x+a,y+b,z+1,0xffffc43c,2);}}});
+        }
         if(!actualOutline.isEmpty()&&actualOutlineWorld==Minecraft.getInstance().level){var edges=actualOutline;ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->{for(var e:edges){var a=e.a();var b=e.b();line(out,pose,a.x(),a.y(),a.z(),b.x(),b.y(),b.z(),0xffff9e36,5);}});return;}
         if(!silhouetteName.isBlank()&&silhouetteWorld==Minecraft.getInstance().level){
             Stage st=named(silhouetteName);
