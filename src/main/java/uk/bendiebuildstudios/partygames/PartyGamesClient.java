@@ -1410,6 +1410,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(NetworkPlayerScanner.commands());
             dispatcher.register(NearbyPlayerVisibility.hideCommand());
             dispatcher.register(NearbyPlayerVisibility.showCommand());
+            dispatcher.register(NearbyPlayerVisibility.unhideCommand());
             organizeCommands(dispatcher);
         });
 
