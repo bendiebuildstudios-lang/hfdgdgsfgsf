@@ -305,7 +305,7 @@ public final class PartyNightShow {
     private static List<Cell> angledLayout(PartyNightShowSetup.Stage s,int w,int h){
         var level=Minecraft.getInstance().level;if(level==null)return List.of();
         var survey=TowerSurveyEditor.surveyView();
-        int raySteps=Math.min(512,s.maxX()-s.minX()+s.maxZ()-s.minZ()+8);
+        int raySteps=Math.min(520,s.maxX()-s.minX()+s.maxZ()-s.minZ()+8);
         var c=s.center();var p=s.projection();double nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
         double u0=Double.POSITIVE_INFINITY,u1=Double.NEGATIVE_INFINITY,d0=Double.POSITIVE_INFINITY,d1=Double.NEGATIVE_INFINITY;
         for(double x:new double[]{s.minX()-c.x(),s.maxX()+1-c.x()})for(double z:new double[]{s.minZ()-c.z(),s.maxZ()+1-c.z()}){
@@ -316,9 +316,11 @@ public final class PartyNightShow {
         double dw=imageW/w,dh=imageH/h,maxY=s.maxY()+1-c.y(),minY=s.minY()-c.y();
         var out=new ArrayList<Cell>(Math.min(MAX_HD_CELLS,w*h));
         var block=new net.minecraft.core.BlockPos.MutableBlockPos();
-        for(int row=0;row<h;row++)for(int col=0;col<w;col++){
-            double l=Math.max(u0,left+col*dw),r=Math.min(u1,left+(col+1)*dw);
-            double b=Math.max(minY,bottom+(h-1-row)*dh),t=Math.min(maxY,bottom+(h-row)*dh);
+        int rayBudget=Math.max(1,Math.min(MAX_HD_CELLS,8_000_000/raySteps)),stride=NightShowProjectionLayout.stride(w,h,rayBudget);
+        for(int row=0;row<h;row+=stride)for(int col=0;col<w;col+=stride){
+            int colEnd=Math.min(w,col+stride),rowEnd=Math.min(h,row+stride);
+            double l=Math.max(u0,left+col*dw),r=Math.min(u1,left+colEnd*dw);
+            double b=Math.max(minY,bottom+(h-rowEnd)*dh),t=Math.min(maxY,bottom+(h-row)*dh);
             if(r-l<.001||t-b<.001)continue;
             double u=(l+r)*.5,y=(b+t)*.5,front=d1+.01,sx=c.x()+rx*u+nx*front,sz=c.z()+rz*u+nz*front;
             int iy=(int)Math.floor(c.y()+y),ix=(int)Math.floor(sx),iz=(int)Math.floor(sz);
@@ -334,7 +336,7 @@ public final class PartyNightShow {
                     if(sample<0)break;
                     if(sample>0){
                         double d=front-travel+p.depth()+.012;
-                        out.add(new Cell((float)(rx*u+nx*d),(float)y,(float)(rz*u+nz*d),(float)((r-l)*.5+.001),(float)((t-b)*.5+.001),row*w+col));break;
+                        out.add(new Cell((float)(rx*u+nx*d),(float)y,(float)(rz*u+nz*d),(float)((r-l)*.5+.001),(float)((t-b)*.5+.001),((row+rowEnd-1)/2)*w+(col+colEnd-1)/2));break;
                     }
                 }
                 if(nextX<nextZ){travel=nextX;nextX+=deltaX;ix+=stepX;}
@@ -356,7 +358,7 @@ public final class PartyNightShow {
     private static List<Cell> conformingLayout(PartyNightShowSetup.Stage s,int w,int h){
         var level=Minecraft.getInstance().level;if(level==null)return List.of();
         var survey=TowerSurveyEditor.surveyView();
-        int raySteps=Math.min(512,s.maxX()-s.minX()+s.maxZ()-s.minZ()+8);
+        int raySteps=Math.min(520,s.maxX()-s.minX()+s.maxZ()-s.minZ()+8);
         var c=s.center();var p=s.projection();double nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
         double u0=Double.POSITIVE_INFINITY,u1=Double.NEGATIVE_INFINITY,d0=Double.POSITIVE_INFINITY,d1=Double.NEGATIVE_INFINITY;
         for(double x:new double[]{s.minX()-c.x(),s.maxX()+1-c.x()})for(double z:new double[]{s.minZ()-c.z(),s.maxZ()+1-c.z()}){

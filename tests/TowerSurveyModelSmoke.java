@@ -73,7 +73,22 @@ public final class TowerSurveyModelSmoke {
             check(larger.undo()&&larger.lodMask(coarse)==63,"LOD restored on undo");
             Path largeEdited=root.resolve("large-edited.csv.gz");TowerSurveyModel.write(larger.snapshot(),largeEdited);
             var largeRe=TowerSurveyModel.read(largeEdited);check(largeRe.source.equals(larger.source)&&largeRe.solid()==1,"edited export retains original scope and dimensions");
-            System.out.println("PASS Tower survey large bounds, source provenance, LOD, raycast, erase/undo, roundtrip, original preservation and malformed input");
+            check(larger.worldView(-100,20,-50).retainedBoundsWithin(20,85,60,20,85,60).min().equals(new TowerSurveyModel.Cell(20,85,60)),"crop bounds in translated world");
+            check(larger.retainedBoundsWithin(0,0,0,10,10,10)==null,"crop excludes distant surrounding blocks");
+            StringBuilder editNine=new StringBuilder("#TowerBlockSurvey,1\n#bounds,0,0,0,10,10,10\nkind,x,y,z,length,block\n");
+            for(int xx=0;xx<11;xx++)for(int zz=0;zz<11;zz++)editNine.append("B,").append(xx).append(",0,").append(zz).append(",11,minecraft:stone\n");
+            var brush=TowerSurveyModel.read(fixture(root,"brush.csv.gz",editNine.toString()));
+            for(int size:new int[]{3,5,9}){
+                long before=brush.revision();int expected=size*size*size;
+                check(brush.eraseBrush(5,5,5,size)==expected&&brush.revision()==before+1,"exact cube brush "+size);
+                check(brush.get(5,5,5)==0&&brush.solid()==1331-expected,"batch erased");
+                check(brush.undoCount()==expected&&brush.solid()==1331&&brush.revision()==before+2,"whole batch undo");
+            }
+            check(brush.eraseBox(2,3,4,5,5,7)==48,"fill air rectangular volume");
+            check(brush.undoCount()==48&&brush.solid()==1331,"fill undo");
+            try{larger.eraseBox(0,0,0,255,191,255);throw new AssertionError("oversized edit accepted");}catch(IllegalArgumentException expected){}
+            check(brush.eraseBrush(0,0,0,3)==8&&brush.undoCount()==8,"edge brush clipped safely");
+            System.out.println("PASS Tower survey large bounds, source provenance, LOD, crop, brush batches, region fill, undo, roundtrip and original preservation");
         }finally{try(var paths=Files.walk(root)){paths.sorted(java.util.Comparator.reverseOrder()).forEach(p->{try{Files.deleteIfExists(p);}catch(IOException e){throw new RuntimeException(e);}});}}
     }
 }

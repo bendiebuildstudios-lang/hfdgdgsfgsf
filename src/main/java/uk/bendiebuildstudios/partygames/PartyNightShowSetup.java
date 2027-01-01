@@ -66,7 +66,8 @@ public final class PartyNightShowSetup {
             if(watchRadius<4||watchRadius>128)throw new IllegalArgumentException("Watch radius must be 4–128 blocks");
             if(!name.matches("[A-Za-z0-9_-]{1,40}")||worldKey==null||dimension==null||dimension.isBlank()||dimension.length()>160||facing==null||warp==null||!warp.matches("[A-Za-z0-9_-]{0,48}"))throw new IllegalArgumentException("Invalid stage");
             int sx=maxX-minX+1,sy=maxY-minY+1,sz=maxZ-minZ+1;
-            if(Math.abs((long)minX)>29_999_900||Math.abs((long)maxX)>29_999_900||Math.abs((long)minZ)>29_999_900||Math.abs((long)maxZ)>29_999_900||minY< -2048||maxY>2048||sx<1||sy<1||sz<1||sx>256||sy>256||sz>256||(long)sx*sy*sz>4_194_304L||(facing.dx()==0?sz:sx)>192)throw new IllegalArgumentException("Stage bounds exceed 256×256×192 or 4,194,304-block volume limit");
+            if(Math.abs((long)minX)>29_999_900||Math.abs((long)maxX)>29_999_900||Math.abs((long)minZ)>29_999_900||Math.abs((long)maxZ)>29_999_900||minY< -2048||maxY>2048||sx<1||sy<1||sz<1)throw new IllegalArgumentException("Invalid stage coordinate bounds.");
+            if(sx>256||sy>256||sz>256||(long)sx*sy*sz>TowerSurveyModel.MAX_VOLUME)throw new IllegalArgumentException("Stage is "+sx+"×"+sy+"×"+sz+"; maximum 256 per axis and 12,582,912 positions. Select only the tower using pos1/pos2 or surveybounds crop.");
             if(center==null)center=new Point(facing==Facing.WEST?minX:facing==Facing.EAST?maxX+1:(minX+maxX+1)/2d,minY,
                 facing==Facing.NORTH?minZ:facing==Facing.SOUTH?maxZ+1:(minZ+maxZ+1)/2d);
             if(center.x()<minX-.01||center.x()>maxX+1.01||center.y()<minY-.01||center.y()>maxY+1.01||center.z()<minZ-.01||center.z()>maxZ+1.01)throw new IllegalArgumentException("Center must be inside the stage");
@@ -259,16 +260,30 @@ public final class PartyNightShowSetup {
         ensureMapping(s);Stage next=s.geometry(Math.min(x,s.minX()),Math.min(y,s.minY()),Math.min(z,s.minZ()),Math.max(x,s.minX()),Math.max(y,s.minY()),Math.max(z,s.minZ()),s.facing(),null);
         var view=TowerSurveyEditor.surveyView();return view!=null&&insideSurvey(next,view)?next.withMapping(mappingFor(view).preferKnown(next.mapping())):next;
     }
-    private static int surveyBounds(String name,FabricClientCommandSource src){
+    private static int surveyBounds(String name,FabricClientCommandSource src){return surveyBounds(name,src,0,0,0);}
+    private static int surveyBounds(String name,FabricClientCommandSource src,int width,int height,int depth){
         try{if(PartyNightShow.active())return say(src,"Stop the show before changing stage geometry.",false);
             var view=TowerSurveyEditor.surveyView();if(view==null)return say(src,"Show your imported survey in a private singleplayer world first.",false);
-            Stage old=require(name);var b=view.retainedBounds();if(b==null)return say(src,"No retained solid blocks in the survey.",false);
+            Stage old=require(name);TowerSurveyModel.Bounds b;
+            if(width>0){
+                BlockPos hit=TowerSurveyEditor.lookedSurvey();
+                if(hit==null)return say(src,"Aim at the middle-height FRONT of the retained tower within 512 blocks first.",false);
+                int x=hit.getX(),y=hit.getY()-(height-1)/2,z=hit.getZ(),X=x,Z=z;
+                switch(old.facing()){
+                    case NORTH->{x-=width/2;X=x+width-1;Z=z+depth-1;}
+                    case SOUTH->{x-=width/2;X=x+width-1;z-=depth-1;}
+                    case WEST->{z-=width/2;Z=z+width-1;X=x+depth-1;}
+                    case EAST->{z-=width/2;Z=z+width-1;x-=depth-1;}
+                }
+                b=view.retainedBoundsWithin(x,y,z,X,y+height-1,Z);
+            }else b=view.retainedBounds();
+            if(b==null)return say(src,"No retained solid blocks in the selected survey volume.",false);
             var a=b.min();var z=b.max();
             // Only this deliberate command changes the selected stage; no edits
             // to the survey, world, or any other stage. Existing stage limits apply.
             Stage next=remapGeometry(old,old.geometry(a.x(),a.y(),a.z(),z.x(),z.y(),z.z(),old.facing(),null),mappingFor(view));
             commit(next,true);
-            return say(src,"Set "+next.name()+" to retained survey solids: "+next.width()+" × "+next.height()+" × "+next.depth()+". Scan again after changing the bounds. Remove unrelated solids first if the outline is too large."+surveyAnchorWarning(),true);
+            return say(src,"Set "+next.name()+" to retained survey solids: "+next.width()+" × "+next.height()+" × "+next.depth()+". Scan again after changing the bounds. Surrounding hologram blocks are unchanged. For a Tower-only box use /amap show surveybounds "+next.name()+" crop <width> <height> <depth>, or pos1/pos2."+surveyAnchorWarning(),true);
         }catch(Exception e){return say(src,(e.getMessage()==null?"Could not set survey bounds.":e.getMessage())+" Use pos1/pos2 or pos1feet/pos2feet for smaller bounds.",false);}
     }
     private static Stage move(Stage s,String direction,int n){ensureMapping(s);
@@ -474,11 +489,17 @@ public final class PartyNightShowSetup {
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         var root=ClientCommands.literal("show");
         root.then(ClientCommands.literal("create").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->create(StringArgumentType.getString(c,"name"),c.getSource()))));
-        for(String op:List.of("pos1","pos2","pos1feet","pos2feet","surveybounds","surveyattach","viewer","center","use","preview","clear","scan","export"))root.then(namedCommand(op,(name,src)->switch(op){
-            case "pos1"->update(name,src,s->corners(s,true,false));case "pos2"->update(name,src,s->corners(s,false,false));case "pos1feet"->update(name,src,s->corners(s,true,true));case "pos2feet"->update(name,src,s->corners(s,false,true));case "surveybounds"->surveyBounds(name,src);case "surveyattach"->surveyAttach(name,src);case "viewer"->update(name,src,s->{ensureMapping(s);return s.withViewer(feet());});
+        for(String op:List.of("pos1","pos2","pos1feet","pos2feet","surveyattach","viewer","center","use","preview","clear","scan","export"))root.then(namedCommand(op,(name,src)->switch(op){
+            case "pos1"->update(name,src,s->corners(s,true,false));case "pos2"->update(name,src,s->corners(s,false,false));case "pos1feet"->update(name,src,s->corners(s,true,true));case "pos2feet"->update(name,src,s->corners(s,false,true));case "surveyattach"->surveyAttach(name,src);case "viewer"->update(name,src,s->{ensureMapping(s);return s.withViewer(feet());});
             case "center"->update(name,src,s->{ensureMapping(s);var p=looked();return s.withCenter(new Point(p.getX()+.5,p.getY()+.5,p.getZ()+.5));});
             case "use"->use(name,src);case "preview"->preview(name,src);case "clear"->clear(name,src);case "scan"->startScan(name,src);default->export(name,src);
         }).requires(s->PartyGamesClient.authorizedDeveloper()));
+        root.then(ClientCommands.literal("surveybounds").requires(src->PartyGamesClient.authorizedDeveloper())
+            .executes(c->surveyBounds("",c.getSource()))
+            .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->surveyBounds(StringArgumentType.getString(c,"name"),c.getSource()))
+                .then(ClientCommands.literal("crop").then(ClientCommands.argument("width",IntegerArgumentType.integer(1,256))
+                    .then(ClientCommands.argument("height",IntegerArgumentType.integer(1,256)).then(ClientCommands.argument("depth",IntegerArgumentType.integer(1,256))
+                        .executes(c->surveyBounds(StringArgumentType.getString(c,"name"),c.getSource(),IntegerArgumentType.getInteger(c,"width"),IntegerArgumentType.getInteger(c,"height"),IntegerArgumentType.getInteger(c,"depth")))))))));
         var face=ClientCommands.literal("facing").requires(s->PartyGamesClient.authorizedDeveloper());
         for(Facing f:Facing.values())face.then(ClientCommands.literal(f.name().toLowerCase(Locale.ROOT))
             .executes(c->update("",c.getSource(),s->s.geometry(s.minX(),s.minY(),s.minZ(),s.maxX(),s.maxY(),s.maxZ(),f,null)))
@@ -494,7 +515,7 @@ public final class PartyNightShowSetup {
             .executes(c->update("",c.getSource(),s->expand(s,axis,IntegerArgumentType.getInteger(c,"blocks"))))
             .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->expand(s,axis,IntegerArgumentType.getInteger(c,"blocks")))))));
         root.then(expand);
-        var resizeDepth=ClientCommands.argument("depth",IntegerArgumentType.integer(1,192))
+        var resizeDepth=ClientCommands.argument("depth",IntegerArgumentType.integer(1,256))
             .executes(c->update("",c.getSource(),st->resize(st,IntegerArgumentType.getInteger(c,"width"),IntegerArgumentType.getInteger(c,"height"),IntegerArgumentType.getInteger(c,"depth"))))
             .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b))
             .executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),st->resize(st,IntegerArgumentType.getInteger(c,"width"),IntegerArgumentType.getInteger(c,"height"),IntegerArgumentType.getInteger(c,"depth")))));

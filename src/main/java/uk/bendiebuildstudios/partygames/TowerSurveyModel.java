@@ -12,13 +12,13 @@ import java.util.zip.GZIPOutputStream;
 final class TowerSurveyModel {
     static final long MAX_VOLUME=12_582_912L;
     static final int MAX_SIDE=256,LOD_STEP=4;
-    static final int MAX_UNDO=4096;
+    static final int MAX_UNDO=4096,MAX_BATCH_VOLUME=262_144,MAX_UNDO_CELLS=524_288;
     record Observer(double x,double y,double z,double yaw,double pitch){}
     record Hit(int x,int y,int z,int index,double distance){}
     record Chunk(int cx,int cy,int cz,int[] cells,int[] lodCells){}
     record Source(String scopeHash,String dimension){Source{if(scopeHash==null||!scopeHash.matches("[0-9a-f]{64}")||dimension==null||dimension.isBlank()||dimension.length()>160||dimension.chars().anyMatch(c->c<32||c==127))throw new IllegalArgumentException("Invalid survey source");}}
     record Snapshot(int minX,int minY,int minZ,int width,int height,int depth,Observer observer,Source source,List<String> palette,int[] blocks,BitSet unknown){}
-    private record Edit(int index,int material){}
+    private record Edit(int[] indices,int[] materials){}
     final int minX,minY,minZ,width,height,depth;
     final Observer observer;
     final Source source;
@@ -31,7 +31,7 @@ final class TowerSurveyModel {
     private final byte[] lodFaces;
     private final Chunk[] chunks;
     private final ArrayDeque<Edit> undo=new ArrayDeque<>();
-    private int solid,erased;
+    private int solid,erased,undoCells;
     private long revision;
     private TowerSurveyModel(int x,int y,int z,int w,int h,int d,Observer obs,Source source,List<String> material,int[] data,BitSet absent){
         minX=x;minY=y;minZ=z;width=w;height=h;depth=d;observer=obs;this.source=source;palette=List.copyOf(material);blocks=data;unknown=absent;faces=new byte[data.length];
@@ -56,6 +56,11 @@ final class TowerSurveyModel {
     int sample(int x,int y,int z){return !inside(x,y,z)||unknown.get(x*depth+z)?-1:get(x,y,z)==0?0:1;}
     record Cell(int x,int y,int z){}
     record Bounds(Cell min,Cell max){}
+    Bounds retainedBoundsWithin(int x0,int y0,int z0,int x1,int y1,int z1){
+        int a=width,b=height,c=depth,A=-1,B=-1,C=-1;
+        for(int x=Math.max(0,x0);x<=Math.min(width-1,x1);x++)for(int z=Math.max(0,z0);z<=Math.min(depth-1,z1);z++)for(int y=Math.max(0,y0);y<=Math.min(height-1,y1);y++)if(get(x,y,z)!=0){a=Math.min(a,x);b=Math.min(b,y);c=Math.min(c,z);A=Math.max(A,x);B=Math.max(B,y);C=Math.max(C,z);}
+        return A<0?null:new Bounds(new Cell(a,b,c),new Cell(A,B,C));
+    }
     Bounds retainedBounds(){
         if(solid==0)return null;
         int a=width,b=height,c=depth,A=-1,B=-1,C=-1;
@@ -78,6 +83,7 @@ final class TowerSurveyModel {
             return id.endsWith("_leaves")||id.equals("minecraft:water")||id.equals("minecraft:lava")||id.equals("minecraft:kelp")||id.equals("minecraft:kelp_plant")||id.equals("minecraft:seagrass")||id.equals("minecraft:tall_seagrass")?0:1;
         }
         Bounds retainedBounds(){var b=model.retainedBounds();return b==null?null:new Bounds(world(b.min),world(b.max));}
+        Bounds retainedBoundsWithin(int x,int y,int z,int X,int Y,int Z){var b=model.retainedBoundsWithin(x-ox,y-oy,z-oz,X-ox,Y-oy,Z-oz);return b==null?null:new Bounds(world(b.min),world(b.max));}
         boolean originalAnchor(){return ox==model.minX&&oy==model.minY&&oz==model.minZ;}
         boolean unchanged(){return model.revision()==revision;}
     }
@@ -141,13 +147,59 @@ final class TowerSurveyModel {
         refreshLod(x,y,z,changed);
         for(int c:changed){int cy=c%chunkHeight,cz=c/chunkHeight%chunkDepth,cx=c/chunkHeight/chunkDepth;rebuild(cx,cy,cz);}
     }
-    boolean erase(int i){
-        if(i<0||i>=blocks.length||blocks[i]==0)return false;
-        if(undo.size()>=MAX_UNDO)undo.removeFirst();undo.addLast(new Edit(i,blocks[i]));blocks[i]=0;solid--;erased++;revision++;refresh(i);return true;
+    private void refreshBatch(int[] indices){
+        if(indices.length==1){refresh(indices[0]);return;}
+        BitSet cells=new BitSet(blocks.length),coarseCells=new BitSet(lod.length),coarseMasks=new BitSet(lod.length),changed=new BitSet(chunks.length);
+        for(int i:indices){
+            int x=x(i),y=y(i),z=z(i);cells.set(i);
+            if(x>0)cells.set(index(x-1,y,z));if(x+1<width)cells.set(index(x+1,y,z));
+            if(y>0)cells.set(index(x,y-1,z));if(y+1<height)cells.set(index(x,y+1,z));
+            if(z>0)cells.set(index(x,y,z-1));if(z+1<depth)cells.set(index(x,y,z+1));
+            coarseCells.set(lodIndex(x/LOD_STEP,y/LOD_STEP,z/LOD_STEP));
+        }
+        for(int i=cells.nextSetBit(0);i>=0;i=cells.nextSetBit(i+1)){faces[i]=computeFaces(i);changed.set(chunkIndex(x(i)/16,y(i)/16,z(i)/16));}
+        // First update all occupancy, then neighbour masks, then rebuild each
+        // affected fine/coarse chunk only once. No per-block mesh rebuild storm.
+        for(int id=coarseCells.nextSetBit(0);id>=0;id=coarseCells.nextSetBit(id+1)){
+            int lx=lodX(id)/LOD_STEP,ly=lodY(id)/LOD_STEP,lz=lodZ(id)/LOD_STEP,material=0;
+            for(int xx=lx*LOD_STEP;xx<Math.min(width,(lx+1)*LOD_STEP);xx++)for(int yy=ly*LOD_STEP;yy<Math.min(height,(ly+1)*LOD_STEP);yy++)for(int zz=lz*LOD_STEP;zz<Math.min(depth,(lz+1)*LOD_STEP);zz++){
+                int i=index(xx,yy,zz);if(blocks[i]!=0&&(material==0||faces[i]!=0))material=blocks[i];
+            }
+            lod[id]=material;coarseMasks.set(id);
+            if(lx>0)coarseMasks.set(lodIndex(lx-1,ly,lz));if(lx+1<lodWidth)coarseMasks.set(lodIndex(lx+1,ly,lz));
+            if(ly>0)coarseMasks.set(lodIndex(lx,ly-1,lz));if(ly+1<lodHeight)coarseMasks.set(lodIndex(lx,ly+1,lz));
+            if(lz>0)coarseMasks.set(lodIndex(lx,ly,lz-1));if(lz+1<lodDepth)coarseMasks.set(lodIndex(lx,ly,lz+1));
+        }
+        for(int i=coarseMasks.nextSetBit(0);i>=0;i=coarseMasks.nextSetBit(i+1)){lodFaces[i]=computeLodFaces(i);changed.set(chunkIndex(lodX(i)/16,lodY(i)/16,lodZ(i)/16));}
+        for(int c=changed.nextSetBit(0);c>=0;c=changed.nextSetBit(c+1))rebuild(c/chunkHeight/chunkDepth,c%chunkHeight,c/chunkHeight%chunkDepth);
     }
-    boolean undo(){
-        var edit=undo.pollLast();if(edit==null)return false;blocks[edit.index()]=edit.material();solid++;erased--;revision++;refresh(edit.index());return true;
+    private int eraseBatch(int[] indices,int count){
+        if(count==0)return 0;int[] chosen=Arrays.copyOf(indices,count),materials=new int[count];
+        while(!undo.isEmpty()&&(undo.size()>=MAX_UNDO||undoCells+count>MAX_UNDO_CELLS)){undoCells-=undo.removeFirst().indices().length;}
+        for(int j=0;j<count;j++){materials[j]=blocks[chosen[j]];blocks[chosen[j]]=0;}
+        undo.addLast(new Edit(chosen,materials));undoCells+=count;solid-=count;erased+=count;revision++;refreshBatch(chosen);return count;
     }
+    boolean erase(int i){return i>=0&&i<blocks.length&&blocks[i]!=0&&eraseBatch(new int[]{i},1)>0;}
+    int eraseBox(int x,int y,int z,int X,int Y,int Z){
+        int a=Math.max(0,Math.min(x,X)),b=Math.max(0,Math.min(y,Y)),c=Math.max(0,Math.min(z,Z));
+        int A=Math.min(width-1,Math.max(x,X)),B=Math.min(height-1,Math.max(y,Y)),C=Math.min(depth-1,Math.max(z,Z));
+        if(A<a||B<b||C<c)return 0;
+        long volume=(long)(A-a+1)*(B-b+1)*(C-c+1);
+        if(volume>MAX_BATCH_VOLUME)throw new IllegalArgumentException("Fill-air selection exceeds "+MAX_BATCH_VOLUME+" positions. Split it into smaller sections.");
+        int[] chosen=new int[(int)volume];int count=0;
+        for(int xx=a;xx<=A;xx++)for(int zz=c;zz<=C;zz++)for(int yy=b;yy<=B;yy++){int i=index(xx,yy,zz);if(blocks[i]!=0)chosen[count++]=i;}
+        return eraseBatch(chosen,count);
+    }
+    int eraseBrush(int x,int y,int z,int size){
+        if(size!=1&&size!=3&&size!=5&&size!=9)throw new IllegalArgumentException("Brush size must be 1, 3, 5 or 9 blocks across.");
+        int r=size/2;return eraseBox(x-r,y-r,z-r,x+r,y+r,z+r);
+    }
+    int undoCount(){
+        var edit=undo.pollLast();if(edit==null)return 0;int count=edit.indices().length;
+        for(int j=0;j<count;j++)blocks[edit.indices()[j]]=edit.materials()[j];
+        solid+=count;erased-=count;undoCells-=count;revision++;refreshBatch(edit.indices());return count;
+    }
+    boolean undo(){return undoCount()>0;}
     Snapshot snapshot(){return new Snapshot(minX,minY,minZ,width,height,depth,observer,source,palette,blocks.clone(),(BitSet)unknown.clone());}
 
     /** Grid DDA. Enter through the model's bounding box, then hit the first

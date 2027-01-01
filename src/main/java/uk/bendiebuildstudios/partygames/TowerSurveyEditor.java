@@ -3,6 +3,7 @@ package uk.bendiebuildstudios.partygames;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import java.io.IOException;
 import java.nio.file.*;
@@ -33,6 +34,8 @@ public final class TowerSurveyEditor {
     private static Object world;
     private static int[] colours;
     private static boolean shown,editing,loading,saving;
+    private static int brushSize=1;
+    private static TowerSurveyModel.Cell selection1,selection2;
     private static long generation;
     private TowerSurveyEditor(){}
     private static Minecraft mc(){return Minecraft.getInstance();}
@@ -93,8 +96,8 @@ public final class TowerSurveyEditor {
             if(!singleplayer()||mc().level!=targetWorld){notice("Import cancelled: the singleplayer world changed.");return;}
             if(error!=null){notice("Import failed: "+(error.getCause()!=null?error.getCause().getMessage():error.getMessage()));return;}
             model=loaded;sourceFile=path;origin=location(loaded,original);world=targetWorld;colours=loaded.palette.stream().mapToInt(TowerSurveyEditor::colour).toArray();
-            shown=true;editing=false;
-            notice(original?"Original survey world coordinates retained. Use this anchor for transferring Tower stage setup.":"Relative preview anchor: before Tower map setup run /toweredit anchor original to preserve original server coordinates.");
+            shown=true;editing=false;brushSize=1;selection1=selection2=null;
+            notice(original?"Original survey world coordinates retained. Use this anchor for transferring Tower stage setup.":"Relative preview anchor: Tower corner selection/scan saves the original-coordinate mapping for automatic server transfer.");
             notice("Imported "+loaded.solid()+" blocks ("+loaded.width+" × "+loaded.height+" × "+loaded.depth+"), "+loaded.unknownColumns()+" unloaded columns. /toweredit edit to punch-remove virtual blocks; /toweredit save to export a new edited copy.");
         }));
         return say(s,"Loading "+path.getFileName()+" in the background…",true);
@@ -126,7 +129,34 @@ public final class TowerSurveyEditor {
     }
     private static int anchor(FabricClientCommandSource s,boolean original){
         if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
-        origin=location(model,original);world=mc().level;shown=true;return say(s,original?"Using original survey world coordinates.":"Survey positioned relative to your current location. Tower map coordinates will not transfer unchanged; use /toweredit anchor original before setup.",true);
+        origin=location(model,original);world=mc().level;shown=true;return say(s,original?"Using original survey world coordinates.":"Survey positioned relative to your current location. New Tower corner selection/scan will save the original-coordinate mapping.",true);
+    }
+    private static int brush(FabricClientCommandSource s,int size){
+        if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
+        if(size!=1&&size!=3&&size!=5&&size!=9)return say(s,"Use /toweredit brush 1, 3, 5 or 9 (cube width, not radius).",false);
+        if(PartyGameLeave.anyGame())return say(s,"Leave the active experience first.",false);
+        brushSize=size;
+        editing=true;shown=true;if(world!=mc().level){world=mc().level;origin=location(model,false);}
+        return say(s,size==1?"Single-block virtual editing selected. /toweredit edit off restores normal controls.":"Super breaker "+size+"×"+size+"×"+size+" selected. Left-click a virtual block; undo restores the whole click.",true);
+    }
+    private static int markSelection(FabricClientCommandSource s,boolean first,boolean feet){
+        if(!allowed(s)||!visible())return say(s,"Show your imported survey first.",false);
+        if(PartyGameLeave.anyGame())return say(s,"Leave the active experience first.",false);
+        var view=surveyView();BlockPos p=feet?mc().player.blockPosition():lookedSurvey();
+        if(p==null)return say(s,"Aim at a retained virtual block within 512 blocks, or use pos1 feet / pos2 feet.",false);
+        var cell=new TowerSurveyModel.Cell(p.getX()-view.ox(),p.getY()-view.oy(),p.getZ()-view.oz());
+        if(!model.inside(cell.x(),cell.y(),cell.z()))return say(s,"Selection point is outside the imported hologram volume.",false);
+        if(first)selection1=cell;else selection2=cell;
+        return say(s,"Virtual corner "+(first?1:2)+" set at "+p.getX()+" "+p.getY()+" "+p.getZ()+". Select both then /toweredit fillair. No real blocks affected.",true);
+    }
+    private static int fillAir(FabricClientCommandSource s){
+        if(!allowed(s)||!visible())return say(s,"Show your imported survey first.",false);
+        if(PartyGameLeave.anyGame())return say(s,"Leave the active experience first.",false);
+        var a=selection1;var b=selection2;if(a==null||b==null)return say(s,"Select both virtual corners with /toweredit pos1 and pos2 (or feet).",false);
+        try{int removed=model.eraseBox(a.x(),a.y(),a.z(),b.x(),b.y(),b.z());
+            if(removed==0)return say(s,"No retained virtual blocks in this selection; no undo batch added.",true);
+            return say(s,"Removed "+removed+" virtual blocks. One /toweredit undo restores the entire selection; original survey and real world unchanged.",true);
+        }catch(IllegalArgumentException ex){return say(s,ex.getMessage(),false);}
     }
     private static int list(FabricClientCommandSource s){
         if(!allowed(s))return 0;var list=files();
@@ -135,7 +165,7 @@ public final class TowerSurveyEditor {
         for(String f:list)s.sendFeedback(Component.literal("§e"+f));return 1;
     }
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(String root){
-        var command=ClientCommands.literal(root).executes(c->say(c.getSource(),"/toweredit import <file> [original] • edit • undo • save [name] • preview • stop • clear",true));
+        var command=ClientCommands.literal(root).executes(c->say(c.getSource(),"/toweredit import <file> • edit • brush 3/5/9 • pos1/pos2 • fillair • undo • save [name] • stop",true));
         command.then(ClientCommands.literal("list").executes(c->list(c.getSource())));
         for(String alias:List.of("import","load"))command.then(ClientCommands.literal(alias).then(ClientCommands.argument("file",StringArgumentType.string()).suggests((c,b)->SharedSuggestionProvider.suggest(files(),b))
             .executes(c->load(c.getSource(),StringArgumentType.getString(c,"file"),false))
@@ -144,10 +174,17 @@ public final class TowerSurveyEditor {
         command.then(ClientCommands.literal("anchor").then(ClientCommands.literal("here").executes(c->anchor(c.getSource(),false))).then(ClientCommands.literal("original").executes(c->anchor(c.getSource(),true))));
         command.then(ClientCommands.literal("preview").executes(c->preview(c.getSource())));
         command.then(ClientCommands.literal("edit").executes(c->edit(c.getSource(),null)).then(ClientCommands.literal("on").executes(c->edit(c.getSource(),true))).then(ClientCommands.literal("off").executes(c->edit(c.getSource(),false))));
-        command.then(ClientCommands.literal("undo").executes(c->{if(!allowed(c.getSource())||model==null)return 0;return say(c.getSource(),model.undo()?"Restored one virtual block.":"No recent erased block to restore.",true);}));
+        command.then(ClientCommands.literal("undo").executes(c->{if(!allowed(c.getSource())||model==null)return 0;int restored=model.undoCount();return say(c.getSource(),restored>0?"Restored "+restored+" virtual blocks from the last edit.":"No recent erased block to restore.",true);}));
+        for(String alias:List.of("brush","superbreaker"))command.then(ClientCommands.literal(alias)
+            .then(ClientCommands.literal("off").executes(c->brush(c.getSource(),1)))
+            .then(ClientCommands.argument("size",IntegerArgumentType.integer(1,9)).executes(c->brush(c.getSource(),IntegerArgumentType.getInteger(c,"size")))));
+        for(String label:List.of("pos1","pos2")){boolean first=label.equals("pos1");
+            command.then(ClientCommands.literal(label).executes(c->markSelection(c.getSource(),first,false)).then(ClientCommands.literal("feet").executes(c->markSelection(c.getSource(),first,true))));}
+        command.then(ClientCommands.literal("fillair").executes(c->fillAir(c.getSource())));
+        command.then(ClientCommands.literal("clearselection").executes(c->{selection1=selection2=null;return say(c.getSource(),"Virtual selection cleared.",true);}));
         command.then(ClientCommands.literal("save").executes(c->save(c.getSource(),null)).then(ClientCommands.argument("name",StringArgumentType.string()).executes(c->save(c.getSource(),StringArgumentType.getString(c,"name")))));
         command.then(ClientCommands.literal("stop").executes(c->{shown=editing=false;return say(c.getSource(),"Hologram hidden; edited model retained.",true);}));
-        command.then(ClientCommands.literal("clear").executes(c->{generation++;loading=false;shown=editing=false;model=null;sourceFile=null;origin=null;colours=null;world=null;return say(c.getSource(),"Hologram unloaded. Unsaved virtual edits discarded; original file unchanged.",true);}));
+        command.then(ClientCommands.literal("clear").executes(c->{generation++;loading=false;shown=editing=false;model=null;sourceFile=null;origin=null;colours=null;world=null;selection1=selection2=null;brushSize=1;return say(c.getSource(),"Hologram unloaded. Unsaved virtual edits discarded; original file unchanged.",true);}));
         return command;
     }
     static void tick(){
@@ -164,12 +201,12 @@ public final class TowerSurveyEditor {
     /** Called at the vanilla attack HEAD. Never passes a click through to a real block in edit mode. */
     public static boolean attack(){
         if(!intercepting())return false;
-        var hit=target();if(hit!=null&&model.erase(hit.index()))PartyGamesAudio.playMinecraftSound("block.stone.break",1f);
+        var hit=target();if(hit!=null&&model.eraseBrush(hit.x(),hit.y(),hit.z(),brushSize)>0)PartyGamesAudio.playMinecraftSound("block.stone.break",1f);
         return true;
     }
     static void hud(GuiGraphicsExtractor g){
         if(!visible())return;int cx=g.guiWidth()/2,y=45;var hit=editing?target():null;
-        String text=editing?"TOWER EDIT • "+model.erased()+" removed • "+(hit==null?"aim at a virtual block":model.key(hit.index())):"TOWER HOLOGRAM • /toweredit edit";
+        String text=editing?"TOWER EDIT "+brushSize+"×"+brushSize+"×"+brushSize+" • "+model.erased()+" removed • "+(hit==null?"aim at a virtual block":model.key(hit.index())):"TOWER HOLOGRAM • /toweredit edit";
         int w=Math.min(g.guiWidth()-12,mc().font.width(text)+12);
         g.fill(cx-w/2,y-3,cx+w/2,y+13,0xC0101C20);g.centeredText(mc().font,Component.literal(mc().font.plainSubstrByWidth(text,w-8)),cx,y,editing?0xffffff66:0xff8eeaff);
     }
@@ -228,7 +265,8 @@ public final class TowerSurveyEditor {
                 for(int f=0;f<6;f++){if((mask&(1<<f))==0||!front(f,cx,cy,cz,x,y,z,w,h,d))continue;if(coarse<=0)break;coarse--;face(out,pose,x,y,z,w,h,d,f,shade(colour,f));}
             }
         });
-        if(editing){var hit=target();if(hit!=null)ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->outline(out,pose,hit.x(),hit.y(),hit.z()));}
+        if(editing){var hit=target();int r=brushSize/2;if(hit!=null)ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->outlineBox(out,pose,Math.max(0,hit.x()-r),Math.max(0,hit.y()-r),Math.max(0,hit.z()-r),Math.min(a.width-1,hit.x()+r),Math.min(a.height-1,hit.y()+r),Math.min(a.depth-1,hit.z()+r)));}
+        var s1=selection1;var s2=selection2;if(s1!=null&&s2!=null)ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->outlineBox(out,pose,Math.min(s1.x(),s2.x()),Math.min(s1.y(),s2.y()),Math.min(s1.z(),s2.z()),Math.max(s1.x(),s2.x()),Math.max(s1.y(),s2.y()),Math.max(s1.z(),s2.z())));
         stack.popPose();
     }
     private static boolean front(int f,double cx,double cy,double cz,float x,float y,float z,float w,float h,float d){
@@ -249,8 +287,8 @@ public final class TowerSurveyEditor {
             default->{v(o,p,x,y,Z,c,0,0,1);v(o,p,X,y,Z,c,0,0,1);v(o,p,X,Y,Z,c,0,0,1);v(o,p,x,Y,Z,c,0,0,1);}
         }
     }
-    private static void outline(VertexConsumer o,PoseStack.Pose p,int x,int y,int z){
-        float a=x-.008f,b=y-.008f,c=z-.008f,A=x+1.008f,B=y+1.008f,C=z+1.008f;
+    private static void outlineBox(VertexConsumer o,PoseStack.Pose p,int x,int y,int z,int X,int Y,int Z){
+        float a=x-.008f,b=y-.008f,c=z-.008f,A=X+1.008f,B=Y+1.008f,C=Z+1.008f;
         for(float yy:new float[]{b,B}){line(o,p,a,yy,c,A,yy,c);line(o,p,A,yy,c,A,yy,C);line(o,p,A,yy,C,a,yy,C);line(o,p,a,yy,C,a,yy,c);}
         line(o,p,a,b,c,a,B,c);line(o,p,A,b,c,A,B,c);line(o,p,A,b,C,A,B,C);line(o,p,a,b,C,a,B,C);
     }
