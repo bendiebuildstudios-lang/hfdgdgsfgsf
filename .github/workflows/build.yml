@@ -81,6 +81,8 @@ jobs:
           java -cp /tmp/tower-survey uk.bendiebuildstudios.partygames.TowerSurveyModelSmoke
           javac -d /tmp/ride-path src/main/java/uk/bendiebuildstudios/partygames/RidePathRecording.java tests/RidePathRecordingSmoke.java
           java -cp /tmp/ride-path uk.bendiebuildstudios.partygames.RidePathRecordingSmoke
+          javac -d /tmp/smallworld-visual src/main/java/uk/bendiebuildstudios/partygames/{RidePathRecording,SmallWorldPath}.java tests/SmallWorldVisualTimelineSmoke.java
+          java -cp /tmp/smallworld-visual uk.bendiebuildstudios.partygames.SmallWorldVisualTimelineSmoke
           bash tests/lava-smoke.sh
           bash tests/mystery-bow-smoke.sh
           bash tests/album-catalog-smoke.sh

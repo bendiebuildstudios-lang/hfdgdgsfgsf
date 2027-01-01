@@ -8,27 +8,29 @@ final class SmallWorldPath {
     static final double STEP=2.5, HALF_WIDTH=5.25, MASK_RADIUS=6.35;
     static final long BUCKET_MS=10_000;
     enum Theme {
-        LOAD("Welcome",0xffe9cbe9,0xfff8d877,0xff7bbce1),
-        DISPATCH("Clockwork gardens",0xffa7cdd7,0xfff9e4a5,0xffcc87b8),
-        EUROPE("Storybook Europe",0xff86c9f0,0xffe1ac58,0xfff5a9bd),
-        NORTH("Snowy mountains",0xffb7d3ed,0xffeaf9ff,0xff5889c8),
+        LOAD("Welcome",0xffe5bb91,0xffdca677,0xffec93a6),
+        DISPATCH("Covered canal",0xff8ebcbe,0xffe7d4a9,0xffdc89b1),
+        GREETING("Flower greeting",0xff27243f,0xff33935e,0xfff6b956),
+        EUROPE("Storybook Europe",0xff284b50,0xffe96e44,0xffd6a9ef),
+        NORTH("Snowy mountains",0xff2a5ca3,0xffeaf9ff,0xff8dcef4),
+        PALACE("Onion dome palace",0xff502951,0xffe55587,0xffffc97f),
         MED("Mediterranean gardens",0xffedbe8b,0xffb87851,0xffe7e6c4),
         DROP("Starlight passage",0xff242a50,0xff718abc,0xffe9d9a4),
-        ASIA("Japanese lantern garden",0xffe3aeb9,0xffb83d55,0xffffd78a),
-        INDIA("Indian palace gardens",0xffe7b8dc,0xffc66f45,0xffffcf7c),
-        EGYPT("Egyptian desert",0xffe2c494,0xffb78249,0xffe8a96c),
-        OCEANIA("Oceania",0xff75c8c4,0xffe39ab6,0xfff8d77f),
-        LATIN("Latin desert and villages",0xffe9bf87,0xffbe7354,0xff86b779),
-        NORTH_AM("North America",0xffa1c8e3,0xffd28a55,0xffeae2a9),
-        AFRICA("Sunlit savanna",0xffe9b574,0xffd57944,0xff86a64f),
+        ASIA("Japanese lantern garden",0xff20477c,0xffd74855,0xffecb5d4),
+        INDIA("Indian palace gardens",0xff174d39,0xffe69b40,0xfff7d991),
+        EGYPT("Golden bazaar",0xff4b4034,0xffc3924d,0xfff6d18b),
+        OCEANIA("Oceania",0xff214b82,0xff8bcbaa,0xffd998d3),
+        LATIN("Mountain festival",0xff226f40,0xffe7a43c,0xffeb86ad),
+        NORTH_AM("North America",0xff3c4360,0xffd28a55,0xffeae2a9),
+        AFRICA("Emerald jungle",0xff135c35,0xffdb8740,0xffd3cd68),
         AMERICAS("Mountain and prairie",0xff88bacb,0xffc27847,0xfff0d485),
         TROPICAL("Island festival",0xff70bfae,0xffe8a36c,0xfff3d573),
         PACIFIC("Ocean and islands",0xff6ab4d2,0xffdf95be,0xfff5dc9f),
-        FINALE("World together",0xfff1ecdb,0xffdbb96c,0xffe9bccf),
+        FINALE("World together",0xff4b3185,0xffebc570,0xfff4b7ee),
         LIFT("Clouds and clockwork",0xff889bcf,0xffd2c48b,0xffeef0d8),
-        RETURN("Rainbow passage",0xff969acc,0xffd490bd,0xfff7d875),
+        RETURN("Farewell flowers",0xff29263d,0xff32925c,0xfff0a5cc),
         FAIR("Friendship fair",0xffd1b6e4,0xffe4ab69,0xff87cbb4),
-        EXIT("Farewell",0xffdfd5e3,0xffedc66b,0xffb9d9d7);
+        EXIT("Farewell station",0xffe6ba93,0xffe8d3a3,0xffe49cbf);
         final String title; final int back,trim,accent;
         Theme(String title,int back,int trim,int accent){this.title=title;this.back=back;this.trim=trim;this.accent=accent;}
     }
@@ -53,11 +55,26 @@ final class SmallWorldPath {
     double length(){return nodes.getLast().distance();}
     static Theme theme(long ms,long duration){
         long t=Math.max(0,Math.min(REFERENCE_DURATION,Math.round(ms*(double)REFERENCE_DURATION/Math.max(1,duration))));
-        if(t<18_000)return Theme.LOAD;if(t<95_000)return Theme.NORTH;if(t<198_000)return Theme.EUROPE;
-        if(t<210_000)return Theme.DROP;if(t<240_000)return Theme.ASIA;if(t<250_000)return Theme.DROP;
-        if(t<295_000)return Theme.INDIA;if(t<335_000)return Theme.EGYPT;if(t<455_000)return Theme.AFRICA;
-        if(t<575_000)return Theme.OCEANIA;if(t<625_000)return Theme.LATIN;if(t<730_000)return Theme.NORTH_AM;
-        if(t<780_000)return Theme.LIFT;if(t<800_000)return Theme.RETURN;if(t<865_000)return Theme.FINALE;return Theme.EXIT;
+        if(t<18_000)return Theme.LOAD;
+        if(t<40_000)return Theme.DISPATCH;
+        if(t<105_000)return Theme.GREETING;
+        if(t<133_000)return Theme.NORTH;
+        if(t<198_000)return Theme.EUROPE;
+        if(t<210_000)return Theme.DROP;
+        if(t<240_000)return Theme.PALACE;
+        if(t<250_000)return Theme.DROP;
+        if(t<295_000)return Theme.ASIA;
+        if(t<325_000)return Theme.INDIA;
+        if(t<340_000)return Theme.EGYPT;
+        if(t<410_000)return Theme.AFRICA;
+        if(t<480_000)return Theme.OCEANIA;
+        if(t<530_000)return Theme.TROPICAL;
+        if(t<585_000)return Theme.LATIN;
+        if(t<635_000)return Theme.NORTH_AM;
+        if(t<730_000)return Theme.FINALE;
+        if(t<780_000)return Theme.LIFT;
+        if(t<800_000)return Theme.RETURN;
+        return Theme.EXIT;
     }
     private static double dist(RidePathRecording.Sample a,RidePathRecording.Sample b){return Math.sqrt(sq(a.x()-b.x())+sq(a.y()-b.y())+sq(a.z()-b.z()));}
     private static double sq(double x){return x*x;}

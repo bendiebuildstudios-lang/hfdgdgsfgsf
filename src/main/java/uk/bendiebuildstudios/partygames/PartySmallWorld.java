@@ -178,7 +178,7 @@ public final class PartySmallWorld {
         WHITE("white_wool"), RED("red_terracotta"), PINK("pink_terracotta"), GREEN("green_terracotta"),
         BROWN("brown_terracotta"), SAND("sandstone_top"), RED_SAND("red_sandstone"), SNOW("snow"),
         BRICKS("bricks"), DARK("polished_blackstone"), IRON("iron_block"), LAMP("redstone_lamp_on"),
-        PRISMARINE("dark_prismarine"), HAY("hay_block_side"), PURPLE("purple_concrete");
+        PRISMARINE("dark_prismarine"), HAY("hay_block_side"), PURPLE("purple_concrete"), LEAVES("oak_leaves"), BLUE_ICE("blue_ice"), PACKED_ICE("packed_ice"), PEACH("orange_terracotta"), LILAC("magenta_concrete"), BLACK_IRON("blackstone"), AQUA("cyan_concrete");
         final Identifier texture;Mat(String path){texture=Identifier.fromNamespaceAndPath("minecraft","textures/block/"+path+".png");}
     }
     private record Box(double x,double y,double z,double w,double h,double d,Mat mat,int color,String model){}
@@ -196,7 +196,12 @@ public final class PartySmallWorld {
         faces.add(f);faces.add(new Face(f.d,f.c,f.b,f.a,mat,color)); // visible from the cabin side at every bend
     }
     private static boolean near(SmallWorldPath.Node n,double x,double y,double z,double r){double dx=n.x()-x,dy=n.y()-y,dz=n.z()-z;return dx*dx+dy*dy+dz*dz<=r*r;}
-    private static boolean tunnel(SmallWorldPath.Theme t){return t==SmallWorldPath.Theme.DROP||t==SmallWorldPath.Theme.LIFT||t==SmallWorldPath.Theme.RETURN;}
+    private static boolean tunnel(SmallWorldPath.Theme t){return t==SmallWorldPath.Theme.DROP||t==SmallWorldPath.Theme.LIFT;}
+    private static double sq(double x){return x*x;}
+    private static boolean stationTheme(SmallWorldPath.Theme t){return t==SmallWorldPath.Theme.LOAD||t==SmallWorldPath.Theme.DISPATCH||t==SmallWorldPath.Theme.EXIT;}
+    private static boolean flowersTheme(SmallWorldPath.Theme t){return t==SmallWorldPath.Theme.GREETING||t==SmallWorldPath.Theme.RETURN;}
+    private static boolean gallery(SmallWorldPath.Theme t){return !stationTheme(t)&&!flowersTheme(t)&&!tunnel(t);}
+    private static int floorColor(SmallWorldPath.Theme t){return stationTheme(t)?0xffdab58b:flowersTheme(t)?0xff467b53:0xff27304b;}
     static void render(LevelRenderContext ctx,PoseStack stack){
         Session s=session;if(s==null||!visible())return;var player=mc().player;if(player==null)return;
         var camera=ctx.levelState().cameraRenderState;if(camera==null||camera.pos==null)return;Vec3 cam=camera.pos;
@@ -204,19 +209,25 @@ public final class PartySmallWorld {
         for(int i=0;i<nodes.size()-1;i++){
             var a=nodes.get(i);var b=nodes.get(i+1);
             if(b.ms()<s.ms-BEHIND_MS||a.ms()>s.ms+AHEAD_MS||!near(a,player.getX(),player.getY(),player.getZ(),60)&&!near(b,player.getX(),player.getY(),player.getZ(),60))continue;
-            var th=a.theme();boolean enclosed=tunnel(th);
+            var th=a.theme();boolean enclosed=tunnel(th),stationTheme=stationTheme(th);
             double edge=SmallWorldPath.HALF_WIDTH;
-            strip(faces,a,b,-edge,-1.75,-.50,Mat.BIRCH,th.back);strip(faces,a,b,1.75,edge,-.50,Mat.BIRCH,th.back);
+            strip(faces,a,b,-edge,-1.75,-.50,stationTheme?Mat.SAND:Mat.PAINT,floorColor(th));strip(faces,a,b,1.75,edge,-.50,stationTheme?Mat.SAND:Mat.PAINT,floorColor(th));
             // A real boat entity remains visible; this is only a blue textured channel below it.
-            strip(faces,a,b,-1.75,1.75,-.86,Mat.CYAN,0xff79c4e9);
+            strip(faces,a,b,-1.75,1.75,-.86,Mat.CYAN,stationTheme?0xff81e5e7:0xff24497f);
             for(int side:new int[]{-1,1}){
-                wall(faces,a,b,side*edge,-.55,5.15,enclosed?Mat.DARK:Mat.PAINT,th.back);
-                wall(faces,a,b,side*(edge-.035),-.45,.22,Mat.QUARTZ,th.trim);
-                wall(faces,a,b,side*(edge-.045),4.65,4.95,Mat.QUARTZ,th.trim);
-                wall(faces,a,b,side*1.78,-.90,-.45,Mat.QUARTZ,th.trim);
+                wall(faces,a,b,side*edge,-.55,5.15,stationTheme?Mat.PEACH:Mat.PAINT,stationTheme?0xfff4d8af:enclosed?0xff25283d:th.back);
+                if(gallery(th)){wall(faces,a,b,side*(edge-.07),-.45,.27,Mat.DARK,0xff2f3553);wall(faces,a,b,side*(edge-.09),.27,.43,Mat.PAINT,th.accent);}
+                if(stationTheme){wall(faces,a,b,side*(edge-.08),.5,2.7,Mat.PAINT,0xffb8dcb4);}
+                wall(faces,a,b,side*(edge-.035),-.45,.22,stationTheme?Mat.SAND:Mat.DARK,stationTheme?0xffe1ba89:th.trim);
+                if(!gallery(th))wall(faces,a,b,side*(edge-.045),4.65,4.95,stationTheme?Mat.BLACK_IRON:Mat.DARK,th.trim);
+                wall(faces,a,b,side*1.78,-.90,-.45,Mat.AQUA,stationTheme?0xff62b8c4:0xff326586);
             }
             // Sealed roof follows the recorded slope; use reverse winding for the view below.
-            faces.add(new Face(at(a,-edge,5.15),at(a,edge,5.15),at(b,edge,5.15),at(b,-edge,5.15),enclosed?Mat.DARK:Mat.WHITE,enclosed?0xff485177:0xff9baacb));
+            if(stationTheme){
+                for(int j=0;j<8;j++){double u=-edge+j*edge/4,v=u+edge/4;
+                    double uy=4.55+.87*(1-sq(u/edge)),vy=4.55+.87*(1-sq(v/edge));
+                    faces.add(new Face(at(a,u,uy),at(a,v,vy),at(b,v,vy),at(b,u,uy),Mat.PAINT,0xffe7e6cc));}
+            }else faces.add(new Face(at(a,-edge,5.15),at(a,edge,5.15),at(b,edge,5.15),at(b,-edge,5.15),Mat.DARK,enclosed?0xff343c67:0xff23203a));
             if(i%3==0||i==0||a.theme()!=nodes.get(Math.max(0,i-1)).theme())stations.add(i);
         }
         // Convert to camera-local geometry to preserve precision at distant world coordinates.
@@ -225,11 +236,12 @@ public final class PartySmallWorld {
         material.forEach((m,group)->ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(m.texture),(pose,out)->{for(Face f:group)surface(out,pose,f.a.subtract(cam),f.b.subtract(cam),f.c.subtract(cam),f.d.subtract(cam),f.color,true);}));
         stack.popPose();
         long animation=System.nanoTime()/1_000_000;
-        for(int index:stations){var n=nodes.get(index);if(!near(n,player.getX(),player.getY(),player.getZ(),34))continue;
+        var currentTheme=SmallWorldPath.theme(s.ms,s.path.duration());
+        for(int index:stations){var n=nodes.get(index);if(currentTheme==SmallWorldPath.Theme.DROP&&n.theme()!=SmallWorldPath.Theme.DROP)continue;if(!near(n,player.getX(),player.getY(),player.getZ(),34))continue;
             stack.pushPose();stack.translate(n.x(),n.y(),n.z());stack.mulPose(Axis.YP.rotationDegrees((float)-Math.toDegrees(Math.atan2(n.nz(),n.nx()))));
             List<Box> staticProp=s.props.get(index);SceneSlot slot=s.slots.getOrDefault(index,new SceneSlot(0,1));if(staticProp==null){staticProp=List.copyOf(station(n.theme(),index,slot));s.props.put(index,staticProp);if(s.props.size()>80){var it=s.props.keySet().iterator();it.next();it.remove();}}
             submit(ctx,stack,staticProp);
-            if(!tunnel(n.theme())&&near(n,player.getX(),player.getY(),player.getZ(),27)){
+            if(gallery(n.theme())&&near(n,player.getX(),player.getY(),player.getZ(),27)){
                 List<Box> dolls=new ArrayList<>();for(int side:new int[]{-1,1})perform(dolls,n.theme(),vignette(n.theme(),slot,side),side,index,animation);submit(ctx,stack,dolls);
             }else if(tunnel(n.theme())){List<Box> stars=new ArrayList<>();for(int side:new int[]{-1,1})for(int j=0;j<3;j++){double glow=.08+(.04*Math.sin(animation*.004+index+j));center(stars,Mat.PAINT,side*4.98,1.1+j*1.18,-2+j*.8,glow,glow,.09,0xfffff1a6);}submit(ctx,stack,stars);}
             stack.popPose();
@@ -317,26 +329,29 @@ public final class PartySmallWorld {
         CACTUS_GUITAR,DONKEY_GUITAR,HILLSIDE,LATIN_CACTI,DONKEY_FIRE,
         HOCKEY,MOOSE,WHITE_HOUSE,WESTERN_CARTS,TWO_BOAT,LIBERTY,NYC_BRIDGE,TAXI,HOLLYWOOD,SPOTLIGHT_DANCE,
         BALLOONS,FINALE_DRUM,CAROUSEL,SKIRT_DANCE,SPIN_DISPLAY,FINALE_SWINGS,FERRIS,FINALE_WINDMILL,ROCKING_BOAT,FINALE_CASTLE,
-        WELCOME,FAREWELL
+        WELCOME,FAREWELL,GLACIER,ONION_PALACE,TORII,SPHINX,TROPICAL_TREE,FLAMINGO_MOUNTAIN,SAILBOAT,WHITE_STEAMER,RAINBOW_ARCH
     }
     private static V vignette(SmallWorldPath.Theme theme,SceneSlot slot,int side){
-        V[] order=switch(theme){
-            case LOAD,DISPATCH->new V[]{V.WELCOME,V.PLANTS};
-            case NORTH->new V[]{V.PLANTS,V.PLANTS,V.SNOW_HILLS,V.SNOW_HILLS,V.ICE_SKATE,V.ICE_SKATE,V.DEER_MOUNTAIN,V.DEER_MOUNTAIN,V.WINTER_DANCERS,V.WINTER_DANCERS,V.SWINGS,V.SWINGS,V.RAINBOW,V.RAINBOW};
-            case EUROPE,MED->new V[]{V.ELEPHANT_GIRAFFES,V.DRUM_GUARDS,V.BIG_BEN,V.LONDON_BUS,V.PUPPET_GUARDS,V.EIFFEL,V.WINDMILL,V.FLOWER_SEATS,V.DUCK_FAMILY,V.DANCE,V.SLINKY_TRAIN,V.BELLS,V.GOAT_HILLS,V.BRIDGE_THREE,V.BLUE_CIRCLE,V.PEGASUS,V.SHEEP_MUSIC,V.TARTAN_ARCH};
-            case ASIA->new V[]{V.RIBBON_DANCE,V.KITE,V.PANDA,V.CLOUD_TREES,V.JAPAN_BRIDGE,V.POLAR_BEARS,V.CATS};
-            case INDIA->new V[]{V.INDIA_ELEPHANT,V.FAN_DANCERS,V.FAN_DANCERS,V.YAK_TIGER,V.INDIA_DANCERS,V.MOSQUE_WATER};
-            case EGYPT->new V[]{V.CAMEL_GENIE,V.EGYPT_DANCERS,V.PLATE_DANCE,V.PYRAMIDS,V.CARVED_SAND};
-            case AFRICA->new V[]{V.HYENA,V.HIPPO,V.ZEBRA_DRUM,V.MONKEY_DRUM,V.GIRAFFES,V.LION,V.FROGS,V.CANOPY_DANCE,V.MONKEYS,V.MASK_DRUM};
-            case OCEANIA,TROPICAL,PACIFIC->new V[]{V.KANGAROO,V.CLIMB_BEARS,V.FISH_MERMAID,V.CROCODILE,V.FLYING_FISH,V.TIGER_UMBRELLA,V.DUCK_SPIN,V.BIRDS,V.ISLAND_CANOPY,V.ISLAND_MUSIC,V.YELLOW_BIRD,V.HIGH_CANOE};
-            case LATIN->new V[]{V.CACTUS_GUITAR,V.DONKEY_GUITAR,V.HILLSIDE,V.LATIN_CACTI,V.DONKEY_FIRE};
-            case NORTH_AM,AMERICAS->new V[]{V.HOCKEY,V.MOOSE,V.WHITE_HOUSE,V.WESTERN_CARTS,V.TWO_BOAT,V.LIBERTY,V.NYC_BRIDGE,V.TAXI,V.HOLLYWOOD,V.SPOTLIGHT_DANCE};
-            case FINALE,FAIR->new V[]{V.BALLOONS,V.FINALE_DRUM,V.SKIRT_DANCE,V.CAROUSEL,V.SPIN_DISPLAY,V.FINALE_SWINGS,V.FERRIS,V.FINALE_WINDMILL,V.ROCKING_BOAT,V.FINALE_CASTLE};
-            case EXIT->new V[]{V.FINALE_CASTLE,V.FAREWELL,V.PLANTS,V.PLANTS};
-            default->new V[]{V.WELCOME};
+        // Positive normal is boat LEFT. Explicit reference-facing left/right pairs.
+        V[] pair=switch(theme){
+            case LOAD,DISPATCH,GREETING,RETURN,EXIT->new V[]{V.WELCOME,V.PLANTS};
+            case NORTH->new V[]{V.PLANTS,V.GLACIER,V.SNOW_HILLS,V.ICE_SKATE,V.DEER_MOUNTAIN,V.WINTER_DANCERS,V.SWINGS,V.WINTER_DANCERS,V.RAINBOW,V.SNOW_HILLS};
+            case EUROPE,MED->new V[]{V.RAINBOW,V.ELEPHANT_GIRAFFES,V.BIG_BEN,V.DRUM_GUARDS,V.PUPPET_GUARDS,V.LONDON_BUS,V.EIFFEL,V.WINDMILL,V.DUCK_FAMILY,V.FLOWER_SEATS,V.DANCE,V.SLINKY_TRAIN,V.GOAT_HILLS,V.BELLS,V.BRIDGE_THREE,V.BLUE_CIRCLE,V.PEGASUS,V.SHEEP_MUSIC,V.TARTAN_ARCH,V.BRIDGE_THREE};
+            case PALACE->new V[]{V.ONION_PALACE,V.ONION_PALACE,V.PEGASUS,V.DANCE,V.PUPPET_GUARDS,V.BLUE_CIRCLE};
+            case ASIA->new V[]{V.TORII,V.CLOUD_TREES,V.RIBBON_DANCE,V.KITE,V.JAPAN_BRIDGE,V.PANDA,V.POLAR_BEARS,V.CATS};
+            case INDIA->new V[]{V.INDIA_ELEPHANT,V.FAN_DANCERS,V.YAK_TIGER,V.INDIA_DANCERS,V.MOSQUE_WATER,V.FAN_DANCERS};
+            case EGYPT->new V[]{V.CAMEL_GENIE,V.EGYPT_DANCERS,V.PLATE_DANCE,V.PYRAMIDS,V.CARVED_SAND,V.SPHINX};
+            case AFRICA->new V[]{V.GIRAFFES,V.HIPPO,V.LION,V.HYENA,V.ZEBRA_DRUM,V.MONKEY_DRUM,V.GIRAFFES,V.CANOPY_DANCE,V.FROGS,V.MONKEYS,V.MASK_DRUM,V.CANOPY_DANCE};
+            case OCEANIA,PACIFIC->new V[]{V.FISH_MERMAID,V.KANGAROO,V.CLIMB_BEARS,V.CROCODILE,V.FLYING_FISH,V.TIGER_UMBRELLA,V.DUCK_SPIN,V.BIRDS,V.ISLAND_CANOPY,V.ISLAND_MUSIC,V.YELLOW_BIRD,V.HIGH_CANOE};
+            case TROPICAL->new V[]{V.TROPICAL_TREE,V.FISH_MERMAID,V.ISLAND_CANOPY,V.FLYING_FISH,V.YELLOW_BIRD,V.HIGH_CANOE};
+            case LATIN->new V[]{V.FLAMINGO_MOUNTAIN,V.HILLSIDE,V.CACTUS_GUITAR,V.DONKEY_GUITAR,V.LATIN_CACTI,V.PYRAMIDS,V.DONKEY_FIRE,V.BRIDGE_THREE};
+            case NORTH_AM,AMERICAS->new V[]{V.WESTERN_CARTS,V.HILLSIDE,V.HOCKEY,V.MOOSE,V.WHITE_HOUSE,V.TWO_BOAT,V.SAILBOAT,V.LIBERTY,V.NYC_BRIDGE,V.TAXI,V.HOLLYWOOD,V.SPOTLIGHT_DANCE};
+            case FINALE,FAIR->new V[]{V.CAROUSEL,V.BALLOONS,V.FINALE_SWINGS,V.SKIRT_DANCE,V.FINALE_DRUM,V.SPIN_DISPLAY,V.WHITE_STEAMER,V.ROCKING_BOAT,V.FINALE_WINDMILL,V.FERRIS,V.FINALE_CASTLE,V.FINALE_CASTLE};
+            default->new V[]{V.WELCOME,V.WELCOME};
         };
-        int count=Math.max(1,slot.count()*2),i=slot.ordinal()*2+(side>0?1:0);
-        return order[Math.min(order.length-1,(int)((i+.5)*order.length/count))];
+        int pairCount=pair.length/2;
+        int i=slot.count()==1?0:Math.min(pairCount-1,slot.ordinal()*(pairCount-1)/Math.max(1,slot.count()-1));
+        return pair[2*i+(side>0?0:1)];
     }
     private enum Creature{ELEPHANT,GIRAFFE,DEER,GOAT,SHEEP,DUCK,PANDA,BEAR,POLAR_BEAR,CAT,YAK,TIGER,CAMEL,HYENA,HIPPO,ZEBRA,MONKEY,LION,FROG,KANGAROO,FISH,CROC,BIRD,DONKEY,MOOSE,HORSE,DOG}
     private static void part(List<Box> b,double x,double y,double z,double scale,double px,double py,double pz,double w,double h,double d,int color){
@@ -497,25 +512,114 @@ public final class PartySmallWorld {
             case FERRIS->{center(b,Mat.QUARTZ,x,.74,0,.17,1.42,1.14,0xffffffff);center(b,Mat.GOLD,x,1.78,0,.34,.34,.34,0xffffffff);}
             case ROCKING_BOAT->{center(b,Mat.CYAN,x,.03,0,1.50,.11,2.36,0xffffffff);}
             case FINALE_CASTLE->{castle(b,x,z,t,index);center(b,Mat.QUARTZ,x,1.71,0,1.25,.16,1.88,0xffffffff);balloon(b,side*4.47,2.85,.88,color);}
+            case GLACIER->{for(int j=0;j<7;j++){double h=1.9+1.65*Math.sin(j*Math.PI/6); center(b,j%2==0?Mat.BLUE_ICE:Mat.PACKED_ICE,side*4.56,h/2,-1.12+j*.37,.68,h,.43,0xffffffff);center(b,Mat.SNOW,side*4.56,h-.12,-1.12+j*.37,.76,.25,.47,0xffffffff);}house(b,side*3.86,.25,1.05,Mat.SPRUCE,Mat.SNOW,0xffffd991);fir(b,side*4.17,-.83,1.58,0xffb9e5d9);}
+            case ONION_PALACE->{center(b,Mat.LILAC,x,1.09,0,1.60,2.18,2.40,0xfffdb7cf);for(int j:new int[]{-1,1}){center(b,Mat.RED,x,1.64,j*.82,.55,2.96,.55,0xfff5b8b5);for(int k=0;k<6;k++){double w=.30+.51*Math.sin((k+.5)/6*Math.PI);center(b,Mat.PAINT,x,3.20+k*.19,j*.82,w,.20,w,k%2==0?0xfff7c7df:0xffcd5484);}center(b,Mat.GOLD,x,4.40,j*.82,.12,.34,.12,0xffffffff);}center(b,Mat.PAINT,x-side*.82,1.64,0,.05,1.57,.70,0xff623b80);}
+            case TORII->{for(double j:new double[]{-.86,.86})center(b,Mat.RED,x,1.25,j,.23,2.55,.24,0xffffffff);center(b,Mat.RED,x,2.60,0,.42,.27,2.34,0xffff835f);center(b,Mat.DARK,x,2.80,0,.48,.15,2.53,0xffffffff);center(b,Mat.RED,x,2.19,0,.20,.16,2.11,0xffffffff);prop(b,"lantern",side*3.8,1.93,.58,.45);}
+            case SPHINX->{center(b,Mat.SAND,x,.41,0,1.36,.77,2.20,0xffffffff);center(b,Mat.SAND,x,.86,-.22,1.11,.71,1.50,0xffffffff);center(b,Mat.RED_SAND,x,1.80,-.30,.83,1.05,.94,0xffffffff);center(b,Mat.SAND,x-side*.44,1.72,-.31,.32,.77,.82,0xffffffff);for(int j=0;j<4;j++)center(b,Mat.GOLD,x-side*.58,1.40+j*.21,-.31,.07,.09,.91,0xffffffff);for(int j:new int[]{-1,1})center(b,Mat.SAND,side*3.72,.25,j*.73,.81,.42,.42,0xffffffff);}
+            case TROPICAL_TREE->{palm(b,side*4.36,.02,3.1);for(int j=0;j<4;j++){center(b,Mat.LEAVES,side*4.38,2.60+j*.19,-.77+j*.50,.68,.45,.77,0xff86caaa);prop(b,j%2==0?"tropical_fish":"sea_pickle",side*3.65,.22+j*.37,-.69+j*.52,.50);}center(b,Mat.AQUA,x,.03,0,1.68,.13,2.45,0xff50d2cf);}
+            case FLAMINGO_MOUNTAIN->{for(int j=0;j<4;j++){double h=.65+.52*Math.sin(j*Math.PI/3);center(b,Mat.GREEN,x,h/2,-1.03+j*.66,1.55,h,.83,0xff86ba56);}for(int j:new int[]{-1,1}){double zz=j*.72;center(b,Mat.PAINT,x,.77,zz,.31,.27,.54,0xfff397ad);center(b,Mat.PAINT,x,1.11,zz-.15,.10,.49,.10,0xfff397ad);center(b,Mat.PAINT,x,1.39,zz-.25,.18,.19,.31,0xffed9ba9);center(b,Mat.DARK,x,1.32,zz-.44,.13,.07,.14,0xffda9d62);center(b,Mat.GOLD,x,.36,zz,.035,.62,.04,0xffffffff);}}
+            case SAILBOAT->{miniBoat(b,x,.28,0,1.37,0xff9c764e);center(b,Mat.OAK,x,1.65,.02,.12,2.62,.12,0xffffffff);for(int j=0;j<6;j++)center(b,Mat.PAINT,x-side*.20,1.20+j*.27,-.23+j*.09,.07,.29,1.45-j*.15,0xffffd88b);prop(b,"lantern",side*3.87,.69,-.82,.45);}
+            case WHITE_STEAMER->{center(b,Mat.QUARTZ,x,.30,0,1.45,.54,2.65,0xffffffff);center(b,Mat.QUARTZ,x,.91,0,1.20,.80,2.20,0xffffffff);center(b,Mat.GOLD,x,1.39,0,1.27,.12,2.26,0xffffffff);for(int j:new int[]{-1,1}){center(b,Mat.QUARTZ,x,1.93,j*.52,.28,1.07,.27,0xffffffff);center(b,Mat.GOLD,x,2.48,j*.52,.35,.16,.35,0xffffffff);}for(int j=0;j<3;j++)center(b,Mat.LAMP,x-side*.62,.92,-.65+j*.65,.08,.32,.32,0xffffffff);}
+            case RAINBOW_ARCH->rainbow(b,x,0,1.65);
+
+        }
+    }
+    private static void giantBloom(List<Box> b,int side,double z,double height,int color,int core){
+        double x=side*4.10;center(b,Mat.GREEN,x,height*.43,z,.16,height*.88,.16,0xff87bc5e);
+        for(int j:new int[]{-1,1})center(b,Mat.PAINT,x,height*.47+j*.16,z+j*.27,.14,.23,.46,0xff80c878);
+        double r=.39+.07*height;for(int j=0;j<8;j++){double a=j*Math.PI/4;center(b,Mat.PAINT,x,height+Math.sin(a)*r,z+Math.cos(a)*r,.15,.32,.34,color);}
+        center(b,Mat.PAINT,x-side*.10,height,z,.21,.49,.51,core);center(b,Mat.PAINT,x-side*.23,height,z,.04,.21,.25,0xfffff3bc);
+    }
+    private static void flowerStation(List<Box> b,SmallWorldPath.Theme t,int index){
+        int[] vivid={0xffed729b,0xfff5bb3d,0xffb97fdf,0xffff8a4b,0xfff4c85d,0xff6fcba8,0xfff1a7cf};
+        String[] hello={"HELLO","BONJOUR","HOLA","CIAO","NAMASTE","KONNICHIWA"},bye={"GOODBYE","AU REVOIR","ADIOS","CIAO","FAREWELL"};
+        for(int side:new int[]{-1,1}){
+            double x=side*4.57;
+            // Layered green banks, tall geometric blooms and native flower item models.
+            for(int j=0;j<5;j++){double zz=-2.92+j*1.45;double h=.28+.28*(1+Math.sin(index+j));
+                center(b,Mat.GREEN,x,h/2,zz,1.12,h,1.50,0xff64ac68);
+                giantBloom(b,side,zz,1.05+.61*((j+index)%4),vivid[Math.floorMod(index+j+(side>0?0:2),vivid.length)],0xffffd47e);}
+            for(int j=0;j<3;j++)prop(b,new String[]{"allium","sunflower","pink_tulip"}[j],side*3.41,.39,-1.81+j*1.82,.57);
+            // Signs face the canal by constructing pixel lettering facing across it.
+            String[] words=t==SmallWorldPath.Theme.RETURN?bye:hello;
+            List<Box> label=new ArrayList<>();String word=words[Math.floorMod(index+(side>0?1:0),words.length)];
+            sign(label,word,0,2.95,0,.035,0xfffff4cb);
+            for(Box glyph:label)center(b,glyph.mat,side*3.97, glyph.y+glyph.h/2, -side*(glyph.x+glyph.w/2),glyph.d,glyph.h,glyph.w,glyph.color);
+            for(int j=0;j<7;j++){double zz=-3+j;center(b,Mat.PAINT,side*4.93,3.65+.18*Math.sin(j+index),zz,.08,.23,1.01,0xffecb6da);}
+        }
+    }
+    private static void stationCanopy(List<Box> b,SmallWorldPath.Theme t,int index,SceneSlot slot){
+        for(int side:new int[]{-1,1}){
+            double x=side*4.62;center(b,Mat.BLACK_IRON,x,2.0,0,.17,4.92,.21,0xffffffff);
+            center(b,Mat.SAND,x,-.23,0,.91,.52,.86,0xffffffff);center(b,Mat.BLACK_IRON,x,4.53,0,.31,.18,.33,0xffffffff);
+            for(int j:new int[]{-1,1}){double z=j*1.72;center(b,Mat.BLACK_IRON,side*2.52,.68,z,.07,1.5,.07,0xffffffff);center(b,Mat.BLACK_IRON,side*2.52,1.46,z,.16,.16,.16,0xffffffff);}
+            for(int j=0;j<3;j++){double zz=-1.82+j*1.82;int flag=(index+j+(side>0?1:0))%2==0?0xffe588a6:0xff89b7dc;
+                center(b,Mat.PAINT,side*3.95,1.80,zz,.08,1.05,.89,flag);
+                for(int k:new int[]{-1,1})center(b,Mat.PAINT,side*3.89,1.82,zz+k*.19,.04,.25,.22,0xfff0d3ad);
+                center(b,Mat.PAINT,side*3.87,1.69,zz,.04,.29,.24,0xfff0d3ad);
+                center(b,Mat.BLACK_IRON,side*3.96,2.36,zz,.12,.09,1.05,0xffffffff);}
+            if(t==SmallWorldPath.Theme.DISPATCH||t==SmallWorldPath.Theme.EXIT){
+                for(int j=0;j<4;j++)center(b,Mat.LEAVES,side*5.02,.26,-1.5+j, .35,1.13,1.06,0xff79ae58);
+                if(side>0){for(int j=0;j<4;j++)center(b,Mat.PACKED_ICE,side*4.7,1.4+.37*j,-1.23+j*.68,.15,.76,.20,0xffd3f4ed);}
+            }
+        }
+        for(int j=0;j<24;j++){double u=-5.13+10.26*j/23,y=4.55+.87*(1-sq(u/5.25));center(b,Mat.BLACK_IRON,u,y,0,.45,.14,.24,0xffffffff);}
+        center(b,Mat.BLACK_IRON,0,5.39,0,.21,.12,6.8,0xffffffff);
+        if(slot.ordinal()==0){String title=t==SmallWorldPath.Theme.EXIT?"FAREWELL":"SMALL WORLD";center(b,Mat.SAND,0,4.20,-.15,4.50,.43,.29,0xffffffff);sign(b,title,0,4.07,-.31,.043,0xff9b5c67);}
+    }
+    private static void archCross(List<Box> b,int color,int trim,int kind){
+        // Side pylons never cross the boat channel; stepped arch remains above 3.25.
+        for(int side:new int[]{-1,1}){
+            center(b,Mat.PAINT,side*3.00,1.40,0,.80,3.65,1.06,color);
+            for(int j=0;j<4;j++)center(b,Mat.PAINT,side*3.00,.16+j*.90,0,.90,.13,1.15,trim);
+            if(kind==1){for(int j=0;j<4;j++)center(b,Mat.PAINT,side*3.00,3.46+j*.27,0,.84-j*.15,.29,.99-j*.15,trim);}
+            else center(b,Mat.GOLD,side*3.00,3.44,0,.83,.28,.98,0xffffffff);
+        }
+        for(int j=0;j<15;j++){double x=-2.8+j*.40;double y=3.43+1.05*Math.sqrt(Math.max(0,1-sq(x/3.10)));center(b,Mat.PAINT,x,y,0,.47,.38,.58,color);center(b,Mat.PAINT,x,y+.18,-.33,.45,.13,.09,trim);}
+        if(kind==2){for(int j=0;j<9;j++){double x=-2.42+.60*j;center(b,Mat.PAINT,x,4.84,0,.35,.38,.51,trim);}}
+    }
+    private static void sceneryBackdrop(List<Box> b,SmallWorldPath.Theme t,int side,int index){
+        double x=side*4.97;
+        int accent=t.accent;
+        if(t==SmallWorldPath.Theme.NORTH||t==SmallWorldPath.Theme.NORTH_AM){
+            for(int j=0;j<5;j++){double z=-2.7+j*1.35,h=1.5+1.45*Math.abs(Math.sin(j+index*.4));center(b,Mat.PACKED_ICE,x,h/2,z,.38,h,1.40,0xff8cb8d9);center(b,Mat.SNOW,x,h-.05,z,.43,.29,1.42,0xffffffff);}
+        }else if(t==SmallWorldPath.Theme.OCEANIA||t==SmallWorldPath.Theme.TROPICAL||t==SmallWorldPath.Theme.PACIFIC){
+            for(int j=0;j<5;j++){double z=-2.7+j*1.35,h=1.0+1.7*Math.abs(Math.sin(j+index*.3));center(b,Mat.PAINT,x,h/2,z,.38,h,1.42,j%2==0?0xff317fb6:0xff43b4b1);center(b,Mat.LEAVES,x-side*.18,h-.18,z,.43,.38,1.20,0xff70b3cd);}
+            for(int j=0;j<7;j++)center(b,Mat.PAINT,side*4.5,3.80,-2.7+j*.90,.035,1.12,.035,0xff99c9e5);
+        }else if(t==SmallWorldPath.Theme.AFRICA||t==SmallWorldPath.Theme.INDIA||t==SmallWorldPath.Theme.LATIN||t==SmallWorldPath.Theme.ASIA){
+            for(int j=0;j<5;j++){double z=-2.7+j*1.35,h=1.9+.95*Math.abs(Math.sin(j+index));center(b,Mat.GREEN,x,h/2,z,.44,h,1.45,j%2==0?0xff79cb62:0xff4c9e53);center(b,Mat.LEAVES,x-side*.12,h,z,.45,.51,1.30,0xff68b868);}
+            if(index%2==0)palm(b,side*4.83,-2.40,2.9);
+        }else if(t==SmallWorldPath.Theme.FINALE){
+            for(int j=0;j<5;j++){double z=-2.70+j*1.35,h=1.9+.65*(j%2);center(b,Mat.PAINT,x,h/2,z,.40,h,1.33,j%2==0?0xff9d72c4:0xffc68dd4);center(b,Mat.GOLD,x,h+.10,z,.50,.16,1.41,0xffffffff);}
+            for(int j=0;j<7;j++)center(b,Mat.LAMP,side*4.77,3.14,-2.7+j*.90,.08,.13,.13,0xffffffff);
+        }else{
+            for(int j=0;j<5;j++){double z=-2.70+j*1.35,h=1.35+.65*(j%3);center(b,Mat.PAINT,x,h/2,z,.38,h,1.30,j%2==0?t.trim:accent);center(b,Mat.DARK,x-side*.20,h*.60,z,.04,.48,.40,0xff4f4564);}
         }
     }
     private static List<Box> station(SmallWorldPath.Theme t,int index,SceneSlot slot){
         List<Box> b=new ArrayList<>();
+        if(stationTheme(t)){stationCanopy(b,t,index,slot);return b;}
+        if(flowersTheme(t)){flowerStation(b,t,index);return b;}
+        if(tunnel(t)){
+            for(int side:new int[]{-1,1})for(int j=0;j<4;j++){center(b,Mat.PAINT,side*4.91,.7+j*.95,-1.75+j*.83,.16,.16,.10,(j+index)%2==0?t.accent:t.trim);
+                if(t==SmallWorldPath.Theme.LIFT)prop(b,"lantern",side*4.61,2.65,-1.1+j*.75,.43);}
+            return b;
+        }
+        if(t==SmallWorldPath.Theme.EUROPE&&slot.ordinal()==Math.max(0,slot.count()/3))archCross(b,0xffd54843,0xfff3c66e,1);
+        if(t==SmallWorldPath.Theme.PALACE&&slot.ordinal()==0)archCross(b,0xffe56c95,0xffffd4ca,2);
+        if(t==SmallWorldPath.Theme.ASIA&&slot.ordinal()==0)archCross(b,0xffbd4147,0xfff5be77,0);
+        if(t==SmallWorldPath.Theme.LATIN&&slot.ordinal()==Math.max(0,slot.count()-1))archCross(b,0xffd98c4f,0xfff0b994,0);
+        if(t==SmallWorldPath.Theme.NORTH_AM&&slot.ordinal()==Math.max(0,slot.count()-1))archCross(b,0xffd9434d,0xffe9975a,1);
+        if(t==SmallWorldPath.Theme.FINALE&&slot.ordinal()==Math.max(0,slot.count()-1))archCross(b,0xffc695da,0xfff0d9a0,2);
         for(int side:new int[]{-1,1}){
-            double x=side*4.78;block(b,Mat.QUARTZ,x-.21,-.50,-.27,.42,4.88,.54);box(b,Mat.PAINT,x-.25,.22,-.33,.50,3.68,.66,t.trim);
-            for(double y:new double[]{.03,1.20,2.43,3.75})center(b,Mat.GOLD,x,y,0,.60,.11,.65,0xffffffff);
-            center(b,Mat.QUARTZ,x,4.42,0,.72,.26,.72,0xffffffff);
-            if(!tunnel(t)){prop(b,"lantern",side*4.40,3.89,-.02,.69);panel(b,side*3.70,0,t);}else center(b,Mat.PAINT,x,3.2,0,.44,.44,.12,t.accent);
+            sceneryBackdrop(b,t,side,index);
+            panel(b,side*3.70,0,t);
+            staticVignette(b,t,vignette(t,slot,side),side,index);
+            // Real vanilla item meshes in foreground; scenery is segmented 3D decoration.
+            if(index%2==0)prop(b,"lantern",side*4.45,3.75,1.22,.48);
+            if(t==SmallWorldPath.Theme.EUROPE||t==SmallWorldPath.Theme.FINALE)
+                for(int j=0;j<3;j++)flower(b,side*2.94,-.20,-1.03+j*.95,t.accent);
         }
-        box(b,Mat.QUARTZ,-5.18,4.38,-.25,10.36,.27,.50,0xffffffff);box(b,Mat.PAINT,-5.03,4.66,-.20,10.06,.22,.40,t.trim);
-        for(int i=0;i<11;i++)center(b,Mat.PAINT,-4.5+i*.9,4.36,-.29,.15,.15,.10,(i+index)%2==0?t.accent:0xffffecaa);
-        if(tunnel(t)){for(int side:new int[]{-1,1})for(int j=0;j<4;j++)center(b,Mat.PAINT,side*4.91,.7+j*.95,-1.75+j*.83,.20,.20,.10,(j+index)%2==0?t.accent:t.trim);return b;}
-        if(slot.ordinal()==0||index%15==0||t==SmallWorldPath.Theme.EXIT){
-            String title=t==SmallWorldPath.Theme.LOAD?"SMALL WORLD":t==SmallWorldPath.Theme.EXIT?"FAREWELL":t.title;
-            box(b,Mat.GOLD,-2.82,3.87,-.38,5.64,.48,.14,0xffffffff);box(b,Mat.PAINT,-2.67,3.95,-.42,5.34,.32,.035,0xff675584);
-            sign(b,title,0,3.97,-.455,Math.min(.039,5.10/(title.length()*6)),0xfffff0b6);
-        }
-        for(int side:new int[]{-1,1})staticVignette(b,t,vignette(t,slot,side),side,index);
         return b;
     }
     private static final int[] SKIN={0xfff1c4a5,0xffc58e68,0xffe0af88,0xff93664c,0xfff5d5bc,0xffb27b60};
@@ -560,7 +664,7 @@ public final class PartySmallWorld {
         }
         // Render the whole sculpture in a shared orientated frame. Feet, body,
         // hair and accessories turn together; no world/player camera movement.
-        double angle=side>0?Math.PI/2:-Math.PI/2;angle+=turn;
+        double angle=side>0?-Math.PI/2:Math.PI/2;angle+=turn;
         double c=Math.cos(angle),si=Math.sin(angle);
         for(Box box:b){double cx=box.x+box.w/2,cy=box.y+box.h/2,cz=box.z+box.d/2;
             double X=x+(cx*c-cz*si)*scale,Z=z+(cx*si+cz*c)*scale;
@@ -619,6 +723,7 @@ public final class PartySmallWorld {
                 creature(b,Creature.HORSE,side,xx,yy,zz,.48);center(b,Mat.GOLD,xx,(2.85+yy)/2,zz,.045,2.85-yy,.045,0xffffffff);actor(b,t,side,xx,yy+.43,zz,.41,seed+j,time,Move.SEATED,a*.35);}}
             case FERRIS->wheel(b,t,side,seed,time);
             case ROCKING_BOAT->{double zz=Math.sin(phase*.53)*.30,yy=.19+Math.abs(Math.sin(phase*.53))*.18;miniBoat(b,side*4.10,yy,zz,.96,0xffecc48a);for(int j=0;j<2;j++)actor(b,t,side,side*4.10,yy+.18,zz-.44+j*.88,.60,seed+j,time,Move.SEATED,Math.sin(phase)*.08);}
+            case WHITE_STEAMER->{for(int j=0;j<3;j++)actor(b,t,side,side*4.13,1.43,-.68+j*.66,.52,seed+j,time,Move.DANCE,0);double a=phase*.45;for(int j=0;j<12;j++){double q=a+j*Math.PI/6;center(b,Mat.GOLD,side*3.39,.62+Math.sin(q)*.49,Math.cos(q)*.49,.10,.13,.13,0xffffffff);}}
             case FINALE_CASTLE->{for(int j=0;j<3;j++)actor(b,t,side,side*4.15,1.83,-.71+j*.71,.58,seed+j,time,Move.DANCE,0);}
             case BALLOONS->{actor(b,t,side,side*4.16,2.16,-.70,.43,seed,time,Move.SEATED,0);}
             case PLANTS,FAREWELL,WELCOME->{if(index%2==0)couple(b,t,side,x,.05,seed,time,Move.IDLE);}
