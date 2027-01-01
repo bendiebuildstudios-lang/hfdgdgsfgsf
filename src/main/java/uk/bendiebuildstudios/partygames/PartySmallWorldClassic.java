@@ -60,7 +60,7 @@ public final class PartySmallWorldClassic {
         double distance;
         long ms;
         boolean started,maskOn,maskWarned;
-        String audioCue="";long audioStartNano;
+        boolean audioAttempted;
         SimpleSoundInstance audio;
         Session(SmallWorldClassicPath p,ClientLevel w,boolean preview){path=p;world=w;this.preview=preview;slots=stationSlots(p.nodes());}
     }
@@ -108,22 +108,16 @@ public final class PartySmallWorldClassic {
         if(s.audio!=null){try{mc().getSoundManager().stop(s.audio);}catch(RuntimeException ignored){}s.audio=null;}
     }
     private static void updateAudio(Session s){
-        if(s.preview||!s.started)return;
-        var cue=SmallWorldAudioCue.at(s.ms,s.path.duration(),true);
-        long now=System.nanoTime();
-        // The clip only changes when our actual recorded route enters a new
-        // scene. A paused boat can finish and safely replay that scene's clip.
-        if(cue.key().equals(s.audioCue)){
-            if(s.audio==null||(now-s.audioStartNano)/1_000_000L<cue.durationMs()+300)return;
-            try{if(mc().getSoundManager().isActive(s.audio))return;}catch(RuntimeException ignored){return;}
-        }
-        stopAudio(s);
-        s.audioCue=cue.key();s.audioStartNano=now;
-        String event=SmallWorldAudioCue.event(cue);
-        try{if(mc().getResourceManager().getResource(Identifier.fromNamespaceAndPath("partygames","sounds/"+event+".ogg")).isPresent()){
+        if(s.preview||!s.started||s.audioAttempted)return;
+        // The continuous user-supplied recording is queued exactly once on
+        // boarding. Never stop/restart at a scenic cue or poll a loading sound.
+        s.audioAttempted=true;
+        String event="events/small_world_classic_full";
+        try{
+            if(mc().getResourceManager().getResource(Identifier.fromNamespaceAndPath("partygames","sounds/"+event+".ogg")).isEmpty()){notice("Continuous ride audio is not available in this build.");return;}
             s.audio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames",event)),1f,.90f);
             mc().getSoundManager().play(s.audio);
-        }}catch(RuntimeException ignored){s.audio=null;}
+        }catch(RuntimeException ignored){s.audio=null;notice("Could not start continuous ride audio.");}
     }
     private static void warnMask(Session s){if(s.maskWarned)return;s.maskWarned=true;notice("Render mask is not available on this renderer yet; the scenery overlay can still be previewed. /smallworld mask retries.");}
     private static boolean enableMask(Session s){
@@ -168,10 +162,8 @@ public final class PartySmallWorldClassic {
         if(s.preview){if(s.path.startDistance(p.getX(),p.getY(),p.getZ())>22)stop();return;}
         if(!s.started){if(s.path.startDistance(p.getX(),p.getY(),p.getZ())>START_RADIUS){stop();notice("Left the boarding area; Small World cancelled.");return;}if(p.isPassenger())begin(s);else return;}
         if(!p.isPassenger()){
-            if(++s.unmounted>40){stop();notice("Boat ride ended; original terrain restored.");}
-            return;
-        }
-        s.unmounted=0;
+            if(++s.unmounted>80){stop();notice("Boat ride ended; original terrain restored.");return;}
+        }else s.unmounted=0;
         SmallWorldClassicPath.Match m=s.path.nearest(p.getX(),p.getY(),p.getZ(),s.cursor,s.distance);
         if(m==null||m.error()>ROUTE_RADIUS){
             if(++s.offRoute>40){stop();notice("Boat left the recorded corridor; original terrain restored.");}
@@ -263,8 +255,11 @@ public final class PartySmallWorldClassic {
         Map.entry('5',"1F10101E01011E"),Map.entry('6',"0E10101E11110E"),Map.entry('7',"1F010204080808"),Map.entry('8',"0E11110E11110E"),Map.entry('9',"0E11110F01010E"),Map.entry('-',"0000001F000000"),Map.entry('_',"0000000000001F"));
     private static void sign(List<Box> b,String text,double x,double y,double z,double px,int c){
         String word=text.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9 &_-]"," ");
+        // Boat approaches along local +Z: screen-right is local -X. Mirror each
+        // glyph stroke about the plaque center so its front (-Z) reads normally.
+        // The canal-side mapping below also inherits the correct handedness.
         double start=x-(word.length()*6-1)*px/2;
-        for(int i=0;i<word.length();i++){String glyph=FONT.getOrDefault(word.charAt(i),FONT.get(' '));for(int row=0;row<7;row++){int bits=Integer.parseInt(glyph.substring(row*2,row*2+2),16);int col=0;while(col<5){if((bits&(1<<(4-col)))==0){col++;continue;}int first=col;while(col<5&&(bits&(1<<(4-col)))!=0)col++;box(b,Mat.PAINT,start+(i*6+first)*px,y+(6-row)*px,z,(col-first)*px*.97,px*.91,.025,c);}}}
+        for(int i=0;i<word.length();i++){String glyph=FONT.getOrDefault(word.charAt(i),FONT.get(' '));for(int row=0;row<7;row++){int bits=Integer.parseInt(glyph.substring(row*2,row*2+2),16);int col=0;while(col<5){if((bits&(1<<(4-col)))==0){col++;continue;}int first=col;while(col<5&&(bits&(1<<(4-col)))!=0)col++;double w=(col-first)*px*.97, left=start+(i*6+first)*px;box(b,Mat.PAINT,2*x-left-w,y+(6-row)*px,z,w,px*.91,.025,c);}}}
     }
     private static void panel(List<Box> b,double x,double z,SmallWorldClassicPath.Theme t){
         double low=-.48;center(b,Mat.QUARTZ,x,low+.11,z,1.56,.22,2.50,0xffffffff);

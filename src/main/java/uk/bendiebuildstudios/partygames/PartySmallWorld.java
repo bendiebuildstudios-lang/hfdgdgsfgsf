@@ -35,7 +35,8 @@ public final class PartySmallWorld {
     private static final int LIGHT=15728880;
     private static final boolean SODIUM=FabricLoader.getInstance().isModLoaded("sodium");
     private static final double START_RADIUS=12, ROUTE_RADIUS=7.5;
-    private static final long AHEAD_MS=40_000, BEHIND_MS=22_000;
+    private static final double AHEAD_BLOCKS=64, BEHIND_BLOCKS=24;
+    private static final double STATIC_LOOKAHEAD=56, ANIMATED_RANGE=24;
     private static final String DEFAULT="Pirates";
     private static long generation;
     private static boolean loading;
@@ -52,17 +53,18 @@ public final class PartySmallWorld {
     private static final ArrayDeque<Dirty> dirty=new ArrayDeque<>();
     private static final Set<Dirty> dirtySet=new HashSet<>();
     private static final Map<Dirty,Integer> secondPass=new HashMap<>();
+    private record Prepared(SmallWorldPath path,Map<Integer,SceneSlot> slots,List<List<Face>> shell,Map<Integer,List<Box>> props,Map<Integer,List<Box>> posedDolls){}
     private static final class Session{
         final SmallWorldPath path;final ClientLevel world;final boolean preview;final Map<Integer,SceneSlot> slots;
+        final List<List<Face>> shell;final Map<Integer,List<Box>> props,posedDolls;
         SmallWorldPath.Mask mask=SmallWorldPath.Mask.empty();
-        final LinkedHashMap<Integer,List<Box>> props=new LinkedHashMap<>(64,.75f,true);
         int cursor,offRoute,unmounted,maskBucket=Integer.MIN_VALUE;
         double distance;
         long ms;
         boolean started,maskOn,maskWarned;
-        String audioCue="";long audioStartNano;
+        boolean audioAttempted;
         SimpleSoundInstance audio;
-        Session(SmallWorldPath p,ClientLevel w,boolean preview){path=p;world=w;this.preview=preview;slots=stationSlots(p.nodes());}
+        Session(Prepared p,ClientLevel w,boolean preview){path=p.path();world=w;this.preview=preview;slots=p.slots();shell=p.shell();props=p.props();posedDolls=p.posedDolls();}
     }
     private static Minecraft mc(){return Minecraft.getInstance();}
     static boolean visible(){Session s=session;return PartySmallWorldClassic.visible()||s!=null&&s.world==mc().level&&(s.preview||s.started);}
@@ -91,14 +93,15 @@ public final class PartySmallWorld {
         if(active())return say(source,"Stop the current Small World overlay first.",false);
         if(!WorldGameExclusivity.allowOther()||PartyNightShow.active()||PartyStageShow.active())return say(source,"Stop the current game/show first.",false);
         long token=++generation;ClientLevel world=c.level;loading=true;
-        CompletableFuture.supplyAsync(()->{try{return SmallWorldPath.build(PartyRideRecorder.readLocalRecording(name));}catch(IOException|RuntimeException ex){throw new java.util.concurrent.CompletionException(ex);}})
-            .whenComplete((path,err)->mc().execute(()->{
+        CompletableFuture.supplyAsync(()->{try{return prepare(SmallWorldPath.build(PartyRideRecorder.readLocalRecording(name)));}catch(IOException|RuntimeException ex){throw new java.util.concurrent.CompletionException(ex);}})
+            .whenComplete((prepared,err)->mc().execute(()->{
                 if(token!=generation)return;loading=false;
                 if(err!=null){notice(err.getCause()==null?"Could not load this recording.":String.valueOf(err.getCause().getMessage()));return;}
+                SmallWorldPath path=prepared.path();
                 if(mc().level!=world||mc().player==null||!PartyRideRecorder.matchesLocalWorld(path.source())){notice("Recording belongs to a different server/dimension.");return;}
                 var player=mc().player;
                 if(path.startDistance(player.getX(),player.getY(),player.getZ())>START_RADIUS){notice("Return to the recorded boat boarding point (within 12 blocks) and start again.");return;}
-                Session next=new Session(path,world,preview);session=next;
+                Session next=new Session(prepared,world,preview);session=next;
                 if(preview){next.started=true;if(!enableMask(next))warnMask(next);notice("Entrance preview ready. /smallworld stop to restore terrain.");}
                 else if(player.isPassenger()){begin(next);}
                 else{notice("Route armed. Board the real boat normally; overlay and corridor mask start on boarding. /smallworld stop cancels.");}
@@ -114,22 +117,16 @@ public final class PartySmallWorld {
         if(s.audio!=null){try{mc().getSoundManager().stop(s.audio);}catch(RuntimeException ignored){}s.audio=null;}
     }
     private static void updateAudio(Session s){
-        if(s.preview||!s.started)return;
-        var cue=SmallWorldAudioCue.at(s.ms,s.path.duration(),false);
-        long now=System.nanoTime();
-        // The clip only changes when our actual recorded route enters a new
-        // scene. A paused boat can finish and safely replay that scene's clip.
-        if(cue.key().equals(s.audioCue)){
-            if(s.audio==null||(now-s.audioStartNano)/1_000_000L<cue.durationMs()+300)return;
-            try{if(mc().getSoundManager().isActive(s.audio))return;}catch(RuntimeException ignored){return;}
-        }
-        stopAudio(s);
-        s.audioCue=cue.key();s.audioStartNano=now;
-        String event=SmallWorldAudioCue.event(cue);
-        try{if(mc().getResourceManager().getResource(Identifier.fromNamespaceAndPath("partygames","sounds/"+event+".ogg")).isPresent()){
+        if(s.preview||!s.started||s.audioAttempted)return;
+        // The continuous user-supplied recording is queued exactly once on
+        // boarding. Never stop/restart at a scenic cue or poll a loading sound.
+        s.audioAttempted=true;
+        String event="events/small_world_release_full";
+        try{
+            if(mc().getResourceManager().getResource(Identifier.fromNamespaceAndPath("partygames","sounds/"+event+".ogg")).isEmpty()){notice("Continuous ride audio is not available in this build.");return;}
             s.audio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames",event)),1f,.90f);
             mc().getSoundManager().play(s.audio);
-        }}catch(RuntimeException ignored){s.audio=null;}
+        }catch(RuntimeException ignored){s.audio=null;notice("Could not start continuous ride audio.");}
     }
     private static void warnMask(Session s){if(s.maskWarned)return;s.maskWarned=true;notice("Render mask is not available on this renderer yet; the scenery overlay can still be previewed. /smallworld mask retries.");}
     private static boolean enableMask(Session s){
@@ -137,8 +134,8 @@ public final class PartySmallWorld {
         s.maskOn=true;s.maskWarned=false;s.maskBucket=Integer.MIN_VALUE;updateMask(s);return true;
     }
     private static void updateMask(Session s){
-        if(!s.maskOn)return;int bucket=(int)(s.ms/SmallWorldPath.BUCKET_MS);if(bucket==s.maskBucket)return;s.maskBucket=bucket;
-        SmallWorldPath.Mask next=s.path.mask(s.ms),old=s.mask;s.mask=next;activeMask=new WorldMask(s.world,next);
+        if(!s.maskOn)return;int bucket=SmallWorldPath.distanceBucket(s.distance);if(bucket==s.maskBucket)return;s.maskBucket=bucket;
+        SmallWorldPath.Mask next=s.path.maskDistance(s.distance),old=s.mask;s.mask=next;activeMask=new WorldMask(s.world,next);
         schedule(s.world,old.changed(next));
     }
     private static void clearMask(Session s){
@@ -149,23 +146,36 @@ public final class PartySmallWorld {
     private static void schedule(ClientLevel world,List<SmallWorldPath.Section> sections){
         if(world!=mc().level)return;
         var p=mc().player;int px=p==null?0:Math.floorDiv((int)Math.floor(p.getX()),16),py=p==null?0:Math.floorDiv((int)Math.floor(p.getY()),16),pz=p==null?0:Math.floorDiv((int)Math.floor(p.getZ()),16);
-        List<SmallWorldPath.Section> priority=new ArrayList<>(sections);priority.sort(Comparator.comparingInt(v->Math.abs(v.x()-px)+Math.abs(v.y()-py)+Math.abs(v.z()-pz)));
-        for(var section:priority){Dirty d=new Dirty(world,section);if(dirtySet.add(d))dirty.addLast(d);secondPass.put(d,24);}
+        // Include adjacent sections for exposed faces and ambient occlusion, but
+        // enqueue each exact section once instead of rebuilding overlapping
+        // 27-section cuboids for every changed section.
+        for(var section:sections)for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)for(int dz=-1;dz<=1;dz++){
+            Dirty d=new Dirty(world,new SmallWorldPath.Section(section.x()+dx,section.y()+dy,section.z()+dz));
+            dirtySet.add(d);secondPass.put(d,24);
+        }
+        dirtySet.removeIf(d->d.world!=world);secondPass.keySet().removeIf(d->d.world!=world);
+        List<Dirty> priority=new ArrayList<>(dirtySet);
+        priority.sort(Comparator.comparingInt(d->Math.abs(d.section.x()-px)+Math.abs(d.section.y()-py)+Math.abs(d.section.z()-pz)));
+        dirty.clear();dirty.addAll(priority);
     }
     private static void refresh(){
-        // Drain a second mesh refresh after async rendering workers, including on stop.
-        for(var it=secondPass.entrySet().iterator();it.hasNext();){var e=it.next();if(e.getKey().world!=mc().level){it.remove();continue;}if(e.getValue()<=1){if(dirtySet.add(e.getKey()))dirty.addLast(e.getKey());it.remove();}else e.setValue(e.getValue()-1);}
-        // Bound mesh work every client tick. Existing renderer queues only; no
-        // chunk reads/loading, no state mutations, no server communication.
-        for(int i=0;i<10&&!dirty.isEmpty();i++){Dirty d=dirty.removeFirst();dirtySet.remove(d);if(d.world!=mc().level)continue;var s=d.section;
-            int[] bounds={s.x()-1,s.y()-1,s.z()-1,s.x()+1,s.y()+1,s.z()+1};
+        // Wait until a section's primary rebuild is actually queued before
+        // scheduling the second pass, even if an earlier load still has work.
+        for(var it=secondPass.entrySet().iterator();it.hasNext();){var e=it.next();if(e.getKey().world!=mc().level){it.remove();continue;}
+            if(e.getValue()<=1){if(dirtySet.contains(e.getKey())){e.setValue(8);continue;}dirtySet.add(e.getKey());dirty.addLast(e.getKey());it.remove();}
+            else e.setValue(e.getValue()-1);
+        }
+        // At most ten unique sections per client tick. No chunk loads or
+        // physical block changes. Original meshes restore via the same queue.
+        for(int i=0;i<10&&!dirty.isEmpty();i++){Dirty d=dirty.removeFirst();dirtySet.remove(d);if(d.world!=mc().level)continue;var section=d.section;
+            int[] bounds={section.x(),section.y(),section.z(),section.x(),section.y(),section.z()};
             d.world.setSectionRangeDirty(bounds[0],bounds[1],bounds[2],bounds[3],bounds[4],bounds[5]);
             if(SODIUM)SodiumNightShowCompat.rebuild(bounds);
         }
     }
     static void stop(){
         PartySmallWorldClassic.stop();generation++;loading=false;Session s=session;session=null;
-        if(s!=null){clearMask(s);stopAudio(s);s.props.clear();}
+        if(s!=null){clearMask(s);stopAudio(s);}
     }
     static void tick(){
         PartySmallWorldClassic.tick();refresh();Session s=session;if(s==null)return;
@@ -174,10 +184,10 @@ public final class PartySmallWorld {
         if(s.preview){if(s.path.startDistance(p.getX(),p.getY(),p.getZ())>22)stop();return;}
         if(!s.started){if(s.path.startDistance(p.getX(),p.getY(),p.getZ())>START_RADIUS){stop();notice("Left the boarding area; Small World cancelled.");return;}if(p.isPassenger())begin(s);else return;}
         if(!p.isPassenger()){
-            if(++s.unmounted>40){stop();notice("Boat ride ended; original terrain restored.");}
-            return;
-        }
-        s.unmounted=0;
+            // Short vehicle handoffs/splash transitions can temporarily clear the passenger flag.
+            // Keep the fixed scenery and continue matching the boat corridor during this grace.
+            if(++s.unmounted>80){stop();notice("Boat ride ended; original terrain restored.");return;}
+        }else s.unmounted=0;
         SmallWorldPath.Match m=s.path.nearest(p.getX(),p.getY(),p.getZ(),s.cursor,s.distance);
         if(m==null||m.error()>ROUTE_RADIUS){
             if(++s.offRoute>40){stop();notice("Boat left the recorded corridor; original terrain restored.");}
@@ -222,14 +232,8 @@ public final class PartySmallWorld {
     private static boolean flowersTheme(SmallWorldPath.Theme t){return t==SmallWorldPath.Theme.GREETING||t==SmallWorldPath.Theme.RETURN;}
     private static boolean gallery(SmallWorldPath.Theme t){return !stationTheme(t)&&!flowersTheme(t)&&!tunnel(t);}
     private static int floorColor(SmallWorldPath.Theme t){return stationTheme(t)?0xffdab58b:flowersTheme(t)?0xff467b53:0xff27304b;}
-    static void render(LevelRenderContext ctx,PoseStack stack){
-        if(PartySmallWorldClassic.visible()){PartySmallWorldClassic.render(ctx,stack);return;}
-        Session s=session;if(s==null||!visible())return;var player=mc().player;if(player==null)return;
-        var camera=ctx.levelState().cameraRenderState;if(camera==null||camera.pos==null)return;Vec3 cam=camera.pos;
-        List<SmallWorldPath.Node> nodes=s.path.nodes();List<Face> faces=new ArrayList<>();List<Integer> stations=new ArrayList<>();
-        for(int i=0;i<nodes.size()-1;i++){
-            var a=nodes.get(i);var b=nodes.get(i+1);
-            if(b.ms()<s.ms-BEHIND_MS||a.ms()>s.ms+AHEAD_MS||!near(a,player.getX(),player.getY(),player.getZ(),60)&&!near(b,player.getX(),player.getY(),player.getZ(),60))continue;
+    private static List<Face> shellSegment(SmallWorldPath.Node a,SmallWorldPath.Node b){
+        List<Face> faces=new ArrayList<>();
             var th=a.theme();boolean enclosed=tunnel(th),stationTheme=stationTheme(th);
             double edge=SmallWorldPath.HALF_WIDTH;
             strip(faces,a,b,-edge,-1.75,-.50,stationTheme?Mat.SAND:Mat.PAINT,floorColor(th));strip(faces,a,b,1.75,edge,-.50,stationTheme?Mat.SAND:Mat.PAINT,floorColor(th));
@@ -249,21 +253,49 @@ public final class PartySmallWorld {
                     double uy=4.55+.87*(1-sq(u/edge)),vy=4.55+.87*(1-sq(v/edge));
                     faces.add(new Face(at(a,u,uy),at(a,v,vy),at(b,v,vy),at(b,u,uy),Mat.PAINT,0xffe7e6cc));}
             }else faces.add(new Face(at(a,-edge,5.15),at(a,edge,5.15),at(b,edge,5.15),at(b,-edge,5.15),Mat.DARK,enclosed?0xff343c67:0xff23203a));
+        return List.copyOf(faces);
+    }
+    /** Construct the fixed scene layout in background along with the path mask,
+     * before the player boards. Rendering never creates missing station scenery. */
+    private static Prepared prepare(SmallWorldPath path){
+        List<SmallWorldPath.Node> nodes=path.nodes();Map<Integer,SceneSlot> slots=stationSlots(nodes);
+        List<List<Face>> shell=new ArrayList<>(nodes.size()-1);Map<Integer,List<Box>> props=new HashMap<>(),poses=new HashMap<>();
+        for(int i=0;i<nodes.size()-1;i++){
+            var n=nodes.get(i);shell.add(shellSegment(n,nodes.get(i+1)));SceneSlot slot=slots.get(i);if(slot==null)continue;
+            props.put(i,List.copyOf(station(n.theme(),i,slot)));
+            if(gallery(n.theme())){List<Box> dolls=new ArrayList<>();for(int side:new int[]{-1,1})perform(dolls,n.theme(),vignette(n.theme(),slot,side),side,i,0);poses.put(i,List.copyOf(dolls));}
+        }
+        return new Prepared(path,slots,List.copyOf(shell),Map.copyOf(props),Map.copyOf(poses));
+    }
+    static void render(LevelRenderContext ctx,PoseStack stack){
+        if(PartySmallWorldClassic.visible()){PartySmallWorldClassic.render(ctx,stack);return;}
+        Session s=session;if(s==null||!visible())return;var player=mc().player;if(player==null)return;
+        var camera=ctx.levelState().cameraRenderState;if(camera==null||camera.pos==null)return;Vec3 cam=camera.pos;
+        List<SmallWorldPath.Node> nodes=s.path.nodes();List<Face> faces=new ArrayList<>();List<Integer> stations=new ArrayList<>();
+        int lo=Math.max(0,s.cursor-(int)Math.ceil(BEHIND_BLOCKS/SmallWorldPath.STEP)-2),hi=Math.min(nodes.size()-1,s.cursor+(int)Math.ceil(AHEAD_BLOCKS/SmallWorldPath.STEP)+3);
+        for(int i=lo;i<hi;i++){
+            var a=nodes.get(i);var b=nodes.get(i+1);
+            if(b.distance()<s.distance-BEHIND_BLOCKS||a.distance()>s.distance+AHEAD_BLOCKS||!near(a,cam.x,cam.y,cam.z,72)&&!near(b,cam.x,cam.y,cam.z,72))continue;
+            faces.addAll(s.shell.get(i));
             if(i%3==0||i==0||a.theme()!=nodes.get(Math.max(0,i-1)).theme())stations.add(i);
         }
         // Convert to camera-local geometry to preserve precision at distant world coordinates.
         stack.pushPose();stack.translate(cam.x,cam.y,cam.z);
         EnumMap<Mat,List<Face>> material=new EnumMap<>(Mat.class);for(Face f:faces)material.computeIfAbsent(f.mat,m->new ArrayList<>()).add(f);
-        material.forEach((m,group)->ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(m.texture),(pose,out)->{for(Face f:group)surface(out,pose,f.a.subtract(cam),f.b.subtract(cam),f.c.subtract(cam),f.d.subtract(cam),f.color,true);}));
+        material.forEach((m,group)->ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(m.texture),(pose,out)->{for(Face f:group)surface(out,pose,f.a,f.b,f.c,f.d,f.color,true,cam.x,cam.y,cam.z);}));
         stack.popPose();
         long animation=System.nanoTime()/1_000_000;
         var currentTheme=SmallWorldPath.theme(s.ms,s.path.duration());
-        for(int index:stations){var n=nodes.get(index);if(currentTheme==SmallWorldPath.Theme.DROP&&n.theme()!=SmallWorldPath.Theme.DROP)continue;if(!near(n,player.getX(),player.getY(),player.getZ(),34))continue;
+        for(int index:stations){var n=nodes.get(index);if(!near(n,cam.x,cam.y,cam.z,STATIC_LOOKAHEAD))continue;
             stack.pushPose();stack.translate(n.x(),n.y(),n.z());stack.mulPose(Axis.YP.rotationDegrees((float)-Math.toDegrees(Math.atan2(n.nz(),n.nx()))));
-            List<Box> staticProp=s.props.get(index);SceneSlot slot=s.slots.getOrDefault(index,new SceneSlot(0,1));if(staticProp==null){staticProp=List.copyOf(station(n.theme(),index,slot));s.props.put(index,staticProp);if(s.props.size()>80){var it=s.props.keySet().iterator();it.next();it.remove();}}
+            List<Box> staticProp=s.props.getOrDefault(index,List.of());SceneSlot slot=s.slots.getOrDefault(index,new SceneSlot(0,1));
             submit(ctx,stack,staticProp);
-            if(gallery(n.theme())&&near(n,player.getX(),player.getY(),player.getZ(),27)){
-                List<Box> dolls=new ArrayList<>();for(int side:new int[]{-1,1})perform(dolls,n.theme(),vignette(n.theme(),slot,side),side,index,animation);submit(ctx,stack,dolls);
+            if(gallery(n.theme())){
+                // During descents or at long range the following gallery's models
+                // remain visible in their static pose; only nearby scenic animations pause.
+                if(currentTheme!=SmallWorldPath.Theme.DROP&&near(n,cam.x,cam.y,cam.z,ANIMATED_RANGE)){
+                    List<Box> dolls=new ArrayList<>();for(int side:new int[]{-1,1})perform(dolls,n.theme(),vignette(n.theme(),slot,side),side,index,animation);submit(ctx,stack,dolls);
+                }else submit(ctx,stack,s.posedDolls.getOrDefault(index,List.of()));
             }else if(tunnel(n.theme())){List<Box> stars=new ArrayList<>();for(int side:new int[]{-1,1})for(int j=0;j<3;j++){double glow=.08+(.04*Math.sin(animation*.004+index+j));center(stars,Mat.PAINT,side*4.98,1.1+j*1.18,-2+j*.8,glow,glow,.09,0xfffff1a6);}submit(ctx,stack,stars);}
             stack.popPose();
         }
@@ -282,8 +314,11 @@ public final class PartySmallWorld {
         Map.entry('5',"1F10101E01011E"),Map.entry('6',"0E10101E11110E"),Map.entry('7',"1F010204080808"),Map.entry('8',"0E11110E11110E"),Map.entry('9',"0E11110F01010E"),Map.entry('-',"0000001F000000"),Map.entry('_',"0000000000001F"));
     private static void sign(List<Box> b,String text,double x,double y,double z,double px,int c){
         String word=text.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9 &_-]"," ");
+        // Boat approaches along local +Z: screen-right is local -X. Mirror each
+        // glyph stroke about the plaque center so its front (-Z) reads normally.
+        // The canal-side mapping below also inherits the correct handedness.
         double start=x-(word.length()*6-1)*px/2;
-        for(int i=0;i<word.length();i++){String glyph=FONT.getOrDefault(word.charAt(i),FONT.get(' '));for(int row=0;row<7;row++){int bits=Integer.parseInt(glyph.substring(row*2,row*2+2),16);int col=0;while(col<5){if((bits&(1<<(4-col)))==0){col++;continue;}int first=col;while(col<5&&(bits&(1<<(4-col)))!=0)col++;box(b,Mat.PAINT,start+(i*6+first)*px,y+(6-row)*px,z,(col-first)*px*.97,px*.91,.025,c);}}}
+        for(int i=0;i<word.length();i++){String glyph=FONT.getOrDefault(word.charAt(i),FONT.get(' '));for(int row=0;row<7;row++){int bits=Integer.parseInt(glyph.substring(row*2,row*2+2),16);int col=0;while(col<5){if((bits&(1<<(4-col)))==0){col++;continue;}int first=col;while(col<5&&(bits&(1<<(4-col)))!=0)col++;double w=(col-first)*px*.97, left=start+(i*6+first)*px;box(b,Mat.PAINT,2*x-left-w,y+(6-row)*px,z,w,px*.91,.025,c);}}}
     }
     private static void panel(List<Box> b,double x,double z,SmallWorldPath.Theme t){
         double low=-.48;center(b,Mat.QUARTZ,x,low+.11,z,1.56,.22,2.50,0xffffffff);
@@ -777,18 +812,25 @@ public final class PartySmallWorld {
         surface(out,p,v(x,y,z),v(X,y,z),v(X,y,Z),v(x,y,Z),shade(c,.65),tile);
     }
     private static Vec3 lerp(Vec3 a,Vec3 b,Vec3 c,Vec3 d,double u,double v){return a.scale((1-u)*(1-v)).add(b.scale(u*(1-v))).add(c.scale(u*v)).add(d.scale((1-u)*v));}
-    private static void surface(VertexConsumer out,PoseStack.Pose p,Vec3 a,Vec3 b,Vec3 c,Vec3 d,int color,boolean repeat){
-        double w=b.subtract(a).length(),h=d.subtract(a).length();if(w<1e-6||h<1e-6)return;
-        Vec3 normal=b.subtract(a).cross(d.subtract(a)).normalize();
+    private static void surface(VertexConsumer out,PoseStack.Pose p,Vec3 a,Vec3 b,Vec3 c,Vec3 d,int color,boolean repeat){surface(out,p,a,b,c,d,color,repeat,0,0,0);}
+    private static void surface(VertexConsumer out,PoseStack.Pose p,Vec3 a,Vec3 b,Vec3 c,Vec3 d,int color,boolean repeat,double ox,double oy,double oz){
+        double ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=d.x-a.x,vy=d.y-a.y,vz=d.z-a.z,w=Math.sqrt(ux*ux+uy*uy+uz*uz),h=Math.sqrt(vx*vx+vy*vy+vz*vz);
+        if(w<1e-6||h<1e-6)return;double nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,n=Math.sqrt(nx*nx+ny*ny+nz*nz);if(n<1e-9)return;
+        float normalX=(float)(nx/n),normalY=(float)(ny/n),normalZ=(float)(nz/n);
         int u=repeat?Math.max(1,Math.min(12,(int)Math.ceil(w))):1,v=repeat?Math.max(1,Math.min(12,(int)Math.ceil(h))):1;
+        float uw=(float)Math.min(1,w/u),vh=(float)Math.min(1,h/v);
+        // No temporary Vec3 products per tessellated vertex; large authored
+        // scenes kept at their original world positions and texture tiling.
         for(int row=0;row<v;row++)for(int col=0;col<u;col++){
             double u0=col/(double)u,u1=(col+1)/(double)u,v0=row/(double)v,v1=(row+1)/(double)v;
-            float uw=(float)Math.min(1,w/u),vh=(float)Math.min(1,h/v);
-            vertex(out,p,lerp(a,b,c,d,u0,v0),0,vh,normal,color);
-            vertex(out,p,lerp(a,b,c,d,u1,v0),uw,vh,normal,color);
-            vertex(out,p,lerp(a,b,c,d,u1,v1),uw,0,normal,color);
-            vertex(out,p,lerp(a,b,c,d,u0,v1),0,0,normal,color);
+            vertexAt(out,p,a,b,c,d,u0,v0,ox,oy,oz,0,vh,normalX,normalY,normalZ,color);
+            vertexAt(out,p,a,b,c,d,u1,v0,ox,oy,oz,uw,vh,normalX,normalY,normalZ,color);
+            vertexAt(out,p,a,b,c,d,u1,v1,ox,oy,oz,uw,0,normalX,normalY,normalZ,color);
+            vertexAt(out,p,a,b,c,d,u0,v1,ox,oy,oz,0,0,normalX,normalY,normalZ,color);
         }
     }
-    private static void vertex(VertexConsumer o,PoseStack.Pose p,Vec3 v,float u,float t,Vec3 n,int color){o.addVertex(p,(float)v.x,(float)v.y,(float)v.z).setColor(color).setUv(u,t).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LIGHT).setNormal(p,(float)n.x,(float)n.y,(float)n.z);}
+    private static void vertexAt(VertexConsumer o,PoseStack.Pose p,Vec3 a,Vec3 b,Vec3 c,Vec3 d,double u,double v,double ox,double oy,double oz,float tu,float tv,float nx,float ny,float nz,int color){
+        double A=(1-u)*(1-v),B=u*(1-v),C=u*v,D=(1-u)*v;
+        o.addVertex(p,(float)(a.x*A+b.x*B+c.x*C+d.x*D-ox),(float)(a.y*A+b.y*B+c.y*C+d.y*D-oy),(float)(a.z*A+b.z*B+c.z*C+d.z*D-oz)).setColor(color).setUv(tu,tv).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LIGHT).setNormal(p,nx,ny,nz);
+    }
 }

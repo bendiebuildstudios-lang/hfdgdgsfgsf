@@ -7,6 +7,7 @@ final class SmallWorldPath {
     static final long REFERENCE_DURATION=878602;
     static final double STEP=2.5, HALF_WIDTH=5.25, MASK_RADIUS=6.35;
     static final long BUCKET_MS=10_000;
+    static final double DISTANCE_BUCKET=12.0;
     enum Theme {
         LOAD("Welcome",0xffe5bb91,0xffdca677,0xffec93a6),
         DISPATCH("Covered canal",0xff8ebcbe,0xffe7d4a9,0xffdc89b1),
@@ -49,8 +50,9 @@ final class SmallWorldPath {
     private final RidePathRecording.Route source;
     private final List<Node> nodes;
     private final Map<Integer,Map<Long,BitSet>> buckets;
+    private final Map<Integer,Mask> distanceWindows;
     private final long duration;
-    private SmallWorldPath(RidePathRecording.Route source,List<Node> nodes,long duration,Map<Integer,Map<Long,BitSet>> buckets){this.source=source;this.nodes=List.copyOf(nodes);this.duration=duration;this.buckets=Map.copyOf(buckets);}
+    private SmallWorldPath(RidePathRecording.Route source,List<Node> nodes,long duration,Map<Integer,Map<Long,BitSet>> buckets,Map<Integer,Mask> distanceWindows){this.source=source;this.nodes=List.copyOf(nodes);this.duration=duration;this.buckets=Map.copyOf(buckets);this.distanceWindows=Map.copyOf(distanceWindows);}
     RidePathRecording.Route source(){return source;} List<Node> nodes(){return nodes;} long duration(){return duration;}
     double length(){return nodes.getLast().distance();}
     static Theme theme(long ms,long duration){
@@ -102,15 +104,27 @@ final class SmallWorldPath {
             if(h>.08){lastNx=dz/h;lastNz=-dx/h;}
             Theme theme=theme(p.ms(),best);nodes.add(new Node(p.ms(),p.x(),p.y(),p.z(),p.distance(),lastNx,lastNz,theme));
         }
-        Map<Integer,Map<Long,BitSet>> buckets=new HashMap<>();
+        Map<Integer,Map<Long,BitSet>> buckets=new HashMap<>(),distanceBuckets=new HashMap<>();
         for(int i=0;i<nodes.size()-1;i++){
             Node a=nodes.get(i),b=nodes.get(i+1);int steps=Math.max(1,(int)Math.ceil((b.distance()-a.distance())/1.0));
             for(int n=0;n<=steps;n++){double f=n/(double)steps;long ms=Math.round(a.ms()+(b.ms()-a.ms())*f);
                 Map<Long,BitSet> mask=buckets.computeIfAbsent((int)(ms/BUCKET_MS),k->new HashMap<>());
-                stamp(mask,a.x()+(b.x()-a.x())*f,a.y()+(b.y()-a.y())*f,a.z()+(b.z()-a.z())*f);
+                double x=a.x()+(b.x()-a.x())*f,y=a.y()+(b.y()-a.y())*f,z=a.z()+(b.z()-a.z())*f;
+                stamp(mask,x,y,z);
+                double d=a.distance()+(b.distance()-a.distance())*f;
+                stamp(distanceBuckets.computeIfAbsent(distanceBucket(d),k->new HashMap<>()),x,y,z);
             }
         }
-        return new SmallWorldPath(route,nodes,best,buckets);
+        // Precompute immutable contiguous arc-length windows off-thread. A slow
+        // boarding/gallery segment still has at least 72 blocks of masked route
+        // ahead; a fast descent can't suddenly allocate an oversized time window.
+        Map<Integer,Mask> distanceWindows=new HashMap<>();
+        for(int current=0;current<=distanceBucket(distance);current++){
+            Map<Long,BitSet> merged=new HashMap<>();
+            for(int i=current-2;i<=current+6;i++){Map<Long,BitSet> b=distanceBuckets.get(i);if(b!=null)b.forEach((k,v)->merged.compute(k,(key,old)->{if(old==null)return (BitSet)v.clone();old.or(v);return old;}));}
+            distanceWindows.put(current,new Mask(merged));
+        }
+        return new SmallWorldPath(route,nodes,best,buckets,distanceWindows);
     }
     private static void stamp(Map<Long,BitSet> mask,double x,double y,double z){
         int y0=(int)Math.floor(y-2.15),y1=(int)Math.floor(y+6.25);
@@ -129,6 +143,8 @@ final class SmallWorldPath {
         for(int i=current-2;i<=current+3;i++){Map<Long,BitSet> b=buckets.get(i);if(b==null)continue;b.forEach((k,v)->merged.compute(k,(key,old)->{if(old==null)return (BitSet)v.clone();old.or(v);return old;}));}
         return new Mask(merged);
     }
+    static int distanceBucket(double distance){return (int)Math.floor(Math.max(0,distance)/DISTANCE_BUCKET);}
+    Mask maskDistance(double distance){Mask window=distanceWindows.get(distanceBucket(Math.min(length(),distance)));return window==null?Mask.empty():window;}
     Match nearest(double x,double y,double z,int hint,double prior){
         int lo=Math.max(0,hint-3),hi=Math.min(nodes.size()-2,hint+12);
         Match best=null;double quality=Double.POSITIVE_INFINITY;

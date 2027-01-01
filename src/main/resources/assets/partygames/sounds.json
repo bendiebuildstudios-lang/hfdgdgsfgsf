@@ -8821,5 +8821,11 @@
   },
   "events/small_world_exit": {
     "sounds": [{"name": "partygames:events/small_world_exit", "stream": true}]
+  },
+  "events/small_world_release_full": {
+    "sounds": [{"name": "partygames:events/small_world_release_full", "stream": true}]
+  },
+  "events/small_world_classic_full": {
+    "sounds": [{"name": "partygames:events/small_world_classic_full", "stream": true}]
   }
 }
