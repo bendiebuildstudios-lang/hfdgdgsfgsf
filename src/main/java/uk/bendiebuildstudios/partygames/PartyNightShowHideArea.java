@@ -34,6 +34,7 @@ public final class PartyNightShowHideArea {
     private static boolean supported(){
         return !SODIUM||sodiumReadyWorld!=null&&sodiumReadyWorld==Minecraft.getInstance().level&&SodiumNightShowCompat.available();
     }
+    static boolean corridorMaskSupported(){return supported();}
     private static String rendererStatus(){
         return !SODIUM?"vanilla renderer supported":supported()?"Sodium render-slice mask ready":"Sodium mask hook not ready or unsupported";
     }
@@ -237,7 +238,7 @@ public final class PartyNightShowHideArea {
         return hidden(level,pos.getX(),pos.getY(),pos.getZ());
     }
     public static boolean hidden(ClientLevel level,int x,int y,int z){
-        Active a=active;return a!=null&&a.world==level&&a.bounds.contains(x,y,z);
+        Active a=active;return (a!=null&&a.world==level&&a.bounds.contains(x,y,z))||PartySmallWorld.hidden(level,x,y,z);
     }
     static boolean previewVisible(){Active a=active;return a!=null&&a.preview&&a.world==Minecraft.getInstance().level;}
     private static void line(VertexConsumer out,PoseStack.Pose pose,double a,double b,double c,double x,double y,double z){

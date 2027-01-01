@@ -70,6 +70,10 @@ final class PartyRideRecorder {
         if(!candidate.getParent().equals(root)||!Files.isRegularFile(candidate))throw new IOException("Recording not found.");
         return candidate;
     }
+    /** Same private local-file resolver used by the recording preview; no network/file export. */
+    static RidePathRecording.Route readLocalRecording(String request)throws IOException{return RidePathRecording.read(file(request));}
+    static List<String> localRecordings(){return files();}
+    static boolean matchesLocalWorld(RidePathRecording.Route route){return connected()&&route.scope().equals(scope())&&route.dimension().equals(dimension());}
     private static long fileTime(String n){try{return Files.getLastModifiedTime(DIR.resolve(n)).toMillis();}catch(IOException e){return 0;}}
     private static int start(FabricClientCommandSource src,String requested){
         if(!connected())return say(src,"Enter the ride world first.",false);
