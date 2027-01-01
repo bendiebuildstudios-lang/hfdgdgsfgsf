@@ -73,7 +73,7 @@ public final class PartyNightShow {
     private static float previewPlane;
     private static float sampledPlane;
     private record Pending(PartyNightShowSetup.Stage stage,Object world,boolean practice){}
-    private record Cell(float x,float y,float z,float halfW,float halfH,int pixel,float nx,float nz){Cell(float x,float y,float z,float halfW,float halfH,int pixel){this(x,y,z,halfW,halfH,pixel,Float.NaN,Float.NaN);}}
+    private record Cell(float x,float y,float z,float halfW,float halfH,int pixel,float nx,float nz,float ny){Cell(float x,float y,float z,float halfW,float halfH,int pixel,float nx,float nz){this(x,y,z,halfW,halfH,pixel,nx,nz,0);}Cell(float x,float y,float z,float halfW,float halfH,int pixel){this(x,y,z,halfW,halfH,pixel,Float.NaN,Float.NaN,0);}}
     private PartyNightShow(){}
 
     private static int feedback(FabricClientCommandSource src,String message,boolean ok){
@@ -82,7 +82,7 @@ public final class PartyNightShow {
     private static void notice(String message){
         var c=Minecraft.getInstance();if(c.player!=null)c.player.sendSystemMessage(Component.literal("§b"+message));
     }
-    private static boolean hasProjection(PartyNightShowSetup.Stage s){return s!=null&&s.width()>=2&&s.height()>=2&&(s.projection().angle()!=null||!s.facade().isEmpty());}
+    private static boolean hasProjection(PartyNightShowSetup.Stage s){return s!=null&&s.width()>=2&&s.height()>=2&&(s.projection().perspective()!=null||s.projection().angle()!=null||!s.facade().isEmpty());}
     private static boolean inWorld(PartyNightShowSetup.Stage s){
         var c=Minecraft.getInstance();return s!=null&&c.level!=null&&s.dimension().equals(c.level.dimension().toString())&&s.worldKey().equals(PartyNightShowSetup.scope());
     }
@@ -280,6 +280,7 @@ public final class PartyNightShow {
     }
     private static List<Cell> layout(PartyNightShowSetup.Stage current,int sourceW,int sourceH){
         if(current==null||current.center()==null)return List.of();
+        if(current.projection().perspective()!=null)return perspectiveLayout(current,sourceW,sourceH);
         if(current.projection().angle()!=null)return current.projection().smooth()?angledLayout(current,sourceW,sourceH):conformingLayout(current,sourceW,sourceH);
         var out=new ArrayList<Cell>();var center=current.center();var p=current.projection();
         int w=current.width(),h=current.height(),stride=NightShowProjectionLayout.stride(w,h,MAX_CELLS);
@@ -292,6 +293,48 @@ public final class PartyNightShow {
             // The sampled block's outward surface is the anchor; stride tiles fill the gaps between scan rays.
             out.add(new Cell((float)(sample.x()+.5+nx*depth+rx*side-center.x()),(float)(sample.y()+.5+up-center.y()),
                 (float)(sample.z()+.5+nz*depth+rz*side-center.z()),(float)(tile.halfW()+.002),(float)(tile.halfH()+.002),tile.pixel()));
+        }
+        return List.copyOf(out);
+    }
+    /** Camera tangent-plane fit from the saved audience viewer. The optional
+     * user calibration file may specify a tighter plane and independent UV grid. */
+    static TowerPerspectiveProjection.Settings defaultPerspective(PartyNightShowSetup.Stage s){
+        var v=s.viewer();if(v==null)throw new IllegalArgumentException("Set the saved audience position first.");
+        if(v.x()>=s.minX()&&v.x()<s.maxX()+1&&v.z()>=s.minZ()&&v.z()<s.maxZ()+1&&v.y()+1.62>=s.minY()&&v.y()+1.62<s.maxY()+1)throw new IllegalArgumentException("Audience eye must be outside the stage.");
+        var feet=new TowerPerspectiveProjection.Vec(v.x(),v.y(),v.z());
+        double dx=(s.minX()+s.maxX()+1)*.5-v.x(),dy=(s.minY()+s.maxY()+1)*.5-v.y()-1.62,dz=(s.minZ()+s.maxZ()+1)*.5-v.z();
+        double yaw=Math.toDegrees(Math.atan2(-dx,dz)),pitch=-Math.toDegrees(Math.atan2(dy,Math.hypot(dx,dz)));
+        double plane=medianSurface(s);
+        var provisional=new TowerPerspectiveProjection.Settings(yaw,pitch,1.62,0,0,1,1,plane,List.of());
+        var camera=TowerPerspectiveProjection.Camera.of(feet,provisional);
+        double left=Double.POSITIVE_INFINITY,right=Double.NEGATIVE_INFINITY,bottom=Double.POSITIVE_INFINITY,top=Double.NEGATIVE_INFINITY;
+        for(double X:new double[]{s.minX(),s.maxX()+1})for(double Y:new double[]{s.minY(),s.maxY()+1})for(double Z:new double[]{s.minZ(),s.maxZ()+1}){
+            var uv=camera.project(new TowerPerspectiveProjection.Vec(X,Y,Z));if(uv==null)throw new IllegalArgumentException("Audience is too close to the stage box; move farther back.");
+            left=Math.min(left,uv[0]);right=Math.max(right,uv[0]);bottom=Math.min(bottom,1-uv[1]);top=Math.max(top,1-uv[1]);
+        }
+        return new TowerPerspectiveProjection.Settings(yaw,pitch,1.62,left,bottom,right-left,top-bottom,plane,List.of());
+    }
+    /** Fixed audience camera sees true exposed vertical, upper and underside
+     * block faces. Source UVs are sampled at bounded world-face subtiles. */
+    private static List<Cell> perspectiveLayout(PartyNightShowSetup.Stage s,int w,int h){
+        var level=Minecraft.getInstance().level;var v=s.viewer();if(level==null||v==null)return List.of();
+        var p=s.projection();var camera=TowerPerspectiveProjection.Camera.of(new TowerPerspectiveProjection.Vec(v.x(),v.y(),v.z()),p.perspective());
+        var bounds=new TowerPerspectiveProjection.Bounds(s.minX(),s.minY(),s.minZ(),s.maxX(),s.maxY(),s.maxZ());
+        var survey=TowerSurveyEditor.surveyView();var block=new net.minecraft.core.BlockPos.MutableBlockPos();
+        var faces=TowerPerspectiveProjection.visible(camera,bounds,w,h,(x,y,z)->{
+            if(survey!=null)return survey.surfaceSample(x,y,z);
+            block.set(x,y,z);if(!level.hasChunkAt(block))return -1;var state=level.getBlockState(block);
+            return !state.isAir()&&!state.is(net.minecraft.tags.BlockTags.LEAVES)&&state.getFluidState().isEmpty()?1:0;
+        });
+        int[] wanted=new int[faces.size()];for(int i=0;i<wanted.length;i++)wanted[i]=TowerPerspectiveProjection.subdivisions(camera,faces.get(i),w,h);
+        int[] counts=TowerPerspectiveProjection.budget(wanted,MAX_SURFACE_CELLS);var out=new ArrayList<Cell>(Math.min(MAX_SURFACE_CELLS,faces.size()*4));var c=s.center();
+        for(int i=0;i<faces.size();i++){
+            var f=faces.get(i);int n=counts[i];float half=.5f/n+.0003f;
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                var center=f.point((x+.5)/n-.5,(y+.5)/n-.5);int pixel=camera.pixel(center,w,h);if(pixel<0)continue;
+                out.add(new Cell((float)(center.x()+f.nx()*p.depth()-c.x()),(float)(center.y()+f.ny()*p.depth()-c.y()),(float)(center.z()+f.nz()*p.depth()-c.z()),half,half,pixel,f.nx(),f.nz(),f.ny()));
+                if(out.size()>=MAX_SURFACE_CELLS)return List.copyOf(out);
+            }
         }
         return List.copyOf(out);
     }
@@ -492,12 +535,15 @@ public final class PartyNightShow {
         return List.copyOf(out);
     }
     private static void surfaceQuad(VertexConsumer out,PoseStack.Pose pose,Cell tile,float nx,float nz,int color){
+        if(tile.ny()!=0){float x=tile.x(),y=tile.y(),z=tile.z(),w=tile.halfW(),h=tile.halfH()*tile.ny();
+            vertex3(out,pose,x-w,y,z+h,0,1,0,tile.ny(),0,color);vertex3(out,pose,x+w,y,z+h,1,1,0,tile.ny(),0,color);vertex3(out,pose,x+w,y,z-h,1,0,0,tile.ny(),0,color);vertex3(out,pose,x-w,y,z-h,0,0,0,tile.ny(),0,color);return;}
         float fx=Float.isNaN(tile.nx())?nx:tile.nx(),fz=Float.isNaN(tile.nz())?nz:tile.nz();
         quad(out,pose,tile.x(),tile.y(),tile.z(),tile.halfW(),tile.halfH(),fz,-fx,fx,fz,color);
     }
     private static float medianSurface(PartyNightShowSetup.Stage current){
+        var perspective=current.projection().perspective();if(perspective!=null&&perspective.dronePlane()!=null)return perspective.dronePlane().floatValue();
         var c=current.center();float nx=normalX(current),nz=normalZ(current);
-        if(current.projection().angle()!=null){var mapped=stage==current?cells:previewCellsStage==current?previewCells:List.<Cell>of();if(!mapped.isEmpty()){double[] ds=mapped.stream().mapToDouble(t->t.x()*nx+t.z()*nz).sorted().toArray();return (float)(ds[ds.length/2]-current.projection().depth());}}
+        if(current.projection().angle()!=null&&perspective==null){var mapped=stage==current?cells:previewCellsStage==current?previewCells:List.<Cell>of();if(!mapped.isEmpty()){double[] ds=mapped.stream().mapToDouble(t->t.x()*nx+t.z()*nz).sorted().toArray();return (float)(ds[ds.length/2]-current.projection().depth());}}
         if(current.facade().isEmpty())return (float)((current.frontX()-c.x())*nx+(current.frontZ()-c.z())*nz);
         double[] levels=current.facade().stream().mapToDouble(f->(f.x()+.5-c.x())*nx+(f.z()+.5-c.z())*nz+.5).sorted().toArray();
         int mid=levels.length/2;return(float)(levels.length%2==0?(levels[mid-1]+levels[mid])*.5:levels[mid]);
@@ -647,7 +693,6 @@ public final class PartyNightShow {
         vertex(out,p,x-dx,y-h,z-dz,0,1,nx,nz,color);vertex(out,p,x+dx,y-h,z+dz,1,1,nx,nz,color);
         vertex(out,p,x+dx,y+h,z+dz,1,0,nx,nz,color);vertex(out,p,x-dx,y+h,z-dz,0,0,nx,nz,color);
     }
-    private static void vertex(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float u,float v,float nx,float nz,int color){
-        out.addVertex(p,x,y,z).setColor(color).setUv(u,v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(p,nx,0,nz);
-    }
+    private static void vertex(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float u,float v,float nx,float nz,int color){vertex3(out,p,x,y,z,u,v,nx,0,nz,color);}
+    private static void vertex3(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float u,float v,float nx,float ny,float nz,int color){out.addVertex(p,x,y,z).setColor(color).setUv(u,v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(p,nx,ny,nz);}
 }

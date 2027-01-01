@@ -505,3 +505,11 @@ tasks.named("check").configure { dependsOn("verifyRideBeatSaberImport") }
 
 // Smoke checks are executable mains run by verifyRideBeatSaberImport, not JUnit tests.
 tasks.named("test").configure { failOnNoDiscoveredTests = false }
+
+// Verify opt-in perspective geometry through its pure-Java smoke test.
+tasks.register("verifyTowerPerspective", JavaExec) {
+    dependsOn(tasks.named("testClasses"))
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "uk.bendiebuildstudios.partygames.TowerPerspectiveProjectionSmoke"
+}
+tasks.named("check").configure { dependsOn("verifyTowerPerspective") }
