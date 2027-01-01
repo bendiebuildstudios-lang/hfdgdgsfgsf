@@ -21,10 +21,13 @@ final class RideLyricCueAudio {
     private static Clip playing;
     private static Object world;
     private static boolean loading;
-    private static long generation;
+    private static long generation,playingFrom;
+    /** Local clip playhead for the editor's raw timed preview, not the game clock. */
+    static synchronized long positionMs(){return playing==null?-1:playingFrom+playing.getMicrosecondPosition()/1000;}
+    static synchronized boolean busy(){return loading||playing!=null;}
     private RideLyricCueAudio(){}
     static synchronized void stop(){
-        generation++;world=null;Clip old=playing;playing=null;
+        generation++;world=null;playingFrom=0;Clip old=playing;playing=null;
         if(old!=null)try{old.stop();old.close();}catch(RuntimeException ignored){}
     }
     static synchronized void tick(Minecraft mc){
@@ -40,8 +43,8 @@ final class RideLyricCueAudio {
             synchronized(RideLyricCueAudio.class){
                 loading=false;if(token!=generation||mc.level!=world||mc.player==null){if(clip!=null)clip.close();return;}
                 if(error!=null){world=null;Throwable problem=error.getCause()!=null?error.getCause():error;report.accept("Cue playback unavailable: "+problem.getMessage()+". Use /ride lyrics preview for the full song.");return;}
-                playing=clip;
-                clip.addLineListener(e->{if(e.getType()==LineEvent.Type.STOP)synchronized(RideLyricCueAudio.class){if(playing==clip){playing=null;world=null;clip.close();}}});
+                playing=clip;playingFrom=start;
+                clip.addLineListener(e->{if(e.getType()==LineEvent.Type.STOP)synchronized(RideLyricCueAudio.class){if(playing==clip){playing=null;world=null;playingFrom=0;clip.close();}}});
                 try{clip.start();report.accept("Listening: "+RideLyricDraft.time(start)+" – "+RideLyricDraft.time(end)+".");}
                 catch(RuntimeException ex){stop();report.accept("Your audio device could not play the excerpt. Use /ride lyrics preview.");}
             }

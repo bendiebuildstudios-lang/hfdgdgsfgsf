@@ -16,6 +16,8 @@ final class RideLyricDraft {
     private final String[] text;
     private int cursor;
     private boolean dirty;
+    // Untyped/uncommitted editor buffers are local draft state only, not LRC output.
+    private final Map<Integer,String> editorBuffers=new HashMap<>();
     private RideLyricDraft(String id,String title,long duration,List<Long> times,String[] text){
         if(id==null||!id.matches("[a-z0-9_-]{1,40}")||title==null||title.isBlank()||title.length()>80||duration<1000||duration>600000||times.isEmpty()||times.size()>MAX)throw new IllegalArgumentException("Invalid lyric draft or too many line markers.");
         this.id=id;this.title=title;this.duration=duration;this.times=List.copyOf(times);this.text=text;
@@ -38,7 +40,10 @@ final class RideLyricDraft {
     long duration(){return duration;}
     int size(){return times.size();}
     int cursor(){return cursor;}
-    boolean dirty(){return dirty;}
+    boolean dirty(){return dirty||!editorBuffers.isEmpty();}
+    boolean hasEditorBuffers(){return !editorBuffers.isEmpty();}
+    String editorText(){if(atEnd())return "";return editorBuffers.getOrDefault(cursor,text[cursor]==null?"":text[cursor]);}
+    void rememberEditorText(String supplied){if(atEnd()||supplied==null)return;String original=text[cursor]==null?"":text[cursor];if(original.equals(supplied))editorBuffers.remove(cursor);else editorBuffers.put(cursor,supplied.substring(0,Math.min(180,supplied.length())));}
     boolean atEnd(){return cursor>=size();}
     long currentTime(){return atEnd()?-1:times.get(cursor);}
     long nextTime(){return cursor+1<size()?times.get(cursor+1):duration;}
@@ -49,14 +54,16 @@ final class RideLyricDraft {
     boolean next(){if(atEnd())return false;cursor++;return true;}
     boolean prev(){if(cursor==0)return false;cursor--;return true;}
     boolean go(int oneBased){if(oneBased<1||oneBased>size())return false;cursor=oneBased-1;return true;}
-    boolean edit(String supplied){
+    boolean setCurrentText(String supplied){
         if(atEnd()||supplied==null)return false;String value=supplied.strip();
         if(value.isBlank()||value.length()>180||value.codePoints().anyMatch(Character::isISOControl))return false;
         // A leading timestamp would become an extra LRC tag; do not silently mis-time it.
         if(value.matches("^\\[\\d{1,2}:\\d{2}(?:[.:]\\d{1,3})?\\].*"))return false;
-        text[cursor]=value;dirty=true;cursor++;return true;
+        if(!Objects.equals(text[cursor],value)){text[cursor]=value;dirty=true;}
+        editorBuffers.remove(cursor);return true;
     }
-    boolean skip(){if(atEnd())return false;text[cursor]="";dirty=true;cursor++;return true;}
+    boolean edit(String supplied){if(!setCurrentText(supplied))return false;cursor++;return true;}
+    boolean skip(){if(atEnd())return false;text[cursor]="";editorBuffers.remove(cursor);dirty=true;cursor++;return true;}
     List<RideLyrics.Cue> cues(){
         var out=new ArrayList<RideLyrics.Cue>();for(int i=0;i<size();i++)if(text[i]!=null&&!text[i].isBlank())out.add(new RideLyrics.Cue(times.get(i),text[i]));return List.copyOf(out);
     }
@@ -65,6 +72,7 @@ final class RideLyricDraft {
         var out=new StringBuilder();for(var cue:cues())out.append('[').append(time(cue.ms())).append(']').append(cue.text()).append('\n');return out.toString();
     }
     Saved save(Path directory,boolean replace)throws IOException{
+        if(!editorBuffers.isEmpty())throw new IOException("Uncommitted editor text remains. Return to those cues and use Done or Skip before saving.");
         if(!complete())throw new IOException("Some markers still need text. Edit or skip them before saving.");
         if(filled()==0)throw new IOException("No supplied lyric text to save.");
         Files.createDirectories(directory);Path file=directory.resolve(id+".lrc");

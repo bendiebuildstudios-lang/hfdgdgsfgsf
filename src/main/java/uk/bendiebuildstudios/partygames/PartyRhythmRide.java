@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -217,37 +218,40 @@ public final class PartyRhythmRide {
         src.sendFeedback(Component.literal("§f"+text+" §7• "+d.resolved()+"/"+d.size()+" marked"));
         return 1;
     }
+    private static RideLyricDraft draftFromChart(Song song,String key)throws Exception{
+        Path local=CHART_DIR.resolve(song.id()+".json");
+        if(!Files.isRegularFile(local)||Files.size(local)>2_000_000)throw new IOException("No local recorded chart for "+song.id()+". Record or select your saved difficulty first.");
+        JsonObject raw=JsonParser.parseString(Files.readString(local)).getAsJsonObject();
+        if(raw.get("durationMs").getAsLong()!=song.duration())throw new IllegalArgumentException("Local chart duration changed.");
+        JsonObject charts=raw.getAsJsonObject("charts");JsonArray notes=charts==null?null:charts.getAsJsonArray(key);
+        if(notes==null||notes.isEmpty()||notes.size()>5000)throw new IOException("No local "+key+" timestamps found.");
+        var times=new ArrayList<Long>();for(var item:notes)times.add(item.getAsJsonObject().get("ms").getAsLong());
+        return RideLyricDraft.fromTimes(song.id(),song.title(),song.duration(),times);
+    }
     private static int convertLyrics(FabricClientCommandSource src,String difficulty){
         if(!canReplaceDraft(src))return 0;Song song=selectedLyricSong();if(song==null)return message(src,"Select a song first.",false);
         try{
             String key=Difficulty.parse(difficulty.replace("+","plus").replace("_","")).name().toLowerCase(Locale.ROOT);
-            Path local=CHART_DIR.resolve(song.id()+".json");
-            if(!Files.isRegularFile(local)||Files.size(local)>2_000_000)return message(src,"No local recorded chart for "+song.id()+". Record or select your saved difficulty first.",false);
-            JsonObject raw=JsonParser.parseString(Files.readString(local)).getAsJsonObject();
-            if(raw.get("durationMs").getAsLong()!=song.duration())throw new IllegalArgumentException("Local chart duration changed.");
-            JsonObject charts=raw.getAsJsonObject("charts");JsonArray notes=charts==null?null:charts.getAsJsonArray(key);
-            if(notes==null||notes.isEmpty()||notes.size()>5000)return message(src,"No local "+key+" timestamps found.",false);
-            var times=new ArrayList<Long>();for(var item:notes)times.add(item.getAsJsonObject().get("ms").getAsLong());
-            lyricDraft=RideLyricDraft.fromTimes(song.id(),song.title(),song.duration(),times);
-            src.sendFeedback(Component.literal("§aConverted "+times.size()+" local "+key+" punches into "+lyricDraft.size()+" lyric-line cues. Chart and audio unchanged. Use /ride lyrics listen, then /ride lyrics edit <text>."));
+            lyricDraft=draftFromChart(song,key);
+            src.sendFeedback(Component.literal("§aConverted local "+key+" timestamps into "+lyricDraft.size()+" lyric-line cues. Chart and audio unchanged. Use /rhythm ride lyrics editor."));
             return draftStatus(src);
         }catch(Exception ex){return message(src,"Could not convert timestamps: "+ex.getMessage(),false);}
     }
     private static long markerFileTime(Path path){try{return Files.getLastModifiedTime(path).toMillis();}catch(Exception ex){return 0;}}
+    private static RideLyricDraft draftFromMarkers(Song song)throws Exception{
+        if(!Files.isDirectory(CHART_DIR))throw new IOException("No lyric marker exports found.");
+        Path file;try(var stream=Files.list(CHART_DIR)){file=stream.filter(p->{String n=p.getFileName().toString();return Files.isRegularFile(p)&&n.startsWith(song.id()+".lyric-timings")&&n.endsWith(".json");}).max(Comparator.comparingLong(PartyRhythmRide::markerFileTime)).orElse(null);}
+        if(file==null||Files.size(file)>128_000)throw new IOException("No valid recorder marker file for "+song.id()+".");
+        var root=JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        if(root.get("version").getAsInt()!=1||!root.get("songId").getAsString().equals(song.id())||root.get("durationMs").getAsLong()!=song.duration())throw new IllegalArgumentException("Marker song or duration does not match selection.");
+        var values=root.getAsJsonArray("markersMs");if(values==null||values.size()>RideLyricMarkers.MAX_MARKERS)throw new IllegalArgumentException("Invalid marker list");
+        var times=new ArrayList<Long>();for(var v:values)times.add(v.getAsLong());
+        return RideLyricDraft.fromTimes(song.id(),song.title(),song.duration(),times);
+    }
     private static int loadMarkers(FabricClientCommandSource src){
         if(!canReplaceDraft(src))return 0;Song song=selectedLyricSong();if(song==null)return message(src,"Select a song first.",false);
-        if(!Files.isDirectory(CHART_DIR))return message(src,"No lyric marker exports found.",false);
-        try{
-            Path file;try(var stream=Files.list(CHART_DIR)){file=stream.filter(p->{String n=p.getFileName().toString();return Files.isRegularFile(p)&&n.startsWith(song.id()+".lyric-timings")&&n.endsWith(".json");}).max(Comparator.comparingLong(PartyRhythmRide::markerFileTime)).orElse(null);}
-            if(file==null||Files.size(file)>128_000)return message(src,"No valid recorder marker file for "+song.id()+".",false);
-            var root=JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-            if(root.get("version").getAsInt()!=1||!root.get("songId").getAsString().equals(song.id())||root.get("durationMs").getAsLong()!=song.duration())throw new IllegalArgumentException("Marker song or duration does not match selection.");
-            var values=root.getAsJsonArray("markersMs");if(values==null||values.size()>RideLyricMarkers.MAX_MARKERS)throw new IllegalArgumentException("Invalid marker list");
-            var times=new ArrayList<Long>();for(var v:values)times.add(v.getAsLong());
-            lyricDraft=RideLyricDraft.fromTimes(song.id(),song.title(),song.duration(),times);
-            src.sendFeedback(Component.literal("§aLoaded "+lyricDraft.size()+" line starts from "+file.getFileName()+". Use /ride lyrics listen then /ride lyrics edit <text>."));
-            return draftStatus(src);
-        }catch(Exception ex){return message(src,"Could not load marker export: "+ex.getMessage(),false);}
+        try{lyricDraft=draftFromMarkers(song);src.sendFeedback(Component.literal("§aLoaded "+lyricDraft.size()+" recorded line starts. Use /rhythm ride lyrics editor."));return draftStatus(src);}
+        catch(Exception ex){return message(src,"Could not load marker export: "+ex.getMessage(),false);}
     }
     private static int loadExistingLyrics(FabricClientCommandSource src){
         if(!canReplaceDraft(src))return 0;Song song=selectedLyricSong();if(song==null)return message(src,"Select a song first.",false);
@@ -299,8 +303,58 @@ public final class PartyRhythmRide {
             return message(src,"Previewing "+song.title()+" with "+cues.size()+" supplied timed lines. No gameplay notes. /ride stop ends preview.",true);
         }catch(RuntimeException ex){stop(false);return message(src,"Could not start audio preview.",false);}
     }
+    /** Read-only sources for the editing screen. Gameplay chart JSON is never written. */
+    static RideLyricDraft editorDraft(){return lyricDraft;}
+    static String editorSongTitle(){Song song=selectedLyricSong();return song==null?"No song selected":song.title();}
+    record LyricEditorResult(boolean ok,boolean confirmReplace,String text){}
+    static LyricEditorResult editorLoad(String kind){
+        if(lyricDraft!=null&&lyricDraft.dirty())return new LyricEditorResult(false,false,"Save the current draft before replacing its timing source.");
+        Song song=selectedLyricSong();if(song==null)return new LyricEditorResult(false,false,"Select a song first.");
+        try{
+            RideLyricDraft next=switch(kind){
+                case "captions"->{var cues=lyricsFor(song.id());if(cues.isEmpty())throw new IOException("No supplied timed lyrics for this song.");yield RideLyricDraft.fromCues(song.id(),song.title(),song.duration(),cues);}
+                case "markers"->draftFromMarkers(song);
+                case "expertplus"->draftFromChart(song,"expertplus");
+                default->throw new IOException("Unknown timing source.");
+            };
+            lyricDraft=next;return new LyricEditorResult(true,false,"Loaded "+next.size()+" cues. Original notes/audio unchanged.");
+        }catch(Exception ex){return new LyricEditorResult(false,false,String.valueOf(ex.getMessage()));}
+    }
+    static LyricEditorResult editorSave(boolean replace){
+        var draft=lyricDraft;if(draft==null)return new LyricEditorResult(false,false,"No lyric draft.");
+        try{var saved=draft.save(CHART_DIR,replace);return new LyricEditorResult(true,false,"Saved "+draft.filled()+" lines to "+saved.file().getFileName()+(saved.backup()==null?".":" • previous LRC backed up."));}
+        catch(FileAlreadyExistsException ex){return new LyricEditorResult(false,true,"Existing LRC unchanged. Choose Replace + backup to save over it.");}
+        catch(Exception ex){return new LyricEditorResult(false,false,String.valueOf(ex.getMessage()));}
+    }
+    static boolean editorListen(boolean leadIn,Consumer<String> report){
+        var d=lyricDraft;if(d==null||d.atEnd()){report.accept("Select a lyric cue first.");return false;}
+        if(game!=null&&finishedAt==0||PartyGameLeave.anyGame()){report.accept("Stop the current game before local cue playback.");return false;}
+        if(game!=null)stop(false);if(SONGS.isEmpty())reloadSongs();Song song=SONGS.get(d.id());
+        if(song==null||song.audio().isBlank()){report.accept("No supplied local audio for this song.");return false;}
+        long from=Math.max(0,d.currentTime()-(leadIn?5000:350)),next=d.cursor()+1<d.size()?d.nextTime():d.currentTime()+3000;
+        long to=Math.min(d.duration(),Math.min(Math.max(next+450,d.currentTime()+500),from+RideLyricCueAudio.MAX_EXCERPT_MS));
+        if(to<=from){report.accept("Cue falls outside the supplied audio duration.");return false;}
+        return RideLyricCueAudio.listen(song.audio(),from,to,report);
+    }
+    private static int openLyricEditor(FabricClientCommandSource src){
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return message(src,"Enter a world first.",false);
+        if(lyricMarkers!=null||calibrating||recording||game!=null&&finishedAt==0)return message(src,"Stop or save your current ride/recording before opening the editor.",false);
+        if(game!=null)stop(false);if(PartyGameLeave.anyGame())return message(src,"Leave the other experience first.",false);
+        Song song=selectedLyricSong();if(song==null)return message(src,"Select a song first.",false);
+        RideLyricCueAudio.stop();String status="Choose a timing source to begin.";
+        // Resume an unsaved draft even if the menu now has another song selected.
+        if(lyricDraft!=null&&!lyricDraft.id().equals(song.id())&&!lyricDraft.dirty())lyricDraft=null;
+        if(lyricDraft==null){
+            var loaded=editorLoad("captions");if(!loaded.ok())loaded=editorLoad("markers");
+            if(loaded.ok())status=loaded.text();
+        }else status=lyricDraft.id().equals(song.id())?"Current draft resumed.":"Resumed unsaved draft for "+lyricDraft.title()+".";
+        String feedback=status;mc.execute(()->mc.gui.setScreen(new PartyRhythmRideLyricScreen(feedback)));
+        return 1;
+    }
     private static LiteralArgumentBuilder<FabricClientCommandSource> lyricEditorCommands(){
         return ClientCommands.literal("lyrics").executes(c->draftStatus(c.getSource()))
+            .then(ClientCommands.literal("editor").executes(c->openLyricEditor(c.getSource())))
+            .then(ClientCommands.literal("menu").executes(c->openLyricEditor(c.getSource())))
             .then(ClientCommands.literal("offset").executes(c->lyricOffsetStatus(c.getSource()))
                 .then(ClientCommands.argument("ms",com.mojang.brigadier.arguments.IntegerArgumentType.integer(-MAX_LYRIC_OFFSET,MAX_LYRIC_OFFSET)).executes(c->changeLyricOffset(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"ms"),false)))
                 .then(ClientCommands.literal("reset").executes(c->changeLyricOffset(c.getSource(),0,false))))
