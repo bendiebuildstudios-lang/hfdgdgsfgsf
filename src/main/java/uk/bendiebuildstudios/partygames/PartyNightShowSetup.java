@@ -79,6 +79,14 @@ public final class PartyNightShowSetup {
             return new Point(x+.5,minY+v+.5,z+.5);
         }
         Stage geometry(int a,int b,int c,int d,int e,int f,Facing direction,Point anchor){return new Stage(name,worldKey,dimension,a,b,c,d,e,f,direction,viewer,anchor,warp,List.of(),watchRadius,projection);}
+        Stage copyTo(String newName,String newScope,String newDimension,int dx,int dy,int dz){
+            // Translate every world-space component together; UVs, projection
+            // scale/rotation, offsets and directional facing remain identical.
+            List<Facade> points=facade.stream().map(f->new Facade(f.x()+dx,f.y()+dy,f.z()+dz,f.u(),f.v())).toList();
+            Projection p=projection.droneAnchor()==null?projection:projection.droneAnchor(projection.droneAnchor().move(dx,dy,dz));
+            return new Stage(newName,newScope,newDimension,minX+dx,minY+dy,minZ+dz,maxX+dx,maxY+dy,maxZ+dz,facing,
+                viewer==null?null:viewer.move(dx,dy,dz),center.move(dx,dy,dz),warp,points,watchRadius,p);
+        }
         Stage withViewer(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,p,center,warp,facade,watchRadius,projection);}
         Stage withCenter(Point p){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,p,warp,facade,watchRadius,projection);}
         Stage withWarp(String value){return new Stage(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,value,facade,watchRadius,projection);}
@@ -309,13 +317,63 @@ public final class PartyNightShowSetup {
     }
     private static int list(FabricClientCommandSource src){var n=names();if(n.isEmpty())return say(src,"No stages saved in this world. Try /amap show listall or /amap show recover last.",false);for(String name:n){var s=named(name);src.sendFeedback(Component.literal("§e"+name+" • "+s.width()+"×"+s.height()+"×"+s.depth()+" • "+s.facade().size()+" samples • warp "+(s.warp().isBlank()?"not set":s.warp())));}return n.size();}
     private static List<Stage> allSaved(){load();return stages.values().stream().sorted(Comparator.comparing(Stage::name,String.CASE_INSENSITIVE_ORDER).thenComparing(Stage::worldKey)).toList();}
+    private static String scopeLabel(Stage s){
+        String key=s.worldKey(),where=key;int divider=key.lastIndexOf('|');if(divider>=0)where=key.substring(0,divider);
+        String label;
+        if(where.startsWith("local:")){
+            String folder="saved world";
+            try{Path path=Path.of(where.substring(6)).getFileName();if(path!=null)folder=path.toString();}catch(RuntimeException ignored){}
+            label="Singleplayer: "+folder;
+        }else if(where.equals("local"))label="Local world";
+        else label="Server: "+where;
+        return label+" / "+s.dimension()+(scope().equals(key)?" (current)":" (other)");
+    }
+    private static String coordinates(Stage s){return "("+s.minX()+","+s.minY()+","+s.minZ()+") → ("+s.maxX()+","+s.maxY()+","+s.maxZ()+")";}
     private static int listAll(FabricClientCommandSource src){
         var all=allSaved();if(stageFileUnreadable)say(src,"Stage file cannot be read and will not be overwritten.",false);
-        for(int i=0;i<all.size();i++){Stage st=all.get(i);src.sendFeedback(Component.literal("§e"+(i+1)+". "+st.name()+" • "+st.width()+"×"+st.height()+"×"+st.depth()+(scope().equals(st.worldKey())?" • current world":" • another saved world")));}
+        for(int i=0;i<all.size();i++){Stage st=all.get(i);src.sendFeedback(Component.literal("§e"+(i+1)+". "+st.name()+" • "+st.width()+"×"+st.height()+"×"+st.depth()+" • "+st.facade().size()+" facade samples • "+scopeLabel(st)+" • "+coordinates(st)));}
+        if(!all.isEmpty())src.sendFeedback(Component.literal("§bCopy without overwriting: /amap show copyfrom <number> <newname>"));
         if(lastPlayed!=null)src.sendFeedback(Component.literal("§bLast played: "+lastPlayed.name()+" • /amap show recover last"));
         if(unreadStages.size()>0)say(src,unreadStages.size()+" unreadable saved stage record(s) retained.",false);
         if(all.isEmpty()&&lastPlayed==null)return say(src,"No stage records or last-played backup found.",false);
         return all.size()+1;
+    }
+    private static void checkCopyDestination(String name){
+        if(!name.matches("[A-Za-z0-9_-]{1,40}"))throw new IllegalArgumentException("Use a unique stage name (1–40 letters, digits, underscores or hyphens).");
+        if(named(name)!=null)throw new IllegalArgumentException("A stage named "+name+" already exists here. Choose a different name; nothing overwritten.");
+        if(stages.size()>=64)throw new IllegalArgumentException("Stage limit reached. Existing records kept.");
+    }
+    private static void selectCopiedStage(Stage copy)throws Exception{
+        // A prior preview of another stage should not mask the new outline.
+        commit(copy,true);hideAlignmentOutline();PartyNightShow.hideProjectionPreview();
+        previewName=copy.name();previewWorld=Minecraft.getInstance().level;
+    }
+    private static int copyFrom(int index,String newName,FabricClientCommandSource src){
+        try{
+            load();var c=Minecraft.getInstance();if(c.level==null||c.player==null)return say(src,"Join the destination world first.",false);
+            if(PartyNightShow.active())return say(src,"Stop the Tower show before copying a setup.",false);
+            var all=allSaved();if(index<1||index>all.size())return say(src,"Use /amap show listall and choose the number of the source stage.",false);
+            Stage source=all.get(index-1);checkCopyDestination(newName);
+            Stage copy=source.copyTo(newName,scope(),dimension(),0,0,0);selectCopiedStage(copy);
+            return say(src,"Copied #"+index+" "+source.name()+" ("+source.width()+"×"+source.height()+"×"+source.depth()+") from "+scopeLabel(source)+" to "+copy.name()+". Source and existing stages unchanged; "+copy.facade().size()+" facade samples and projection settings copied. Coordinates "+coordinates(copy)+". The source must have been calibrated at original server coordinates; verify the preview before playing.",true);
+        }catch(Exception e){return say(src,e.getMessage()==null?"Could not copy stage.":e.getMessage(),false);}
+    }
+    private static int transferReady(String name,String newName,FabricClientCommandSource src){
+        try{
+            load();if(PartyNightShow.active())return say(src,"Stop the show before preparing a transfer.",false);
+            var view=TowerSurveyEditor.surveyView();if(view==null)return say(src,"Open the visible imported survey in private singleplayer first.",false);
+            Stage source=require(name);checkCopyDestination(newName);
+            var model=view.model();
+            if(source.minX()<view.ox()||source.minY()<view.oy()||source.minZ()<view.oz()||source.maxX()>=view.ox()+model.width||source.maxY()>=view.oy()+model.height||source.maxZ()>=view.oz()+model.depth)
+                return say(src,"The selected stage is not wholly inside this hologram at its current anchor. Do not guess the offset; reanchor original and select the stage again.",false);
+            if(source.facade().isEmpty())return say(src,"Scan the selected stage against this visible hologram first (/amap show scan "+source.name()+").",false);
+            for(Facade f:source.facade())if(view.sample(f.x(),f.y(),f.z())!=1)
+                return say(src,"Saved facade does not match this edited hologram. Rescan it at the CURRENT anchor first.",false);
+            int dx=model.minX-view.ox(),dy=model.minY-view.oy(),dz=model.minZ-view.oz();
+            Stage copy=source.copyTo(newName,scope(),dimension(),dx,dy,dz);
+            selectCopiedStage(copy);
+            return say(src,"Prepared "+copy.name()+" at ORIGINAL survey coordinates "+coordinates(copy)+". Translation "+dx+","+dy+","+dz+" applied only to the new copy. Existing stage/edited survey unchanged. Use /toweredit anchor original to preview it here, then join the destination server, /amap show listall and /amap show copyfrom <its number> <newname>.",true);
+        }catch(Exception e){return say(src,e.getMessage()==null?"Could not prepare stage transfer.":e.getMessage(),false);}
     }
     private static int recover(String name,int index,FabricClientCommandSource src){
         try{
@@ -337,7 +395,7 @@ public final class PartyNightShowSetup {
                 if(exists.facade().isEmpty()&&!chosen.facade().isEmpty()&&exists.minX()==chosen.minX()&&exists.minY()==chosen.minY()&&exists.minZ()==chosen.minZ()&&exists.maxX()==chosen.maxX()&&exists.maxY()==chosen.maxY()&&exists.maxZ()==chosen.maxZ()&&exists.facing()==chosen.facing()){
                     commit(exists.withFacade(chosen.facade()),true);return say(src,"Restored the matching saved façade; current placement and drone settings kept.",true);
                 }
-                commit(exists,true);return say(src,"Selected existing stage "+exists.name()+". Nothing overwritten.",true);
+                commit(exists,true);return say(src,"Selected existing stage "+exists.name()+". Nothing overwritten. To import a different same-name stage, use /amap show listall then /amap show copyfrom <number> <newname>.",true);
             }
             if(stages.size()>=64)return say(src,"Stage limit reached. Existing records kept.",false);
             Stage copy=new Stage(chosen.name(),scope(),dimension(),chosen.minX(),chosen.minY(),chosen.minZ(),chosen.maxX(),chosen.maxY(),chosen.maxZ(),chosen.facing(),chosen.viewer(),chosen.center(),chosen.warp(),chosen.facade(),chosen.watchRadius(),chosen.projection());
@@ -382,6 +440,10 @@ public final class PartyNightShowSetup {
         root.then(ClientCommands.literal("watchradius").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("blocks",IntegerArgumentType.integer(4,128)).executes(c->update("",c.getSource(),s->s.withWatchRadius(IntegerArgumentType.getInteger(c,"blocks")))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->s.withWatchRadius(IntegerArgumentType.getInteger(c,"blocks")))))));
         root.then(ClientCommands.literal("list").executes(c->list(c.getSource())));
         root.then(ClientCommands.literal("listall").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->listAll(c.getSource())));
+        root.then(ClientCommands.literal("copyfrom").requires(src->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("index",IntegerArgumentType.integer(1,64))
+            .then(ClientCommands.argument("newname",StringArgumentType.word()).executes(c->copyFrom(IntegerArgumentType.getInteger(c,"index"),StringArgumentType.getString(c,"newname"),c.getSource())))));
+        root.then(ClientCommands.literal("transferready").requires(src->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b))
+            .then(ClientCommands.argument("newname",StringArgumentType.word()).executes(c->transferReady(StringArgumentType.getString(c,"name"),StringArgumentType.getString(c,"newname"),c.getSource())))));
         root.then(ClientCommands.literal("recover").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("name",StringArgumentType.word())
             .suggests((c,b)->{var names=new java.util.ArrayList<String>();names.add("last");allSaved().stream().map(Stage::name).distinct().forEach(names::add);return SharedSuggestionProvider.suggest(names,b);})
             .executes(c->recover(StringArgumentType.getString(c,"name"),0,c.getSource()))
