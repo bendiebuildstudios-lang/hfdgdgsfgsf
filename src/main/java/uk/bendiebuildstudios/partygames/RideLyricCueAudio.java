@@ -52,6 +52,7 @@ final class RideLyricCueAudio {
         report.accept("Preparing exact local cue audio…");return true;
     }
     private static byte[] suppliedOgg(String event)throws IOException{
+        if(RideLocalAudio.local(event))return RideLocalAudio.read(event);
         var manager=Minecraft.getInstance().getResourceManager();
         var definition=manager.getResource(Identifier.fromNamespaceAndPath("partygames","sounds.json")).orElseThrow(()->new IOException("No local sound definitions"));
         JsonObject sounds;

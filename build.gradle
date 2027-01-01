@@ -494,3 +494,11 @@ tasks.named("processResources").configure {
         file.setText(groovy.json.JsonOutput.toJson(events), "UTF-8")
     }
 }
+
+// Run the pure-Java chart importer smoke tests during the normal verified build.
+tasks.register("verifyRideBeatSaberImport", JavaExec) {
+    dependsOn(tasks.named("testClasses"))
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "uk.bendiebuildstudios.partygames.RideBeatSaberImportSmoke"
+}
+tasks.named("check").configure { dependsOn("verifyRideBeatSaberImport") }
