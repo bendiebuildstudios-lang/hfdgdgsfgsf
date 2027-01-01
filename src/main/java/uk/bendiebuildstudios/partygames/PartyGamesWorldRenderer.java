@@ -52,7 +52,7 @@ public final class PartyGamesWorldRenderer {
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
             extractTablePets(context.levelState());
-            extractHungerBots(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());PartyStageShow.extract(context.levelState());
+            extractHungerBots(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());PartyStageShow.extract(context.levelState());PartyToyMania.extract(context.levelState());
         });
     }
 
@@ -76,7 +76,7 @@ public final class PartyGamesWorldRenderer {
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
         if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
-            && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !ShowSchedule.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !BendieFireworkLauncher.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
+            && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !ShowSchedule.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyToyMania.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !BendieFireworkLauncher.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         // Use the same extracted camera position as vanilla entity/block-entity submits.
         // The render pass already applies view rotation and projection (including view bob).
@@ -97,6 +97,7 @@ public final class PartyGamesWorldRenderer {
         if(ShowSchedule.visible())ShowSchedule.render(context,poseStack);
         if(PartyNightShow.visible())PartyNightShow.render(context,poseStack);
         if(PartyRhythmRide.visible())PartyRhythmRide.render(context,poseStack);
+        if(PartyToyMania.visible())PartyToyMania.render(context,poseStack);
         if(PartyMemoryFour.visible())PartyMemoryFour.render(context,poseStack);
         if(PartyStageShow.visible())PartyStageShow.render(context,poseStack);
         if(BendieFireworkLauncher.visible())BendieFireworkLauncher.render(context,poseStack);

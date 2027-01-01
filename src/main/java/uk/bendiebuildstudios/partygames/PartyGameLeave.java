@@ -6,7 +6,7 @@ import net.minecraft.network.chat.Component;
 final class PartyGameLeave {
     private PartyGameLeave(){}
     static boolean anyGame(){
-        return PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyRhythmRide.active()||
+        return PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyRhythmRide.active()||PartyToyMania.active()||
             PartyRhythm.active()||PartyGamesGameState.active||PartyCheckersState.active()||QuickDuelState.active()||
             PartyMemoryFour.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active();
     }
@@ -18,6 +18,7 @@ final class PartyGameLeave {
         if(MemoryBuilders.active())MemoryBuilders.stop();
         if(BuildGuess.active())BuildGuess.stop();
         if(PartyRhythmRide.active())PartyRhythmRide.stop(true);
+        if(PartyToyMania.active())PartyToyMania.stop();
         if(PartyRhythm.active())PartyRhythm.stop(true);
         if(PartyCheckersState.hasMatch())PartyCheckersState.stop();
         if(QuickDuelState.hasMatch())QuickDuelState.stop();

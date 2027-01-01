@@ -7,9 +7,9 @@ import net.minecraft.network.chat.Component;
 final class WorldGameExclusivity {
     private WorldGameExclusivity(){}
     static boolean main(){return PartyMinigameState.active()&&PartyMinigameState.game()!=PartyMinigameState.Game.ROCK_PAPER_SCISSORS;}
-    static boolean otherWorld(){return MemoryBuilders.active()||BuildGuess.active()||PartyRhythmRide.active();}
+    static boolean otherWorld(){return MemoryBuilders.active()||BuildGuess.active()||PartyRhythmRide.active()||PartyToyMania.active();}
     static boolean active(){return main()||otherWorld();}
-    static String sheet(){return main()?"minigame":MemoryBuilders.active()?"memorybuilders":BuildGuess.active()?"buildguess":PartyRhythmRide.active()?"ride":"";}
+    static String sheet(){return main()?"minigame":MemoryBuilders.active()?"memorybuilders":BuildGuess.active()?"buildguess":PartyRhythmRide.active()?"ride":PartyToyMania.active()?"toymania":"";}
     static void notice(){
         var p=Minecraft.getInstance().player;
         if(p!=null)p.sendSystemMessage(Component.literal("§cLeave your current world minigame before playing another game."));
@@ -33,7 +33,9 @@ final class WorldGameExclusivity {
             if(MemoryBuilders.active())MemoryBuilders.stop();
             if(BuildGuess.active())BuildGuess.stop();
             if(PartyRhythmRide.active())PartyRhythmRide.stop(true);
+            if(PartyToyMania.active())PartyToyMania.stop();
         }else if((MemoryBuilders.active()||BuildGuess.active())&&PartyRhythmRide.active())PartyRhythmRide.stop(true);
+        if((MemoryBuilders.active()||BuildGuess.active()||PartyRhythmRide.active())&&PartyToyMania.active())PartyToyMania.stop();
         if(QuickDuelState.hasMatch())QuickDuelState.stop();
         if(PartyCheckersState.hasMatch())PartyCheckersState.stop();
         if(PartyMemoryFour.active())PartyMemoryFour.leaveForWorld();

@@ -173,6 +173,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         var amap = root.getChild("amap");
         amap.addChild(MemoryBuilders.commands().build());
         amap.addChild(PartyRhythmRide.setupCommands().build());
+        amap.addChild(PartyToyMania.setupCommands().build());
         amap.addChild(PartyMemoryFour.setupCommands().build());
         amap.addChild(PartyStageShow.commands().build());
         amap.addChild(CharacterWardrobe.commands().build());
@@ -1388,6 +1389,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(PartyRhythm.commands("keyboardwarrior"));
             dispatcher.register(PartyRhythmRide.commands("ride"));
             dispatcher.register(PartyRhythmRide.commands("rhythmride"));
+            for(String alias:List.of("toystory","toystorymania","midwaymania","mania"))dispatcher.register(PartyToyMania.commands(alias));
             dispatcher.register(PartyMemoryFour.commands("memoryfour"));
             dispatcher.register(PartyMemoryFour.commands("insideout"));
             dispatcher.register(ClientCommands.literal("tabletop").executes(ctx->{PartyGamesMenuScreen.openTabletopGames();return 1;}));
@@ -1397,8 +1399,9 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         for(var layer:List.of(VanillaHudElements.HOTBAR,VanillaHudElements.HEALTH_BAR,VanillaHudElements.ARMOR_BAR,VanillaHudElements.FOOD_BAR,VanillaHudElements.INFO_BAR,VanillaHudElements.EXPERIENCE_LEVEL,VanillaHudElements.HELD_ITEM_TOOLTIP))
-            HudElementRegistry.replaceElement(layer,old->(graphics,delta)->{if(!PartyMinigameState.hungerHudActive()&&!MemoryBuilders.controlsActive()&&!BuildGuess.controlsActive())old.extractRenderState(graphics,delta);});
+            HudElementRegistry.replaceElement(layer,old->(graphics,delta)->{if(!PartyMinigameState.hungerHudActive()&&!MemoryBuilders.controlsActive()&&!BuildGuess.controlsActive()&&!PartyToyMania.controlsActive())old.extractRenderState(graphics,delta);});
 
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR,old->(graphics,delta)->{if(!PartyToyMania.controlsActive())old.extractRenderState(graphics,delta);});
         PartyRhythmRideCosmetics.registerHudFilters();
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath(MOD_ID, "party_games_hud"),
@@ -1412,6 +1415,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_builders_hud"),(g,d)->MemoryBuilders.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"rhythm_hud"),(g,d)->PartyRhythm.render(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"ride_hud"),(g,d)->PartyRhythmRide.hud(g));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"toy_mania_hud"),(g,d)->PartyToyMania.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_four_hud"),(g,d)->PartyMemoryFour.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"board_result_hud"),(g,d)->PartyBoardResults.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"parade_hud"),(g,d)->{PartyParadeFinale.renderHud(g);PartyParadeBoundary.hud(g);});
@@ -1476,6 +1480,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyNightShow.tick();
             PartyRhythm.tick(client);
             PartyRhythmRide.tick(client);
+            PartyToyMania.tick(client);
             PartyMemoryFour.tick(client);
             PartyStageShow.tick();
             PartyFamilyCards.tick();
