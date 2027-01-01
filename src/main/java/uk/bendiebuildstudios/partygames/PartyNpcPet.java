@@ -40,6 +40,15 @@ public final class PartyNpcPet extends PartySkinPlayer {
         setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,stack);
         callerHatModel=model;
     }
+    /** Ride display must never substitute an arbitrary default player while a wardrobe skin loads. */
+    boolean hasResolvedRideSkin(){
+        if(pet==null||!pet.startsWith("wardrobe_parade_"))return false;
+        String role=pet.substring("wardrobe_parade_".length());
+        if(!role.matches("[a-z0-9_]{1,64}"))return false;
+        var texture=Identifier.fromNamespaceAndPath("partygames","textures/entity/parade/"+role+".png");
+        if(Minecraft.getInstance().getResourceManager().getResource(texture).isPresent())return true;
+        try{String url=skinSource();if(url==null||url.isBlank())return false;getSkin();return SKINS.containsKey(url);}catch(RuntimeException ignored){return false;}
+    }
     private String skinSource(){
         if(pet.startsWith("wardrobe_preview_"))return CharacterWardrobe.previewSkin(pet.substring("wardrobe_preview_".length()));
         if(pet.startsWith("wardrobe_"))return CharacterWardrobe.skin(pet.substring("wardrobe_".length()));
