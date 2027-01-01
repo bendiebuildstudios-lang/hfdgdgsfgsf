@@ -26,6 +26,8 @@ import net.minecraft.world.phys.Vec3;
 /** Singleplayer-only, read-only-to-the-world hologram editor. The source survey remains untouched. */
 public final class TowerSurveyEditor {
     private static final Path DIR=FabricLoader.getInstance().getConfigDir().resolve("party-night-show-exports");
+    private static final Path PLACEMENTS=FabricLoader.getInstance().getConfigDir().resolve("party-tower-placements.csv");
+    private static final Map<String,TowerPlacementStore.Entry> remembered=new LinkedHashMap<>();
     private static final Identifier WHITE=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png");
     private static final int FULL_BRIGHT=15728880,MAX_FACES=28000,MAX_LOD_FACES=36000,REACH=128;
     private static TowerSurveyModel model;
@@ -36,7 +38,10 @@ public final class TowerSurveyEditor {
     private static boolean shown,editing,loading,saving;
     private static int brushSize=1;
     private static TowerSurveyModel.Cell selection1,selection2;
-    private static long generation;
+    private static long generation,savedRevision=-1;
+    private static Object observedWorld;
+    private static String observedScope="";
+    private static boolean placementLoaded,placementUnreadable,resumeAttempted;
     private TowerSurveyEditor(){}
     private static Minecraft mc(){return Minecraft.getInstance();}
     /** Integrated server only, not a remote server or a singleplayer world opened to LAN. */
@@ -46,7 +51,100 @@ public final class TowerSurveyEditor {
     private static int say(FabricClientCommandSource s,String text,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§c")+text));return ok?1:0;}
     private static void notice(String text){var p=mc().player;if(p!=null)p.sendSystemMessage(Component.literal("§b[Tower editor] §r"+text));}
     private static boolean allowed(FabricClientCommandSource s){
-        if(singleplayer())return true;say(s,"Open a private singleplayer world first. The importer never edits a multiplayer server.",false);return false;
+        if(singleplayer()){observeWorld();return true;}say(s,"Open a private singleplayer world first. The importer never edits a multiplayer server.",false);return false;
+    }
+    private static String placementKey(){return TowerSurveyModel.hashScope(PartyNightShowSetup.scope());}
+    private static void loadPlacements(){
+        if(placementLoaded)return;placementLoaded=true;
+        try{remembered.putAll(TowerPlacementStore.read(PLACEMENTS));}catch(IOException|RuntimeException e){placementUnreadable=true;}
+    }
+    private static TowerPlacementStore.Entry rememberedHere(){
+        loadPlacements();var e=remembered.get(observedScope);
+        return e!=null&&e.dimension().equals(PartyNightShowSetup.dimension())?e:null;
+    }
+    private static void persist(String key,TowerPlacementStore.Entry entry)throws IOException{
+        loadPlacements();if(placementUnreadable)throw new IOException("Saved Tower placement file is unreadable and has been preserved.");
+        var copy=new LinkedHashMap<>(remembered);if(entry==null)copy.remove(key);else copy.put(key,entry);
+        TowerPlacementStore.write(PLACEMENTS,copy);remembered.clear();remembered.putAll(copy);
+    }
+    private static TowerPlacementStore.Entry placement(String key,String dimension,Path file,Vec3 at,boolean visible){
+        return new TowerPlacementStore.Entry(key,dimension,file.getFileName().toString(),(int)Math.floor(at.x),(int)Math.floor(at.y),(int)Math.floor(at.z),visible);
+    }
+    private static void resetModel(){
+        generation++;loading=false;shown=editing=false;brushSize=1;selection1=selection2=null;
+        model=null;sourceFile=null;origin=null;colours=null;world=null;savedRevision=-1;
+    }
+    /** Run once per actual private integrated client level/dimension. Never
+     * carry a hologram to a different world or resume one on a remote server. */
+    private static void observeWorld(){
+        if(!singleplayer()){
+            if(observedWorld!=null||world!=null){resetModel();observedWorld=null;observedScope="";resumeAttempted=false;}
+            return;
+        }
+        Object level=mc().level;String key=placementKey();
+        if(observedWorld!=level||!observedScope.equals(key)){
+            resetModel();observedWorld=level;observedScope=key;resumeAttempted=false;
+        }
+    }
+    private static void setLoaded(TowerSurveyModel loaded,Path path,Vec3 at,Object level,boolean visible){
+        model=loaded;sourceFile=path;origin=at;world=level;colours=loaded.palette.stream().mapToInt(TowerSurveyEditor::colour).toArray();
+        savedRevision=loaded.revision();shown=visible;editing=false;brushSize=1;selection1=selection2=null;
+    }
+    private static boolean sameRemembered(TowerPlacementStore.Entry entry){
+        return entry!=null&&sourceFile!=null&&world==mc().level&&entry.file().equals(sourceFile.getFileName().toString());
+    }
+    private static void rememberVisibility(boolean value){
+        var entry=rememberedHere();if(!sameRemembered(entry)||entry.shown()==value)return;
+        try{persist(observedScope,entry.visibility(value));}catch(IOException|RuntimeException ex){notice("Visibility changed for this session; could not update remembered placement: "+ex.getMessage());}
+    }
+    private static void resume(TowerPlacementStore.Entry entry,boolean forceVisible){
+        if(!singleplayer()||!entry.scopeHash().equals(observedScope)||!entry.dimension().equals(PartyNightShowSetup.dimension()))return;
+        if(loading||saving)return;
+        final Path path;try{path=input(entry.file());}catch(IOException e){notice("Remembered survey file not found: "+entry.file()+". Old placement retained; use /toweredit remember after importing the file.");return;}
+        loading=true;long token=++generation;Object targetWorld=mc().level;String key=observedScope;
+        CompletableFuture.supplyAsync(()->{try{return TowerSurveyModel.read(path);}catch(IOException e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((loaded,error)->mc().execute(()->{
+            if(token!=generation)return;loading=false;
+            if(!singleplayer()||mc().level!=targetWorld||!placementKey().equals(key))return;
+            if(error!=null){notice("Could not resume remembered hologram: "+(error.getCause()!=null?error.getCause().getMessage():error.getMessage()));return;}
+            setLoaded(loaded,path,new Vec3(entry.x(),entry.y(),entry.z()),targetWorld,forceVisible||entry.shown());
+            if(forceVisible)rememberVisibility(true);
+            notice("Restored remembered hologram "+entry.file()+" at "+entry.x()+" "+entry.y()+" "+entry.z()+(shown?". Edit mode is OFF.":". Hidden; /toweredit preview to show."));
+        }));
+    }
+    private static int remember(FabricClientCommandSource s){
+        if(!allowed(s))return 0;if(!visible())return say(s,"Show the imported hologram first.",false);
+        if(saving||loading)return say(s,"Wait for the current file operation.",false);
+        if(model.revision()!=savedRevision)return say(s,"This hologram has unsaved edits. Use /toweredit save <name> first; it will save and remember that edited copy.",false);
+        try{input(sourceFile.getFileName().toString());var entry=placement(observedScope,PartyNightShowSetup.dimension(),sourceFile,origin,shown);persist(observedScope,entry);resumeAttempted=true;
+            return say(s,"Remembered "+entry.file()+" at "+entry.x()+" "+entry.y()+" "+entry.z()+". It will return in this singleplayer world with edit mode OFF.",true);
+        }catch(IOException|RuntimeException ex){return say(s,"Could not remember hologram: "+ex.getMessage(),false);}
+    }
+    private static int forget(FabricClientCommandSource s){
+        if(!allowed(s))return 0;if(saving||loading)return say(s,"Wait for the current file operation, then forget the placement.",false);
+        try{persist(observedScope,null);resumeAttempted=true;return say(s,"Forgot this world's remembered placement. Survey files and the current hologram are unchanged.",true);}
+        catch(IOException|RuntimeException ex){return say(s,"Could not forget placement: "+ex.getMessage(),false);}
+    }
+    private static int recall(FabricClientCommandSource s){
+        if(!allowed(s))return 0;if(PartyGameLeave.anyGame())return say(s,"Leave the current experience first.",false);
+        if(loading||saving)return say(s,"Wait for the current file operation.",false);
+        if(model!=null&&model.revision()!=savedRevision)return say(s,"Save the current unsaved hologram before recalling another copy.",false);
+        var entry=rememberedHere();if(entry==null)return say(s,"No remembered Tower placement in this world.",false);
+        resumeAttempted=true;resume(entry,true);return say(s,"Restoring remembered hologram "+entry.file()+"…",true);
+    }
+    private static int stopPlacement(FabricClientCommandSource s,boolean clear){
+        if(!allowed(s))return 0;if(clear&&saving)return say(s,"Wait for the current save first.",false);
+        if(loading){generation++;loading=false;}resumeAttempted=true;shown=editing=false;
+        // Explicit stop hides the world's remembered placement even during
+        // asynchronous restoration or a different manual import.
+        var entry=rememberedHere();if(entry!=null&&entry.shown())try{persist(observedScope,entry.visibility(false));}catch(IOException|RuntimeException ex){notice("Hidden in this session; could not update remembered visibility: "+ex.getMessage());}
+        if(clear){resetModel();resumeAttempted=true;return say(s,"Hologram unloaded. Unsaved virtual edits discarded; original file unchanged. Remembered file stays hidden; /toweredit recall to load.",true);}
+        return say(s,"Hologram hidden; edited model retained. Remembered placement stays hidden until preview/recall.",true);
+    }
+    private static int placementStatus(FabricClientCommandSource s){
+        if(!allowed(s))return 0;var entry=rememberedHere();
+        if(placementUnreadable)return say(s,"Remembered placement file cannot be read; preserved. Survey files are unchanged.",false);
+        if(entry==null)return say(s,"No remembered hologram in this world. /toweredit remember or /toweredit save <name>.",false);
+        return say(s,"Remembered "+entry.file()+" at "+entry.x()+" "+entry.y()+" "+entry.z()+" • "+(entry.shown()?"visible on entry":"hidden on entry")+(model!=null&&model.revision()!=savedRevision?" • current model has unsaved edits":""),true);
     }
     static boolean visible(){return shown&&model!=null&&origin!=null&&world==mc().level&&singleplayer();}
     /** Visible imported survey only; never available on a remote/LAN world. */
@@ -89,16 +187,16 @@ public final class TowerSurveyEditor {
     private static int load(FabricClientCommandSource s,String file,boolean original){
         if(!allowed(s))return 0;if(PartyGameLeave.anyGame())return say(s,"Leave the current experience first.",false);
         if(loading||saving)return say(s,"Wait for the current survey file operation.",false);
+        if(model!=null&&model.revision()!=savedRevision)return say(s,"Save your current unsaved virtual edits first, or /toweredit clear if you deliberately want to discard them.",false);
         final Path path;try{path=input(file);}catch(IOException e){return say(s,e.getMessage(),false);}
-        loading=true;long token=++generation;Object targetWorld=mc().level;
+        resumeAttempted=true;loading=true;long token=++generation;Object targetWorld=mc().level;
         CompletableFuture.supplyAsync(()->{try{return TowerSurveyModel.read(path);}catch(IOException e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((loaded,error)->mc().execute(()->{
             if(token!=generation)return;loading=false;
             if(!singleplayer()||mc().level!=targetWorld){notice("Import cancelled: the singleplayer world changed.");return;}
             if(error!=null){notice("Import failed: "+(error.getCause()!=null?error.getCause().getMessage():error.getMessage()));return;}
-            model=loaded;sourceFile=path;origin=location(loaded,original);world=targetWorld;colours=loaded.palette.stream().mapToInt(TowerSurveyEditor::colour).toArray();
-            shown=true;editing=false;brushSize=1;selection1=selection2=null;
+            setLoaded(loaded,path,location(loaded,original),targetWorld,true);
             notice(original?"Original survey world coordinates retained. Use this anchor for transferring Tower stage setup.":"Relative preview anchor: Tower corner selection/scan saves the original-coordinate mapping for automatic server transfer.");
-            notice("Imported "+loaded.solid()+" blocks ("+loaded.width+" × "+loaded.height+" × "+loaded.depth+"), "+loaded.unknownColumns()+" unloaded columns. /toweredit edit to punch-remove virtual blocks; /toweredit save to export a new edited copy.");
+            notice("Imported "+loaded.solid()+" blocks ("+loaded.width+" × "+loaded.height+" × "+loaded.depth+"), "+loaded.unknownColumns()+" unloaded columns. /toweredit edit to punch-remove virtual blocks; /toweredit save to export and remember an edited copy; /toweredit remember pins an unchanged import.");
         }));
         return say(s,"Loading "+path.getFileName()+" in the background…",true);
     }
@@ -108,35 +206,44 @@ public final class TowerSurveyEditor {
         try{Files.createDirectories(DIR);Path root=DIR.toRealPath();String n=name(output==null?"edited-tower-"+System.currentTimeMillis():output,true);target=root.resolve(n);
             if(target.equals(sourceFile)||Files.exists(target,LinkOption.NOFOLLOW_LINKS))return say(s,"That file already exists. Choose a new output name.",false);
         }catch(IOException e){return say(s,e.getMessage(),false);}
-        var snapshot=model.snapshot();saving=true;
-        CompletableFuture.runAsync(()->{try{TowerSurveyModel.write(snapshot,target);}catch(IOException e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((unneeded,error)->mc().execute(()->{
-            saving=false;if(error!=null)notice("Save failed: "+(error.getCause()!=null?error.getCause().getMessage():error.getMessage()));
-            else notice("Saved edited survey in ORIGINAL coordinates: "+target.toAbsolutePath()+". The source file was not changed.");
+        if(world!=mc().level||origin==null)return say(s,"Import or recall a hologram in this world first.",false);
+        var savedModel=model;long revision=model.revision();var snapshot=model.snapshot();
+        String key=observedScope,dimension=PartyNightShowSetup.dimension();Vec3 anchor=origin;boolean wasShown=shown;Object targetWorld=world;
+        saving=true;resumeAttempted=true;
+        CompletableFuture.runAsync(()->{try{TowerSurveyModel.write(snapshot,target);}catch(IOException ex){throw new java.util.concurrent.CompletionException(ex);}}).whenComplete((unneeded,error)->mc().execute(()->{
+            saving=false;if(error!=null){notice("Save failed: "+(error.getCause()!=null?error.getCause().getMessage():error.getMessage()));return;}
+            boolean current=model==savedModel&&world==targetWorld&&singleplayer()&&mc().level==targetWorld&&placementKey().equals(key);
+            if(current){sourceFile=target;savedRevision=revision;}
+            try{var entry=placement(key,dimension,target,current?origin:anchor,current?shown:wasShown);persist(key,entry);
+                notice("Saved edited survey in ORIGINAL coordinates and remembered its local placement at "+entry.x()+" "+entry.y()+" "+entry.z()+": "+target.getFileName()+". Source file unchanged; hologram returns in this private world."+(current&&model.revision()!=revision?" Later edits are not saved yet.":""));
+            }catch(IOException|RuntimeException ex){notice("Edited survey saved: "+target.getFileName()+", but placement could not be remembered: "+ex.getMessage());}
         }));
-        return say(s,"Saving edited copy; the original survey will stay unchanged.",true);
+        return say(s,"Saving edited copy and remembering this world's hologram placement; the original stays unchanged.",true);
     }
     private static int preview(FabricClientCommandSource s){
-        if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
-        shown=!shown;editing=false;if(shown&&world!=mc().level){origin=location(model,false);world=mc().level;}
+        if(!allowed(s))return 0;if(model==null)return recall(s);
+        shown=!shown;editing=false;rememberVisibility(shown);
         return say(s,shown?"Hologram visible. /toweredit edit enables virtual breaking.":"Hologram hidden; unsaved edits retained.",true);
     }
     private static int edit(FabricClientCommandSource s,Boolean value){
         if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
         if(PartyGameLeave.anyGame())return say(s,"Leave the current experience first.",false);
         editing=value==null?!editing:value;
-        if(editing){shown=true;if(world!=mc().level){world=mc().level;origin=location(model,false);}}
+        if(editing){shown=true;rememberVisibility(true);}
         return say(s,editing?"EDIT ON: left-click removes only virtual blocks (128-block reach). /toweredit undo, /toweredit edit off.":"Edit off: normal Minecraft controls restored.",true);
     }
     private static int anchor(FabricClientCommandSource s,boolean original){
         if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
-        origin=location(model,original);world=mc().level;shown=true;return say(s,original?"Using original survey world coordinates.":"Survey positioned relative to your current location. New Tower corner selection/scan will save the original-coordinate mapping.",true);
+        origin=location(model,original);world=mc().level;shown=true;var entry=rememberedHere();
+        if(sameRemembered(entry)&&model.revision()==savedRevision)try{persist(observedScope,placement(observedScope,PartyNightShowSetup.dimension(),sourceFile,origin,true));}catch(IOException|RuntimeException ex){notice("Anchor changed locally; could not update remembered placement: "+ex.getMessage());}
+        return say(s,original?"Using original survey world coordinates.":"Survey positioned relative to your current location. New Tower corner selection/scan will save the original-coordinate mapping.",true);
     }
     private static int brush(FabricClientCommandSource s,int size){
         if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
         if(size!=1&&size!=3&&size!=5&&size!=9)return say(s,"Use /toweredit brush 1, 3, 5 or 9 (cube width, not radius).",false);
         if(PartyGameLeave.anyGame())return say(s,"Leave the active experience first.",false);
         brushSize=size;
-        editing=true;shown=true;if(world!=mc().level){world=mc().level;origin=location(model,false);}
+        editing=true;shown=true;rememberVisibility(true);
         return say(s,size==1?"Single-block virtual editing selected. /toweredit edit off restores normal controls.":"Super breaker "+size+"×"+size+"×"+size+" selected. Left-click a virtual block; undo restores the whole click.",true);
     }
     private static int markSelection(FabricClientCommandSource s,boolean first,boolean feet){
@@ -165,7 +272,7 @@ public final class TowerSurveyEditor {
         for(String f:list)s.sendFeedback(Component.literal("§e"+f));return 1;
     }
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(String root){
-        var command=ClientCommands.literal(root).executes(c->say(c.getSource(),"/toweredit import <file> • edit • brush 3/5/9 • pos1/pos2 • fillair • undo • save [name] • stop",true));
+        var command=ClientCommands.literal(root).executes(c->say(c.getSource(),"/toweredit import <file> • edit • brush 3/5/9 • pos1/pos2 • fillair • undo • save [name] • remember • recall • forget • stop",true));
         command.then(ClientCommands.literal("list").executes(c->list(c.getSource())));
         for(String alias:List.of("import","load"))command.then(ClientCommands.literal(alias).then(ClientCommands.argument("file",StringArgumentType.string()).suggests((c,b)->SharedSuggestionProvider.suggest(files(),b))
             .executes(c->load(c.getSource(),StringArgumentType.getString(c,"file"),false))
@@ -182,13 +289,16 @@ public final class TowerSurveyEditor {
             command.then(ClientCommands.literal(label).executes(c->markSelection(c.getSource(),first,false)).then(ClientCommands.literal("feet").executes(c->markSelection(c.getSource(),first,true))));}
         command.then(ClientCommands.literal("fillair").executes(c->fillAir(c.getSource())));
         command.then(ClientCommands.literal("clearselection").executes(c->{selection1=selection2=null;return say(c.getSource(),"Virtual selection cleared.",true);}));
+        command.then(ClientCommands.literal("remember").executes(c->remember(c.getSource())));command.then(ClientCommands.literal("pin").executes(c->remember(c.getSource())));
+        command.then(ClientCommands.literal("forget").executes(c->forget(c.getSource())));command.then(ClientCommands.literal("recall").executes(c->recall(c.getSource())));command.then(ClientCommands.literal("placement").executes(c->placementStatus(c.getSource())));
         command.then(ClientCommands.literal("save").executes(c->save(c.getSource(),null)).then(ClientCommands.argument("name",StringArgumentType.string()).executes(c->save(c.getSource(),StringArgumentType.getString(c,"name")))));
-        command.then(ClientCommands.literal("stop").executes(c->{shown=editing=false;return say(c.getSource(),"Hologram hidden; edited model retained.",true);}));
-        command.then(ClientCommands.literal("clear").executes(c->{generation++;loading=false;shown=editing=false;model=null;sourceFile=null;origin=null;colours=null;world=null;selection1=selection2=null;brushSize=1;return say(c.getSource(),"Hologram unloaded. Unsaved virtual edits discarded; original file unchanged.",true);}));
+        command.then(ClientCommands.literal("stop").executes(c->stopPlacement(c.getSource(),false)));
+        command.then(ClientCommands.literal("clear").executes(c->stopPlacement(c.getSource(),true)));
         return command;
     }
     static void tick(){
-        if(world!=null&&(!singleplayer()||world!=mc().level)){world=null;shown=editing=false;}
+        observeWorld();if(!singleplayer())return;
+        if(!resumeAttempted&&!loading&&!saving&&!PartyGameLeave.anyGame()){resumeAttempted=true;var entry=rememberedHere();if(entry!=null)resume(entry,false);}
         if(editing&&PartyGameLeave.anyGame())editing=false;
     }
     private static TowerSurveyModel.Hit target(){
