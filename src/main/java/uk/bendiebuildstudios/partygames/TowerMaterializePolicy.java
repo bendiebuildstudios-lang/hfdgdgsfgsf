@@ -7,6 +7,12 @@ final class TowerMaterializePolicy{
         int size(){return (X-x+1)*(Y-y+1)*(Z-z+1);}
         int index(int cursor,int modelHeight,int modelDepth){int h=Y-y+1,d=Z-z+1;return ((x+cursor/(h*d))*modelDepth+z+(cursor/h)%d)*modelHeight+y+cursor%h;}
     }
+    record VerticalRange(int low,int high){}
+    static VerticalRange captureRange(int height,java.util.function.IntPredicate valid){
+        if(height<1||height>256)throw new IllegalArgumentException("Invalid capture height.");
+        int low=-1,high=-1;for(int y=0;y<height;y++)if(valid.test(y)){if(low<0)low=y;high=y;}
+        return low<0?null:new VerticalRange(low,high);
+    }
     static boolean safeId(String id){
         if(id==null||!id.startsWith("minecraft:"))return false;
         String n=id.substring(10);

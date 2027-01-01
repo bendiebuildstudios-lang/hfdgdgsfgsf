@@ -30,12 +30,12 @@ final class TowerSurveyMaterializer {
     private static final class Job{
         final Context context;final Mode mode;final TowerSurveyModel.Snapshot survey;final TowerMaterializePolicy.Region region;final Path target;
         final int[] capture;final BitSet unknown;final List<String> palette=new ArrayList<>();final Map<String,Integer> ids=new HashMap<>();
-        BlockState[] states;volatile int cursor,found,occupied,unsupported,unloaded,unsafe,placed;volatile boolean cancelled;
+        BlockState[] states;int captureLow=-1,captureHigh=-1;volatile int cursor,found,occupied,unsupported,unloaded,unsafe,placed,retainedOutside;volatile boolean cancelled;
         boolean inFlight;long lastNotice;
         Job(Context context,Mode mode,TowerSurveyModel.Snapshot survey,TowerMaterializePolicy.Region region,Path target){
             this.context=context;this.mode=mode;this.survey=survey;this.region=region;this.target=target;
             capture=mode==Mode.CAPTURE?new int[survey.blocks().length]:null;unknown=mode==Mode.CAPTURE?new BitSet(survey.width()*survey.depth()):null;
-            if(capture!=null){palette.add("minecraft:air");ids.put("minecraft:air",0);}
+            if(capture!=null){palette.addAll(survey.palette());for(int i=0;i<palette.size();i++)ids.put(palette.get(i),i);}
         }
     }
     private static Job job;private static Plan prepared;private static boolean writing;
@@ -71,7 +71,7 @@ final class TowerSurveyMaterializer {
     private static int capture(FabricClientCommandSource src,String name){
         try{if(busy())return say(src,"Wait for or cancel the current operation.",false);Context c=context();Path target=TowerSurveyEditor.captureTarget(name);var snap=c.view().model().snapshot();
             prepared=null;job=new Job(c,Mode.CAPTURE,snap,full(snap),target);
-            return say(src,"Reading real blocks only inside this imported survey's bounds. Additions/removals will export to "+target.getFileName()+" in original survey coordinates; source file unchanged. Unloaded columns remain unknown.",true);
+            return say(src,"Reading real blocks inside the installed survey at local "+c.view().ox()+" "+c.view().oy()+" "+c.view().oz()+" to "+(c.view().ox()+snap.width()-1)+" "+(c.view().oy()+snap.height()-1)+" "+(c.view().oz()+snap.depth()-1)+". Export "+target.getFileName()+" keeps original coordinates. Unloaded columns remain unknown; source unchanged.",true);
         }catch(IOException|RuntimeException e){return say(src,e.getMessage(),false);}
     }
     static boolean cancelCurrent(){
@@ -122,13 +122,24 @@ final class TowerSurveyMaterializer {
     }
     private static boolean captureStep(Job j,ServerLevel level){
         var s=j.survey;var view=j.context.view();int columns=s.width()*s.depth(),checks=0;long deadline=System.nanoTime()+3_000_000L;var pos=new BlockPos.MutableBlockPos();
-        // A complete column is read on one integrated-server tick, or marked
-        // unknown. No forced chunks, NBT, entities, inventories or outside data.
+        // Find the buildable vertical interval once. Survey anchors can put
+        // padded rows below bedrock/above build height; that does NOT make an
+        // otherwise loaded whole column unknown. Preserve source-only rows.
+        if(j.captureLow<0){
+            var range=TowerMaterializePolicy.captureRange(s.height(),y->!level.isOutsideBuildHeight(pos.set(view.ox(),view.oy()+y,view.oz())));
+            if(range==null)throw new IllegalStateException("Installed survey is entirely outside this world's build height. Restore the same local placement used for materialization.");
+            j.captureLow=range.low();j.captureHigh=range.high();
+        }
         while(j.cursor<columns&&checks+s.height()<=TowerMaterializePolicy.MAX_CHECKS_PER_BATCH&&System.nanoTime()<deadline&&!j.cancelled&&!j.context.server().isPublished()){
             int col=j.cursor++,x=col/s.depth(),z=col%s.depth(),base=col*s.height();checks+=s.height();
-            pos.set(view.ox()+x,view.oy(),view.oz()+z);
-            if(!validLoaded(level,pos)||level.isOutsideBuildHeight(pos.set(view.ox()+x,view.oy()+s.height()-1,view.oz()+z))){j.unknown.set(col);j.unloaded++;continue;}
-            for(int y=0;y<s.height();y++){
+            pos.set(view.ox()+x,view.oy()+j.captureLow,view.oz()+z);
+            if(!validLoaded(level,pos)){j.unknown.set(col);j.unloaded++;continue;}
+            // Preserve source rows outside the physical world where known.
+            // An older unknown column has no source blocks there; keep those
+            // unrepresentable rows air while recovering its loaded real area.
+            if(j.captureLow>0){System.arraycopy(s.blocks(),base,j.capture,base,j.captureLow);j.retainedOutside+=j.captureLow;}
+            if(j.captureHigh<s.height()-1){int high=j.captureHigh+1,n=s.height()-high;System.arraycopy(s.blocks(),base+high,j.capture,base+high,n);j.retainedOutside+=n;}
+            for(int y=j.captureLow;y<=j.captureHigh;y++){
                 pos.set(view.ox()+x,view.oy()+y,view.oz()+z);var block=level.getBlockState(pos);if(block.isAir())continue;
                 String key=BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString();Integer id=j.ids.get(key);
                 if(id==null){if(j.palette.size()>=4096)throw new IllegalStateException("Capture has too many block kinds.");id=j.palette.size();j.ids.put(key,id);j.palette.add(key);}
@@ -149,12 +160,13 @@ final class TowerSurveyMaterializer {
             TowerSurveyEditor.afterMaterialized(j.context.view());
             notice("Placed "+j.placed+" real blocks, kept "+j.occupied+" occupied, skipped "+j.unloaded+" unloaded, "+j.unsupported+" unsupported, "+j.unsafe+" unsafe."+(j.placed>=TowerMaterializePolicy.MAX_WRITES?" Run materialize preview again for remaining air positions.":"")+" Hologram hidden; real blocks are walkable/breakable. /toweredit capture <newname> to export real edits.");
         }else{
+            if(j.unknown.cardinality()==j.survey.width()*j.survey.depth()||j.found==0){notice("Capture cancelled: "+(j.found==0?"no real solid blocks found":"every column is unknown/unloaded")+". No empty file saved and no hologram replaced. Stand by the materialized Tower with its original local survey placement and retry with a new filename.");return;}
             var s=j.survey;var result=new TowerSurveyModel.Snapshot(s.minX(),s.minY(),s.minZ(),s.width(),s.height(),s.depth(),s.observer(),s.source(),List.copyOf(j.palette),j.capture,j.unknown);
             writing=true;
             CompletableFuture.supplyAsync(()->{try{TowerSurveyModel.write(result,j.target);return TowerSurveyModel.read(j.target);}catch(IOException e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((loaded,err)->mc().execute(()->{
                 writing=false;if(err!=null){notice("Capture could not finish: "+(err.getCause()==null?err.getMessage():err.getCause().getMessage()));return;}
                 boolean adopted=TowerSurveyEditor.adoptCaptured(j.target,loaded,j.context.view(),j.context.scope());
-                notice("Captured "+j.found+" real block positions ("+j.unloaded+" unknown columns) in "+j.target.getFileName()+". Original survey coordinates/source kept. "+(adopted?"Captured hologram installed hidden; /toweredit preview to see additions/removals.":"Capture file saved separately; current unsaved model/world was preserved. Save/clear it before importing the new file."));
+                notice("Captured "+j.found+" real block positions ("+j.unloaded+" unknown columns; "+j.retainedOutside+" source-only positions outside build height preserved) in "+j.target.getFileName()+". Original survey coordinates/source kept. "+(adopted?"Captured hologram installed hidden; /toweredit preview to see additions/removals.":"Capture file saved separately; current unsaved model/world was preserved. Save/clear it before importing the new file."));
             }));
         }
     }

@@ -14,6 +14,8 @@ final class RideLyrics {
             String text=line.substring(end).strip();for(long ms:times)try{cues.add(new Cue(ms,text));}catch(IllegalArgumentException ignored){}
         }return sorted(cues);
     }
+    /** Display-only offset: negative advances captions; positive delays them. */
+    static long offsetTime(long elapsed,int offsetMs){return elapsed-offsetMs;}
     /** Actual audio-time subtitle, independent of the approaching note timing. */
     static String current(List<Cue> cues,long now){
         Cue active=null;for(Cue cue:cues){if(cue.ms()>now)break;active=cue;}

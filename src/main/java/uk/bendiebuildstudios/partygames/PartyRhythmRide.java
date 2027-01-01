@@ -7,6 +7,7 @@ import com.mojang.math.Axis;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import java.io.InputStreamReader;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
@@ -31,6 +32,8 @@ public final class PartyRhythmRide {
     private static final Path MAP_FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride-arenas.json");
     private static final Path CHART_DIR=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride");
     private static final Path TUNING_FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride-tuning.json");
+    private static final Path LYRIC_OFFSET_FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride-lyric-offsets.json");
+    private static final int MAX_LYRIC_OFFSET=60_000;
     private static final int RED=0xffff355b,BLUE=0xff31b8ff,WHITE=0xfff4eafa;
     private static final int FULL_BRIGHT=15728880;
     private static final float HIT_PLANE=2.65f;
@@ -40,6 +43,8 @@ public final class PartyRhythmRide {
     private static boolean subtitles=true;
     private static final Map<String,List<RideLyrics.Cue>> EMBEDDED_LYRICS=new HashMap<>();
     private static final Map<String,RideTuning> TUNINGS=new LinkedHashMap<>();
+    private static final Map<String,Integer> LYRIC_OFFSETS=new LinkedHashMap<>();
+    private static boolean lyricOffsetsLoaded;
     private static boolean tuningsLoaded,calibrating,recording;
     private static Difficulty recordingDifficulty;
     private static final List<RhythmEngine.Note> RECORDED=new ArrayList<>();
@@ -122,6 +127,46 @@ public final class PartyRhythmRide {
         }catch(Exception ignored){}
     }
     private static RideTuning tuneFor(String id){loadTunings();return TUNINGS.getOrDefault(id,RideTuning.DEFAULT);}
+    private static void loadLyricOffsets(){
+        if(lyricOffsetsLoaded)return;lyricOffsetsLoaded=true;
+        try{if(!Files.isRegularFile(LYRIC_OFFSET_FILE)||Files.size(LYRIC_OFFSET_FILE)>65536)return;
+            var data=JsonParser.parseString(Files.readString(LYRIC_OFFSET_FILE)).getAsJsonObject();
+            for(var entry:data.entrySet())try{
+                if(LYRIC_OFFSETS.size()>=128)break;
+                int offset=entry.getValue().getAsInt();
+                if(offset>=-MAX_LYRIC_OFFSET&&offset<=MAX_LYRIC_OFFSET&&offset!=0)LYRIC_OFFSETS.put(safe(entry.getKey()),offset);
+            }catch(RuntimeException ignored){}
+        }catch(Exception ignored){}
+    }
+    private static String lyricOffsetSong(){return game==null?selectedSong:game.chart().id();}
+    private static int lyricOffsetFor(String id){loadLyricOffsets();return LYRIC_OFFSETS.getOrDefault(id,0);}
+    private static long lyricTime(long elapsed){return RideLyrics.offsetTime(elapsed,lyricOffsetFor(lyricOffsetSong()));}
+    private static String lyricOffsetLabel(int offset){return (offset>0?"+":"")+offset+" ms"+(offset<0?" (earlier)":offset>0?" (later)":"");}
+    private static int lyricOffsetStatus(FabricClientCommandSource src){
+        if(SONGS.isEmpty())reloadSongs();String id=lyricOffsetSong();Song song=SONGS.get(id);
+        if(song==null)return message(src,"Select a song in Rhythm Ride first.",false);
+        return message(src,song.title()+" lyric offset "+lyricOffsetLabel(lyricOffsetFor(id))+" • negative advances, positive delays. Audio, notes and original captions unchanged.",true);
+    }
+    private static int changeLyricOffset(FabricClientCommandSource src,int amount,boolean relative){
+        if(SONGS.isEmpty())reloadSongs();String id=lyricOffsetSong();Song song=SONGS.get(id);
+        if(song==null)return message(src,"Select a song in Rhythm Ride first.",false);
+        int previous=lyricOffsetFor(id);long requested=relative?(long)previous+amount:amount;
+        if(requested< -MAX_LYRIC_OFFSET||requested>MAX_LYRIC_OFFSET)return message(src,"Lyric offset must stay between -60000 and +60000 ms.",false);
+        int offset=(int)requested;if(offset==previous)return lyricOffsetStatus(src);
+        if(previous==0&&offset!=0&&LYRIC_OFFSETS.size()>=128)return message(src,"Maximum 128 saved song offsets reached; reset an existing song offset first.",false);
+        if(offset==0)LYRIC_OFFSETS.remove(id);else LYRIC_OFFSETS.put(id,offset);
+        Path temp=null;
+        try{
+            JsonObject data=new JsonObject();LYRIC_OFFSETS.forEach(data::addProperty);
+            Files.createDirectories(LYRIC_OFFSET_FILE.getParent());temp=Files.createTempFile(LYRIC_OFFSET_FILE.getParent(),"ride-lyric-offsets",".tmp");
+            Files.writeString(temp,GSON.toJson(data));
+            try{Files.move(temp,LYRIC_OFFSET_FILE,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException ex){Files.move(temp,LYRIC_OFFSET_FILE,StandardCopyOption.REPLACE_EXISTING);}
+        }catch(Exception ex){
+            if(previous==0)LYRIC_OFFSETS.remove(id);else LYRIC_OFFSETS.put(id,previous);
+            return message(src,"Could not save lyric offset; previous timing kept.",false);
+        }finally{if(temp!=null)try{Files.deleteIfExists(temp);}catch(IOException ignored){}}
+        return message(src,"Saved "+song.title()+" lyric offset "+lyricOffsetLabel(offset)+". Flying lyrics and fixed subtitles updated; notes/audio unaffected.",true);
+    }
     static String tuningLabel(){if(SONGS.isEmpty())reloadSongs();return "Offset "+tuneFor(selectedSong).label()+" • CALIBRATE to adjust";}
     static boolean recordChart(Difficulty d){
         if(SONGS.isEmpty())reloadSongs();Song s=SONGS.get(selectedSong);
@@ -256,6 +301,12 @@ public final class PartyRhythmRide {
     }
     private static LiteralArgumentBuilder<FabricClientCommandSource> lyricEditorCommands(){
         return ClientCommands.literal("lyrics").executes(c->draftStatus(c.getSource()))
+            .then(ClientCommands.literal("offset").executes(c->lyricOffsetStatus(c.getSource()))
+                .then(ClientCommands.argument("ms",com.mojang.brigadier.arguments.IntegerArgumentType.integer(-MAX_LYRIC_OFFSET,MAX_LYRIC_OFFSET)).executes(c->changeLyricOffset(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"ms"),false)))
+                .then(ClientCommands.literal("reset").executes(c->changeLyricOffset(c.getSource(),0,false))))
+            .then(ClientCommands.literal("nudge").then(ClientCommands.argument("ms",com.mojang.brigadier.arguments.IntegerArgumentType.integer(-MAX_LYRIC_OFFSET,MAX_LYRIC_OFFSET)).executes(c->changeLyricOffset(c.getSource(),com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"ms"),true))))
+            .then(ClientCommands.literal("resetoffset").executes(c->changeLyricOffset(c.getSource(),0,false)))
+            .then(ClientCommands.literal("offsetstatus").executes(c->lyricOffsetStatus(c.getSource())))
             .then(ClientCommands.literal("convert").then(ClientCommands.argument("difficulty",StringArgumentType.word()).suggests((c,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(List.of("easy","normal","hard","expert","expertplus"),b)).executes(c->convertLyrics(c.getSource(),StringArgumentType.getString(c,"difficulty")))))
             .then(ClientCommands.literal("markers").executes(c->loadMarkers(c.getSource())))
             .then(ClientCommands.literal("load").executes(c->loadExistingLyrics(c.getSource())))
@@ -435,7 +486,7 @@ public final class PartyRhythmRide {
         if(previousRideFov!=null){mc.options.fov().set(previousRideFov);previousRideFov=null;}
     }
     private static void install(Song s,Difficulty d,Arena a,String id,String host,long wall){
-        var mc=Minecraft.getInstance();restoreRideFov(mc);previousRideFov=mc.options.fov().get();mc.options.fov().set(90);arena=alignStartedSeat(a);game=new RhythmEngine(s.charts().get(d),d==Difficulty.EASY?390:d==Difficulty.NORMAL?320:230,d==Difficulty.EASY?180:d==Difficulty.NORMAL?145:100,d==Difficulty.EASY?265:d==Difficulty.NORMAL?220:165);tuning=tuneFor(s.id());lyrics=lyricsFor(s.id());calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=s.lighting();endGlowZ=visibleGlowEnd(arena);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
+        var mc=Minecraft.getInstance();restoreRideFov(mc);previousRideFov=mc.options.fov().get();mc.options.fov().set(90);arena=alignStartedSeat(a);game=new RhythmEngine(s.charts().get(d),d==Difficulty.EASY?390:d==Difficulty.NORMAL?320:230,d==Difficulty.EASY?180:d==Difficulty.NORMAL?145:100,d==Difficulty.EASY?265:d==Difficulty.NORMAL?220:165);tuning=tuneFor(s.id());loadLyricOffsets();lyrics=lyricsFor(s.id());calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=s.lighting();endGlowZ=visibleGlowEnd(arena);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
     }
     static void stop(boolean announce){
         RideLyricCueAudio.stop();
@@ -594,7 +645,7 @@ public final class PartyRhythmRide {
     }
     private static void lyricHud(GuiGraphicsExtractor g,long t){
         if(lyrics.isEmpty()||finishedAt>0)return;var font=Minecraft.getInstance().font;int w=g.guiWidth(),h=g.guiHeight();
-        for(RideLyrics.Flight line:RideLyrics.flights(lyrics,t)){
+        for(RideLyrics.Flight line:RideLyrics.flights(lyrics,lyricTime(t))){
             double a=line.approach(),perspective=a*a;int direction=line.left()?-1:1;
             float x=(float)(w*.5+direction*w*(.15+.52*perspective)),y=(float)(h*(.30-.25*perspective));
             float scale=(float)(.68+1.18*perspective);
@@ -607,7 +658,7 @@ public final class PartyRhythmRide {
     }
     private static void subtitleHud(GuiGraphicsExtractor g,long t){
         if(!subtitles||lyrics.isEmpty()||finishedAt>0||t<0)return;
-        String text=RideLyrics.current(lyrics,t);if(text.isBlank())return;
+        String text=RideLyrics.current(lyrics,lyricTime(t));if(text.isBlank())return;
         var font=Minecraft.getInstance().font;int w=g.guiWidth(),h=g.guiHeight(),cx=w/2,maxWidth=Math.max(40,w-24),y=h>155?h-90:Math.max(34,h/2-15);
         var lines=new ArrayList<String>();String remaining=text;
         while(!remaining.isBlank()&&lines.size()<3){
@@ -652,7 +703,7 @@ public final class PartyRhythmRide {
     }
     /** Editing preview only: one static caption in the center, never flying. Normal ride keeps lyricHud unchanged. */
     private static void staticLyricPreviewCaption(GuiGraphicsExtractor g,long t){
-        String remaining=RideLyrics.current(lyrics,t);if(remaining.isBlank())return;
+        String remaining=RideLyrics.current(lyrics,lyricTime(t));if(remaining.isBlank())return;
         var font=Minecraft.getInstance().font;int w=g.guiWidth(),h=g.guiHeight(),cx=w/2,cy=h*40/100;
         float scale=Math.max(1f,Math.min(2.1f,w/260f));int max=Math.max(35,(int)((w-24)/scale));
         var lines=new ArrayList<String>();
@@ -669,7 +720,7 @@ public final class PartyRhythmRide {
     private static void lyricPreviewHud(GuiGraphicsExtractor g,long countdown){
         var mc=Minecraft.getInstance();int w=g.guiWidth(),h=g.guiHeight(),cx=w/2;long t=finishedAt>0?game.chart().durationMs():lyricElapsed();
         g.fill(0,0,w,32,0xe3121320);g.centeredText(mc.font,Component.literal("LYRIC PREVIEW • "+game.chart().title()),cx,3,WHITE);
-        g.centeredText(mc.font,Component.literal(lyrics.size()+" supplied lines • "+Math.max(0,t/1000)+"s / "+game.chart().durationMs()/1000+"s"),cx,15,WHITE);
+        g.centeredText(mc.font,Component.literal(lyrics.size()+" lines • "+Math.max(0,t/1000)+"s / "+game.chart().durationMs()/1000+"s • offset "+lyricOffsetLabel(lyricOffsetFor(game.chart().id()))),cx,15,WHITE);
         rect(g,0,29,(int)(w*Math.max(0,Math.min(1,t/(double)game.chart().durationMs()))),3,BLUE);
         if(countdown<0)countdownTitle(g,cx,h,countdown);
         else if(finishedAt>0)g.centeredText(mc.font,Component.literal("Preview complete • /ride lyrics status"),cx,h/2,0xffffd36b);

@@ -9,6 +9,9 @@ public final class TowerMaterializePolicySmoke {
         for(String id:new String[]{"minecraft:stone","minecraft:red_sandstone","minecraft:glass","minecraft:oak_stairs"})ck(TowerMaterializePolicy.safeId(id),"structural "+id);
         for(String id:new String[]{"minecraft:tnt","minecraft:command_block","minecraft:water","minecraft:lava","minecraft:nether_portal","minecraft:spawner","minecraft:observer","minecraft:redstone_wire","other:stone"})ck(!TowerMaterializePolicy.safeId(id),"unsafe "+id);
         ck(TowerMaterializePolicy.MAX_WRITES==250_000&&TowerMaterializePolicy.MAX_WRITES_PER_BATCH<=128,"bounded writes");
-        System.out.println("Tower materialize region/default state policy smoke passed");
+        var low=TowerMaterializePolicy.captureRange(192,y->y-96>=-64&&y-96<320);ck(low.low()==32&&low.high()==191,"below-world padding must not mark the whole loaded column unknown");
+        var top=TowerMaterializePolicy.captureRange(192,y->y+250>=-64&&y+250<320);ck(top.low()==0&&top.high()==69,"above-world padding is clipped");
+        ck(TowerMaterializePolicy.captureRange(192,y->false)==null,"entirely out of world refused");
+        System.out.println("Tower materialize region/default state/capture range policy smoke passed");
     }
 }
