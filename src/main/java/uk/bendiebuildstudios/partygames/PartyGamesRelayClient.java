@@ -282,7 +282,7 @@ public final class PartyGamesRelayClient {
                     String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
                     if(players().stream().noneMatch(p->p.host()&&p.id().equals(actor)))return;
                     Minecraft.getInstance().execute(()->PartyHangmanDisplay.receive(actor,data));
-                } else if((event.equals("drawing_action")||event.equals("drawing_view")||event.equals("hangman_action")||event.equals("hangman_snapshot")||event.equals("family_cards_action")||event.equals("family_cards_view")||event.equals("build_guess_action")||event.equals("build_guess_snapshot")||event.equals("build_guess_prompt"))&&message.has("data")){
+                } else if((event.equals("drawing_action")||event.equals("drawing_view")||event.equals("hangman_action")||event.equals("hangman_snapshot")||event.equals("family_cards_action")||event.equals("family_cards_view")||event.equals("build_guess_action")||event.equals("build_guess_snapshot")||event.equals("build_guess_prompt")||event.equals("build_battle_action")||event.equals("build_battle_snapshot"))&&message.has("data")){
                     String actor=message.has("from")?message.get("from").getAsString():"";
                     if(actor.isBlank()||actor.equals(playerId())||players().stream().noneMatch(p->p.id().equals(actor)))return;
                     var data=message.getAsJsonObject("data");
@@ -298,6 +298,8 @@ public final class PartyGamesRelayClient {
                             case "build_guess_action"->BuildGuess.receiveAction(actor,data);
                             case "build_guess_snapshot"->BuildGuess.applySnapshot(data);
                             case "build_guess_prompt"->BuildGuess.receivePrompt(data);
+                            case "build_battle_action"->BuildBattle.receiveAction(actor,data);
+                            case "build_battle_snapshot"->BuildBattle.applySnapshot(data);
                         }
                     });
                 } else if(event.equals("quick_duel_action")&&message.has("data")){
@@ -659,6 +661,7 @@ public final class PartyGamesRelayClient {
     public static void sendLavaEvent(JsonObject data,boolean hostOnly){memoryEvent("lava_event",data,hostOnly);}
     static void sendHungerLobby(String event,JsonObject data,boolean hostOnly){if(event.equals("hg_lobby_state")||event.equals("hg_lobby_action"))memoryEvent(event,data,hostOnly);}
     public static void sendFamilyCardEvent(String event,JsonObject data){memoryEvent(event,data,event.equals("family_cards_view"));}
+    public static void sendBuildBattleEvent(String event,JsonObject data){if(event.equals("build_battle_action")||event.equals("build_battle_snapshot"))memoryEvent(event,data,event.equals("build_battle_snapshot"));}
     public static void sendBuildGuessEvent(String event,JsonObject data){memoryEvent(event,data,!event.equals("build_guess_action"));}
     public static void sendBingoCardTable(JsonObject data){memoryEvent("bingo_card_table",data,false);}
     public static void publishPublicProfile(JsonObject data){memoryEvent("party_profile",data,false);}

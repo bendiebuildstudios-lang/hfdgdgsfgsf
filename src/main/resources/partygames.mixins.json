@@ -15,7 +15,9 @@
     "HungerBowVisualMixin",
     "TowerSurveyAttackMixin",
     "RecentPartyChatCaptureMixin",
-    "KeyboardWarriorInputMixin"
+    "KeyboardWarriorInputMixin",
+    "BuildBattleKeyboardMixin",
+    "BuildBattleMouseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -184,6 +184,9 @@ public final class PartyGamesClient implements ClientModInitializer {
         dispatcher.register(PartyParade.commands());
         amap.addChild(PartyNightShowSetup.commands().then(PartyNightShow.startCommand()).then(PartyNightShow.testCommand()).then(PartyNightShow.stopCommand()).then(PartyNightShow.statusCommand()).then(PartyNightShow.effectsCommand()).then(PartyNightShow.autoNightCommand()).then(PartyNightShow.scheduleCommand()).then(PartyNightShow.announceCommand()).then(PartyNightShow.cancelScheduleCommand()).then(PartyNightShow.skipTimerCommand()).build());
         amap.addChild(BuildGuess.commands().build());
+        amap.addChild(BuildBattle.commands("buildbattle").requires(src->authorizedDeveloper()).build());
+        dispatcher.register(BuildBattle.commands("buildbattlemap").requires(src->authorizedDeveloper()));
+        dispatcher.register(BuildBattle.gameCommands("buildbattle"));
         amap.addChild(GameLaunchers.commands().build());
         amap.addChild(menuIconCommand("seticon",MenuIcons.GAMES,false).build());
         amap.addChild(menuIconCommand("reseticon",MenuIcons.GAMES,true).build());
@@ -414,6 +417,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         if(PartyHangman.isScreen(screen))return "hangman";
         if(screen instanceof PartyFamilyCardScreen)return "partycards";
         if(screen!=null&&screen.getClass().getEnclosingClass()==BuildGuess.class)return "buildguess";
+        if(screen!=null&&screen.getClass().getEnclosingClass()==BuildBattle.class)return "buildbattle";
         if(screen instanceof PartyCheckersScreen)return "checkers";
         if(screen instanceof PartyMinigameScreen||screen instanceof PartyMeetingScreen)return "minigame";
         if(screen instanceof PartyGamesGameScreen)return "bingo";
@@ -438,6 +442,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             case "hangman"->PartyHangman.hasMatch();
             case "partycards"->PartyFamilyCards.active();
             case "buildguess"->BuildGuess.active();
+            case "buildbattle"->BuildBattle.active();
             case "bingo"->PartyGamesGameState.active;
             default->false;
         };
@@ -449,6 +454,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         if(PartyMinigameState.active())return "minigame";
         if(MemoryBuilders.active())return "memorybuilders";
         if(BuildGuess.active())return "buildguess";
+        if(BuildBattle.active())return "buildbattle";
         if(PartyDrawingGames.hasSession())return "drawing";
         if(PartyHangman.hasMatch())return "hangman";
         if(PartyFamilyCards.active())return "partycards";
@@ -498,6 +504,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             case "hangman" -> PartyHangman.open();
             case "partycards" -> PartyFamilyCards.open();
             case "buildguess" -> BuildGuess.openGuess();
+            case "buildbattle" -> BuildBattle.open();
             case "checkers" -> PartyCheckersScreen.open();
             case "minigame" -> client.gui.setScreen(PartyMinigameState.meetingActive()?new PartyMeetingScreen():new PartyMinigameScreen());
             case "bingo" -> client.gui.setScreen(new PartyGamesGameScreen());
@@ -900,7 +907,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("create").then(ClientCommands.argument("name", StringArgumentType.word())
                     .then(ClientCommands.argument("gamemode", StringArgumentType.word())
                         .suggests((context,builder)->SharedSuggestionProvider.suggest(PartySetupGuides.suggestions(),builder))
-                        .executes(context -> StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("memorybuilders")?MemoryBuilders.create(StringArgumentType.getString(context,"name"),context.getSource()):StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("buildguess")?BuildGuess.create(StringArgumentType.getString(context,"name"),context.getSource()):PartyMapEditor.create(StringArgumentType.getString(context,"name"),StringArgumentType.getString(context,"gamemode"),context.getSource())))
+                        .executes(context -> StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("memorybuilders")?MemoryBuilders.create(StringArgumentType.getString(context,"name"),context.getSource()):StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("buildguess")?BuildGuess.create(StringArgumentType.getString(context,"name"),context.getSource()):StringArgumentType.getString(context,"gamemode").equalsIgnoreCase("buildbattle")?BuildBattle.create(StringArgumentType.getString(context,"name"),context.getSource()):PartyMapEditor.create(StringArgumentType.getString(context,"name"),StringArgumentType.getString(context,"gamemode"),context.getSource())))
                     .executes(context -> {
                         context.getSource().sendFeedback(Component.literal("§eChoose a game mode: /amap create <name> <amongus|hidenseek|hungergames|br|hotpotato|murdermystery>."));
                         return 0;
@@ -1418,7 +1425,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         for(var layer:List.of(VanillaHudElements.HOTBAR,VanillaHudElements.HEALTH_BAR,VanillaHudElements.ARMOR_BAR,VanillaHudElements.FOOD_BAR,VanillaHudElements.INFO_BAR,VanillaHudElements.EXPERIENCE_LEVEL,VanillaHudElements.HELD_ITEM_TOOLTIP))
-            HudElementRegistry.replaceElement(layer,old->(graphics,delta)->{if(!PartyMinigameState.hungerHudActive()&&!(PartyMystery.playing()&&(layer.equals(VanillaHudElements.HOTBAR)||layer.equals(VanillaHudElements.HELD_ITEM_TOOLTIP)))&&!MemoryBuilders.controlsActive()&&!BuildGuess.controlsActive()&&!PartyToyMania.controlsActive())old.extractRenderState(graphics,delta);});
+            HudElementRegistry.replaceElement(layer,old->(graphics,delta)->{if(!PartyMinigameState.hungerHudActive()&&!(PartyMystery.playing()&&(layer.equals(VanillaHudElements.HOTBAR)||layer.equals(VanillaHudElements.HELD_ITEM_TOOLTIP)))&&!MemoryBuilders.controlsActive()&&!BuildGuess.controlsActive()&&!BuildBattle.controlsActive()&&!PartyToyMania.controlsActive())old.extractRenderState(graphics,delta);});
 
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR,old->(graphics,delta)->{if(!PartyToyMania.controlsActive())old.extractRenderState(graphics,delta);});
         PartyRhythmRideCosmetics.registerHudFilters();
@@ -1432,6 +1439,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             new PartyMinigameHud()
         );
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_builders_hud"),(g,d)->MemoryBuilders.hud(g));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"build_battle_hud"),(g,d)->BuildBattle.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"rhythm_hud"),(g,d)->PartyRhythm.render(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"ride_hud"),(g,d)->PartyRhythmRide.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"toy_mania_hud"),(g,d)->PartyToyMania.hud(g));
@@ -1469,6 +1477,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         ClientTickEvents.START_CLIENT_TICK.register(PartyMinigameState::suppressHungerKnockedInput);
         ClientTickEvents.START_CLIENT_TICK.register(PartyMinigameState::amongKillInput);
         ClientTickEvents.START_CLIENT_TICK.register(PartyRhythm::suppressBindings);
+        ClientTickEvents.START_CLIENT_TICK.register(BuildBattle::suppressBindings);
         ClientTickEvents.START_CLIENT_TICK.register(TowerSurveyEditor::suppressBindings);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying&&!PartyMinigameState.hungerJetpackFlying())client.player.getAbilities().flying=false;
@@ -1498,6 +1507,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             QuickDuelPopout.tick(client);
             MemoryBuilders.tick();
             BuildGuess.tick();
+            BuildBattle.tick();
             PartyDrawingGames.tick();
             PartyHangman.tick();
             PartyHangmanDisplay.tick();

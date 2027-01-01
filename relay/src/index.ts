@@ -716,10 +716,12 @@ export class BingoLobby {
       // Secret prompts, answer hands and private duel views must not be sent to
       // unrelated party members, even if they inspect their own WebSocket stream.
       const directedDuel = event === "quick_duel_action" || event === "quick_duel_view" || event === "party_board_table" || event === "memory_four_event" || event === "rhythm_event";
-      const hostView = event === "drawing_view" || event === "family_cards_view" || event === "build_guess_prompt";
-      const toHost = event === "drawing_action" || event === "family_cards_action" || event === "hangman_action" || event === "build_guess_action" || event === "hg_lobby_action";
+      const hostView = event === "drawing_view" || event === "family_cards_view" || event === "build_guess_prompt" || event === "build_battle_snapshot";
+      const toHost = event === "drawing_action" || event === "family_cards_action" || event === "hangman_action" || event === "build_guess_action" || event === "hg_lobby_action" || event === "build_battle_action";
       const publicHostView = event === "hangman_snapshot" || event === "build_guess_snapshot" || event === "hangman_display" || event === "parade_view" || event === "nightshow_view" || event === "stageshow_view" || event === "hg_lobby_state";
       if ((hostView || publicHostView) && !session.host) return;
+      if(event==="build_battle_action"){if(!message.data||typeof message.data!=="object"||Array.isArray(message.data))return;const b=message.data as Record<string,unknown>;if(!["leave","theme","vote","position","floor","block"].includes(String(b.kind))||typeof b.session!=="string"||!validUuid(b.session))return;}
+      if(event==="build_battle_snapshot"){if(!message.data||typeof message.data!=="object"||Array.isArray(message.data))return;const b=message.data as Record<string,unknown>;if(typeof b.session!=="string"||!validUuid(b.session)||!["IDLE","THEME","BUILD","TRAVEL","REVIEW","RESULT","FINISHED"].includes(String(b.phase)))return;}
       if(event === "memory_four_event" && message.data && typeof message.data === "object") { const kind=(message.data as Record<string,unknown>).kind; if((kind==="invite"||kind==="state"||kind==="stop")&&!session.host)return; }
       if((event === "ride_event") && message.data && typeof message.data === "object") { const kind=(message.data as Record<string,unknown>).kind; if((kind==="start"||kind==="stop")&&!session.host)return; }
       if(event === "lava_event"){ if(!message.data||typeof message.data!=="object"||Array.isArray(message.data))return; const kind=(message.data as Record<string,unknown>).kind; if(!["start","stop","snapshot","report"].includes(String(kind))||((kind==="start"||kind==="stop"||kind==="snapshot")&&!session.host))return; }

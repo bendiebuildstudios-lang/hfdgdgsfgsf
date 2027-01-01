@@ -360,7 +360,7 @@ public final class MemoryBuilders {
     }
     static boolean startNamed(String name){load();if(!MAPS.containsKey(name))return false;selected=name;return start(false);}
     private static String currentHost(){return PartyGamesRelayClient.players().stream().filter(p->p.host()).map(p->p.id()).findFirst().orElse("");}
-    private static boolean otherGame(){return BuildGuess.active()||PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
+    private static boolean otherGame(){return BuildBattle.active()||BuildGuess.active()||PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
     static synchronized boolean start(boolean practice){
         var mc=Minecraft.getInstance();Arena a=selectedArena();
         menuStatus=problem(a);if(!menuStatus.isEmpty())return false;

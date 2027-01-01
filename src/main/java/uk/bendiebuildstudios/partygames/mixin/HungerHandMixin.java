@@ -37,12 +37,13 @@ public abstract class HungerHandMixin {
             partyGames$originalMain=mainHandItem;partyGames$originalOff=offHandItem;partyGames$replaceMain=partyGames$replaceOff=true;
             mainHandItem=PartyRhythmRideCosmetics.mainHand(player);offHandItem=PartyRhythmRideCosmetics.offHand(player);return;
         }
-        ItemStack actual=uk.bendiebuildstudios.partygames.MemoryBuilders.heldStack();
+        ItemStack actual=uk.bendiebuildstudios.partygames.BuildBattle.heldStack();
+        if(actual==null)actual=uk.bendiebuildstudios.partygames.MemoryBuilders.heldStack();
         if(actual==null)actual=uk.bendiebuildstudios.partygames.PartyToyMania.heldStack();
         if(actual==null)actual=PartyMinigameState.hungerHeldStack();
         if(actual==null)actual=uk.bendiebuildstudios.partygames.PartyAlbum.heldStack();
         if(actual!=null){partyGames$originalMain=mainHandItem;partyGames$replaceMain=true;mainHandItem=actual;}
-        if(PartyMinigameState.mysteryRoomActive()||uk.bendiebuildstudios.partygames.PartyToyMania.blasterEquipped()){
+        if(uk.bendiebuildstudios.partygames.BuildBattle.controlsActive()||PartyMinigameState.mysteryRoomActive()||uk.bendiebuildstudios.partygames.PartyToyMania.blasterEquipped()){
             partyGames$originalOff=offHandItem;partyGames$replaceOff=true;offHandItem=ItemStack.EMPTY;
         }
         HungerBowVisual.begin(player,actual);

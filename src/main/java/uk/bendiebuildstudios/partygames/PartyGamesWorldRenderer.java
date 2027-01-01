@@ -52,7 +52,7 @@ public final class PartyGamesWorldRenderer {
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
             extractTablePets(context.levelState());
-            extractHungerBots(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());PartyStageShow.extract(context.levelState());PartyToyMania.extract(context.levelState());
+            extractHungerBots(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());extractBuildBattleNpc(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());PartyStageShow.extract(context.levelState());PartyToyMania.extract(context.levelState());
         });
     }
 
@@ -77,7 +77,7 @@ public final class PartyGamesWorldRenderer {
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
         if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hungerCountdown&&!hasFindPlayerTarget()&&!characterGlow
-            && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !ShowSchedule.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyToyMania.visible() && !PartyFloorLava.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !BendieFireworkLauncher.visible() && !TowerSurveyEditor.visible() && !PartyRideRecorder.visible() && !PartySmallWorld.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
+            && !BuildBattle.visible() && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !ShowSchedule.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyToyMania.visible() && !PartyFloorLava.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !BendieFireworkLauncher.visible() && !TowerSurveyEditor.visible() && !PartyRideRecorder.visible() && !PartySmallWorld.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         // Use the same extracted camera position as vanilla entity/block-entity submits.
         // The render pass already applies view rotation and projection (including view bob).
@@ -92,6 +92,7 @@ public final class PartyGamesWorldRenderer {
         if (editing && !area.isEmpty())
             drawNearbyFloorHolograms(context, poseStack, client, area);
         if(MemoryBuilders.visible())drawMemoryBuilders(context,poseStack);
+        if(BuildBattle.visible())drawBuildBattle(context,poseStack);
         if(PartyHangmanDisplay.visible())PartyHangmanDisplay.render(context,poseStack);
         if(PartyParade.visible())PartyParade.render(context,poseStack);
         if(PartyNightShowSetup.visible())PartyNightShowSetup.render(context,poseStack);
@@ -1047,6 +1048,47 @@ public final class PartyGamesWorldRenderer {
             if(!shape.isEmpty())return (float)Math.max(.038,Math.min(1.038,shape.max(net.minecraft.core.Direction.Axis.Y)+.038));
         }catch(RuntimeException ignored){}
         return .038f;
+    }
+    private static String battleTexture(String material){
+        return switch(material){
+            case "smooth_quartz"->"quartz_block_bottom";
+            case "quartz_block"->"quartz_block_side";
+            case "grass_block"->"grass_block_top";
+            case "podzol"->"podzol_top";
+            case "sandstone"->"sandstone";
+            case "smooth_sandstone"->"sandstone_top";
+            case "red_sandstone"->"red_sandstone";
+            case "copper_block"->"copper_block";
+            default->material;
+        };
+    }
+    private static void drawBuildBattle(LevelRenderContext ctx,PoseStack stack){
+        var mc=Minecraft.getInstance();if(mc.player==null)return;
+        for(var b:BuildBattle.decorations()){
+            var p=b.corner();if(mc.player.distanceToSqr(p.getX()+b.dx()*.5,p.getY()+b.dy()*.5,p.getZ()+b.dz()*.5)>16000)continue;
+            stack.pushPose();stack.translate(p.getX()+b.dx()*.5,p.getY()+(b.dx()==27&&b.dz()==27&&b.dy()==1?.035:0),p.getZ()+b.dz()*.5);
+            block(ctx,stack,battleTexture(b.material()),b.dx()*.5f,b.dy(),b.dz()*.5f);stack.popPose();
+        }
+        for(var b:BuildBattle.renderBlocks()){
+            var p=b.pos();stack.pushPose();stack.translate(p.getX()+.5,p.getY(),p.getZ()+.5);block(ctx,stack,battleTexture(b.texture()),.5f,1f,.5f);stack.popPose();
+        }
+    }
+    /** A real villager render model, no spawned/registered entity or server interaction. */
+    private static void extractBuildBattleNpc(net.minecraft.client.renderer.state.level.LevelRenderState state){
+        var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null)return;
+        for(var value:BuildBattle.npcs()){
+            BlockPos p=value.foot();if(mc.player.distanceToSqr(p.getX()+.5,p.getY(),p.getZ()+.5)>4096)continue;
+            try{
+                var npc=PartyGamesGameScreen.previewMob("villager","build_battle_floor");
+                if(npc==null)continue;
+                npc.setPos(p.getX()+.5,p.getY(),p.getZ()+.5);
+                npc.setYRot(0);npc.yBodyRot=0;npc.setYHeadRot(0);
+                var render=mc.getEntityRenderDispatcher().extractEntity(npc,1f);
+                render.x=p.getX()+.5;render.y=p.getY();render.z=p.getZ()+.5;render.lightCoords=FULL_BRIGHT;
+                render.nameTag=net.minecraft.network.chat.Component.literal("FLOOR DESIGNER • Right click").withColor(0xFFD84D);
+                render.nameTagAttachment=new Vec3(0,2.35,0);state.entityRenderStates.add(render);
+            }catch(RuntimeException ignored){}
+        }
     }
     private static void drawMemoryBuilders(LevelRenderContext ctx,PoseStack stack){
         var plots=MemoryBuilders.floorPlots();

@@ -1676,6 +1676,7 @@ public final class PartyGamesMenuScreen extends Screen {
                         case "hangman"->PartyHangman.open();
                         case "partycards"->PartyFamilyCards.open();
                         case "buildguess"->BuildGuess.open();
+                        case "buildbattle"->BuildBattle.open();
                         case "rhythm"->PartyRhythm.open();
                         case "ride"->PartyRhythmRide.open();
                         case "memoryfour"->PartyMemoryFour.open();

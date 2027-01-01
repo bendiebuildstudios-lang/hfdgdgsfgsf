@@ -14,7 +14,7 @@ import uk.bendiebuildstudios.partygames.PartyCharactersTracker;
 public abstract class PlayerOutlineMixin {
     @Inject(method="shouldRender",at=@At("HEAD"),cancellable=true)
     private void partyGames$hideEliminated(Entity entity,net.minecraft.client.renderer.culling.Frustum frustum,double x,double y,double z,CallbackInfoReturnable<Boolean> cir){
-        if(entity instanceof Player&&(uk.bendiebuildstudios.partygames.PartyMinigameState.hideHungerPlayer(entity)||uk.bendiebuildstudios.partygames.NearbyPlayerVisibility.hides(entity)))cir.setReturnValue(false);
+        if(entity instanceof Player player&&(uk.bendiebuildstudios.partygames.PartyMinigameState.hideHungerPlayer(entity)||uk.bendiebuildstudios.partygames.NearbyPlayerVisibility.hides(entity)||uk.bendiebuildstudios.partygames.BuildBattle.hidePlayer(player)))cir.setReturnValue(false);
     }
     @Inject(method="createRenderState(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;",at=@At("RETURN"))
     private void partyGames$colourGlow(Entity entity,float partialTicks,CallbackInfoReturnable<EntityRenderState> cir) {

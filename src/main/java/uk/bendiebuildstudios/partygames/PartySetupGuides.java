@@ -252,10 +252,18 @@ final class PartySetupGuides {
         "Let each shard load its player list; the scanner deduplicates cached names and leaves you on the final shard.",
         "Use /playerscan list to check cached players and /playerscan stop to cancel. Other-shard names are last seen, not a live online guarantee."
     );
+    private static final List<String> BUILD_BATTLE=List.of(
+        "Use /amap create <name> buildbattle (or /amap buildbattle create <name>). Stand at the centre of a clear, flat room and run /amap buildbattle plotcenter. Alternatively addplot from the lower northwest corner. Only one shared 27×27×50 plot is needed.",
+        "Preview the room with /amap buildbattle preview. Everyone has the same location but private virtual blocks, floor and invisible other participating players during the build. Nothing is placed in the actual server world.",
+        "Start with /buildbattle start as party host, or /buildbattle test for solo practice versus bots. Vote from five offered themes, then use E to open a searchable virtual block inventory, 1–9 or mouse wheel to select your fake hotbar. Right-click places, left-click removes.",
+        "Click the corner villager to choose your private floor. Build within the plot: after entering, leaving gives three seconds to return before elimination. Use server-permitted flight; the mod does not grant creative mode or modify your actual inventory.",
+        "At time-out, everyone sees the same submitted builds, one at a time. Select the six colored terracotta ratings and right-click to cast one vote per other player, or use F8 / /buildbattle vote <1–6>. Winner is highest average rating; ties are celebrated together.",
+        "The winner's build is displayed again with virtual fireworks. Review uses the building room by default; optionally set a separate /amap buildbattle reviewcenter and a trusted warp or visit command for travel. /buildbattle stop ends the host's round."
+    );
     static List<String> modes(){return List.of(
         "bingo","british","american","arcade","image","amongus","hidenseek","hungergames","hotpotato","murdermystery",
         "checkers","rockpaperscissors","connectfour","tictactoe","memorymatch","drawguess","garticphone","hangman","partycards",
-        "memorybuilders","buildguess","keyboardhero","rhythmride","memoryfour","gametable","hangmandisplay",
+        "memorybuilders","buildguess","buildbattle","keyboardhero","rhythmride","memoryfour","gametable","hangmandisplay",
         "parade","show","stageshow","cosmetics","imaginefun","bendielauncher","playerscan"
     );}
     static String canonical(String mode){
@@ -274,14 +282,14 @@ final class PartySetupGuides {
         case "amongus"->"Among Us";case "hidenseek"->"Hide and Seek";case "hungergames"->"Hunger Games / BR";case "hotpotato"->"Hot Potato";case "murdermystery"->"Murder Mystery";
         case "checkers"->"Checkers";case "rockpaperscissors"->"Rock Paper Scissors";case "connectfour"->"Connect Four";case "tictactoe"->"Tic-Tac-Toe";case "memorymatch"->"Memory Match";
         case "drawguess"->"Draw & Guess";case "garticphone"->"Gartic Phone";case "hangman"->"Hangman";case "partycards"->"Party Cards";
-        case "memorybuilders"->"Memory Builders";case "buildguess"->"Build & Guess";case "keyboardhero"->"Keyboard Warrior";case "rhythmride"->"Rhythm Ride";
+        case "memorybuilders"->"Memory Builders";case "buildguess"->"Build & Guess";case "buildbattle"->"Build Battle";case "keyboardhero"->"Keyboard Warrior";case "rhythmride"->"Rhythm Ride";
         case "memoryfour"->"Memory Four";case "gametable"->"Board Tables";case "hangmandisplay"->"Hangman Display";case "parade"->"Parade";case "show"->"Nighttime Show";case "stageshow"->"Stage Show";case "cosmetics"->"Cosmetics";case "imaginefun"->"ImagineFun";case "bendielauncher"->"Bendie Firework Launcher";case "playerscan"->"Network Player Scanner";default->"All tutorials";
     };}
     static List<String> suggestions(){java.util.ArrayList<String> out=new java.util.ArrayList<>(modes());out.addAll(List.of("all","current","br","if","rhythm","guitarhero","ride","insideout","nightshow"));return List.copyOf(out);}
     static List<String> forMode(String mode) {
         return switch(canonical(mode)){
             case "bingo" -> BINGO;case "british" -> BRITISH_BINGO;case "american" -> AMERICAN_BINGO;case "arcade" -> ARCADE_BINGO;case "image" -> IMAGE_BINGO;
-            case "murdermystery" -> MURDER_MYSTERY;case "memorybuilders" -> MEMORY_BUILDERS;case "buildguess" -> BUILD_GUESS;
+            case "murdermystery" -> MURDER_MYSTERY;case "memorybuilders" -> MEMORY_BUILDERS;case "buildguess" -> BUILD_GUESS;case "buildbattle" -> BUILD_BATTLE;
             case "gametable" -> GAME_TABLES;case "hangmandisplay" -> HANGMAN_DISPLAY;case "parade" -> PARADE;case "show" -> NIGHT_SHOW;case "stageshow" -> STAGE_SHOW;
             case "amongus" -> AMONG_US;case "hidenseek" -> HIDE_SEEK;case "hotpotato" -> HOT_POTATO;case "hungergames" -> HUNGER_GAMES;
             case "checkers" -> CHECKERS;case "connectfour" -> CONNECT_FOUR;case "tictactoe" -> TIC_TAC_TOE;case "rockpaperscissors" -> ROCK_PAPER_SCISSORS;case "memorymatch" -> MEMORY_MATCH;
