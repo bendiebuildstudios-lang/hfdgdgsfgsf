@@ -2050,7 +2050,7 @@ public final class PartyMinigameState {
 
     private static void applyHideVisibility() {
         var client = Minecraft.getInstance();
-        if (client.level == null || !active || (game != Game.HIDE_AND_SEEK && game != Game.AMONG_US && game != Game.MURDER_MYSTERY && game != Game.HUNGER_GAMES)) {
+        if (client.level == null || !active || (game==Game.MURDER_MYSTERY&&!mysteryRoomActive()) || (game != Game.HIDE_AND_SEEK && game != Game.AMONG_US && game != Game.MURDER_MYSTERY && game != Game.HUNGER_GAMES)) {
             restoreHiddenPlayers();
             return;
         }

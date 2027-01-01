@@ -1407,6 +1407,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(PartyMemoryFour.commands("insideout"));
             dispatcher.register(ClientCommands.literal("tabletop").executes(ctx->{PartyGamesMenuScreen.openTabletopGames();return 1;}));
             dispatcher.register(BendieFireworkLauncher.command());
+            dispatcher.register(PartyAlbum.commands());
             dispatcher.register(NetworkPlayerScanner.commands());
             dispatcher.register(NearbyPlayerVisibility.hideCommand());
             dispatcher.register(NearbyPlayerVisibility.showCommand());
@@ -1498,6 +1499,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyRhythmRide.tick(client);
             PartyToyMania.tick(client);
             PartyFloorLava.tick(client);
+            PartyAlbum.tick(client);
             PartyMemoryFour.tick(client);
             PartyStageShow.tick();
             PartyFamilyCards.tick();

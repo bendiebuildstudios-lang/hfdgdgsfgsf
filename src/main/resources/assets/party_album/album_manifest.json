@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "namespace": "party_album",
+  "audioIncluded": false,
+  "defaultClipSeconds": 20,
+  "selection": "uniform random selection with replacement from installed exact clips, one selection per right-click",
+  "albums": [
+    {
+      "id": "deadpool3",
+      "title": "Deadpool 3",
+      "tracks": [
+        {
+          "slot": 1,
+          "title": "Bye Bye Bye",
+          "event": "party_album:albums/deadpool3/1",
+          "file": "assets/party_album/sounds/albums/deadpool3/1.ogg"
+        },
+        {
+          "slot": 2,
+          "title": "Like a Prayer",
+          "event": "party_album:albums/deadpool3/2",
+          "file": "assets/party_album/sounds/albums/deadpool3/2.ogg"
+        }
+      ]
+    },
+    {
+      "id": "pixar",
+      "title": "Pixar",
+      "tracks": [
+        {
+          "slot": 1,
+          "title": "Toy Story",
+          "event": "party_album:albums/pixar/1",
+          "file": "assets/party_album/sounds/albums/pixar/1.ogg"
+        },
+        {
+          "slot": 2,
+          "title": "Ratatouille",
+          "event": "party_album:albums/pixar/2",
+          "file": "assets/party_album/sounds/albums/pixar/2.ogg"
+        },
+        {
+          "slot": 3,
+          "title": "Up",
+          "event": "party_album:albums/pixar/3",
+          "file": "assets/party_album/sounds/albums/pixar/3.ogg"
+        },
+        {
+          "slot": 4,
+          "title": "Life Is a Highway",
+          "event": "party_album:albums/pixar/4",
+          "file": "assets/party_album/sounds/albums/pixar/4.ogg"
+        },
+        {
+          "slot": 5,
+          "title": "Finding Nemo",
+          "event": "party_album:albums/pixar/5",
+          "file": "assets/party_album/sounds/albums/pixar/5.ogg"
+        }
+      ]
+    },
+    {
+      "id": "nickelodeon",
+      "title": "Nickelodeon",
+      "tracks": [
+        {
+          "slot": 1,
+          "title": "Theme 1",
+          "event": "party_album:albums/nickelodeon/1",
+          "file": "assets/party_album/sounds/albums/nickelodeon/1.ogg"
+        },
+        {
+          "slot": 2,
+          "title": "Theme 2",
+          "event": "party_album:albums/nickelodeon/2",
+          "file": "assets/party_album/sounds/albums/nickelodeon/2.ogg"
+        },
+        {
+          "slot": 3,
+          "title": "Theme 3",
+          "event": "party_album:albums/nickelodeon/3",
+          "file": "assets/party_album/sounds/albums/nickelodeon/3.ogg"
+        },
+        {
+          "slot": 4,
+          "title": "Theme 4",
+          "event": "party_album:albums/nickelodeon/4",
+          "file": "assets/party_album/sounds/albums/nickelodeon/4.ogg"
+        },
+        {
+          "slot": 5,
+          "title": "Theme 5",
+          "event": "party_album:albums/nickelodeon/5",
+          "file": "assets/party_album/sounds/albums/nickelodeon/5.ogg"
+        }
+      ]
+    }
+  ]
+}

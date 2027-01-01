@@ -11,7 +11,8 @@ final class NightShowSilhouette {
     private static final double[][] PROFILE={{.009,.099},{.059,.025},{.136,0},{.255,.037},{.377,.074},{.445,.049},{.545,.142},{.564,.235},{.555,.451},{.645,.494},{.75,.519},{.836,.568},{.882,.660},{.905,.772},{.973,.889},{.995,.951},{.945,.988},{.009,.988},{0,.963},{0,.907},{.036,.852},{.041,.253},{.009,.222}};
     static double rotate(double angle,double delta){return ((angle+delta+180)%360+360)%360-180;}
     /** Uses the same yaw, projected extents, scale, and shift as the aligned surface renderer. */
-    static List<Point> points(double minX,double minY,double minZ,double maxX,double maxY,double maxZ,double cx,double cy,double cz,double angle,double scale,double shiftX,double shiftY,double depth){
+    static List<Point> points(double minX,double minY,double minZ,double maxX,double maxY,double maxZ,double cx,double cy,double cz,double angle,double scale,double shiftX,double shiftY,double depth){return points(minX,minY,minZ,maxX,maxY,maxZ,cx,cy,cz,angle,scale,shiftX,shiftY,depth,false);}
+    static List<Point> points(double minX,double minY,double minZ,double maxX,double maxY,double maxZ,double cx,double cy,double cz,double angle,double scale,double shiftX,double shiftY,double depth,boolean mirrored){
         double nx=Math.sin(Math.toRadians(angle)),nz=-Math.cos(Math.toRadians(angle)),rx=nz,rz=-nx;
         double left=Double.POSITIVE_INFINITY,right=Double.NEGATIVE_INFINITY,front=Double.NEGATIVE_INFINITY;
         for(double x:new double[]{minX-cx,maxX-cx})for(double z:new double[]{minZ-cz,maxZ-cz}){
@@ -20,7 +21,7 @@ final class NightShowSilhouette {
         double h=maxY-minY,w=(right-left)*scale,hh=h*scale;
         double imageLeft=(left+right-w)*.5+shiftX,bottom=minY-cy+(h-hh)*.5+shiftY,plane=front+depth+.06;
         var out=new ArrayList<Point>(PROFILE.length);
-        for(double[] p:PROFILE){double u=imageLeft+p[0]*w,y=bottom+(1-p[1])*hh;out.add(new Point(cx+rx*u+nx*plane,cy+y,cz+rz*u+nz*plane));}
+        for(double[] p:PROFILE){double u=imageLeft+(mirrored?1-p[0]:p[0])*w,y=bottom+(1-p[1])*hh;out.add(new Point(cx+rx*u+nx*plane,cy+y,cz+rz*u+nz*plane));}
         return List.copyOf(out);
     }
 }

@@ -39,6 +39,7 @@ public abstract class HungerHandMixin {
         }
         ItemStack actual=uk.bendiebuildstudios.partygames.MemoryBuilders.heldStack();
         if(actual==null)actual=PartyMinigameState.hungerHeldStack();
+        if(actual==null)actual=uk.bendiebuildstudios.partygames.PartyAlbum.heldStack();
         if(actual!=null){partyGames$originalMain=mainHandItem;partyGames$replaceMain=true;mainHandItem=actual;}
         if(PartyMinigameState.mysteryRoomActive()){
             partyGames$originalOff=offHandItem;partyGames$replaceOff=true;offHandItem=ItemStack.EMPTY;

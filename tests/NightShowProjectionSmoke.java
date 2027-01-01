@@ -43,6 +43,10 @@ final class NightShowProjectionSmoke {
             check(outline.stream().anyMatch(p->p.y()>54),"upper tower");
             check(outline.stream().anyMatch(p->p.y()<1),"lower building");
         }
+        var normal=NightShowSilhouette.points(0,0,0,70,55,32,35,0,16,0,1,0,0,.006);
+        var mirrored=NightShowSilhouette.points(0,0,0,70,55,32,35,0,16,0,1,0,0,.006,true);
+        check(normal.size()==mirrored.size(),"mirror preserves contour");
+        for(int i=0;i<normal.size();i++){var a=normal.get(i);var b=mirrored.get(i);check(Math.abs(a.x()+b.x()-70)<1e-6&&a.y()==b.y()&&a.z()==b.z(),"horizontal flip");}
         if(args.length>0){
             Path p=Path.of(args[0]);List<InputStream> files=new ArrayList<>();
             try{

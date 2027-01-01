@@ -424,6 +424,7 @@ public final class PartyNightShow {
         if(data==null||stage==null)return;
         cells=layout(stage,data.width(),data.height());sampledPlane=medianSurface(stage);
     }
+    private static int sourcePixel(int pixel,int width,boolean mirrored){return mirrored?(pixel/width)*width+width-1-(pixel%width):pixel;}
     private static int calibrationColor(int pixel,int w,int h){
         int x=pixel%w,y=pixel/w;
         if(x==0||y==0||x==w-1||y==h-1)return 0xffe9c450;
@@ -457,7 +458,7 @@ public final class PartyNightShow {
         stack.pushPose();stack.translate(c.x(),c.y(),c.z());
         if(!dronePreviewOnly)ctx.submitNodeCollector().submitCustomGeometry(stack,frame==null?RenderTypes.entitySolid(CANVAS):RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
             for(var tile:surface){
-                int color=frame==null?calibrationColor(tile.pixel(),w,h):projectedLight(NightShowFrames.pixel(frame,tile.pixel()));
+                int pixel=sourcePixel(tile.pixel(),w,a.mirrored());int color=frame==null?calibrationColor(pixel,w,h):projectedLight(NightShowFrames.pixel(frame,pixel));
                 if((color>>>24)==0)continue;
                 surfaceQuad(out,pose,tile,nx,nz,color);
             }
@@ -487,7 +488,7 @@ public final class PartyNightShow {
         stack.pushPose();stack.translate(center.x(),center.y(),center.z());
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
             for(var cell:surface){
-                int color=projectedLight(NightShowFrames.blend(NightShowFrames.pixel(framePair.a(),cell.pixel()),NightShowFrames.pixel(framePair.b(),cell.pixel()),fraction));
+                int pixel=sourcePixel(cell.pixel(),activeData.width(),alignment.mirrored());int color=projectedLight(NightShowFrames.blend(NightShowFrames.pixel(framePair.a(),pixel),NightShowFrames.pixel(framePair.b(),pixel),fraction));
                 if((color>>>24)==0)continue;
                 surfaceQuad(out,pose,cell,nx,nz,color);
             }
