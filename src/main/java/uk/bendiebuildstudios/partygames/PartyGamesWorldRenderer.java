@@ -938,8 +938,7 @@ public final class PartyGamesWorldRenderer {
     private static net.minecraft.world.entity.player.Player findTrackedPlayer(Minecraft client) {
         if (client.level == null || findPlayerTarget.isEmpty()) return null;
         return client.level.players().stream()
-            .filter(player -> player.getName().getString().equalsIgnoreCase(findPlayerTarget)
-                || player.getGameProfile().name().equalsIgnoreCase(findPlayerTarget))
+            .filter(PartyCharactersTracker::isManualTarget)
             .findFirst().orElse(null);
     }
 

@@ -54,6 +54,8 @@ public final class PartyNightShowSetup {
         boolean original(){return dx==0&&dy==0&&dz==0;}
         SurveyMapping translated(int x,int y,int z){return new SurveyMapping(dx-x,dy-y,dz-z,sourceHash,sourceDimension);}
         boolean matchesDestination(String hash){return sourceHash.isEmpty()||sourceHash.equals(hash);}
+        boolean compatibleAnchor(SurveyMapping other){return other!=null&&dx==other.dx&&dy==other.dy&&dz==other.dz&&(sourceHash.isEmpty()||other.sourceHash.isEmpty()||sourceHash.equals(other.sourceHash));}
+        SurveyMapping preferKnown(SurveyMapping other){return compatibleAnchor(other)&&sourceHash.isEmpty()&&!other.sourceHash.isEmpty()?other:this;}
     }
     public record Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius,Projection projection,SurveyMapping mapping){
         public Stage(String name,String worldKey,String dimension,int minX,int minY,int minZ,int maxX,int maxY,int maxZ,Facing facing,Point viewer,Point center,String warp,List<Facade> facade,int watchRadius,Projection projection){this(name,worldKey,dimension,minX,minY,minZ,maxX,maxY,maxZ,facing,viewer,center,warp,facade,watchRadius,projection,null);}
@@ -217,7 +219,7 @@ public final class PartyNightShowSetup {
         var m=view.model();return s.minX()>=view.ox()&&s.minY()>=view.oy()&&s.minZ()>=view.oz()&&s.maxX()<view.ox()+m.width&&s.maxY()<view.oy()+m.height&&s.maxZ()<view.oz()+m.depth;
     }
     private static void ensureMapping(Stage s){
-        var view=TowerSurveyEditor.surveyView();if(view!=null&&s.mapping()!=null&&!s.mapping().equals(mappingFor(view)))
+        var view=TowerSurveyEditor.surveyView();if(view!=null&&s.mapping()!=null&&!s.mapping().compatibleAnchor(mappingFor(view)))
             throw new IllegalArgumentException("This stage uses a different survey anchor. Restore that anchor or set pos1/surveybounds again for this visible model.");
     }
     private static String surveyAnchorWarning(){var view=TowerSurveyEditor.surveyView();return view!=null?" Imported survey active; corner selection and facade scan save its original-coordinate mapping. Legacy survey source scope may be unknown.":"";}
@@ -240,7 +242,8 @@ public final class PartyNightShowSetup {
     }
     private static Stage remapGeometry(Stage old,Stage next,SurveyMapping mapping){
         var prior=old.mapping();
-        if(prior!=null&&mapping!=null&&!prior.equals(mapping)){
+        if(prior!=null&&mapping!=null&&mapping.compatibleAnchor(prior))mapping=mapping.preferKnown(prior);
+        if(prior!=null&&mapping!=null&&!prior.compatibleAnchor(mapping)){
             if(!prior.sourceHash().isEmpty()&&prior.sourceHash().equals(mapping.sourceHash())&&prior.sourceDimension().equals(mapping.sourceDimension())){
                 int dx=prior.dx()-mapping.dx(),dy=prior.dy()-mapping.dy(),dz=prior.dz()-mapping.dz();
                 next=next.withViewer(old.viewer()==null?null:old.viewer().move(dx,dy,dz));
@@ -254,7 +257,7 @@ public final class PartyNightShowSetup {
         BlockPos p=atFeet?player.blockPosition():looked();int x=p.getX(),y=p.getY(),z=p.getZ();
         if(first)return remapGeometry(s,s.geometry(x,y,z,x,y,z,s.facing(),null),mappingFor(TowerSurveyEditor.surveyView()));
         ensureMapping(s);Stage next=s.geometry(Math.min(x,s.minX()),Math.min(y,s.minY()),Math.min(z,s.minZ()),Math.max(x,s.minX()),Math.max(y,s.minY()),Math.max(z,s.minZ()),s.facing(),null);
-        var view=TowerSurveyEditor.surveyView();return view!=null&&insideSurvey(next,view)?next.withMapping(mappingFor(view)):next;
+        var view=TowerSurveyEditor.surveyView();return view!=null&&insideSurvey(next,view)?next.withMapping(mappingFor(view).preferKnown(next.mapping())):next;
     }
     private static int surveyBounds(String name,FabricClientCommandSource src){
         try{if(PartyNightShow.active())return say(src,"Stop the show before changing stage geometry.",false);
@@ -343,7 +346,7 @@ public final class PartyNightShowSetup {
         }
         if(active.cursor>=active.total){scan=null;try{
             if(active.survey!=null&&active.found.isEmpty()){notice("No retained hologram blocks found inside the selected stage. Existing facade kept; check bounds/anchor/facing.");return;}
-            Stage next=s.withFacade(active.found);if(active.survey!=null)next=next.withMapping(mappingFor(active.survey));commit(next,true);notice("Saved "+active.found.size()+" facade samples"+(active.survey!=null?" from imported hologram":"")+(active.unloaded>0?" • "+active.unloaded+" rays skipped in unknown/unloaded cells":"")+".");
+            Stage next=s.withFacade(active.found);if(active.survey!=null)next=next.withMapping(mappingFor(active.survey).preferKnown(next.mapping()));commit(next,true);notice("Saved "+active.found.size()+" facade samples"+(active.survey!=null?" from imported hologram":"")+(active.unloaded>0?" • "+active.unloaded+" rays skipped in unknown/unloaded cells":"")+".");
         }catch(Exception e){notice("Could not save facade scan.");}}
     }
     private static int export(String name,FabricClientCommandSource src){
@@ -407,8 +410,8 @@ public final class PartyNightShowSetup {
             if(view==null)return say(src,"Open the same visible edited survey at the anchor used when this stage was calibrated, in private singleplayer.",false);
             if(!insideSurvey(s,view)||s.facade().isEmpty())return say(src,"Stage does not fit this survey or has no facade scan. Check its anchor and scan the selected stage first.",false);
             for(Facade f:s.facade())if(view.sample(f.x(),f.y(),f.z())!=1)return say(src,"Saved facade does not match this edited hologram. Rescan the stage at its current anchor first.",false);
-            var m=mappingFor(view);if(s.mapping()!=null&&!s.mapping().equals(m))return say(src,"Stage already has a different saved mapping. Use its original calibration anchor or create a new stage.",false);
-            commit(s.withMapping(m),true);return say(src,"Attached verified survey-coordinate mapping to "+s.name()+": offset "+m.dx()+","+m.dy()+","+m.dz()+". On the server, copyfrom will automatically place it at original coordinates; no world changes.",true);
+            var m=mappingFor(view);if(s.mapping()!=null&&!s.mapping().compatibleAnchor(m))return say(src,"Stage already has a different saved mapping. Use its original calibration anchor or create a new stage.",false);
+            m=m.preferKnown(s.mapping());commit(s.withMapping(m),true);return say(src,"Attached verified survey-coordinate mapping to "+s.name()+": offset "+m.dx()+","+m.dy()+","+m.dz()+". On the server, copyfrom will automatically place it at original coordinates; no world changes.",true);
         }catch(Exception e){return say(src,e.getMessage()==null?"Could not attach survey mapping.":e.getMessage(),false);}
     }
     private static int copyFrom(int index,String newName,FabricClientCommandSource src){
@@ -433,7 +436,7 @@ public final class PartyNightShowSetup {
             for(Facade f:source.facade())if(view.sample(f.x(),f.y(),f.z())!=1)
                 return say(src,"Saved facade does not match this edited hologram. Rescan it at the CURRENT anchor first.",false);
             int dx=model.minX-view.ox(),dy=model.minY-view.oy(),dz=model.minZ-view.oz();
-            Stage copy=source.withMapping(mappingFor(view)).copyTo(newName,scope(),dimension(),dx,dy,dz);
+            Stage copy=source.withMapping(mappingFor(view).preferKnown(source.mapping())).copyTo(newName,scope(),dimension(),dx,dy,dz);
             selectCopiedStage(copy);
             return say(src,"Prepared "+copy.name()+" at ORIGINAL survey coordinates "+coordinates(copy)+". Translation "+dx+","+dy+","+dz+" applied only to the new copy. Existing stage/edited survey unchanged. Use /toweredit anchor original to preview it here, then join the destination server, /amap show listall and /amap show copyfrom <its number> <newname>.",true);
         }catch(Exception e){return say(src,e.getMessage()==null?"Could not prepare stage transfer.":e.getMessage(),false);}

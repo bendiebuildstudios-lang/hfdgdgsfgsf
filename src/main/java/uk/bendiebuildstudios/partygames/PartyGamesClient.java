@@ -734,6 +734,16 @@ public final class PartyGamesClient implements ClientModInitializer {
                 return 1;
             }));
             java.util.function.Consumer<String> registerFindPlayer = root -> dispatcher.register(ClientCommands.literal(root)
+                .then(ClientCommands.literal("clearall").executes(context -> {
+                    PartyCharactersTracker.clearAll();
+                    context.getSource().sendFeedback(Component.literal("§eAll tracked-player and character glows disabled; pending lookup cancelled."));
+                    return 1;
+                }))
+                .then(ClientCommands.literal("off").executes(context -> {
+                    PartyCharactersTracker.clearAll();
+                    context.getSource().sendFeedback(Component.literal("§eAll tracked-player and character glows disabled; pending lookup cancelled."));
+                    return 1;
+                }))
                 .then(ClientCommands.literal("toggleline").executes(context -> {
                     if (!PartyCharactersTracker.hasManualTarget()) {
                         context.getSource().sendFeedback(Component.literal("§cChoose a player first with /findplayer <player>."));
@@ -749,6 +759,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(networkTabPlayerNames(), builder))
                     .executes(context -> {
                         String target = StringArgumentType.getString(context, "player").trim();
+                        if(!PartyCharactersTracker.validTargetName(target)){context.getSource().sendFeedback(Component.literal("§cEnter an actual Minecraft username."));return 0;}
                         boolean enabled = PartyCharactersTracker.toggleManualTarget(target);
                         if (enabled) {
                             PartyGamesWorldRenderer.setFindPlayerTarget(target);
@@ -762,9 +773,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                         return 1;
                     }))
                 .executes(context -> {
-                    PartyCharactersTracker.clearManualTarget();
-                    PartyGamesWorldRenderer.setFindPlayerTarget("");
-                    context.getSource().sendFeedback(Component.literal("§ePlayer tracking stopped — glow and line disabled."));
+                    PartyCharactersTracker.clearAll();
+                    context.getSource().sendFeedback(Component.literal("§eAll tracked-player and character glows disabled; pending lookup cancelled."));
                     return 1;
                 }));
             registerFindPlayer.accept("findplayer");
