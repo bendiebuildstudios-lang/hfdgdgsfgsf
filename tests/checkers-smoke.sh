@@ -5,14 +5,15 @@ trap 'rm -rf "$DIR"' EXIT
 P="$DIR/uk/bendiebuildstudios/partygames"
 mkdir -p "$P"
 cp src/main/java/uk/bendiebuildstudios/partygames/PartyCheckersState.java "$P/"
+cp tests/PartyExperienceRelayTestStub.java "$P/"
 cat > "$P/PartyGamesRelayClient.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
 import java.util.List;
 final class PartyGamesRelayClient {
-  record Player(boolean host,String id){}
+  record Player(String id,String name,boolean host,String uuid){}
   static boolean connected,host;
   static String local="",sent="",published="";
-  static List<Player> players(){return connected?List.of(new Player(true,"host"),new Player(false,"guest"),new Player(false,"spectator")):List.of();}
+  static List<Player> players(){return connected?List.of(new Player("host","Host",true,""),new Player("guest","Guest",false,""),new Player("spectator","Spectator",false,"")):List.of();}
   static boolean isConnected(){return connected;}
   static boolean isHost(){return host;}
   static String playerId(){return local;}
@@ -22,7 +23,8 @@ final class PartyGamesRelayClient {
 JAVA
 cat > "$P/SharedPartyGame.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
-final class SharedPartyGame {static void noteGame(String game,String map){}}
+final class SharedPartyGame {static boolean other;static boolean busy(){return other||PartyCheckersState.active();}static void noteGame(String game,String map){}}
+final class QuickDuelState {static String incomingInviter(){return "";}static String outgoingTarget(){return "";}}
 JAVA
 cat > "$P/CheckersSmoke.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
@@ -135,7 +137,7 @@ final class CheckersSmoke {
     PartyCheckersState.restart();
     ensure(PartyCheckersState.active()&&PartyCheckersState.restartVotes()==0,"both players can rematch after finish");
     String hostSnapshot=PartyCheckersState.snapshot();
-    set("hasMatch",false);set("multiplayer",false);set("matchId","");set("revision",-1L);
+    set("hasMatch",false);set("active",false);set("multiplayer",false);set("matchId","");set("revision",-1L);
     PartyGamesRelayClient.host=false;PartyGamesRelayClient.local="spectator";
     var used=PartyCheckersState.class.getDeclaredField("usedTickets");used.setAccessible(true);((java.util.Set<?>)used.get(null)).clear();
     PartyCheckersState.applyRemoteSnapshot("guest",hostSnapshot);
@@ -156,7 +158,37 @@ final class CheckersSmoke {
     ensure(!PartyCheckersState.hasMatch(),"close clears match view");
     PartyCheckersState.applyRemoteSnapshot("guest",hostSnapshot);
     ensure(!PartyCheckersState.hasMatch(),"late closed snapshot ignored");
-    System.out.println("Checkers smoke tests passed");
+    // Authenticated direct roster. No party connection is created, and unrelated
+    // direct users cannot accept or see the private match.
+    PartyGamesRelayClient.connected=false;PartyGamesRelayClient.local="";
+    PartyExperienceRelay.connect(PartyExperienceRelay.A);
+    PartyExperienceRelay.busy=java.util.Set.of(PartyExperienceRelay.B);
+    ensure(!PartyCheckersState.invite(PartyExperienceRelay.B)&&PartyCheckersState.inviteStatus().equals("This player is already in an experience."),"busy direct user rejected");
+    PartyExperienceRelay.busy=java.util.Set.of();
+    ensure(PartyCheckersState.invite(PartyExperienceRelay.B),"non-party authenticated direct invite");
+    String dt=PartyCheckersState.outgoingInvitation().ticket();
+    ensure(PartyExperienceRelay.event.equals("checkers_action")&&PartyExperienceRelay.recipient.equals(PartyExperienceRelay.B)&&PartyExperienceRelay.value.startsWith("invite:"),"direct targeted invitation");
+    PartyCheckersState.receiveRemoteAction(PartyExperienceRelay.C,"accept:"+PartyExperienceRelay.A+":"+dt);
+    ensure(!PartyCheckersState.hasMatch(),"third-party direct acceptance denied");
+    PartyCheckersState.receiveRemoteAction(PartyExperienceRelay.B,"accept:"+PartyExperienceRelay.A+":"+dt);
+    ensure(PartyCheckersState.hasMatch()&&PartyCheckersState.localRed()&&PartyExperienceRelay.event.equals("checkers_snapshot")&&PartyExperienceRelay.recipient.equals(PartyExperienceRelay.B),"direct host publishes only to accepted guest");
+    String ds=PartyExperienceRelay.value;
+    PartyCheckersState.stop();set("matchId","");set("revision",-1L);
+    ((java.util.Set<?>)used.get(null)).clear();var retired=PartyCheckersState.class.getDeclaredField("retiredMatches");retired.setAccessible(true);((java.util.Set<?>)retired.get(null)).clear();
+    PartyExperienceRelay.connect(PartyExperienceRelay.B);
+    PartyCheckersState.applyRemoteSnapshot(PartyExperienceRelay.A,ds);
+    ensure(!PartyCheckersState.hasMatch(),"unsolicited direct snapshot denied");
+    SharedPartyGame.other=true;
+    String bt=java.util.UUID.randomUUID().toString();
+    PartyCheckersState.receiveRemoteAction(PartyExperienceRelay.A,"invite:"+PartyExperienceRelay.B+":"+bt);
+    ensure(PartyCheckersState.incomingInviter().isBlank()&&PartyExperienceRelay.value.startsWith("busy:"),"busy recipient sends direct busy reply");
+    SharedPartyGame.other=false;
+    PartyCheckersState.receiveRemoteAction(PartyExperienceRelay.A,"invite:"+PartyExperienceRelay.B+":"+dt);
+    ensure(PartyCheckersState.acceptInvite(),"direct explicit acceptance");
+    PartyCheckersState.applyRemoteSnapshot(PartyExperienceRelay.A,ds);
+    ensure(PartyCheckersState.hasMatch()&&!PartyCheckersState.localRed(),"accepted direct guest gets private board");
+    PartyCheckersState.stop();
+    System.out.println("Checkers smoke tests passed, including authenticated direct invite boundary");
   }
 }
 JAVA

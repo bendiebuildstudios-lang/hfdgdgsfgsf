@@ -24,20 +24,22 @@ public final class HungerGamesMapManager {
     private static long botPreviewUntil;
     private static Object botPreviewLevel;
     private static Arena matchArena;
+    private static long countdownPreviewUntil;
+    private static Object countdownPreviewLevel;
     private HungerGamesMapManager() {}
 
     public record Arena(String name, List<BlockPos> spawns, List<BlockPos> chests, List<BlockPos> rareChests,
                         BlockPos podium, BlockPos min, BlockPos max, BlockPos warpPoint, BlockPos startPoint,
-                        String warpCommand, String chestItemId, String rareChestItemId, String chestModel, String rareChestModel, int rareChance, Map<BlockPos,Float> chestYaw) {}
+                        String warpCommand, String chestItemId, String rareChestItemId, String chestModel, String rareChestModel, int rareChance, Map<BlockPos,Float> chestYaw, BlockPos countdown) {}
     private static final class MutableArena {
         String name; List<BlockPos> spawns=new ArrayList<>(), chests=new ArrayList<>(), rareChests=new ArrayList<>();
-        BlockPos podium, min, max, warpPoint, startPoint;
+        BlockPos podium, min, max, warpPoint, startPoint, countdown;
         String warpCommand="", chestItemId="minecraft:chest", rareChestItemId="minecraft:ender_chest", chestModel="", rareChestModel="";
         int rareChance=20;
         Map<BlockPos,Float> chestYaw=new HashMap<>();
         Map<Integer,BlockPos> botSpawns=new LinkedHashMap<>();
         MutableArena(String name){this.name=name;}
-        Arena freeze(){return new Arena(name,spawns.stream().distinct().toList(),List.copyOf(chests),List.copyOf(rareChests),podium,min,max,warpPoint,startPoint,warpCommand,chestItemId,rareChestItemId,chestModel,rareChestModel,rareChance,Map.copyOf(chestYaw));}
+        Arena freeze(){return new Arena(name,spawns.stream().distinct().toList(),List.copyOf(chests),List.copyOf(rareChests),podium,min,max,warpPoint,startPoint,warpCommand,chestItemId,rareChestItemId,chestModel,rareChestModel,rareChance,Map.copyOf(chestYaw),countdown);}
     }
     private static final Map<String, MutableArena> DATA = new LinkedHashMap<>();
     private static void load() {
@@ -50,7 +52,7 @@ public final class HungerGamesMapManager {
             if(maps!=null) for(var entry:maps.entrySet()){
                 JsonObject j=entry.getValue().getAsJsonObject(); MutableArena a=new MutableArena(entry.getKey());
                 readPositions(j.getAsJsonArray("spawns"),a.spawns);readPositions(j.getAsJsonArray("chests"),a.chests);readPositions(j.getAsJsonArray("rareChests"),a.rareChests);readChestYaw(j,a);if(j.has("botSpawns")&&j.get("botSpawns").isJsonObject())for(var bot:j.getAsJsonObject("botSpawns").entrySet())try{int slot=Integer.parseInt(bot.getKey());BlockPos p=readPos(bot.getValue());if(slot>=1&&slot<=16&&p!=null)a.botSpawns.put(slot,p);}catch(RuntimeException ignored){}
-                a.podium=readPos(j.get("podium"));a.min=readPos(j.get("min"));a.max=readPos(j.get("max"));
+                a.podium=readPos(j.get("podium"));a.countdown=readPos(j.get("countdown"));a.min=readPos(j.get("min"));a.max=readPos(j.get("max"));
                 a.warpPoint=readPos(j.get("warpPoint"));a.startPoint=readPos(j.get("startPoint"));
                 a.warpCommand=j.has("warpCommand")?j.get("warpCommand").getAsString():"";
                 a.chestItemId=j.has("chestItemId")?j.get("chestItemId").getAsString():"minecraft:chest";
@@ -67,7 +69,7 @@ public final class HungerGamesMapManager {
         JsonObject root=new JsonObject(), maps=new JsonObject();root.addProperty("active",active);
         for(MutableArena a:DATA.values()){
             JsonObject j=new JsonObject();j.add("spawns",positions(a.spawns));j.add("chests",positions(a.chests));j.add("rareChests",positions(a.rareChests));
-            if(a.podium!=null)j.add("podium",position(a.podium));if(a.min!=null)j.add("min",position(a.min));if(a.max!=null)j.add("max",position(a.max));
+            if(a.podium!=null)j.add("podium",position(a.podium));if(a.countdown!=null)j.add("countdown",position(a.countdown));if(a.min!=null)j.add("min",position(a.min));if(a.max!=null)j.add("max",position(a.max));
             if(a.warpPoint!=null)j.add("warpPoint",position(a.warpPoint));if(a.startPoint!=null)j.add("startPoint",position(a.startPoint));
             j.addProperty("warpCommand",a.warpCommand);j.addProperty("chestItemId",a.chestItemId);j.addProperty("rareChestItemId",a.rareChestItemId);
             j.addProperty("chestModel",a.chestModel);j.addProperty("rareChestModel",a.rareChestModel);j.addProperty("rareChance",a.rareChance);
@@ -93,7 +95,7 @@ public final class HungerGamesMapManager {
     }
     private static void recordChestYaw(BlockPos pos){
         var player=Minecraft.getInstance().player;
-        if(player!=null)current().chestYaw.put(pos,Math.round(player.getYRot()/90f)*90f);
+        if(player!=null)current().chestYaw.put(pos,net.minecraft.util.Mth.wrapDegrees(player.getYRot()));
     }
     private static JsonArray positions(List<BlockPos> list){JsonArray a=new JsonArray();for(BlockPos p:list)a.add(position(p));return a;}
     private static JsonArray position(BlockPos p){JsonArray a=new JsonArray();a.add(p.getX());a.add(p.getY());a.add(p.getZ());return a;}
@@ -162,6 +164,7 @@ public final class HungerGamesMapManager {
         json.add("spawns", positions(arena.spawns));
         json.add("chests", positions(arena.chests));json.add("rareChests",positions(arena.rareChests));
         if (arena.podium != null) json.add("podium", position(arena.podium));
+        if(arena.countdown!=null)json.add("countdown",position(arena.countdown));
         if (arena.min != null) json.add("min", position(arena.min));
         if (arena.max != null) json.add("max", position(arena.max));
         if(arena.warpPoint!=null)json.add("warpPoint",position(arena.warpPoint));if(arena.startPoint!=null)json.add("startPoint",position(arena.startPoint));
@@ -179,7 +182,7 @@ public final class HungerGamesMapManager {
             MutableArena arena = new MutableArena(selected);
             readPositions(source.getAsJsonArray("spawns"), arena.spawns);
             readPositions(source.getAsJsonArray("chests"), arena.chests);readPositions(source.getAsJsonArray("rareChests"),arena.rareChests);readChestYaw(source,arena);
-            arena.podium = readPos(source.get("podium"));
+            arena.podium = readPos(source.get("podium"));arena.countdown=readPos(source.get("countdown"));
             arena.min = readPos(source.get("min"));
             arena.max = readPos(source.get("max"));arena.warpPoint=readPos(source.get("warpPoint"));arena.startPoint=readPos(source.get("startPoint"));
             arena.warpCommand=source.has("warpCommand")?source.get("warpCommand").getAsString():"";
@@ -211,6 +214,14 @@ public final class HungerGamesMapManager {
         }
         current().spawns.add(p);save();PartyMinigameState.refreshWaitingPads();int r=ok(s,"Added player spawn #"+current().spawns.size()+" at "+fmt(p));advanceGuide(1,s);PartyMapEditor.completeExternalGuideStep(2,s);return r;}
     public static int chest(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().chests.add(p);recordChestYaw(p);save();int r=ok(s,"Registered chest #"+current().chests.size()+" at "+fmt(p));advanceGuide(2,s);PartyMapEditor.completeExternalGuideStep(3,s);return r;}
+    static boolean countdownPreview(){return !PartyMinigameState.active()&&Minecraft.getInstance().level!=null&&Minecraft.getInstance().level==countdownPreviewLevel&&System.currentTimeMillis()<countdownPreviewUntil;}
+    public static int setCountdown(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        if(PartyMinigameState.active()&&(!PartyMinigameState.manageHungerLobby()||!PartyMinigameState.waitingForHungerPlayers()))return fail(s,"Use /leavegame before changing the countdown display.");
+        var c=Minecraft.getInstance();BlockPos p=here();if(p==null)return fail(s,"Join a world first.");
+        if(c.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit&&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK)p=hit.getBlockPos().relative(hit.getDirection());
+        BlockPos previous=current().countdown;current().countdown=p;if(!save()){current().countdown=previous;return fail(s,"Could not save countdown position.");}
+        countdownPreviewLevel=c.level;countdownPreviewUntil=System.currentTimeMillis()+15000;PartyMinigameState.refreshWaitingPads();return ok(s,"Countdown hologram saved at "+fmt(p)+". Preview: 10.");
+    }
     public static int podium(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().podium=p;save();int r=ok(s,"Winner display location saved at "+fmt(p));advanceGuide(5,s);PartyMapEditor.completeExternalGuideStep(6,s);return r;}
     public static int rareChest(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().rareChests.add(p);recordChestYaw(p);save();return ok(s,"Registered rare chest #"+current().rareChests.size()+" at "+fmt(p));}
     public static int setChestItem(boolean rare,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
@@ -248,7 +259,7 @@ public final class HungerGamesMapManager {
     public static int pos2(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().max=p;save();int r=ok(s,"Arena corner 2 saved at "+fmt(p));advanceGuide(4,s);PartyMapEditor.completeExternalGuideStep(5,s);return r;}
     public static int clear(String what,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         MutableArena a=current();switch(what.toLowerCase(Locale.ROOT)){
-            case "spawns"->a.spawns.clear();case "chests"->{a.chests.clear();a.rareChests.clear();a.chestYaw.clear();}case "podium"->a.podium=null;case "bounds"->{a.min=null;a.max=null;}case "bots"->a.botSpawns.clear();case "all"->{a.botSpawns.clear();a.spawns.clear();a.chests.clear();a.rareChests.clear();a.chestYaw.clear();a.podium=null;a.min=null;a.max=null;a.warpPoint=null;a.startPoint=null;a.warpCommand="";}default->{return fail(s,"Choose spawns, chests, podium, bots, bounds or all.");}}
+            case "spawns"->a.spawns.clear();case "chests"->{a.chests.clear();a.rareChests.clear();a.chestYaw.clear();}case "podium"->a.podium=null;case "bounds"->{a.min=null;a.max=null;}case "countdown"->a.countdown=null;case "bots"->a.botSpawns.clear();case "all"->{a.botSpawns.clear();a.spawns.clear();a.chests.clear();a.rareChests.clear();a.chestYaw.clear();a.podium=null;a.countdown=null;a.min=null;a.max=null;a.warpPoint=null;a.startPoint=null;a.warpCommand="";}default->{return fail(s,"Choose spawns, chests, podium, countdown, bots, bounds or all.");}}
         save();return ok(s,"Cleared "+what+" from arena '"+active+"'.");
     }
     public static int check(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s) {
@@ -257,6 +268,7 @@ public final class HungerGamesMapManager {
         checkLine(s, !a.spawns.isEmpty(), "Player spawn points", a.spawns.size() + " saved");
         checkLine(s, !a.chests.isEmpty()||!a.rareChests.isEmpty(), "Loot chests", a.chests.size()+" regular, "+a.rareChests.size()+" rare");
         checkLine(s, a.podium != null, "Winner podium", a.podium == null ? "not set" : fmt(a.podium));
+        checkLine(s,a.countdown!=null,"Countdown hologram",a.countdown==null?"optional: /hgmap countdown":fmt(a.countdown));
         checkLine(s, a.min != null && a.max != null, "Arena boundaries",
             a.min == null || a.max == null ? "not set" : fmt(a.min) + " to " + fmt(a.max));
         checkLine(s,!a.rareChests.isEmpty(),"Rare chest locations",a.rareChests.size()+" saved");
@@ -307,7 +319,7 @@ public final class HungerGamesMapManager {
         try{
             JsonObject j=JsonParser.parseString(data).getAsJsonObject();MutableArena a=new MutableArena(name);
             readPositions(j.getAsJsonArray("spawns"),a.spawns);readPositions(j.getAsJsonArray("chests"),a.chests);readPositions(j.getAsJsonArray("rareChests"),a.rareChests);readChestYaw(j,a);
-            a.podium=readPos(j.get("podium"));a.min=readPos(j.get("min"));a.max=readPos(j.get("max"));a.warpPoint=readPos(j.get("warpPoint"));a.startPoint=readPos(j.get("startPoint"));
+            a.podium=readPos(j.get("podium"));a.countdown=readPos(j.get("countdown"));a.min=readPos(j.get("min"));a.max=readPos(j.get("max"));a.warpPoint=readPos(j.get("warpPoint"));a.startPoint=readPos(j.get("startPoint"));
             a.warpCommand=j.has("warpCommand")?j.get("warpCommand").getAsString():"";
             a.chestItemId=j.has("chestItemId")?j.get("chestItemId").getAsString():"minecraft:chest";a.rareChestItemId=j.has("rareChestItemId")?j.get("rareChestItemId").getAsString():"minecraft:ender_chest";
             a.chestModel=j.has("chestModel")?j.get("chestModel").getAsString():"";a.rareChestModel=j.has("rareChestModel")?j.get("rareChestModel").getAsString():"";
@@ -328,7 +340,7 @@ public final class HungerGamesMapManager {
     public static boolean routeEnabled(){return hgRoute;}
     public static boolean markersVisible(){
         boolean activeGame=PartyMinigameState.active();
-        if(activeGame)return PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&totalChestCount()>0;
+        if(activeGame)return PartyMinigameState.hungerChestsVisible()&&totalChestCount()>0;
         return (PartyMapEditor.beacons()||PartyMapEditor.recording())&&"hungergames".equals(PartyMapEditor.activeGameMode())&&totalChestCount()>0;
     }
     public static boolean hasArenaSetup(){MutableArena a=current();return !a.spawns.isEmpty()&&(!a.chests.isEmpty()||!a.rareChests.isEmpty())&&a.min!=null&&a.max!=null;}

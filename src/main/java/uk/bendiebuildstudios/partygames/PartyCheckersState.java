@@ -42,7 +42,7 @@ public final class PartyCheckersState {
     public static synchronized String outgoingTarget(){expireInvites();var i=outgoing!=null?outgoing:accepted;return i==null?"":i.playerId();}
     public static synchronized String inviteStatus(){expireInvites();return inviteStatus;}
     public static synchronized boolean canInvite(String target){
-        expireInvites();return !hasMatch&&!SharedPartyGame.busy()&&QuickDuelState.incomingInviter().isBlank()&&QuickDuelState.outgoingTarget().isBlank()&&member(PartyExperienceRelay.selfFor(target))&&incoming==null&&outgoing==null&&accepted==null&&member(target)&&!target.equals(PartyExperienceRelay.selfFor(target));
+        expireInvites();return !hasMatch&&!busy()&&!SharedPartyGame.busy()&&QuickDuelState.incomingInviter().isBlank()&&QuickDuelState.outgoingTarget().isBlank()&&member(PartyExperienceRelay.selfFor(target))&&incoming==null&&outgoing==null&&accepted==null&&member(target)&&!target.equals(PartyExperienceRelay.selfFor(target));
     }
     public static synchronized boolean invite(String target){
         if(PartyExperienceRelay.unavailable(target)){inviteStatus="This player is already in an experience.";return false;}
@@ -55,7 +55,7 @@ public final class PartyCheckersState {
     public static synchronized boolean declineInvite(){return declineInvitation();}
     public static synchronized boolean cancelInvite(){return cancelInvitation();}
     public static synchronized boolean acceptInvitation(){
-        expireInvites();if(incoming==null||hasMatch)return false;if(SharedPartyGame.busy()){inviteStatus="Finish your current game first.";return false;}
+        expireInvites();if(incoming==null||hasMatch)return false;if(busy()||SharedPartyGame.busy()){inviteStatus="Finish your current game first.";return false;}
         accepted=new Invitation(incoming.playerId(),incoming.ticket(),System.currentTimeMillis()+ACCEPT_MS);incoming=null;
         send("accept:"+accepted.playerId()+":"+accepted.ticket());
         inviteStatus="Waiting for match to start…";return true;
@@ -77,14 +77,14 @@ public final class PartyCheckersState {
         switch(f[0]){
             case "invite" -> {
                 if(same(incoming,actor,f[2])||usedTickets.contains(f[2]))return true;
-                if(SharedPartyGame.busy()||hasMatch||incoming!=null||outgoing!=null||accepted!=null||!QuickDuelState.incomingInviter().isBlank()||!QuickDuelState.outgoingTarget().isBlank()){
+                if(busy()||SharedPartyGame.busy()||hasMatch||incoming!=null||outgoing!=null||accepted!=null||!QuickDuelState.incomingInviter().isBlank()||!QuickDuelState.outgoingTarget().isBlank()){
                     used(f[2]);send((PartyExperienceRelay.directPeer(actor)?"busy:":"decline:")+actor+":"+f[2]);return true;
                 }
                 peer=actor;incoming=new Invitation(actor,f[2],System.currentTimeMillis()+INVITE_MS);inviteStatus="Checkers invitation received.";
             }
             case "accept" -> {
                 if(!same(outgoing,actor,f[2]))return true;
-                if(hasMatch||SharedPartyGame.busy()){cancelInvitation();return true;}
+                if(hasMatch||busy()||SharedPartyGame.busy()){cancelInvitation();return true;}
                 used(f[2]);outgoing=null;opponent=actor;linkTicket=f[2];
                 blackBoard="checker_board_classic";blackPiece="checker_piece_classic";
                 startMatch(true);inviteStatus="Invitation accepted.";publish();

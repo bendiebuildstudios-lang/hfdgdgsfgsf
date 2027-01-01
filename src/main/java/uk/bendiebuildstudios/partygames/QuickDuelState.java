@@ -32,7 +32,7 @@ public final class QuickDuelState {
     static synchronized boolean otherGameActive(){return busy();}
     private static String peer="";
     private static String me(){return PartyExperienceRelay.selfFor(peer);}
-    private static void send(String action){String to=actionRecipient(action);if(PartyExperienceRelay.directPeer(to))PartyExperienceRelay.event("quick_duel_action",to,"action",action);else PartyGamesRelayClient.sendQuickDuelAction(action);
+    private static void send(String action){String to=actionRecipient(action);if(PartyExperienceRelay.directPeer(to))PartyExperienceRelay.event("quick_duel_action",to,"action",action);else PartyGamesRelayClient.sendQuickDuelAction(action);}
     private static boolean member(String id){return PartyExperienceRelay.member(id);}
     private static boolean validId(String id){return id!=null&&id.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}");}
     private static void remember(Set<String> set,String id){if(!id.isBlank())set.add(id);while(set.size()>128)set.remove(set.iterator().next());}
@@ -82,7 +82,7 @@ public final class QuickDuelState {
     public static synchronized String inviteStatus(){expire();return inviteStatus;}
     private static boolean same(Invitation i,String actor,String ticket,Game selected){return i!=null&&i.playerId().equals(actor)&&i.ticket().equals(ticket)&&i.game()==selected;}
     public static synchronized boolean canInvite(String id){
-        expire();return !hasMatch&&!SharedPartyGame.busy()&&PartyCheckersState.incomingInviter().isBlank()&&PartyCheckersState.outgoingTarget().isBlank()&&incoming==null&&outgoing==null&&accepted==null&&member(PartyExperienceRelay.selfFor(id))&&member(id)&&!id.equals(PartyExperienceRelay.selfFor(id));
+        expire();return !hasMatch&&!busy()&&!SharedPartyGame.busy()&&PartyCheckersState.incomingInviter().isBlank()&&PartyCheckersState.outgoingTarget().isBlank()&&incoming==null&&outgoing==null&&accepted==null&&member(PartyExperienceRelay.selfFor(id))&&member(id)&&!id.equals(PartyExperienceRelay.selfFor(id));
     }
     public static synchronized boolean invite(Game selected,String id){
         if(PartyExperienceRelay.unavailable(id)){inviteStatus="This player is already in an experience.";return false;}
@@ -93,7 +93,7 @@ public final class QuickDuelState {
     }
     private static void sendInvite(String action,Invitation i){send(action+":"+i.playerId()+":"+i.ticket()+":"+i.game().name());}
     public static synchronized boolean acceptInvite(){
-        expire();if(incoming==null||hasMatch)return false;if(SharedPartyGame.busy()){inviteStatus="Finish the current game first.";return false;}
+        expire();if(incoming==null||hasMatch)return false;if(busy()||SharedPartyGame.busy()){inviteStatus="Finish the current game first.";return false;}
         accepted=new Invitation(incoming.game(),incoming.playerId(),incoming.ticket(),now()+20_000);game=accepted.game();incoming=null;
         sendInvite("accept",accepted);inviteStatus="Waiting for match to start…";return true;
     }
@@ -108,12 +108,12 @@ public final class QuickDuelState {
             case "invite"->{
                 if(same(incoming,actor,f[2],selected)||usedTickets.contains(f[2]))return true;
                 var i=new Invitation(selected,actor,f[2],now()+45_000);
-                if(SharedPartyGame.busy()||hasMatch||incoming!=null||outgoing!=null||accepted!=null||!PartyCheckersState.incomingInviter().isBlank()||!PartyCheckersState.outgoingTarget().isBlank()){remember(usedTickets,f[2]);sendInvite(PartyExperienceRelay.directPeer(actor)?"busy":"decline",i);return true;}
+                if(busy()||SharedPartyGame.busy()||hasMatch||incoming!=null||outgoing!=null||accepted!=null||!PartyCheckersState.incomingInviter().isBlank()||!PartyCheckersState.outgoingTarget().isBlank()){remember(usedTickets,f[2]);sendInvite(PartyExperienceRelay.directPeer(actor)?"busy":"decline",i);return true;}
                 peer=actor;incoming=i;inviteStatus=text(selected)+" invitation received.";
             }
             case "accept"->{
                 if(!same(outgoing,actor,f[2],selected))return true;
-                if(hasMatch||SharedPartyGame.busy()){cancelInvite();return true;}
+                if(hasMatch||busy()||SharedPartyGame.busy()){cancelInvite();return true;}
                 remember(usedTickets,f[2]);outgoing=null;opponent=actor;authority=me();link=f[2];game=selected;
                 start(true);inviteStatus="Invitation accepted.";publish();
             }

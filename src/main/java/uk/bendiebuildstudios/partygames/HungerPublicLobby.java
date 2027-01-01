@@ -17,6 +17,8 @@ final class HungerPublicLobby {
     private static Set<String> matchMembers=Set.of();
     private static Map<String,String> matchPartners=Map.of();
     private static boolean matchLocked;
+    private static boolean localLaunchPending,localPractice;
+    private static boolean localDuos;private static List<String> localMaps=List.of();private static String localVote="";
     private HungerPublicLobby(){}
     static void tell(String message){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§e"+message));}
     static boolean active(){return open&&PartyGamesRelayClient.hasPartyMembership()&&room.equals(PartyGamesRelayClient.lobbyCode());}
@@ -40,7 +42,38 @@ final class HungerPublicLobby {
               &&!j.get("warpCommand").getAsString().isBlank();
         }catch(RuntimeException invalid){return false;}
     }
-    static void openScreen(){Minecraft.getInstance().gui.setScreen(new HungerLobbyScreen());}
+    static void openScreen(){
+        if(!active()&&!PartyGamesRelayClient.isConnected()){localDuos=PartyMinigameState.hungerDuos();refreshLocalMaps();}
+        Minecraft.getInstance().gui.setScreen(new HungerLobbyScreen());
+    }
+    private static void refreshLocalMaps(){
+        var available=new ArrayList<String>();
+        for(String map:HungerGamesMapManager.mapNames())try{
+            var j=com.google.gson.JsonParser.parseString(HungerGamesMapManager.exportArenaJson(map)).getAsJsonObject();
+            if(j.getAsJsonArray("spawns").size()>0||j.getAsJsonArray("chests").size()>0||j.has("min")||j.has("max")||!map.equalsIgnoreCase("default"))available.add(map);
+        }catch(RuntimeException ignored){}
+        if(localMaps.isEmpty()||!available.containsAll(localMaps)||localMaps.size()<Math.min(3,available.size())){
+            Collections.shuffle(available);localMaps=List.copyOf(available.subList(0,Math.min(3,available.size())));
+        }
+        if(!localMaps.contains(localVote))localVote=localMaps.isEmpty()?"":localMaps.getFirst();
+    }
+    static List<String> localMaps(){return localMaps;}
+    static String localVote(){return localVote;}
+    static boolean localDuos(){return localDuos;}
+    static void localVote(String map){if(localMaps().contains(map))localVote=map;}
+    static void toggleLocalDuos(){localDuos=!localDuos;}
+    static void launchLocal(){
+        if(active()||PartyGamesRelayClient.isConnected()||SharedPartyGame.busy()){tell("Use /leavegame and leave any multiplayer party before local practice.");return;}
+        refreshLocalMaps();
+        if(localVote.isBlank()||!HungerGamesMapManager.selectForMenu(localVote)){tell("Create a saved arena with /hgmap create <name> first.");return;}
+        if(!PartyMinigameState.setHungerDuos(localDuos))return;
+        localLaunchPending=true;
+        PartyMinigameState.startLocalHungerLobby();
+        if(PartyMinigameState.active())Minecraft.getInstance().gui.setScreen(null);
+        else localLaunchPending=false;
+    }
+    static boolean localPractice(){return localPractice;}
+
     static void create(){
         if(SharedPartyGame.busy()){tell("Use /leavegame before opening a Hunger Games lobby.");return;}
         if(PartyGamesRelayClient.isConnected()&&!host()){tell("Ask your party host to open Hunger Games.");return;}
@@ -128,8 +161,9 @@ final class HungerPublicLobby {
         PartyGamesRelayClient.sendMinigameMapVoteResult(PartyMinigameState.Game.HUNGER_GAMES,winner,HungerGamesMapManager.exportArenaJson(winner));
         PartyGamesMenuScreen.startMinigameWithMap(PartyMinigameState.Game.HUNGER_GAMES,winner);
         if(!PartyMinigameState.active()){matchLocked=false;launchPending=false;open=true;publish();}
+        else Minecraft.getInstance().gui.setScreen(null);
     }
-    static boolean beginMatch(){boolean lock=launchPending;launchPending=false;if(!lock){matchLocked=false;matchMembers=Set.of();matchPartners=Map.of();}return lock;}
+    static boolean beginMatch(){localPractice=localLaunchPending;localLaunchPending=false;boolean lock=launchPending;launchPending=false;if(!lock){matchLocked=false;matchMembers=Set.of();matchPartners=Map.of();}return lock;}
     static boolean lockedMatch(){return matchLocked;}
     static boolean matchMember(String id){return !matchLocked||matchMembers.contains(id);}
     static String matchPartner(String id){return matchPartners.get(id);}

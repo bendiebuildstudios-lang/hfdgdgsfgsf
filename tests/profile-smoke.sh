@@ -184,18 +184,21 @@ java -Dtest.config="$tmp/config" -cp "$tmp/classes" uk.bendiebuildstudios.partyg
 
 # Checkers engine against an isolated two-seat relay.
 cp src/main/java/uk/bendiebuildstudios/partygames/PartyCheckersState.java "$p/"
+cp tests/PartyExperienceRelayTestStub.java "$p/"
 cat > "$p/CheckersTest.java" <<'TEST'
 package uk.bendiebuildstudios.partygames;
 import java.util.*;
 class PartyGamesRelayClient {
-    record Seat(String id,boolean host){}
+    record Player(String id,String name,boolean host,String uuid){}
     static boolean isConnected(){return true;}
     static boolean isHost(){return false;}
     static String playerId(){return "guest";}
-    static List<Seat> players(){return List.of(new Seat("host",true),new Seat("guest",false));}
+    static List<Player> players(){return List.of(new Player("host","Host",true,""),new Player("guest","Guest",false,""));}
     static void publishCheckersSnapshot(String s){}
     static void sendCheckersAction(String s){}
 }
+class SharedPartyGame {static boolean busy(){return PartyCheckersState.active();}}
+class QuickDuelState {static String incomingInviter(){return "";}static String outgoingTarget(){return "";}}
 class CheckersTest {
     public static void main(String[] args)throws Exception{
         PartyCheckersState.startSolo();
@@ -215,7 +218,7 @@ class CheckersTest {
     }
 }
 TEST
-javac -d "$p" "$p/PartyCheckersState.java" "$p/CheckersTest.java"
+javac -d "$p" "$p/PartyCheckersState.java" "$p/PartyExperienceRelayTestStub.java" "$p/CheckersTest.java"
 java -cp "$p" uk.bendiebuildstudios.partygames.CheckersTest
 
 cp src/main/java/uk/bendiebuildstudios/partygames/PartyMysteryRules.java "$p/"

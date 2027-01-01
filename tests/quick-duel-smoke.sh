@@ -5,6 +5,7 @@ trap 'rm -rf "$DIR"' EXIT
 P="$DIR/uk/bendiebuildstudios/partygames"
 mkdir -p "$P"
 cp src/main/java/uk/bendiebuildstudios/partygames/QuickDuelState.java "$P/"
+cp tests/PartyExperienceRelayTestStub.java "$P/"
 cp src/main/java/uk/bendiebuildstudios/partygames/MemoryThemeDeck.java "$P/"
 cp tests/MemoryThemeDeckSmoke.java "$P/"
 cp src/main/java/uk/bendiebuildstudios/partygames/PopoutGeometry.java "$P/"
@@ -25,7 +26,8 @@ final class PartyGamesRelayClient {
 JAVA
 cat > "$P/SharedPartyGame.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
-final class SharedPartyGame {static String memberName(PartyGamesRelayClient.Player p){return p.name();}}
+final class SharedPartyGame {static boolean other;static boolean busy(){return other||QuickDuelState.active();}static String memberName(PartyGamesRelayClient.Player p){return p.name();}}
+final class PartyCheckersState {static String incomingInviter(){return "";}static String outgoingTarget(){return "";}}
 JAVA
 cat > "$P/PartyGamesImageTheme.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
@@ -93,7 +95,7 @@ final class QuickDuelSmoke {
         ensure(QuickDuelState.score(0)==0&&QuickDuelState.score(1)==0,"wrong reveal rejected");
         QuickDuelState.receiveAction("target","reveal:"+id+":1:2:"+nonce);
         ensure(QuickDuelState.score(0)==1&&QuickDuelState.choice(1)==2,"verified simultaneous RPS result");
-        set("hasMatch",false);set("multiplayer",false);set("match","");set("seq",0L);
+        set("hasMatch",false);set("active",false);set("multiplayer",false);set("match","");set("seq",0L);
         ((Set<?>)get("usedTickets")).clear();PartyGamesRelayClient.local="target";
         QuickDuelState.receiveView("guest",initial);ensure(!QuickDuelState.hasMatch(),"unsolicited snapshot denied");
         QuickDuelState.receiveAction("guest","invite:target:"+ticket+":ROCK_PAPER_SCISSORS");
@@ -102,7 +104,31 @@ final class QuickDuelSmoke {
         QuickDuelState.receiveView("guest",initial);ensure(QuickDuelState.hasMatch()&&QuickDuelState.localSide()==1,"guest opens accepted duel");
         QuickDuelState.choose(1);ensure(PartyGamesRelayClient.sent.startsWith("commit:")&&QuickDuelState.choice(0)==-1,"guest transmits hash, not raw choice");
         QuickDuelState.stop();ensure(!QuickDuelState.hasMatch(),"close clears board");
-        System.out.println("Quick duel smoke tests passed");
+        PartyGamesRelayClient.connected=false;PartyGamesRelayClient.local="";
+        PartyExperienceRelay.connect(PartyExperienceRelay.A);
+        PartyExperienceRelay.busy=Set.of(PartyExperienceRelay.B);
+        ensure(!QuickDuelState.invite(TIC_TAC_TOE,PartyExperienceRelay.B)&&QuickDuelState.inviteStatus().equals("This player is already in an experience."),"busy direct target");
+        PartyExperienceRelay.busy=Set.of();
+        ensure(QuickDuelState.invite(TIC_TAC_TOE,PartyExperienceRelay.B),"non-party direct invite");
+        String dt=QuickDuelState.outgoingInvitation().ticket();
+        ensure(PartyExperienceRelay.event.equals("quick_duel_action")&&PartyExperienceRelay.recipient.equals(PartyExperienceRelay.B),"direct invite addressed to verified target");
+        QuickDuelState.receiveAction(PartyExperienceRelay.C,"accept:"+PartyExperienceRelay.A+":"+dt+":TIC_TAC_TOE");
+        ensure(!QuickDuelState.hasMatch(),"unrelated direct user cannot accept");
+        QuickDuelState.receiveAction(PartyExperienceRelay.B,"accept:"+PartyExperienceRelay.A+":"+dt+":TIC_TAC_TOE");
+        ensure(QuickDuelState.hasMatch()&&PartyExperienceRelay.event.equals("quick_duel_view")&&PartyExperienceRelay.recipient.equals(PartyExperienceRelay.B),"direct accepted view is private");
+        String ds=PartyExperienceRelay.value;
+        QuickDuelState.stop();set("match","");set("seq",0L);((Set<?>)get("retired")).clear();((Set<?>)get("usedTickets")).clear();
+        PartyExperienceRelay.connect(PartyExperienceRelay.B);
+        QuickDuelState.receiveView(PartyExperienceRelay.A,ds);ensure(!QuickDuelState.hasMatch(),"unsolicited direct duel view denied");
+        SharedPartyGame.other=true;
+        QuickDuelState.receiveAction(PartyExperienceRelay.A,"invite:"+PartyExperienceRelay.B+":"+UUID.randomUUID()+":TIC_TAC_TOE");
+        ensure(QuickDuelState.incomingInviter().isBlank()&&PartyExperienceRelay.value.startsWith("busy:"),"busy direct recipient declines with reason");
+        SharedPartyGame.other=false;
+        QuickDuelState.receiveAction(PartyExperienceRelay.A,"invite:"+PartyExperienceRelay.B+":"+dt+":TIC_TAC_TOE");
+        ensure(QuickDuelState.acceptInvite(),"direct guest accepts");
+        QuickDuelState.receiveView(PartyExperienceRelay.A,ds);ensure(QuickDuelState.hasMatch()&&QuickDuelState.localSide()==1,"direct accepted guest sees duel");
+        QuickDuelState.stop();
+        System.out.println("Quick duel smoke tests passed, including authenticated direct invite boundary");
     }
 }
 JAVA

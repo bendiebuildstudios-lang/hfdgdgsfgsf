@@ -282,7 +282,7 @@ final class PartyServerLobbyScreen extends Screen {
         if(emoteMenu)PartyHudStyle.panel(g,Math.max(8,width-182),height-112,172,70,PartyHudStyle.MINT);
         super.extractRenderState(g,mx,my,delta);
     }
-    @Override public void tick(){super.tick();if(hunger&&(!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES))SharedPartyGame.open();else if(hunger&&openedWhileWaiting&&!PartyMinigameState.hungerLobbyActive())Minecraft.getInstance().gui.setScreen(null);else if(shared&&SharedPartyGame.bingoLobby())SharedPartyGame.open();}
+    @Override public void tick(){super.tick();if(hunger&&(!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES))SharedPartyGame.open();else if(hunger&&openedWhileWaiting&&(!PartyMinigameState.hungerLobbyActive()||!PartyMinigameState.waitingForHungerPlayers()))Minecraft.getInstance().gui.setScreen(null);else if(shared&&SharedPartyGame.bingoLobby())SharedPartyGame.open();}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
         if(super.mouseClicked(e,twice))return true;
         if(e.button()!=0||emoteMenu)return false;

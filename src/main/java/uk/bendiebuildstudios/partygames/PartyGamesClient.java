@@ -822,6 +822,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("spawn").executes(c->HungerGamesMapManager.spawn(c.getSource())))
                 .then(ClientCommands.literal("chest").executes(c->HungerGamesMapManager.chest(c.getSource())))
                 .then(ClientCommands.literal("podium").executes(c->HungerGamesMapManager.podium(c.getSource())))
+                .then(ClientCommands.literal("countdown").executes(c->HungerGamesMapManager.setCountdown(c.getSource())))
+                .then(ClientCommands.literal("setcountdown").executes(c->HungerGamesMapManager.setCountdown(c.getSource())))
                 .then(ClientCommands.literal("pos1").executes(c->HungerGamesMapManager.pos1(c.getSource())))
                 .then(ClientCommands.literal("pos2").executes(c->HungerGamesMapManager.pos2(c.getSource())))
                 .then(ClientCommands.literal("rarechest").executes(c->HungerGamesMapManager.rareChest(c.getSource())))
@@ -837,7 +839,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("guide").executes(c->HungerGamesMapManager.guide(c.getSource())))
                 .then(ClientCommands.literal("next").executes(c->HungerGamesMapManager.nextGuide(c.getSource())))
                 .then(ClientCommands.literal("clear").then(ClientCommands.argument("section",StringArgumentType.word())
-                    .suggests((c,b)->SharedSuggestionProvider.suggest(java.util.List.of("spawns","chests","podium","bounds","all"),b))
+                    .suggests((c,b)->SharedSuggestionProvider.suggest(java.util.List.of("spawns","chests","podium","countdown","bounds","all"),b))
                     .executes(c->HungerGamesMapManager.clear(StringArgumentType.getString(c,"section"),c.getSource())))));
             java.util.function.Consumer<String> arsenalCommands=root->{
                 var branch=ClientCommands.literal(root);
@@ -949,7 +951,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("track").executes(context->HungerGamesMapManager.toggleRoute(context.getSource())))
                 .then(ClientCommands.literal("arenanext").executes(context->HungerGamesMapManager.nextGuide(context.getSource())))
                 .then(ClientCommands.literal("arenaclear").then(ClientCommands.argument("section",StringArgumentType.word())
-                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("spawns","chests","podium","bounds","all"),builder))
+                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("spawns","chests","podium","countdown","bounds","all"),builder))
                     .executes(context->HungerGamesMapManager.clear(StringArgumentType.getString(context,"section"),context.getSource()))))
                 .then(ClientCommands.literal("waypoint").executes(context->PartyMapEditor.setWaypoint(context.getSource())))
                 .then(ClientCommands.literal("track").executes(context->PartyMapEditor.toggleWaypoint(context.getSource())))

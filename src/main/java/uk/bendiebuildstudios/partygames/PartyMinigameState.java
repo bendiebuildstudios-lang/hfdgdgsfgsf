@@ -119,7 +119,7 @@ public final class PartyMinigameState {
     private static String leftArenaSession="";
     private static int leftHungerRound = -1;
     private static String leftHungerLobby = "";
-    private static int hungerCountdownTicks;
+    private static int hungerCountdownTicks,hungerGoTicks;
     private static int amongUsCountdownTicks,amongUsGoTicks;
     private static boolean hungerTraining;
     private static boolean hungerDuos;
@@ -237,6 +237,9 @@ public final class PartyMinigameState {
     }
     public static synchronized PartyMapEditor.TaskModel mapTaskModel(int index){return index>=0&&index<mapTaskModels.size()?mapTaskModels.get(index):PartyMapEditor.TaskModel.NONE;}
     public static synchronized int hungerCountdownSeconds() { return (hungerCountdownTicks + 19) / 20; }
+    static synchronized boolean hungerChestsVisible(){return active&&game==Game.HUNGER_GAMES&&!hungerTraining&&!waitingForPads;}
+    static synchronized boolean hungerGo(){return active&&game==Game.HUNGER_GAMES&&hungerGoTicks>0;}
+    static synchronized String hungerCountdownLabel(){if(!active||game!=Game.HUNGER_GAMES||waitingForPads||hungerTraining)return "";int seconds=hungerCountdownSeconds();return seconds>0?Integer.toString(seconds):hungerGo()?"GO":"";}
     public static synchronized String winner() { return winner; }
     public static synchronized boolean isHungerChestLooted(int index){return game==Game.HUNGER_GAMES&&active&&lootedHungerChests.contains(index);}
     public static synchronized boolean randomRareChest(int index){return game==Game.HUNGER_GAMES&&active&&randomRareChests.contains(index);}
@@ -748,7 +751,7 @@ public final class PartyMinigameState {
         restoreHiddenPlayers();
         if (selected == Game.HUNGER_GAMES) { HungerPublicLobby.beginMatch(); PartyGamesGameState.hideBingoHeadsForHunger = true; }
         SharedPartyGame.noteGame(selected.name(),"");
-        game = selected; active = true; round++; timer = selected == Game.ROCK_PAPER_SCISSORS ? 10 * 20 : 20 * 180; winner = ""; hungerCountdownTicks = 0;
+        game = selected; active = true; round++; timer = selected == Game.ROCK_PAPER_SCISSORS ? 10 * 20 : 20 * 180; winner = ""; hungerCountdownTicks = 0;hungerGoTicks=0;
         meetingActive = false;meetingResolved=false;meetingReporter="";meetingEjected="";meetingResult="";meetingFlashTicks=0;meetingTicks=0;lightsSabotaged = false;localBlackoutTest=false;lightsMask=AmongLightsCircuit.ALL_ON;sabotageTicks = 0; votes.clear();
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
@@ -959,7 +962,7 @@ public final class PartyMinigameState {
                 note(PLAYERS.get(rpsPlayerA).name + " vs " + PLAYERS.get(rpsPlayerB).name + " — Round 1.");
             }
         }
-        roundWarp=selected==Game.HUNGER_GAMES?HungerGamesMapManager.warpCommand():
+        roundWarp=selected==Game.HUNGER_GAMES?(solo&&HungerPublicLobby.localPractice()?"":HungerGamesMapManager.warpCommand()):
             selected==Game.ROCK_PAPER_SCISSORS?"":PartyMapEditor.activeWarpCommand().trim();
         if(roundWarp.isBlank()&&selected==Game.AMONG_US&&!activeMapName.isBlank())roundWarp="warp "+activeMapName;
         if(selected==Game.HOT_POTATO)roundWarp=HotPotatoMapPolicy.travel(activeMapName,roundWarp);
@@ -982,6 +985,7 @@ public final class PartyMinigameState {
         applyHideVisibility();
         applyPotatoGlow();
         if(amongUsGoTicks>0)amongUsGoTicks--;
+        if(hungerGoTicks>0)hungerGoTicks--;
         if(active&&game==Game.AMONG_US&&(soloTest||PartyGamesRelayClient.isHost()))
             for(PlayerState member:PLAYERS.values())if(member.amongKillCooldown>0)member.amongKillCooldown--;
         if(game==Game.HUNGER_GAMES){
@@ -997,7 +1001,7 @@ public final class PartyMinigameState {
             if(winnerCelebrationTicks>0){winnerCelebrationTicks--;celebrateHungerWinner();}
         }
         HungerPowerups.tickFlight(Minecraft.getInstance(),hungerJetpackFlying());
-        if(pendingHungerWarp){pendingHungerWarp=false;String warp=HungerGamesMapManager.warpCommand();if(!warp.isBlank())sendServerCommand(warp);}
+        if(pendingHungerWarp){pendingHungerWarp=false;String warp=soloTest&&HungerPublicLobby.localPractice()?"":HungerGamesMapManager.warpCommand();if(!warp.isBlank())sendServerCommand(warp);}
         if(meetingFlashTicks>0)meetingFlashTicks--;
         if(meetingActive&&meetingTicks>0)meetingTicks--;
         if (!active) return;
@@ -1051,7 +1055,7 @@ public final class PartyMinigameState {
                         status = "THE GAMES BEGIN IN " + currentSecond + "...";
                         playHungerCountdownDing(currentSecond);
                     } else {
-                        forcedHungerCountdown=false;
+                        forcedHungerCountdown=false;hungerGoTicks=20;playHungerCountdownDing(0);
                         status = "The arena is open. Find loot and survive!";
                         note("The arena is open. Find loot and survive!");
                     }
@@ -2155,7 +2159,7 @@ public final class PartyMinigameState {
         if (client.player == null) return;
         var soundId = Identifier.fromNamespaceAndPath("minecraft", "block.note_block.bell");
         var sound = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(soundId);
-        float pitch = number == 3 ? 0.82F : number == 2 ? 1.0F : 1.22F;
+        float pitch = number == 0 ? 1.65F : number == 1 ? 1.22F : number == 2 ? 1.0F : .85F;
         client.getSoundManager().play(
             net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 2.0F, pitch));
     }
@@ -2492,19 +2496,22 @@ public final class PartyMinigameState {
                 playHungerCountdownDing(nextAmong);
                 if(previousAmong>0&&nextAmong==0)amongUsGoTicks=20;
             }
-            int previousHungerCountdown = hungerCountdownTicks;
+            int previousHungerCountdown = hungerCountdownTicks;boolean previousWaitingForPads=waitingForPads;
             hungerCountdownTicks = in.has("hungerCountdownTicks") ? in.get("hungerCountdownTicks").getAsInt() : 0;
             if(game==Game.HUNGER_GAMES)hungerDuos=in.has("hungerDuos")&&in.get("hungerDuos").getAsBoolean();
             int previousHungerSecond = (previousHungerCountdown + 19) / 20;
             int incomingHungerSecond = (hungerCountdownTicks + 19) / 20;
-            if (game == Game.HUNGER_GAMES && incomingHungerSecond > 0
-                && !in.get("status").getAsString().startsWith("Waiting")
-                && (status.startsWith("Waiting") || previousHungerSecond == 0 || incomingHungerSecond < previousHungerSecond))
-                playHungerCountdownDing(incomingHungerSecond);
             boolean wasActive=active;
             active = in.get("active").getAsBoolean(); status=in.get("status").getAsString();
             waitingForPads = in.has("waitingForPads") ? in.get("waitingForPads").getAsBoolean()
                 : status.startsWith("Waiting");
+            if(game==Game.HUNGER_GAMES&&active&&!waitingForPads){
+                if(incomingHungerSecond>0&&(previousWaitingForPads||previousHungerSecond==0||incomingHungerSecond<previousHungerSecond))
+                    playHungerCountdownDing(incomingHungerSecond);
+                else if(incomingHungerSecond==0&&previousHungerSecond>0&&!previousWaitingForPads&&wasActive){
+                    hungerGoTicks=20;playHungerCountdownDing(0);
+                }
+            }else if(game!=Game.HUNGER_GAMES||waitingForPads||!active)hungerGoTicks=0;
             if(wasActive&&!active&&game==Game.HUNGER_GAMES){pendingHungerWarp=true;winnerCelebrationTicks=20*12;restoreHiddenPlayers();}
             if (!active && game == Game.HUNGER_GAMES && "GAME ENDED BY HOST".equals(status)) {
                 lastSession=session;lastSequence=sequence;
@@ -2630,7 +2637,7 @@ public final class PartyMinigameState {
             }
             if(active&&(!wasActive||previousRound!=round||!session.equals(lastSession)))profileHumanParticipants=(int)PLAYERS.values().stream().filter(p->!p.id.startsWith("practice-bot")).count();
             if(!PartyGamesRelayClient.isHost()&&wasActive&&!active&&previousRound==round&&session.equals(lastSession))recordProfileResult(session,winner);
-            if(game==Game.HUNGER_GAMES&&active&&hungerCountdownTicks>0&&(!wasActive||previousRound!=round))Minecraft.getInstance().gui.setScreen(new PartyServerLobbyScreen(true));
+            if(game==Game.HUNGER_GAMES&&active&&hungerCountdownTicks>0&&(!wasActive||previousRound!=round)&&Minecraft.getInstance().gui.screen() instanceof HungerLobbyScreen)Minecraft.getInstance().gui.setScreen(null);
             if(game==Game.ROCK_PAPER_SCISSORS&&active&&(!wasActive||previousRound!=round))Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());
             if(game==Game.ROCK_PAPER_SCISSORS&&wasActive&&!active){var me=PLAYERS.get(localPlayerId());if(me!=null&&!PartyGamesRelayClient.isHost()&&winner.startsWith(me.name+" WINS"))playRpsResult(true);}
             mapArea.clear();

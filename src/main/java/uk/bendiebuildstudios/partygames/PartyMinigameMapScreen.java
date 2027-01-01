@@ -77,6 +77,7 @@ public final class PartyMinigameMapScreen extends Screen {
     }
     public static void openVote(PartyMinigameState.Game game, List<String> maps, boolean host) {
         if(WorldGameExclusivity.active())return;
+        if(game==PartyMinigameState.Game.HUNGER_GAMES){HungerPublicLobby.openScreen();return;}
         Minecraft.getInstance().gui.setScreen(new PartyMinigameMapScreen(game, View.VOTE, maps, host));
     }
     public static void receiveVote(String voterId, String map) {

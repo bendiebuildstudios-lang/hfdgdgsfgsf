@@ -326,25 +326,15 @@ public final class PartyMinigameHud implements HudElement {
             var dummy=PartyMinigameState.players().stream().filter(p->p.botPositionSet).findFirst().orElse(null);
             if(dummy!=null)graphics.centeredText(client.font,Component.literal("Health "+dummy.health+"/20  •  Shield "+dummy.shield+"/20"),graphics.guiWidth()/2,38,0xFFFFFFFF);
         }
-        if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
-            && PartyMinigameState.hungerCountdownSeconds() > 0 && !PartyMinigameState.waitingForHungerPlayers()) {
-            int centre = graphics.guiWidth() / 2;
-            int middle = graphics.guiHeight() / 2;
-            int seconds = PartyMinigameState.hungerCountdownSeconds();
-            graphics.fill(centre - 118, middle - 82, centre + 118, middle + 82, 0xD9101420);
-            graphics.fill(centre - 118, middle - 82, centre + 118, middle - 78, 0xFFFF3B3B);
-            graphics.fill(centre - 118, middle + 78, centre + 118, middle + 82, 0xFFFF3B3B);
-            graphics.pose().pushMatrix();
-            graphics.pose().scale(5.0F, 5.0F);
-            graphics.centeredText(client.font, Component.literal(PartyMinigameState.waitingForHungerPlayers()?"—":Integer.toString(seconds)),
-                Math.round(centre / 5.0F), Math.round((middle - 43) / 5.0F),
-                seconds == 1 ? 0xFFFF5555 : 0xFFFFFFFF);
-            graphics.pose().popMatrix();
-            graphics.centeredText(client.font, Component.literal("THE HUNGER GAMES"),
-                centre, middle + 28, 0xFFFFD84D);
-            graphics.centeredText(client.font, Component.literal(PartyMinigameState.waitingForHungerPlayers()?"STAND ON YOUR PODIUM":"GET READY"),
-                centre, middle + 46, 0xFFFFFFFF);
-            return;
+        if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES){
+            String label=PartyMinigameState.hungerCountdownLabel();
+            if(!label.isBlank()){
+                int centre=graphics.guiWidth()/2,middle=graphics.guiHeight()/2;
+                graphics.pose().pushMatrix();graphics.pose().scale(5f,5f);
+                graphics.centeredText(client.font,Component.literal(label),Math.round(centre/5f),Math.round((middle-20)/5f),label.equals("GO")?0xFF55FF88:label.equals("1")?0xFFFF5555:0xFFFFFFFF);
+                graphics.pose().popMatrix();
+                if(!label.equals("GO"))return;
+            }
         }
         if (PartyMinigameState.game() == PartyMinigameState.Game.HOT_POTATO) {
             int centre = graphics.guiWidth() / 2;

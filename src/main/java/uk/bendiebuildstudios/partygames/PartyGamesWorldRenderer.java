@@ -73,9 +73,10 @@ public final class PartyGamesWorldRenderer {
         boolean hungerGamesRoute=HungerGamesMapManager.routeEnabled()&&(!activeGame||PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES);
         boolean previewPads = PartyMinigameState.previewHungerPads();
         boolean hungerChests=HungerGamesMapManager.markersVisible()&&!PartyMinigameState.hungerTraining();
+        boolean hungerCountdown=HungerGamesMapManager.countdownPreview()||!PartyMinigameState.hungerCountdownLabel().isBlank();
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
-        if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hasFindPlayerTarget()&&!characterGlow
+        if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hungerCountdown&&!hasFindPlayerTarget()&&!characterGlow
             && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !ShowSchedule.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyToyMania.visible() && !PartyFloorLava.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !BendieFireworkLauncher.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         // Use the same extracted camera position as vanilla entity/block-entity submits.
@@ -122,6 +123,7 @@ public final class PartyGamesWorldRenderer {
         if (bingoHallRoute) drawBingoHallRoute(context, poseStack, client);
         if (hungerGamesRoute) drawHungerGamesRoute(context,poseStack,client);
         if (hungerChests) drawHungerGamesChests(context,poseStack,client);
+        if(hungerCountdown)drawHungerCountdown(context,poseStack);
         if (previewPads || (activeGame && PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
                 && PartyMinigameState.hungerCountdownSeconds() > 0)) {
             var pads = (previewPads ? HungerGamesMapManager.previewArena() : HungerGamesMapManager.activeArena()).spawns();
@@ -141,7 +143,8 @@ public final class PartyGamesWorldRenderer {
                 }
             }
             final BlockPos destination = nearest;
-            final double px = client.player.getX(), py = client.player.getY(), pz = client.player.getZ();
+            final Vec3 playerGuideOrigin=client.player.getEyePosition(1f).add(0,-.30,0);
+            final double px=playerGuideOrigin.x,py=playerGuideOrigin.y,pz=playerGuideOrigin.z;
             int alpha = 175 + (int)(65 * Math.sin(client.level.getGameTime() * .18));
             context.submitNodeCollector().submitCustomGeometry(poseStack,
                 RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")), (pose,out) -> {
@@ -159,10 +162,10 @@ public final class PartyGamesWorldRenderer {
                         if (!pad.equals(standing)) podiumBeacon(out,pose,x+.5,y,z+.5,alpha);
                         if (pad.equals(destination)) {
                             double dx=x+.5-px, dy=y-py, dz=z+.5-pz;
-                            int steps=(int)Math.ceil(Math.sqrt(dx*dx+dy*dy+dz*dz)*2);
-                            for(int step=1;step<Math.min(steps,81);step++){
+                            int steps=Math.max(1,Math.min(80,(int)Math.ceil(Math.sqrt(dx*dx+dy*dy+dz*dz)*2)));
+                            for(int step=1;step<=steps;step++){
                                 double t=(double)step/steps;
-                                double tx=px+t*dx, ty=py+.1+t*dy, tz=pz+t*dz;
+                                double tx=px+t*dx, ty=py+t*dy, tz=pz+t*dz;
                                 floorQuad(out,pose,tx-.09,ty,tz-.09,tx+.09,ty,tz+.09,100,255,145,245);
                             }
                         }
@@ -534,7 +537,8 @@ public final class PartyGamesWorldRenderer {
             client.getItemModelResolver().updateForTopItem(state,stack,ItemDisplayContext.FIXED,client.level,null,0);
             poseStack.pushPose();
             poseStack.translate(pos.getX()+0.5,pos.getY()+0.8,pos.getZ()+0.5);
-            poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-arena.chestYaw().getOrDefault(pos,0f)));
+            // FIXED models face +Z: turn the front toward the placing player, preserving exact heading.
+            poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180f-arena.chestYaw().getOrDefault(pos,0f)));
             poseStack.scale(1.8f,1.8f,1.8f);
             state.submit(poseStack,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);
             poseStack.popPose();
@@ -732,6 +736,24 @@ public final class PartyGamesWorldRenderer {
                 holoPixel(out,pose,x,y,pixel,pixel,r,g,b);
             }
         }
+    }
+    private static void drawHungerCountdown(LevelRenderContext context,PoseStack poseStack){
+        boolean preview=HungerGamesMapManager.countdownPreview();
+        var point=(preview?HungerGamesMapManager.previewArena():HungerGamesMapManager.activeArena()).countdown();
+        String label=preview?"10":PartyMinigameState.hungerCountdownLabel();
+        if(point==null||label.isBlank())return;
+        var cam=context.levelState().cameraRenderState.pos;double x=point.getX()+.5,y=point.getY()+.1,z=point.getZ()+.5;
+        poseStack.pushPose();poseStack.translate(x,y,z);poseStack.mulPose(Axis.YP.rotationDegrees((float)Math.toDegrees(Math.atan2(cam.x-x,cam.z-z))));
+        var white=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_concrete.png");
+        context.submitNodeCollector().submitCustomGeometry(poseStack,RenderTypes.entitySolid(white),(pose,out)->{
+            if(label.equals("GO")){
+                String[] glyphs={"111100101101111","111101101101111"};
+                float pixel=.56f,left=-3.5f*pixel;
+                for(int d=0;d<glyphs.length;d++)for(int row=0;row<5;row++)for(int col=0;col<3;col++)if(glyphs[d].charAt(row*3+col)=='1')
+                    holoPixel(out,pose,left+(d*4+col)*pixel,(4-row)*pixel,pixel,pixel,85,255,136);
+            }else holoNumber(out,pose,Integer.parseInt(label),0,.56f,255,255,255);
+        });
+        poseStack.popPose();
     }
     private static void drawBingoHolograms(LevelRenderContext context,PoseStack poseStack){
         boolean preview=BingoHologramManager.previewing();

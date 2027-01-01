@@ -102,6 +102,7 @@ final class SharedPartyGame {
         if(!host()||busy()){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§eThe host can start a new game after the current round ends."));return;}
         var mc=Minecraft.getInstance();
         switch(game){
+            case "hungergames"->HungerPublicLobby.openScreen();
             case "british"->PartyGamesMenuScreen.startBingoMode(PartyGamesGameState.Mode.BRITISH_90);
             case "american"->PartyGamesMenuScreen.startBingoMode(PartyGamesGameState.Mode.AMERICAN_75);
             case "arcade"->PartyGamesMenuScreen.startBingoMode(PartyGamesGameState.Mode.ARCADE_4X4);
