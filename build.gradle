@@ -502,3 +502,6 @@ tasks.register("verifyRideBeatSaberImport", JavaExec) {
     mainClass = "uk.bendiebuildstudios.partygames.RideBeatSaberImportSmoke"
 }
 tasks.named("check").configure { dependsOn("verifyRideBeatSaberImport") }
+
+// Smoke checks are executable mains run by verifyRideBeatSaberImport, not JUnit tests.
+tasks.named("test").configure { failOnNoDiscoveredTests = false }
