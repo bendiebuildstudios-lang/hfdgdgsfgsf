@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
 /** Exports only cached, visible-world block states: no chunk requests, packets, sign text, or entities. */
 final class TowerAreaSurvey {
     private TowerAreaSurvey(){}
-    private static final long MAX_VOLUME=1_600_000L;
+    private static final long MAX_VOLUME=TowerSurveyModel.MAX_VOLUME;
     private static final int MAX_COLUMNS_PER_TICK=128;
     private static final Path EXPORT=FabricLoader.getInstance().getConfigDir().resolve("party-night-show-exports");
     private static Job job;
@@ -33,13 +33,14 @@ final class TowerAreaSurvey {
     }
     private static int say(FabricClientCommandSource src,String text,boolean ok){src.sendFeedback(Component.literal((ok?"§a":"§e")+text));return ok?1:0;}
     private static void notice(String text){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§b[Tower survey] §r"+text));}
-    static int startArea(int distance,int width,int height,FabricClientCommandSource src){
+    static int startArea(int distance,int width,int height,FabricClientCommandSource src){return startArea(distance,width,height,width,src);}
+    static int startArea(int distance,int width,int height,int depth,FabricClientCommandSource src){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return say(src,"Join a world first.",false);
         var look=mc.player.getLookAngle();double horizontal=Math.hypot(look.x,look.z);
         if(horizontal<.05)return say(src,"Look toward the Tower, not straight down.",false);
         int cx=(int)Math.floor(mc.player.getX()+distance*look.x/horizontal),cz=(int)Math.floor(mc.player.getZ()+distance*look.z/horizontal);
-        int x=cx-width/2,z=cz-width/2,y=mc.player.blockPosition().getY()-6;
-        return start(x,y,z,x+width-1,y+height-1,z+width-1,src);
+        int x=cx-width/2,z=cz-depth/2,y=mc.player.blockPosition().getY()-6;
+        return start(x,y,z,x+width-1,y+height-1,z+depth-1,src);
     }
     static int startVolume(PartyNightShowSetup.Stage s,FabricClientCommandSource src){
         return start(s.minX(),s.minY(),s.minZ(),s.maxX(),s.maxY(),s.maxZ(),src);
@@ -47,13 +48,15 @@ final class TowerAreaSurvey {
     private static int start(int x,int y,int z,int X,int Y,int Z,FabricClientCommandSource src){
         var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null)return say(src,"Join a world first.",false);
         if(job!=null)return say(src,"A local area survey is already running. /amap show scancancel to stop it.",false);
-        long volume=(long)(X-x+1)*(Y-y+1)*(Z-z+1);
-        if(X<x||Y<y||Z<z||volume>MAX_VOLUME)return say(src,"Survey too big. Limit is 1,600,000 local block positions.",false);
+        long w=(long)X-x+1,h=(long)Y-y+1,d=(long)Z-z+1;
+        if(w<1||h<1||d<1||w>TowerSurveyModel.MAX_SIDE||h>TowerSurveyModel.MAX_SIDE||d>TowerSurveyModel.MAX_SIDE||w*h*d>MAX_VOLUME)return say(src,"Survey too big. Maximum 256 blocks per axis and 12,582,912 positions; e.g. 256×192×256.",false);
         Path target=null,temp=null;BufferedWriter writer=null;
         try{
             Files.createDirectories(EXPORT);target=EXPORT.resolve("area-survey-"+System.currentTimeMillis()+".csv.gz");temp=target.resolveSibling(target.getFileName()+".tmp");
             writer=new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(temp,StandardOpenOption.CREATE_NEW)),StandardCharsets.UTF_8));
             writer.write("#TowerBlockSurvey,1\n#bounds,"+x+","+y+","+z+","+X+","+Y+","+Z+"\n");
+            String dimension=PartyNightShowSetup.dimension();String hash=TowerSurveyModel.hashScope(PartyNightShowSetup.scope());
+            writer.write("#source,"+hash+","+java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(dimension.getBytes(StandardCharsets.UTF_8))+"\n");
             writer.write(String.format(Locale.ROOT,"#observer,%.3f,%.3f,%.3f,%.3f,%.3f%n",mc.player.getX(),mc.player.getY(),mc.player.getZ(),mc.player.getYRot(),mc.player.getXRot()));
             writer.write("kind,x,y,z,length,block\n");
             job=new Job(mc.level,x,y,z,X,Y,Z,writer,target,temp);
@@ -67,7 +70,7 @@ final class TowerAreaSurvey {
     static void tick(){
         Job a=job;if(a==null)return;
         var mc=Minecraft.getInstance();if(mc.level!=a.level){abort(a);notice("Survey cancelled because the world changed.");return;}
-        int budget=MAX_COLUMNS_PER_TICK;long deadline=System.nanoTime()+3_000_000L;
+        int budget=Math.max(1,Math.min(MAX_COLUMNS_PER_TICK,16384/(a.maxY-a.minY+1)));long deadline=System.nanoTime()+3_000_000L;
         var pos=new BlockPos.MutableBlockPos();
         try{
             while(a.cursor<a.columns&&budget-->0&&System.nanoTime()<deadline){

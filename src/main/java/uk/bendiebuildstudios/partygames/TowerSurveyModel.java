@@ -10,28 +10,36 @@ import java.util.zip.GZIPOutputStream;
 /** Bounded v1 survey codec and local editable voxel model. Coordinates in this
  * model are relative to the export bounds; edited exports use original coordinates. */
 final class TowerSurveyModel {
-    static final long MAX_VOLUME=1_600_000L;
+    static final long MAX_VOLUME=12_582_912L;
+    static final int MAX_SIDE=256,LOD_STEP=4;
     static final int MAX_UNDO=4096;
     record Observer(double x,double y,double z,double yaw,double pitch){}
     record Hit(int x,int y,int z,int index,double distance){}
-    record Chunk(int cx,int cy,int cz,int[] cells){}
-    record Snapshot(int minX,int minY,int minZ,int width,int height,int depth,Observer observer,List<String> palette,int[] blocks,BitSet unknown){}
+    record Chunk(int cx,int cy,int cz,int[] cells,int[] lodCells){}
+    record Source(String scopeHash,String dimension){Source{if(scopeHash==null||!scopeHash.matches("[0-9a-f]{64}")||dimension==null||dimension.isBlank()||dimension.length()>160||dimension.chars().anyMatch(c->c<32||c==127))throw new IllegalArgumentException("Invalid survey source");}}
+    record Snapshot(int minX,int minY,int minZ,int width,int height,int depth,Observer observer,Source source,List<String> palette,int[] blocks,BitSet unknown){}
     private record Edit(int index,int material){}
     final int minX,minY,minZ,width,height,depth;
     final Observer observer;
+    final Source source;
     final List<String> palette;
     private final int[] blocks;
     private final byte[] faces;
     private final BitSet unknown;
-    private final int chunkWidth,chunkHeight,chunkDepth;
+    private final int chunkWidth,chunkHeight,chunkDepth,lodWidth,lodHeight,lodDepth;
+    private final int[] lod;
+    private final byte[] lodFaces;
     private final Chunk[] chunks;
     private final ArrayDeque<Edit> undo=new ArrayDeque<>();
     private int solid,erased;
     private long revision;
-    private TowerSurveyModel(int x,int y,int z,int w,int h,int d,Observer obs,List<String> material,int[] data,BitSet absent){
-        minX=x;minY=y;minZ=z;width=w;height=h;depth=d;observer=obs;palette=List.copyOf(material);blocks=data;unknown=absent;faces=new byte[data.length];
+    private TowerSurveyModel(int x,int y,int z,int w,int h,int d,Observer obs,Source source,List<String> material,int[] data,BitSet absent){
+        minX=x;minY=y;minZ=z;width=w;height=h;depth=d;observer=obs;this.source=source;palette=List.copyOf(material);blocks=data;unknown=absent;faces=new byte[data.length];
         chunkWidth=(w+15)/16;chunkHeight=(h+15)/16;chunkDepth=(d+15)/16;chunks=new Chunk[chunkWidth*chunkHeight*chunkDepth];
-        for(int i=0;i<data.length;i++)if(data[i]!=0){solid++;faces[i]=computeFaces(i);}
+        lodWidth=(w+LOD_STEP-1)/LOD_STEP;lodHeight=(h+LOD_STEP-1)/LOD_STEP;lodDepth=(d+LOD_STEP-1)/LOD_STEP;
+        lod=new int[lodWidth*lodHeight*lodDepth];lodFaces=new byte[lod.length];
+        for(int i=0;i<data.length;i++)if(data[i]!=0){solid++;faces[i]=computeFaces(i);int li=lodIndex(x(i)/LOD_STEP,y(i)/LOD_STEP,z(i)/LOD_STEP);if(lod[li]==0||faces[i]!=0)lod[li]=data[i];}
+        for(int i=0;i<lod.length;i++)if(lod[i]!=0)lodFaces[i]=computeLodFaces(i);
         for(int cx=0;cx<chunkWidth;cx++)for(int cz=0;cz<chunkDepth;cz++)for(int cy=0;cy<chunkHeight;cy++)rebuild(cx,cy,cz);
     }
     int solid(){return solid;}
@@ -85,13 +93,44 @@ final class TowerSurveyModel {
         if(get(x,y,z-1)==0)mask|=16;if(get(x,y,z+1)==0)mask|=32;
         return (byte)mask;
     }
+    static String hashScope(String scope){
+        try{return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(scope.getBytes(StandardCharsets.UTF_8)));}
+        catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+    }
+    private int lodIndex(int x,int y,int z){return (x*lodDepth+z)*lodHeight+y;}
+    int lodX(int i){return (i/lodHeight)/lodDepth*LOD_STEP;}
+    int lodY(int i){return i%lodHeight*LOD_STEP;}
+    int lodZ(int i){return (i/lodHeight)%lodDepth*LOD_STEP;}
+    int lodMaterial(int i){return lod[i];}
+    int lodMask(int i){return lodFaces[i]&255;}
+    private boolean lodInside(int x,int y,int z){return x>=0&&x<lodWidth&&y>=0&&y<lodHeight&&z>=0&&z<lodDepth;}
+    private int lodGet(int x,int y,int z){return lodInside(x,y,z)?lod[lodIndex(x,y,z)]:0;}
+    private byte computeLodFaces(int i){
+        if(lod[i]==0)return 0;int x=lodX(i)/LOD_STEP,y=lodY(i)/LOD_STEP,z=lodZ(i)/LOD_STEP,mask=0;
+        if(lodGet(x-1,y,z)==0)mask|=1;if(lodGet(x+1,y,z)==0)mask|=2;
+        if(lodGet(x,y-1,z)==0)mask|=4;if(lodGet(x,y+1,z)==0)mask|=8;
+        if(lodGet(x,y,z-1)==0)mask|=16;if(lodGet(x,y,z+1)==0)mask|=32;
+        return (byte)mask;
+    }
+    private void refreshLod(int x,int y,int z,Set<Integer> changed){
+        int lx=x/LOD_STEP,ly=y/LOD_STEP,lz=z/LOD_STEP,id=lodIndex(lx,ly,lz),material=0;
+        for(int xx=lx*LOD_STEP;xx<Math.min(width,(lx+1)*LOD_STEP);xx++)for(int yy=ly*LOD_STEP;yy<Math.min(height,(ly+1)*LOD_STEP);yy++)for(int zz=lz*LOD_STEP;zz<Math.min(depth,(lz+1)*LOD_STEP);zz++){
+            int i=index(xx,yy,zz);if(blocks[i]!=0&&(material==0||faces[i]!=0))material=blocks[i];
+        }
+        lod[id]=material;
+        for(int[] p:new int[][]{{lx,ly,lz},{lx-1,ly,lz},{lx+1,ly,lz},{lx,ly-1,lz},{lx,ly+1,lz},{lx,ly,lz-1},{lx,ly,lz+1}}){
+            if(!lodInside(p[0],p[1],p[2]))continue;int i=lodIndex(p[0],p[1],p[2]);lodFaces[i]=computeLodFaces(i);
+            changed.add(chunkIndex(p[0]*LOD_STEP/16,p[1]*LOD_STEP/16,p[2]*LOD_STEP/16));
+        }
+    }
     private int chunkIndex(int x,int y,int z){return (x*chunkDepth+z)*chunkHeight+y;}
     private void rebuild(int cx,int cy,int cz){
         int[] data=new int[4096];int n=0;
         for(int x=cx*16;x<Math.min(width,cx*16+16);x++)for(int z=cz*16;z<Math.min(depth,cz*16+16);z++)for(int y=cy*16;y<Math.min(height,cy*16+16);y++){
             int i=index(x,y,z);if(faces[i]!=0)data[n++]=i;
         }
-        chunks[chunkIndex(cx,cy,cz)]=new Chunk(cx,cy,cz,Arrays.copyOf(data,n));
+        int[] low=new int[64];int k=0;for(int x=cx*4;x<Math.min(lodWidth,cx*4+4);x++)for(int z=cz*4;z<Math.min(lodDepth,cz*4+4);z++)for(int y=cy*4;y<Math.min(lodHeight,cy*4+4);y++){int i=lodIndex(x,y,z);if(lodFaces[i]!=0)low[k++]=i;}
+        chunks[chunkIndex(cx,cy,cz)]=new Chunk(cx,cy,cz,Arrays.copyOf(data,n),Arrays.copyOf(low,k));
     }
     private void refresh(int i){
         int x=x(i),y=y(i),z=z(i);var changed=new LinkedHashSet<Integer>();
@@ -99,6 +138,7 @@ final class TowerSurveyModel {
             if(!inside(p[0],p[1],p[2]))continue;int j=index(p[0],p[1],p[2]);faces[j]=computeFaces(j);
             changed.add(chunkIndex(p[0]/16,p[1]/16,p[2]/16));
         }
+        refreshLod(x,y,z,changed);
         for(int c:changed){int cy=c%chunkHeight,cz=c/chunkHeight%chunkDepth,cx=c/chunkHeight/chunkDepth;rebuild(cx,cy,cz);}
     }
     boolean erase(int i){
@@ -108,7 +148,7 @@ final class TowerSurveyModel {
     boolean undo(){
         var edit=undo.pollLast();if(edit==null)return false;blocks[edit.index()]=edit.material();solid++;erased--;revision++;refresh(edit.index());return true;
     }
-    Snapshot snapshot(){return new Snapshot(minX,minY,minZ,width,height,depth,observer,palette,blocks.clone(),(BitSet)unknown.clone());}
+    Snapshot snapshot(){return new Snapshot(minX,minY,minZ,width,height,depth,observer,source,palette,blocks.clone(),(BitSet)unknown.clone());}
 
     /** Grid DDA. Enter through the model's bounding box, then hit the first
      * occupied virtual cell; unloaded/erased cells are transparent. */
@@ -145,16 +185,17 @@ final class TowerSurveyModel {
         return c==-1&&line.isEmpty()?null:line.toString();
     }
     static TowerSurveyModel read(Path file)throws IOException{
-        if(Files.size(file)>128_000_000L)throw invalid("compressed input exceeds 128 MB");
+        if(Files.size(file)>256_000_000L)throw invalid("compressed input exceeds 256 MB");
         try(var in=new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(file)),StandardCharsets.UTF_8),32768)){
             if(!"#TowerBlockSurvey,1".equals(boundedLine(in)))throw invalid("only survey version 1 is supported");
             String header=boundedLine(in);if(header==null)throw invalid("missing bounds");
             String[] b=header.split(",",-1);if(b.length!=7||!b[0].equals("#bounds"))throw invalid("missing bounds");
             int x=number(b[1]),y=number(b[2]),z=number(b[3]),X=number(b[4]),Y=number(b[5]),Z=number(b[6]);
             long w=(long)X-x+1,h=(long)Y-y+1,d=(long)Z-z+1;
-            if(w<1||h<1||d<1||w>4096||h>4096||d>4096||w*h*d>MAX_VOLUME||Math.abs((long)x)>30_000_000||Math.abs((long)X)>30_000_000||Math.abs((long)z)>30_000_000||Math.abs((long)Z)>30_000_000||Math.abs((long)y)>4096||Math.abs((long)Y)>4096)throw invalid("bounds exceed survey limits");
-            int width=(int)w,height=(int)h,depth=(int)d;Observer obs=null;
+            if(w<1||h<1||d<1||w>4096||h>4096||d>4096||w*h*d>MAX_VOLUME||(w*h*d>1_600_000L&&(w>MAX_SIDE||h>MAX_SIDE||d>MAX_SIDE))||Math.abs((long)x)>30_000_000||Math.abs((long)X)>30_000_000||Math.abs((long)z)>30_000_000||Math.abs((long)Z)>30_000_000||Math.abs((long)y)>4096||Math.abs((long)Y)>4096)throw invalid("bounds exceed survey limits");
+            int width=(int)w,height=(int)h,depth=(int)d;Observer obs=null;Source source=null;
             String row=boundedLine(in);
+            if(row!=null&&row.startsWith("#source,")){String[] f=row.split(",",-1);try{if(f.length!=3)throw invalid("source row");source=new Source(f[1],new String(Base64.getUrlDecoder().decode(f[2]),StandardCharsets.UTF_8));}catch(IllegalArgumentException ex){throw invalid("source row");}row=boundedLine(in);}
             if(row!=null&&row.startsWith("#observer,")){
                 String[] o=row.split(",",-1);if(o.length!=6)throw invalid("observer row");
                 try{obs=new Observer(Double.parseDouble(o[1]),Double.parseDouble(o[2]),Double.parseDouble(o[3]),Double.parseDouble(o[4]),Double.parseDouble(o[5]));if(!Double.isFinite(obs.x()+obs.y()+obs.z()+obs.yaw()+obs.pitch())||Math.abs(obs.x())>30_000_000||Math.abs(obs.z())>30_000_000||Math.abs(obs.y())>4096)throw invalid("observer coordinates");}catch(NumberFormatException ex){throw invalid("observer coordinates");}
@@ -177,7 +218,7 @@ final class TowerSurveyModel {
                 Integer material=ids.get(f[5]);if(material==null){if(materials.size()>=4096)throw invalid("too many block kinds");material=materials.size();ids.put(f[5],material);materials.add(f[5]);}
                 for(int i=base;i<base+length;i++){if(blocks[i]!=0)throw invalid("overlapping block runs");blocks[i]=material;}
             }
-            return new TowerSurveyModel(x,y,z,width,height,depth,obs,materials,blocks,unknown);
+            return new TowerSurveyModel(x,y,z,width,height,depth,obs,source,materials,blocks,unknown);
         }
     }
     static void write(Snapshot s,Path target)throws IOException{
@@ -187,6 +228,7 @@ final class TowerSurveyModel {
             try(var out=new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(temp)),StandardCharsets.UTF_8),32768)){
                 int X=s.minX+s.width-1,Y=s.minY+s.height-1,Z=s.minZ+s.depth-1;
                 out.write("#TowerBlockSurvey,1\n#bounds,"+s.minX+","+s.minY+","+s.minZ+","+X+","+Y+","+Z+"\n");
+                if(s.source!=null)out.write("#source,"+s.source.scopeHash()+","+Base64.getUrlEncoder().withoutPadding().encodeToString(s.source.dimension().getBytes(StandardCharsets.UTF_8))+"\n");
                 if(s.observer!=null){var o=s.observer;out.write(String.format(Locale.ROOT,"#observer,%.3f,%.3f,%.3f,%.3f,%.3f%n",o.x,o.y,o.z,o.yaw,o.pitch));}
                 out.write("kind,x,y,z,length,block\n");long blocks=0;int runs=0;
                 for(int x=0;x<s.width;x++)for(int z=0;z<s.depth;z++){

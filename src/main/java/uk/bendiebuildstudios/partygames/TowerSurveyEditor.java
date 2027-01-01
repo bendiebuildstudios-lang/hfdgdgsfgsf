@@ -26,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
 public final class TowerSurveyEditor {
     private static final Path DIR=FabricLoader.getInstance().getConfigDir().resolve("party-night-show-exports");
     private static final Identifier WHITE=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png");
-    private static final int FULL_BRIGHT=15728880,MAX_FACES=24000,REACH=64;
+    private static final int FULL_BRIGHT=15728880,MAX_FACES=28000,MAX_LOD_FACES=36000,REACH=128;
     private static TowerSurveyModel model;
     private static Path sourceFile;
     private static Vec3 origin;
@@ -57,7 +57,7 @@ public final class TowerSurveyEditor {
     static BlockPos lookedSurvey(){
         var view=surveyView();if(view==null)return null;
         var p=mc().player;var eye=p.getEyePosition(1f);var direction=p.getLookAngle();
-        var hit=view.ray(eye.x,eye.y,eye.z,direction.x,direction.y,direction.z,256);
+        var hit=view.ray(eye.x,eye.y,eye.z,direction.x,direction.y,direction.z,512);
         return hit==null?null:new BlockPos(hit.x(),hit.y(),hit.z());
     }
     public static boolean intercepting(){return editing&&visible()&&mc().gui.screen()==null&&!PartyGameLeave.anyGame();}
@@ -122,7 +122,7 @@ public final class TowerSurveyEditor {
         if(PartyGameLeave.anyGame())return say(s,"Leave the current experience first.",false);
         editing=value==null?!editing:value;
         if(editing){shown=true;if(world!=mc().level){world=mc().level;origin=location(model,false);}}
-        return say(s,editing?"EDIT ON: left-click removes only virtual blocks (64-block reach). /toweredit undo, /toweredit edit off.":"Edit off: normal Minecraft controls restored.",true);
+        return say(s,editing?"EDIT ON: left-click removes only virtual blocks (128-block reach). /toweredit undo, /toweredit edit off.":"Edit off: normal Minecraft controls restored.",true);
     }
     private static int anchor(FabricClientCommandSource s,boolean original){
         if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
@@ -193,32 +193,53 @@ public final class TowerSurveyEditor {
         var camera=ctx.levelState().cameraRenderState;if(camera==null||camera.pos==null)return;
         var a=model;var base=origin;var palette=colours;double cx=camera.pos.x-base.x,cy=camera.pos.y-base.y,cz=camera.pos.z-base.z;
         var ordered=new ArrayList<TowerSurveyModel.Chunk>();
-        for(var chunk:a.chunks())if(chunk.cells().length>0&&distance(chunk,cx,cy,cz)<128*128)ordered.add(chunk);
+        // Previously all faces after 24k vanished, leaving holes when flying
+        // back. Use a cached 4-block silhouette LOD for the ENTIRE outer view;
+        // detailed chunks replace it only where their face budget permits.
+        for(var chunk:a.chunks())if((chunk.cells().length>0||chunk.lodCells().length>0)&&distance(chunk,cx,cy,cz)<448*448)ordered.add(chunk);
         ordered.sort(Comparator.comparingDouble(c->distance(c,cx,cy,cz)));
         stack.pushPose();stack.translate(base.x,base.y,base.z);
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(WHITE),(pose,out)->{
-            int budget=MAX_FACES;
+            int fine=MAX_FACES;var low=new ArrayList<TowerSurveyModel.Chunk>();int coarseEstimate=0;
             for(var chunk:ordered){
+                // Estimate exact visible faces cheaply and use fine geometry
+                // only for nearby chunks whose whole surface fits.
+                int count=chunk.cells().length*3;
+                if(distance(chunk,cx,cy,cz)>84*84||count>fine){
+                    low.add(chunk);coarseEstimate+=chunk.lodCells().length*3;continue;
+                }
                 for(int cell:chunk.cells()){
                     int mask=a.faceMask(cell);if(mask==0)continue;
                     float x=a.x(cell),y=a.y(cell),z=a.z(cell);int colour=palette[a.material(cell)];
                     for(int f=0;f<6;f++){
-                        if((mask&(1<<f))==0)continue;
-                        if((f==0&&cx>x)||(f==1&&cx<x+1)||(f==2&&cy>y)||(f==3&&cy<y+1)||(f==4&&cz>z)||(f==5&&cz<z+1))continue;
-                        if(budget--<=0)return;
+                        if((mask&(1<<f))==0||!front(f,cx,cy,cz,x,y,z,1,1,1))continue;
+                        if(fine<=0)break;fine--;
                         face(out,pose,x,y,z,f,shade(colour,f));
                     }
                 }
+            }
+            // If unusually dense, sample consistently over the whole outer
+            // silhouette rather than dropping all distant chunks after a cap.
+            int stride=Math.max(1,(coarseEstimate+MAX_LOD_FACES-1)/MAX_LOD_FACES),coarse=MAX_LOD_FACES,ordinal=0;
+            for(var chunk:low)for(int cell:chunk.lodCells()){
+                if((ordinal++%stride)!=0)continue;int mask=a.lodMask(cell);if(mask==0)continue;
+                float x=a.lodX(cell),y=a.lodY(cell),z=a.lodZ(cell),w=Math.min(TowerSurveyModel.LOD_STEP,a.width-x),h=Math.min(TowerSurveyModel.LOD_STEP,a.height-y),d=Math.min(TowerSurveyModel.LOD_STEP,a.depth-z);
+                int colour=palette[a.lodMaterial(cell)];
+                for(int f=0;f<6;f++){if((mask&(1<<f))==0||!front(f,cx,cy,cz,x,y,z,w,h,d))continue;if(coarse<=0)break;coarse--;face(out,pose,x,y,z,w,h,d,f,shade(colour,f));}
             }
         });
         if(editing){var hit=target();if(hit!=null)ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->outline(out,pose,hit.x(),hit.y(),hit.z()));}
         stack.popPose();
     }
+    private static boolean front(int f,double cx,double cy,double cz,float x,float y,float z,float w,float h,float d){
+        return !((f==0&&cx>x)||(f==1&&cx<x+w)||(f==2&&cy>y)||(f==3&&cy<y+h)||(f==4&&cz>z)||(f==5&&cz<z+d));
+    }
     private static double distance(TowerSurveyModel.Chunk c,double x,double y,double z){double dx=c.cx()*16+8-x,dy=c.cy()*16+8-y,dz=c.cz()*16+8-z;return dx*dx+dy*dy+dz*dz;}
     private static int shade(int color,int face){double b=face==3?1:face==2?.54:face<2?.82:.70;return 0xd8000000|((int)(((color>>16)&255)*b)<<16)|((int)(((color>>8)&255)*b)<<8)|(int)((color&255)*b);}
     private static void v(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,int c,float nx,float ny,float nz){out.addVertex(p,x,y,z).setColor(c).setUv(.5f,.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(p,nx,ny,nz);}
-    private static void face(VertexConsumer o,PoseStack.Pose p,float x,float y,float z,int f,int c){
-        float X=x+1,Y=y+1,Z=z+1;
+    private static void face(VertexConsumer o,PoseStack.Pose p,float x,float y,float z,int f,int c){face(o,p,x,y,z,1,1,1,f,c);}
+    private static void face(VertexConsumer o,PoseStack.Pose p,float x,float y,float z,float w,float h,float d,int f,int c){
+        float X=x+w,Y=y+h,Z=z+d;
         switch(f){
             case 0->{v(o,p,x,y,z,c,-1,0,0);v(o,p,x,y,Z,c,-1,0,0);v(o,p,x,Y,Z,c,-1,0,0);v(o,p,x,Y,z,c,-1,0,0);}
             case 1->{v(o,p,X,y,Z,c,1,0,0);v(o,p,X,y,z,c,1,0,0);v(o,p,X,Y,z,c,1,0,0);v(o,p,X,Y,Z,c,1,0,0);}

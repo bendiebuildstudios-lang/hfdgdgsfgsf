@@ -49,7 +49,7 @@ public final class TowerSurveyModelSmoke {
             try{TowerSurveyModel.write(m.snapshot(),source);throw new AssertionError("source overwritten");}catch(FileAlreadyExistsException expected){}
             reject(fixture(root,"overlap.csv.gz",head+"B,100,40,200,3,minecraft:stone\nB,100,41,200,1,minecraft:stone\n"));
             reject(fixture(root,"outside.csv.gz",head+"B,100,43,200,3,minecraft:stone\n"));
-            reject(fixture(root,"oversize.csv.gz","#TowerBlockSurvey,1\n#bounds,0,0,0,200,200,200\nkind,x,y,z,length,block\n"));
+            reject(fixture(root,"oversize.csv.gz","#TowerBlockSurvey,1\n#bounds,0,0,0,256,256,256\nkind,x,y,z,length,block\n"));
             reject(fixture(root,"key.csv.gz",head+"B,100,40,200,1,../evil\n"));
             StringBuilder cube=new StringBuilder("#TowerBlockSurvey,1\n#bounds,0,0,0,2,2,2\nkind,x,y,z,length,block\n");
             for(int x=0;x<3;x++)for(int z=0;z<3;z++)cube.append("B,").append(x).append(",0,").append(z).append(",3,minecraft:stone\n");
@@ -59,7 +59,21 @@ public final class TowerSurveyModelSmoke {
             var top=solid.ray(1.5,5,1.5,0,-1,0,64);
             check(top!=null&&top.y()==2&&solid.erase(top.index())&&solid.faceMask(middle)!=0,"erase exposes neighbouring internal face");
             check(solid.undo()&&solid.faceMask(middle)==0,"undo updates cached visible faces");
-            System.out.println("PASS Tower survey bounds, raycast, erase/undo, face cache, roundtrip, original preservation and malformed input");
+            check(m.source==null,"legacy survey remains readable without source metadata");
+            String hash=TowerSurveyModel.hashScope("example-server|minecraft:world");
+            String dim=java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("minecraft:world".getBytes(StandardCharsets.UTF_8));
+            String big="#TowerBlockSurvey,1\n#bounds,0,0,0,255,191,255\n#source,"+hash+","+dim+"\nkind,x,y,z,length,block\nB,120,65,110,1,minecraft:stone\n";
+            var larger=TowerSurveyModel.read(fixture(root,"large.csv.gz",big));
+            check(larger.width==256&&larger.height==192&&larger.depth==256&&larger.solid()==1,"larger 12,582,912-position survey accepts sparse data");
+            check(larger.source.scopeHash().equals(hash)&&larger.source.dimension().equals("minecraft:world"),"source identity metadata");
+            int coarse=-1;for(var chunk:larger.chunks())if(chunk.lodCells().length>0)coarse=chunk.lodCells()[0];
+            check(coarse>=0&&larger.lodMask(coarse)==63&&larger.lodX(coarse)==120&&larger.lodY(coarse)==64&&larger.lodZ(coarse)==108,"outer LOD silhouette");
+            var target=larger.ray(120.5,68,110.5,0,-1,0,512);
+            check(target!=null&&larger.erase(target.index())&&larger.lodMask(coarse)==0,"LOD updates after removing last voxel");
+            check(larger.undo()&&larger.lodMask(coarse)==63,"LOD restored on undo");
+            Path largeEdited=root.resolve("large-edited.csv.gz");TowerSurveyModel.write(larger.snapshot(),largeEdited);
+            var largeRe=TowerSurveyModel.read(largeEdited);check(largeRe.source.equals(larger.source)&&largeRe.solid()==1,"edited export retains original scope and dimensions");
+            System.out.println("PASS Tower survey large bounds, source provenance, LOD, raycast, erase/undo, roundtrip, original preservation and malformed input");
         }finally{try(var paths=Files.walk(root)){paths.sorted(java.util.Comparator.reverseOrder()).forEach(p->{try{Files.deleteIfExists(p);}catch(IOException e){throw new RuntimeException(e);}});}}
     }
 }
