@@ -17,24 +17,22 @@ final class PartyCheckersInviteScreen extends Screen {
 
     PartyCheckersInviteScreen(){super(Component.literal("Checkers 1v1"));}
     private List<PartyGamesRelayClient.Player> members(){
-        if(!PartyGamesRelayClient.hasPartyMembership())return List.of();
-        String me=PartyGamesRelayClient.playerId();
-        return PartyGamesRelayClient.players().stream().filter(p->!p.id().isBlank()&&!p.id().equals(me)).toList();
+        return PartyExperienceRelay.peers();
     }
     private String memberName(String id){
-        var roster=PartyGamesRelayClient.players();
+        var roster=PartyExperienceRelay.players();
         for(int i=0;i<roster.size();i++){
             var member=roster.get(i);
             if(!member.id().equals(id))continue;
             String label=SharedPartyGame.memberName(member);
-            return label.isBlank()||label.equalsIgnoreCase("Player")?"Party member "+(i+1):label;
+            return label.isBlank()||label.equalsIgnoreCase("Player")?"Player "+(i+1):label;
         }
-        return "Party member";
+        return "Player";
     }
     private String fingerprint(){
-        return PartyGamesRelayClient.hasPartyMembership()+"|"+PartyGamesRelayClient.lobbyCode()+"|"+
+        return PartyExperienceRelay.ready()+"|"+
             PartyCheckersState.incomingInviter()+"|"+PartyCheckersState.outgoingTarget()+"|"+
-            PartyCheckersState.inviteStatus()+"|"+members().stream().map(PartyGamesRelayClient.Player::id).toList();
+            PartyCheckersState.inviteStatus()+"|"+members().stream().map(p->p.id()+":"+p.name()).toList();
     }
     private void button(String label,int x,int y,int w,int h,Runnable action){
         addRenderableWidget(Button.builder(Component.literal(label),b->action.run()).bounds(x,y,w,h).build());
@@ -46,9 +44,7 @@ final class PartyCheckersInviteScreen extends Screen {
         fingerprint=fingerprint();
         int cx=width/2,wide=Math.min(290,width-24);
         String incoming=PartyCheckersState.incomingInviter(),outgoing=PartyCheckersState.outgoingTarget();
-        if(!PartyGamesRelayClient.hasPartyMembership()){
-            button("OPEN SHARED PARTY",cx-wide/2,height/2-8,wide,28,SharedPartyGame::open);
-        }else if(!incoming.isBlank()){
+        if(!incoming.isBlank()){
             int w=(wide-6)/2;
             button("ACCEPT 1V1",cx-wide/2,height/2+12,w,27,()->{PartyCheckersState.acceptInvite();refresh();});
             button("DECLINE",cx+3,height/2+12,w,27,()->{PartyCheckersState.declineInvite();refresh();});
@@ -84,7 +80,7 @@ final class PartyCheckersInviteScreen extends Screen {
         g.fill(0,0,width,48,0xff101521);
         g.fill(0,46,width,48,0xffd8b073);
         g.centeredText(font,Component.literal("CHECKERS • PARTY 1V1"),width/2,12,0xffffd84d);
-        g.centeredText(font,Component.literal(PartyGamesRelayClient.hasPartyMembership()?"PARTY "+PartyGamesRelayClient.lobbyCode()+" • INVITE ONE PLAYER":"JOIN OR CREATE YOUR SHARED PARTY"),width/2,29,0xffffffff);
+        g.centeredText(font,Component.literal("INVITE AN ONLINE MOD PLAYER"),width/2,29,0xffffffff);
         String incoming=PartyCheckersState.incomingInviter(),outgoing=PartyCheckersState.outgoingTarget();
         if(!incoming.isBlank()){
             g.centeredText(font,Component.literal(memberName(incoming)+" challenged you to Checkers!"),width/2,height/2-26,0xffffd84d);
@@ -92,9 +88,9 @@ final class PartyCheckersInviteScreen extends Screen {
         }else if(!outgoing.isBlank()){
             g.centeredText(font,Component.literal("Waiting for "+memberName(outgoing)),width/2,height/2-15,0xffffd84d);
             g.centeredText(font,Component.literal("They can accept or decline."),width/2,height/2,0xffffffff);
-        }else if(PartyGamesRelayClient.hasPartyMembership()&&members().isEmpty()){
-            g.centeredText(font,Component.literal("Invite someone to your party first."),width/2,height/2,0xffffffff);
-        }else if(PartyGamesRelayClient.hasPartyMembership()&&members().size()>perPage()){
+        }else if(members().isEmpty()){
+            g.centeredText(font,Component.literal(PartyExperienceRelay.ready()?"No other mod players are online.":"Connecting to online players…"),width/2,height/2,0xffffffff);
+        }else if(members().size()>perPage()){
             int pages=(members().size()+perPage()-1)/perPage();
             g.centeredText(font,Component.literal((page+1)+"/"+pages),width/2,height-49,0xffffffff);
         }

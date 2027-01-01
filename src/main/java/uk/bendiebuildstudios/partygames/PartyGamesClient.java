@@ -257,6 +257,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("testlights").executes(context->PartyMapEditor.testLights(context.getSource())));
             dispatcher.register(cmd);
         }
+        ScopedMapCommands.register(dispatcher);
         dispatcher.register(commandAlias("among_us",root.getChild("amongus")));
         for(String alias:List.of("hideandseek","hide_and_seek"))dispatcher.register(commandAlias(alias,root.getChild("hidenseek")));
         for(String name:List.of("hotpotato","potato")){var node=root.getChild(name);if(node!=null)node.addChild(ClientCommands.literal("leave").executes(ctx->{if(PartyMinigameState.game()!=PartyMinigameState.Game.HOT_POTATO)return 0;PartyMinigameState.leaveGame();return 1;}).build());}
@@ -273,23 +274,14 @@ public final class PartyGamesClient implements ClientModInitializer {
             amap.addChild(arena.build());
         }
 
-        // Both command families expose the same HG/BR setup and play actions.
-        // Keep legacy bare list/clear meanings; explicit maps/players disambiguate.
+        // Game play and map editing remain separate families; preserve common aliases.
         var hgPlay=root.getChild("hg");
-        var mapActions=List.copyOf(hgmap.getChildren());
-        var playActions=List.copyOf(hgPlay.getChildren());
-        for(String name:List.of("hg","br","hungergames","hunger_games","battleroyale","battle_royale","hgmap","brmap","HGmap","BRmap")){
+        for(String name:List.of("hg","br","hungergames","hunger_games","battleroyale","battle_royale","hgmap","brmap","HGmap","BRmap","hmap")){
             var target=root.getChild(name);
             if(target==null)continue;
-            for(var child:mapActions)if(target.getChild(child.getName())==null)target.addChild(child);
-            for(var child:playActions)if(target.getChild(child.getName())==null)target.addChild(child);
-            var clear=target.getChild("clear");
-            if(clear!=null&&hgmap.getChild("clear")!=null)
-                for(var section:hgmap.getChild("clear").getChildren())if(clear.getChild(section.getName())==null)clear.addChild(section);
-            target.addChild(commandAlias("maps",hgmap.getChild("list")).build());
-            target.addChild(commandAlias("players",hgPlay.getChild("list")).build());
-            if(name.toLowerCase(java.util.Locale.ROOT).endsWith("map"))
-                dispatcher.register(ClientCommands.literal(name).executes(c->openCommandDestination(MenuCommandRouting.Destination.HUNGER_GAMES)));
+            boolean editor=name.toLowerCase(java.util.Locale.ROOT).endsWith("map");
+            if(editor)target.addChild(commandAlias("maps",hgmap.getChild("list")).build());
+            else target.addChild(commandAlias("players",hgPlay.getChild("list")).build());
         }
 
         for(String name:List.of("leavegame","leaveall","leaveallgames"))root.getChild("bingo").addChild(ClientCommands.literal(name).executes(ctx->PartyGameLeave.leave(ctx.getSource())).build());
@@ -591,7 +583,7 @@ public final class PartyGamesClient implements ClientModInitializer {
 
     private static int startHungerGames(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         Minecraft.getInstance().execute(()->PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HUNGER_GAMES));
-        source.sendFeedback(Component.literal("§eChoose a saved Hunger Games / Battle Royale arena before starting."));
+        source.sendFeedback(Component.literal("§eOpen or join a Hunger Games / BR lobby, or choose a saved solo practice arena."));
         return 1;
     }
 
@@ -809,6 +801,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("use").then(ClientCommands.argument("name", StringArgumentType.word())
                     .suggests((c,b)->SharedSuggestionProvider.suggest(HungerGamesMapManager.mapNames(),b))
                     .executes(c -> HungerGamesMapManager.use(StringArgumentType.getString(c,"name"),c.getSource()))))
+                .then(ClientCommands.literal("placebot").executes(c->PracticeBots.placeHunger(c.getSource(),null)).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PracticeBots.choices(),b)).executes(c->PracticeBots.placeHunger(c.getSource(),StringArgumentType.getString(c,"name")))))
                 .then(ClientCommands.literal("mannequin").requires(src->authorizedDeveloper())
                     .executes(c->PartyMinigameState.placeHungerMannequin(c.getSource()))
                     .then(ClientCommands.literal("remove").executes(c->PartyMinigameState.removeHungerMannequin(c.getSource())))
@@ -882,6 +875,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             arsenalCommands.accept("hgmap");arsenalCommands.accept("brmap");
             arsenalCommands.accept("HGmap");arsenalCommands.accept("BRmap");
             registerHgMap.accept("hgmap");
+            registerHgMap.accept("hmap");arsenalCommands.accept("hmap");
             registerHgMap.accept("brmap");
             registerHgMap.accept("HGmap");registerHgMap.accept("BRmap");
 
@@ -1294,10 +1288,12 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .executes(context -> openCommandDestination(MenuCommandRouting.Destination.HUNGER_GAMES))
                 .then(ClientCommands.literal("models").requires(src->authorizedDeveloper()).executes(c->{Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new HungerArsenalScreen()));return 1;}))
                 .then(ClientCommands.literal("cosmetics").requires(src->authorizedDeveloper()).executes(c->{Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new HungerArsenalScreen()));return 1;}))
-                .then(ClientCommands.literal("lobby").executes(ctx->{if(!PartyMinigameState.hungerLobbyActive()){ctx.getSource().sendFeedback(Component.literal("§eChoose a saved arena first with /hg."));return 0;}Minecraft.getInstance().gui.setScreen(new PartyServerLobbyScreen(true));return 1;}))
+                .then(ClientCommands.literal("lobby").executes(ctx->{if(PartyMinigameState.hungerLobbyActive())Minecraft.getInstance().gui.setScreen(new PartyServerLobbyScreen(true));else HungerPublicLobby.openScreen();return 1;}))
                 .then(ClientCommands.literal("solos").executes(ctx->PartyMinigameState.setHungerDuos(false)?1:0))
                 .then(ClientCommands.literal("duos").executes(ctx->PartyMinigameState.setHungerDuos(true)?1:0))
                 .then(mapTest(PartyMinigameState.Game.HUNGER_GAMES))
+                .then(ClientCommands.literal("addbot").executes(c->PracticeBots.placeHunger(c.getSource(),null)).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PracticeBots.choices(),b)).executes(c->PracticeBots.placeHunger(c.getSource(),StringArgumentType.getString(c,"name")))))
+                .then(ClientCommands.literal("placebot").executes(c->PracticeBots.placeHunger(c.getSource(),null)).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PracticeBots.choices(),b)).executes(c->PracticeBots.placeHunger(c.getSource(),StringArgumentType.getString(c,"name")))))
                 .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.addHungerGamesPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))
@@ -1480,6 +1476,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyGamesAudio.tick();
             PartyCharactersTracker.tick(client);
             PartyServerLobby.tick(client);
+            PartyExperienceRelay.tick(client);
             PartyGamesGameState.tick();
             PartyCheckersState.tick();
             PartyCheckersPopout.tick(client);

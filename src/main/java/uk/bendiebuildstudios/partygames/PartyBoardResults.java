@@ -16,7 +16,7 @@ final class PartyBoardResults {
     private static String lastCheckersBoard="";private static int lastPairs;
     private static int color;
     private static String localName(Minecraft mc){return mc.player==null?"You":mc.player.getName().getString();}
-    private static String peerName(String id){return PartyGamesRelayClient.players().stream().filter(p->p.id().equals(id)).map(p->p.name()).findFirst().orElse("Opponent");}
+    private static String peerName(String id){return PartyExperienceRelay.players().stream().filter(p->p.id().equals(id)).map(p->p.name()).findFirst().orElse("Opponent");}
     private static void show(String game,boolean draw,boolean won,String description){
         kind=game;memoryScore="";title=draw?"DRAW":won?"YOU WIN!":"YOU LOSE";detail=description;winner=won&&!draw;
         color=draw?0xffffd36b:won?0xff88f2ad:0xffffadad;started=System.currentTimeMillis();

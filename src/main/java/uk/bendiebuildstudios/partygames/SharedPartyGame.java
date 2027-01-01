@@ -86,6 +86,7 @@ final class SharedPartyGame {
     static void open(){
         var mc=Minecraft.getInstance();
         if(PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&!PartyMinigameState.hungerTraining()){mc.gui.setScreen(new PartyServerLobbyScreen(true));return;}
+        if(HungerPublicLobby.active()){HungerPublicLobby.openScreen();return;}
         if(bingoLobby()){PartyGamesMenuScreen.openSeatedParty();return;}
         mc.gui.setScreen(new PartyServerLobbyScreen(false,true));
     }

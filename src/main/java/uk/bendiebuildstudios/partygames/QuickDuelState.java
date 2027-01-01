@@ -30,8 +30,10 @@ public final class QuickDuelState {
     static synchronized void setBusyCheck(BooleanSupplier check){busyCheck=Objects.requireNonNull(check);}
     private static boolean busy(){PartyGamesRelayClient.isConnected();return busyCheck.getAsBoolean();}
     static synchronized boolean otherGameActive(){return busy();}
-    private static String me(){return PartyGamesRelayClient.playerId();}
-    private static boolean member(String id){return id!=null&&!id.isBlank()&&PartyGamesRelayClient.isConnected()&&PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(id));}
+    private static String peer="";
+    private static String me(){return PartyExperienceRelay.selfFor(peer);}
+    private static void send(String action){String to=actionRecipient(action);if(PartyExperienceRelay.directPeer(to))PartyExperienceRelay.event("quick_duel_action",to,"action",action);else PartyGamesRelayClient.sendQuickDuelAction(action);
+    private static boolean member(String id){return PartyExperienceRelay.member(id);}
     private static boolean validId(String id){return id!=null&&id.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}");}
     private static void remember(Set<String> set,String id){if(!id.isBlank())set.add(id);while(set.size()>128)set.remove(set.iterator().next());}
     private static boolean authority(){return !multiplayer||authority.equals(me());}
@@ -64,7 +66,7 @@ public final class QuickDuelState {
         if(!multiplayer)return side==0?"You":"Bot";
         String id=side==0?authority:opponent;
         if(id.equals(me()))return "You";
-        for(var p:PartyGamesRelayClient.players())if(p.id().equals(id))return SharedPartyGame.memberName(p);
+        for(var p:PartyExperienceRelay.players())if(p.id().equals(id))return SharedPartyGame.memberName(p);
         return "Player";
     }
     private static void expire(){
@@ -80,40 +82,42 @@ public final class QuickDuelState {
     public static synchronized String inviteStatus(){expire();return inviteStatus;}
     private static boolean same(Invitation i,String actor,String ticket,Game selected){return i!=null&&i.playerId().equals(actor)&&i.ticket().equals(ticket)&&i.game()==selected;}
     public static synchronized boolean canInvite(String id){
-        expire();return !hasMatch&&!busy()&&incoming==null&&outgoing==null&&accepted==null&&member(me())&&member(id)&&!id.equals(me());
+        expire();return !hasMatch&&!SharedPartyGame.busy()&&PartyCheckersState.incomingInviter().isBlank()&&PartyCheckersState.outgoingTarget().isBlank()&&incoming==null&&outgoing==null&&accepted==null&&member(PartyExperienceRelay.selfFor(id))&&member(id)&&!id.equals(PartyExperienceRelay.selfFor(id));
     }
     public static synchronized boolean invite(Game selected,String id){
-        if(selected==null||!canInvite(id)){inviteStatus="Choose an available party member.";return false;}
+        if(PartyExperienceRelay.unavailable(id)){inviteStatus="This player is already in an experience.";return false;}
+        if(selected==null||!canInvite(id)){inviteStatus="Choose an available online player.";return false;}
+        peer=id;
         game=selected;outgoing=new Invitation(game,id,UUID.randomUUID().toString(),now()+45_000);
         inviteStatus="Invitation sent.";sendInvite("invite",outgoing);return true;
     }
-    private static void sendInvite(String action,Invitation i){PartyGamesRelayClient.sendQuickDuelAction(action+":"+i.playerId()+":"+i.ticket()+":"+i.game().name());}
+    private static void sendInvite(String action,Invitation i){send(action+":"+i.playerId()+":"+i.ticket()+":"+i.game().name());}
     public static synchronized boolean acceptInvite(){
-        expire();if(incoming==null||hasMatch)return false;if(busy()){inviteStatus="Finish the current game first.";return false;}
+        expire();if(incoming==null||hasMatch)return false;if(SharedPartyGame.busy()){inviteStatus="Finish the current game first.";return false;}
         accepted=new Invitation(incoming.game(),incoming.playerId(),incoming.ticket(),now()+20_000);game=accepted.game();incoming=null;
         sendInvite("accept",accepted);inviteStatus="Waiting for match to start…";return true;
     }
     public static synchronized boolean declineInvite(){expire();if(incoming==null)return false;sendInvite("decline",incoming);remember(usedTickets,incoming.ticket());incoming=null;inviteStatus="Invitation declined.";return true;}
     public static synchronized boolean cancelInvite(){expire();var i=outgoing!=null?outgoing:accepted;if(i==null)return false;sendInvite("cancel",i);remember(usedTickets,i.ticket());outgoing=null;accepted=null;inviteStatus="Invitation cancelled.";return true;}
     private static boolean invitation(String actor,String data){
-        String[] f=data.split(":",-1);if(f.length!=4||!Set.of("invite","accept","decline","cancel").contains(f[0]))return false;
-        if(!f[1].equals(me())||!validId(f[2]))return true;
+        String[] f=data.split(":",-1);if(f.length!=4||!Set.of("invite","accept","decline","cancel","busy").contains(f[0]))return false;
+        if(!f[1].equals(PartyExperienceRelay.selfFor(actor))||!validId(f[2]))return true;
         Game selected;try{selected=Game.valueOf(f[3]);}catch(IllegalArgumentException e){return true;}
         expire();
         switch(f[0]){
             case "invite"->{
                 if(same(incoming,actor,f[2],selected)||usedTickets.contains(f[2]))return true;
                 var i=new Invitation(selected,actor,f[2],now()+45_000);
-                if(hasMatch||incoming!=null||outgoing!=null||accepted!=null){remember(usedTickets,f[2]);sendInvite("decline",i);return true;}
-                incoming=i;inviteStatus=text(selected)+" invitation received.";
+                if(SharedPartyGame.busy()||hasMatch||incoming!=null||outgoing!=null||accepted!=null||!PartyCheckersState.incomingInviter().isBlank()||!PartyCheckersState.outgoingTarget().isBlank()){remember(usedTickets,f[2]);sendInvite(PartyExperienceRelay.directPeer(actor)?"busy":"decline",i);return true;}
+                peer=actor;incoming=i;inviteStatus=text(selected)+" invitation received.";
             }
             case "accept"->{
                 if(!same(outgoing,actor,f[2],selected))return true;
-                if(hasMatch||busy()){cancelInvite();return true;}
+                if(hasMatch||SharedPartyGame.busy()){cancelInvite();return true;}
                 remember(usedTickets,f[2]);outgoing=null;opponent=actor;authority=me();link=f[2];game=selected;
                 start(true);inviteStatus="Invitation accepted.";publish();
             }
-            case "decline"->{if(same(outgoing,actor,f[2],selected)){remember(usedTickets,f[2]);outgoing=null;inviteStatus="Invitation declined or player unavailable.";}}
+            case "busy","decline"->{if(same(outgoing,actor,f[2],selected)){remember(usedTickets,f[2]);outgoing=null;inviteStatus=f[0].equals("busy")?"This player is already in an experience.":"Invitation declined or player unavailable.";}}
             case "cancel"->{
                 if(same(incoming,actor,f[2],selected)){remember(usedTickets,f[2]);incoming=null;inviteStatus="Invitation cancelled.";}
                 if(same(accepted,actor,f[2],selected)){remember(usedTickets,f[2]);accepted=null;inviteStatus="Invitation cancelled.";}
@@ -153,18 +157,18 @@ public final class QuickDuelState {
     private static void finish(int side){active=false;winner=side;phase=2;status=side<0?"Draw!":playerName(side)+" wins!";}
     public static synchronized void stop(){
         if(!hasMatch)return;active=false;hasMatch=false;status="Match closed";redVote=blackVote=false;
-        if(multiplayer){if(authority())publish();else PartyGamesRelayClient.sendQuickDuelAction("leave:"+match);}
+        if(multiplayer){if(authority())publish();else send("leave:"+match);}
         remember(retired,match);multiplayer=false;
     }
     public static synchronized void restart(){
         if(!hasMatch)return;if(!multiplayer){start(false);return;}
-        if(!authority()){if(!rematchRequested){rematchRequested=true;PartyGamesRelayClient.sendQuickDuelAction("restart:"+match);}return;}
+        if(!authority()){if(!rematchRequested){rematchRequested=true;send("restart:"+match);}return;}
         if(!redVote){redVote=true;restartIfAgreed();}
     }
     private static void restartIfAgreed(){if(redVote&&blackVote)start(true);publish();}
     public static synchronized void move(int cell){
         if(!canAct()||game==Game.ROCK_PAPER_SCISSORS)return;
-        if(multiplayer&&!authority()){PartyGamesRelayClient.sendQuickDuelAction("move:"+match+":"+cell);return;}
+        if(multiplayer&&!authority()){send("move:"+match+":"+cell);return;}
         applyMove(localSide(),cell);if(multiplayer)publish();
     }
     private static boolean applyMove(int side,int cell){
@@ -206,7 +210,7 @@ public final class QuickDuelState {
         if(game!=Game.ROCK_PAPER_SCISSORS||choice<0||choice>2||!canAct())return;
         int side=localSide();localChoice=choice;localNonce=UUID.randomUUID().toString();locked[side]=true;
         commits[side]=hash(match,round,choice,localNonce);status="Choice locked";
-        if(multiplayer&&!authority()){PartyGamesRelayClient.sendQuickDuelAction("commit:"+match+":"+round+":"+commits[side]);return;}
+        if(multiplayer&&!authority()){send("commit:"+match+":"+round+":"+commits[side]);return;}
         if(!multiplayer){choices[0]=localChoice;choices[1]=RNG.nextInt(3);locked[1]=true;resolveRps();return;}
         if(locked[1])commitUntil=now()+15_000;publish();
     }
@@ -259,12 +263,12 @@ public final class QuickDuelState {
     /** Relay data is targeted to the other participant. Invitation messages specify their recipient explicitly. */
     static synchronized String actionRecipient(String data){
         String[] f=data.split(":",-1);
-        if(f.length==4&&Set.of("invite","accept","decline","cancel").contains(f[0]))return f[1];
+        if(f.length==4&&Set.of("invite","accept","decline","cancel","busy").contains(f[0]))return f[1];
         return authority()?opponent:authority;
     }
     static synchronized String viewRecipient(){return opponent;}
     static synchronized void receiveAction(String actor,String data){
-        if(data==null||data.length()>512||!member(actor)||!member(me())||actor.equals(me()))return;
+        if(data==null||data.length()>512||!member(actor)||!member(PartyExperienceRelay.selfFor(actor))||actor.equals(PartyExperienceRelay.selfFor(actor)))return;
         if(invitation(actor,data))return;
         if(!hasMatch||!multiplayer||!authority()||!actor.equals(opponent)||busy())return;
         String[] f=data.split(":",-1);
@@ -307,7 +311,7 @@ public final class QuickDuelState {
             disclose?Integer.toString(localChoice):"-1",disclose?localNonce:"",redVote?"1":"0",blackVote?"1":"0",ints(phase==2?choices:EMPTY_CHOICES),
             status.replace('|','/'));
     }
-    private static void publish(){if(!multiplayer||!authority())return;seq++;PartyGamesRelayClient.publishQuickDuelView(snapshot());}
+    private static void publish(){if(!multiplayer||!authority())return;seq++;if(PartyExperienceRelay.directPeer(peer))PartyExperienceRelay.event("quick_duel_view",peer,"view",snapshot());else PartyGamesRelayClient.publishQuickDuelView(snapshot());}
     static synchronized void receiveView(String actor,String data){
         expire();if(data==null||data.length()>2048||!member(actor)||!member(me())||actor.equals(me())||busy())return;
         String[] f=data.split("\\|",-1);
@@ -354,7 +358,7 @@ public final class QuickDuelState {
             locked=nextLocked;commits=nextCommits;redVote=nextRedVote;blackVote=nextBlackVote;
             if(rps&&localChoice>=0){locked[1]=true;commits[1]=hash(match,round,localChoice,localNonce);}
             if(rps&&active&&phase==0&&hostChoice>=0&&localChoice>=0&&!revealSent&&nextCommits[1].equals(hash(match,round,localChoice,localNonce))){
-                revealSent=true;PartyGamesRelayClient.sendQuickDuelAction("reveal:"+match+":"+round+":"+localChoice+":"+localNonce);
+                revealSent=true;send("reveal:"+match+":"+round+":"+localChoice+":"+localNonce);
             }
             if(!hasMatch)remember(retired,match);
             status=!hasMatch?"Match closed":!active?(winner<0?"Draw!":playerName(winner)+" wins!"):

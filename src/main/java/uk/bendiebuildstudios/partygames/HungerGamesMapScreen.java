@@ -16,9 +16,8 @@ public final class HungerGamesMapScreen extends Screen {
         maps = HungerGamesMapManager.mapNames();
     }
 
-    public static void open() {
-        Minecraft.getInstance().gui.setScreen(new HungerGamesMapScreen());
-    }
+    public static void open() { PartyMinigameMapScreen.openPlay(PartyMinigameState.Game.HUNGER_GAMES); }
+    static void openPractice() { Minecraft.getInstance().gui.setScreen(new HungerGamesMapScreen()); }
 
     @Override
     protected void init() {

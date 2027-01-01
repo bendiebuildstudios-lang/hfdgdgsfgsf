@@ -157,8 +157,8 @@ public final class PartyMapEditor {
  /** Reopens an existing layout and appends to its saved area/tasks. */
  public static int edit(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   if(!load(name)){source.sendFeedback(Component.literal("§cMap not found. Create it first with /amap create "+name+"."));return 0;}
-  mapName=safeName(name);activeMap=mapName;recording=true;lastPoint=null;mode=Mode.PAINT;recordingY=area.isEmpty()?Integer.MIN_VALUE:area.iterator().next().y();
-  source.sendFeedback(Component.literal("§aEditing "+mapName+" • "+area.size()+" floor tiles • "+tasks.size()+" tasks. Walk to add more."));
+  mapName=safeName(name);activeMap=mapName;recording=false;beacons=false;lastPoint=null;mode=Mode.PAINT;recordingY=area.isEmpty()?Integer.MIN_VALUE:area.iterator().next().y();
+  source.sendFeedback(Component.literal("§aEditing "+mapName+" • "+area.size()+" floor tiles • "+tasks.size()+" tasks. Painting is off. Use /amap paint to start adding floor tiles."));
   return 1;
  }
  public static int use(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
@@ -188,8 +188,8 @@ public final class PartyMapEditor {
   }catch(Exception ignored){return false;}
  }
  public static int setMode(Mode selected,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  if(!recording){source.sendFeedback(Component.literal("§cStart or reopen a map with /amap create <name> or /amap edit <name>."));return 0;}
-  mode=selected;lastPoint=null;source.sendFeedback(Component.literal("§eMap mode: "+selected.name().toLowerCase(Locale.ROOT)));return 1;
+  if(mapName.isBlank()){source.sendFeedback(Component.literal("§cStart or reopen a map with /amap create <name> or /amap edit <name>."));return 0;}
+  recording=true;mode=selected;lastPoint=null;source.sendFeedback(Component.literal("§eMap mode: "+selected.name().toLowerCase(Locale.ROOT)));return 1;
  }
  public static void tick(){
   Minecraft client=Minecraft.getInstance();

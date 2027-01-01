@@ -125,7 +125,9 @@ public final class PartyGamesRelayClient {
             } else if (type.equals("event") && message.has("event")) {
                 String event = message.get("event").getAsString();
                 if(WorldGameExclusivity.blocksEvent(event))return;
-                if(event.equals("companion_presence")&&message.has("data")){
+                if(event.equals("hg_lobby_action")&&isHost()&&message.has("data")){String actor=message.get("from").getAsString();var data=message.getAsJsonObject("data");Minecraft.getInstance().execute(()->HungerPublicLobby.receiveAction(actor,data));
+                } else if(event.equals("hg_lobby_state")&&!isHost()&&message.has("data")){String actor=message.get("from").getAsString();var data=message.getAsJsonObject("data");Minecraft.getInstance().execute(()->HungerPublicLobby.receiveState(actor,data));
+                } else if(event.equals("companion_presence")&&message.has("data")){
                     String sender=message.has("from")?message.get("from").getAsString():"";
                     JsonObject data=message.getAsJsonObject("data");
                     Minecraft.getInstance().execute(()->PartyServerLobby.acceptPet(sender,data));
@@ -655,6 +657,7 @@ public final class PartyGamesRelayClient {
     public static void sendAlbumEvent(JsonObject data){memoryEvent("album_event",data,false);}
     public static void sendToyManiaEvent(JsonObject data,boolean hostOnly){memoryEvent("toy_mania_event",data,hostOnly);}
     public static void sendLavaEvent(JsonObject data,boolean hostOnly){memoryEvent("lava_event",data,hostOnly);}
+    static void sendHungerLobby(String event,JsonObject data,boolean hostOnly){if(event.equals("hg_lobby_state")||event.equals("hg_lobby_action"))memoryEvent(event,data,hostOnly);}
     public static void sendFamilyCardEvent(String event,JsonObject data){memoryEvent(event,data,event.equals("family_cards_view"));}
     public static void sendBuildGuessEvent(String event,JsonObject data){memoryEvent(event,data,!event.equals("build_guess_action"));}
     public static void sendBingoCardTable(JsonObject data){memoryEvent("bingo_card_table",data,false);}

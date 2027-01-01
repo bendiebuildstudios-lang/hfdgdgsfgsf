@@ -29,13 +29,12 @@ public final class QuickDuelScreen extends Screen {
         QuickDuelUi.stone(g,text,x,y,w,h,active,QuickDuelUi.hit(mx,my,x,y,w,h));buttons.add(new Button(x,y,w,h,action));
     }
     private List<PartyGamesRelayClient.Player> peers(){
-        if(!PartyGamesRelayClient.hasPartyMembership())return List.of();
-        String me=PartyGamesRelayClient.playerId();return PartyGamesRelayClient.players().stream().filter(p->!p.id().isBlank()&&!p.id().equals(me)).toList();
+        return PartyExperienceRelay.peers();
     }
     private String memberName(String id){
-        var roster=PartyGamesRelayClient.players();
-        for(int i=0;i<roster.size();i++){var p=roster.get(i);if(p.id().equals(id)){String name=SharedPartyGame.memberName(p);return name.isBlank()||name.equalsIgnoreCase("Player")?"Party member "+(i+1):name;}}
-        return "Party member";
+        var roster=PartyExperienceRelay.players();
+        for(int i=0;i<roster.size();i++){var p=roster.get(i);if(p.id().equals(id)){String name=SharedPartyGame.memberName(p);return name.isBlank()||name.equalsIgnoreCase("Player")?"Player "+(i+1):name;}}
+        return "Player";
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
         buttons.clear();board=null;var game=game();
@@ -76,14 +75,10 @@ public final class QuickDuelScreen extends Screen {
             button(g,"CANCEL INVITATION",x,height/2+7,wide,25,false,mx,my,QuickDuelState::cancelInvite);
         }else{
             button(g,"PLAY SOLO VS BOT",x,49,wide,24,true,mx,my,()->QuickDuelState.startSolo(game));
-            text(g,"PARTY • CHALLENGE ONE PLAYER",80,QuickDuelUi.GOLD);
+            text(g,"INVITE AN ONLINE MOD PLAYER",80,QuickDuelUi.GOLD);
             List<PartyGamesRelayClient.Player> peers=peers();
-            if(!PartyGamesRelayClient.hasPartyMembership()){
-                text(g,"Join or create the shared party first.",94,QuickDuelUi.WHITE);
-                button(g,"OPEN SHARED PARTY",x,108,wide,24,false,mx,my,()->SharedPartyGame.openFor(PartyTabletopPolicy.id(game())));
-            }else if(peers.isEmpty()){
-                text(g,"Invite someone to your party first.",94,QuickDuelUi.WHITE);
-                button(g,"OPEN SHARED PARTY",x,108,wide,24,false,mx,my,()->SharedPartyGame.openFor(PartyTabletopPolicy.id(game())));
+            if(peers.isEmpty()){
+                text(g,PartyExperienceRelay.ready()?"No other mod players are online.":"Connecting to online players…",94,QuickDuelUi.WHITE);
             }else{
                 int rowH=29,start=94,end=height-57,per=Math.max(1,(end-start)/rowH),pages=Math.max(1,(peers.size()+per-1)/per);
                 page=Math.max(0,Math.min(page,pages-1));
@@ -101,8 +96,8 @@ public final class QuickDuelScreen extends Screen {
             }
         }
         String status=QuickDuelState.inviteStatus();
-        if(status!=null&&!status.isBlank()&&(!incoming.isBlank()||!outgoing.isBlank()))text(g,status,height-57,QuickDuelUi.GOLD);
-        button(g,"BACK TO PARTY GAMES",(width-Math.min(190,wide))/2,height-27,Math.min(190,wide),20,false,mx,my,()->Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen()));
+        if(status!=null&&!status.isBlank())text(g,status,height-57,QuickDuelUi.GOLD);
+        button(g,"BACK TO PARTY GAMES",(width-Math.min(190,wide))/2,height-27,Math.min(190,wide),20,false,mx,my,PartyGamesMenuScreen::openTabletopGames);
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
         if(e.button()!=0)return super.mouseClicked(e,dbl);

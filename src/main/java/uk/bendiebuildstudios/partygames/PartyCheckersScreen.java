@@ -23,6 +23,8 @@ public final class PartyCheckersScreen extends Screen {
     private final java.util.ArrayList<ShopAction> shopActions=new java.util.ArrayList<>();
     private record StoneButton(String label,int x,int y,int w,int h){}
     private final java.util.ArrayList<StoneButton> stoneButtons=new java.util.ArrayList<>();
+    private record PiecePreview(String id,String label,int x,int y,int w,int h){}
+    private final java.util.ArrayList<PiecePreview> piecePreviews=new java.util.ArrayList<>();
     private static final net.minecraft.resources.Identifier STONE=net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft","textures/block/stone.png");
     private String selectedPreviewId="";
     private Button restartButton;
@@ -39,7 +41,7 @@ public final class PartyCheckersScreen extends Screen {
     public static void openInvitations(){if(PartyTabletopPolicy.allow("checkers"))Minecraft.getInstance().gui.setScreen(new PartyCheckersInviteScreen());}
 
     @Override protected void init(){
-        stoneButtons.clear();shopActions.clear();restartButton=null;
+        stoneButtons.clear();piecePreviews.clear();shopActions.clear();restartButton=null;
         PartyCheckersState.setLocalStyles(CosmeticProfile.equippedCheckerBoard(),CosmeticProfile.equippedCheckerPiece());
         int cx=width/2;
         if(!boardAtInit&&!inventoryOpen){
@@ -50,7 +52,7 @@ public final class PartyCheckersScreen extends Screen {
                 Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
             });
             add("PARTY 1V1 • INVITE PLAYER",cx-menuW/2,height/2-12,menuW,28,PartyCheckersScreen::openInvitations);
-            add("PARTY",cx-menuW/2,height/2+24,menuW,24,()->SharedPartyGame.openFor("checkers"));
+            add("BACK TO PARTY GAMES",cx-menuW/2,height/2+24,menuW,24,PartyGamesMenuScreen::openTabletopGames);
             add("CHECKERS SHOP",cx-footW-4,height-44,footW,24,()->{shopOpen=true;shopPage=0;selectedPreviewId="";shopConfirm=false;shopMessage="";clearWidgets();init();});
             add("INVENTORY",cx+4,height-44,footW,24,()->{inventoryOpen=true;clearWidgets();init();});
         }else if(inventoryOpen){
@@ -58,12 +60,12 @@ public final class PartyCheckersScreen extends Screen {
             add("PIECES",cx-100,60,96,22,()->{inventoryCategory=Category.PIECES;clearWidgets();init();});
             add("BOARDS",cx+4,60,96,22,()->{inventoryCategory=Category.BOARDS;clearWidgets();init();});
             if(inventoryCategory==Category.PIECES){
-                addOwned("checker_piece_classic","CLASSIC PIECES",cx-145,100);
-                addOwned("checker_piece_gummy","GUMMY PIECES",cx+5,100);
-                addOwned("checker_piece_lollipop","LOLLIPOP PIECES",cx-145,132);
-                addOwned("checker_piece_jellybean","JELLYBEAN PIECES",cx+5,132);
-                addOwned("checker_piece_star","STAR PIECES",cx-145,164);
-                addOwned("checker_piece_heart","HEART PIECES",cx+5,164);
+                addPiecePreview("checker_piece_classic","CLASSIC",0);
+                addPiecePreview("checker_piece_gummy","GUMMY",1);
+                addPiecePreview("checker_piece_lollipop","LOLLIPOP",2);
+                addPiecePreview("checker_piece_jellybean","JELLYBEAN",3);
+                addPiecePreview("checker_piece_star","STAR",4);
+                addPiecePreview("checker_piece_heart","HEART",5);
             }else{
                 addOwned("checker_board_classic","CLASSIC BOARD",cx-145,100);
                 addOwned("checker_board_candy","CANDY BOARD",cx+5,100);
@@ -88,6 +90,12 @@ public final class PartyCheckersScreen extends Screen {
         return PartyCheckersState.multiplayer()
             ? (PartyCheckersState.localRestartVoted()?"VOTED":"RESTART")+" "+PartyCheckersState.restartVotes()+"/2"
             : "RESTART";
+    }
+    private void addPiecePreview(String id,String label,int index){
+        if(!CosmeticProfile.isOwned(id))return;
+        int w=Math.min(140,(width-28)/2),h=Math.max(34,Math.min(48,(height-116)/3)),x=width/2+(index%2==0?-w-5:5),y=100+(index/2)*(h+4);
+        addRenderableWidget(Button.builder(Component.literal(label+" PIECES"),button->{CosmeticProfile.buyOrEquip(id,0);PartyCheckersState.setLocalStyles(CosmeticProfile.equippedCheckerBoard(),CosmeticProfile.equippedCheckerPiece());clearWidgets();init();}).bounds(x,y,w,h).build());
+        piecePreviews.add(new PiecePreview(id,label,x,y,w,h));
     }
     private void addOwned(String id,String label,int x,int y){
         if(!CosmeticProfile.isOwned(id))return;
@@ -132,14 +140,12 @@ public final class PartyCheckersScreen extends Screen {
         if(!PartyCheckersState.hasMatch()&&!inventoryOpen){
             if(shopOpen){drawCheckersShop(g,mx,my);return;}
             else g.centeredText(font,Component.literal(PartyCheckersState.message().equals("Red to move")?"CHOOSE YOUR TABLE":PartyCheckersState.message()),cx,height/2-82,0xFFFFFFFF);
-            if(!shopOpen&&PartyGamesRelayClient.hasPartyMembership())
-                g.centeredText(font,Component.literal("PARTY "+PartyGamesRelayClient.lobbyCode()+" • CHOOSE ANY MEMBER TO INVITE"),cx,height/2-62,0xFFFFE45C);
-            else if(!shopOpen)g.centeredText(font,Component.literal("SOLO OR INVITE A PARTY MEMBER"),cx,height/2-62,0xFFFFE45C);
+            if(!shopOpen)g.centeredText(font,Component.literal("SOLO OR INVITE AN ONLINE PLAYER"),cx,height/2-62,0xFFFFE45C);
         }else if(inventoryOpen){
             g.fill(cx-170,42,cx+170,266,0xEE151B2A);g.fill(cx-170,42,cx+170,46,0xFFFFD84D);
             g.centeredText(font,Component.literal("CHECKERS INVENTORY"),cx,52,0xFFFFD84D);
             g.centeredText(font,Component.literal(inventoryCategory==Category.PIECES?"OWNED PIECE STYLES":"OWNED BOARD COLOURS"),cx,88,0xFFFFFFFF);
-            g.centeredText(font,Component.literal("Select an owned item to equip it."),cx,232,0xFFB8C8FF);
+            if(inventoryCategory==Category.BOARDS)g.centeredText(font,Component.literal("Select an owned item to equip it."),cx,232,0xFFB8C8FF);
         }else{
             g.centeredText(font,Component.literal(PartyCheckersState.message()),cx,42,0xFFFFFFFF);
             int size=boardSize();int left=(width-size)/2,top=(height-size)/2-8,cell=size/8;
@@ -181,6 +187,12 @@ public final class PartyCheckersScreen extends Screen {
         for(var button:stoneButtons){
             boolean hover=mx>=button.x()&&mx<button.x()+button.w()&&my>=button.y()&&my<button.y()+button.h();
             stoneKey(g,button.label().equals("RESTART")?restartLabel():button.label(),button.x(),button.y(),button.w(),button.h(),button.label().equals("RESTART")&&PartyCheckersState.localRestartVoted(),hover);
+        }
+        for(var preview:piecePreviews){
+            int x=preview.x(),y=preview.y(),w=preview.w(),h=preview.h(),cell=Math.min(h-12,Math.min(w/3,32));boolean equipped=CosmeticProfile.isEquipped(preview.id());
+            stoneKey(g,"",x,y,w,h,equipped,mx>=x&&mx<x+w&&my>=y&&my<y+h);
+            drawCheckerPiece(g,x+w/2-cell,y,cell,true,false,preview.id());drawCheckerPiece(g,x+w/2,y,cell,false,false,preview.id());
+            g.centeredText(font,Component.literal(preview.label()+(equipped?" ✓":"")),x+w/2,y+h-10,equipped?0xffffdf70:0xffffffff);
         }
         PartyBoardResults.screen(g,"checkers");
     }

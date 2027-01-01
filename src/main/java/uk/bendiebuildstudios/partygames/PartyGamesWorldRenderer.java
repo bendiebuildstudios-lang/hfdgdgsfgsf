@@ -378,8 +378,20 @@ public final class PartyGamesWorldRenderer {
 
     private static void extractHungerBots(net.minecraft.client.renderer.state.level.LevelRenderState state){
         var c=Minecraft.getInstance();
-        if(c.level==null||!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES)return;
-        if(PartyMinigameState.hungerTraining())return;
+        if(c.level==null)return;
+        if(HungerGamesMapManager.previewPracticeBots()){
+            for(var bot:PracticeBots.roster()){
+                var pos=HungerGamesMapManager.botSpawn(bot.slot());if(pos==null)continue;
+                var npc=new PartySkinPlayer(c.level,new com.mojang.authlib.GameProfile(
+                    java.util.UUID.nameUUIDFromBytes(("hg-preview:"+bot.slot()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),bot.name()));
+                npc.setPos(pos.getX()+.5,pos.getY(),pos.getZ()+.5);npc.setId(-78200-bot.slot());
+                var render=c.getEntityRenderDispatcher().extractEntity(npc,1f);
+                render.x=pos.getX()+.5;render.y=pos.getY();render.z=pos.getZ()+.5;render.lightCoords=FULL_BRIGHT;
+                render.nameTag=net.minecraft.network.chat.Component.literal(bot.name());render.nameTagAttachment=new Vec3(0,2.3,0);state.entityRenderStates.add(render);
+            }
+            return;
+        }
+        if(!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES||PartyMinigameState.hungerTraining())return;
         for(var p:PartyMinigameState.players())if(p.alive&&p.botPositionSet){
             var npc=new PartySkinPlayer(c.level,new com.mojang.authlib.GameProfile(
                 java.util.UUID.nameUUIDFromBytes(p.id.getBytes(java.nio.charset.StandardCharsets.UTF_8)),p.name.replace(" ","_")));

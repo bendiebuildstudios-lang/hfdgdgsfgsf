@@ -37,7 +37,7 @@ final class PracticeBots {
     private static Bot find(String name){return known.values().stream().filter(b->b.name().equalsIgnoreCase(name)).findFirst().orElse(null);}
     static synchronized boolean custom(){load();return custom;}
     static synchronized List<Bot> roster(){load();return invited.stream().map(known::get).filter(Objects::nonNull).toList();}
-    private static synchronized List<String> choices(){load();return known.values().stream().map(Bot::name).toList();}
+    static synchronized List<String> choices(){load();return known.values().stream().map(Bot::name).toList();}
     private static boolean save(){
         Path temp=null;
         try{
@@ -51,9 +51,10 @@ final class PracticeBots {
     }
     private static int reply(FabricClientCommandSource s,String text,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§c")+text));return ok?1:0;}
     private static boolean blocked(){return PartyMinigameState.active()||MemoryBuilders.active();}
-    private static synchronized int invite(FabricClientCommandSource s,String name){
+    private static synchronized int invite(FabricClientCommandSource s,String name){return invite(s,name,false);}
+    private static synchronized int invite(FabricClientCommandSource s,String name,boolean hunger){
         load();if(failed)return reply(s,"Practice roster file could not be loaded; no changes were saved.",false);
-        if(blocked())return reply(s,"Leave the current game before editing the practice lobby.",false);
+        if(blocked()&&!(hunger&&PartyMinigameState.soloTest()&&PartyMinigameState.waitingForHungerPlayers()))return reply(s,"Use /leavegame before editing the practice lobby.",false);
         if(!valid(name))return reply(s,"Use a nickname of 1–24 letters, digits, dashed or underscored characters.",false);
         Bot b=find(name);boolean created=b==null,oldCustom=custom;
         if(created){int slot=1;while(slot<=MAX&&known.containsKey(slot))slot++;if(slot>MAX)return reply(s,"All 16 named bot slots are registered. Reuse an existing nickname.",false);b=new Bot(slot,name);known.put(slot,b);}
@@ -86,6 +87,33 @@ final class PracticeBots {
         if(!PartyGamesClient.authorizedDeveloper())return reply(s,"Developer map editing required.",false);
         Bot b=find(name);if(b==null)return reply(s,"Invite the named bot first.",false);
         return PartyMapEditor.setBotSpawn(Integer.toString(b.slot()),s);
+    }
+    private static boolean floorReady(){
+        var c=net.minecraft.client.Minecraft.getInstance();
+        return c.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit&&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&hit.getDirection()==net.minecraft.core.Direction.UP;
+    }
+    private static String autoName(String requested){
+        if(requested!=null&&!requested.isBlank())return requested;
+        for(int i=1;i<=MAX;i++)if(find("Bot"+i)==null)return "Bot"+i;
+        return "";
+    }
+    static synchronized int inviteHunger(FabricClientCommandSource s,String name){return placeHunger(s,name);}
+    static synchronized int placeHunger(FabricClientCommandSource s,String name){return place(s,name,true);}
+    static synchronized int placeNamed(FabricClientCommandSource s,String name){return place(s,name,false);}
+    private static int place(FabricClientCommandSource s,String requested,boolean hunger){
+        load();if(failed)return reply(s,"Practice roster could not be loaded.",false);
+        if(hunger&&PartyGamesRelayClient.isConnected())return reply(s,"Practice bots are local; leave the multiplayer party first.",false);
+        if(blocked()&&!(hunger&&PartyMinigameState.soloTest()&&PartyMinigameState.waitingForHungerPlayers()))return reply(s,"Use /leavegame before placing a practice bot.",false);
+        if(!hunger&&!PartyGamesClient.authorizedDeveloper())return reply(s,"Developer map editing required.",false);
+        if(!floorReady())return reply(s,"Aim at the top of the floor block where the bot should stand.",false);
+        String name=autoName(requested);if(!valid(name))return reply(s,"Choose a valid nickname or reuse one of your registered bots.",false);
+        var oldKnown=new LinkedHashMap<>(known);var oldInvited=new LinkedHashSet<>(invited);boolean oldCustom=custom;
+        int result=invite(s,name,hunger);if(result==0)return 0;
+        Bot bot=find(name);
+        int placed=hunger?HungerGamesMapManager.placeBot(bot.slot(),s):PartyMapEditor.setBotSpawn(Integer.toString(bot.slot()),s);
+        if(placed==0){known.clear();known.putAll(oldKnown);invited.clear();invited.addAll(oldInvited);custom=oldCustom;save();return 0;}
+        if(hunger)PartyMinigameState.refreshHungerPracticeBots();
+        return placed;
     }
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         return ClientCommands.literal("partybots").executes(c->list(c.getSource()))

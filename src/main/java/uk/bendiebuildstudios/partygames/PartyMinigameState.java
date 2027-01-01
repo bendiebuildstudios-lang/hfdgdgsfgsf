@@ -208,12 +208,16 @@ public final class PartyMinigameState {
     static synchronized boolean hungerLobbyActive(){return active&&game==Game.HUNGER_GAMES&&!hungerTraining&&hungerCountdownTicks>0;}
     static synchronized boolean manageHungerLobby(){return (!active||hungerLobbyActive()&&waitingForPads)&&(soloTest||!PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost());}
     static synchronized boolean setHungerDuos(boolean duos){
-        if(!manageHungerLobby())return false;
+        if(!manageHungerLobby()||hungerLobbyActive()&&HungerPublicLobby.lockedMatch())return false;
         hungerDuos=duos;
         if(hungerLobbyActive()){assignHungerTeams();if(!soloTest)PartyGamesRelayClient.publishMinigameSnapshot(snapshot());}
         return true;
     }
-    private static void assignHungerTeams(){int i=0;for(var p:PLAYERS.values())p.hungerTeam=hungerDuos?i++/2:-1;}
+    private static void assignHungerTeams(){
+        if(HungerPublicLobby.lockedMatch()){
+            int i=0;var teams=new LinkedHashMap<String,Integer>();for(var p:PLAYERS.values()){String mate=HungerPublicLobby.matchPartner(p.id);String key=mate==null?p.id:p.id.compareTo(mate)<0?p.id:mate;if(!teams.containsKey(key))teams.put(key,i++);p.hungerTeam=hungerDuos?teams.get(key):-1;}
+        }else{int i=0;var order=new ArrayList<>(PLAYERS.values());if(hungerDuos&&soloTest&&PracticeBots.custom()){var local=PLAYERS.get(localPlayerId());order.remove(local);Collections.shuffle(order,RANDOM);if(local!=null)order.addFirst(local);}for(var p:order)p.hungerTeam=hungerDuos?i++/2:-1;}
+    }
     private static boolean hungerAllies(PlayerState a,PlayerState b){return hungerDuos&&!hungerTraining&&a!=null&&b!=null&&a!=b&&a.hungerTeam>=0&&a.hungerTeam==b.hungerTeam;}
     static synchronized List<PlayerState> hungerLocalTeam(){
         var me=PLAYERS.get(localPlayerId());if(me==null)return List.of();
@@ -255,7 +259,7 @@ public final class PartyMinigameState {
         Set<String> ids = new LinkedHashSet<>();
         boolean changed = false;
         for (var member : members) {
-            if (skipHungerMember(member)) continue;
+            if (!HungerPublicLobby.matchMember(member.id())||(!HungerPublicLobby.lockedMatch()&&skipHungerMember(member))) continue;
             ids.add(member.id());
             if (PLAYERS.containsKey(member.id())) continue;
             PLAYERS.remove("server:" + member.uuid());
@@ -292,10 +296,10 @@ public final class PartyMinigameState {
 
     public static synchronized int forceHungerStart(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
         if(!PartyGamesClient.authorizedDeveloper()||!hungerLobbyActive()||(!soloTest&&!PartyGamesRelayClient.isHost())){
-            source.sendFeedback(Component.literal("§cOnly the developer host can force-start an active Hunger Games lobby."));return 0;
+            source.sendFeedback(Component.literal("§cForce-start needs an active HG lobby. Use /leavegame if another game is active, then /hg to open an arena."));return 0;
         }
         if(PLAYERS.size()<2||(hungerDuos&&PLAYERS.values().stream().map(p->p.hungerTeam).distinct().count()<2)){
-            source.sendFeedback(Component.literal("§cAdd another player or practice bot first."));return 0;
+            source.sendFeedback(Component.literal("§cAdd another opponent: aim at the floor and use /hg addbot [name]. Duos need an opposing team."));return 0;
         }
         forcedHungerCountdown=true;
         if(waitingForPads){waitingForPads=false;hungerCountdownTicks=200;status="THE GAMES BEGIN IN 10...";playHungerCountdownDing(10);}
@@ -427,6 +431,7 @@ public final class PartyMinigameState {
     public static synchronized PlayerState player(String id) { return PLAYERS.get(id); }
     public static synchronized int addPotatoPlayer(String name, net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source) {
         if (name == null || name.isBlank()) return 0;
+        if(HungerPublicLobby.lockedMatch()&&hungerLobbyActive()){feedback.accept(Component.literal("§cThis public round has been locked. Players must join the next lobby."));return 0;}
         var connection = Minecraft.getInstance().getConnection();
         if (connection == null) { source.sendFeedback(Component.literal("§cJoin a server before adding Potato Tag players.")); return 0; }
         var match = connection.getOnlinePlayers().stream()
@@ -651,10 +656,26 @@ public final class PartyMinigameState {
         if (player == null) return;
         String uuid = player.getUUID().toString();
         soloPlayerId = "solo:" + uuid;
-        startRound(Game.HUNGER_GAMES, List.of(new PartyGamesRelayClient.Player(
-            soloPlayerId, player.getName().getString(), true, uuid)), true);
+        var party=new ArrayList<PartyGamesRelayClient.Player>();party.add(new PartyGamesRelayClient.Player(soloPlayerId,player.getName().getString(),true,uuid));
+        if(PracticeBots.custom()){
+            for(var bot:PracticeBots.roster()){
+                if(HungerGamesMapManager.botSpawn(bot.slot())==null){player.sendSystemMessage(Component.literal("§ePlace "+bot.name()+" with /hgmap placebot "+bot.name()+"."));continue;}
+                party.add(new PartyGamesRelayClient.Player("practice-bot-"+bot.slot(),bot.name(),false,""));
+            }
+        }
+        startRound(Game.HUNGER_GAMES,party,true);
     }
 
+    static synchronized void refreshHungerPracticeBots(){
+        if(!PracticeBots.custom()||!soloTest||!hungerLobbyActive()||!waitingForPads)return;
+        for(var bot:PracticeBots.roster()){
+            String id="practice-bot-"+bot.slot();BlockPos pos=HungerGamesMapManager.botSpawn(bot.slot());
+            if(pos==null)continue;
+            var state=PLAYERS.computeIfAbsent(id,k->new PlayerState(k,bot.name()));
+            state.botX=pos.getX()+.5;state.botY=pos.getY();state.botZ=pos.getZ()+.5;state.botPositionSet=true;
+        }
+        assignHungerTeams();
+    }
     public static synchronized void startSolo(Game selected){startSolo(selected,"");}
     public static synchronized void startSoloHotPotatoMap(String map){startSolo(Game.HOT_POTATO,map);}
     public static synchronized void startHotPotatoMap(String map,List<PartyGamesRelayClient.Player> party){startRound(Game.HOT_POTATO,party,false,map);}
@@ -725,7 +746,7 @@ public final class PartyMinigameState {
         soloTest=solo;
         if (party == null) party = List.of();
         restoreHiddenPlayers();
-        if (selected == Game.HUNGER_GAMES) PartyGamesGameState.hideBingoHeadsForHunger = true;
+        if (selected == Game.HUNGER_GAMES) { HungerPublicLobby.beginMatch(); PartyGamesGameState.hideBingoHeadsForHunger = true; }
         SharedPartyGame.noteGame(selected.name(),"");
         game = selected; active = true; round++; timer = selected == Game.ROCK_PAPER_SCISSORS ? 10 * 20 : 20 * 180; winner = ""; hungerCountdownTicks = 0;
         meetingActive = false;meetingResolved=false;meetingReporter="";meetingEjected="";meetingResult="";meetingFlashTicks=0;meetingTicks=0;lightsSabotaged = false;localBlackoutTest=false;lightsMask=AmongLightsCircuit.ALL_ON;sabotageTicks = 0; votes.clear();
@@ -776,14 +797,14 @@ public final class PartyMinigameState {
         }
         for (PartyGamesRelayClient.Player p : party) {
             if(!solo&&(selected==Game.AMONG_US||selected==Game.HIDE_AND_SEEK||selected==Game.MURDER_MYSTERY)&&skipped(selected).contains(p.id()))continue;
-            if (selected == Game.HUNGER_GAMES && !solo && skipHungerMember(p)) continue;
+            if (selected == Game.HUNGER_GAMES && !solo && (!HungerPublicLobby.matchMember(p.id())||(!HungerPublicLobby.lockedMatch()&&skipHungerMember(p)))) continue;
             if (selected != Game.HOT_POTATO || !solo || p.id().equals(localPlayerId()) || p.id().equals("practice-bot"))
                 PLAYERS.put(p.id(), new PlayerState(p.id(), (selected==Game.HUNGER_GAMES||selected==Game.HOT_POTATO)?serverName(p):p.name()));
         }
         // Only players explicitly selected from the server tab list are added.
         // Suggestions use the tab list, but starting a game never imports everyone.
         var connection = Minecraft.getInstance().getConnection();
-        if (connection != null && selected == Game.HUNGER_GAMES) {
+        if (connection != null && selected == Game.HUNGER_GAMES && !HungerPublicLobby.lockedMatch()) {
             for (var selectedPlayer : HUNGER_GAMES_SELECTION.entrySet()) {
                 String uuid = selectedPlayer.getKey();
                 PartyGamesRelayClient.Player partyMember = party.stream()
@@ -825,8 +846,10 @@ public final class PartyMinigameState {
             // Stay in the waiting phase until each real participant occupies a distinct spawn.
             for(int i=0;i<arena.chests().size();i++)if(RANDOM.nextInt(100)<arena.rareChance())randomRareChests.add(i);
             for(PlayerState bot:PLAYERS.values())if(!arena.spawns().isEmpty() && bot.id.startsWith("practice-bot")){
-                BlockPos pos=arena.spawns().get(Math.min(1,arena.spawns().size()-1));
-                bot.botX=pos.getX()+1.5;bot.botY=pos.getY();bot.botZ=pos.getZ()+0.5;bot.botPositionSet=true;
+                BlockPos pos=null;
+                if(bot.id.startsWith("practice-bot-"))try{pos=HungerGamesMapManager.botSpawn(Integer.parseInt(bot.id.substring("practice-bot-".length())));}catch(RuntimeException ignored){}
+                if(pos==null)pos=arena.spawns().get(Math.min(1,arena.spawns().size()-1));
+                bot.botX=pos.getX()+.5;bot.botY=pos.getY();bot.botZ=pos.getZ()+.5;bot.botPositionSet=true;
             }
         }
         if (selected == Game.AMONG_US) {
@@ -1068,7 +1091,7 @@ public final class PartyMinigameState {
         if (!PartyGamesRelayClient.isHost()&&!soloTest) return;
         if(game==Game.HUNGER_GAMES&&HungerGroundLoot.tickHost(players(),PartyMinigameState::hungerPosition)&&!soloTest)
             PartyGamesRelayClient.publishMinigameSnapshot(snapshot());
-        if(game==Game.HUNGER_GAMES){tickHungerConsumptions();if(hungerTraining)tickTrainingShooter();tickHungerProjectiles();}
+        if(game==Game.HUNGER_GAMES){tickHungerConsumptions();if(hungerTraining)tickTrainingShooter();else if(soloTest)tickHungerPracticeBots();tickHungerProjectiles();}
         if(hungerTraining)return;
         enforceMapBoundary();
         removeDisconnectedPlayers();
@@ -1493,6 +1516,31 @@ public final class PartyMinigameState {
             }
         }
         p.cancelConsumption();
+    }
+    /** Local named NPCs: move toward nearby virtual opponents and melee with virtual damage only. */
+    private static void tickHungerPracticeBots(){
+        var c=Minecraft.getInstance();if(c.level==null||c.player==null||hungerCountdownTicks>0)return;
+        for(var bot:PLAYERS.values()){
+            if(!bot.id.startsWith("practice-bot-")||!bot.alive||!bot.botPositionSet)continue;
+            var from=hungerPosition(bot);
+            PlayerState target=null;net.minecraft.world.phys.Vec3 dest=null;double nearest=24*24;
+            for(var opponent:PLAYERS.values()){
+                if(opponent==bot||!opponent.alive||hungerAllies(bot,opponent))continue;
+                var pos=hungerPosition(opponent);if(pos==null)continue;double d=from.distanceToSqr(pos);
+                if(d<nearest){nearest=d;dest=pos;target=opponent;}
+            }
+            if(target==null)continue;
+            if(nearest<5.0&&!blockedHungerRay(from,dest)){
+                if(bot.weaponCooldown==0){hungerDamage(bot,target,2);bot.weaponCooldown=30;}continue;
+            }
+            double dx=dest.x-from.x,dz=dest.z-from.z,len=Math.hypot(dx,dz);
+            if(len<.01||Math.abs(dest.y-from.y)>2.0)continue;
+            var next=from.add(dx/len*.09,0,dz/len*.09);
+            var feet=BlockPos.containing(next.x,next.y-1,next.z);
+            if(c.level.getBlockState(feet).isAir()&&c.level.getBlockState(feet.above()).isAir()&&!c.level.getBlockState(feet.below()).isAir()&&!blockedHungerRay(from,next)){
+                bot.botX=next.x;bot.botZ=next.z;
+            }
+        }
     }
     private static void tickHungerConsumptions(){
         boolean changed=false;

@@ -71,6 +71,7 @@ public final class PartyMinigameMapScreen extends Screen {
             }else WorldGameExclusivity.notice();
             return;
         }
+        if(game==PartyMinigameState.Game.HUNGER_GAMES){HungerPublicLobby.openScreen();return;}
         SharedPartyGame.selectForOpen(game.name());
         Minecraft.getInstance().gui.setScreen(new PartyMinigameMapScreen(game, View.PLAY, mapsFor(game), false));
     }
