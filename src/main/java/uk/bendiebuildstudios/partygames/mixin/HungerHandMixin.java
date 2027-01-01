@@ -38,10 +38,11 @@ public abstract class HungerHandMixin {
             mainHandItem=PartyRhythmRideCosmetics.mainHand(player);offHandItem=PartyRhythmRideCosmetics.offHand(player);return;
         }
         ItemStack actual=uk.bendiebuildstudios.partygames.MemoryBuilders.heldStack();
+        if(actual==null)actual=uk.bendiebuildstudios.partygames.PartyToyMania.heldStack();
         if(actual==null)actual=PartyMinigameState.hungerHeldStack();
         if(actual==null)actual=uk.bendiebuildstudios.partygames.PartyAlbum.heldStack();
         if(actual!=null){partyGames$originalMain=mainHandItem;partyGames$replaceMain=true;mainHandItem=actual;}
-        if(PartyMinigameState.mysteryRoomActive()){
+        if(PartyMinigameState.mysteryRoomActive()||uk.bendiebuildstudios.partygames.PartyToyMania.blasterEquipped()){
             partyGames$originalOff=offHandItem;partyGames$replaceOff=true;offHandItem=ItemStack.EMPTY;
         }
         HungerBowVisual.begin(player,actual);
@@ -77,7 +78,7 @@ public abstract class HungerHandMixin {
     /** A bow/map in the real inventory must not suppress the virtual second hand. */
     @Inject(method="evaluateWhichHandsToRender",at=@At("RETURN"),cancellable=true)
     private static void partyGames$rideBothHands(LocalPlayer player,CallbackInfoReturnable<Object> cir){
-        boolean mystery=PartyMinigameState.mysteryRoomActive();
+        boolean mystery=PartyMinigameState.mysteryRoomActive()||uk.bendiebuildstudios.partygames.PartyToyMania.blasterEquipped();
         if(!mystery&&!PartyRhythmRideCosmetics.overrideHands()&&!BendieLauncherModel.visible(player))return;
         Object selection=cir.getReturnValue();if(selection==null||!selection.getClass().isEnum())return;
         for(Object candidate:selection.getClass().getEnumConstants())if(candidate instanceof Enum<?> value&&value.name().equals(mystery?"RENDER_MAIN_HAND_ONLY":"RENDER_BOTH_HANDS")){cir.setReturnValue(candidate);return;}

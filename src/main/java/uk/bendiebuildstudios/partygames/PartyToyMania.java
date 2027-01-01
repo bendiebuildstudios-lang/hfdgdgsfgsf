@@ -25,6 +25,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
 /** Client-only carousel shooting gallery. All scenery, targets and hits are rendered locally. */
@@ -37,8 +38,8 @@ public final class PartyToyMania {
     private static final Map<String,Arena> MAPS=new LinkedHashMap<>();
     private record Arena(String name,String scope,double x,double y,double z,float yaw){}
     private record Box(float x,float y,float z,float w,float h,float d,int color){}
-    private record Spark(ToyManiaRules.Target target,long at,int points){}
-    private record Shot(double x,double y,double z,long at){}
+    private record Spark(ToyManiaRules.Scene scene,ToyManiaRules.Target target,long at,int points){}
+    private record Shot(ToyManiaRules.Scene scene,double ox,double oy,double oz,double x,double y,double z,long at){}
     private static final ArrayList<Spark> SPARKS=new ArrayList<>();
     private static boolean loaded,preview;
     private static String selected="";
@@ -49,7 +50,10 @@ public final class PartyToyMania {
     private static int mouseDown,consumed,lastScore;
     private static Integer previousFov;
     private static Shot lastShot;
-    private static PartyNpcPet actor;
+    private static PartyNpcPet actor,jessieActor;
+    private static boolean jessieNative;
+    private static String blasterModel="";
+    private static ItemStack rideBlaster=ItemStack.EMPTY;
     private static ToyManiaRules.Scene actorScene;
     private static boolean nativeActor;
     private record Invite(String id,String host,String lobby,long at,Arena room){}
@@ -104,9 +108,10 @@ public final class PartyToyMania {
     private static String key(String name){return scope()+"|"+name.toLowerCase(Locale.ROOT);}
     private static void load(){
         if(loaded)return;loaded=true;
-        try{if(Files.exists(FILE)&&Files.size(FILE)<131072)try(var reader=Files.newBufferedReader(FILE)){
+        try{if(Files.exists(FILE)&&Files.size(FILE)<262144)try(var reader=Files.newBufferedReader(FILE)){
             JsonObject j=JsonParser.parseReader(reader).getAsJsonObject();
             if(j.has("selected"))selected=j.get("selected").getAsString();
+            if(j.has("blaster")&&j.get("blaster").isJsonPrimitive()){String raw=j.get("blaster").getAsString();if(raw.length()<=65536)blasterModel=raw;}
             for(JsonElement e:j.getAsJsonArray("arenas")){Arena a=GSON.fromJson(e,Arena.class);
                 if(a!=null&&a.name!=null&&a.name.matches("[a-zA-Z0-9_-]{1,40}")&&a.scope!=null&&a.scope.length()<512&&Double.isFinite(a.x)&&Double.isFinite(a.y)&&Double.isFinite(a.z)&&Float.isFinite(a.yaw)&&MAPS.size()<128)MAPS.put(a.scope+"|"+a.name.toLowerCase(Locale.ROOT),a);
             }
@@ -115,7 +120,7 @@ public final class PartyToyMania {
     private static void save() throws IOException{
         Files.createDirectories(FILE.getParent());Path tmp=Files.createTempFile(FILE.getParent(),"toy-mania",".tmp");
         try{
-            JsonObject j=new JsonObject();j.addProperty("selected",selected);j.add("arenas",GSON.toJsonTree(MAPS.values()));
+            JsonObject j=new JsonObject();j.addProperty("selected",selected);j.addProperty("blaster",blasterModel);j.add("arenas",GSON.toJsonTree(MAPS.values()));
             Files.writeString(tmp,GSON.toJson(j));
             try{Files.move(tmp,FILE,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,FILE,StandardCopyOption.REPLACE_EXISTING);}
         }finally{Files.deleteIfExists(tmp);}
@@ -145,10 +150,22 @@ public final class PartyToyMania {
             .then(ClientCommands.literal("leave").executes(c->{stop();return say(c.getSource(),"Ride stopped.",true);}))
             .then(ClientCommands.literal("guide").executes(c->guide(c.getSource())));
     }
-    private static int guide(FabricClientCommandSource s){return say(s,"Build an empty 10×10 interior at least 5 blocks high. Stand in its center facing the screen and use /amap toystory create <name>. /amap toystory preview toggles layout; /toystory starts the local ride. Host /toystory party and guests /toystory join. Aim and left/right click the virtual targets.",true);}
+    private static int guide(FabricClientCommandSource s){return say(s,"Build an empty 10×10 interior at least 5 blocks high. Stand in its center facing the screen and use /amap toystory create <name>. /amap toystory preview toggles layout; /toystory starts the local ride. Host /toystory party and guests /toystory join. Hold a custom blaster and /amap toystory blaster to register it. Aim and left/right click the virtual targets.",true);}
+    private static int registerBlaster(FabricClientCommandSource s){
+        load();if(active())return say(s,"Stop the ride before registering a blaster.",false);
+        var p=Minecraft.getInstance().player;if(p==null||p.getMainHandItem().isEmpty())return say(s,"Hold your custom blaster in your main hand first.",false);
+        ItemStack held=p.getMainHandItem();String encoded=HeldModel.encode(held);
+        if(encoded.isBlank()||encoded.length()>65536||!ItemStack.isSameItemSameComponents(held,HeldModel.decode(encoded,"minecraft:air")))return say(s,"Could not preserve this item's complete model.",false);
+        String previous=blasterModel;blasterModel=encoded;
+        try{save();}catch(IOException e){blasterModel=previous;return say(s,"Could not save the blaster.",false);}
+        return say(s,"Registered "+held.getHoverName().getString()+" as your client-only ride blaster.",true);
+    }
+    public static ItemStack heldStack(){return active()&&!rideBlaster.isEmpty()?rideBlaster:null;}
+    public static boolean blasterEquipped(){return heldStack()!=null;}
     public static LiteralArgumentBuilder<FabricClientCommandSource> setupCommands(){
         var root=ClientCommands.literal("toystory").requires(c->PartyGamesClient.authorizedDeveloper()).executes(c->guide(c.getSource()));
         root.then(ClientCommands.literal("guide").executes(c->guide(c.getSource())));
+        for(String command:List.of("blaster","setblaster"))root.then(ClientCommands.literal(command).executes(c->registerBlaster(c.getSource())));
         for(boolean replace:new boolean[]{false,true})root.then(ClientCommands.literal(replace?"anchor":"create").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->setArena(StringArgumentType.getString(c,"name"),replace,c.getSource()))));
         root.then(ClientCommands.literal("use").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->select(StringArgumentType.getString(c,"name"),c.getSource()))));
         root.then(ClientCommands.literal("list").executes(c->{load();for(Arena a:MAPS.values())if(a.scope.equals(scope()))c.getSource().sendFeedback(Component.literal("§e"+a.name+" §7"+Math.round(a.x)+" "+Math.round(a.y)+" "+Math.round(a.z)));return 1;}));
@@ -189,7 +206,7 @@ public final class PartyToyMania {
     }
     private static void begin(Arena a,long when,String share,String host,String lobby){
         var mc=Minecraft.getInstance();stopAudio();rideAudioStarted=false;
-        arena=a;world=mc.level;preview=false;game=new ToyManiaRules();SPARKS.clear();lastShot=null;lastScore=0;lastFire=finished=feedbackAt=0;actor=null;actorScene=null;nativeActor=false;
+        arena=a;world=mc.level;preview=false;game=new ToyManiaRules();rideBlaster=HeldModel.decode(blasterModel,"minecraft:air");SPARKS.clear();lastShot=null;lastScore=0;lastFire=finished=feedbackAt=0;actor=null;jessieActor=null;jessieNative=false;actorScene=null;nativeActor=false;
         latestScene=rearScene=null;latestTargets=rearTargets=List.of();session=share;partyHost=host;partyLobby=lobby;racers.clear();lastReport=0;invite=null;
         if(shared())racers.put(own(),new Racer(name(own()),0,0,0,false));
         started=System.nanoTime()+Math.max(0,when-System.currentTimeMillis())*1_000_000L;mouseDown=mouseMask();consumed=mouseDown;
@@ -203,7 +220,7 @@ public final class PartyToyMania {
     public static void stop(){if(shared()&&PartyGamesRelayClient.isConnected()&&partyLobby.equals(PartyGamesRelayClient.lobbyCode())){boolean host=partyHost.equals(own())&&PartyGamesRelayClient.isHost();send(packet(host?"stop":"leave"),host);}stopLocal();}
     private static void stopAudio(){if(rideAudio!=null){try{Minecraft.getInstance().getSoundManager().stop(rideAudio);}catch(RuntimeException ignored){}rideAudio=null;}}
     private static void syncAudio(long t){if(t<0||rideAudioStarted)return;rideAudioStarted=true;try{rideAudio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames","events/toy_mania_full_ride")),1f,.9f);Minecraft.getInstance().getSoundManager().play(rideAudio);}catch(RuntimeException ignored){rideAudio=null;}}
-    private static void stopLocal(){stopAudio();rideAudioStarted=false;restoreFov();game=null;arena=null;world=null;preview=false;actor=null;actorScene=null;nativeActor=false;SPARKS.clear();lastShot=null;finished=0;mouseDown=consumed=0;session=partyHost=partyLobby="";racers.clear();latestScene=rearScene=null;latestTargets=rearTargets=List.of();}
+    private static void stopLocal(){stopAudio();rideAudioStarted=false;restoreFov();game=null;arena=null;world=null;preview=false;actor=null;jessieActor=null;jessieNative=false;actorScene=null;nativeActor=false;rideBlaster=ItemStack.EMPTY;SPARKS.clear();lastShot=null;finished=0;mouseDown=consumed=0;session=partyHost=partyLobby="";racers.clear();latestScene=rearScene=null;latestTargets=rearTargets=List.of();}
     private static int mouseMask(){long h=GLFW.glfwGetCurrentContext();if(h==0||GLFW.glfwGetWindowAttrib(h,GLFW.GLFW_FOCUSED)==0)return 0;return (GLFW.glfwGetMouseButton(h,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS?1:0)|(GLFW.glfwGetMouseButton(h,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS?2:0);}
     public static boolean intercept(int button){
         if(!controlsActive())return false;int bit=1<<button;
@@ -218,14 +235,18 @@ public final class PartyToyMania {
     private static void sound(String name,float pitch,float volume){
         try{Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft",name)),pitch,volume));}catch(RuntimeException ignored){}
     }
+    private static String shotSound(ToyManiaRules.Scene scene){return switch(scene){case PRACTICE,FARM,PLATES->"entity.snowball.throw";case VOLCANO,CARNIVAL->"entity.arrow.shoot";case ROCKET->"block.note_block.pling";};}
+    private static String hitSound(ToyManiaRules.Scene scene){return switch(scene){case PRACTICE->"entity.experience_orb.pickup";case FARM->"entity.chicken.egg";case VOLCANO->"entity.firework_rocket.blast";case PLATES->"block.glass.break";case ROCKET->"block.note_block.chime";case CARNIVAL->"entity.arrow.hit_player";};}
     private static void fire(){
         if(game==null||finished>0||Minecraft.getInstance().gui.screen()!=null)return;
         long time=elapsed(),wall=System.currentTimeMillis();if(time<0||wall-lastFire<120||game.cue(time).transition())return;lastFire=wall;
         var p=Minecraft.getInstance().player;if(p==null)return;
         Vec3 eye=local(p.getEyePosition(1f),arena,true),look=local(p.getViewVector(1f),arena,false).normalize();
+        var scene=game.cue(time).scene();
+        Vec3 muzzle=eye.add(look.scale(.36)).add(.12,-.23,0);
         var h=game.fire(time,eye.x,eye.y,eye.z,look.x,look.y,look.z);
-        if(h!=null){SPARKS.add(new Spark(h.target(),time,h.score()));if(SPARKS.size()>32)SPARKS.remove(0);lastShot=new Shot(h.target().x(),h.target().y(),h.target().z(),time);lastScore=h.score();sound("entity.experience_orb.pickup",1.25f+(h.target().points()>400?.35f:0),.72f);}
-        else {Vec3 miss=eye.add(look.scale(3.5));lastShot=new Shot(miss.x,miss.y,miss.z,time);lastScore=0;sound("entity.snowball.throw",1.2f,.48f);}
+        if(h!=null){SPARKS.add(new Spark(scene,h.target(),time,h.score()));if(SPARKS.size()>32)SPARKS.remove(0);lastShot=new Shot(scene,muzzle.x,muzzle.y,muzzle.z,h.target().x(),h.target().y(),h.target().z(),time);lastScore=h.score();sound(hitSound(scene),1.15f+(h.target().points()>400?.22f:0),.72f);}
+        else {Vec3 miss=eye.add(look.scale(3.5));lastShot=new Shot(scene,muzzle.x,muzzle.y,muzzle.z,miss.x,miss.y,miss.z,time);lastScore=0;sound(shotSound(scene),1.15f,.48f);}
         feedbackAt=time;
     }
     public static void tick(Minecraft mc){
@@ -251,7 +272,7 @@ public final class PartyToyMania {
         else if(finished>0){RhythmCelebration.hud(g,System.currentTimeMillis()-finished);g.fill(cx-100,h/2-33,cx+100,h/2+42,0xf021123b);g.centeredText(mc.font,Component.literal("MIDWAY COMPLETE!"),cx,h/2-27,0xffffdf5a);g.centeredText(mc.font,Component.literal("Score "+game.score()+" • "+game.hits()+"/"+game.shots()+" hits"),cx,h/2-11,0xfffef4ff);g.centeredText(mc.font,Component.literal("Best streak "+game.bestStreak()+" • "+game.accuracy()+"% accuracy"),cx,h/2+4,0xfffef4ff);g.centeredText(mc.font,Component.literal("/toystory stop to leave"),cx,h/2+23,0xffdbc6ff);}
         else{
             if(cue.transition())g.centeredText(mc.font,Component.literal("NEXT GALLERY • "+cue.scene().title),cx,h/3,0xfffbe690);
-            else if(cue.elapsed()<9000){String text=cue.scene().host+": "+cue.scene().caption;String line=mc.font.plainSubstrByWidth(text,Math.max(40,w-20));g.fill(6,h-40,w-6,h-21,0xe61e1632);g.centeredText(mc.font,Component.literal(line),cx,h-35,0xfff9e7b2);}
+            else if(cue.elapsed()<9000){String text=(cue.scene()==ToyManiaRules.Scene.CARNIVAL?"Jessie / Woody":cue.scene().host)+": "+cue.scene().caption;String line=mc.font.plainSubstrByWidth(text,Math.max(40,w-20));g.fill(6,h-40,w-6,h-21,0xe61e1632);g.centeredText(mc.font,Component.literal(line),cx,h-35,0xfff9e7b2);}
             if(t-feedbackAt<700&&feedbackAt>0)g.centeredText(mc.font,Component.literal(lastScore>0?"+"+lastScore:"MISS"),cx,h/2-23,lastScore>0?0xff8fffa0:0xffff8298);
             if(!cue.transition()){
                 Vec3 p=local(mc.player.getEyePosition(1f),arena,true),d=local(mc.player.getViewVector(1f),arena,false);
@@ -262,19 +283,32 @@ public final class PartyToyMania {
             g.centeredText(mc.font,Component.literal("AIM + LEFT OR RIGHT CLICK • /toystory stop"),cx,h-10,0xfff0e5ff);
         }
     }
-    /** Reuses the existing miniature skin path; other hosts have handcrafted toy geometry. */
+    /** Native skins where configured; visible block characters remain as fallback. */
     public static void extract(LevelRenderState state){
-        nativeActor=false;if(game==null||arena==null||finished>0)return;long t=elapsed();if(t<0)return;var cue=game.cue(t);
-        if(cue.transition()||cue.elapsed()>10_000)return;
-        if(cue.scene()!=ToyManiaRules.Scene.PRACTICE&&cue.scene()!=ToyManiaRules.Scene.ROCKET&&cue.scene()!=ToyManiaRules.Scene.CARNIVAL)return;
+        nativeActor=false;jessieNative=false;if(game==null||arena==null||finished>0)return;long t=elapsed();if(t<0)return;var cue=game.cue(t);
+        if(cue.transition()||cue.elapsed()>15_000)return;
         var mc=Minecraft.getInstance();if(mc.level==null||mc.level!=world)return;
-        try{
+        boolean main=cue.elapsed()<10_000&&(cue.scene()==ToyManiaRules.Scene.PRACTICE||cue.scene()==ToyManiaRules.Scene.ROCKET||cue.scene()==ToyManiaRules.Scene.CARNIVAL);
+        if(main)try{
             if(actor==null||actorScene!=cue.scene()){actor=new PartyNpcPet(mc.level,"wardrobe_"+cue.scene().skin);actor.setId(-398201);actorScene=cue.scene();}
-            Vec3 p=worldPoint(arena,-3.50,-1.50,2.58);float yaw=arena.yaw+180;
-            actor.setPos(p.x,p.y,p.z);actor.setPose(Pose.STANDING);actor.setYRot(yaw);actor.yBodyRot=yaw;actor.setYHeadRot(yaw);actor.setXRot((float)(Math.sin(cue.elapsed()*.012)*8));
-            var extracted=mc.getEntityRenderDispatcher().extractEntity(actor,1f);
-            if(extracted instanceof AvatarRenderState avatar){avatar.x=p.x;avatar.y=p.y;avatar.z=p.z;avatar.nameTag=null;avatar.lightCoords=LIGHT;avatar.scale=.66f;avatar.bodyRot=yaw;avatar.yRot=(float)(Math.sin(cue.elapsed()*.007)*12);avatar.walkAnimationSpeed=0;avatar.walkAnimationPos=0;state.entityRenderStates.add(avatar);nativeActor=true;}
+            nativeActor=extractMiniature(state,actor,cue.scene()==ToyManiaRules.Scene.CARNIVAL?-1.57:-2.0,2.83,cue.elapsed());
         }catch(RuntimeException ignored){}
+        // The supplied reference shows Jessie entering during the western gallery arrival.
+        // Keep her visible within the central sightline throughout the spoken intro.
+        if(cue.scene()==ToyManiaRules.Scene.CARNIVAL)try{
+            if(jessieActor==null){jessieActor=new PartyNpcPet(mc.level,"wardrobe_parade_jessie");jessieActor.setId(-398202);}
+            // Configured wardrobe skin or guaranteed handcrafted Jessie, never an unrelated default skin.
+            var texture=Identifier.fromNamespaceAndPath("partygames","textures/entity/parade/jessie.png");
+            String custom=CharacterWardrobe.skin("parade_jessie");
+            if(custom!=null&&!custom.isBlank()||mc.getResourceManager().getResource(texture).isPresent())jessieNative=extractMiniature(state,jessieActor,1.42,2.83,cue.elapsed());
+        }catch(RuntimeException ignored){}
+    }
+    private static boolean extractMiniature(LevelRenderState state,PartyNpcPet pet,double x,double z,long time){
+        var mc=Minecraft.getInstance();Vec3 p=worldPoint(arena,x,-1.50,z);float yaw=arena.yaw+180;
+        pet.setPos(p.x,p.y,p.z);pet.setPose(Pose.STANDING);pet.setYRot(yaw);pet.yBodyRot=yaw;pet.setYHeadRot(yaw);pet.setXRot((float)(Math.sin(time*.012)*8));
+        var extracted=mc.getEntityRenderDispatcher().extractEntity(pet,1f);
+        if(extracted instanceof AvatarRenderState avatar){avatar.x=p.x;avatar.y=p.y;avatar.z=p.z;avatar.nameTag=null;avatar.lightCoords=LIGHT;avatar.scale=.76f;avatar.bodyRot=yaw;avatar.yRot=(float)(Math.sin(time*.007)*12);avatar.walkAnimationSpeed=0;avatar.walkAnimationPos=0;state.entityRenderStates.add(avatar);return true;}
+        return false;
     }
     private static void add(List<Box> b,double x,double y,double z,double w,double h,double d,int c){if(w>0&&h>0&&d>0)b.add(new Box((float)x,(float)y,(float)z,(float)w,(float)h,(float)d,c));}
     private static void centered(List<Box> b,double x,double y,double z,double w,double h,double d,int c){add(b,x-w/2,y-h/2,z-d/2,w,h,d,c);}
@@ -326,16 +360,44 @@ public final class PartyToyMania {
     }
     private static void target(List<Box> b,ToyManiaRules.Scene scene,ToyManiaRules.Target t,boolean aimed){
         double x=t.x(),y=t.y(),z=t.z(),s=t.size();int c=t.color(),bright=aimed?0xffffffc2:0xfffff8df;
-        // Stepped circular faces are built from shallow solids, matching the ray plane.
-        centered(b,x,y,z,s*.70,s,.21,c);centered(b,x,y,z,s,s*.70,.21,c);
-        if(scene==ToyManiaRules.Scene.VOLCANO){centered(b,x,y-s*.55,z,.09,.12,.15,c);centered(b,x,y-s*.81,z,.027,.38,.026,0xfff8e2ce);}
-        if(scene==ToyManiaRules.Scene.FARM){centered(b,x+s*.29,y+s*.24,z-.03,s*.34,s*.44,.25,c);centered(b,x+s*.48,y+s*.27,z-.10,s*.27,s*.12,.16,0xffffbe48);}
-        if(scene==ToyManiaRules.Scene.ROCKET){centered(b,x-s*.39,y+s*.54,z,s*.20,s*.20,.22,c);centered(b,x+s*.39,y+s*.54,z,s*.20,s*.20,.22,c);}
-        centered(b,x,y,z-.13,s*.47,s*.47,.07,bright);centered(b,x,y,z-.18,s*.25,s*.25,.035,t.points()>=500?0xffe66a35:0xff544063);
-        if(aimed){for(int i:new int[]{-1,1}){centered(b,x+i*s*.6,y,z-.21,.055,s*.40,.035,bright);centered(b,x,y+i*s*.6,z-.21,s*.40,.055,.035,bright);}}
+        // The patterned face remains aligned with the existing ray-plane/hit bounds.
+        switch(scene){
+            case PRACTICE->{centered(b,x,y,z,s*.70,s,.21,c);centered(b,x,y,z,s,s*.70,.21,c);centered(b,x,y,z-.13,s*.47,s*.47,.07,bright);}
+            case FARM->{
+                centered(b,x,y-.08*s,z,s*.94,s*.61,.23,c);centered(b,x+s*.22,y+s*.21,z-.025,s*.44,s*.47,.23,c);
+                centered(b,x+s*.46,y+s*.20,z-.10,s*.25,s*.14,.16,0xffffaa38);
+                centered(b,x+s*.25,y+s*.29,z-.155,s*.09,s*.09,.026,0xff3d3040);
+                centered(b,x-s*.15,y-s*.04,z-.135,s*.44,s*.23,.05,bright);
+            }
+            case VOLCANO->{
+                centered(b,x,y,z,s*.70,s,.21,c);centered(b,x,y,z,s*.90,s*.76,.21,c);
+                centered(b,x-s*.19,y+s*.22,z-.13,s*.19,s*.27,.035,bright);
+                centered(b,x,y-s*.55,z,.09,.12,.15,c);centered(b,x,y-s*.81,z,.027,.38,.026,0xfff8e2ce);
+            }
+            case PLATES->{
+                int rim=t.points()>=500?0xffffcf43:0xfff1ead9;
+                centered(b,x,y,z,s*.73,s,.16,rim);centered(b,x,y,z,s,s*.73,.16,rim);
+                centered(b,x,y,z-.10,s*.67,s*.49,.05,c);centered(b,x,y,z-.11,s*.49,s*.67,.04,c);
+                centered(b,x,y,z-.14,s*.34,s*.34,.03,bright);
+            }
+            case ROCKET->{
+                int alien=t.points()>=500?0xfff5d962:0xff79d967;
+                centered(b,x,y,z,s*.82,s*.75,.21,alien);centered(b,x,y+s*.16,z,s,s*.43,.21,alien);
+                centered(b,x-s*.46,y+s*.33,z,s*.19,s*.20,.22,alien);centered(b,x+s*.46,y+s*.33,z,s*.19,s*.20,.22,alien);
+                for(int i=-1;i<=1;i++){centered(b,x+i*s*.23,y+s*.13,z-.13,s*.17,s*.20,.04,bright);centered(b,x+i*s*.23,y+s*.12,z-.16,s*.065,s*.09,.025,0xff39413f);}
+                centered(b,x,y-s*.17,z-.13,s*.38,s*.10,.035,c);
+            }
+            case CARNIVAL->{
+                // Western wood / brass bullseyes and bonus sheriff-star marks.
+                centered(b,x,y,z,s*.74,s,.21,0xffb5763d);centered(b,x,y,z,s,s*.74,.21,0xffb5763d);
+                centered(b,x,y,z-.125,s*.70,s*.70,.06,c);centered(b,x,y,z-.17,s*.43,s*.43,.04,bright);
+            }
+        }
+        if(scene==ToyManiaRules.Scene.PRACTICE||scene==ToyManiaRules.Scene.CARNIVAL)centered(b,x,y,z-.215,s*.23,s*.23,.035,t.points()>=500?0xffe66a35:0xff544063);
+        if(aimed){for(int i:new int[]{-1,1}){centered(b,x+i*s*.6,y,z-.23,.055,s*.40,.035,bright);centered(b,x,y+i*s*.6,z-.23,s*.40,.055,.035,bright);}}
     }
     private static void host(List<Box> b,ToyManiaRules.Scene scene,long t){
-        double x=-3.5,y=-1.46,z=2.61;double bob=Math.sin(t*.014)*.035;int body=0xffffc957,head=0xfff1c3a0,hat=0xff8c4c2d;
+        double x=scene==ToyManiaRules.Scene.CARNIVAL?-1.57:-2.0,y=-1.46,z=2.83;double bob=Math.sin(t*.014)*.035;int body=0xffffc957,head=0xfff1c3a0,hat=0xff8c4c2d;
         switch(scene){case FARM->{body=0xfff7a5c2;head=0xfffab9cc;hat=0xfff27fa8;}case VOLCANO->{body=0xff37ac53;head=0xff70d860;hat=0xff2e8747;}case PLATES->{body=0xff519050;head=0xff75b15e;hat=0xff305b38;}case ROCKET->{body=0xfff4f3e4;head=0xffefc9a7;hat=0xff89df4b;}default->{}}
         centered(b,x,y+.55,z,.51,.52,.34,body);centered(b,x-.15,y+.14,z,.22,.29,.25,hat);centered(b,x+.15,y+.14,z,.22,.29,.25,hat);
         for(int side:new int[]{-1,1})centered(b,x+side*.38,y+.60+side*bob,z,.19,.44,.25,body);
@@ -345,13 +407,37 @@ public final class PartyToyMania {
         if(scene==ToyManiaRules.Scene.FARM)centered(b,x,y+1.02+bob,z-.29,.23,.14,.13,0xfff78ba9);
         if(scene==ToyManiaRules.Scene.VOLCANO)centered(b,x,y+.99+bob,z-.33,.31,.16,.20,0xff65cb54);
     }
+    private static void jessie(List<Box> b,long t){
+        // Cowgirl's red hat, braid, white/yellow shirt and blue jeans distinguish her even offline.
+        double x=1.42,y=-1.46,z=2.83,bob=Math.sin(t*.013)*.045;
+        for(double leg:new double[]{-.16,.16}){centered(b,x+leg,y+.23,z,.24,.44,.26,0xff3566a8);centered(b,x+leg,y+.045,z-.04,.28,.14,.34,0xff98512d);}
+        centered(b,x,y+.70,z,.54,.57,.34,0xfff8f5df);centered(b,x,y+.88,z-.181,.53,.18,.045,0xffffd34f);centered(b,x,y+.49,z-.181,.51,.10,.04,0xff8b4728);
+        for(int i:new int[]{-1,1}){centered(b,x+i*.39,y+.72+i*bob,z,.20,.43,.27,0xfff3d093);centered(b,x+i*.39,y+.90+i*bob,z,.20,.17,.28,0xffffd34f);}
+        centered(b,x,y+1.22+bob,z,.55,.54,.48,0xffffccaa);centered(b,x+.24,y+1.15+bob,z+.20,.20,.68,.21,0xffaa492f);
+        centered(b,x,y+1.49+bob,z,.79,.13,.68,0xffd72a32);centered(b,x,y+1.60+bob,z,.55,.18,.46,0xffdf393d);
+        for(double side:new double[]{-.13,.13})centered(b,x+side,y+1.27+bob,z-.253,.07,.079,.026,0xff48432e);
+        centered(b,x,y+1.12+bob,z-.26,.20,.035+.025*Math.abs(Math.sin(t*.02)),.03,0xff9a4a47);
+    }
+    private static void shotVisual(List<Box> b,Shot shot,double x,double y,double z){
+        switch(shot.scene){
+            case PRACTICE->centered(b,x,y,z,.18,.18,.24,0xffffd83e);
+            case FARM->{centered(b,x,y,z,.13,.20,.19,0xfffff2d7);centered(b,x,y,z,.21,.13,.17,0xfffff9e8);}
+            case VOLCANO->{centered(b,x,y,z,.09,.09,.38,0xffef4a4a);centered(b,x,y,z-.12,.20,.20,.10,0xffffb940);}
+            case PLATES->{centered(b,x,y,z,.18,.18,.18,0xfffbf8e7);centered(b,x,y,z-.093,.03,.16,.02,0xffb64843);}
+            case ROCKET->{for(int k=0;k<8;k++){double a=k*Math.PI/4;centered(b,x+Math.cos(a)*.15,y+Math.sin(a)*.15,z,.075,.075,.09,0xff8dff64);}}
+            case CARNIVAL->{centered(b,x,y,z,.08,.08,.32,0xffe1a04d);centered(b,x,y,z+.12,.20,.20,.07,0xfff44850);}
+        }
+    }
     private static void particles(List<Box> b,long t){
         for(Spark s:SPARKS){long age=t-s.at;if(age<0||age>600)continue;double p=age/600d;
             for(int i=0;i<10;i++){double a=i*Math.PI*2/10;double rad=s.target.size()*(.45+1.22*p),y=s.target.y()+Math.sin(a)*rad-p*p*.55;
-                centered(b,s.target.x()+Math.cos(a)*rad,y,s.target.z()-.16-p*.48,.08*(1-p)+.025,.08*(1-p)+.025,.07,i%2==0?s.target.color():0xffffed9a);}
+                int tint=switch(s.scene){case FARM->i%2==0?0xfffff8db:0xffffbd52;case VOLCANO->i%2==0?s.target.color():0xffff8c55;case PLATES->0xfff1ead8;case ROCKET->i%2==0?0xff9eff8a:0xff72dcff;case CARNIVAL->i%2==0?0xffffce4d:0xfff98351;default->i%2==0?s.target.color():0xffffed9a;};
+                centered(b,s.target.x()+Math.cos(a)*rad,y,s.target.z()-.16-p*.48,.08*(1-p)+.025,.08*(1-p)+.025,s.scene==ToyManiaRules.Scene.PLATES?.035:.07,tint);
+            }
         }
-        if(lastShot!=null&&t-lastShot.at<170){double p=Math.max(0,(t-lastShot.at)/170d);double x=lastShot.x*p,y=-.37+(lastShot.y+.37)*p,z=.38+(lastShot.z-.38)*p;
-            centered(b,x,y,z,.12,.12,.22,0xffffd83e);}
+        if(lastShot!=null&&t-lastShot.at<190){double p=Math.max(0,(t-lastShot.at)/190d);
+            for(int i=2;i>=0;i--){double q=Math.max(0,p-i*.11);double x=lastShot.ox+(lastShot.x-lastShot.ox)*q,y=lastShot.oy+(lastShot.y-lastShot.oy)*q,z=lastShot.oz+(lastShot.z-lastShot.oz)*q;shotVisual(b,lastShot,x,y,z);}
+        }
     }
     public static void render(LevelRenderContext ctx,PoseStack stack){
         Arena a=game!=null?arena:preview?current():null;if(a==null)return;var mc=Minecraft.getInstance();if(mc.player==null||distance(a,mc.player.getEyePosition(1f))>196)return;
@@ -362,47 +448,118 @@ public final class PartyToyMania {
             Vec3 p=local(mc.player.getEyePosition(1f),a,true),d=local(mc.player.getViewVector(1f),a,false);var aim=game.aim(time,p.x,p.y,p.z,d.x,d.y,d.z);
             for(var t:game.targets(time))target(gallery,cue.scene(),t,aim!=null&&aim.id()==t.id());
             if(cue.elapsed()<10000&&!nativeActor)host(gallery,cue.scene(),cue.elapsed());
+            if(cue.scene()==ToyManiaRules.Scene.CARNIVAL&&cue.elapsed()<15000&&!jessieNative)jessie(gallery,cue.elapsed());
             particles(gallery,time);
         }
         stack.pushPose();stack.translate(a.x,a.y,a.z);stack.mulPose(Axis.YP.rotationDegrees(-a.yaw));
         submit(ctx,stack,common);
-        // The outgoing booth remains behind the rider; walls and doorways simulate virtual travel in the fixed footprint.
+        // Virtual vehicle path: scenery moves through the fixed room coordinate frame.
+        // The actual player, real floor, saved arena and firing rays remain untouched.
+        Transit motion=transit(cue);
+        passage(ctx,stack,cue,motion);
         if(rearScene!=null&&rearScene!=cue.scene()){
             List<Box> previous=new ArrayList<>();booth(previous,rearScene,time);
             for(var t:rearTargets)target(previous,rearScene,t,false);
-            carousel(ctx,stack,previous,cue.transition()?180+cue.spin():180);
+            departGallery(ctx,stack,previous,cue.transition()?motion.depart:1.0,motion.side);
         }
         if(cue.transition()){
-            if(cue.elapsed()>=cue.scene().transition-2500)host(gallery,cue.scene(),cue.elapsed());
-            // For longer passages, the next booth waits behind a closed doorway until approach.
-            if(cue.scene().transition<=4500||cue.elapsed()>=cue.scene().transition-3500||cue.elapsed()<1800)carousel(ctx,stack,gallery,cue.spin());
-            corridor(ctx,stack,cue.elapsed(),cue.scene().transition,cue.scene().accent);
+            long remaining=cue.scene().transition-cue.elapsed();
+            if(remaining<=5000&&cue.scene()==ToyManiaRules.Scene.CARNIVAL)jessie(gallery,cue.elapsed());
+            if(remaining<=3000)host(gallery,cue.scene(),cue.elapsed());
+            if(motion.arrive>0)arriveGallery(ctx,stack,gallery,motion.arrive,motion.side);
+            travelDoor(ctx,stack,motion);
         }else submit(ctx,stack,gallery);
         stack.popPose();
     }
-    private static void corridor(LevelRenderContext ctx,PoseStack stack,long elapsed,long duration,int accent){
-        if(duration-elapsed<550)return;
-        // Passing doorway posts and header create depth and forward travel without animating the floor.
-        List<Box> b=new ArrayList<>();double phase=(Math.max(0,elapsed)%2200)/2200d;
-        for(int i=-2;i<=2;i++){double z=i*2.0+1.6-phase*2.0;if(z< -4.4||z>4.3)continue;
-            double edge=Math.min(1,Math.max(0,(4.5-Math.abs(z))/.9));
-            for(int side:new int[]{-1,1}){double px=side*4.18;centered(b,px,.38,z,.20,3.9*edge,.31,0xff62556c);centered(b,px,.53,z,.25,.26*edge,.23,accent);}
-            if(edge>.8)add(b,-4.28,2.57,z-.12,8.56,.18,.24,0xff736781);
+    /** Deterministic inverse camera path, synchronized to the same elapsed cue on every client. */
+    private record Transit(double depart,double arrive,double distance,int side){}
+    private static double smooth(double p){p=Math.max(0,Math.min(1,p));return p*p*(3-2*p);}
+    private static Transit transit(ToyManiaRules.Cue cue){
+        long span=Math.max(1,cue.scene().transition);
+        double done=cue.transition()?Math.max(0,Math.min(span,cue.elapsed())):span;
+        // Move at human-scale track speed, easing acceleration and braking.
+        // Sum prior route segments, so the passing screen banks never reset at a cut.
+        double base=0;for(int i=0;i<cue.index();i++)base+=ToyManiaRules.SCENES.get(i).transition*.0024;
+        double distance=base+span*.0024*smooth(done/span);
+        double depart=smooth(done/Math.min(3000d,span*.42));
+        double arrive=smooth((done-(span-Math.min(4800d,span*.70)))/Math.min(4800d,span*.70));
+        return new Transit(depart,arrive,distance,cue.index()%2==0?1:-1);
+    }
+    private static void departGallery(LevelRenderContext ctx,PoseStack stack,List<Box> boxes,double p,int side){
+        // Inverse vehicle turn + forward translation around a stationary booth.
+        // Its centre travels from ahead, along a side wall, and finally behind.
+        double angle=side*Math.PI*p,rad=4.05;
+        double cx=Math.sin(angle)*rad,cz=Math.cos(angle)*rad;
+        float fit=(float)Math.min(1,1/(Math.abs(Math.cos(angle))+Math.abs(Math.sin(angle))));
+        stack.pushPose();stack.translate(cx,0,cz);stack.mulPose(Axis.YP.rotationDegrees((float)Math.toDegrees(angle)));stack.scale(fit,1f,fit);stack.translate(0,0,-rad);submit(ctx,stack,boxes);stack.popPose();
+    }
+    private static void arriveGallery(LevelRenderContext ctx,PoseStack stack,List<Box> boxes,double p,int side){
+        // Approach the next fixed gallery from the corridor bend. The near picture
+        // grows and slides into exact target alignment when the vehicle docks.
+        double angle=side*(1-p)*64,rad=4.05,r=Math.toRadians(angle);
+        float fit=(float)((.40+.60*p)*Math.min(1,1/(Math.abs(Math.cos(r))+Math.abs(Math.sin(r)))));
+        stack.pushPose();stack.translate(side*(1-p)*2.35,0,rad+(1-p)*.22);stack.mulPose(Axis.YP.rotationDegrees((float)angle));stack.scale(fit,.76f+.24f*(float)p,fit);stack.translate(0,0,-rad);submit(ctx,stack,boxes);stack.popPose();
+    }
+    private static final int[] PASS_COLORS={0xff355d83,0xff3d816e,0xff795369,0xff985551,0xff4064a5,0xffad8448};
+    private static final int[] PASS_BULBS={0xffffca57,0xffe86550,0xff6bcfff,0xff76e481};
+    private static void clippedSide(List<Box> b,double x,double y,double z,double width,double height,double length,int color){
+        double lo=Math.max(-4.45,z),hi=Math.min(4.43,z+length);
+        if(hi>lo)add(b,x,y,lo,width,height,hi-lo,color);
+    }
+    private static void passage(LevelRenderContext ctx,PoseStack stack,ToyManiaRules.Cue cue,Transit motion){
+        List<Box> b=new ArrayList<>();
+        // Banks of framed, illuminated side screens as seen in the reference.
+        // Every bay has a persistent virtual track coordinate and passes from in
+        // front of the rider to behind, rather than scrolling an image in place.
+        double spacing=2.75;long first=(long)Math.floor((motion.distance-5)/spacing);
+        for(long i=first;i<=first+6;i++){
+            double centre=i*spacing-motion.distance,lo=centre-spacing*.46,length=spacing*.92;
+            if(lo>=4.43||lo+length<=-4.45)continue;
+            int theme=PASS_COLORS[Math.floorMod(i,PASS_COLORS.length)];
+            for(int side:new int[]{-1,1}){
+                double outside=side<0?-4.41:4.23,inside=side<0?-4.22:4.06;
+                clippedSide(b,outside,-1.47,lo,.18,3.91,length,0xff46343e);
+                clippedSide(b,inside,-.78,lo+.15,.17,2.82,length-.30,theme);
+                clippedSide(b,inside,-.86,lo+.08,.21,.12,length-.16,0xffc19657);
+                clippedSide(b,inside,2.03,lo+.08,.21,.11,length-.16,0xffcda867);
+                clippedSide(b,inside,-1.46,lo+.04,.24,.27,length-.08,0xff5b3a43);
+                clippedSide(b,inside,-.91,lo+.08,.19,2.97,.12,0xff854e39);
+                clippedSide(b,inside,-.91,lo+length-.20,.19,2.97,.12,0xff854e39);
+                double faceX=side<0?inside+.19:inside-.055;
+                // Screen relief uses the same warm, painted-carnival visual language.
+                for(int icon=0;icon<3;icon++){
+                    double iconZ=lo+.37+icon*.73,iconY=.19+Math.sin(i*1.7+icon)*.48;
+                    clippedSide(b,faceX,iconY,iconZ,.065,.45,.42,0xffe2bd76);
+                    clippedSide(b,faceX,iconY+.12,iconZ+.12,.08,.20,.19,theme);
+                }
+                clippedSide(b,faceX,1.74,lo+.23,.08,.10,length-.46,0xffecce8a);
+            }
         }
-        // Fixed doorway face, opens as the vehicle arrives. The panels part horizontally,
-        // never moving the seat or floor. It occludes the next gallery during the passage.
-        if(duration>4500&&elapsed>=1800){
-            double openness=Math.max(0,Math.min(1,1-(duration-elapsed)/3000d));
-            double panel=3.9*(1-openness);
-            if(panel>.03){add(b,-3.9,-1.48,3.08,panel,3.89,.18,0xff463b54);add(b,3.9-panel,-1.48,3.08,panel,3.89,.18,0xff463b54);}
-            add(b,-4.28,-1.48,3.04,.30,4.05,.32,accent);add(b,3.98,-1.48,3.04,.30,4.05,.32,accent);
-            add(b,-4.28,2.48,3.04,8.56,.22,.32,accent);
+        // Dense overhead beams and coloured carnival bulbs provide strong parallax
+        // even when the player looks along the middle instead of at a side wall.
+        long beam=(long)Math.floor((motion.distance-4.6)/1.05);
+        for(long i=beam;i<beam+11;i++){
+            double z=i*1.05-motion.distance;if(z< -4.45||z>4.43)continue;
+            add(b,-4.42,2.52,z-.06,8.84,.14,.15,0xff8d6345);
+            for(int side:new int[]{-1,1})centered(b,side*2.5,2.48,z,.16,.20,.16,PASS_BULBS[Math.floorMod(i+side,PASS_BULBS.length)]);
+            // Only the virtual track sleepers move with the route, never the floor or seats.
+            if(Math.abs(z)>.88)add(b,-1.56,-1.49,z-.065,3.12,.05,.13,0xffbaa083);
         }
         submit(ctx,stack,b);
     }
-    private static void carousel(LevelRenderContext ctx,PoseStack stack,List<Box> boxes,double angle){
-        double r=Math.toRadians(angle);float fit=(float)Math.min(1,1/(Math.abs(Math.cos(r))+Math.abs(Math.sin(r))));
-        stack.pushPose();stack.mulPose(Axis.YP.rotationDegrees((float)angle));stack.scale(fit,1f,fit);submit(ctx,stack,boxes);stack.popPose();
+    private static void travelDoor(LevelRenderContext ctx,PoseStack stack,Transit motion){
+        if(motion.depart<.58||motion.arrive>.97)return;
+        List<Box> b=new ArrayList<>();double distance=motion.arrive,opening=smooth(distance);
+        // Thick tunnel mouth approaches and opens, rather than a scenery pop.
+        double z=4.10-(1-opening)*.36,panel=3.67*(1-opening);
+        for(int side:new int[]{-1,1}){
+            double x=side<0?-4.41:3.94;
+            add(b,x,-1.49,z,.47,4.05,.34,0xff77503b);
+            add(b,x+.08,-1.35,z-.07,.24,3.77,.08,0xffe0b468);
+        }
+        add(b,-4.41,2.46,z,8.82,.24,.34,0xff896342);
+        if(panel>.03){add(b,-3.73,-1.44,z+.08,panel,3.82,.16,0xff2b273c);add(b,3.73-panel,-1.44,z+.08,panel,3.82,.16,0xff2b273c);}
+        submit(ctx,stack,b);
     }
     private static void submit(LevelRenderContext ctx,PoseStack stack,List<Box> boxes){if(!boxes.isEmpty())ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(TEXTURE),(p,out)->{for(Box b:boxes)box(out,p,b);});}
     private static void box(VertexConsumer out,PoseStack.Pose p,Box b){
