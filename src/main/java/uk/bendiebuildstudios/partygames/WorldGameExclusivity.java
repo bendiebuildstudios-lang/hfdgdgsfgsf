@@ -7,9 +7,9 @@ import net.minecraft.network.chat.Component;
 final class WorldGameExclusivity {
     private WorldGameExclusivity(){}
     static boolean main(){return PartyMinigameState.active()&&PartyMinigameState.game()!=PartyMinigameState.Game.ROCK_PAPER_SCISSORS;}
-    static boolean otherWorld(){return MemoryBuilders.active()||BuildGuess.active()||PartyRhythmRide.active()||PartyToyMania.active();}
+    static boolean otherWorld(){return MemoryBuilders.active()||BuildGuess.active()||PartyRhythmRide.active()||PartyToyMania.active()||PartyFloorLava.active();}
     static boolean active(){return main()||otherWorld();}
-    static String sheet(){return main()?"minigame":MemoryBuilders.active()?"memorybuilders":BuildGuess.active()?"buildguess":PartyRhythmRide.active()?"ride":PartyToyMania.active()?"toymania":"";}
+    static String sheet(){return main()?"minigame":MemoryBuilders.active()?"memorybuilders":BuildGuess.active()?"buildguess":PartyRhythmRide.active()?"ride":PartyToyMania.active()?"toymania":PartyFloorLava.active()?"lava":"";}
     static void notice(){
         var p=Minecraft.getInstance().player;
         if(p!=null)p.sendSystemMessage(Component.literal("§cLeave your current world minigame before playing another game."));
@@ -24,6 +24,7 @@ final class WorldGameExclusivity {
             case "memory_snapshot","memory_action"->!sheet().equals("memorybuilders");
             case "build_guess_snapshot","build_guess_action","build_guess_prompt"->!sheet().equals("buildguess");
             case "ride_event"->!sheet().equals("ride");
+            case "lava_event"->!sheet().equals("lava");
             default->false;
         };
     }
@@ -36,6 +37,7 @@ final class WorldGameExclusivity {
             if(PartyToyMania.active())PartyToyMania.stop();
         }else if((MemoryBuilders.active()||BuildGuess.active())&&PartyRhythmRide.active())PartyRhythmRide.stop(true);
         if((MemoryBuilders.active()||BuildGuess.active()||PartyRhythmRide.active())&&PartyToyMania.active())PartyToyMania.stop();
+        if((main()||MemoryBuilders.active()||BuildGuess.active()||PartyRhythmRide.active()||PartyToyMania.active())&&PartyFloorLava.active())PartyFloorLava.stop();
         if(QuickDuelState.hasMatch())QuickDuelState.stop();
         if(PartyCheckersState.hasMatch())PartyCheckersState.stop();
         if(PartyMemoryFour.active())PartyMemoryFour.leaveForWorld();

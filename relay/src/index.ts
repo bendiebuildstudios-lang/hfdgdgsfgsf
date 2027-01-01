@@ -672,6 +672,7 @@ export class BingoLobby {
       if ((hostView || publicHostView) && !session.host) return;
       if(event === "memory_four_event" && message.data && typeof message.data === "object") { const kind=(message.data as Record<string,unknown>).kind; if((kind==="invite"||kind==="state"||kind==="stop")&&!session.host)return; }
       if((event === "ride_event") && message.data && typeof message.data === "object") { const kind=(message.data as Record<string,unknown>).kind; if((kind==="start"||kind==="stop")&&!session.host)return; }
+      if(event === "lava_event"){ if(!message.data||typeof message.data!=="object"||Array.isArray(message.data))return; const kind=(message.data as Record<string,unknown>).kind; if(!["start","stop","snapshot","report"].includes(String(kind))||((kind==="start"||kind==="stop"||kind==="snapshot")&&!session.host))return; }
       if (directedDuel || hostView || toHost) {
         if (!message.data || typeof message.data !== "object" || Array.isArray(message.data)) return;
         const to = (event === "party_board_table" || event === "memory_four_event" || event === "rhythm_event") ? (message.data as Record<string, unknown>).target : (message.data as Record<string, unknown>).to;

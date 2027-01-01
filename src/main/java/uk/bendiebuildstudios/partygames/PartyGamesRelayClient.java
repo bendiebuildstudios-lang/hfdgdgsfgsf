@@ -258,6 +258,9 @@ public final class PartyGamesRelayClient {
                 } else if(event.equals("ride_event")&&message.has("data")){
                     String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
                     Minecraft.getInstance().execute(()->PartyRhythmRide.receive(actor,data));
+                } else if(event.equals("lava_event")&&message.has("data")){
+                    String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
+                    Minecraft.getInstance().execute(()->PartyFloorLava.receive(actor,data));
                 } else if(event.equals("rhythm_event")&&message.has("data")){
                     String actor=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
                     Minecraft.getInstance().execute(()->PartyRhythm.receive(actor,data));
@@ -643,6 +646,7 @@ public final class PartyGamesRelayClient {
     public static void sendMemoryFourEvent(JsonObject data,boolean hostOnly){memoryEvent("memory_four_event",data,hostOnly);}
     public static void sendRhythmEvent(JsonObject data,boolean hostOnly){memoryEvent("rhythm_event",data,hostOnly);}
     public static void sendRideEvent(JsonObject data,boolean hostOnly){memoryEvent("ride_event",data,hostOnly);}
+    public static void sendLavaEvent(JsonObject data,boolean hostOnly){memoryEvent("lava_event",data,hostOnly);}
     public static void sendFamilyCardEvent(String event,JsonObject data){memoryEvent(event,data,event.equals("family_cards_view"));}
     public static void sendBuildGuessEvent(String event,JsonObject data){memoryEvent(event,data,!event.equals("build_guess_action"));}
     public static void sendBingoCardTable(JsonObject data){memoryEvent("bingo_card_table",data,false);}

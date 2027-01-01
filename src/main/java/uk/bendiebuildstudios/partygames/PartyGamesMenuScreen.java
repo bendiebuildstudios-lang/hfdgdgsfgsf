@@ -1679,6 +1679,7 @@ public final class PartyGamesMenuScreen extends Screen {
                         case "rhythm"->PartyRhythm.open();
                         case "ride"->PartyRhythmRide.open();
                         case "memoryfour"->PartyMemoryFour.open();
+                        case "lava"->PartyFloorLava.open();
                     }
                 });
             }

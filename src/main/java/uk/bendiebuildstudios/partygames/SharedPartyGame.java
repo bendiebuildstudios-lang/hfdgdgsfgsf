@@ -10,21 +10,21 @@ import net.minecraft.network.chat.Component;
 
 /** A game choice attached to the existing Bingo relay party, not the server party. */
 final class SharedPartyGame {
-    static final List<String> GAMES=List.of("british","american","arcade","image","hungergames","amongus","hidenseek","hotpotato","checkers","rockpaperscissors","murdermystery","memorybuilders","connectfour","tictactoe","memorymatch","drawguess","garticphone","hangman","partycards","buildguess","rhythm","ride");
+    static final List<String> GAMES=List.of("british","american","arcade","image","hungergames","amongus","hidenseek","hotpotato","checkers","rockpaperscissors","murdermystery","memorybuilders","connectfour","tictactoe","memorymatch","drawguess","garticphone","hangman","partycards","buildguess","rhythm","ride","lava");
     private static String game="british",map="",lobby="";
     private static int ticks;
     static String canonical(String value){
         String s=value.toLowerCase(Locale.ROOT).replace("_","").replace("-","");
-        return s.equals("br")||s.equals("hg")?"hungergames":s.equals("bingo")?"british":s.equals("rps")?"rockpaperscissors":s.equals("rhythmride")||s.equals("beatsaber")?"ride":s.equals("keyboardwarrior")||s.equals("keyboardhero")?"rhythm":s;
+        return s.equals("br")||s.equals("hg")?"hungergames":s.equals("bingo")?"british":s.equals("rps")?"rockpaperscissors":s.equals("rhythmride")||s.equals("beatsaber")?"ride":s.equals("keyboardwarrior")||s.equals("keyboardhero")?"rhythm":s.equals("floorislava")?"lava":s;
     }
     static String title(String s){return switch(canonical(s)){
         case "british"->"BRITISH BINGO";case "american"->"AMERICAN BINGO";case "arcade"->"ARCADE BINGO";case "image"->"IMAGE BINGO";
         case "hungergames"->"HUNGER GAMES / BR";case "amongus"->"AMONG US";case "hidenseek"->"HIDE AND SEEK";case "hotpotato"->"HOT POTATO";
         case "rockpaperscissors"->"ROCK PAPER SCISSORS";case "murdermystery"->"MURDER MYSTERY";case "memorybuilders"->"MEMORY BUILDERS";
         case "connectfour"->"CONNECT FOUR";case "tictactoe"->"TIC-TAC-TOE";case "memorymatch"->"MEMORY MATCH";
-        case "drawguess"->"DRAW & GUESS";case "garticphone"->"GARTIC PHONE";case "hangman"->"HANGMAN";case "partycards"->"PARTY CARDS";case "buildguess"->"BUILD & GUESS";case "rhythm"->"KEYBOARD WARRIOR";case "ride"->"RHYTHM RIDE";case "memoryfour"->"MEMORY FOUR";case "toystory"->"TOY STORY MANIA";case "checkers"->"CHECKERS";default->s.replace('_',' ').replace('-',' ').toUpperCase(Locale.ROOT);};}
+        case "drawguess"->"DRAW & GUESS";case "garticphone"->"GARTIC PHONE";case "hangman"->"HANGMAN";case "partycards"->"PARTY CARDS";case "buildguess"->"BUILD & GUESS";case "rhythm"->"KEYBOARD WARRIOR";case "ride"->"RHYTHM RIDE";case "memoryfour"->"MEMORY FOUR";case "toystory"->"TOY STORY MANIA";case "lava"->"FLOOR IS LAVA";case "checkers"->"CHECKERS";default->s.replace('_',' ').replace('-',' ').toUpperCase(Locale.ROOT);};}
     static boolean host(){return !PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost();}
-    static boolean busy(){return QuickDuelState.active()||PartyCheckersState.active()||PartyRhythm.active()||PartyRhythmRide.active()||PartyMemoryFour.active()||PartyToyMania.active()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
+    static boolean busy(){return QuickDuelState.active()||PartyCheckersState.active()||PartyRhythm.active()||PartyRhythmRide.active()||PartyMemoryFour.active()||PartyToyMania.active()||PartyFloorLava.active()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
     static String current(){
         if(PartyMinigameState.active()&&PartyMinigameState.game()!=null)return canonical(PartyMinigameState.game().name());
         if(MemoryBuilders.active())return "memorybuilders";
@@ -36,6 +36,7 @@ final class SharedPartyGame {
         if(PartyRhythmRide.active())return "ride";
         if(PartyMemoryFour.active())return "memoryfour";
         if(PartyToyMania.active())return "toystory";
+        if(PartyFloorLava.active())return "lava";
         if(PartyCheckersState.active())return "checkers";
         if(QuickDuelState.active()&&QuickDuelState.game()!=null)return canonical(PartyTabletopPolicy.id(QuickDuelState.game()));
         if(PartyGamesGameState.active&&!PartyGamesGameState.won)return switch(PartyGamesGameState.mode){case BRITISH_90->"british";case AMERICAN_75->"american";case ARCADE_4X4->"arcade";case IMAGE_5X5->"image";};
@@ -116,6 +117,7 @@ final class SharedPartyGame {
             case "partycards"->PartyFamilyCards.open();
             case "rhythm"->PartyRhythm.open();
             case "ride"->PartyRhythmRide.open();
+            case "lava"->PartyFloorLava.open();
             case "buildguess"->{if(!map.isBlank()&&BuildGuess.startNamed(map))mc.gui.setScreen(null);else BuildGuess.open();}
             default->{var mode=switch(game){case "hungergames"->PartyMinigameState.Game.HUNGER_GAMES;case "amongus"->PartyMinigameState.Game.AMONG_US;case "hidenseek"->PartyMinigameState.Game.HIDE_AND_SEEK;case "hotpotato"->PartyMinigameState.Game.HOT_POTATO;default->PartyMinigameState.Game.MURDER_MYSTERY;};
                 if(map.isBlank())PartyMinigameMapScreen.openPlay(mode);else PartyGamesMenuScreen.startMinigameWithMap(mode,map);}

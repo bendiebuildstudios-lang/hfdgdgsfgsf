@@ -174,6 +174,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         amap.addChild(MemoryBuilders.commands().build());
         amap.addChild(PartyRhythmRide.setupCommands().build());
         amap.addChild(PartyToyMania.setupCommands().build());
+        amap.addChild(PartyFloorLava.setupCommands().build());
         amap.addChild(PartyMemoryFour.setupCommands().build());
         amap.addChild(PartyStageShow.commands().build());
         amap.addChild(CharacterWardrobe.commands().build());
@@ -1390,6 +1391,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(PartyRhythmRide.commands("ride"));
             dispatcher.register(PartyRhythmRide.commands("rhythmride"));
             for(String alias:List.of("toystory","toystorymania","midwaymania","mania"))dispatcher.register(PartyToyMania.commands(alias));
+            for(String alias:List.of("lava","floorislava"))dispatcher.register(PartyFloorLava.commands(alias));
             dispatcher.register(PartyMemoryFour.commands("memoryfour"));
             dispatcher.register(PartyMemoryFour.commands("insideout"));
             dispatcher.register(ClientCommands.literal("tabletop").executes(ctx->{PartyGamesMenuScreen.openTabletopGames();return 1;}));
@@ -1418,6 +1420,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"rhythm_hud"),(g,d)->PartyRhythm.render(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"ride_hud"),(g,d)->PartyRhythmRide.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"toy_mania_hud"),(g,d)->PartyToyMania.hud(g));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"floor_lava_hud"),(g,d)->PartyFloorLava.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_four_hud"),(g,d)->PartyMemoryFour.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"board_result_hud"),(g,d)->PartyBoardResults.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"parade_hud"),(g,d)->{PartyParadeFinale.renderHud(g);PartyParadeBoundary.hud(g);});
@@ -1483,6 +1486,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyRhythm.tick(client);
             PartyRhythmRide.tick(client);
             PartyToyMania.tick(client);
+            PartyFloorLava.tick(client);
             PartyMemoryFour.tick(client);
             PartyStageShow.tick();
             PartyFamilyCards.tick();
