@@ -45,9 +45,9 @@ public final class PartyRhythm {
     private PartyRhythm(){}
     static boolean localNotes(){return localNotes;}
     static void toggleLocalNotes(){if(!playing())localNotes=!localNotes;}
-    static boolean registerKeyboard(){if(playing())return false;boolean ok=PartyRhythmKeyboard.bind(Minecraft.getInstance(),true);notice(ok?"Keyboard hotbar registered. Keep the keyboard layout active and look at clear air during the game.":"Hold the server keyboard item before registering.");return ok;}
+    static boolean registerKeyboard(){if(playing())return false;boolean ok=PartyRhythmKeyboard.bind(Minecraft.getInstance(),true);notice(ok?"Keyboard registered from either hand. Keep the keyboard layout active and look at clear air during the game.":"Hold the server keyboard item in either hand before registering.");return ok;}
     static boolean keyboardReady(){return localNotes||PartyRhythmKeyboard.ready(Minecraft.getInstance());}
-    private static boolean requireKeyboard(){if(keyboardReady())return true;notice("Hold the server piano and use /rhythm keyboard to register it, or choose local practice.");return false;}
+    private static boolean requireKeyboard(){if(keyboardReady())return true;notice("Hold your server piano in either hand; it registers automatically. Use /rhythm keyboard once for an unusually named model, or choose local practice.");return false;}
     static boolean backingEnabled(){return backingEnabled;}
     static void toggleBacking(){backingEnabled=!backingEnabled;}
     static String selectedSong(){return selectedSong;}
@@ -267,6 +267,7 @@ public final class PartyRhythm {
         if(completeAt>0&&System.currentTimeMillis()-completeAt>25_000)stop(false);
     }
     public static void tick(Minecraft mc){
+        if(!playing())PartyRhythmKeyboard.observe(mc);
         expire();
         update(mc);PartyRhythmKeyboard.flush(mc);
     }
