@@ -187,7 +187,7 @@ public final class PartyRhythmRide {
     static boolean visible(){return game!=null&&!immersive||preview&&current()!=null;}
     static boolean immersive(){return immersive;}
     static void toggleView(){immersive=!immersive;}
-    static void open(){if(WorldGameExclusivity.active()&&!PartyRhythmRide.active()){WorldGameExclusivity.notice();return;}Minecraft.getInstance().execute(()->{if(finishedAt>0)stop(false);reloadSongs();Minecraft.getInstance().gui.setScreen(new PartyRhythmRideScreen());});}
+    static void open(){if(WorldGameExclusivity.active()&&!PartyRhythmRide.active()){WorldGameExclusivity.notice();return;}SharedPartyGame.selectForOpen("ride");Minecraft.getInstance().execute(()->{if(finishedAt>0)stop(false);reloadSongs();Minecraft.getInstance().gui.setScreen(new PartyRhythmRideScreen());});}
     private static void decode(JsonObject j,String expected,boolean local){
         String id=safe(str(j,"id",expected)),title=str(j,"title",id),artist=str(j,"artist","");
         if(!id.equals(expected)||title.isBlank()||title.length()>80||artist.length()>100)throw new IllegalArgumentException("Invalid song metadata");
@@ -365,6 +365,11 @@ public final class PartyRhythmRide {
         root.then(ClientCommands.literal("lyricstatus").executes(c->{if(SONGS.isEmpty())reloadSongs();String id=game==null?selectedSong:game.chart().id();int n=lyricsFor(id).size();return message(c.getSource(),n>0?n+" timed lyric lines loaded for "+id:"No supplied timed lyrics yet. Add "+id+".lrc to config/partygames-ride.",n>0);}));
         root.then(ClientCommands.literal("savecalibration").executes(c->{if(!calibrating)return message(c.getSource(),"Start a calibration preview first.",false);saveCalibration();return 1;}));
         root.then(ClientCommands.literal("songs").executes(c->{reloadSongs();for(Song s:SONGS.values())c.getSource().sendFeedback(Component.literal("§e"+s.id()+" §7— "+s.title()));return 1;}));
+        root.then(ClientCommands.literal("maps").executes(c->{loadMaps();Arena selected=current();int count=0;for(Arena a:ARENAS.values())if(a.scope().equals(scope())){count++;c.getSource().sendFeedback(Component.literal((selected!=null&&selected.name().equalsIgnoreCase(a.name())?"§a✓ ":"§e")+a.name()));}return count==0?message(c.getSource(),"No saved ride arenas in this world.",false):1;}));
+        root.then(ClientCommands.literal("map").then(ClientCommands.argument("name",StringArgumentType.word())
+            .suggests((c,b)->{loadMaps();return net.minecraft.commands.SharedSuggestionProvider.suggest(ARENAS.values().stream().filter(v->v.scope().equals(scope())).map(Arena::name).toList(),b);})
+            .executes(c->{if(active())return message(c.getSource(),"Stop the current ride first.",false);loadMaps();String k=key(StringArgumentType.getString(c,"name"));Arena a=ARENAS.get(k);if(a==null||!a.scope().equals(scope()))return message(c.getSource(),"Unknown ride arena in this world.",false);selectedArena=k;return message(c.getSource(),"Selected "+a.name(),true);})));
+
         root.then(ClientCommands.literal("song").then(ClientCommands.argument("id",StringArgumentType.word()).executes(c->{reloadSongs();try{String id=safe(StringArgumentType.getString(c,"id"));if(!SONGS.containsKey(id))return message(c.getSource(),"Unknown song.",false);selectedSong=id;return message(c.getSource(),"Selected "+selectedTitle(),true);}catch(Exception ex){return message(c.getSource(),"Invalid song.",false);}})));
         root.then(ClientCommands.literal("view").then(ClientCommands.literal("immersive").executes(c->{immersive=true;return message(c.getSource(),"Full black tunnel view enabled.",true);})).then(ClientCommands.literal("world").executes(c->{immersive=false;return message(c.getSource(),"Virtual track in world enabled.",true);})));
         return root;

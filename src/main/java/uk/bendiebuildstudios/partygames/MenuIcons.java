@@ -28,8 +28,8 @@ final class MenuIcons {
             case "skribbl","skribblio","drawandguess" -> "drawguess";
             case "familycards","cardsagainsthumanity" -> "partycards";
             case "buildandguess" -> "buildguess";
-            case "guitarhero","keyboardhero" -> "rhythm";
-            case "rhythmride" -> "ride";
+            case "guitarhero","keyboardhero","keyboardwarrior" -> "rhythm";
+            case "rhythmride","beatsaber" -> "ride";
             case "insideout" -> "memoryfour";
             case "britishbingo","90ball" -> "british";
             case "americanbingo","75ball" -> "american";

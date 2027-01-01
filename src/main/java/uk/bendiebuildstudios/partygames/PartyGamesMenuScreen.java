@@ -1636,13 +1636,12 @@ public final class PartyGamesMenuScreen extends Screen {
             if(System.currentTimeMillis()<celebration)for(int i=0;i<36;i++){int x=i*73%width,py=40+(int)((System.currentTimeMillis()/6+i*41)%(height-40));g.fill(x,py,x+3,py+5,i%2==0?GOLD:WHITE);}
         }else if(page==Page.MINIGAMES){
             centered(g,tabletopGamesView?"TABLETOP GAMES":"PARTY MINIGAMES",cx,54,GOLD);
-            String[] fullNames={"BRITISH BINGO","AMERICAN BINGO","ARCADE BINGO","IMAGE BINGO","HUNGER GAMES / BR","AMONG US","HIDE AND SEEK","HOT POTATO","ROCK PAPER SCISSORS","CHECKERS","MURDER MYSTERY","MEMORY BUILDERS","CONNECT FOUR","TIC-TAC-TOE","MEMORY MATCH","DRAW & GUESS","GARTIC PHONE","HANGMAN","PARTY CARDS","BUILD & GUESS","KEYBOARD WARRIOR","RHYTHM RIDE","MEMORY FOUR"};
             var allIds=new java.util.ArrayList<String>(MenuIcons.BINGO);allIds.addAll(MenuIcons.GAMES);
             var tabletop=java.util.Set.of("checkers","connectfour","memorymatch","tictactoe","memoryfour");
             var ids=new java.util.ArrayList<String>();var labels=new java.util.ArrayList<String>();
             if(!tabletopGamesView){ids.add("tabletop");labels.add("TABLETOP GAMES");}
-            for(int n=0;n<Math.min(allIds.size(),fullNames.length);n++){
-                String value=allIds.get(n);if(tabletop.contains(value)==tabletopGamesView){ids.add(value);labels.add(fullNames[n]);}
+            for(int n=0;n<allIds.size();n++){
+                String value=allIds.get(n);if(tabletop.contains(value)==tabletopGamesView){ids.add(value);labels.add(SharedPartyGame.title(value));}
             }
             if(tabletopGamesView){ids.add("tabletop_back");labels.add("ALL MINIGAMES");}
             String[] names=labels.toArray(String[]::new);
