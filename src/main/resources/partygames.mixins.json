@@ -13,7 +13,9 @@
     "KeyboardHeroClickInvoker",
     "KeyboardHeroHotbarInvoker",
     "HungerBowVisualMixin",
-    "TowerSurveyAttackMixin"
+    "TowerSurveyAttackMixin",
+    "RecentPartyChatCaptureMixin",
+    "KeyboardWarriorInputMixin"
   ],
   "injectors": {
     "defaultRequire": 1

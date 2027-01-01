@@ -29,9 +29,10 @@ public final class PartyRhythm {
     private static long startNano,completeAt,partyStartWall,lastPublish;
     private static int keyMask,offsetMs;
     private static boolean hidden,localNotes,backingEnabled,audioStarted,partyResultSent;
-    private static String selectedSong="starter";
+    private static final RhythmKeyInput INPUT=new RhythmKeyInput();
+    private static String selectedSong="jingle_bells";
     private static final java.nio.file.Path CHART_DIR=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("partygames-rhythm");
-    private static final List<String> BUILTIN=List.of("starter","twinkle","jingle_bells");
+    private static final List<String> BUILTIN=List.of("twinkle","jingle_bells");
     private static String soundtrack="",session="",sessionHost="",sessionPeer="";
     private static SimpleSoundInstance backing;
     private static Invite invitation,accepted;
@@ -46,8 +47,19 @@ public final class PartyRhythm {
     static boolean localNotes(){return playing()?localNotes:localNotes&&!PartyRhythmKeyboard.ready(Minecraft.getInstance());}
     static void toggleLocalNotes(){if(!playing()){if(PartyRhythmKeyboard.ready(Minecraft.getInstance())){localNotes=false;notice("Equipped instrument takes priority. Unequip it for local practice.");}else localNotes=!localNotes;}}
     static boolean registerKeyboard(){if(playing())return false;boolean ok=PartyRhythmKeyboard.bind(Minecraft.getInstance(),true);notice(ok?"Instrument registered from your equipped piano or harmonica. Keep the keyboard layout active and look at clear air during the game.":"Equip the server piano or wear your harmonica before registering.");return ok;}
-    static boolean keyboardReady(){return localNotes||PartyRhythmKeyboard.ready(Minecraft.getInstance());}
-    private static boolean requireKeyboard(){if(PartyRhythmKeyboard.ready(Minecraft.getInstance())){localNotes=false;return true;}if(localNotes)return true;notice("Equip your server piano in either hand or harmonica on your head; it registers automatically. Use /keyboardwarrior keyboard once for an unusually named model, or choose local practice.");return false;}
+    static boolean instrumentReady(){return PartyRhythmKeyboard.ready(Minecraft.getInstance());}
+    static boolean keyboardReady(){return localNotes||instrumentReady();}
+    static boolean enableLocalPractice(){if(playing()||instrumentReady())return false;localNotes=true;notice("Local practice enabled. No live instrument actions will be sent.");return true;}
+    private static boolean requireKeyboard(){return requireKeyboard(true);}
+    private static boolean requireKeyboard(boolean prompt){
+        if(instrumentReady()){localNotes=false;return true;}
+        if(localNotes)return true;
+        notice("Equip your server piano in either hand or harmonica on your head. Or choose PLAY LOCALLY (practice).");
+        var mc=Minecraft.getInstance();
+        if(prompt&&!(mc.gui.screen() instanceof PartyRhythmScreen))
+            mc.execute(()->mc.gui.setScreen(new PartyRhythmScreen()));
+        return false;
+    }
     static boolean backingEnabled(){return backingEnabled;}
     static void toggleBacking(){backingEnabled=!backingEnabled;}
     static String selectedSong(){return selectedSong;}
@@ -104,16 +116,20 @@ public final class PartyRhythm {
     static List<Song> songs(){
         long now=System.currentTimeMillis();if(now<songScanUntil&&!songCache.isEmpty())return songCache;
         Set<String> ids=new LinkedHashSet<>(BUILTIN);
-        try{var catalog=Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath(MOD,"rhythm/catalog.json"));if(catalog.isPresent())try(var in=catalog.get().open()){byte[] bytes=in.readNBytes(16385);if(bytes.length<=16384)for(JsonElement e:JsonParser.parseString(new String(bytes,StandardCharsets.UTF_8)).getAsJsonArray()){String id=e.getAsString();if(id.matches("[a-z0-9_-]{1,40}")&&ids.size()<96)ids.add(id);}}}catch(Exception ignored){}
+        try{var catalog=Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath(MOD,"rhythm/catalog.json"));if(catalog.isPresent())try(var in=catalog.get().open()){byte[] bytes=in.readNBytes(16385);if(bytes.length<=16384)for(JsonElement e:JsonParser.parseString(new String(bytes,StandardCharsets.UTF_8)).getAsJsonArray()){String id=e.getAsString();if(id.matches("[a-z0-9_-]{1,40}")&&ids.size()<96)if(!id.equals("starter"))ids.add(id);}}}catch(Exception ignored){}
         try(var list=java.nio.file.Files.list(CHART_DIR)){
             list.limit(96).filter(p->java.nio.file.Files.isRegularFile(p,java.nio.file.LinkOption.NOFOLLOW_LINKS)).map(p->p.getFileName().toString()).filter(n->n.matches("[a-z0-9_-]{1,40}\\.json")).map(n->n.substring(0,n.length()-5)).sorted().forEach(ids::add);
         }catch(Exception ignored){}
+        ids.remove("starter"); // Neon Steps is no longer offered, even from an old catalog.
         var out=new ArrayList<Song>();
         for(String id:ids)try{JsonObject chart=readChart(id);String title=chart.get("title").getAsString();if(!title.isBlank()&&title.length()<=80)out.add(new Song(id,title+(chart.has("arrangement")?" (approx.)":"")));}catch(Exception ignored){}
-        if(out.isEmpty())out.add(new Song("starter","Scale Drill"));songScanUntil=now+10000;return songCache=List.copyOf(out);
+        if(out.isEmpty())out.add(new Song("scale_drill","Scale Drill"));
+        if(out.stream().noneMatch(song->song.id().equals(selectedSong)))selectedSong=out.getFirst().id();
+        songScanUntil=now+10000;return songCache=List.copyOf(out);
     }
     private static Selection load(String id,RhythmEngine.Difficulty difficulty){
-        try{
+        if("starter".equals(id))throw new IllegalArgumentException("That chart is no longer available.");
+        if(!"scale_drill".equals(id))try{
             JsonObject j=readChart(id);String chartId=j.get("id").getAsString(),title=j.get("title").getAsString();
             String audio=j.has("audio")&&!j.get("audio").isJsonNull()?j.get("audio").getAsString():"";
             if(!audio.isBlank()&&!audio.matches("events/rhythm_[a-z0-9_]{1,40}"))throw new IllegalArgumentException("Audio id");
@@ -130,7 +146,7 @@ public final class PartyRhythm {
             }
             var chart=new RhythmEngine.Chart(chartId,title,j.get("bpm").getAsInt(),j.get("durationMs").getAsLong(),difficulty,notes);
             return new Selection(chart,audio);
-        }catch(Exception e){if(!id.equals("starter"))throw new IllegalArgumentException("Chart could not load: "+id,e);notice("Starter chart not found; using a simple scale drill.");}
+        }catch(Exception e){throw new IllegalArgumentException("Chart could not load: "+id,e);}
         // Always-available elementary G scale drill, not a song.
         ArrayList<RhythmEngine.Note> notes=new ArrayList<>();long gap=switch(difficulty){case EASY->750;case NORMAL->600;case HARD->400;};
         for(int i=0;i<32;i++){int step=i%16,lane=step<=8?step:16-step;notes.add(new RhythmEngine.Note(1500+i*gap,hitLane(lane),lane,false));}
@@ -156,8 +172,8 @@ public final class PartyRhythm {
     static boolean launch(RhythmEngine.Difficulty level,boolean shared){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null){notice("Join a world to play.");return false;}
         if(busy()){notice("Finish the current party game first.");return false;}
-        if(shared){chooseOpponent(level);return true;}
         if(!requireKeyboard())return false;
+        if(shared){chooseOpponent(level);return true;}
         Selection chosen;try{chosen=load(selectedSong,level);}catch(IllegalArgumentException e){notice(e.getMessage());return false;}
         stop(true);install(chosen,"","","",System.currentTimeMillis()+3000);return true;
     }
@@ -191,14 +207,14 @@ public final class PartyRhythm {
         var mc=Minecraft.getInstance();if(PartyRhythmKeyboard.ready(mc))localNotes=false;
         if(!localNotes){PartyRhythmKeyboard.begin(mc);notice("LIVE SERVER INSTRUMENT • look into clear air; successful notes play the equipped instrument.");}
         engine=new RhythmEngine(sel.chart());soundtrack=backingEnabled&&localNotes&&id.isBlank()?sel.audio():"";world=mc.level;session=id;sessionHost=host;sessionPeer=peer;partyStartWall=wall;
-        startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000L;keyMask=readKeys();completeAt=lastPublish=0;hidden=audioStarted=partyResultSent=false;SCORES.clear();mc.gui.setScreen(null);
+        startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000L;keyMask=readKeys();INPUT.reset(keyMask);completeAt=lastPublish=0;hidden=audioStarted=partyResultSent=false;SCORES.clear();mc.gui.setScreen(null);
     }
     static long elapsed(){return engine==null?0:(System.nanoTime()-startNano)/1_000_000L;}
     private static void clearBacking(){if(backing!=null){try{Minecraft.getInstance().getSoundManager().stop(backing);}catch(RuntimeException ignored){}backing=null;}}
     public static void stop(boolean announce){
         if(announce){if(!session.isBlank()&&member(sessionPeer))send(packet("stop",session,sessionPeer));cancelPending();}
         else{outgoing=null;invitation=null;accepted=null;}
-        PartyRhythmKeyboard.end(Minecraft.getInstance());clearBacking();engine=null;world=null;session=sessionHost=sessionPeer=soundtrack="";completeAt=0;hidden=false;keyMask=0;SCORES.clear();
+        PartyRhythmKeyboard.end(Minecraft.getInstance());clearBacking();engine=null;world=null;session=sessionHost=sessionPeer=soundtrack="";completeAt=0;hidden=false;keyMask=0;INPUT.reset(0);SCORES.clear();
     }
     private static boolean member(String actor){return actor!=null&&!actor.isBlank()&&PartyGamesRelayClient.isConnected()&&PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(actor));}
     /** Targeted, consent-based casual challenge. No rewards or ranked stat grants. */
@@ -213,12 +229,12 @@ public final class PartyRhythm {
                 invitation=new Invite(id,actor,selection,expiry);notice(playerName(actor)+" challenged you: "+selection.chart().title()+". Type /keyboardwarrior join to accept, or /keyboardwarrior decline.");
             }else if(kind.equals("accept")){
                 var pending=outgoing;if(pending==null||!pending.session().equals(id)||!pending.target().equals(actor)||active()||busy())return;
-                if(!requireKeyboard()){send(packet("stop",id,actor));outgoing=null;return;}long wall=now+4000;outgoing=null;install(pending.selection(),id,PartyGamesRelayClient.playerId(),actor,wall);
+                if(!requireKeyboard(false)){send(packet("stop",id,actor));outgoing=null;return;}long wall=now+4000;outgoing=null;install(pending.selection(),id,PartyGamesRelayClient.playerId(),actor,wall);
                 JsonObject start=packet("start",id,actor);start.addProperty("start",wall);send(start);
             }else if(kind.equals("start")){
                 var a=accepted;if(a==null||!a.session().equals(id)||!a.host().equals(actor)||active()||busy())return;
                 long wall=data.get("start").getAsLong();if(wall<now+250||wall>now+12_000)return;
-                if(!requireKeyboard()){send(packet("stop",id,actor));accepted=null;return;}
+                if(!requireKeyboard(false)){send(packet("stop",id,actor));accepted=null;return;}
                 accepted=null;install(a.selection(),id,actor,actor,wall);
             }else if(kind.equals("stop")){
                 if(invitation!=null&&invitation.session().equals(id)&&invitation.host().equals(actor))invitation=null;
@@ -242,8 +258,28 @@ public final class PartyRhythm {
         try{
             long w=GLFW.glfwGetCurrentContext();if(w==0||GLFW.glfwGetWindowAttrib(w,GLFW.GLFW_FOCUSED)==GLFW.GLFW_FALSE)return 0;
             int mask=0;for(int i=0;i<4;i++)if(GLFW.glfwGetKey(w,GLFW_KEYS[i])==GLFW.GLFW_PRESS)mask|=1<<i;
+            if(GLFW.glfwGetKey(w,GLFW.GLFW_KEY_L)==GLFW.GLFW_PRESS)mask|=1<<3;
             return mask;
         }catch(RuntimeException e){return 0;}
+    }
+    // GLFW press callbacks preserve fast taps that start and end between frames.
+    // Repeated key events are ignored; once callbacks are observed, polling is visual only.
+    public static void onKeyEvent(int key,int action){
+        if(!playing())return;
+        if(RhythmKeyInput.lane(key)<0)return;
+        var mc=Minecraft.getInstance();
+        if(!mc.isSameThread()){mc.execute(()->onKeyEvent(key,action));return;}
+        int hitLane=INPUT.event(key,action);
+        if(hitLane<0||mc.gui.screen()!=null)return;
+        keyMask|=1<<hitLane;
+        judge(hitLane,elapsed());
+    }
+    private static void judge(int lane,long ms){
+        if(!playing()||ms<0||ms>engine.chart().durationMs()+engine.chart().difficulty().window)return;
+        RhythmEngine.Hit hit=engine.press(lane,ms+offsetMs);
+        if(hit!=null&&hit.value>0&&engine.lastHitNote()!=null){
+            if(localNotes)noteSound(engine.lastHitNote());else PartyRhythmKeyboard.queue(engine.lastHitNote());
+        }
     }
     private static void noteSound(RhythmEngine.Note note){
         if(!localNotes)return;
@@ -258,10 +294,10 @@ public final class PartyRhythm {
         if(ms>=0&&!audioStarted){audioStarted=true;if(!soundtrack.isBlank()&&ms<300){
             try{var event=SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(MOD,soundtrack));backing=SimpleSoundInstance.forUI(event,1f,.85f);mc.getSoundManager().play(backing);}catch(RuntimeException ignored){}
         }}
-        int keys=readKeys(),pressed=keys&~keyMask;keyMask=keys;
+        int keys=readKeys(),pressed=INPUT.poll(keys);keyMask=keys;
         if(ms>=0&&completeAt==0){
             engine.tick(ms+offsetMs);
-            if(mc.gui.screen()==null&&ms<=engine.chart().durationMs()+engine.chart().difficulty().window)for(int lane=0;lane<4;lane++)if((pressed&(1<<lane))!=0){RhythmEngine.Hit hit=engine.press(lane,ms+offsetMs);if(hit!=null&&hit.value>0&&engine.lastHitNote()!=null){if(localNotes)noteSound(engine.lastHitNote());else PartyRhythmKeyboard.queue(engine.lastHitNote());}}
+            if(mc.gui.screen()==null)for(int lane=0;lane<4;lane++)if((pressed&(1<<lane))!=0)judge(lane,ms);
             if(engine.finished()){
                 PartyRhythmKeyboard.flush(mc);PartyRhythmKeyboard.end(mc);clearBacking();completeAt=System.currentTimeMillis();RhythmCelebration.start();notice("Finished: "+engine.score()+" points • "+String.format(Locale.ROOT,"%.1f%%",engine.accuracy())+" accuracy. /keyboardwarrior to replay.");
                 if(!partyResultSent){partyResultSent=true;publishScore(true);}

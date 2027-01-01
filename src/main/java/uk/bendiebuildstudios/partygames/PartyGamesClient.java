@@ -1441,6 +1441,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"parade_hud"),(g,d)->{PartyParadeFinale.renderHud(g);PartyParadeBoundary.hud(g);});
 
         ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if(PartyRecentChatOverlay.owns(screen))ScreenEvents.afterExtract(screen).register((current,graphics,mx,my,delta)->PartyRecentChatOverlay.render(current,graphics));
             // Key mappings normally route through gameplay input, not an open Screen.
             // Consume the same rebindable key from active game screens as well.
             if(isGameSheet(screen))net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.allowKeyPress(screen).register((current,event)->{

@@ -93,6 +93,8 @@ jobs:
           java -cp /tmp/bendie-launcher uk.bendiebuildstudios.partygames.BendieFireworkSmoke
           bash tests/rhythm-smoke.sh
           bash tests/keyboard-hero-smoke.sh
+          javac -d /tmp/recent-chat src/main/java/uk/bendiebuildstudios/partygames/RecentPartyChatBuffer.java tests/RecentPartyChatSmoke.java
+          java -cp /tmp/recent-chat uk.bendiebuildstudios.partygames.RecentPartyChatSmoke
           bash tests/world-anchor-smoke.sh
           bash tests/ride-smoke.sh
           javac -d /tmp/lyric-markers src/main/java/uk/bendiebuildstudios/partygames/RideLyricMarkers.java tests/RideLyricMarkersSmoke.java

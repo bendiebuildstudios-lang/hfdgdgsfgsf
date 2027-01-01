@@ -93,7 +93,7 @@ final class PartyRhythmKeyboard {
         if(captured==null||mc.player==null||capturedWorld!=mc.level)return false;
         if(capturedOffhand.isEmpty()&&offhandPiano(mc,mc.player.getOffhandItem()))return false;
         if(!capturedOffhand.isEmpty()&&!ItemStack.isSameItemSameComponents(capturedOffhand,mc.player.getOffhandItem()))return false;
-        if(capturedOffhand.isEmpty()&&capturedHead.isEmpty()&&harmonica(mc,head(mc)))return false;
+        if(capturedOffhand.isEmpty()&&capturedHead.isEmpty()&&(harmonica(mc,head(mc))||!keyboard(mc,mc.player.getMainHandItem())))return false;
         if(!capturedHead.isEmpty()&&!ItemStack.isSameItemSameComponents(capturedHead,head(mc)))return false;
         for(int i=0;i<9;i++){var actual=mc.player.getInventory().getItem(i);if(captured[i].isEmpty()? !actual.isEmpty():actual.isEmpty()||!ItemStack.isSameItemSameComponents(captured[i],actual))return false;}
         return valid(mc,mc.player.getInventory().getSelectedSlot());
@@ -136,7 +136,7 @@ final class PartyRhythmKeyboard {
                 // A left-click swings instead and does not trigger the instrument for nearby players.
                 click.partyGames$keyboardRight();
                 dispatched++;lastIssue="";
-            }catch(RuntimeException ex){warn(mc,"Keyboard action unavailable. Use /rhythm keyboard to register the active instrument again.");}
+            }catch(RuntimeException ex){warn(mc,"Keyboard action unavailable. Keep your recognized piano or harmonica equipped and restart the match.");}
         }
     }
     private static void syncSlot(Minecraft mc){if(mc.gameMode!=null)((KeyboardHeroHotbarInvoker)(Object)mc.gameMode).partyGames$syncKeyboardSlot();}

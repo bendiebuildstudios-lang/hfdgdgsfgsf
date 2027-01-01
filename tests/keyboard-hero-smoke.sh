@@ -8,6 +8,15 @@ import java.util.List;
 class KeyboardHeroSmoke {
     static void check(boolean value){if(!value)throw new AssertionError();}
     public static void main(String[] args){
+        var keys=new RhythmKeyInput();keys.reset(0);
+        check(keys.poll(8)==8&&keys.poll(8)==0&&keys.poll(0)==0&&keys.poll(8)==8);
+        keys.reset(0);
+        check(keys.event('D',1)==0&&keys.event('F',1)==1&&keys.event('J',1)==2&&keys.event('K',1)==3);
+        check(keys.event('K',0)==-1&&keys.event('K',1)==3&&keys.event('K',2)==-1);
+        check(keys.event('L',1)==3&&keys.event('X',1)==-1&&keys.poll(8)==0);
+        check(keys.event('K',0)==-1&&keys.event('K',1)==3&&keys.poll(0)==0);
+        keys.reset(0);check(keys.poll(8)==8&&keys.event('K',1)==-1&&keys.event('K',0)==-1&&keys.event('K',1)==3);
+        keys.reset(8);check(keys.poll(8)==0&&keys.poll(0)==0&&keys.poll(8)==8);
         var n=new RhythmEngine.Note(1000,0,2,true);
         var second=new RhythmEngine.Note(1500,3,8,false);
         var r=new RhythmEngine(new RhythmEngine.Chart("test","Test",120,2500,RhythmEngine.Difficulty.NORMAL,List.of(n,second)));
@@ -28,7 +37,7 @@ class KeyboardHeroSmoke {
 }
 
 JAVA
-javac -d "$T" src/main/java/uk/bendiebuildstudios/partygames/RhythmEngine.java "$T/KeyboardHeroSmoke.java"
+javac -d "$T" src/main/java/uk/bendiebuildstudios/partygames/RhythmEngine.java src/main/java/uk/bendiebuildstudios/partygames/RhythmKeyInput.java "$T/KeyboardHeroSmoke.java"
 java -cp "$T" uk.bendiebuildstudios.partygames.KeyboardHeroSmoke
 python3 - <<'PY'
 import pathlib,json
