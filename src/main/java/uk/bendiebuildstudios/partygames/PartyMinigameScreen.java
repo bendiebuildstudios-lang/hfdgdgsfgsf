@@ -212,7 +212,7 @@ public final class PartyMinigameScreen extends Screen {
             graphics.centeredText(font, Component.literal(PartyGamesRelayClient.status()), cx, 78, 0xFFB8C8FF);
         } else {
             graphics.centeredText(font, Component.literal(PartyMinigameState.game().name().replace('_',' ')), cx, 54, 0xFFFFD84D);
-            graphics.centeredText(font, Component.literal(PartyMinigameState.status()), cx, 72, 0xFFFFFFFF);
+            if(PartyMinigameState.game()!=PartyMinigameState.Game.MURDER_MYSTERY)graphics.centeredText(font, Component.literal(PartyMinigameState.status()), cx, 72, 0xFFFFFFFF);
             if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && PartyMinigameState.meetingActive())
                 graphics.centeredText(font, Component.literal("MEETING • "+PartyMinigameState.meetingSeconds()+"s LEFT • VOTE OR SKIP"), cx, 132, 0xFFFF7777);
             else if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && PartyMinigameState.lightsSabotaged())
@@ -273,7 +273,7 @@ public final class PartyMinigameScreen extends Screen {
             if (!PartyMinigameState.winner().isEmpty())
                 graphics.centeredText(font, Component.literal(PartyMinigameState.winner()), cx, height - 48, 0xFFFFD84D);
             int logY = height - 105;
-            for (String entry : PartyMinigameState.log()) {
+            for (String entry : PartyMinigameState.game()==PartyMinigameState.Game.MURDER_MYSTERY?java.util.List.<String>of():PartyMinigameState.log()) {
                 graphics.centeredText(font, Component.literal(entry), cx, logY, 0xFFB8C8FF);
                 logY += 12;
             }

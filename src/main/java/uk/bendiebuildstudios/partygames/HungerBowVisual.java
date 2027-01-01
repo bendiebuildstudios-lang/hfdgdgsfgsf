@@ -15,6 +15,12 @@ public final class HungerBowVisual {
     private HungerBowVisual(){}
     public static void begin(LocalPlayer player,ItemStack stack){
         end();var mc=Minecraft.getInstance();
+        if(PartyMystery.playing()){
+            started=lastFrame=0;
+            int ticks=PartyMystery.bowDrawTicks();
+            if(stack!=null&&stack.is(Items.BOW)&&ticks>=0)DRAW.set(new Draw(player,stack,ticks));
+            return;
+        }
         if(!PartyMinigameState.hungerVirtualBowActive()||stack==null||!stack.is(Items.BOW)||mc.gui.screen()!=null||!mc.options.keyUse.isDown()){
             started=lastFrame=0;return;
         }

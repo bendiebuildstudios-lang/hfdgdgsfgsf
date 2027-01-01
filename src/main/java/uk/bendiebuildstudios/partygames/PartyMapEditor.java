@@ -45,7 +45,7 @@ public final class PartyMapEditor {
  private static final List<Point> tasks=new ArrayList<>();
  private static String mapName="";
  private static String activeMap="";
- private static String warpCommand="";
+ private static String warpCommand="",roomDestination="";
  private static String mapTheme="";
  private static String mapGameMode="";
  private static final Set<String> mapGameModes=new LinkedHashSet<>();
@@ -82,6 +82,7 @@ public final class PartyMapEditor {
  public static String taskRoom(int index){return index>=0&&index<taskRooms.size()?taskRooms.get(index):"";}
  public static String activeMapName(){return activeMap;}
  public static String activeWarpCommand(){return warpCommand;}
+ public static String activeRoomDestination(){return roomDestination;}
  public static String activeTheme(){return mapTheme;}
  public static String activeGameMode(){return mapGameMode;}
  public static List<String> activeGameModes(){return List.copyOf(mapGameModes);}
@@ -115,7 +116,7 @@ public final class PartyMapEditor {
  public static synchronized boolean createForMenu(String requestedName,String requestedMode){
   String safe=safeName(requestedName),gameMode=normaliseGameMode(requestedMode);
   if(safe.isBlank()||!List.of("amongus","hidenseek","hotpotato","murdermystery").contains(gameMode)||Files.exists(file(safe))||PartyMapNameRegistry.takenAnywhere(safe))return false;
-  mapName=safe;activeMap=safe;warpCommand="";mapTheme="";mapGameMode=gameMode;mapGameModes.clear();mapGameModes.add(gameMode);
+  mapName=safe;activeMap=safe;warpCommand="";roomDestination=MurderRoomScope.currentDestination();mapTheme="";mapGameMode=gameMode;mapGameModes.clear();mapGameModes.add(gameMode);
   recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();taskModels.clear();rooms.clear();
   meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;boundsPos1=null;boundsPos2=null;lastPoint=null;mode=Mode.PAINT;recording=true;beacons=false;
   try{
@@ -149,7 +150,7 @@ public final class PartyMapEditor {
  }
 
  public static int create(String name,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
-  mapName=safeName(name);activeMap=mapName;warpCommand="";mapTheme="";mapGameMode="";mapGameModes.clear();recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();taskModels.clear();rooms.clear();meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;boundsPos1=null;boundsPos2=null;lastPoint=null;mode=Mode.PAINT;recording=true;
+  mapName=safeName(name);activeMap=mapName;warpCommand="";roomDestination=MurderRoomScope.currentDestination();mapTheme="";mapGameMode="";mapGameModes.clear();recordingY=Integer.MIN_VALUE;lightsTest=false;botSpawns.clear();area.clear();tasks.clear();taskRooms.clear();taskModels.clear();rooms.clear();meetingButton=null;lightsSwitch=null;waypoint=null;waypointTracking=false;boundsPos1=null;boundsPos2=null;lastPoint=null;mode=Mode.PAINT;recording=true;
   source.sendFeedback(Component.literal("§aNew layout "+mapName+". Walk around to record the playable floor. Nothing is built or changed on the server."));completeGuide(0,source);
   return 1;
  }
@@ -171,7 +172,7 @@ public final class PartyMapEditor {
  private static boolean load(String name){
   try{
    JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();
-   lightsTest=false;area.clear();tasks.clear();taskRooms.clear();taskModels.clear();rooms.clear();botSpawns.clear();meetingButton=null;lightsSwitch=null;waypoint=null;warpCommand=root.has("warpCommand")?root.get("warpCommand").getAsString():"";mapTheme=root.has("theme")?root.get("theme").getAsString():"";mapGameMode=root.has("gameMode")?root.get("gameMode").getAsString():"";mapGameModes.clear();if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))mapGameModes.add(normaliseGameMode(v.getAsString()));if(mapGameModes.isEmpty()&&!mapGameMode.isBlank())mapGameModes.add(normaliseGameMode(mapGameMode));area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
+   lightsTest=false;area.clear();tasks.clear();taskRooms.clear();taskModels.clear();rooms.clear();botSpawns.clear();meetingButton=null;lightsSwitch=null;waypoint=null;warpCommand=root.has("warpCommand")?root.get("warpCommand").getAsString():"";roomDestination=MurderRoomScope.key(root.has("roomDestination")?root.get("roomDestination").getAsString():warpCommand);mapTheme=root.has("theme")?root.get("theme").getAsString():"";mapGameMode=root.has("gameMode")?root.get("gameMode").getAsString():"";mapGameModes.clear();if(root.has("gameModes")&&root.get("gameModes").isJsonArray())for(var v:root.getAsJsonArray("gameModes"))mapGameModes.add(normaliseGameMode(v.getAsString()));if(mapGameModes.isEmpty()&&!mapGameMode.isBlank())mapGameModes.add(normaliseGameMode(mapGameMode));area.addAll(readPoints(root.getAsJsonArray("area")));tasks.addAll(readPoints(root.getAsJsonArray("tasks")));
    if(root.has("taskRooms")&&root.get("taskRooms").isJsonArray())for(var v:root.getAsJsonArray("taskRooms"))taskRooms.add(v.getAsString());
    if(root.has("taskModels")&&root.get("taskModels").isJsonArray())for(var v:root.getAsJsonArray("taskModels"))taskModels.add(TaskModel.read(v));
    while(taskRooms.size()<tasks.size())taskRooms.add("");
@@ -258,7 +259,7 @@ public final class PartyMapEditor {
   if(value.startsWith("/"))value=value.substring(1);
   else if(value.matches("[A-Za-z0-9_-]{1,64}")&&!value.equalsIgnoreCase("spawn"))value="warp "+value;
   if(!validTravelCommand(value)){source.sendFeedback(Component.literal("Use a single server command, e.g. /visit Ellaslive or /spawn."));return 0;}
-  mapName=name;activeMap=name;warpCommand=value;
+  mapName=name;activeMap=name;warpCommand=value;roomDestination=MurderRoomScope.key(value);
   try{saveToDisk();source.sendFeedback(Component.literal("§aWarp command saved for "+name+": "+value));return 1;}
   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save warp command: "+ex.getMessage()));return 0;}
  }
@@ -386,7 +387,7 @@ public final class PartyMapEditor {
   return 1;
  }
  private static void saveToDisk()throws IOException{
-  Files.createDirectories(directory());JsonObject root=new JsonObject();root.addProperty("name",mapName);root.addProperty("warpCommand",warpCommand);root.addProperty("theme",mapTheme);root.addProperty("gameMode",mapGameMode);JsonArray modes=new JsonArray();for(String value:mapGameModes)modes.add(value);root.add("gameModes",modes);
+  Files.createDirectories(directory());JsonObject root=new JsonObject();root.addProperty("name",mapName);root.addProperty("warpCommand",warpCommand);root.addProperty("roomDestination",roomDestination);root.addProperty("theme",mapTheme);root.addProperty("gameMode",mapGameMode);JsonArray modes=new JsonArray();for(String value:mapGameModes)modes.add(value);root.add("gameModes",modes);
   JsonArray cells=new JsonArray();for(Point p:area){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());cells.add(a);}
   JsonArray markers=new JsonArray();for(Point p:tasks){JsonArray a=new JsonArray();a.add(p.x());a.add(p.y());a.add(p.z());markers.add(a);}
   root.add("area",cells);root.add("tasks",markers);

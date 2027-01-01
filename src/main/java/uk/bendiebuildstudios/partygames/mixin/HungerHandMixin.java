@@ -40,6 +40,9 @@ public abstract class HungerHandMixin {
         ItemStack actual=uk.bendiebuildstudios.partygames.MemoryBuilders.heldStack();
         if(actual==null)actual=PartyMinigameState.hungerHeldStack();
         if(actual!=null){partyGames$originalMain=mainHandItem;partyGames$replaceMain=true;mainHandItem=actual;}
+        if(PartyMinigameState.mysteryRoomActive()){
+            partyGames$originalOff=offHandItem;partyGames$replaceOff=true;offHandItem=ItemStack.EMPTY;
+        }
         HungerBowVisual.begin(player,actual);
     }
     /** Vanilla 26.2 uses this private renderer once per hand. Substitute the independent
@@ -73,9 +76,10 @@ public abstract class HungerHandMixin {
     /** A bow/map in the real inventory must not suppress the virtual second hand. */
     @Inject(method="evaluateWhichHandsToRender",at=@At("RETURN"),cancellable=true)
     private static void partyGames$rideBothHands(LocalPlayer player,CallbackInfoReturnable<Object> cir){
-        if(!PartyRhythmRideCosmetics.overrideHands()&&!BendieLauncherModel.visible(player))return;
+        boolean mystery=PartyMinigameState.mysteryRoomActive();
+        if(!mystery&&!PartyRhythmRideCosmetics.overrideHands()&&!BendieLauncherModel.visible(player))return;
         Object selection=cir.getReturnValue();if(selection==null||!selection.getClass().isEnum())return;
-        for(Object candidate:selection.getClass().getEnumConstants())if(candidate instanceof Enum<?> value&&value.name().equals("RENDER_BOTH_HANDS")){cir.setReturnValue(candidate);return;}
+        for(Object candidate:selection.getClass().getEnumConstants())if(candidate instanceof Enum<?> value&&value.name().equals(mystery?"RENDER_MAIN_HAND_ONLY":"RENDER_BOTH_HANDS")){cir.setReturnValue(candidate);return;}
     }
     @Inject(method="submitHandsWithItems",at=@At("RETURN"))
     private void partyGames$restoreHand(float partial,PoseStack pose,SubmitNodeCollector collector,LocalPlayer player,int light,CallbackInfo ci){

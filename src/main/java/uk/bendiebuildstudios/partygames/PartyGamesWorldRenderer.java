@@ -976,6 +976,7 @@ public final class PartyGamesWorldRenderer {
                 model.setId(-81000-models.size());models.put(p.id,model);
             }
             double x=p.deadBody?p.deadX:p.botX,y=p.deadBody?p.deadY+.24:p.botY,z=p.deadBody?p.deadZ:p.botZ;
+            if(p.botPositionSet&&!p.deadBody&&!MurderRoomScope.validBot(x,y,z))continue;
             model.setPos(x,y,z);model.setPose(p.deadBody?net.minecraft.world.entity.Pose.SLEEPING:net.minecraft.world.entity.Pose.STANDING);
             var r=mc.getEntityRenderDispatcher().extractEntity(model,1f);
             r.x=x;r.y=y;r.z=z;r.lightCoords=FULL_BRIGHT;r.nameTag=null;state.entityRenderStates.add(r);

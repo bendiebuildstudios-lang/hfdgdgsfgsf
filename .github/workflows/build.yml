@@ -75,6 +75,7 @@ jobs:
           bash tests/parade-cast-smoke.sh
           bash tests/nightshow-smoke.sh
           bash tests/lava-smoke.sh
+          bash tests/mystery-bow-smoke.sh
           mkdir -p /tmp/night-projection-smoke
           javac -d /tmp/night-projection-smoke src/main/java/uk/bendiebuildstudios/partygames/NightShowProjectionLayout.java src/main/java/uk/bendiebuildstudios/partygames/NightShowFrames.java src/main/java/uk/bendiebuildstudios/partygames/NightShowSilhouette.java tests/NightShowProjectionSmoke.java
           java -cp /tmp/night-projection-smoke uk.bendiebuildstudios.partygames.NightShowProjectionSmoke src/main/resources/assets/partygames/nightshow

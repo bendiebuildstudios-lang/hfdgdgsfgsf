@@ -64,6 +64,7 @@ public final class PartyMinigameMapScreen extends Screen {
     static List<String> mapsFor(PartyMinigameState.Game game){return game==PartyMinigameState.Game.HUNGER_GAMES?HungerGamesMapManager.mapNames():PartyMapEditor.savedMapNames(mode(game));}
     public static void openPlay(PartyMinigameState.Game game) {
         if(WorldGameExclusivity.active()){
+            if(PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.MURDER_MYSTERY&&game==PartyMinigameState.Game.MURDER_MYSTERY){Minecraft.getInstance().gui.setScreen(null);return;}
             if(WorldGameExclusivity.main()&&PartyMinigameState.game()==game&&!PartyMinigameState.ejectionPresentation()&&!PartyMinigameState.amongEliminationPresentation()){
                 Minecraft.getInstance().gui.setScreen(game==PartyMinigameState.Game.HUNGER_GAMES&&PartyMinigameState.hungerLobbyActive()?new PartyServerLobbyScreen(true):
                     PartyMinigameState.meetingActive()?new PartyMeetingScreen():new PartyMinigameScreen());

@@ -15,9 +15,10 @@ final class PartyMystery {
     private static final Set<PartyMapEditor.Point> drops=new LinkedHashSet<>();
     static String practiceRole="random";
     private static int cursor,age;
-    private static boolean held;
-    private static int drawTicks;
-    static boolean playing(){return PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.MURDER_MYSTERY;}
+    private static final MysteryBowDraw BOW_DRAW=new MysteryBowDraw();
+    private static int shotAwaitTicks;
+    static void resetBow(){BOW_DRAW.reset();shotAwaitTicks=0;}
+    static boolean playing(){return PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.MURDER_MYSTERY&&PartyMinigameState.mysteryRoomActive();}
     static List<PartyMapEditor.Point> gold(){return List.copyOf(drops);}
     static Vec3 feet(PlayerState p){
         if(p.botPositionSet)return new Vec3(p.botX,p.botY,p.botZ);
@@ -25,7 +26,7 @@ final class PartyMystery {
         return e==null?null:e.position();
     }
     static void begin(List<PlayerState> roster,List<PartyMapEditor.Point> floor,boolean solo){
-        cursor=age=drawTicks=0;held=false;drops.clear();floors.clear();floors.addAll(floor);Collections.shuffle(floors);
+        cursor=age=0;resetBow();drops.clear();floors.clear();floors.addAll(floor);Collections.shuffle(floors);
         int local=roster.indexOf(PartyMinigameState.player(PartyMinigameState.localPlayerId()));
         var killer=roster.get(PartyMysteryRules.killerIndex(roster.size(),local,solo,practiceRole,new Random()));
         for(var p:roster){
@@ -34,7 +35,7 @@ final class PartyMystery {
                 var spot=floors.get(0);p.botPositionSet=true;p.botX=spot.x()+.5;p.botY=spot.y()+1;p.botZ=spot.z()+.5;
             }
         }
-        refill(roster.size(),40);
+        // First refill occurs after the mapped room is active, not before server travel.
     }
     private static void refill(int count,int limit){
         var level=Minecraft.getInstance().level;if(level==null)return;
@@ -49,8 +50,9 @@ final class PartyMystery {
         }
     }
     static boolean tick(List<PlayerState> roster){
-        age++;if(age%4!=0)return false;
-        int before=drops.size();boolean changed=false;
+        age++;int before=drops.size();boolean changed=false;
+        if(age==1)refill(roster.size(),40);
+        if(age%4!=0)return before!=drops.size();
         for(var p:roster){
             if(!p.alive||p.botPositionSet||p.score>=PartyMysteryRules.PRICE||!"INNOCENT".equals(p.role))continue;
             Vec3 v=feet(p);if(v==null)continue;
@@ -67,33 +69,61 @@ final class PartyMystery {
         return changed||before!=drops.size();
     }
     static void chime(int count){PartyGamesAudio.playMinecraftSound(count==10?"entity.player.levelup":"entity.experience_orb.pickup",1f);}
+    private static boolean armed(PlayerState me){return me!=null&&me.alive&&PartyMysteryRules.armed(me.role,me.score)&&shotAwaitTicks<=0;}
     static ItemStack hand(){
         var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());
-        if(me==null||!me.alive)return ItemStack.EMPTY;
+        if(!playing()||me==null||!me.alive)return ItemStack.EMPTY;
         if("KILLER".equals(me.role))return new ItemStack(Items.IRON_SWORD);
-        return PartyMysteryRules.armed(me.role,me.score)?new ItemStack(Items.BOW):ItemStack.EMPTY;
+        return armed(me)?new ItemStack(Items.BOW):ItemStack.EMPTY;
+    }
+    /** Negative means not drawing. Only the render-scope vanilla bow mixin reads this. */
+    static int bowDrawTicks(){
+        var mc=Minecraft.getInstance();
+        var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());
+        return playing()&&armed(me)&&mc.gui.screen()==null&&mc.options.keyUse.isDown()&&BOW_DRAW.drawing()?BOW_DRAW.ticks():-1;
     }
     static void release(){
-        if(!held)return;
-        if(Minecraft.getInstance().options.keyUse.isDown()){drawTicks=Math.min(20,drawTicks+1);return;}
-        held=false;
+        var mc=Minecraft.getInstance();
         var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());
-        if(drawTicks>=3&&me!=null&&me.alive&&PartyMysteryRules.armed(me.role,me.score)){
+        if(me==null||!PartyMysteryRules.armed(me.role,me.score))shotAwaitTicks=0;
+        else if(shotAwaitTicks>0)shotAwaitTicks--;
+        if(BOW_DRAW.tick(mc.options.keyUse.isDown(),playing()&&mc.gui.screen()==null&&armed(me))){
+            // Consume only when the authoritative round owner resolves the action.
+            shotAwaitTicks=40;
             PartyGamesAudio.playMinecraftSound("entity.arrow.shoot",1f);
             PartyMinigameState.requestAction("shoot",null);
         }
-        drawTicks=0;
     }
     static void input(boolean bow){
         var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());
-        if(me==null||!me.alive)return;
+        if(!playing()||me==null||!me.alive)return;
         if(bow){
-            if(held||!PartyMysteryRules.armed(me.role,me.score))return;held=true;drawTicks=0;return;
-        }else{
-            if(!held)PartyMinigameState.swingVirtualWeapon();
-            if(!"KILLER".equals(me.role))return;
+            BOW_DRAW.press(armed(me)&&Minecraft.getInstance().gui.screen()==null);
+            return;
         }
-        PartyMinigameState.requestAction(bow?"shoot":"slash",null);
+        // Cancel immediately and prevent the held use key from re-opening the draw.
+        // No shoot request, gold deduction, or real inventory mutation happens here.
+        if(BOW_DRAW.cancel())return;
+        PartyMinigameState.swingVirtualWeapon();
+        if("KILLER".equals(me.role))PartyMinigameState.requestAction("slash",null);
+    }
+    /** Fixed virtual weapon slot plus separate one-arrow ammo indicator. The real
+     * nine inventory slots are never altered or read. */
+    static void renderHotbar(net.minecraft.client.gui.GuiGraphicsExtractor g,Minecraft mc,PlayerState me){
+        if(!playing()||me==null)return;
+        int cell=20,barX=g.guiWidth()/2-90,barY=g.guiHeight()-29;
+        ItemStack weapon=hand();
+        for(int i=0;i<9;i++){
+            int x=barX+i*cell;
+            g.fill(x,barY,x+19,barY+27,i==0&&me.alive?0xFFFFD84D:0xFF39435A);
+            g.fill(x+1,barY+1,x+18,barY+20,0xDE151923);
+            if(i==0&&!weapon.isEmpty())g.item(weapon,x+1,barY+2);
+            if(i==1&&armed(me)){
+                g.item(new ItemStack(Items.ARROW),x+1,barY+2);
+                g.centeredText(mc.font,net.minecraft.network.chat.Component.literal("1"),x+14,barY+12,0xFFFFFFFF);
+            }
+            g.centeredText(mc.font,net.minecraft.network.chat.Component.literal(i==0?"1":i==1?"•":String.valueOf(i+1)),x+9,barY+20,0xFFB8C1D4);
+        }
     }
     static void attack(PlayerState actor,String action,List<PlayerState> roster){
         boolean bow=action.equals("shoot");

@@ -212,10 +212,19 @@ public final class PartyGamesClient implements ClientModInitializer {
         among.then(commandAlias("meeting", amap.getChild("setmeetingbutton")));
         among.then(ClientCommands.literal("guide").executes(c->PartyMapEditor.guide("amongus",c.getSource())));
         amap.addChild(among.build());
+        var murder=ClientCommands.literal("murdermystery").executes(c->PartyMapEditor.guide("murdermystery",c.getSource()));
+        murder.then(ClientCommands.literal("guide").executes(c->PartyMapEditor.guide("murdermystery",c.getSource())));
+        murder.then(ClientCommands.literal("create").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->PartyMapEditor.create(StringArgumentType.getString(c,"name"),"murdermystery",c.getSource()))));
+        murder.then(ClientCommands.literal("warp").then(ClientCommands.argument("name",StringArgumentType.word()).then(ClientCommands.argument("command",StringArgumentType.greedyString()).executes(c->PartyMapEditor.setWarp(StringArgumentType.getString(c,"name"),StringArgumentType.getString(c,"command"),c.getSource())))));
+        amap.addChild(murder.build());
         for(var game:List.of(PartyMinigameState.Game.AMONG_US,PartyMinigameState.Game.HIDE_AND_SEEK,PartyMinigameState.Game.MURDER_MYSTERY)){
             var cmd=ClientCommands.literal(game==PartyMinigameState.Game.AMONG_US?"amongus":game==PartyMinigameState.Game.MURDER_MYSTERY?"murdermystery":"hidenseek");
             com.mojang.brigadier.Command<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> play=c->deferCommandScreen(()->PartyMinigameMapScreen.openPlay(game));
-            cmd.executes(play).then(ClientCommands.literal("start").executes(play)).then(ClientCommands.literal("startgame").executes(play))
+            com.mojang.brigadier.Command<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> start=game!=PartyMinigameState.Game.MURDER_MYSTERY?play:c->deferCommandScreen(()->{
+                var mc=Minecraft.getInstance();if(PartyMinigameState.active()&&PartyMinigameState.game()==game){mc.gui.setScreen(null);return;}
+                String map=PartyMapEditor.activeMapName();if(!WorldGameExclusivity.active()&&!map.isBlank()&&PartyMapEditor.mapHasGameMode(map,"murdermystery"))PartyGamesMenuScreen.startMinigameWithMap(game,map);else PartyMinigameMapScreen.openPlay(game);
+            });
+            cmd.executes(play).then(ClientCommands.literal("start").executes(start)).then(ClientCommands.literal("startgame").executes(start))
                 .then(mapTest(game))
                 .then(ClientCommands.literal("end").executes(c->{if(PartyMinigameState.game()!=game)return 0;if(!PartyMinigameState.soloTest()&&!PartyGamesRelayClient.isHost())return PartyGameLeave.hostOnly(c.getSource());PartyMinigameState.endByHost();return 1;}))
                 .then(ClientCommands.literal("leave").executes(c->{if(PartyMinigameState.game()!=game)return 0;PartyMinigameState.leaveGame();return 1;}))
@@ -647,6 +656,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if(!overlay)NetworkPlayerScanner.observeSystemMessage(message);
             String text = message.getString();
+            if(!overlay)MurderRoomScope.observeSystem(text);
             handleDailyQuestMessage(text);
             PartyCharactersTracker.acceptServerMessage(text);
             if(!overlay)PartyServerLobby.accept(text);
@@ -675,6 +685,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
         ClientSendMessageEvents.COMMAND.register(command -> {
             NetworkPlayerScanner.observeCommand(command);
+            MurderRoomScope.observe(command);
             String trimmed = command.stripLeading();
             if(trimmed.equalsIgnoreCase("party list"))PartyServerLobby.begin();
             if (trimmed.equalsIgnoreCase("characters")
@@ -1403,7 +1414,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         for(var layer:List.of(VanillaHudElements.HOTBAR,VanillaHudElements.HEALTH_BAR,VanillaHudElements.ARMOR_BAR,VanillaHudElements.FOOD_BAR,VanillaHudElements.INFO_BAR,VanillaHudElements.EXPERIENCE_LEVEL,VanillaHudElements.HELD_ITEM_TOOLTIP))
-            HudElementRegistry.replaceElement(layer,old->(graphics,delta)->{if(!PartyMinigameState.hungerHudActive()&&!MemoryBuilders.controlsActive()&&!BuildGuess.controlsActive()&&!PartyToyMania.controlsActive())old.extractRenderState(graphics,delta);});
+            HudElementRegistry.replaceElement(layer,old->(graphics,delta)->{if(!PartyMinigameState.hungerHudActive()&&!(PartyMystery.playing()&&(layer.equals(VanillaHudElements.HOTBAR)||layer.equals(VanillaHudElements.HELD_ITEM_TOOLTIP)))&&!MemoryBuilders.controlsActive()&&!BuildGuess.controlsActive()&&!PartyToyMania.controlsActive())old.extractRenderState(graphics,delta);});
 
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR,old->(graphics,delta)->{if(!PartyToyMania.controlsActive())old.extractRenderState(graphics,delta);});
         PartyRhythmRideCosmetics.registerHudFilters();

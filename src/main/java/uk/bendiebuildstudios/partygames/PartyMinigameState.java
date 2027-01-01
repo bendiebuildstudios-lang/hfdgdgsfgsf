@@ -102,13 +102,14 @@ public final class PartyMinigameState {
     }
     private static long resultUntil;
     static boolean resultVisible(){return System.currentTimeMillis()<resultUntil;}
-    private static String roundWarp="";
+    private static String roundWarp="",roundRoom="";
+    public static synchronized boolean mysteryRoomActive(){return active&&game==Game.MURDER_MYSTERY&&MurderRoomScope.visible();}
     private static void travel(){
         if(!PartyMapEditor.validTravelCommand(roundWarp))return;
         // Never execute arbitrary commands received from a remote lobby.
         if(soloTest||PartyGamesRelayClient.isHost()||roundWarp.equals(PartyMapEditor.activeWarpCommand())||
             roundWarp.matches("(?i)/?(?:warp|visit) [A-Za-z0-9_-]{1,64}")||roundWarp.matches("(?i)/?spawn"))
-            sendServerCommand(roundWarp);
+            {if(game==Game.MURDER_MYSTERY)MurderRoomScope.observe(roundWarp);sendServerCommand(roundWarp);}
     }
     private static Game game;
     private static boolean active;
@@ -741,7 +742,7 @@ public final class PartyMinigameState {
             activeMapName=HotPotatoMapPolicy.selectedMap(hotPotatoMap,PartyMapEditor.activeMapName());
             mapMeetingButton=null;
         }
-        if ((PartyGamesRelayClient.isHost()||soloTest) && (selected == Game.AMONG_US || selected == Game.HIDE_AND_SEEK)) {
+        if ((PartyGamesRelayClient.isHost()||soloTest) && (selected == Game.AMONG_US || selected == Game.HIDE_AND_SEEK || selected == Game.MURDER_MYSTERY)) {
             if (selected == Game.AMONG_US) {
                 mapTasks.addAll(PartyMapEditor.activeTasks());
                 mapTaskRooms.clear();mapTaskModels.clear();for(int i=0;i<mapTasks.size();i++){mapTaskRooms.add(PartyMapEditor.taskRoom(i));mapTaskModels.add(PartyMapEditor.taskModel(i));}
@@ -865,8 +866,9 @@ public final class PartyMinigameState {
                     if(Minecraft.getInstance().player!=null)Minecraft.getInstance().player.sendSystemMessage(Component.literal(status));
                     return;
                 }
+                if(soloTest)MurderRoomScope.fixBotSpawns(players(),floors);
                 PartyMystery.begin(players(),floors,soloTest);
-                status="Collect 10 gold for one shot. Find the killer.";
+                status="";
             }
             case AMONG_US -> {
                 status = "Crewmates: finish your tasks. Find and vote out the impostor.";
@@ -938,6 +940,10 @@ public final class PartyMinigameState {
             selected==Game.ROCK_PAPER_SCISSORS?"":PartyMapEditor.activeWarpCommand().trim();
         if(roundWarp.isBlank()&&selected==Game.AMONG_US&&!activeMapName.isBlank())roundWarp="warp "+activeMapName;
         if(selected==Game.HOT_POTATO)roundWarp=HotPotatoMapPolicy.travel(activeMapName,roundWarp);
+        if(selected==Game.MURDER_MYSTERY){
+            roundRoom=MurderRoomScope.key(roundWarp);if(roundRoom.isBlank())roundRoom=PartyMapEditor.activeRoomDestination();if(roundRoom.isBlank())roundRoom=MurderRoomScope.currentDestination();
+            MurderRoomScope.begin(roundRoom,mapArea);
+        }else{roundRoom="";MurderRoomScope.clearRound();}
         WorldGameExclusivity.tick();
         PartyMapEditor.finishEditingForGame();
         travel();
@@ -945,6 +951,8 @@ public final class PartyMinigameState {
     }
 
     public static synchronized void tick() {
+        MurderRoomScope.sync();
+        if(!PartyMystery.playing())PartyMystery.resetBow();
         if(!active||game!=Game.HUNGER_GAMES||Minecraft.getInstance().level==null)HungerGroundLoot.clear();
         else if(!soloTest&&!PartyGamesRelayClient.isHost())HungerGroundLoot.tickGuest();
         if(hungerTraining&&Minecraft.getInstance().level!=trainingLevel){stopTraining();HungerPowerups.tickFlight(Minecraft.getInstance(),false);return;}
@@ -970,6 +978,7 @@ public final class PartyMinigameState {
         if(meetingFlashTicks>0)meetingFlashTicks--;
         if(meetingActive&&meetingTicks>0)meetingTicks--;
         if (!active) return;
+        if(game==Game.MURDER_MYSTERY&&!mysteryRoomActive())return;
         if(game==Game.AMONG_US && meetingActive){
             if(PartyGamesRelayClient.isHost()||soloTest){
                 if(meetingTicks<=0){
@@ -2328,7 +2337,7 @@ public final class PartyMinigameState {
     public static synchronized JsonObject snapshot() {
         JsonObject out = new JsonObject();
         out.addProperty("game", game == null ? "" : game.name());
-        out.addProperty("roundWarp",roundWarp);
+        out.addProperty("roundWarp",roundWarp);out.addProperty("roundRoom",roundRoom);
         if(game==Game.HOT_POTATO)out.addProperty("hotPotatoMapChosen",!activeMapName.isBlank());
         out.addProperty("session", snapshotSession);
         out.addProperty("sequence", ++outgoingSequence);
@@ -2492,6 +2501,12 @@ public final class PartyMinigameState {
             if(game==Game.HOT_POTATO&&!HotPotatoMapPolicy.remoteSelected(in.has("hotPotatoMapChosen")&&in.get("hotPotatoMapChosen").getAsBoolean(),activeMapName)){
                 roundWarp="";activeMapName="";
             }
+            if(game==Game.MURDER_MYSTERY&&active){
+                if(!wasActive||previousRound!=round){
+                    roundRoom=MurderRoomScope.key(in.has("roundRoom")?in.get("roundRoom").getAsString():roundWarp);
+                    MurderRoomScope.begin(roundRoom,List.of());
+                }
+            }else{roundRoom="";MurderRoomScope.clearRound();}
             if(active&&(!wasActive||previousRound!=round||(!wasMeeting&&meetingActive)))travel();
             if(wasActive&&!active)resultUntil=System.currentTimeMillis()+6000;
             lightsSabotaged=in.has("lightsSabotaged") && in.get("lightsSabotaged").getAsBoolean();
@@ -2574,6 +2589,7 @@ public final class PartyMinigameState {
             if(in.has("mapArea")&&in.get("mapArea").isJsonArray()) for(var value:in.getAsJsonArray("mapArea")){
                 JsonArray coords=value.getAsJsonArray();if(coords.size()==3)mapArea.add(new PartyMapEditor.Point(coords.get(0).getAsInt(),coords.get(1).getAsInt(),coords.get(2).getAsInt()));
             }
+            if(active&&game==Game.MURDER_MYSTERY)MurderRoomScope.setArea(mapArea);
             mapTasks.clear();mapTaskRooms.clear();mapTaskModels.clear();
             if(in.has("mapTasks")&&in.get("mapTasks").isJsonArray()) for(var value:in.getAsJsonArray("mapTasks")){
                 JsonArray coords=value.getAsJsonArray();if(coords.size()==3)mapTasks.add(new PartyMapEditor.Point(coords.get(0).getAsInt(),coords.get(1).getAsInt(),coords.get(2).getAsInt()));
