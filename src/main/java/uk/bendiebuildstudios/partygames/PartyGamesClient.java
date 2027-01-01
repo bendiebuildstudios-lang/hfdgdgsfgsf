@@ -1395,6 +1395,8 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("tabletop").executes(ctx->{PartyGamesMenuScreen.openTabletopGames();return 1;}));
             dispatcher.register(BendieFireworkLauncher.command());
             dispatcher.register(NetworkPlayerScanner.commands());
+            dispatcher.register(NearbyPlayerVisibility.hideCommand());
+            dispatcher.register(NearbyPlayerVisibility.showCommand());
             organizeCommands(dispatcher);
         });
 
