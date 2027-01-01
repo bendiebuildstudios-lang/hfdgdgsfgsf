@@ -97,6 +97,8 @@ jobs:
           bash tests/ride-smoke.sh
           javac -d /tmp/lyric-markers src/main/java/uk/bendiebuildstudios/partygames/RideLyricMarkers.java tests/RideLyricMarkersSmoke.java
           java -cp /tmp/lyric-markers uk.bendiebuildstudios.partygames.RideLyricMarkersSmoke
+          javac -d /tmp/ride-lyric-draft src/main/java/uk/bendiebuildstudios/partygames/{RideLyricDraft,RideLyricMarkers,RideLyrics}.java tests/RideLyricDraftSmoke.java
+          java -cp /tmp/ride-lyric-draft uk.bendiebuildstudios.partygames.RideLyricDraftSmoke
           mkdir -p /tmp/ridefx-test
           javac -d /tmp/ridefx-test src/main/java/uk/bendiebuildstudios/partygames/RhythmRideEffects.java tests/RhythmRideEffectsSmoke.java
           java -cp /tmp/ridefx-test uk.bendiebuildstudios.partygames.RhythmRideEffectsSmoke
