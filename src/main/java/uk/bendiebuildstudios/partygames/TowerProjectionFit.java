@@ -33,6 +33,24 @@ final class TowerProjectionFit {
         if(best<.30)throw new IllegalArgumentException("Facade does not match the Tower outline reliably. Tighten the region or remove obstructing scenery.");
         return new Result(rect,best,countY[0]>Math.max(2,cols/8));
     }
+    record Edge(int x,int y,int x2,int y2,int owner){}
+    /** Only exterior-connected air borders: internal window holes are not part of silhouette. */
+    static java.util.List<Edge> outerEdges(boolean[] mask,int cols,int rows){
+        int w=cols+2,h=rows+2;boolean[] exterior=new boolean[w*h];int[] queue=new int[w*h];int head=0,tail=0;exterior[0]=true;queue[tail++]=0;
+        while(head<tail){int q=queue[head++],x=q%w,y=q/w;for(int[] d:new int[][]{{-1,0},{1,0},{0,-1},{0,1}}){int X=x+d[0],Y=y+d[1];if(X<0||Y<0||X>=w||Y>=h)continue;int i=Y*w+X;if(exterior[i]||(X>0&&X<=cols&&Y>0&&Y<=rows&&mask[(Y-1)*cols+X-1]))continue;exterior[i]=true;queue[tail++]=i;}}
+        var out=new java.util.ArrayList<Edge>();
+        for(int y=0;y<rows;y++)for(int x=0;x<cols;x++){int owner=y*cols+x;if(!mask[owner])continue;int q=(y+1)*w+x+1;if(exterior[q-1])out.add(new Edge(x,y,x,y+1,owner));if(exterior[q+1])out.add(new Edge(x+1,y,x+1,y+1,owner));if(exterior[q-w])out.add(new Edge(x,y,x+1,y,owner));if(exterior[q+w])out.add(new Edge(x,y+1,x+1,y+1,owner));}
+        return java.util.List.copyOf(out);
+    }
+    /** Check added band connects under actual facade, not an isolated wide ground/road stripe. */
+    static boolean credibleExtension(boolean[] mask,int cols,int rows,int oldBottom){
+        if(oldBottom<1||oldBottom>=rows-1)return false;
+        int connected=0;for(int x=0;x<cols;x++)if(mask[(oldBottom-1)*cols+x]&&mask[oldBottom*cols+x])connected++;
+        if(connected<Math.max(3,cols/10))return false;
+        int wide=0,occupied=0;
+        for(int y=0;y<oldBottom;y++){int n=0;for(int x=0;x<cols;x++)if(mask[y*cols+x])n++;if(n>=cols*.94)wide++;occupied+=n;}
+        return occupied>=oldBottom*cols*.15&&(wide<Math.max(1,oldBottom/2)||connected>=cols*.65);
+    }
     static double score(boolean[] mask,int cols,int rows,Rect r,boolean mirrored){
         int intersection=0,union=0;
         for(int y=0;y<rows;y++)for(int x=0;x<cols;x++){

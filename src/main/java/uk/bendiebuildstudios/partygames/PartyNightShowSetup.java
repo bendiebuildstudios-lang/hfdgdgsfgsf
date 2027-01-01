@@ -130,7 +130,8 @@ public final class PartyNightShowSetup {
     private static final Map<String,String> selected=new HashMap<>();
     private static boolean loaded;
     private static String previewName="",silhouetteName="";
-    private static Object previewWorld,silhouetteWorld;
+    private static Object previewWorld,silhouetteWorld,actualOutlineWorld;
+    private static List<PartyNightShow.ScanEdge> actualOutline=List.of();
     private static Scan scan;
     private static final int MAX_FACADE=4096;
     private static final class Scan{
@@ -244,6 +245,7 @@ public final class PartyNightShowSetup {
     private static void commit(Stage s,boolean outline) throws Exception{
         String k=key(s.worldKey(),s.name());Stage old=stages.put(k,s);String before=selected.put(s.worldKey(),s.name());
         try{save();}catch(Exception e){if(old==null)stages.remove(k);else stages.put(k,old);if(before==null)selected.remove(s.worldKey());else selected.put(s.worldKey(),before);throw e;}
+        actualOutline=List.of();actualOutlineWorld=null;
         if(outline&&!silhouetteActive(s)){previewName=s.name();previewWorld=Minecraft.getInstance().level;}
     }
     private static int create(String name,FabricClientCommandSource src){
@@ -323,12 +325,12 @@ public final class PartyNightShowSetup {
         return s.geometry(x,s.minY(),z,x+sx-1,s.minY()+height-1,z+sz-1,s.facing(),null);
     }
     private static boolean silhouetteActive(Stage s){return s!=null&&silhouetteWorld==Minecraft.getInstance().level&&silhouetteName.equalsIgnoreCase(s.name());}
-    static void hideAlignmentOutline(){silhouetteName="";silhouetteWorld=null;}
+    static void hideAlignmentOutline(){silhouetteName="";silhouetteWorld=null;actualOutline=List.of();actualOutlineWorld=null;}
     private static int silhouette(String name,FabricClientCommandSource src){
         try{if(PartyNightShow.active())return say(src,"Stop the show before calibrating.",false);Stage s=require(name);
             if(silhouetteActive(s)){hideAlignmentOutline();return say(src,"Tower silhouette hidden.",true);}
             if(s.width()<2||s.height()<2)return say(src,"Set a rough box first: /amap show resize <width> <height> <depth> "+s.name(),false);
-            previewName="";previewWorld=null;silhouetteName=s.name();silhouetteWorld=Minecraft.getInstance().level;
+            hideAlignmentOutline();previewName="";previewWorld=null;silhouetteName=s.name();silhouetteWorld=Minecraft.getInstance().level;
             selected.put(s.worldKey(),s.name());PartyNightShow.hideProjectionPreview();
             return say(src,"Tower-shaped alignment outline enabled. Align from the audience, then move, resize, scale or rotate it. This is a preview only.",true);
         }catch(Exception e){return say(src,e.getMessage(),false);}
@@ -360,7 +362,7 @@ public final class PartyNightShowSetup {
         try{if(scan!=null)throw new IllegalArgumentException("A facade scan is already running.");var c=Minecraft.getInstance();if(c.level==null)throw new IllegalStateException("Join the world first.");Stage s=require(name);ensureMapping(s);var survey=TowerSurveyEditor.surveyView();scan=new Scan(s,c.level,survey);return say(src,"Scanning front facade from "+s.facing().name().toLowerCase(Locale.ROOT)+(survey==null?". Only loaded world blocks will be sampled.":". Using retained imported hologram blocks, NOT terrain."+surveyAnchorWarning()),true);}catch(Exception e){return say(src,e.getMessage(),false);}
     }
     public static void tick(){
-        TowerAreaSurvey.tick();TowerSurveyOverlay.tick();PartyNightShowHideArea.tick();var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";if(c.level!=silhouetteWorld)hideAlignmentOutline();
+        TowerAreaSurvey.tick();TowerSurveyOverlay.tick();PartyNightShowHideArea.tick();var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";if(c.level!=silhouetteWorld){silhouetteName="";silhouetteWorld=null;}if(c.level!=actualOutlineWorld){actualOutline=List.of();actualOutlineWorld=null;}
         if(scan==null)return;Scan active=scan;
         if(c.level==null||c.level!=active.world||named(active.stage.name())!=active.stage||active.survey!=null&&!TowerSurveyEditor.surveyUnchanged(active.survey)){scan=null;notice("Facade scan cancelled because the world, stage or imported survey/anchor changed.");return;}
         Stage s=active.stage;int budget=Math.max(1,Math.min(128,8192/s.depth()));
@@ -589,7 +591,9 @@ public final class PartyNightShowSetup {
         var depth=ClientCommands.argument("blocks",DoubleArgumentType.doubleArg(.003,4)).executes(c->projectionUpdate("",c.getSource(),p->p.depth(DoubleArgumentType.getDouble(c,"blocks")))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->projectionUpdate(StringArgumentType.getString(c,"name"),c.getSource(),p->p.depth(DoubleArgumentType.getDouble(c,"blocks")))));
         root.then(ClientCommands.literal("depth").then(depth));
         root.then(namedCommand("align",(name,src)->alignProjection(name,src)));
-        root.then(namedCommand("autofit",(name,src)->autoFitProjection(name,src)));
+        var autofit=namedCommand("autofit",(name,src)->autoFitProjection(name,src));autofit.then(namedCommand("extend",(name,src)->autoExtendProjection(name,src)));root.then(autofit);
+        root.then(namedCommand("scanoutline",(name,src)->scanOutline(name,src)));root.then(namedCommand("actualoutline",(name,src)->scanOutline(name,src)));
+        root.then(namedCommand("undoextend",(name,src)->undoExtension(name,src)));
         root.then(namedCommand("unfit",(name,src)->projectionUpdate(name,src,p->p.clearFit())));
         var angle=ClientCommands.argument("degrees",DoubleArgumentType.doubleArg(-180,180)).executes(c->projectionUpdate("",c.getSource(),p->p.angle(DoubleArgumentType.getDouble(c,"degrees")))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->projectionUpdate(StringArgumentType.getString(c,"name"),c.getSource(),p->p.angle(DoubleArgumentType.getDouble(c,"degrees")))));
         root.then(ClientCommands.literal("angle").then(angle));
@@ -627,6 +631,43 @@ public final class PartyNightShowSetup {
         if(!p.has("fit")||!p.get("fit").isJsonObject())return null;
         var f=p.getAsJsonObject("fit");return new FitCalibration(new TowerProjectionFit.Rect(f.get("left").getAsDouble(),f.get("bottom").getAsDouble(),f.get("width").getAsDouble(),f.get("height").getAsDouble()),f.get("previousScale").getAsDouble(),f.get("previousShiftX").getAsDouble(),f.get("previousShiftY").getAsDouble(),f.has("previousAngle")?f.get("previousAngle").getAsDouble():null,f.get("previousSmooth").getAsBoolean());
     }
+    private static double fitAngle(Stage s){
+        Double angle=s.projection().angle();if(angle!=null)return angle;
+        Point pos=s.viewer()!=null?s.viewer():feet();double dx=pos.x()-(s.minX()+s.maxX()+1)*.5,dz=pos.z()-(s.minZ()+s.maxZ()+1)*.5;
+        if(Math.hypot(dx,dz)<2)throw new IllegalArgumentException("Stand outside the Tower at the audience viewing location.");
+        return Math.toDegrees(Math.atan2(dx,-dz));
+    }
+    private static int scanOutline(String name,FabricClientCommandSource src){
+        try{if(PartyNightShow.active())return say(src,"Stop the active show first.",false);Stage s=require(name);var edges=PartyNightShow.actualOutline(s,fitAngle(s));
+            hideAlignmentOutline();PartyNightShow.hideProjectionPreview();previewName="";previewWorld=null;actualOutline=edges;actualOutlineWorld=Minecraft.getInstance().level;
+            return say(src,"Actual scanned facade outline ("+edges.size()+" exterior edges) shown in orange. This is the loaded block silhouette, not the reference template. View from the saved angle; /amap show projection hide to dismiss.",true);
+        }catch(Exception e){return say(src,e.getMessage(),false);}
+    }
+    private static String extensionBackupName(Stage s){String n=s.name();return n.length()<=27?n+"-beforeextend":n.substring(0,19)+"-beforeextend-"+Integer.toUnsignedString(n.toLowerCase(Locale.ROOT).hashCode(),36);}
+    private static int autoExtendProjection(String name,FabricClientCommandSource src){
+        try{
+            if(PartyNightShow.active())return say(src,"Stop the active show first.",false);
+            Stage s=require(name);ensureMapping(s);String backupName=extensionBackupName(s);
+            if(stages.size()>=64)return say(src,"Stage limit reached; cannot create a safe extension backup. Nothing changed.",false);
+            if(named(backupName)!=null)return say(src,"Backup "+backupName+" already exists. Restore or rename it before another automatic extension; nothing overwritten.",false);
+            double angle=fitAngle(s);var expansion=PartyNightShow.autoExtend(s,angle);int n=expansion.blocks();
+            var facade=s.facade().stream().map(f->new Facade(f.x(),f.y(),f.z(),f.u(),f.v()+n)).toList();
+            Stage expanded=new Stage(s.name(),s.worldKey(),s.dimension(),s.minX(),s.minY()-n,s.minZ(),s.maxX(),s.maxY(),s.maxZ(),s.facing(),s.viewer(),s.center(),s.warp(),facade,s.watchRadius(),s.projection(),s.mapping());
+            var survey=TowerSurveyEditor.surveyView();if(survey!=null)expanded=expanded.withMapping(mappingFor(survey).preferKnown(s.mapping()));
+            var fit=PartyNightShow.autoFit(expanded,angle);
+            if(fit.score()<.45||fit.score()<expansion.score()-.10)return say(src,"Lower facade fit did not verify reliably; no bounds changed.",false);
+            Stage backup=s.copyTo(backupName,s.worldKey(),s.dimension(),0,0,0);
+            commit(backup,false);commit(expanded.withProjection(s.projection().fitted(fit.rect(),angle)),false);
+            hideAlignmentOutline();
+            return say(src,"Extended "+s.name()+" down "+n+" blocks and autofitted ("+Math.round(fit.score()*100)+"% silhouette overlap). Original saved as "+backupName+". /amap show projection undoextend "+s.name()+" restores the exact prior stage. "+(fit.bottomClipped()?"Lower boundary still touches solid facade; inspect before showing.":""),true);
+        }catch(Exception e){return say(src,e.getMessage(),false);}
+    }
+    private static int undoExtension(String name,FabricClientCommandSource src){
+        try{if(PartyNightShow.active())return say(src,"Stop the active show first.",false);Stage s=require(name),backup=named(extensionBackupName(s));
+            if(backup==null||!backup.worldKey().equals(s.worldKey())||!backup.dimension().equals(s.dimension())||backup.minX()!=s.minX()||backup.maxX()!=s.maxX()||backup.minZ()!=s.minZ()||backup.maxZ()!=s.maxZ()||backup.maxY()!=s.maxY()||backup.minY()-s.minY()<3||backup.minY()-s.minY()>32)return say(src,"No matching extension backup in this world.",false);
+            commit(backup.copyTo(s.name(),s.worldKey(),s.dimension(),0,0,0),false);hideAlignmentOutline();return say(src,"Restored "+s.name()+" from "+backup.name()+". Backup preserved.",true);
+        }catch(Exception e){return say(src,e.getMessage(),false);}
+    }
     private static int autoFitProjection(String name,FabricClientCommandSource src){
         try{
             if(PartyNightShow.active())return say(src,"Stop the active show first.",false);
@@ -645,7 +686,7 @@ public final class PartyNightShowSetup {
     private static int projectionUpdate(String name,FabricClientCommandSource src,java.util.function.UnaryOperator<Projection> change){
         try{if(PartyNightShow.active())return say(src,"Stop the active show before adjusting projection alignment.",false);Stage s=require(name);Stage next=s.withProjection(change.apply(s.projection()));if(!Objects.equals(s.projection().droneAnchor(),next.projection().droneAnchor()))ensureMapping(s);commit(next,false);var p=next.projection();return say(src,"Saved projection for "+next.name()+": scale "+p.scale()+", shift "+p.shiftX()+"/"+p.shiftY()+", depth "+p.depth()+", angle "+(p.angle()==null?"cardinal":String.format(Locale.ROOT,"%.1f°",p.angle()))+", "+(p.smooth()?"smooth":"wrap")+(p.mirrored()?", mirrored":"")+(p.fit()!=null?", autofitted":"")+", opacity "+p.opacity()+"×, drones "+p.droneSize()+"× "+(p.droneAnchor()==null?"default anchor":"custom anchor")+". Facade scan retained.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
     }
-    public static boolean visible(){return TowerSurveyOverlay.visible()||PartyNightShowHideArea.previewVisible()||!previewName.isBlank()&&previewWorld==Minecraft.getInstance().level||!silhouetteName.isBlank()&&silhouetteWorld==Minecraft.getInstance().level;}
+    public static boolean visible(){return !actualOutline.isEmpty()&&actualOutlineWorld==Minecraft.getInstance().level||TowerSurveyOverlay.visible()||PartyNightShowHideArea.previewVisible()||!previewName.isBlank()&&previewWorld==Minecraft.getInstance().level||!silhouetteName.isBlank()&&silhouetteWorld==Minecraft.getInstance().level;}
     private static void line(VertexConsumer out,PoseStack.Pose pose,double a,double b,double c,double x,double y,double z,int color,float width){
         double dx=x-a,dy=y-b,dz=z-c,len=Math.sqrt(dx*dx+dy*dy+dz*dz);if(len<1e-5)return;
         out.addVertex(pose,(float)a,(float)b,(float)c).setColor((color>>16)&255,(color>>8)&255,color&255,(color>>>24)&255).setNormal(pose,(float)(dx/len),(float)(dy/len),(float)(dz/len)).setLineWidth(width);
@@ -653,6 +694,7 @@ public final class PartyNightShowSetup {
     }
     public static void render(LevelRenderContext ctx,PoseStack stack){
         TowerSurveyOverlay.render(ctx,stack);PartyNightShowHideArea.renderPreview(ctx,stack);
+        if(!actualOutline.isEmpty()&&actualOutlineWorld==Minecraft.getInstance().level){var edges=actualOutline;ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->{for(var e:edges){var a=e.a();var b=e.b();line(out,pose,a.x(),a.y(),a.z(),b.x(),b.y(),b.z(),0xffff9e36,5);}});return;}
         if(!silhouetteName.isBlank()&&silhouetteWorld==Minecraft.getInstance().level){
             Stage st=named(silhouetteName);
             if(st!=null){var p=st.projection();Point origin=st.center();double angle=p.angle()==null?Math.toDegrees(Math.atan2(st.facing().dx(),-st.facing().dz())):p.angle();

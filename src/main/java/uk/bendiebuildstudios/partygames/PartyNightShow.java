@@ -355,7 +355,7 @@ public final class PartyNightShow {
         return List.copyOf(out);
     }
     /** Explicit bounded silhouette fit from the same audience-facing solid sample rule used for wrap. */
-    static TowerProjectionFit.Result autoFit(PartyNightShowSetup.Stage s,double angle){
+    private static FacadeMask facadeMask(PartyNightShowSetup.Stage s,double angle,int minY,int rows){
         var level=Minecraft.getInstance().level;if(level==null)throw new IllegalArgumentException("No loaded Tower world.");
         var survey=TowerSurveyEditor.surveyView();var c=s.center();
         if(c==null||s.height()<2)throw new IllegalArgumentException("Set the stage bounds first.");
@@ -366,27 +366,67 @@ public final class PartyNightShow {
         }
         double vx=-nx,vz=-nz,deltaX=Math.abs(vx)<1e-7?Double.POSITIVE_INFINITY:1/Math.abs(vx),deltaZ=Math.abs(vz)<1e-7?Double.POSITIVE_INFINITY:1/Math.abs(vz),front=d1+.015,extent=d1-d0+.05;
         int stepX=vx>0?1:-1,stepZ=vz>0?1:-1,raySteps=Math.min(520,s.maxX()-s.minX()+s.maxZ()-s.minZ()+8);
-        int cols=64,rows=64,unknown=0;boolean[] occupancy=new boolean[cols*rows];var block=new net.minecraft.core.BlockPos.MutableBlockPos();
+        int cols=64;int height=s.maxY()-minY+1;boolean[] occupancy=new boolean[cols*rows],unknown=new boolean[cols*rows];double[] depths=new double[cols*rows];var block=new net.minecraft.core.BlockPos.MutableBlockPos();
         for(int row=0;row<rows;row++)for(int col=0;col<cols;col++){
-            double u=u0+(u1-u0)*(col+.5)/cols,y=s.minY()+s.height()*(row+.5)/rows;
+            double u=u0+(u1-u0)*(col+.5)/cols,y=minY+height*(row+.5)/rows;
             double sx=c.x()+rx*u+nx*front,sz=c.z()+rz*u+nz*front;
             int iy=(int)Math.floor(y),ix=(int)Math.floor(sx),iz=(int)Math.floor(sz);
             double nextX=Double.isInfinite(deltaX)?deltaX:((stepX>0?ix+1:ix)-sx)/vx,nextZ=Double.isInfinite(deltaZ)?deltaZ:((stepZ>0?iz+1:iz)-sz)/vz,travel=0;
             for(int steps=0;steps<raySteps&&travel<=extent;steps++){
-                if(ix>=s.minX()&&ix<=s.maxX()&&iz>=s.minZ()&&iz<=s.maxZ()&&iy>=s.minY()&&iy<=s.maxY()){
+                if(ix>=s.minX()&&ix<=s.maxX()&&iz>=s.minZ()&&iz<=s.maxZ()&&iy>=minY&&iy<=s.maxY()){
                     block.set(ix,iy,iz);
                     int sample;
                     if(survey!=null)sample=survey.surfaceSample(ix,iy,iz);
                     else if(!level.hasChunkAt(block))sample=-1;
                     else {var state=level.getBlockState(block);sample=!state.isAir()&&!state.is(net.minecraft.tags.BlockTags.LEAVES)&&state.getFluidState().isEmpty()?1:0;}
-                    if(sample<0){unknown++;break;}
-                    if(sample>0){occupancy[row*cols+col]=true;break;}
+                    if(sample<0){unknown[row*cols+col]=true;break;}
+                    if(sample>0){occupancy[row*cols+col]=true;depths[row*cols+col]=front-travel+.08;break;}
                 }
                 if(nextX<nextZ){travel=nextX;nextX+=deltaX;ix+=stepX;}else{travel=nextZ;nextZ+=deltaZ;iz+=stepZ;}
             }
         }
-        if(unknown>cols*rows/5)throw new IllegalArgumentException("Too much of the Tower is not loaded. Move closer or import the full edited survey first.");
-        return TowerProjectionFit.fit(occupancy,cols,rows,s.projection().mirrored());
+        return new FacadeMask(occupancy,unknown,depths,cols,rows,minY,height,u0,u1,c,nx,nz);
+    }
+    record ScanEdge(PartyNightShowSetup.Point a,PartyNightShowSetup.Point b){}
+    private record FacadeMask(boolean[] occupied,boolean[] unknown,double[] depths,int cols,int rows,int minY,int height,double u0,double u1,PartyNightShowSetup.Point center,double nx,double nz){
+        int unknownCount(int startRow){int n=0;for(int i=startRow*cols;i<unknown.length;i++)if(unknown[i])n++;return n;}
+        boolean[] cropped(int startRow){return java.util.Arrays.copyOfRange(occupied,startRow*cols,occupied.length);}
+        PartyNightShowSetup.Point point(int x,int y,double d){double u=u0+(u1-u0)*x/cols,v=minY+(double)height*y/rows;return new PartyNightShowSetup.Point(center.x()+nz*u+nx*d,v,center.z()-nx*u+nz*d);}
+    }
+    static TowerProjectionFit.Result autoFit(PartyNightShowSetup.Stage s,double angle){
+        var m=facadeMask(s,angle,s.minY(),64);
+        if(m.unknownCount(0)>m.cols()*m.rows()/5)throw new IllegalArgumentException("Too much of the Tower is not loaded. Move closer or import the full edited survey first.");
+        return TowerProjectionFit.fit(m.occupied(),m.cols(),m.rows(),s.projection().mirrored());
+    }
+    static java.util.List<ScanEdge> actualOutline(PartyNightShowSetup.Stage s,double angle){
+        var m=facadeMask(s,angle,s.minY(),96);var edges=TowerProjectionFit.outerEdges(m.occupied(),m.cols(),m.rows());
+        if(edges.isEmpty()||m.unknownCount(0)>m.cols()*m.rows()/5)throw new IllegalArgumentException("Not enough loaded facade. Move closer or import the full edited survey first.");
+        var out=new java.util.ArrayList<ScanEdge>(edges.size());
+        for(var e:edges){double d=m.depths()[e.owner()];out.add(new ScanEdge(m.point(e.x(),e.y(),d),m.point(e.x2(),e.y2(),d)));}
+        return java.util.List.copyOf(out);
+    }
+    record Extension(int blocks,double score){}
+    static Extension autoExtend(PartyNightShowSetup.Stage s,double angle){
+        int sx=s.maxX()-s.minX()+1,sz=s.maxZ()-s.minZ()+1;
+        int max=Math.min(32,Math.min(256-s.height(),(int)(TowerSurveyModel.MAX_VOLUME/((long)sx*sz))-s.height()));
+        max=Math.min(max,s.minY()+2048);var survey=TowerSurveyEditor.surveyView();
+        if(survey!=null)max=Math.min(max,s.minY()-survey.oy());
+        if(max<3)throw new IllegalArgumentException("No verified lower survey space within the stage limit. Use a larger edited survey or choose a manual lower bound.");
+        var m=facadeMask(s,angle,s.minY()-max,96);
+        int oldStart=(int)Math.round(max*(double)m.rows()/m.height());
+        double baseline=0;
+        if(m.unknownCount(oldStart)>(m.rows()-oldStart)*m.cols()/5)throw new IllegalArgumentException("Current facade is not fully loaded; move closer or use the edited survey.");
+        try{baseline=TowerProjectionFit.fit(m.cropped(oldStart),m.cols(),m.rows()-oldStart,s.projection().mirrored()).score();}catch(IllegalArgumentException ignored){}
+        int bestN=0;double best=baseline;
+        for(int n=3;n<=max;n+=2){
+            int start=(int)Math.round((max-n)*(double)m.rows()/m.height()),added=oldStart-start,rows=m.rows()-start;
+            if(added<1||m.unknownCount(start)>rows*m.cols()/5)continue;
+            boolean[] mask=m.cropped(start);
+            if(!TowerProjectionFit.credibleExtension(mask,m.cols(),rows,added))continue;
+            try{var result=TowerProjectionFit.fit(mask,m.cols(),rows,s.projection().mirrored());if(result.score()>=.45&&result.score()>best+.008){best=result.score();bestN=n;}}catch(IllegalArgumentException ignored){}
+        }
+        if(bestN==0||best<baseline+.035)throw new IllegalArgumentException("Couldn't reliably identify a lower facade rather than ground/scenery. Use /amap show expand bottom <blocks> then scanoutline and autofit; no bounds changed.");
+        return new Extension(bestN,best);
     }
     private record VisibleFace(int x,int y,int z,int nx,int nz){}
     /** Project original pixels orthographically onto true exposed block faces, not a floating screen. */
