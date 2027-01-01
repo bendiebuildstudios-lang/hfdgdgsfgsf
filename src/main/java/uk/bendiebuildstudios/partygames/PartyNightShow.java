@@ -311,8 +311,9 @@ public final class PartyNightShow {
         for(double x:new double[]{s.minX()-c.x(),s.maxX()+1-c.x()})for(double z:new double[]{s.minZ()-c.z(),s.maxZ()+1-c.z()}){
             double u=x*rx+z*rz,d=x*nx+z*nz;u0=Math.min(u0,u);u1=Math.max(u1,u);d0=Math.min(d0,d);d1=Math.max(d1,d);
         }
-        double imageW=(u1-u0)*p.scale(),imageH=s.height()*p.scale();
-        double left=(u0+u1-imageW)*.5+p.shiftX(),bottom=s.minY()-c.y()+(s.height()-imageH)*.5+p.shiftY();
+        double baseW=u1-u0,baseH=s.height(),baseLeft=u0,baseBottom=s.minY()-c.y();var fit=p.fittedRect();
+        if(fit!=null){baseLeft+=baseW*fit.left();baseBottom+=baseH*fit.bottom();baseW*=fit.width();baseH*=fit.height();}
+        double imageW=baseW*p.scale(),imageH=baseH*p.scale(),left=baseLeft+(baseW-imageW)*.5+p.shiftX(),bottom=baseBottom+(baseH-imageH)*.5+p.shiftY();
         double dw=imageW/w,dh=imageH/h,maxY=s.maxY()+1-c.y(),minY=s.minY()-c.y();
         var out=new ArrayList<Cell>(Math.min(MAX_HD_CELLS,w*h));
         var block=new net.minecraft.core.BlockPos.MutableBlockPos();
@@ -353,6 +354,40 @@ public final class PartyNightShow {
         }
         return List.copyOf(out);
     }
+    /** Explicit bounded silhouette fit from the same audience-facing solid sample rule used for wrap. */
+    static TowerProjectionFit.Result autoFit(PartyNightShowSetup.Stage s,double angle){
+        var level=Minecraft.getInstance().level;if(level==null)throw new IllegalArgumentException("No loaded Tower world.");
+        var survey=TowerSurveyEditor.surveyView();var c=s.center();
+        if(c==null||s.height()<2)throw new IllegalArgumentException("Set the stage bounds first.");
+        double nx=Math.sin(Math.toRadians(angle)),nz=-Math.cos(Math.toRadians(angle)),rx=nz,rz=-nx;
+        double u0=Double.POSITIVE_INFINITY,u1=Double.NEGATIVE_INFINITY,d0=Double.POSITIVE_INFINITY,d1=Double.NEGATIVE_INFINITY;
+        for(double x:new double[]{s.minX()-c.x(),s.maxX()+1-c.x()})for(double z:new double[]{s.minZ()-c.z(),s.maxZ()+1-c.z()}){
+            double u=x*rx+z*rz,d=x*nx+z*nz;u0=Math.min(u0,u);u1=Math.max(u1,u);d0=Math.min(d0,d);d1=Math.max(d1,d);
+        }
+        double vx=-nx,vz=-nz,deltaX=Math.abs(vx)<1e-7?Double.POSITIVE_INFINITY:1/Math.abs(vx),deltaZ=Math.abs(vz)<1e-7?Double.POSITIVE_INFINITY:1/Math.abs(vz),front=d1+.015,extent=d1-d0+.05;
+        int stepX=vx>0?1:-1,stepZ=vz>0?1:-1,raySteps=Math.min(520,s.maxX()-s.minX()+s.maxZ()-s.minZ()+8);
+        int cols=64,rows=64,unknown=0;boolean[] occupancy=new boolean[cols*rows];var block=new net.minecraft.core.BlockPos.MutableBlockPos();
+        for(int row=0;row<rows;row++)for(int col=0;col<cols;col++){
+            double u=u0+(u1-u0)*(col+.5)/cols,y=s.minY()+s.height()*(row+.5)/rows;
+            double sx=c.x()+rx*u+nx*front,sz=c.z()+rz*u+nz*front;
+            int iy=(int)Math.floor(y),ix=(int)Math.floor(sx),iz=(int)Math.floor(sz);
+            double nextX=Double.isInfinite(deltaX)?deltaX:((stepX>0?ix+1:ix)-sx)/vx,nextZ=Double.isInfinite(deltaZ)?deltaZ:((stepZ>0?iz+1:iz)-sz)/vz,travel=0;
+            for(int steps=0;steps<raySteps&&travel<=extent;steps++){
+                if(ix>=s.minX()&&ix<=s.maxX()&&iz>=s.minZ()&&iz<=s.maxZ()&&iy>=s.minY()&&iy<=s.maxY()){
+                    block.set(ix,iy,iz);
+                    int sample;
+                    if(survey!=null)sample=survey.surfaceSample(ix,iy,iz);
+                    else if(!level.hasChunkAt(block))sample=-1;
+                    else {var state=level.getBlockState(block);sample=!state.isAir()&&!state.is(net.minecraft.tags.BlockTags.LEAVES)&&state.getFluidState().isEmpty()?1:0;}
+                    if(sample<0){unknown++;break;}
+                    if(sample>0){occupancy[row*cols+col]=true;break;}
+                }
+                if(nextX<nextZ){travel=nextX;nextX+=deltaX;ix+=stepX;}else{travel=nextZ;nextZ+=deltaZ;iz+=stepZ;}
+            }
+        }
+        if(unknown>cols*rows/5)throw new IllegalArgumentException("Too much of the Tower is not loaded. Move closer or import the full edited survey first.");
+        return TowerProjectionFit.fit(occupancy,cols,rows,s.projection().mirrored());
+    }
     private record VisibleFace(int x,int y,int z,int nx,int nz){}
     /** Project original pixels orthographically onto true exposed block faces, not a floating screen. */
     private static List<Cell> conformingLayout(PartyNightShowSetup.Stage s,int w,int h){
@@ -364,7 +399,9 @@ public final class PartyNightShow {
         for(double x:new double[]{s.minX()-c.x(),s.maxX()+1-c.x()})for(double z:new double[]{s.minZ()-c.z(),s.maxZ()+1-c.z()}){
             double u=x*rx+z*rz,d=x*nx+z*nz;u0=Math.min(u0,u);u1=Math.max(u1,u);d0=Math.min(d0,d);d1=Math.max(d1,d);
         }
-        double imageW=(u1-u0)*p.scale(),imageH=s.height()*p.scale(),left=(u0+u1-imageW)*.5+p.shiftX(),bottom=s.minY()-c.y()+(s.height()-imageH)*.5+p.shiftY();
+        double baseW=u1-u0,baseH=s.height(),baseLeft=u0,baseBottom=s.minY()-c.y();var fit=p.fittedRect();
+        if(fit!=null){baseLeft+=baseW*fit.left();baseBottom+=baseH*fit.bottom();baseW*=fit.width();baseH*=fit.height();}
+        double imageW=baseW*p.scale(),imageH=baseH*p.scale(),left=baseLeft+(baseW-imageW)*.5+p.shiftX(),bottom=baseBottom+(baseH-imageH)*.5+p.shiftY();
         double dw=imageW/w,dh=imageH/h,minY=s.minY()-c.y(),maxY=s.maxY()+1-c.y(),front=d1+.015;
         int cols=Math.min(160,Math.max(w,(int)Math.ceil((u1-u0)*2))),rows=Math.min(160,Math.max(h,s.height()*2));
         // Bound worst-case DDA work even for the larger Tower boxes.
@@ -446,7 +483,7 @@ public final class PartyNightShow {
     }
     private static DronePlacement dronePlacement(PartyNightShowSetup.Stage s,float defaultPlane){
         var p=s.projection();var c=s.center();var anchor=p.droneAnchor();
-        if(anchor==null)return new DronePlacement(defaultPlane,(float)p.shiftX()+lateralCenter(s),(float)(p.shiftY()+s.height()*(1-p.scale())*.5),(float)p.droneSize(),(float)p.droneSpread());
+        if(anchor==null)return new DronePlacement(defaultPlane,(float)p.droneProjectionShiftX()+lateralCenter(s),(float)(p.droneProjectionShiftY()+s.height()*(1-p.droneProjectionScale())*.5),(float)p.droneSize(),(float)p.droneSpread());
         float nx=normalX(s),nz=normalZ(s);
         double x=anchor.x()-c.x(),z=anchor.z()-c.z();
         return new DronePlacement((float)(x*nx+z*nz),(float)(x*nz-z*nx),(float)(anchor.y()-c.y()),(float)p.droneSize(),(float)p.droneSpread());
@@ -459,7 +496,7 @@ public final class PartyNightShow {
         int w=frame==null?24:ref.width(),h=frame==null?32:ref.height();
         var surveyView=TowerSurveyEditor.surveyView();if(previewCellsStage!=s||previewGridW!=w||previewGridH!=h||!java.util.Objects.equals(previewSurveyView,surveyView)){previewSurveyView=surveyView;previewCellsStage=s;previewGridW=w;previewGridH=h;previewCells=layout(s,w,h);previewPlane=medianSurface(s);}
         var surface=previewCells;var c=s.center();float nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
-        var a=s.projection();float scale=(float)(s.height()/1000d*a.scale());var drone=dronePlacement(s,(float)(previewPlane+a.depth()));boolean low=reduced;
+        var a=s.projection();float scale=(float)(s.height()/1000d*a.droneProjectionScale());var drone=dronePlacement(s,(float)(previewPlane+a.depth()));boolean low=reduced;
         stack.pushPose();stack.translate(c.x(),c.y(),c.z());
         if(!dronePreviewOnly)ctx.submitNodeCollector().submitCustomGeometry(stack,frame==null?RenderTypes.entitySolid(CANVAS):RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
             for(var tile:surface){
@@ -487,7 +524,7 @@ public final class PartyNightShow {
         double fraction=activeData.index(ms)==pairIndex?activeData.fraction(ms):1;
         var center=current.center();List<Cell> surface=cells;var alignment=current.projection();
         float nx=normalX(current),nz=normalZ(current),rx=nz,rz=-nx;
-        final float scale=(float)(current.height()/1000d*alignment.scale()),plane=(float)(sampledPlane+alignment.depth());
+        final float scale=(float)(current.height()/1000d*alignment.droneProjectionScale()),plane=(float)(sampledPlane+alignment.depth());
         final var drone=dronePlacement(current,plane);
         final boolean low=reduced;final int height=current.height(),width=current.width();
         stack.pushPose();stack.translate(center.x(),center.y(),center.z());

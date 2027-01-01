@@ -33,22 +33,35 @@ public final class PartyNightShowSetup {
         Point move(int x,int y,int z){return new Point(this.x+x,this.y+y,this.z+z);}
     }
     public record Facade(int x,int y,int z,int u,int v){}
-    public record Projection(double scale,double shiftX,double shiftY,double depth,Double angle,boolean smooth,Point droneAnchor,double droneSize,double droneSpread,boolean mirrored,double opacity){
+    public record FitCalibration(TowerProjectionFit.Rect rect,double previousScale,double previousShiftX,double previousShiftY,Double previousAngle,boolean previousSmooth){
+        public FitCalibration{if(rect==null||!Double.isFinite(previousScale+previousShiftX+previousShiftY)||previousScale<.2||previousScale>2.5||Math.abs(previousShiftX)>64||Math.abs(previousShiftY)>64||(previousAngle!=null&&(!Double.isFinite(previousAngle)||previousAngle< -180||previousAngle>180)))throw new IllegalArgumentException("Invalid autofit calibration");}
+    }
+    public record Projection(double scale,double shiftX,double shiftY,double depth,Double angle,boolean smooth,Point droneAnchor,double droneSize,double droneSpread,boolean mirrored,double opacity,FitCalibration fit){
+        public Projection(double scale,double shiftX,double shiftY,double depth,Double angle,boolean smooth,Point droneAnchor,double droneSize,double droneSpread,boolean mirrored,double opacity){this(scale,shiftX,shiftY,depth,angle,smooth,droneAnchor,droneSize,droneSpread,mirrored,opacity,null);}
         public Projection(double scale,double shiftX,double shiftY,double depth,Double angle,boolean smooth,Point droneAnchor,double droneSize,double droneSpread,boolean mirrored){this(scale,shiftX,shiftY,depth,angle,smooth,droneAnchor,droneSize,droneSpread,mirrored,TowerProjectionLight.DEFAULT_OPACITY);}
         public Projection(double scale,double shiftX,double shiftY,double depth,Double angle,boolean smooth,Point droneAnchor,double droneSize,double droneSpread){this(scale,shiftX,shiftY,depth,angle,smooth,droneAnchor,droneSize,droneSpread,false);}
         public Projection(double scale,double shiftX,double shiftY,double depth){this(scale,shiftX,shiftY,depth,null,false,null,1.35,1.15);}
         public Projection{if(!Double.isFinite(scale)||!Double.isFinite(shiftX)||!Double.isFinite(shiftY)||!Double.isFinite(depth)||scale<.2||scale>2.5||Math.abs(shiftX)>64||Math.abs(shiftY)>64||depth<.003||depth>4||(angle!=null&&(!Double.isFinite(angle)||angle< -180||angle>180))||!Double.isFinite(droneSize)||droneSize<.25||droneSize>5||!Double.isFinite(droneSpread)||droneSpread<.5||droneSpread>3||!Double.isFinite(opacity)||opacity<.25||opacity>2.5)throw new IllegalArgumentException("Projection settings out of bounds");}
         public static Projection defaults(){return new Projection(1,0,0,.006);}
-        Projection size(double value){return new Projection(value,shiftX,shiftY,depth,angle,smooth,droneAnchor,droneSize,droneSpread,mirrored,opacity);}
-        Projection shift(double x,double y){return new Projection(scale,x,y,depth,angle,smooth,droneAnchor,droneSize,droneSpread,mirrored,opacity);}
-        Projection depth(double value){return new Projection(scale,shiftX,shiftY,value,angle,smooth,droneAnchor,droneSize,droneSpread,mirrored,opacity);}
-        Projection angle(Double value){return new Projection(scale,shiftX,shiftY,depth,value,smooth,droneAnchor,droneSize,droneSpread,mirrored,opacity);}
-        Projection smooth(boolean value){return new Projection(scale,shiftX,shiftY,depth,angle,value,droneAnchor,droneSize,droneSpread,mirrored,opacity);}
-        Projection droneAnchor(Point value){return new Projection(scale,shiftX,shiftY,depth,angle,smooth,value,droneSize,droneSpread,mirrored,opacity);}
-        Projection droneSize(double value){return new Projection(scale,shiftX,shiftY,depth,angle,smooth,droneAnchor,value,droneSpread,mirrored,opacity);}
-        Projection droneSpread(double value){return new Projection(scale,shiftX,shiftY,depth,angle,smooth,droneAnchor,droneSize,value,mirrored,opacity);}
-        Projection mirror(boolean value){return new Projection(scale,shiftX,shiftY,depth,angle,smooth,droneAnchor,droneSize,droneSpread,value,opacity);}
-        Projection opacity(double value){return new Projection(scale,shiftX,shiftY,depth,angle,smooth,droneAnchor,droneSize,droneSpread,mirrored,value);}
+        Projection size(double value){return new Projection(value,shiftX,shiftY,depth,angle,smooth,droneAnchor,droneSize,droneSpread,mirrored,opacity,fit);}
+        Projection shift(double x,double y){return new Projection(scale,x,y,depth,angle,smooth,droneAnchor,droneSize,droneSpread,mirrored,opacity,fit);}
+        Projection depth(double value){return new Projection(scale,shiftX,shiftY,value,angle,smooth,droneAnchor,droneSize,droneSpread,mirrored,opacity,fit);}
+        Projection angle(Double value){return new Projection(scale,shiftX,shiftY,depth,value,smooth,droneAnchor,droneSize,droneSpread,mirrored,opacity,fit);}
+        Projection smooth(boolean value){return new Projection(scale,shiftX,shiftY,depth,angle,value,droneAnchor,droneSize,droneSpread,mirrored,opacity,fit);}
+        Projection droneAnchor(Point value){return new Projection(scale,shiftX,shiftY,depth,angle,smooth,value,droneSize,droneSpread,mirrored,opacity,fit);}
+        Projection droneSize(double value){return new Projection(scale,shiftX,shiftY,depth,angle,smooth,droneAnchor,value,droneSpread,mirrored,opacity,fit);}
+        Projection droneSpread(double value){return new Projection(scale,shiftX,shiftY,depth,angle,smooth,droneAnchor,droneSize,value,mirrored,opacity,fit);}
+        Projection mirror(boolean value){return new Projection(scale,shiftX,shiftY,depth,angle,smooth,droneAnchor,droneSize,droneSpread,value,opacity,fit);}
+        Projection opacity(double value){return new Projection(scale,shiftX,shiftY,depth,angle,smooth,droneAnchor,droneSize,droneSpread,mirrored,value,fit);}
+        Projection fitted(TowerProjectionFit.Rect rect,double direction){
+            var previous=fit==null?new FitCalibration(rect,scale,shiftX,shiftY,angle,smooth):new FitCalibration(rect,fit.previousScale(),fit.previousShiftX(),fit.previousShiftY(),fit.previousAngle(),fit.previousSmooth());
+            return new Projection(1,0,0,depth,direction,false,droneAnchor,droneSize,droneSpread,mirrored,opacity,previous);
+        }
+        Projection clearFit(){return fit==null?this:new Projection(fit.previousScale(),fit.previousShiftX(),fit.previousShiftY(),depth,fit.previousAngle(),fit.previousSmooth(),droneAnchor,droneSize,droneSpread,mirrored,opacity);}
+        double droneProjectionScale(){return fit==null?scale:fit.previousScale();}
+        double droneProjectionShiftX(){return fit==null?shiftX:fit.previousShiftX();}
+        double droneProjectionShiftY(){return fit==null?shiftY:fit.previousShiftY();}
+        TowerProjectionFit.Rect fittedRect(){return fit==null?null:fit.rect();}
         Projection resetSurface(){return new Projection(1,0,0,.006,null,false,droneAnchor,droneSize,droneSpread,false,opacity);}
     }
     public record SurveyMapping(int dx,int dy,int dz,String sourceHash,String sourceDimension){
@@ -142,7 +155,7 @@ public final class PartyNightShowSetup {
     static JsonObject encodeStage(Stage s){
         var j=new JsonObject();j.addProperty("name",s.name());j.addProperty("dimension",s.dimension());j.addProperty("facing",s.facing().name());
         j.add("min",point(new Point(s.minX(),s.minY(),s.minZ())));j.add("max",point(new Point(s.maxX(),s.maxY(),s.maxZ())));
-        j.add("center",point(s.center()));if(s.viewer()!=null)j.add("viewer",point(s.viewer()));j.addProperty("warp",s.warp());j.addProperty("watchRadius",s.watchRadius());var alignment=new JsonObject();alignment.addProperty("scale",s.projection().scale());alignment.addProperty("shiftX",s.projection().shiftX());alignment.addProperty("shiftY",s.projection().shiftY());alignment.addProperty("depth",s.projection().depth());if(s.projection().angle()!=null)alignment.addProperty("angle",s.projection().angle());alignment.addProperty("smooth",s.projection().smooth());if(s.projection().droneAnchor()!=null)alignment.add("droneAnchor",point(s.projection().droneAnchor()));alignment.addProperty("droneSize",s.projection().droneSize());alignment.addProperty("droneSpread",s.projection().droneSpread());alignment.addProperty("mirrored",s.projection().mirrored());alignment.addProperty("opacity",s.projection().opacity());j.add("projection",alignment);
+        j.add("center",point(s.center()));if(s.viewer()!=null)j.add("viewer",point(s.viewer()));j.addProperty("warp",s.warp());j.addProperty("watchRadius",s.watchRadius());var alignment=new JsonObject();alignment.addProperty("scale",s.projection().scale());alignment.addProperty("shiftX",s.projection().shiftX());alignment.addProperty("shiftY",s.projection().shiftY());alignment.addProperty("depth",s.projection().depth());if(s.projection().angle()!=null)alignment.addProperty("angle",s.projection().angle());alignment.addProperty("smooth",s.projection().smooth());if(s.projection().droneAnchor()!=null)alignment.add("droneAnchor",point(s.projection().droneAnchor()));alignment.addProperty("droneSize",s.projection().droneSize());alignment.addProperty("droneSpread",s.projection().droneSpread());alignment.addProperty("mirrored",s.projection().mirrored());alignment.addProperty("opacity",s.projection().opacity());if(s.projection().fit()!=null){var f=s.projection().fit();var r=f.rect();var jfit=new JsonObject();jfit.addProperty("left",r.left());jfit.addProperty("bottom",r.bottom());jfit.addProperty("width",r.width());jfit.addProperty("height",r.height());jfit.addProperty("previousScale",f.previousScale());jfit.addProperty("previousShiftX",f.previousShiftX());jfit.addProperty("previousShiftY",f.previousShiftY());if(f.previousAngle()!=null)jfit.addProperty("previousAngle",f.previousAngle());jfit.addProperty("previousSmooth",f.previousSmooth());alignment.add("fit",jfit);}j.add("projection",alignment);
         StringJoiner packed=new StringJoiner(",");
         for(var f:s.facade()){int d=switch(s.facing()){case NORTH->f.z()-s.minZ();case SOUTH->s.maxZ()-f.z();case WEST->f.x()-s.minX();case EAST->s.maxX()-f.x();};
             packed.add(Integer.toString((d*s.height()+f.v())*s.width()+f.u(),36));}
@@ -160,7 +173,7 @@ public final class PartyNightShowSetup {
         Point min=point(data.get("min")),max=point(data.get("max"));Facing facing=Facing.valueOf(data.get("facing").getAsString());
         Stage s=new Stage(data.get("name").getAsString(),world,data.get("dimension").getAsString(),integral(min.x()),integral(min.y()),integral(min.z()),integral(max.x()),integral(max.y()),integral(max.z()),facing,
             data.has("viewer")?point(data.get("viewer")):null,data.has("center")?point(data.get("center")):null,data.has("warp")?data.get("warp").getAsString():"",List.of(),data.has("watchRadius")?data.get("watchRadius").getAsInt():32);
-        if(data.has("projection")&&data.get("projection").isJsonObject()){var p=data.getAsJsonObject("projection");s=s.withProjection(new Projection(p.get("scale").getAsDouble(),p.get("shiftX").getAsDouble(),p.get("shiftY").getAsDouble(),p.get("depth").getAsDouble(),p.has("angle")&&!p.get("angle").isJsonNull()?p.get("angle").getAsDouble():null,p.has("smooth")&&p.get("smooth").getAsBoolean(),p.has("droneAnchor")?point(p.get("droneAnchor")):null,p.has("droneSize")?p.get("droneSize").getAsDouble():1.35,p.has("droneSpread")?p.get("droneSpread").getAsDouble():1.15,p.has("mirrored")&&p.get("mirrored").getAsBoolean(),p.has("opacity")?p.get("opacity").getAsDouble():TowerProjectionLight.DEFAULT_OPACITY));}
+        if(data.has("projection")&&data.get("projection").isJsonObject()){var p=data.getAsJsonObject("projection");s=s.withProjection(new Projection(p.get("scale").getAsDouble(),p.get("shiftX").getAsDouble(),p.get("shiftY").getAsDouble(),p.get("depth").getAsDouble(),p.has("angle")&&!p.get("angle").isJsonNull()?p.get("angle").getAsDouble():null,p.has("smooth")&&p.get("smooth").getAsBoolean(),p.has("droneAnchor")?point(p.get("droneAnchor")):null,p.has("droneSize")?p.get("droneSize").getAsDouble():1.35,p.has("droneSpread")?p.get("droneSpread").getAsDouble():1.15,p.has("mirrored")&&p.get("mirrored").getAsBoolean(),p.has("opacity")?p.get("opacity").getAsDouble():TowerProjectionLight.DEFAULT_OPACITY,readFit(p)));}
         String packed=data.has("facade")?data.get("facade").getAsString():"";
         if(packed.length()>32768)throw new IllegalArgumentException("Facade data too large");
         ArrayList<Facade> list=new ArrayList<>();if(!packed.isBlank())for(String item:packed.split(",",-1)){
@@ -297,7 +310,8 @@ public final class PartyNightShowSetup {
         int x=s.minX(),y=s.minY(),z=s.minZ(),X=s.maxX(),Y=s.maxY(),Z=s.maxZ();Facing f=s.facing();
         switch(axis){
             case "width"->{if(f.dx()==0){x-=n;X+=n;}else{z-=n;Z+=n;}}
-            case "height"->Y+=n;
+            case "height","top"->Y+=n;
+            case "bottom"->y-=n;
             case "depth"->{switch(f){case NORTH->Z+=n;case SOUTH->z-=n;case EAST->x-=n;case WEST->X+=n;}}
             default->throw new IllegalArgumentException("Unknown axis");
         }
@@ -513,7 +527,7 @@ public final class PartyNightShowSetup {
             .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->move(s,dir.equals("forwards")?"forward":dir.equals("backwards")?"backward":dir,IntegerArgumentType.getInteger(c,"blocks")))))));
         root.then(move);
         var expand=ClientCommands.literal("expand").requires(s->PartyGamesClient.authorizedDeveloper());
-        for(String axis:List.of("width","height","depth"))expand.then(ClientCommands.literal(axis).then(ClientCommands.argument("blocks",IntegerArgumentType.integer(-128,128))
+        for(String axis:List.of("width","height","depth","top","bottom"))expand.then(ClientCommands.literal(axis).then(ClientCommands.argument("blocks",IntegerArgumentType.integer(-128,128))
             .executes(c->update("",c.getSource(),s->expand(s,axis,IntegerArgumentType.getInteger(c,"blocks"))))
             .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->update(StringArgumentType.getString(c,"name"),c.getSource(),s->expand(s,axis,IntegerArgumentType.getInteger(c,"blocks")))))));
         root.then(expand);
@@ -575,6 +589,8 @@ public final class PartyNightShowSetup {
         var depth=ClientCommands.argument("blocks",DoubleArgumentType.doubleArg(.003,4)).executes(c->projectionUpdate("",c.getSource(),p->p.depth(DoubleArgumentType.getDouble(c,"blocks")))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->projectionUpdate(StringArgumentType.getString(c,"name"),c.getSource(),p->p.depth(DoubleArgumentType.getDouble(c,"blocks")))));
         root.then(ClientCommands.literal("depth").then(depth));
         root.then(namedCommand("align",(name,src)->alignProjection(name,src)));
+        root.then(namedCommand("autofit",(name,src)->autoFitProjection(name,src)));
+        root.then(namedCommand("unfit",(name,src)->projectionUpdate(name,src,p->p.clearFit())));
         var angle=ClientCommands.argument("degrees",DoubleArgumentType.doubleArg(-180,180)).executes(c->projectionUpdate("",c.getSource(),p->p.angle(DoubleArgumentType.getDouble(c,"degrees")))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->projectionUpdate(StringArgumentType.getString(c,"name"),c.getSource(),p->p.angle(DoubleArgumentType.getDouble(c,"degrees")))));
         root.then(ClientCommands.literal("angle").then(angle));
         root.then(namedCommand("surface",(name,src)->projectionUpdate(name,src,p->p.angle(null))));
@@ -607,6 +623,19 @@ public final class PartyNightShowSetup {
             return projectionUpdate(stage.name(),src,a->a.droneAnchor(next));
         }catch(Exception e){return say(src,e.getMessage(),false);}
     }
+    private static FitCalibration readFit(JsonObject p){
+        if(!p.has("fit")||!p.get("fit").isJsonObject())return null;
+        var f=p.getAsJsonObject("fit");return new FitCalibration(new TowerProjectionFit.Rect(f.get("left").getAsDouble(),f.get("bottom").getAsDouble(),f.get("width").getAsDouble(),f.get("height").getAsDouble()),f.get("previousScale").getAsDouble(),f.get("previousShiftX").getAsDouble(),f.get("previousShiftY").getAsDouble(),f.has("previousAngle")?f.get("previousAngle").getAsDouble():null,f.get("previousSmooth").getAsBoolean());
+    }
+    private static int autoFitProjection(String name,FabricClientCommandSource src){
+        try{
+            if(PartyNightShow.active())return say(src,"Stop the active show first.",false);
+            Stage s=require(name);var p=s.projection();Double angle=p.angle();
+            if(angle==null){Point pos=s.viewer()!=null?s.viewer():feet();double dx=pos.x()-(s.minX()+s.maxX()+1)*.5,dz=pos.z()-(s.minZ()+s.maxZ()+1)*.5;if(Math.hypot(dx,dz)<2)return say(src,"Stand outside the Tower at the audience viewing location.",false);angle=Math.toDegrees(Math.atan2(dx,-dz));}
+            var result=PartyNightShow.autoFit(s,angle);var next=s.withProjection(p.fitted(result.rect(),angle));commit(next,false);
+            return say(src,"Autofitted "+next.name()+" from visible facade ("+Math.round(result.score()*100)+"% silhouette overlap). Previous calibration saved. "+(result.bottomClipped()?"Facade touches the lower stage boundary; if the lower building is missing, use /amap show expand bottom <blocks> "+next.name()+" then autofit again. ":"")+"Preview a frame, or /amap show projection unfit "+next.name()+" to undo.",true);
+        }catch(Exception e){return say(src,e.getMessage(),false);}
+    }
     private static int alignProjection(String name,FabricClientCommandSource src){
         try{Stage s=require(name);Point pos=feet();double dx=pos.x()-(s.minX()+s.maxX()+1)*.5,dz=pos.z()-(s.minZ()+s.maxZ()+1)*.5;
             if(Math.hypot(dx,dz)<2)return say(src,"Stand at your intended viewing spot, outside the Tower.",false);
@@ -614,7 +643,7 @@ public final class PartyNightShowSetup {
         }catch(Exception e){return say(src,e.getMessage(),false);}
     }
     private static int projectionUpdate(String name,FabricClientCommandSource src,java.util.function.UnaryOperator<Projection> change){
-        try{if(PartyNightShow.active())return say(src,"Stop the active show before adjusting projection alignment.",false);Stage s=require(name);Stage next=s.withProjection(change.apply(s.projection()));if(!Objects.equals(s.projection().droneAnchor(),next.projection().droneAnchor()))ensureMapping(s);commit(next,false);var p=next.projection();return say(src,"Saved projection for "+next.name()+": scale "+p.scale()+", shift "+p.shiftX()+"/"+p.shiftY()+", depth "+p.depth()+", angle "+(p.angle()==null?"cardinal":String.format(Locale.ROOT,"%.1f°",p.angle()))+", "+(p.smooth()?"smooth":"wrap")+(p.mirrored()?", mirrored":"")+", opacity "+p.opacity()+"×, drones "+p.droneSize()+"× "+(p.droneAnchor()==null?"default anchor":"custom anchor")+". Facade scan retained.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
+        try{if(PartyNightShow.active())return say(src,"Stop the active show before adjusting projection alignment.",false);Stage s=require(name);Stage next=s.withProjection(change.apply(s.projection()));if(!Objects.equals(s.projection().droneAnchor(),next.projection().droneAnchor()))ensureMapping(s);commit(next,false);var p=next.projection();return say(src,"Saved projection for "+next.name()+": scale "+p.scale()+", shift "+p.shiftX()+"/"+p.shiftY()+", depth "+p.depth()+", angle "+(p.angle()==null?"cardinal":String.format(Locale.ROOT,"%.1f°",p.angle()))+", "+(p.smooth()?"smooth":"wrap")+(p.mirrored()?", mirrored":"")+(p.fit()!=null?", autofitted":"")+", opacity "+p.opacity()+"×, drones "+p.droneSize()+"× "+(p.droneAnchor()==null?"default anchor":"custom anchor")+". Facade scan retained.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
     }
     public static boolean visible(){return TowerSurveyOverlay.visible()||PartyNightShowHideArea.previewVisible()||!previewName.isBlank()&&previewWorld==Minecraft.getInstance().level||!silhouetteName.isBlank()&&silhouetteWorld==Minecraft.getInstance().level;}
     private static void line(VertexConsumer out,PoseStack.Pose pose,double a,double b,double c,double x,double y,double z,int color,float width){
@@ -627,7 +656,7 @@ public final class PartyNightShowSetup {
         if(!silhouetteName.isBlank()&&silhouetteWorld==Minecraft.getInstance().level){
             Stage st=named(silhouetteName);
             if(st!=null){var p=st.projection();Point origin=st.center();double angle=p.angle()==null?Math.toDegrees(Math.atan2(st.facing().dx(),-st.facing().dz())):p.angle();
-                var outline=NightShowSilhouette.points(st.minX(),st.minY(),st.minZ(),st.maxX()+1d,st.maxY()+1d,st.maxZ()+1d,origin.x(),origin.y(),origin.z(),angle,p.scale(),p.shiftX(),p.shiftY(),p.depth(),p.mirrored());
+                var outline=NightShowSilhouette.points(st.minX(),st.minY(),st.minZ(),st.maxX()+1d,st.maxY()+1d,st.maxZ()+1d,origin.x(),origin.y(),origin.z(),angle,p.scale(),p.shiftX(),p.shiftY(),p.depth(),p.mirrored(),p.fittedRect());
                 ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->{
                     for(int i=0;i<outline.size();i++){var a=outline.get(i);var b=outline.get((i+1)%outline.size());
                         line(out,pose,a.x(),a.y(),a.z(),b.x(),b.y(),b.z(),0xff43f6ff,6);

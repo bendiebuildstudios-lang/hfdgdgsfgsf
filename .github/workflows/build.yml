@@ -94,6 +94,8 @@ jobs:
           java -cp /tmp/tower-delta uk.bendiebuildstudios.partygames.TowerSurveyDeltaSmoke
           javac -d /tmp/tower-light src/main/java/uk/bendiebuildstudios/partygames/TowerProjectionLight.java tests/TowerProjectionLightSmoke.java
           java -cp /tmp/tower-light uk.bendiebuildstudios.partygames.TowerProjectionLightSmoke
+          javac -d /tmp/tower-fit src/main/java/uk/bendiebuildstudios/partygames/{TowerProjectionFit,NightShowSilhouette}.java tests/TowerProjectionFitSmoke.java
+          java -cp /tmp/tower-fit uk.bendiebuildstudios.partygames.TowerProjectionFitSmoke
           javac -d /tmp/ride-path src/main/java/uk/bendiebuildstudios/partygames/RidePathRecording.java tests/RidePathRecordingSmoke.java
           java -cp /tmp/ride-path uk.bendiebuildstudios.partygames.RidePathRecordingSmoke
           javac -d /tmp/smallworld-visual src/main/java/uk/bendiebuildstudios/partygames/{RidePathRecording,SmallWorldPath}.java tests/SmallWorldVisualTimelineSmoke.java
@@ -105,7 +107,7 @@ jobs:
           bash tests/album-catalog-smoke.sh
           bash tests/toymania-smoke.sh
           mkdir -p /tmp/night-projection-smoke
-          javac -d /tmp/night-projection-smoke src/main/java/uk/bendiebuildstudios/partygames/NightShowProjectionLayout.java src/main/java/uk/bendiebuildstudios/partygames/NightShowFrames.java src/main/java/uk/bendiebuildstudios/partygames/NightShowSilhouette.java tests/NightShowProjectionSmoke.java
+          javac -d /tmp/night-projection-smoke src/main/java/uk/bendiebuildstudios/partygames/NightShowProjectionLayout.java src/main/java/uk/bendiebuildstudios/partygames/NightShowFrames.java src/main/java/uk/bendiebuildstudios/partygames/NightShowSilhouette.java src/main/java/uk/bendiebuildstudios/partygames/TowerProjectionFit.java tests/NightShowProjectionSmoke.java
           java -cp /tmp/night-projection-smoke uk.bendiebuildstudios.partygames.NightShowProjectionSmoke src/main/resources/assets/partygames/nightshow
           mkdir -p /tmp/bendie-launcher
           javac -d /tmp/bendie-launcher src/main/java/uk/bendiebuildstudios/partygames/BendieFireworkGeometry.java tests/BendieFireworkSmoke.java
