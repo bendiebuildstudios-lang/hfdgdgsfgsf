@@ -513,3 +513,11 @@ tasks.register("verifyTowerPerspective", JavaExec) {
     mainClass = "uk.bendiebuildstudios.partygames.TowerPerspectiveProjectionSmoke"
 }
 tasks.named("check").configure { dependsOn("verifyTowerPerspective") }
+
+// Verify additive Tower surface coverage preserves legacy projection cells.
+tasks.register("verifyTowerHybrid", JavaExec) {
+    dependsOn(tasks.named("testClasses"))
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "uk.bendiebuildstudios.partygames.TowerHybridProjectionSmoke"
+}
+tasks.named("check").configure { dependsOn("verifyTowerHybrid") }

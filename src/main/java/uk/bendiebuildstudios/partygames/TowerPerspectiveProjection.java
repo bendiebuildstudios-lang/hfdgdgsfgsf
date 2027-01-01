@@ -91,8 +91,12 @@ final class TowerPerspectiveProjection {
         return null;
     }
     static List<Face> visible(Camera camera,Bounds b,int sourceW,int sourceH,Sampler sampler){
+        return visible(camera,b,sourceW,sourceH,sampler,MAX_RAY_WORK,MAX_RAYS);
+    }
+    static List<Face> visible(Camera camera,Bounds b,int sourceW,int sourceH,Sampler sampler,int workLimit,int rayLimit){
+        if(workLimit<1||workLimit>MAX_RAY_WORK||rayLimit<1||rayLimit>MAX_RAYS)throw new IllegalArgumentException("Invalid perspective ray budget");
         int cols=Math.min(192,Math.max(sourceW,Math.max(b.X()-b.x()+1,b.Z()-b.z()+1)*2)),rows=Math.min(192,Math.max(sourceH,(b.Y()-b.y()+1)*2));
-        int budget=Math.min(MAX_RAYS,MAX_RAY_WORK/b.steps());
+        int budget=Math.max(1,Math.min(rayLimit,workLimit/b.steps()));
         while((long)cols*rows>budget){if(cols>=rows)cols--;else rows--;}
         var out=new LinkedHashSet<Face>();
         for(int y=0;y<rows;y++)for(int x=0;x<cols;x++){Face f=trace(camera.eye(),camera.ray((x+.5)/cols,(y+.5)/rows),b,sampler);if(f!=null)out.add(f);}
