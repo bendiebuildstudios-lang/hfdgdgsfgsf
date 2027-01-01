@@ -52,7 +52,7 @@ public final class PartyGamesWorldRenderer {
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
             extractTablePets(context.levelState());
-            extractHungerBots(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());extractBuildBattleNpc(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());PartyStageShow.extract(context.levelState());PartyToyMania.extract(context.levelState());
+            extractHungerBots(context.levelState());extractHungerGhosts(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());extractBuildBattleNpc(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());PartyStageShow.extract(context.levelState());PartyToyMania.extract(context.levelState());
         });
     }
 
@@ -387,6 +387,26 @@ public final class PartyGamesWorldRenderer {
         HIDE_SEEK_BOTS.keySet().retainAll(alive);
     }
 
+    /** Ghost proxies are extracted only on fully eliminated viewers. Real participants remain hidden for all viewers. */
+    private static void extractHungerGhosts(net.minecraft.client.renderer.state.level.LevelRenderState state){
+        var c=Minecraft.getInstance();if(c.level==null||!PartyMinigameState.hungerSpectating())return;
+        for(var p:PartyMinigameState.players()){
+            if(!PartyMinigameState.hungerGhostVisible(p))continue;
+            var entity=PartyMinigameState.matchEntity(p);if(entity==null||c.player==null||c.player.distanceToSqr(entity)>16384)continue;
+            // Never add this proxy to the actual world or change the real player's abilities/gamemode.
+            // Vanilla draws an invisible living entity translucently when the viewer is allowed to see it.
+            var ghost=new PartySkinPlayer(c.level,entity.getGameProfile()){
+                @Override public boolean isInvisibleTo(net.minecraft.world.entity.player.Player viewer){return false;}
+            };
+            ghost.setInvisible(true);
+            ghost.setPos(entity.getX(),entity.getY(),entity.getZ());ghost.setId(-94000-Math.abs(p.id.hashCode()%10000));
+            ghost.setYRot(entity.getYRot());ghost.setYHeadRot(entity.getYRot());ghost.yBodyRot=entity.getYRot();
+            var render=c.getEntityRenderDispatcher().extractEntity(ghost,1f);
+            render.x=entity.getX();render.y=entity.getY();render.z=entity.getZ();render.lightCoords=FULL_BRIGHT;
+            render.nameTag=net.minecraft.network.chat.Component.literal("GHOST • "+p.name).withColor(0x80E7FF);
+            render.nameTagAttachment=new Vec3(0,2.3,0);state.entityRenderStates.add(render);
+        }
+    }
     private static void extractHungerBots(net.minecraft.client.renderer.state.level.LevelRenderState state){
         var c=Minecraft.getInstance();
         if(c.level==null)return;

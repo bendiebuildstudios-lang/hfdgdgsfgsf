@@ -206,7 +206,8 @@ public final class PartyMinigameState {
     public static synchronized int timer() { return timer; }
     public static synchronized int amongUsCountdownSeconds(){return (amongUsCountdownTicks+19)/20;}
     public static synchronized boolean amongUsGo(){return amongUsGoTicks>0;}
-    public static synchronized boolean hungerSpectating(){var me=PLAYERS.get(localPlayerId());return active&&game==Game.HUNGER_GAMES&&!hungerTraining&&me!=null&&!me.alive;}
+    public static synchronized boolean hungerSpectating(){var me=PLAYERS.get(localPlayerId());return active&&game==Game.HUNGER_GAMES&&!hungerTraining&&me!=null&&HungerSpectatorPolicy.eliminated(me.alive,me.hungerKnocked);}
+    static synchronized boolean hungerGhostVisible(PlayerState member){return member!=null&&HungerSpectatorPolicy.showGhost(hungerSpectating(),member.alive,member.hungerKnocked,member.id.equals(localPlayerId()),member.id.startsWith("practice-bot"));}
     public static synchronized boolean hungerMiniActive(){return hungerMiniTicks()>0;}
     public static synchronized int hungerMiniTicks(){var me=PLAYERS.get(localPlayerId());return active&&game==Game.HUNGER_GAMES&&me!=null&&me.alive?me.powerups.miniTicks():0;}
     public static synchronized boolean hungerJetpackFlying(){var me=PLAYERS.get(localPlayerId());return active&&game==Game.HUNGER_GAMES&&me!=null&&me.alive&&me.powerups.jetpackTicks()>0&&HungerPowerups.permittedFlight();}

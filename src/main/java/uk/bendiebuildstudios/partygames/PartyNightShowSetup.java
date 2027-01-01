@@ -344,7 +344,7 @@ public final class PartyNightShowSetup {
         try{if(scan!=null)throw new IllegalArgumentException("A facade scan is already running.");var c=Minecraft.getInstance();if(c.level==null)throw new IllegalStateException("Join the world first.");Stage s=require(name);ensureMapping(s);var survey=TowerSurveyEditor.surveyView();scan=new Scan(s,c.level,survey);return say(src,"Scanning front facade from "+s.facing().name().toLowerCase(Locale.ROOT)+(survey==null?". Only loaded world blocks will be sampled.":". Using retained imported hologram blocks, NOT terrain."+surveyAnchorWarning()),true);}catch(Exception e){return say(src,e.getMessage(),false);}
     }
     public static void tick(){
-        TowerAreaSurvey.tick();PartyNightShowHideArea.tick();var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";if(c.level!=silhouetteWorld)hideAlignmentOutline();
+        TowerAreaSurvey.tick();TowerSurveyOverlay.tick();PartyNightShowHideArea.tick();var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";if(c.level!=silhouetteWorld)hideAlignmentOutline();
         if(scan==null)return;Scan active=scan;
         if(c.level==null||c.level!=active.world||named(active.stage.name())!=active.stage||active.survey!=null&&!TowerSurveyEditor.surveyUnchanged(active.survey)){scan=null;notice("Facade scan cancelled because the world, stage or imported survey/anchor changed.");return;}
         Stage s=active.stage;int budget=Math.max(1,Math.min(128,8192/s.depth()));
@@ -544,7 +544,7 @@ public final class PartyNightShowSetup {
         root.then(ClientCommands.literal("scanarea").requires(src->PartyGamesClient.authorizedDeveloper())
             .executes(c->TowerAreaSurvey.startArea(72,160,144,c.getSource())).then(surveyDistance));
         root.then(ClientCommands.literal("scancancel").requires(src->PartyGamesClient.authorizedDeveloper()).executes(c->TowerAreaSurvey.cancel(c.getSource())));
-        root.then(TowerSurveyEditor.commands("survey"));
+        root.then(TowerSurveyEditor.commands("survey"));root.then(TowerSurveyOverlay.commands());
         root.then(PartyNightShowHideArea.commands());
         root.then(projectionCommands());root.then(droneCommands());
         for(String op:List.of("hide","done","finish"))root.then(ClientCommands.literal(op).requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->{previewName="";hideAlignmentOutline();PartyNightShowHideArea.hidePreview();PartyNightShow.hideProjectionPreview();return say(c.getSource(),"Tower setup saved; all setup previews dismissed.",true);}));
@@ -612,14 +612,14 @@ public final class PartyNightShowSetup {
     private static int projectionUpdate(String name,FabricClientCommandSource src,java.util.function.UnaryOperator<Projection> change){
         try{if(PartyNightShow.active())return say(src,"Stop the active show before adjusting projection alignment.",false);Stage s=require(name);Stage next=s.withProjection(change.apply(s.projection()));if(!Objects.equals(s.projection().droneAnchor(),next.projection().droneAnchor()))ensureMapping(s);commit(next,false);var p=next.projection();return say(src,"Saved projection for "+next.name()+": scale "+p.scale()+", shift "+p.shiftX()+"/"+p.shiftY()+", depth "+p.depth()+", angle "+(p.angle()==null?"cardinal":String.format(Locale.ROOT,"%.1f°",p.angle()))+", "+(p.smooth()?"smooth":"wrap")+(p.mirrored()?", mirrored":"")+", drones "+p.droneSize()+"× "+(p.droneAnchor()==null?"default anchor":"custom anchor")+". Facade scan retained.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
     }
-    public static boolean visible(){return PartyNightShowHideArea.previewVisible()||!previewName.isBlank()&&previewWorld==Minecraft.getInstance().level||!silhouetteName.isBlank()&&silhouetteWorld==Minecraft.getInstance().level;}
+    public static boolean visible(){return TowerSurveyOverlay.visible()||PartyNightShowHideArea.previewVisible()||!previewName.isBlank()&&previewWorld==Minecraft.getInstance().level||!silhouetteName.isBlank()&&silhouetteWorld==Minecraft.getInstance().level;}
     private static void line(VertexConsumer out,PoseStack.Pose pose,double a,double b,double c,double x,double y,double z,int color,float width){
         double dx=x-a,dy=y-b,dz=z-c,len=Math.sqrt(dx*dx+dy*dy+dz*dz);if(len<1e-5)return;
         out.addVertex(pose,(float)a,(float)b,(float)c).setColor((color>>16)&255,(color>>8)&255,color&255,(color>>>24)&255).setNormal(pose,(float)(dx/len),(float)(dy/len),(float)(dz/len)).setLineWidth(width);
         out.addVertex(pose,(float)x,(float)y,(float)z).setColor(color).setNormal(pose,(float)(dx/len),(float)(dy/len),(float)(dz/len)).setLineWidth(width);
     }
     public static void render(LevelRenderContext ctx,PoseStack stack){
-        PartyNightShowHideArea.renderPreview(ctx,stack);
+        TowerSurveyOverlay.render(ctx,stack);PartyNightShowHideArea.renderPreview(ctx,stack);
         if(!silhouetteName.isBlank()&&silhouetteWorld==Minecraft.getInstance().level){
             Stage st=named(silhouetteName);
             if(st!=null){var p=st.projection();Point origin=st.center();double angle=p.angle()==null?Math.toDegrees(Math.atan2(st.facing().dx(),-st.facing().dz())):p.angle();

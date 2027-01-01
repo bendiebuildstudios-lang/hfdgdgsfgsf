@@ -579,6 +579,14 @@ public final class PartyGamesClient implements ClientModInitializer {
 
     private static List<String> networkTabPlayerNames(){var names=new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);names.addAll(serverTabPlayerNames());names.addAll(NetworkPlayerScanner.cachedNames());return List.copyOf(names);}
 
+    /** Keep both tick guards identical; spectators can only use flight already granted by the server. */
+    private static void restrictMinigameFlight(Minecraft client){
+        if(client.player==null||!client.player.getAbilities().flying)return;
+        boolean other=PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active();
+        if(HungerSpectatorPolicy.suppressFlight(PartyMinigameState.active(),other,PartyMinigameState.hungerSpectating(),client.player.getAbilities().mayfly,PartyMinigameState.hungerJetpackFlying()))
+            client.player.getAbilities().flying=false;
+    }
+
     private static int exitHungerGames(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, boolean end) {
         if(HungerRelay.connected()&&!PartyMinigameState.active()){HungerPublicLobby.closeLobby();source.sendFeedback(Component.literal("§eLeft the Hunger Games lobby. Your social party is unchanged."));return 1;}
         if (PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES ||
@@ -1491,7 +1499,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             if(client.player!=null&&client.gui.screen()==null&&client.options.keyPickItem.isDown()&&PartyParadeFinale.handleMiddleClick())
                 while(client.options.keyPickItem.consumeClick()){}
         });
-        ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying&&!PartyMinigameState.hungerJetpackFlying()){client.player.getAbilities().flying=false;}});
+        ClientTickEvents.START_CLIENT_TICK.register(PartyGamesClient::restrictMinigameFlight);
         BendieFireworkLauncher.setSender(PartyGamesRelayClient::sendBendieFirework);
         ClientTickEvents.START_CLIENT_TICK.register(HungerInventoryOverlay::tickInput);
         ClientTickEvents.START_CLIENT_TICK.register(PartyMinigameState::suppressHungerKnockedInput);
@@ -1500,7 +1508,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         ClientTickEvents.START_CLIENT_TICK.register(BuildBattle::suppressBindings);
         ClientTickEvents.START_CLIENT_TICK.register(TowerSurveyEditor::suppressBindings);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying&&!PartyMinigameState.hungerJetpackFlying())client.player.getAbilities().flying=false;
+            restrictMinigameFlight(client);
             if(client.level==null)ParkItems.cache.clear();PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);
             WorldGameExclusivity.tick();closeConflictingWorldSheet(client);
             if(client.level==null)minimizedGameSheet="";
