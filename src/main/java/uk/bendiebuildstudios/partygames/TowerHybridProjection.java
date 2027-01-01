@@ -4,9 +4,12 @@ import java.util.*;
 /** Add-only secondary visibility. Legacy tiles remain unchanged. */
 final class TowerHybridProjection {
     static final int MAX_EXTRA_CELLS=10000,WORK_PER_VIEW=3_000_000,RAYS_PER_VIEW=12000;
-    record Settings(double elevatedEye,int maxExtraCells,double fillGain){
-        Settings{if(!Double.isFinite(elevatedEye)||elevatedEye<0||elevatedEye>40||maxExtraCells<0||maxExtraCells>MAX_EXTRA_CELLS||!Double.isFinite(fillGain)||fillGain<.5||fillGain>1.25)throw new IllegalArgumentException("Invalid hybrid fill settings");}
-        static Settings defaults(){return new Settings(24,8000,1);}
+    record Settings(double elevatedEye,int maxExtraCells,double fillGain,boolean partialShapes,Double dronePlane){
+        Settings(double elevatedEye,int maxExtraCells,double fillGain,boolean partialShapes){this(elevatedEye,maxExtraCells,fillGain,partialShapes,null);}
+        Settings(double elevatedEye,int maxExtraCells,double fillGain){this(elevatedEye,maxExtraCells,fillGain,false);}
+        Settings{if(!Double.isFinite(elevatedEye)||elevatedEye<0||elevatedEye>40||maxExtraCells<0||maxExtraCells>MAX_EXTRA_CELLS||!Double.isFinite(fillGain)||fillGain<.5||fillGain>1.25||(dronePlane!=null&&(!Double.isFinite(dronePlane)||Math.abs(dronePlane)>1024)))throw new IllegalArgumentException("Invalid hybrid fill settings");}
+        static Settings defaults(){return new Settings(24,8000,1,false);}
+        Settings shapes(boolean value){return new Settings(elevatedEye,maxExtraCells,fillGain,value,dronePlane);}
     }
     record Plane(TowerPerspectiveProjection.Vec center,double rx,double rz,double left,double bottom,double width,double height){
         int pixel(TowerPerspectiveProjection.Vec world,int w,int h){

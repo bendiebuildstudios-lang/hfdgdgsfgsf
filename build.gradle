@@ -521,3 +521,11 @@ tasks.register("verifyTowerHybrid", JavaExec) {
     mainClass = "uk.bendiebuildstudios.partygames.TowerHybridProjectionSmoke"
 }
 tasks.named("check").configure { dependsOn("verifyTowerHybrid") }
+
+// Verify partial voxel surface geometry and source-light preservation.
+tasks.register("verifyTowerPartialGeometry", JavaExec) {
+    dependsOn(tasks.named("testClasses"))
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "uk.bendiebuildstudios.partygames.TowerPartialGeometrySmoke"
+}
+tasks.named("check").configure { dependsOn("verifyTowerPartialGeometry") }

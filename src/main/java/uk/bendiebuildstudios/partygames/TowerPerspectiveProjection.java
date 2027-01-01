@@ -64,7 +64,10 @@ final class TowerPerspectiveProjection {
         Vec point(double u,double v){return center().add(uAxis().mul(u)).add(vAxis().mul(v));}
     }
     interface Sampler{int at(int x,int y,int z);}
-    static Face trace(Vec origin,Vec direction,Bounds b,Sampler sampler){
+    interface ShapeSampler{List<TowerPartialGeometry.Box> at(int x,int y,int z);}
+    static Face trace(Vec origin,Vec direction,Bounds b,Sampler sampler){return traceInternal(origin,direction,b,sampler,null);}
+    static Face traceShaped(Vec origin,Vec direction,Bounds b,ShapeSampler sampler){return traceInternal(origin,direction,b,null,sampler);}
+    private static Face traceInternal(Vec origin,Vec direction,Bounds b,Sampler sampler,ShapeSampler shapes){
         double[] o={origin.x(),origin.y(),origin.z()},d={direction.x(),direction.y(),direction.z()},lo={b.x(),b.y(),b.z()},hi={b.X()+1d,b.Y()+1d,b.Z()+1d};
         double entry=0,exit=Double.POSITIVE_INFINITY;int entryAxis=-1;
         for(int i=0;i<3;i++){
@@ -83,7 +86,12 @@ final class TowerPerspectiveProjection {
         normal[entryAxis]=-step[entryAxis];double t=start;
         for(int i=0;i<b.steps()&&t<=exit+.00001;i++){
             if(b.inside(cell[0],cell[1],cell[2])){
-                int state=sampler.at(cell[0],cell[1],cell[2]);if(state<0)return null;if(state>0)return new Face(cell[0],cell[1],cell[2],normal[0],normal[1],normal[2]);
+                if(shapes==null){int state=sampler.at(cell[0],cell[1],cell[2]);if(state<0)return null;if(state>0)return new Face(cell[0],cell[1],cell[2],normal[0],normal[1],normal[2]);}
+                else{
+                    var boxes=shapes.at(cell[0],cell[1],cell[2]);if(boxes==null)return null;
+                    if(boxes==TowerPartialGeometry.FULL)return new Face(cell[0],cell[1],cell[2],normal[0],normal[1],normal[2]);
+                    if(!boxes.isEmpty()){var hit=TowerPartialGeometry.hit(boxes,cell[0],cell[1],cell[2],origin,direction,t,Math.min(exit,Math.min(next[0],Math.min(next[1],next[2]))));if(hit!=null)return new Face(cell[0],cell[1],cell[2],hit.nx(),hit.ny(),hit.nz());}
+                }
             }
             int axis=next[0]<next[1]?(next[0]<next[2]?0:2):(next[1]<next[2]?1:2);
             t=next[axis];next[axis]+=delta[axis];cell[axis]+=step[axis];Arrays.fill(normal,0);normal[axis]=-step[axis];
@@ -93,13 +101,15 @@ final class TowerPerspectiveProjection {
     static List<Face> visible(Camera camera,Bounds b,int sourceW,int sourceH,Sampler sampler){
         return visible(camera,b,sourceW,sourceH,sampler,MAX_RAY_WORK,MAX_RAYS);
     }
-    static List<Face> visible(Camera camera,Bounds b,int sourceW,int sourceH,Sampler sampler,int workLimit,int rayLimit){
+    static List<Face> visible(Camera camera,Bounds b,int sourceW,int sourceH,Sampler sampler,int workLimit,int rayLimit){return visibleInternal(camera,b,sourceW,sourceH,sampler,null,workLimit,rayLimit);}
+    static List<Face> visibleShaped(Camera camera,Bounds b,int sourceW,int sourceH,ShapeSampler sampler,int workLimit,int rayLimit){return visibleInternal(camera,b,sourceW,sourceH,null,sampler,workLimit,rayLimit);}
+    private static List<Face> visibleInternal(Camera camera,Bounds b,int sourceW,int sourceH,Sampler sampler,ShapeSampler shapes,int workLimit,int rayLimit){
         if(workLimit<1||workLimit>MAX_RAY_WORK||rayLimit<1||rayLimit>MAX_RAYS)throw new IllegalArgumentException("Invalid perspective ray budget");
         int cols=Math.min(192,Math.max(sourceW,Math.max(b.X()-b.x()+1,b.Z()-b.z()+1)*2)),rows=Math.min(192,Math.max(sourceH,(b.Y()-b.y()+1)*2));
         int budget=Math.max(1,Math.min(rayLimit,workLimit/b.steps()));
         while((long)cols*rows>budget){if(cols>=rows)cols--;else rows--;}
         var out=new LinkedHashSet<Face>();
-        for(int y=0;y<rows;y++)for(int x=0;x<cols;x++){Face f=trace(camera.eye(),camera.ray((x+.5)/cols,(y+.5)/rows),b,sampler);if(f!=null)out.add(f);}
+        for(int y=0;y<rows;y++)for(int x=0;x<cols;x++){Face f=traceInternal(camera.eye(),camera.ray((x+.5)/cols,(y+.5)/rows),b,sampler,shapes);if(f!=null)out.add(f);}
         return List.copyOf(out);
     }
     static int subdivisions(Camera c,Face face,int w,int h){
