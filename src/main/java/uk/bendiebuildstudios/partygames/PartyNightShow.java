@@ -418,15 +418,6 @@ public final class PartyNightShow {
         float fx=Float.isNaN(tile.nx())?nx:tile.nx(),fz=Float.isNaN(tile.nz())?nz:tile.nz();
         quad(out,pose,tile.x(),tile.y(),tile.z(),tile.halfW(),tile.halfH(),fz,-fx,fx,fz,color);
     }
-    /** Keep the real building visible. Dim neutral footage contributes no virtual light. */
-    private static int projectedLight(int color){
-        int r=color>>16&255,g=color>>8&255,b=color&255,max=Math.max(r,Math.max(g,b)),min=Math.min(r,Math.min(g,b)),chroma=max-min;
-        if(max<28||(chroma<13&&max<150))return 0;
-        int alpha=Math.min(225,Math.max(0,(chroma-10)*2+Math.max(0,max-134)));
-        if(alpha<12)return 0;
-        double gain=Math.min(1.8,255d/Math.max(1,max));
-        return alpha<<24|(int)Math.min(255,r*gain)<<16|(int)Math.min(255,g*gain)<<8|(int)Math.min(255,b*gain);
-    }
     private static float medianSurface(PartyNightShowSetup.Stage current){
         var c=current.center();float nx=normalX(current),nz=normalZ(current);
         if(current.projection().angle()!=null){var mapped=stage==current?cells:previewCellsStage==current?previewCells:List.<Cell>of();if(!mapped.isEmpty()){double[] ds=mapped.stream().mapToDouble(t->t.x()*nx+t.z()*nz).sorted().toArray();return (float)(ds[ds.length/2]-current.projection().depth());}}
@@ -472,7 +463,7 @@ public final class PartyNightShow {
         stack.pushPose();stack.translate(c.x(),c.y(),c.z());
         if(!dronePreviewOnly)ctx.submitNodeCollector().submitCustomGeometry(stack,frame==null?RenderTypes.entitySolid(CANVAS):RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
             for(var tile:surface){
-                int pixel=sourcePixel(tile.pixel(),w,a.mirrored());int color=frame==null?calibrationColor(pixel,w,h):projectedLight(NightShowFrames.pixel(frame,pixel));
+                int pixel=sourcePixel(tile.pixel(),w,a.mirrored());int color=frame==null?calibrationColor(pixel,w,h):TowerProjectionLight.color(NightShowFrames.pixel(frame,pixel),a.opacity());
                 if((color>>>24)==0)continue;
                 surfaceQuad(out,pose,tile,nx,nz,color);
             }
@@ -502,7 +493,7 @@ public final class PartyNightShow {
         stack.pushPose();stack.translate(center.x(),center.y(),center.z());
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
             for(var cell:surface){
-                int pixel=sourcePixel(cell.pixel(),activeData.width(),alignment.mirrored());int color=projectedLight(NightShowFrames.blend(NightShowFrames.pixel(framePair.a(),pixel),NightShowFrames.pixel(framePair.b(),pixel),fraction));
+                int pixel=sourcePixel(cell.pixel(),activeData.width(),alignment.mirrored());int color=TowerProjectionLight.color(NightShowFrames.blend(NightShowFrames.pixel(framePair.a(),pixel),NightShowFrames.pixel(framePair.b(),pixel),fraction),alignment.opacity());
                 if((color>>>24)==0)continue;
                 surfaceQuad(out,pose,cell,nx,nz,color);
             }
