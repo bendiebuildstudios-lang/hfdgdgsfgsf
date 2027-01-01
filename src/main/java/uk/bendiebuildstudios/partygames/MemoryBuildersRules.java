@@ -17,7 +17,11 @@ final class MemoryBuildersRules {
         "Cherry Apple","Garden Mushroom","Bumblebee","Little Sailboat",
         "Lucky Duck","Mini Rocket","Apple Tree","Castle Gate",
         "Friendly Dinosaur","Rainbow Bridge","Party Cupcake","Windmill",
-        "Treasure Chest","Little Penguin","Lighthouse","Hot Air Balloon");
+        "Treasure Chest","Little Penguin","Lighthouse","Hot Air Balloon",
+        "Tea Cup","Picnic Table","Garden Flower","Kitchen Chair","Birdhouse","Mailbox",
+        "Wrapped Present","Bedside Lamp","Footbridge","Toy Car","Little Boat","Simple House",
+        "Ice Cream Cone","Snowman","Flower Pot","Watering Can","Toy Train","Pencil Holder",
+        "Park Bench","Small Tent","Bookshelf","Garden Well","Toy Drum","Tiny Robot");
     private static final Set<String> COLORS=Set.of("red_wool","brown_wool","green_wool","lime_wool",
         "yellow_wool","pink_wool","white_wool","blue_wool","black_wool");
 
@@ -38,6 +42,21 @@ final class MemoryBuildersRules {
     }
     static int patternCount(){return PATTERN_NAMES.size();}
     static String patternName(int round){return PATTERN_NAMES.get(Math.floorMod(round-1,PATTERN_NAMES.size()));}
+
+    /** One stable shuffled deck per match; no repeats before every model has appeared. */
+    static int patternIndexForRound(int round,long seed){
+        int count=patternCount();
+        List<Integer> deck=new ArrayList<>(count);
+        for(int i=0;i<count;i++)deck.add(i);
+        Collections.shuffle(deck,new Random(seed));
+        return deck.get((int)Math.floorMod((long)round-1,count));
+    }
+    static Map<Integer,String> patternForRound(int round,long seed){
+        return pattern(patternIndexForRound(round,seed)+1);
+    }
+    static String patternNameForRound(int round,long seed){
+        return PATTERN_NAMES.get(patternIndexForRound(round,seed));
+    }
 
     private static void put(Map<Integer,String> out,int x,int y,int z,String color){
         if(!inside(x,y,z))throw new IllegalArgumentException("Pattern outside 9×9×9: "+x+","+y+","+z);
@@ -152,7 +171,7 @@ final class MemoryBuildersRules {
                 box(out,3,4,3,4,4,4,"white");box(out,2,5,2,5,5,5,"blue");
                 box(out,3,6,3,4,6,4,"yellow");box(out,3,7,3,4,7,4,"red");
             }
-            default->{ // Basket and rounded colorful balloon, with hanging ropes.
+            case 15->{ // Basket and rounded colorful balloon, with hanging ropes.
                 box(out,3,0,3,4,0,4,"brown");
                 for(int x:new int[]{3,4})for(int z:new int[]{3,4})put(out,x,1,z,"brown");
                 cross(out,3,2,3,"pink");box(out,2,3,2,4,3,4,"pink");
@@ -160,6 +179,123 @@ final class MemoryBuildersRules {
                 cross(out,3,6,3,"yellow");put(out,3,7,3,"pink");
                 put(out,3,2,4,"brown");put(out,4,2,3,"brown");
             }
+            case 16->{ // Tea cup: hollow squared mug, matching handle.
+                box(out,3,0,3,5,0,5,"blue");
+                for(int y=1;y<=2;y++) for(int x=3;x<=5;x++)for(int z=3;z<=5;z++)
+                    if(x==3||x==5||z==3||z==5)put(out,x,y,z,"blue");
+                put(out,6,1,4,"blue");put(out,6,2,4,"blue");
+            }
+            case 17->{ // Table with four short legs.
+                for(int x:new int[]{2,6})for(int z:new int[]{3,5})box(out,x,0,z,x,1,z,"brown");
+                box(out,2,2,3,6,2,5,"brown");
+            }
+            case 18->{ // Flower with a stem and thick petals.
+                box(out,4,0,4,4,2,4,"green");put(out,3,1,4,"lime");put(out,5,2,4,"lime");
+                cross(out,4,3,4,"pink");cross(out,4,4,4,"pink");put(out,4,4,4,"yellow");
+            }
+            case 19->{ // Chair: four legs, flat seat and tall back.
+                for(int x:new int[]{3,5})for(int z:new int[]{3,5})put(out,x,0,z,"brown");
+                box(out,3,1,3,5,1,5,"brown");box(out,3,2,5,5,3,5,"brown");
+            }
+            case 20->{ // Birdhouse on a pole with a small opening.
+                box(out,4,0,4,4,1,4,"brown");
+                box(out,3,2,3,5,2,5,"brown");box(out,3,3,3,5,3,5,"yellow");
+                put(out,4,3,3,"black");box(out,3,4,3,5,4,5,"red");
+                box(out,4,5,3,4,5,5,"red");
+            }
+            case 21->{ // Mailbox on a post with a simple raised flag.
+                box(out,4,0,4,4,1,4,"brown");box(out,2,2,3,6,2,5,"blue");
+                box(out,3,3,3,5,3,5,"blue");put(out,4,2,3,"white");
+                put(out,6,3,4,"red");put(out,6,4,4,"red");
+            }
+            case 22->{ // Compact present with crossed wrapping ribbons.
+                box(out,3,0,3,5,2,5,"pink");
+                box(out,4,0,3,4,2,5,"yellow");box(out,3,2,4,5,2,4,"yellow");
+                put(out,3,3,4,"yellow");put(out,5,3,4,"yellow");
+            }
+            case 23->{ // Lamp: flat base, stalk, and bright shade.
+                cross(out,4,0,4,"brown");box(out,4,1,4,4,3,4,"brown");
+                box(out,3,4,3,5,4,5,"yellow");cross(out,4,5,4,"white");
+            }
+            case 24->{ // Footbridge with end supports and side railings.
+                box(out,2,0,3,2,1,5,"brown");box(out,6,0,3,6,1,5,"brown");
+                box(out,2,2,3,6,2,5,"brown");
+                for(int x:new int[]{2,4,6})for(int z:new int[]{3,5})put(out,x,3,z,"white");
+            }
+            case 25->{ // Toy car with four black wheels and a cab.
+                for(int x:new int[]{2,6})for(int z:new int[]{3,5})put(out,x,0,z,"black");
+                box(out,2,1,3,6,1,5,"red");box(out,3,2,3,5,2,5,"red");
+                box(out,4,2,3,4,2,5,"blue");
+            }
+            case 26->{ // Plain boat with a flat deck and blue seat.
+                box(out,3,0,2,5,0,6,"brown");
+                box(out,2,1,3,6,1,5,"brown");box(out,3,1,2,5,1,2,"brown");
+                box(out,3,1,6,5,1,6,"brown");box(out,3,2,4,5,2,4,"blue");
+            }
+            case 27->{ // Simple little house with door and stepped roof.
+                box(out,3,0,3,5,1,5,"white");put(out,4,0,3,"brown");put(out,4,1,3,"brown");
+                box(out,2,2,3,6,2,5,"red");box(out,3,3,3,5,3,5,"red");box(out,4,4,3,4,4,5,"red");
+            }
+            case 28->{ // Ice cream with cone and a scoop.
+                put(out,4,0,4,"brown");cross(out,4,1,4,"brown");
+                box(out,3,2,3,5,2,5,"pink");cross(out,4,3,4,"pink");put(out,4,4,4,"red");
+            }
+            case 29->{ // Two snowballs, a simple hat and carrot nose.
+                cross(out,4,0,4,"white");box(out,3,1,3,5,1,5,"white");
+                cross(out,4,2,4,"white");box(out,3,3,3,5,3,5,"white");
+                put(out,4,3,2,"red");put(out,3,3,3,"black");put(out,5,3,3,"black");
+                cross(out,4,4,4,"black");put(out,4,5,4,"black");
+            }
+            case 30->{ // Flower pot and one small blue flower.
+                box(out,3,0,3,5,0,5,"brown");box(out,3,1,3,5,1,5,"brown");
+                put(out,4,1,4,"green");put(out,4,2,4,"green");cross(out,4,3,4,"blue");
+                put(out,4,3,4,"yellow");
+            }
+            case 31->{ // Small watering can with a nozzle and handle.
+                box(out,3,0,3,5,1,5,"blue");put(out,2,1,4,"blue");put(out,1,2,4,"blue");
+                put(out,6,1,4,"blue");put(out,6,2,4,"blue");put(out,5,2,4,"blue");
+            }
+            case 32->{ // Engine with three pairs of wheels and a smokestack.
+                for(int x:new int[]{2,4,6})for(int z:new int[]{3,5})put(out,x,0,z,"black");
+                box(out,2,1,3,6,1,5,"red");box(out,2,2,3,3,2,5,"red");
+                put(out,6,2,4,"black");put(out,6,3,4,"black");
+            }
+            case 33->{ // Pencil holder with visible sticks of different lengths.
+                box(out,3,0,3,5,0,5,"blue");cross(out,4,1,4,"blue");
+                box(out,3,2,4,3,3,4,"red");box(out,5,2,4,5,4,4,"yellow");
+                box(out,4,2,3,4,3,3,"green");
+            }
+            case 34->{ // Park bench with seat, legs, and backrest.
+                for(int x:new int[]{2,6})for(int z:new int[]{3,5})put(out,x,0,z,"black");
+                box(out,2,1,3,6,1,5,"brown");box(out,2,2,5,6,2,5,"brown");
+            }
+            case 35->{ // A-frame tent with a colored canopy.
+                for(int z=3;z<=5;z++){
+                    put(out,2,0,z,"green");put(out,3,1,z,"green");put(out,4,2,z,"green");
+                    put(out,5,1,z,"green");put(out,6,0,z,"green");
+                }
+                box(out,3,0,3,5,0,5,"brown");
+            }
+            case 36->{ // Bookshelf with shelf boards and colorful books.
+                box(out,2,0,4,6,0,5,"brown");box(out,2,2,4,6,2,5,"brown");
+                for(int x:new int[]{2,6})box(out,x,1,4,x,1,5,"brown");
+                for(int x=3;x<=5;x++)box(out,x,1,4,x,1,5,x==3?"red":x==4?"green":"blue");
+            }
+            case 37->{ // Simple garden well with posts and a canopy.
+                box(out,3,0,3,5,0,5,"white");put(out,4,0,4,"blue");
+                box(out,3,1,4,3,2,4,"brown");box(out,5,1,4,5,2,4,"brown");
+                box(out,3,3,3,5,3,5,"red");
+            }
+            case 38->{ // Toy drum with rim and two short drumsticks.
+                box(out,3,0,3,5,0,5,"yellow");box(out,3,1,3,5,1,5,"red");
+                box(out,3,2,3,5,2,5,"white");put(out,3,3,4,"brown");put(out,4,3,4,"brown");
+            }
+            case 39->{ // Friendly little robot with antenna and simple eyes.
+                put(out,3,0,4,"blue");put(out,5,0,4,"blue");box(out,3,1,4,5,2,5,"white");
+                box(out,3,3,4,5,3,5,"blue");put(out,3,3,4,"black");put(out,5,3,4,"black");
+                put(out,2,2,4,"blue");put(out,6,2,4,"blue");put(out,4,4,4,"yellow");
+            }
+            default->throw new IllegalStateException("Unknown model");
         }
         return ordered(center(out));
     }

@@ -20,6 +20,8 @@ public final class BuildingArenaSmoke {
         check(BuildingArenaRules.inside(-.2,-.5,8.2,8),"slab and edge tolerances");
         check(!BuildingArenaRules.inside(-.26,0,1,8)&&!BuildingArenaRules.inside(8.26,0,1,8)&&!BuildingArenaRules.inside(1,-.61,1,8)&&!BuildingArenaRules.inside(1,8.26,1,8),"outside all 3 axes");
         check(!BuildingArenaRules.inside(Double.NaN,0,0,8)&&!BuildingArenaRules.inside(Double.POSITIVE_INFINITY,0,0,8),"malformed telemetry");
+        check(BuildingArenaRules.insideMemoryFlight(-2,12,10,9)&&!BuildingArenaRules.inside(-2,12,10,9),"expanded flight margin keeps build volume unchanged");
+        check(!BuildingArenaRules.insideMemoryFlight(-2.26,1,1,9)&&!BuildingArenaRules.insideMemoryFlight(1,13.26,1,9)&&!BuildingArenaRules.insideMemoryFlight(1,1,11.26,9),"flight boundary still enforced");
         int n=0;for(int i=0;i<90;i++)n=BuildingArenaRules.outsideTicks(false,false,n);
         check(n==0,"initial approach does not start elimination");
         for(int i=1;i<=59;i++){n=BuildingArenaRules.outsideTicks(true,false,n);check(n==i&&n<BuildingArenaRules.RETURN_TICKS,"60 authoritative ticks needed");}

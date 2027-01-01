@@ -36,7 +36,7 @@ final class MemoryBuilderShow {
         if(!session.equals(frame.session())){reset();session=frame.session();}
         if(frame.target()!=null&&frame.effectAge()>=0){
             String key=frame.round()+":"+frame.effectPlot();
-            if(BEAMS.add(key))PartyGamesAudio.playMinecraftSound("entity.guardian.attack",1f);
+            if(BEAMS.add(key))PartyGamesAudio.playMinecraftSound("entity.elder_guardian.curse",1f);
             if(frame.effectAge()>=MemoryBuilderShowRules.BEAM&&BLASTS.add(key)){
                 PartyGamesAudio.playMinecraftSound("entity.generic.explode",.85f);
                 burst(mc.level,frame.target(),false,Objects.hash(frame.session(),frame.round(),frame.effectPlot()));

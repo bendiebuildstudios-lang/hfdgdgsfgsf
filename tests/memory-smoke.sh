@@ -37,7 +37,7 @@ class MemorySmoke{
    check(MemoryBuildersRules.buildTicks(2)<MemoryBuildersRules.buildTicks(1),"shorter build");
    check(MemoryBuildersRules.memoryTicks(100)==40&&MemoryBuildersRules.buildTicks(100)==160,"timer floors");
    int count=MemoryBuildersRules.patternCount();
-   check(count>=12,"sufficient varied models");
+   check(count>=40,"expanded model library");
    var names=new HashSet<String>();var patterns=new HashSet<Map<Integer,String>>();
    long[] scoreSum=new long[3];int tests=0;boolean missing=false,misplaced=false,wrongColor=false;
    for(int r=1;r<=count;r++){
@@ -70,6 +70,19 @@ class MemorySmoke{
      }
    }
    check(MemoryBuildersRules.pattern(count+1).equals(pattern)&&MemoryBuildersRules.patternName(count+1).equals(MemoryBuildersRules.patternName(1)),"pattern cycle");
+   var firstDeck=new HashSet<Integer>();var nextDeck=new HashSet<Integer>();
+   for(int round=1;round<=count;round++){
+     int index=MemoryBuildersRules.patternIndexForRound(round,42L);
+     check(index>=0&&index<count&&firstDeck.add(index),"seeded shuffled cycle is unique");
+     check(MemoryBuildersRules.patternForRound(round,42L).equals(MemoryBuildersRules.pattern(index+1)),"seeded model matches index");
+     check(MemoryBuildersRules.patternNameForRound(round,42L).equals(MemoryBuildersRules.patternName(index+1)),"seeded name matches model");
+     check(MemoryBuildersRules.patternIndexForRound(round,42L)==MemoryBuildersRules.patternIndexForRound(round+count,42L),"per match deterministic cycle");
+     nextDeck.add(MemoryBuildersRules.patternIndexForRound(round,43L));
+   }
+   check(nextDeck.equals(firstDeck),"other seed also visits all models");
+   boolean changed=false;
+   for(int round=1;round<=count;round++)if(MemoryBuildersRules.patternIndexForRound(round,42L)!=MemoryBuildersRules.patternIndexForRound(round,43L))changed=true;
+   check(changed,"different matches shuffle order");
    check(scoreSum[0]<scoreSum[1]&&scoreSum[1]<scoreSum[2],"difficulty bands improve accuracy");
    check(missing&&misplaced&&wrongColor,"bot makes all kinds of memory errors");
    System.out.println("Memory Builders smoke tests passed ("+count+" named 3D models, "+tests+" bot plans)");

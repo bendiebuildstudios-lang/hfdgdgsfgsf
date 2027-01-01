@@ -77,7 +77,7 @@ final class PartySetupGuides {
     );
     static final List<String> MEMORY_BUILDERS=List.of(
         "Create an empty named arena with /amap create <name> memorybuilders. Use /amap memorybuilders use <name> to reopen it.",
-        "Stand on the centre floor cell and use /amap memorybuilders addplot for a 9×9×9 plot. Use addplot ref for the reference; addplot corner uses the old north-west corner. Remove one plot with removeplot <number> or removeplot ref. Optional pos1 and pos2 corners are 8 blocks apart.",
+        "Stand on the centre floor cell and use /amap memorybuilders addplot for a 9×9×9 plot. Use addplot ref for the reference; addplot corner uses the old north-west corner. Remove one plot with removeplot <number> or removeplot ref. Optional pos1 and pos2 corners are 8 blocks apart; the cyan outline adds a two-block flight margin.",
         "Repeat pos1 and pos2 for each player plot. Leave extra room between plots. You can have up to 16 player plots and one reference.",
         "To create the reference directly, use /amap memorybuilders pos2 ref instead of pos2. To pick an existing player plot instead, run /amap memorybuilders ref <plot number> or reference <plot number>.",
         "Use /amap memorybuilders list to see plot numbers, corners and centres. /amap memorybuilders preview toggles virtual stone-slab borders. Your own plot has a cyan border and YOUR PLOT label during a game. Old saved anchors stay put; repair any 9-block overlaps before starting.",

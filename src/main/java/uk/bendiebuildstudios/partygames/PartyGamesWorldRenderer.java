@@ -1099,6 +1099,14 @@ public final class PartyGamesWorldRenderer {
                     floorQuad(out,pose,n-t,gridY,.04,n+t,gridY,size-.04,lineR,lineG,lineB,178);
                     floorQuad(out,pose,.04,gridY+.001,n-t,size-.04,gridY+.001,n+t,lineR,lineG,lineB,178);
                 }
+                if(personal&&size==MemoryBuildersRules.SIZE){
+                    // Separate flight-safety outline, not part of the nine-block build grid.
+                    double outer=BuildingArenaRules.MEMORY_FLIGHT_MARGIN,lo=-outer,hi=size+outer,w=.045,edgeY=gridY+.004;
+                    floorQuad(out,pose,lo,edgeY,lo,hi,lo+w,70,235,255,220);
+                    floorQuad(out,pose,lo,edgeY,hi-w,hi,hi,70,235,255,220);
+                    floorQuad(out,pose,lo,edgeY,lo,lo+w,hi,70,235,255,220);
+                    floorQuad(out,pose,hi-w,edgeY,lo,hi,hi,70,235,255,220);
+                }
                 // Odd footprints have one exact centre cell; mark it without changing its buildability.
                 if((size&1)==1){
                     double c=size/2.0,r=.28,h=.024,markY=.015;

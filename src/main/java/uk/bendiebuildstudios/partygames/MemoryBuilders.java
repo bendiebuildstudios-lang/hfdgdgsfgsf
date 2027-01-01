@@ -54,6 +54,7 @@ public final class MemoryBuilders {
     private static Arena repairDraft;
     private static String selected="",localId="",session="",lastSession="",winner="",hostId="",menuStatus="",warpedSession="";
     private static boolean localEntered,returnEligible;private static int localOutsideTicks,positionPulse;
+    private static String perfectRoundKey="";private static final Set<String> perfectAnnounced=new HashSet<>();
     private static CornerDraft draft;
     private static long sequence,lastSequence;
     private static Phase phase=Phase.IDLE;
@@ -393,7 +394,7 @@ public final class MemoryBuilders {
         switch(p){case MEMORISE->PartyGamesAudio.playMinecraftSound("block.note_block.chime",1.0f);case BUILD->PartyGamesAudio.playMinecraftSound("block.note_block.pling",1.15f);case RESULT->PartyGamesAudio.playMinecraftSound("entity.experience_orb.pickup",1.0f);case FINISHED->PartyGamesAudio.playMinecraftSound("entity.player.levelup",1.0f);default->{}}
     }
     private static void beginRound(){
-        target=MemoryBuildersRules.pattern(round);palette=MemoryBuildersRules.inventory(target);
+        target=MemoryBuildersRules.patternForRound(round,session.hashCode());palette=MemoryBuildersRules.inventory(target);
         for(var b:PLAYERS.values()){
             b.blocks.clear();b.score=0;b.cursor=b.swing=0;b.footIndex=b.desiredFoot=4;b.yaw=180f;b.entered=false;b.outsideTicks=0;b.reportKnown=false;b.reportAge=1000;b.disagreement=0;
             if(b.bot()&&b.alive)b.plan=new ArrayList<>(MemoryBuildersRules.botPlan(target,b.difficulty,Objects.hash(session,round,b.id)).entrySet());else b.plan=List.of();
@@ -440,7 +441,7 @@ public final class MemoryBuilders {
         int due=Math.min(b.plan.size(),Math.max(0,elapsed-warmup)*b.plan.size()/work);
         for(int add=0;add<2&&b.cursor<due;add++){
             var move=b.plan.get(b.cursor++);int key=move.getKey();String value=move.getValue();
-            if(key>=0&&key<CELLS&&BLOCKS.contains(value)&&remaining(b,value)>0&&!b.blocks.containsKey(key)){b.blocks.put(key,value);b.swing=7;}
+            if(key>=0&&key<CELLS&&BLOCKS.contains(value)&&remaining(b,value)>0&&!b.blocks.containsKey(key)){b.blocks.put(key,value);b.score=MemoryBuildersRules.accuracy(target,b.blocks);b.swing=7;}
         }
     }
     static synchronized List<BotView> bots(){
@@ -451,7 +452,7 @@ public final class MemoryBuilders {
     }
     private static boolean inPlot(Builder b,net.minecraft.world.entity.player.Player player){
         BlockPos corner=arena.plots().get(b.plot);
-        return BuildingArenaRules.inside(player.getX()-corner.getX(),player.getY()-corner.getY(),player.getZ()-corner.getZ(),SIZE);
+        return BuildingArenaRules.insideMemoryFlight(player.getX()-corner.getX(),player.getY()-corner.getY(),player.getZ()-corner.getZ(),SIZE);
     }
     private static Boolean observedInside(Builder b){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level!=world)return null;
@@ -497,11 +498,21 @@ public final class MemoryBuilders {
             }
         }return changed;
     }
+    private static void announcePerfect(){
+        if(phase!=Phase.BUILD)return;
+        String key=session+":"+round;
+        if(!key.equals(perfectRoundKey)){perfectRoundKey=key;perfectAnnounced.clear();}
+        var mc=Minecraft.getInstance();if(mc.player==null)return;
+        for(var b:PLAYERS.values())if(b.alive&&b.score==100&&perfectAnnounced.add(b.id)){
+            mc.player.sendSystemMessage(Component.literal("§a"+b.name+" — 100% PERFECT!"));
+            if(b.id.equals(localId))PartyGamesAudio.playMinecraftSound("entity.player.levelup",1.1f);
+        }
+    }
     public static synchronized void tick(){
         if(!active())return;var mc=Minecraft.getInstance();
         if((mc.level==null||mc.level!=world)&&!returned()||!solo&&(!PartyGamesRelayClient.hasPartyMembership()||!hostId.equals(currentHost()))){lastSession=session;lastSequence=Long.MAX_VALUE;clear();return;}
         if(inputCooldown>0)inputCooldown--;
-        reportLocal();
+        reportLocal();announcePerfect();
         if(!authority){if(ticks>0)ticks--;MemoryBuilderShow.tick(guardianView());maybeReturn();return;}
         boolean changed=false;
         if(!solo)for(var b:PLAYERS.values())if(b.alive&&PartyGamesRelayClient.players().stream().noneMatch(p->p.id().equals(b.id))){b.alive=false;b.eliminated="disconnect";b.eliminationRound=(phase==Phase.MEMORISE||phase==Phase.BUILD)?round:0;changed=true;}
@@ -509,7 +520,7 @@ public final class MemoryBuilders {
         if(enforceBoundaries())changed=true;
         if(changed||ticks%20==0||ticks%5==0&&PLAYERS.values().stream().anyMatch(b->b.alive&&b.outsideTicks>0))publish();
         MemoryBuilderShow.tick(guardianView());maybeReturn();
-        if(phase==Phase.BUILD&&PLAYERS.values().stream().filter(b->b.alive).count()<=1){finishRound();return;}
+        if(phase==Phase.BUILD&&(PLAYERS.values().stream().filter(b->b.alive).count()<=1||PLAYERS.values().stream().filter(b->b.alive).allMatch(b->b.score==100))){finishRound();return;}
         if(ticks>0)return;
         switch(phase){
             case MEMORISE->{phase=Phase.BUILD;ticks=buildDuration=MemoryBuildersRules.buildTicks(round);phaseSound(phase);publish();}
@@ -575,11 +586,11 @@ public final class MemoryBuilders {
             if(action.has("kind")&&"position".equals(action.get("kind").getAsString())){
                 if(actor.equals(localId))return;double x=action.get("x").getAsDouble(),y=action.get("y").getAsDouble(),z=action.get("z").getAsDouble();
                 if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z)||Math.abs(x)>64||Math.abs(y)>64||Math.abs(z)>64)return;
-                b.reportKnown=true;b.reportedInside=BuildingArenaRules.inside(x,y,z,SIZE);b.reportAge=0;return;
+                b.reportKnown=true;b.reportedInside=BuildingArenaRules.insideMemoryFlight(x,y,z,SIZE);b.reportAge=0;return;
             }
             int cell=action.get("cell").getAsInt();if(cell<0||cell>=CELLS)return;
             if(action.get("place").getAsBoolean()){String block=action.get("block").getAsString();if(!BLOCKS.contains(block)||remaining(b,block)<=0||b.blocks.containsKey(cell))return;b.blocks.put(cell,block);}
-            else if(b.blocks.remove(cell)==null)return;publish();
+            else if(b.blocks.remove(cell)==null)return;b.score=MemoryBuildersRules.accuracy(target,b.blocks);publish();
         }catch(RuntimeException ignored){}
     }
     private static final List<String> CODEBOOK=List.of("red_wool","brown_wool","green_wool","lime_wool","yellow_wool","pink_wool","white_wool","blue_wool","black_wool");
@@ -681,7 +692,7 @@ public final class MemoryBuilders {
         if(BuildGuess.active()){BuildGuess.hud(g);return;}
         if(!active())return;var mc=Minecraft.getInstance();var me=PLAYERS.get(localId);if(me==null||mc.player==null)return;
         int cx=g.guiWidth()/2,y=g.guiHeight()-28;
-        String model=MemoryBuildersRules.patternName(round).toUpperCase(Locale.ROOT);
+        String model=MemoryBuildersRules.patternNameForRound(round,session.hashCode()).toUpperCase(Locale.ROOT);
         String title=switch(phase){case MEMORISE->(me.alive?"YOUR PLOT "+(me.plot+1)+" • ":"")+"MEMORISE "+model;case BUILD->me.alive?"YOUR PLOT "+(me.plot+1)+" • RECREATE "+model:"SPECTATING • "+model;case RESULT->"ACCURACY • "+model;case FINISHED->winner;default->"";};
         boolean minimized=PartyGamesClient.gameScreenMinimized();
         if(minimized){
@@ -692,7 +703,7 @@ public final class MemoryBuilders {
             g.centeredText(mc.font,Component.literal("ROUND "+round+" • "+((ticks+19)/20)+"s"),cx,23,0xffffffff);
             int row=47,count=0,limit=Math.max(1,(g.guiHeight()-96)/13);
             for(var b:PLAYERS.values()){
-                if(count>=limit)break;String label=b.name+(b.bot()?" [NPC]":"")+(phase==Phase.RESULT||phase==Phase.FINISHED?" "+b.score+"%":b.alive?"":" OUT");
+                if(count>=limit)break;String label=b.name+(b.bot()?" [NPC]":"")+(phase==Phase.RESULT||phase==Phase.FINISHED?" "+b.score+"%":b.alive?(b.score==100?" • 100%":""):" OUT");
                 g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(label,130)),7,row,b.alive?0xffffffff:0xffff9999);row+=13;count++;
             }
             if(count<PLAYERS.size())g.text(mc.font,Component.literal("+"+(PLAYERS.size()-count)+" competitors"),7,row,0xffdddddd);
@@ -720,6 +731,7 @@ public final class MemoryBuilders {
             }
         }
         if(phase==Phase.BUILD&&me.alive){
+            if(me.score==100)g.centeredText(mc.font,Component.literal("100% • PERFECT!"),cx,Math.max(45,y-19),0xff55ff66);
             var blocks=new ArrayList<>(palette.keySet());
             for(int slot=0;slot<9;slot++){int x=cx-90+slot*20;g.fill(x,y,x+19,y+25,slot==mc.player.getInventory().getSelectedSlot()?0xffffcf58:0xff34304b);g.fill(x+1,y+1,x+18,y+19,0xff19172b);
                 if(slot<blocks.size()){String block=blocks.get(slot);int count=remaining(me,block);if(count>0){g.item(stack(block,1),x+1,y+1);g.text(mc.font,Component.literal(""+count),x+8,y+12,0xffffffff);}}

@@ -14,6 +14,10 @@ final class BuildingArenaRules {
         return Double.isFinite(x)&&Double.isFinite(y)&&Double.isFinite(z)
             &&x>=-.25&&x<=size+.25&&z>=-.25&&z<=size+.25&&y>=-.60&&y<=size+.25;
     }
+    static final int MEMORY_FLIGHT_MARGIN=2, MEMORY_FLIGHT_HEIGHT=4;
+    static boolean insideMemoryFlight(double x,double y,double z,int size){
+        return Double.isFinite(x)&&Double.isFinite(y)&&Double.isFinite(z)&&x>=-MEMORY_FLIGHT_MARGIN-.25&&x<=size+MEMORY_FLIGHT_MARGIN+.25&&z>=-MEMORY_FLIGHT_MARGIN-.25&&z<=size+MEMORY_FLIGHT_MARGIN+.25&&y>=-.60&&y<=size+MEMORY_FLIGHT_HEIGHT+.25;
+    }
     static int outsideTicks(boolean entered,Boolean inside,int previous){
         if(!entered||Boolean.TRUE.equals(inside))return 0;
         if(inside==null)return Math.max(0,Math.min(RETURN_TICKS,previous));
