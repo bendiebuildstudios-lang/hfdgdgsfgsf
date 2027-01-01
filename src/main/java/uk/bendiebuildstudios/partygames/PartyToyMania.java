@@ -113,7 +113,7 @@ public final class PartyToyMania {
         Arena a=current();
         if(a==null)a=capture("practice");else if(distance(a,mc.player.getEyePosition(1f))>6.25)return say(s,"Return to the selected ride's centre first.",false);
         var eye=mc.player.getEyePosition(1f);arena=new Arena(a.name,a.scope,eye.x,eye.y,eye.z,a.yaw);
-        world=mc.level;preview=false;game=new ToyManiaRules();SPARKS.clear();lastShot=null;lastFire=lastScore=finished=feedbackAt=0;actor=null;actorScene=null;nativeActor=false;
+        world=mc.level;preview=false;game=new ToyManiaRules();SPARKS.clear();lastShot=null;lastScore=0;lastFire=finished=feedbackAt=0;actor=null;actorScene=null;nativeActor=false;
         started=System.nanoTime()+3_000_000_000L;mouseDown=mouseMask();consumed=mouseDown;
         previousFov=mc.options.fov().get();mc.options.fov().set(90);mc.gui.setScreen(null);
         return say(s,"Midway Mania starts in 3 seconds. Stay seated — aim and click!",true);
