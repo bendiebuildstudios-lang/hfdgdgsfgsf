@@ -224,6 +224,18 @@ public final class MemoryBuilders {
         if(!a.plots().isEmpty())return feedback(s,"Default layout is only available with no player plots. Existing custom plots are preserved.",false);
         var fresh=layout(a.name(),anchor);return saveArena(new Arena(fresh.name(),fresh.reference(),fresh.plots(),a.warp()),s,"Created four default player plots at 16-block spacing around the reference.");
     }
+    private static int removePlot(int number,FabricClientCommandSource s){
+        if(editingBlocked())return feedback(s,"End the building round before editing.",false);
+        var a=selectedArena();
+        if(a==null)return feedback(s,"Select an arena first.",false);
+        if(number==0){
+            if(a.reference()==null)return feedback(s,"No reference plot is saved.",false);
+            return saveArena(new Arena(a.name(),null,a.plots(),a.warp()),s,"Removed reference plot. Other player plots preserved.");
+        }
+        if(number<1||number>a.plots().size())return feedback(s,"Choose a plot number from /amap memorybuilders list.",false);
+        var next=new ArrayList<>(a.plots());next.remove(number-1);
+        return saveArena(new Arena(a.name(),a.reference(),List.copyOf(next),a.warp()),s,"Removed player plot "+number+". Remaining plot numbers have been updated.");
+    }
     private static int designate(int number,FabricClientCommandSource s){
         var a=selectedArena();if(a==null||number<1||number>a.plots().size())return feedback(s,"Choose an existing player plot number from list.",false);
         var next=new ArrayList<>(a.plots());BlockPos ref=next.remove(number-1);if(a.reference()!=null)next.add(a.reference());
@@ -294,6 +306,9 @@ public final class MemoryBuilders {
             .then(ClientCommands.literal("use").then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->select(StringArgumentType.getString(c,"name"),c.getSource()))))
             .then(ClientCommands.literal("list").executes(c->listPlots(c.getSource())))
             .then(ClientCommands.literal("cancelrepair").executes(c->{repairDraft=null;draft=null;return feedback(c.getSource(),"Unsaved corner repairs discarded; original saved anchors restored.",true);}))
+            .then(ClientCommands.literal("removeplot")
+                .then(ClientCommands.argument("number",IntegerArgumentType.integer(1,MAX_TOTAL)).executes(c->removePlot(IntegerArgumentType.getInteger(c,"number"),c.getSource())))
+                .then(ClientCommands.literal("ref").executes(c->removePlot(0,c.getSource()))))
             .then(ClientCommands.literal("addplot").executes(c->addPlot(false,c.getSource()))
                 .then(ClientCommands.literal("ref").executes(c->addPlot(true,c.getSource()))))
             .then(ClientCommands.literal("pos1").executes(c->pos1(-1,c.getSource())))
