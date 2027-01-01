@@ -27,6 +27,15 @@ public final class ParadeVehicleZonesSmoke{
         ck(!ParadeVehicleRule.matches(a,"item_display",0,0,0,3,b,"player",0,0,0),"never hide players");
         ck(!ParadeVehicleRule.matches(a,"item_display",0,0,0,3,b,"villager",0,0,0),"never unrelated mobs");
         ck(ParadeVehicleRule.eligibleType("oak_boat")&&ParadeVehicleRule.eligibleType("chest_minecart")&&ParadeVehicleRule.eligibleType("block_display"),"real vehicle/render models supported");
-        System.out.println("Parade vehicle mask and exact boundary zones smoke passed");
+        ck(ParadeVehicleRule.replacement("item_display","abc",16,false,"item_display","abc",9),"same model replacement");
+        ck(!ParadeVehicleRule.replacement("item_display","abc",16,false,"item_display","other",9),"wrong model never replaced");
+        ck(!ParadeVehicleRule.replacement("item_display","abc",16,false,"armor_stand","abc",9),"wrong underlying type not selected");
+        ck(!ParadeVehicleRule.replacement("item_display","abc",16,false,"item_display","abc",300),"same model outside bounded range");
+        ck(!ParadeVehicleRule.replacement("item_display","",16,false,"item_display","",16),"legacy unknown model conservative three-block radius");
+        ck(ParadeVehicleRule.replacement("item_display","",16,true,"item_display","",16),"explicit type tracking range allowed");
+        ck(!ParadeVehicleRule.replacement("item_display","",16,true,"player","",0),"players never mask");
+        ck(ParadeVehicleRule.replacement("minecart","",12,false,"minecart","",100),"selected carrier can reappear locally");
+        ck(!ParadeVehicleRule.matches(a,"item_display",0,0,0,10,b,"pig",1,0,0),"explicit display group does not hide unrelated carrier");
+        System.out.println("Parade tracked vehicle mask and exact boundary zones smoke passed");
     }
 }
