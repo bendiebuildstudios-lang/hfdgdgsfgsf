@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -24,7 +25,7 @@ final class PartyParadeBoundary {
     private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("party-parade-boundaries.json");
     private static final Identifier WHITE=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_concrete.png");
     private static final int MAX=256;
-    private static final double STEP=.75, MAX_SEGMENT=12, MAX_ROAD_DISTANCE=24, EPS=.22;
+    private static final double STEP=.75, MAX_SEGMENT=12, MAX_ROAD_DISTANCE=ParadeBoundaryGeometry.MAX_ROAD_DISTANCE, EPS=ParadeBoundaryGeometry.EPS;
     private enum Side {LEFT,RIGHT}
     private record Lines(List<ParadeTimeline.Point> left,List<ParadeTimeline.Point> right){
         List<ParadeTimeline.Point> get(Side side){return side==Side.LEFT?left:right;}
@@ -42,6 +43,14 @@ final class PartyParadeBoundary {
     private static Lines remoteLines=EMPTY;
     private static final Map<Side,Boolean> armed=new EnumMap<>(Side.class);
     private static ParadeTimeline.Point previous;
+    private static final int ZONE_LIMIT=4096,ZONE_CANDIDATES=12_000;
+    private static final double ZONE_RADIUS=40;
+    private record ZoneKey(int x,int y,int z){}
+    private record ZoneTile(double x,double y,double z,int rgba){}
+    private static List<ZoneTile> zoneTiles=List.of();
+    private static ParadeTimeline.Point zoneCenter;
+    private static boolean zonePreview,zoneBuilding;
+    private static long zoneGeneration;
     private static final String[] CAST={"marcher_a","marcher_b","marcher_c","marcher_a","marcher_b"};
     private PartyParadeBoundary(){}
     private static String key(String route,String dim){return route+"|"+dim;}
@@ -100,11 +109,12 @@ final class PartyParadeBoundary {
         if(name.isBlank()||captured.size()<2){captured.clear();return false;}
         try{save(name,dim,get(name,dim).with(side,List.copyOf(captured)));captured.clear();return true;}catch(Exception e){captured.clear();return false;}
     }
-    private static int preview(String name,FabricClientCommandSource s){
+    private static int preview(String name,FabricClientCommandSource s,boolean zones){
         var c=Minecraft.getInstance();if(c.level==null||PartyParade.boundaryPath(name).size()<2)return say(s,"No route here.",false);
+        if(PartyParade.active()||recording())return say(s,"Stop the parade or recording before previewing zones.",false);
         Lines lines=get(name,PartyParade.worldKey());if(lines.left().isEmpty()&&lines.right().isEmpty())return say(s,"No recorded spectator boundary for that route.",false);
-        preview=name;previewWorld=c.level;previewUntil=System.currentTimeMillis()+60_000;
-        return say(s,"Previewing spectator boundaries for "+name+" for one minute.",true);
+        resetZones();preview=name;previewWorld=c.level;previewUntil=System.currentTimeMillis()+120_000;zonePreview=zones;
+        if(zones)refreshZones();return say(s,zones?"Zone preview for "+name+": RED toward the parade road, GREEN safe strip outside. Nearby regions update as you walk. /parade boundary stop to hide.":"Previewing spectator boundary lines for "+name+" for two minutes.",true);
     }
     private static int clear(String name,String side,FabricClientCommandSource s){
         if(PartyParade.active()||!recording.isBlank())return say(s,"Stop the parade or boundary recording first.",false);
@@ -123,39 +133,57 @@ final class PartyParadeBoundary {
             .then(ClientCommands.argument("route",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyParade.boundaryNames(),b))
                 .executes(c->record(StringArgumentType.getString(c,"route"),side,c.getSource()))));
         root.then(rec);
-        root.then(ClientCommands.literal("stop").executes(c->{if(!recording()){preview="";return say(c.getSource(),"Boundary preview hidden.",true);}boolean ok=finish();return say(c.getSource(),ok?"Spectator boundary saved.":"Recording was too short or could not be saved.",ok);}));
-        root.then(ClientCommands.literal("preview").executes(c->preview(PartyParade.routeName(),c.getSource()))
-            .then(ClientCommands.argument("route",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyParade.boundaryNames(),b)).executes(c->preview(StringArgumentType.getString(c,"route"),c.getSource()))));
+        root.then(ClientCommands.literal("stop").executes(c->{if(!recording()){preview="";resetZones();return say(c.getSource(),"Boundary preview hidden.",true);}boolean ok=finish();return say(c.getSource(),ok?"Spectator boundary saved.":"Recording was too short or could not be saved.",ok);}));
+        for(String mode:List.of("preview","zones","lines"))root.then(ClientCommands.literal(mode).executes(c->preview(PartyParade.routeName(),c.getSource(),!mode.equals("lines")))
+            .then(ClientCommands.argument("route",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyParade.boundaryNames(),b)).executes(c->preview(StringArgumentType.getString(c,"route"),c.getSource(),!mode.equals("lines")))));
         var clear=ClientCommands.literal("clear");
         for(String side:List.of("left","right","all"))clear.then(ClientCommands.literal(side).executes(c->clear(PartyParade.routeName(),side,c.getSource()))
             .then(ClientCommands.argument("route",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyParade.boundaryNames(),b)).executes(c->clear(StringArgumentType.getString(c,"route"),side,c.getSource()))));
         root.then(clear);return root;
     }
-    /** Segment projection. Only finite street line segments count: no infinite end extensions. */
-    private record Projection(double x,double y,double z,double dx,double dz,double t,double distance){}
-    private static Projection nearest(List<ParadeTimeline.Point> path,ParadeTimeline.Point p,boolean strict){
-        Projection best=null;
-        for(int i=1;i<path.size();i++){
-            var a=path.get(i-1);var b=path.get(i);double dx=b.x()-a.x(),dz=b.z()-a.z(),l=dx*dx+dz*dz;
-            if(l<.0225)continue;
-            double t=((p.x()-a.x())*dx+(p.z()-a.z())*dz)/l;
-            if(strict&&(t<0||t>1))continue;t=Math.max(0,Math.min(1,t));
-            double x=a.x()+dx*t,z=a.z()+dz*t,y=a.y()+(b.y()-a.y())*t,d=Math.hypot(p.x()-x,p.z()-z);
-            if(best==null||d<best.distance())best=new Projection(x,y,z,dx,dz,t,d);
-        }return best;
+    /** Positive = toward route; shared exact classifier for live and preview. */
+    static double signed(List<ParadeTimeline.Point> line,List<ParadeTimeline.Point> road,ParadeTimeline.Point player){return ParadeBoundaryGeometry.signed(line,road,player);}
+    static int zoneColor(List<ParadeTimeline.Point> left,List<ParadeTimeline.Point> right,List<ParadeTimeline.Point> road,ParadeTimeline.Point p){return ParadeBoundaryGeometry.zoneColor(left,right,road,p);}
+    private static void resetZones(){zoneGeneration++;zonePreview=false;zoneBuilding=false;zoneTiles=List.of();zoneCenter=null;}
+    private static List<ZoneTile> buildZones(Lines lines,List<ParadeTimeline.Point> road,ParadeTimeline.Point center){
+        // Sample finite, nearby segments only. Deduplicate world grid cells to
+        // avoid flicker at curves and overlapping left/right routes.
+        Map<ZoneKey,ParadeTimeline.Point> candidates=new HashMap<>();
+        outer:for(Side side:Side.values()){
+            var line=lines.get(side);
+            for(int i=1;i<line.size();i++){
+                var a=line.get(i-1);var b=line.get(i);double dx=b.x()-a.x(),dz=b.z()-a.z(),length=Math.hypot(dx,dz);
+                if(length<.15||Math.min(Math.hypot(a.x()-center.x(),a.z()-center.z()),Math.hypot(b.x()-center.x(),b.z()-center.z()))>ZONE_RADIUS+MAX_ROAD_DISTANCE+MAX_SEGMENT)continue;
+                if(Math.abs(a.y()-center.y())>5&&Math.abs(b.y()-center.y())>5)continue;
+                double nx=-dz/length,nz=dx/length;int steps=Math.max(1,(int)Math.ceil(length/.85));
+                for(int j=0;j<=steps;j++){
+                    double t=j/(double)steps,x=a.x()+dx*t,z=a.z()+dz*t,y=a.y()+(b.y()-a.y())*t;
+                    for(int offset=-24;offset<=24;offset++){
+                        int gx=(int)Math.floor(x+nx*offset),gz=(int)Math.floor(z+nz*offset),gy=(int)Math.floor(y*4);
+                        if(Math.hypot(gx+.5-center.x(),gz+.5-center.z())>ZONE_RADIUS)continue;
+                        ZoneKey key=new ZoneKey(gx,gy,gz);
+                        candidates.putIfAbsent(key,new ParadeTimeline.Point(gx+.5,y,gz+.5));
+                        if(candidates.size()>=ZONE_CANDIDATES)break outer;
+                    }
+                }
+            }
+        }
+        List<ZoneTile> tiles=new ArrayList<>();
+        for(var p:candidates.values()){
+            int color=zoneColor(lines.left(),lines.right(),road,p);
+            if(color!=0)tiles.add(new ZoneTile(p.x(),p.y()+.025,p.z(),color));
+        }
+        tiles.sort(Comparator.comparingDouble(p->Math.hypot(p.x()-center.x(),p.z()-center.z())));
+        return List.copyOf(tiles.subList(0,Math.min(ZONE_LIMIT,tiles.size())));
     }
-    /** Positive = toward the street centre, negative = spectator side. NaN = no reliable local segment. */
-    static double signed(List<ParadeTimeline.Point> line,List<ParadeTimeline.Point> road,ParadeTimeline.Point player){
-        Projection edge=nearest(line,player,true);if(edge==null||edge.distance()>MAX_ROAD_DISTANCE||Math.abs(player.y()-edge.y())>2.4)return Double.NaN;
-        var midpoint=new ParadeTimeline.Point(edge.x(),edge.y(),edge.z());Projection center=nearest(road,midpoint,false);
-        if(center==null||Math.abs(center.y()-edge.y())>3)return Double.NaN;
-        double len=Math.hypot(edge.dx(),edge.dz()),nx=-edge.dz()/len,nz=edge.dx()/len;
-        double toward=(center.x()-edge.x())*nx+(center.z()-edge.z())*nz;
-        if(Math.abs(toward)<.35||center.distance()>MAX_ROAD_DISTANCE)return Double.NaN;
-        double sign=Math.copySign(1,toward)*((player.x()-edge.x())*nx+(player.z()-edge.z())*nz);
-        // Restrict to this road corridor, never punish crossing an unrelated parallel street.
-        if(sign>Math.abs(toward)+5)return Double.NaN;
-        return sign;
+    private static void refreshZones(){
+        if(!zonePreview||preview.isBlank()||zoneBuilding||Minecraft.getInstance().player==null)return;
+        var now=here();if(zoneCenter!=null&&zoneCenter.distance(now)<12)return;
+        var lines=get(preview,PartyParade.worldKey());var road=List.copyOf(PartyParade.boundaryPath(preview));
+        if(road.size()<2)return;zoneCenter=now;zoneBuilding=true;long token=zoneGeneration;
+        CompletableFuture.supplyAsync(()->buildZones(lines,road,now)).whenComplete((result,error)->Minecraft.getInstance().execute(()->{
+            if(token!=zoneGeneration)return;zoneBuilding=false;if(error==null)zoneTiles=result;
+        }));
     }
     static void tick(){
         var c=Minecraft.getInstance();long now=System.currentTimeMillis();
@@ -166,7 +194,8 @@ final class PartyParadeBoundary {
                 else if(Math.hypot(p.x()-last.x(),p.z()-last.z())>=STEP)captured.add(p);
             }
         }
-        if(!preview.isBlank()&&(c.level!=previewWorld||now>previewUntil))preview="";
+        if(!preview.isBlank()&&(c.level!=previewWorld||now>previewUntil||PartyParade.active())){preview="";resetZones();}
+        if(zonePreview)refreshZones();
         String session=PartyParade.boundarySession();
         if(c.level!=runtimeWorld||!session.equals(runtimeSession)){runtimeWorld=c.level;runtimeSession=session;resetCrossing();}
         if(session.isBlank()||c.player==null||c.level==null){resetCrossing();return;}
@@ -189,6 +218,16 @@ final class PartyParadeBoundary {
         Lines lines=PartyParade.active()?live():!preview.isBlank()?get(preview,PartyParade.worldKey()):EMPTY;
         if(recording())lines=get(recording,recordDimension).with(recordSide,List.copyOf(captured));
         if(lines.left().size()<2&&lines.right().size()<2)return;
+        if(zonePreview&&!preview.isBlank()&&!PartyParade.active()){
+            var tiles=zoneTiles;
+            if(!tiles.isEmpty())ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(WHITE),(pose,out)->{
+                for(var tile:tiles){
+                    double x=tile.x(),y=tile.y(),z=tile.z(),r=.49;int color=tile.rgba();
+                    zoneVertex(out,pose,x-r,y,z-r,0,0,color);zoneVertex(out,pose,x-r,y,z+r,0,1,color);
+                    zoneVertex(out,pose,x+r,y,z+r,1,1,color);zoneVertex(out,pose,x+r,y,z-r,1,0,color);
+                }
+            });
+        }
         final Lines draw=lines;
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(WHITE),(pose,out)->{
             for(Side side:Side.values()){
@@ -201,6 +240,9 @@ final class PartyParadeBoundary {
                 }
             }
         });
+    }
+    private static void zoneVertex(com.mojang.blaze3d.vertex.VertexConsumer o,PoseStack.Pose p,double x,double y,double z,float u,float v,int rgba){
+        o.addVertex(p,(float)x,(float)y,(float)z).setColor(rgba>>>24&255,rgba>>>16&255,rgba>>>8&255,rgba&255).setUv(u,v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(15728880).setNormal(p,0,1,0);
     }
     private static void vertex(com.mojang.blaze3d.vertex.VertexConsumer o,PoseStack.Pose p,double x,double y,double z,float u,float v){
         o.addVertex(p,(float)x,(float)y,(float)z).setColor(255,35,55,238).setUv(u,v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(15728880).setNormal(p,0,1,0);
@@ -219,6 +261,10 @@ final class PartyParadeBoundary {
         }
     }
     static void hud(GuiGraphicsExtractor g){
+        if(zonePreview&&!preview.isBlank()&&!PartyParade.active()){
+            var font=Minecraft.getInstance().font;int x=g.guiWidth()/2,y=Math.max(12,g.guiHeight()-62);String text="GREEN: SAFE SIDE   |   RED: PARADE ROAD";int half=font.width(text)/2+8;
+            g.fill(x-half,y-3,x+half,y+12,0xc0202020);g.centeredText(font,Component.literal(text),x,y,0xffffffff);
+        }
         if(violated==null||!PartyParade.active())return;
         var c=Minecraft.getInstance();int center=g.guiWidth()/2,y=Math.max(6,g.guiHeight()-71);
         String text="PLEASE STEP BACK BEHIND THE RED LINE";int half=c.font.width(text)/2+8;

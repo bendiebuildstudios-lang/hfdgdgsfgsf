@@ -17,7 +17,9 @@
     "RecentPartyChatCaptureMixin",
     "KeyboardWarriorInputMixin",
     "BuildBattleKeyboardMixin",
-    "BuildBattleMouseMixin"
+    "BuildBattleMouseMixin",
+    "ParadeVehicleRendererMixin",
+    "ParadeVehicleDispatcherMixin"
   ],
   "injectors": {
     "defaultRequire": 1

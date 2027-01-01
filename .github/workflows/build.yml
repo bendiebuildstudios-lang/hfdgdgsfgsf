@@ -72,6 +72,8 @@ jobs:
           bash tests/build-guess-smoke.sh
           bash tests/building-arena-smoke.sh
           bash tests/parade-smoke.sh
+          javac -d /tmp/parade-zones src/main/java/uk/bendiebuildstudios/partygames/{ParadeTimeline,ParadeBoundaryGeometry,ParadeVehicleRule}.java tests/ParadeVehicleZonesSmoke.java
+          java -cp /tmp/parade-zones uk.bendiebuildstudios.partygames.ParadeVehicleZonesSmoke
           bash tests/parade-extras-smoke.sh
           bash tests/parade-finale-smoke.sh
           bash tests/parade-audio-smoke.sh

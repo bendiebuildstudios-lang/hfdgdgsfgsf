@@ -446,12 +446,12 @@ public final class PartyParade {
         }
     }
     private static void clearShow(){
-        PartyParadeBoundary.clearRuntime();
+        PartyParadeBoundary.clearRuntime();PartyParadeVehicleMask.stopPreview();
         retire(session);stopAudio();resetGreetings();warpGraceUntil=0;viewerOptedIn=false;show=null;timeline=null;mainPath=null;drainMs=-1;session="";owner="";shared=remote=false;playingWorld=null;MODELS.clear();soundStarted=false;
     }
     private static int stop(FabricClientCommandSource s){
         if(editing()){recordFinish();return say(s,"Recording stopped and route saved.",true);}
-        if(show==null){preview="";previewWorld=null;return say(s,"Parade preview hidden.",true);}
+        if(show==null){preview="";previewWorld=null;PartyParadeVehicleMask.stopPreview();return say(s,"Parade preview hidden.",true);}
         if(remote)ignored=session;
         else if(show.loop()&&!show.exit().isEmpty()&&drainMs<0){drainMs=Math.max(0,elapsed());publish(true);return say(s,"Ending the loop gracefully via the recorded exit route.",true);}
         else publish(false);
@@ -488,7 +488,7 @@ public final class PartyParade {
         }catch(RuntimeException ignored){}
     }
     public static void tick(){
-        PartyParadeBoundary.tick();
+        PartyParadeBoundary.tick();PartyParadeVehicleMask.tick();
         var c=Minecraft.getInstance();
         if(editing()&&(!Objects.equals(recordWorld,c.level)||c.player==null||System.currentTimeMillis()-recordStarted>1_200_000)){
             recordFinish();preview="";previewWorld=null;
@@ -537,7 +537,7 @@ public final class PartyParade {
         viewerOptedIn=true;return say(s,"Parade viewing enabled. At the finale your client may use the configured viewing warp. /parade leave opts out.",true);
     }
     private static int leaveViewer(FabricClientCommandSource s){
-        viewerOptedIn=false;stopAudio();PartyParadeBoundary.clearRuntime();MODELS.clear();
+        viewerOptedIn=false;stopAudio();PartyParadeBoundary.clearRuntime();PartyParadeVehicleMask.stopPreview();MODELS.clear();
         if(remote&&show!=null){String id=session;clearShow();RETIRED.remove(id);}
         return say(s,"Parade viewing disabled. You will not be warped to the finale.",true);
     }
@@ -554,7 +554,7 @@ public final class PartyParade {
     }
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         return ClientCommands.literal("parade").executes(c->guide(c.getSource()))
-            .then(PartyParadeBoundary.commands())
+            .then(PartyParadeBoundary.commands()).then(PartyParadeVehicleMask.commands())
             .then(ClientCommands.literal("join").executes(c->joinViewer(c.getSource())))
             .then(ClientCommands.literal("leave").executes(c->leaveViewer(c.getSource())))
             .then(ClientCommands.literal("guide").executes(c->guide(c.getSource())))
