@@ -9,6 +9,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.phys.HitResult;
 import uk.bendiebuildstudios.partygames.mixin.KeyboardHeroClickInvoker;
 import uk.bendiebuildstudios.partygames.mixin.KeyboardHeroHotbarInvoker;
@@ -21,7 +23,7 @@ import uk.bendiebuildstudios.partygames.mixin.KeyboardHeroHotbarInvoker;
 final class PartyRhythmKeyboard {
     private static ItemStack[] captured;
     private static Object capturedWorld;
-    private static ItemStack capturedOffhand=ItemStack.EMPTY;
+    private static ItemStack capturedOffhand=ItemStack.EMPTY,capturedHead=ItemStack.EMPTY;
     private static final Path KEYBOARD_FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-keyboard-binding.json");
     private static String remembered="";
     private static boolean rememberedLoaded;
@@ -45,6 +47,15 @@ final class PartyRhythmKeyboard {
         if(namedKeyboard(stack))return true;if(stack.isEmpty())return false;loadRemembered(mc);
         return !rememberedStack.isEmpty()&&ItemStack.isSameItemSameComponents(stack,rememberedStack);
     }
+    private static boolean offhandPiano(Minecraft mc,ItemStack stack){
+        // User's server piano is specifically a retextured diamond axe in the off-hand.
+        return keyboard(mc,stack)||stack.is(Items.DIAMOND_AXE);
+    }
+    private static boolean harmonica(Minecraft mc,ItemStack stack){
+        if(stack.isEmpty())return false;
+        return stack.is(Items.DIAMOND_SHOVEL)||stack.getHoverName().getString().toLowerCase(Locale.ROOT).contains("harmonica");
+    }
+    private static ItemStack head(Minecraft mc){return mc.player.getItemBySlot(EquipmentSlot.HEAD);}
     private static void remember(Minecraft mc,ItemStack stack){
         String encoded=HeldModel.encode(stack);if(encoded.isBlank()||encoded.length()>65536||encoded.equals(remembered))return;
         remembered=encoded;rememberedLoaded=true;rememberedWorld=mc.level;rememberedStack=stack.copyWithCount(1);
@@ -52,30 +63,33 @@ final class PartyRhythmKeyboard {
     }
     static boolean bind(Minecraft mc,boolean explicit){
         if(session||mc.player==null||mc.level==null)return false;
-        var inv=mc.player.getInventory();int selected=inv.getSelectedSlot();ItemStack held=inv.getItem(selected),off=mc.player.getOffhandItem();
-        boolean offKeyboard=keyboard(mc,off),mainKeyboard=keyboard(mc,held);
-        if(!offKeyboard&&!mainKeyboard&&!explicit)return false;
-        // Prefer the actual off-hand piano; explicitly binding an unknown custom model also
-        // uses the off-hand when occupied, as requested. Never silently bind arbitrary items.
-        boolean useOff=offKeyboard||(!mainKeyboard&&explicit&&!off.isEmpty());
-        ItemStack anchor=useOff?off:held;if(anchor.isEmpty())return false;
+        var inv=mc.player.getInventory();int selected=inv.getSelectedSlot();ItemStack held=inv.getItem(selected),off=mc.player.getOffhandItem(),hat=head(mc);
+        boolean offKeyboard=offhandPiano(mc,off),headKeyboard=harmonica(mc,hat),mainKeyboard=keyboard(mc,held);
+        if(!offKeyboard&&!headKeyboard&&!mainKeyboard&&!explicit)return false;
+        // An equipped instrument takes precedence over the selected pitch slot.
+        boolean useOff=offKeyboard||(!headKeyboard&&!mainKeyboard&&explicit&&!off.isEmpty());
+        boolean useHead=!useOff&&headKeyboard;
+        ItemStack anchor=useOff?off:useHead?hat:held;if(anchor.isEmpty())return false;
         ItemStack[] slots=new ItemStack[9];for(int n=0;n<9;n++)slots[n]=inv.getItem(n).copy();
-        captured=slots;capturedWorld=mc.level;capturedOffhand=useOff?off.copy():ItemStack.EMPTY;
+        captured=slots;capturedWorld=mc.level;capturedOffhand=useOff?off.copy():ItemStack.EMPTY;capturedHead=useHead?hat.copy():ItemStack.EMPTY;
         if(explicit)remember(mc,anchor);
         return true;
     }
     static boolean valid(Minecraft mc,int slot){
         if(captured==null||mc.player==null||capturedWorld!=mc.level||slot<0||slot>=9)return false;
-        boolean offMode=!capturedOffhand.isEmpty();
+        boolean offMode=!capturedOffhand.isEmpty(),headMode=!capturedHead.isEmpty();
         if(offMode&&!ItemStack.isSameItemSameComponents(capturedOffhand,mc.player.getOffhandItem()))return false;
+        if(headMode&&!ItemStack.isSameItemSameComponents(capturedHead,head(mc)))return false;
         ItemStack actual=mc.player.getInventory().getItem(slot);
-        if(captured[slot].isEmpty())return offMode&&actual.isEmpty();
+        if(captured[slot].isEmpty())return (offMode||headMode)&&actual.isEmpty();
         return !actual.isEmpty()&&ItemStack.isSameItemSameComponents(captured[slot],actual);
     }
     private static boolean layoutMatches(Minecraft mc){
         if(captured==null||mc.player==null||capturedWorld!=mc.level)return false;
-        if(capturedOffhand.isEmpty()&&keyboard(mc,mc.player.getOffhandItem()))return false;
+        if(capturedOffhand.isEmpty()&&offhandPiano(mc,mc.player.getOffhandItem()))return false;
         if(!capturedOffhand.isEmpty()&&!ItemStack.isSameItemSameComponents(capturedOffhand,mc.player.getOffhandItem()))return false;
+        if(capturedOffhand.isEmpty()&&capturedHead.isEmpty()&&harmonica(mc,head(mc)))return false;
+        if(!capturedHead.isEmpty()&&!ItemStack.isSameItemSameComponents(capturedHead,head(mc)))return false;
         for(int i=0;i<9;i++){var actual=mc.player.getInventory().getItem(i);if(captured[i].isEmpty()? !actual.isEmpty():actual.isEmpty()||!ItemStack.isSameItemSameComponents(captured[i],actual))return false;}
         return valid(mc,mc.player.getInventory().getSelectedSlot());
     }
@@ -87,7 +101,7 @@ final class PartyRhythmKeyboard {
     static void observe(Minecraft mc){
         if(session||mc.player==null||mc.level==null)return;long now=System.currentTimeMillis();
         if(now<nextObserve)return;nextObserve=now+500;
-        if(keyboard(mc,mc.player.getOffhandItem())||keyboard(mc,mc.player.getMainHandItem()))ready(mc);
+        if(offhandPiano(mc,mc.player.getOffhandItem())||harmonica(mc,head(mc))||keyboard(mc,mc.player.getMainHandItem()))ready(mc);
     }
     static void begin(Minecraft mc){session=ready(mc);savedSlot=session?mc.player.getInventory().getSelectedSlot():-1;pending.clear();warningAt=0;}
     static void end(Minecraft mc){
@@ -96,7 +110,7 @@ final class PartyRhythmKeyboard {
             try{mc.player.getInventory().setSelectedSlot(savedSlot);syncSlot(mc);}catch(RuntimeException ignored){}
         }
         session=false;savedSlot=-1;
-        if(capturedWorld!=mc.level){captured=null;capturedWorld=null;capturedOffhand=ItemStack.EMPTY;}
+        if(capturedWorld!=mc.level){captured=null;capturedWorld=null;capturedOffhand=ItemStack.EMPTY;capturedHead=ItemStack.EMPTY;}
     }
     static void queue(RhythmEngine.Note n){if(session&&n!=null&&pending.size()<8)pending.add(n);}
     static void flush(Minecraft mc){
@@ -106,14 +120,14 @@ final class PartyRhythmKeyboard {
             // Require the currently selected item and the target slot to match the captured keyboard.
             // Looking into air prevents a vanilla click from mining a block or attacking another player.
             if(!valid(mc,mc.player.getInventory().getSelectedSlot())||!valid(mc,slot)||mc.hitResult==null||mc.hitResult.getType()!=HitResult.Type.MISS){
-                warn(mc,"Keyboard not ready or crosshair is not on clear air. Keep the piano in either hand and look into empty space.");continue;
+                warn(mc,"Keyboard not ready or crosshair is not on clear air. Keep your piano or harmonica equipped and look into empty space.");continue;
             }
             try{
                 mc.player.getInventory().setSelectedSlot(slot);
                 syncSlot(mc);
                 var click=(KeyboardHeroClickInvoker)(Object)mc;
                 if(n.high())click.partyGames$keyboardRight();else click.partyGames$keyboardLeft();
-            }catch(RuntimeException ex){warn(mc,"Keyboard action unavailable. Use /rhythm keyboard to register the active piano again.");}
+            }catch(RuntimeException ex){warn(mc,"Keyboard action unavailable. Use /rhythm keyboard to register the active instrument again.");}
         }
     }
     private static void syncSlot(Minecraft mc){if(mc.gameMode!=null)((KeyboardHeroHotbarInvoker)(Object)mc.gameMode).partyGames$syncKeyboardSlot();}
