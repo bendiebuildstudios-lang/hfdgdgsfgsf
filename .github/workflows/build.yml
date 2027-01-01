@@ -86,6 +86,8 @@ jobs:
           java -cp /tmp/tower-survey uk.bendiebuildstudios.partygames.TowerSurveyModelSmoke
           javac -d /tmp/tower-placement src/main/java/uk/bendiebuildstudios/partygames/TowerPlacementStore.java tests/TowerPlacementStoreSmoke.java
           java -cp /tmp/tower-placement uk.bendiebuildstudios.partygames.TowerPlacementStoreSmoke
+          javac -d /tmp/tower-materialize src/main/java/uk/bendiebuildstudios/partygames/{TowerSurveyModel,TowerMaterializePolicy}.java tests/TowerMaterializePolicySmoke.java
+          java -cp /tmp/tower-materialize uk.bendiebuildstudios.partygames.TowerMaterializePolicySmoke
           javac -d /tmp/ride-path src/main/java/uk/bendiebuildstudios/partygames/RidePathRecording.java tests/RidePathRecordingSmoke.java
           java -cp /tmp/ride-path uk.bendiebuildstudios.partygames.RidePathRecordingSmoke
           javac -d /tmp/smallworld-visual src/main/java/uk/bendiebuildstudios/partygames/{RidePathRecording,SmallWorldPath}.java tests/SmallWorldVisualTimelineSmoke.java

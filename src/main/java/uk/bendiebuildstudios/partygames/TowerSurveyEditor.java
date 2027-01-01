@@ -113,7 +113,7 @@ public final class TowerSurveyEditor {
     }
     private static int remember(FabricClientCommandSource s){
         if(!allowed(s))return 0;if(!visible())return say(s,"Show the imported hologram first.",false);
-        if(saving||loading)return say(s,"Wait for the current file operation.",false);
+        if(saving||loading||TowerSurveyMaterializer.busy())return say(s,"Wait for the current file/block operation.",false);
         if(model.revision()!=savedRevision)return say(s,"This hologram has unsaved edits. Use /toweredit save <name> first; it will save and remember that edited copy.",false);
         try{input(sourceFile.getFileName().toString());var entry=placement(observedScope,PartyNightShowSetup.dimension(),sourceFile,origin,shown);persist(observedScope,entry);resumeAttempted=true;
             return say(s,"Remembered "+entry.file()+" at "+entry.x()+" "+entry.y()+" "+entry.z()+". It will return in this singleplayer world with edit mode OFF.",true);
@@ -126,13 +126,13 @@ public final class TowerSurveyEditor {
     }
     private static int recall(FabricClientCommandSource s){
         if(!allowed(s))return 0;if(PartyGameLeave.anyGame())return say(s,"Leave the current experience first.",false);
-        if(loading||saving)return say(s,"Wait for the current file operation.",false);
+        if(loading||saving||TowerSurveyMaterializer.busy())return say(s,"Wait for the current file/block operation.",false);
         if(model!=null&&model.revision()!=savedRevision)return say(s,"Save the current unsaved hologram before recalling another copy.",false);
         var entry=rememberedHere();if(entry==null)return say(s,"No remembered Tower placement in this world.",false);
         resumeAttempted=true;resume(entry,true);return say(s,"Restoring remembered hologram "+entry.file()+"…",true);
     }
     private static int stopPlacement(FabricClientCommandSource s,boolean clear){
-        if(!allowed(s))return 0;if(clear&&saving)return say(s,"Wait for the current save first.",false);
+        if(!allowed(s))return 0;if(clear&&saving)return say(s,"Wait for the current save first.",false);TowerSurveyMaterializer.cancelCurrent();if(clear&&TowerSurveyMaterializer.busy())return say(s,"Wait for the current capture file to finish.",false);
         if(loading){generation++;loading=false;}resumeAttempted=true;shown=editing=false;
         // Explicit stop hides the world's remembered placement even during
         // asynchronous restoration or a different manual import.
@@ -147,10 +147,33 @@ public final class TowerSurveyEditor {
         return say(s,"Remembered "+entry.file()+" at "+entry.x()+" "+entry.y()+" "+entry.z()+" • "+(entry.shown()?"visible on entry":"hidden on entry")+(model!=null&&model.revision()!=savedRevision?" • current model has unsaved edits":""),true);
     }
     static boolean visible(){return shown&&model!=null&&origin!=null&&world==mc().level&&singleplayer();}
+    /** Installed model even while hidden, so a real copy can be edited and captured. */
+    static TowerSurveyModel.WorldView installedView(){
+        if(!singleplayer()||model==null||origin==null||world!=mc().level)return null;
+        return model.worldView((int)Math.floor(origin.x),(int)Math.floor(origin.y),(int)Math.floor(origin.z));
+    }
+    static TowerMaterializePolicy.Region materializeSelection(){
+        if(selection1==null||selection2==null)return null;var a=selection1;var b=selection2;
+        return new TowerMaterializePolicy.Region(Math.min(a.x(),b.x()),Math.min(a.y(),b.y()),Math.min(a.z(),b.z()),Math.max(a.x(),b.x()),Math.max(a.y(),b.y()),Math.max(a.z(),b.z()));
+    }
+    static Path captureTarget(String output)throws IOException{
+        Files.createDirectories(DIR);Path root=DIR.toRealPath(),target=root.resolve(name(output,true));
+        if(target.equals(sourceFile)||Files.exists(target,LinkOption.NOFOLLOW_LINKS))throw new IOException("Capture file already exists; choose a different name.");
+        return target;
+    }
+    static void afterMaterialized(TowerSurveyModel.WorldView original){
+        if(original!=null&&original.equals(installedView())){shown=editing=false;rememberVisibility(false);}
+    }
+    static boolean adoptCaptured(Path file,TowerSurveyModel loaded,TowerSurveyModel.WorldView original,String scope){
+        if(!singleplayer()||!PartyNightShowSetup.scope().equals(scope)||!original.equals(installedView())||model.revision()!=savedRevision)return false;
+        setLoaded(loaded,file,new Vec3(original.ox(),original.oy(),original.oz()),mc().level,false);
+        try{persist(observedScope,placement(observedScope,PartyNightShowSetup.dimension(),file,origin,false));}
+        catch(IOException|RuntimeException ex){notice("Capture saved, but new placement not remembered: "+ex.getMessage());}
+        return true;
+    }
     /** Visible imported survey only; never available on a remote/LAN world. */
     static TowerSurveyModel.WorldView surveyView(){
-        if(!visible())return null;
-        return model.worldView((int)Math.floor(origin.x),(int)Math.floor(origin.y),(int)Math.floor(origin.z));
+        return visible()?installedView():null;
     }
     static boolean surveyUnchanged(TowerSurveyModel.WorldView view){
         var current=surveyView();return view!=null&&view.unchanged()&&view.equals(current);
@@ -186,7 +209,7 @@ public final class TowerSurveyEditor {
     }
     private static int load(FabricClientCommandSource s,String file,boolean original){
         if(!allowed(s))return 0;if(PartyGameLeave.anyGame())return say(s,"Leave the current experience first.",false);
-        if(loading||saving)return say(s,"Wait for the current survey file operation.",false);
+        if(loading||saving||TowerSurveyMaterializer.busy())return say(s,"Wait for the current survey file/block operation.",false);
         if(model!=null&&model.revision()!=savedRevision)return say(s,"Save your current unsaved virtual edits first, or /toweredit clear if you deliberately want to discard them.",false);
         final Path path;try{path=input(file);}catch(IOException e){return say(s,e.getMessage(),false);}
         resumeAttempted=true;loading=true;long token=++generation;Object targetWorld=mc().level;
@@ -228,18 +251,20 @@ public final class TowerSurveyEditor {
     private static int edit(FabricClientCommandSource s,Boolean value){
         if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
         if(PartyGameLeave.anyGame())return say(s,"Leave the current experience first.",false);
+        if(TowerSurveyMaterializer.busy()&&!Boolean.FALSE.equals(value))return say(s,"Wait for the real-block operation to finish.",false);
         editing=value==null?!editing:value;
         if(editing){shown=true;rememberVisibility(true);}
         return say(s,editing?"EDIT ON: left-click removes only virtual blocks (128-block reach). /toweredit undo, /toweredit edit off.":"Edit off: normal Minecraft controls restored.",true);
     }
     private static int anchor(FabricClientCommandSource s,boolean original){
-        if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
+        if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);if(TowerSurveyMaterializer.busy())return say(s,"Wait for the real-block operation to finish.",false);
         origin=location(model,original);world=mc().level;shown=true;var entry=rememberedHere();
         if(sameRemembered(entry)&&model.revision()==savedRevision)try{persist(observedScope,placement(observedScope,PartyNightShowSetup.dimension(),sourceFile,origin,true));}catch(IOException|RuntimeException ex){notice("Anchor changed locally; could not update remembered placement: "+ex.getMessage());}
         return say(s,original?"Using original survey world coordinates.":"Survey positioned relative to your current location. New Tower corner selection/scan will save the original-coordinate mapping.",true);
     }
     private static int brush(FabricClientCommandSource s,int size){
         if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
+        if(TowerSurveyMaterializer.busy())return say(s,"Wait for the real-block operation to finish.",false);
         if(size!=1&&size!=3&&size!=5&&size!=9)return say(s,"Use /toweredit brush 1, 3, 5 or 9 (cube width, not radius).",false);
         if(PartyGameLeave.anyGame())return say(s,"Leave the active experience first.",false);
         brushSize=size;
@@ -248,6 +273,7 @@ public final class TowerSurveyEditor {
     }
     private static int markSelection(FabricClientCommandSource s,boolean first,boolean feet){
         if(!allowed(s)||!visible())return say(s,"Show your imported survey first.",false);
+        if(TowerSurveyMaterializer.busy())return say(s,"Wait for the real-block operation to finish.",false);
         if(PartyGameLeave.anyGame())return say(s,"Leave the active experience first.",false);
         var view=surveyView();BlockPos p=feet?mc().player.blockPosition():lookedSurvey();
         if(p==null)return say(s,"Aim at a retained virtual block within 512 blocks, or use pos1 feet / pos2 feet.",false);
@@ -272,7 +298,7 @@ public final class TowerSurveyEditor {
         for(String f:list)s.sendFeedback(Component.literal("§e"+f));return 1;
     }
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(String root){
-        var command=ClientCommands.literal(root).executes(c->say(c.getSource(),"/toweredit import <file> • edit • brush 3/5/9 • pos1/pos2 • fillair • undo • save [name] • remember • recall • forget • stop",true));
+        var command=ClientCommands.literal(root).executes(c->say(c.getSource(),"/toweredit import <file> • edit • brush 3/5/9 • fillair • save • remember • materialize (private real blocks) • capture <name> • stop",true));
         command.then(ClientCommands.literal("list").executes(c->list(c.getSource())));
         for(String alias:List.of("import","load"))command.then(ClientCommands.literal(alias).then(ClientCommands.argument("file",StringArgumentType.string()).suggests((c,b)->SharedSuggestionProvider.suggest(files(),b))
             .executes(c->load(c.getSource(),StringArgumentType.getString(c,"file"),false))
@@ -281,7 +307,7 @@ public final class TowerSurveyEditor {
         command.then(ClientCommands.literal("anchor").then(ClientCommands.literal("here").executes(c->anchor(c.getSource(),false))).then(ClientCommands.literal("original").executes(c->anchor(c.getSource(),true))));
         command.then(ClientCommands.literal("preview").executes(c->preview(c.getSource())));
         command.then(ClientCommands.literal("edit").executes(c->edit(c.getSource(),null)).then(ClientCommands.literal("on").executes(c->edit(c.getSource(),true))).then(ClientCommands.literal("off").executes(c->edit(c.getSource(),false))));
-        command.then(ClientCommands.literal("undo").executes(c->{if(!allowed(c.getSource())||model==null)return 0;int restored=model.undoCount();return say(c.getSource(),restored>0?"Restored "+restored+" virtual blocks from the last edit.":"No recent erased block to restore.",true);}));
+        command.then(ClientCommands.literal("undo").executes(c->{if(!allowed(c.getSource())||model==null)return 0;if(TowerSurveyMaterializer.busy())return say(c.getSource(),"Wait for the real-block operation to finish.",false);int restored=model.undoCount();return say(c.getSource(),restored>0?"Restored "+restored+" virtual blocks from the last edit.":"No recent erased block to restore.",true);}));
         for(String alias:List.of("brush","superbreaker"))command.then(ClientCommands.literal(alias)
             .then(ClientCommands.literal("off").executes(c->brush(c.getSource(),1)))
             .then(ClientCommands.argument("size",IntegerArgumentType.integer(1,9)).executes(c->brush(c.getSource(),IntegerArgumentType.getInteger(c,"size")))));
@@ -289,6 +315,7 @@ public final class TowerSurveyEditor {
             command.then(ClientCommands.literal(label).executes(c->markSelection(c.getSource(),first,false)).then(ClientCommands.literal("feet").executes(c->markSelection(c.getSource(),first,true))));}
         command.then(ClientCommands.literal("fillair").executes(c->fillAir(c.getSource())));
         command.then(ClientCommands.literal("clearselection").executes(c->{selection1=selection2=null;return say(c.getSource(),"Virtual selection cleared.",true);}));
+        command.then(TowerSurveyMaterializer.commands());command.then(TowerSurveyMaterializer.captureCommand());
         command.then(ClientCommands.literal("remember").executes(c->remember(c.getSource())));command.then(ClientCommands.literal("pin").executes(c->remember(c.getSource())));
         command.then(ClientCommands.literal("forget").executes(c->forget(c.getSource())));command.then(ClientCommands.literal("recall").executes(c->recall(c.getSource())));command.then(ClientCommands.literal("placement").executes(c->placementStatus(c.getSource())));
         command.then(ClientCommands.literal("save").executes(c->save(c.getSource(),null)).then(ClientCommands.argument("name",StringArgumentType.string()).executes(c->save(c.getSource(),StringArgumentType.getString(c,"name")))));
@@ -297,8 +324,8 @@ public final class TowerSurveyEditor {
         return command;
     }
     static void tick(){
-        observeWorld();if(!singleplayer())return;
-        if(!resumeAttempted&&!loading&&!saving&&!PartyGameLeave.anyGame()){resumeAttempted=true;var entry=rememberedHere();if(entry!=null)resume(entry,false);}
+        observeWorld();TowerSurveyMaterializer.tick();if(!singleplayer())return;
+        if(!resumeAttempted&&!loading&&!saving&&!TowerSurveyMaterializer.busy()&&!PartyGameLeave.anyGame()){resumeAttempted=true;var entry=rememberedHere();if(entry!=null)resume(entry,false);}
         if(editing&&PartyGameLeave.anyGame())editing=false;
     }
     private static TowerSurveyModel.Hit target(){
@@ -311,6 +338,7 @@ public final class TowerSurveyEditor {
     /** Called at the vanilla attack HEAD. Never passes a click through to a real block in edit mode. */
     public static boolean attack(){
         if(!intercepting())return false;
+        if(TowerSurveyMaterializer.busy())return true;
         var hit=target();if(hit!=null&&model.eraseBrush(hit.x(),hit.y(),hit.z(),brushSize)>0)PartyGamesAudio.playMinecraftSound("block.stone.break",1f);
         return true;
     }
