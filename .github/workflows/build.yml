@@ -49,6 +49,8 @@ jobs:
           java -cp /tmp/hangman-session uk.bendiebuildstudios.partygames.HangmanSessionSmoke
           bash tests/profile-smoke.sh
           bash tests/hunger-smoke.sh
+          javac -d /tmp/hunger-revive src/main/java/uk/bendiebuildstudios/partygames/HungerReviveRules.java tests/HungerReviveSmoke.java
+          java -cp /tmp/hunger-revive uk.bendiebuildstudios.partygames.HungerReviveSmoke
           bash tests/checkers-smoke.sh
           bash tests/memory-smoke.sh
           bash tests/menu-command-smoke.sh

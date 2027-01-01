@@ -12,7 +12,7 @@ final class HungerPublicLobby {
     private static List<String> maps=List.of();
     private static String room="", pendingHost="", pendingNonce="";
     private static long pendingUntil,createUntil;
-    private static boolean created, open, duos=true, publicLobby, joinRequested, launchPending;
+    private static boolean created, open, duos=true, publicLobby, joinRequested, launchPending,lockRequested;
     private static long nextPublish;
     private static Set<String> matchMembers=Set.of();
     private static Map<String,String> matchPartners=Map.of();
@@ -21,7 +21,7 @@ final class HungerPublicLobby {
     private static boolean localDuos;private static List<String> localMaps=List.of();private static String localVote="";
     private HungerPublicLobby(){}
     static void tell(String message){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§e"+message));}
-    static boolean active(){return open&&PartyGamesRelayClient.hasPartyMembership()&&room.equals(PartyGamesRelayClient.lobbyCode());}
+    static boolean active(){return open&&HungerRelay.connected()&&room.equals(HungerRelay.room());}
     static boolean publicLobby(){return publicLobby&&active();}
     static boolean duos(){return duos;}
     static List<String> maps(){return maps;}
@@ -29,11 +29,11 @@ final class HungerPublicLobby {
     static Map<String,String> invites(){return Map.copyOf(invitations);}
     static Map<String,String> votes(){return Map.copyOf(votes);}
     static boolean joining(){return joinRequested&&System.currentTimeMillis()<pendingUntil;}
-    static boolean creating(){return created&&!PartyGamesRelayClient.hasPartyMembership();}
-    static String self(){return PartyGamesRelayClient.playerId();}
-    private static boolean host(){return PartyGamesRelayClient.isHost();}
-    private static boolean member(String id){return PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(id));}
-    private static Set<String> members(){var ids=new LinkedHashSet<String>();for(var p:PartyGamesRelayClient.players())ids.add(p.id());return ids;}
+    static boolean creating(){return created&&!HungerRelay.connected();}
+    static String self(){return HungerRelay.id();}
+    private static boolean host(){return HungerRelay.host();}
+    private static boolean member(String id){return HungerRelay.players().stream().anyMatch(p->p.id().equals(id));}
+    private static Set<String> members(){var ids=new LinkedHashSet<String>();for(var p:HungerRelay.players())ids.add(p.id());return ids;}
     private static boolean readyMap(String map,int count){
         try{
             var j=com.google.gson.JsonParser.parseString(HungerGamesMapManager.exportArenaJson(map)).getAsJsonObject();
@@ -43,7 +43,7 @@ final class HungerPublicLobby {
         }catch(RuntimeException invalid){return false;}
     }
     static void openScreen(){
-        if(!active()&&!PartyGamesRelayClient.isConnected()){localDuos=PartyMinigameState.hungerDuos();refreshLocalMaps();}
+        if(!active()&&!HungerRelay.connected()){localDuos=PartyMinigameState.hungerDuos();refreshLocalMaps();}
         Minecraft.getInstance().gui.setScreen(new HungerLobbyScreen());
     }
     private static void refreshLocalMaps(){
@@ -63,7 +63,7 @@ final class HungerPublicLobby {
     static void localVote(String map){if(localMaps().contains(map))localVote=map;}
     static void toggleLocalDuos(){localDuos=!localDuos;}
     static void launchLocal(){
-        if(active()||PartyGamesRelayClient.isConnected()||SharedPartyGame.busy()){tell("Use /leavegame and leave any multiplayer party before local practice.");return;}
+        if(active()||HungerRelay.connected()||SharedPartyGame.busy()){tell("Use /leavegame before local practice.");return;}
         refreshLocalMaps();
         if(localVote.isBlank()||!HungerGamesMapManager.selectForMenu(localVote)){tell("Create a saved arena with /hgmap create <name> first.");return;}
         if(!PartyMinigameState.setHungerDuos(localDuos))return;
@@ -76,19 +76,19 @@ final class HungerPublicLobby {
 
     static void create(){
         if(SharedPartyGame.busy()){tell("Use /leavegame before opening a Hunger Games lobby.");return;}
-        if(PartyGamesRelayClient.isConnected()&&!host()){tell("Ask your party host to open Hunger Games.");return;}
+        if(HungerRelay.connected()){tell("You are already in a Hunger Games room.");return;}
+        if(HungerRelay.id().isBlank()){tell("Connecting to the mod-player service; try again in a moment.");return;}
         publicLobby=false;created=true;createUntil=System.currentTimeMillis()+25000;launchPending=false;joinRequested=false;
-        if(PartyGamesRelayClient.hasPartyMembership()){beginHost();return;}
-        PartyGamesRelayClient.createLobby(Minecraft.getInstance().getUser().getName());
+        HungerRelay.create();
     }
     private static void beginHost(){
-        if(!host()||!PartyGamesRelayClient.hasPartyMembership()||SharedPartyGame.busy())return;
+        if(!host()||!HungerRelay.connected()||SharedPartyGame.busy())return;
         var available=new ArrayList<>(HungerGamesMapManager.mapNames().stream().filter(m->readyMap(m,2)).toList());
         Collections.shuffle(available);maps=List.copyOf(available.subList(0,Math.min(3,available.size())));
-        room=PartyGamesRelayClient.lobbyCode();created=false;open=true;duos=true;votes.clear();partners.clear();invitations.clear();publish();
+        room=HungerRelay.room();created=false;open=true;duos=true;votes.clear();partners.clear();invitations.clear();publish();
     }
     static void togglePublic(){
-        if(active()&&host()){publicLobby=!publicLobby;publish();}
+        if(active()&&host()){HungerRelay.publicLobby(!publicLobby);}
     }
     static void toggleDuos(){
         if(active()&&host()){duos=!duos;partners.clear();invitations.clear();publish();}
@@ -96,7 +96,7 @@ final class HungerPublicLobby {
     static void action(String kind,String value){
         if(!active())return;
         var d=new JsonObject();d.addProperty("kind",kind);d.addProperty("value",value);d.addProperty("room",room);
-        if(host())receiveAction(self(),d);else PartyGamesRelayClient.sendHungerLobby("hg_lobby_action",d,false);
+        if(host())receiveAction(self(),d);else HungerRelay.event("lobby_action",d);
     }
     static void receiveAction(String actor,JsonObject d){
         if(!active()||!host()||!member(actor))return;
@@ -127,12 +127,12 @@ final class HungerPublicLobby {
         if(!host()||!open)return;
         var j=new JsonObject();j.addProperty("room",room);j.addProperty("open",true);j.addProperty("duos",duos);j.addProperty("public",publicLobby);
         var m=new JsonArray();maps.forEach(m::add);j.add("maps",m);put(j,"votes",votes);put(j,"partners",partners);put(j,"invites",invitations);
-        PartyGamesRelayClient.sendHungerLobby("hg_lobby_state",j,true);
+        HungerRelay.event("lobby_state",j);
     }
     static void receiveState(String sender,JsonObject d){
-        if(host()||!PartyGamesRelayClient.players().stream().anyMatch(p->p.host()&&p.id().equals(sender)))return;
+        if(host()||!HungerRelay.players().stream().anyMatch(p->p.host()&&p.id().equals(sender)))return;
         try{
-            if(!d.get("room").getAsString().equals(PartyGamesRelayClient.lobbyCode()))return;
+            if(!d.get("room").getAsString().equals(HungerRelay.room()))return;
             if(!d.get("open").getAsBoolean()){reset();return;}
             if(SharedPartyGame.busy())return;
             room=d.get("room").getAsString();duos=d.get("duos").getAsBoolean();open=true;publicLobby=d.get("public").getAsBoolean();
@@ -147,39 +147,51 @@ final class HungerPublicLobby {
         return ordered.isEmpty()?"":ordered.getFirst();
     }
     static void launch(){
-        if(!active()||!host()||SharedPartyGame.busy())return;
+        if(!active()||!host()||SharedPartyGame.busy()||lockRequested)return;
         var ids=members();
         if(ids.size()<2){tell("At least two players must join first.");return;}
-        if(duos&&(ids.size()<4||ids.stream().anyMatch(id->!partners.containsKey(id)||!ids.contains(partners.get(id))||!id.equals(partners.get(partners.get(id)))))){
-            tell("Duos need at least two complete teams. Each player must accept a duo invite.");return;
-        }
+        if(duos&&ids.size()==2&&partners.containsKey(self())){tell("Your accepted duo needs another opponent, or choose Solos.");return;}
         String winner=voteWinner();if(winner.isBlank()||!readyMap(winner,ids.size())){tell("Winning arena needs a saved warp and enough podium pads.");return;}
-        if(!HungerGamesMapManager.selectForMenu(winner)){tell("Winning map is no longer available.");return;}
-        if(!PartyMinigameState.setHungerDuos(duos))return;
-        matchMembers=Set.copyOf(ids);matchPartners=Map.copyOf(partners);matchLocked=true;launchPending=true;
-        closeAdvertisement();open=false;
-        PartyGamesRelayClient.sendMinigameMapVoteResult(PartyMinigameState.Game.HUNGER_GAMES,winner,HungerGamesMapManager.exportArenaJson(winner));
-        PartyGamesMenuScreen.startMinigameWithMap(PartyMinigameState.Game.HUNGER_GAMES,winner);
-        if(!PartyMinigameState.active()){matchLocked=false;launchPending=false;open=true;publish();}
+        lockRequested=true;HungerRelay.lock();
+    }
+    private static void launchLocked(){
+        lockRequested=false;
+        var ids=members();String winner=voteWinner();
+        if(ids.size()<2||winner.isBlank()||!readyMap(winner,ids.size())||!HungerGamesMapManager.selectForMenu(winner)||!PartyMinigameState.setHungerDuos(duos)){
+            tell("Lobby or map changed. Reopen Hunger Games and try again.");HungerRelay.leave();return;
+        }
+        // Respect mutually accepted pairs. Randomly pair the remaining players at lock time.
+        partners.entrySet().removeIf(e->!ids.contains(e.getKey())||!ids.contains(e.getValue())||!e.getKey().equals(partners.get(e.getValue())));
+        if(duos){var unpaired=new ArrayList<>(ids.stream().filter(id->!partners.containsKey(id)).toList());Collections.shuffle(unpaired);
+            for(int n=0;n+1<unpaired.size()&&ids.size()>2;n+=2){String x=unpaired.get(n),y=unpaired.get(n+1);partners.put(x,y);partners.put(y,x);}
+        }else partners.clear();
+        matchMembers=Set.copyOf(ids);matchPartners=Map.copyOf(partners);matchLocked=true;launchPending=true;open=false;publicLobby=false;
+        PartyMinigameState.start(PartyMinigameState.Game.HUNGER_GAMES,HungerRelay.players());
+        if(!PartyMinigameState.active()){matchLocked=false;launchPending=false;HungerRelay.leave();}
         else Minecraft.getInstance().gui.setScreen(null);
     }
     static boolean beginMatch(){localPractice=localLaunchPending;localLaunchPending=false;boolean lock=launchPending;launchPending=false;if(!lock){matchLocked=false;matchMembers=Set.of();matchPartners=Map.of();}return lock;}
     static boolean lockedMatch(){return matchLocked;}
     static boolean matchMember(String id){return !matchLocked||matchMembers.contains(id);}
     static String matchPartner(String id){return matchPartners.get(id);}
-    static void closeAdvertisement(){
-        publicLobby=false;var j=new JsonObject();j.addProperty("room",room);j.addProperty("open",false);
-        if(host())PartyGamesRelayClient.sendHungerLobby("hg_lobby_state",j,true);
+    private static void reset(){open=false;publicLobby=false;maps=List.of();votes.clear();partners.clear();invitations.clear();room="";created=false;joinRequested=false;lockRequested=false;}
+    static void closeLobby(){HungerRelay.leave();reset();}
+    static void roomLost(){reset();PartyMinigameState.independentHungerDisconnected();}
+    static void roomUpdated(){
+        if(HungerRelay.host()&&created&&!open&&!HungerRelay.locked())beginHost();
+        if(HungerRelay.locked()&&host()&&lockRequested){launchLocked();return;}
+        if(lockRequested&&!HungerRelay.locked()){lockRequested=false;tell("Lobby changed; lock the vote again.");}
+        if(HungerRelay.locked()){open=false;publicLobby=false;return;}
+        if(active()&&host()){publicLobby=HungerRelay.advertised();publish();}
     }
-    private static void reset(){open=false;publicLobby=false;maps=List.of();votes.clear();partners.clear();invitations.clear();room="";}
-    static void closeLobby(){if(host())closeAdvertisement();reset();}
     static void tick(){
         long now=System.currentTimeMillis();
-        if(created&&host()&&PartyGamesRelayClient.hasPartyMembership())beginHost();
-        else if(created&&now>=createUntil){created=false;tell("Could not create the Hunger Games party. Try again.");}
+        if(created&&host()&&HungerRelay.connected())beginHost();
+        else if(created&&now>=createUntil){created=false;tell("Could not create the Hunger Games lobby. Try again.");}
         if(joinRequested&&now>=pendingUntil){joinRequested=false;pendingHost="";pendingNonce="";}
-        if(open&&(!PartyGamesRelayClient.hasPartyMembership()||!room.equals(PartyGamesRelayClient.lobbyCode())))reset();
-        if(open&&SharedPartyGame.busy()){if(host())closeAdvertisement();reset();}
+        if(open&&(!HungerRelay.connected()||!room.equals(HungerRelay.room())))reset();
+        if(open&&SharedPartyGame.busy()){HungerRelay.leave();reset();return;}
+        if(HungerRelay.connected()&&HungerRelay.locked()&&!PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES&&PartyMinigameState.independentHungerRound()&&!PartyMinigameState.resultVisible()){HungerRelay.leave();return;}
         if(!active()||!host())return;
         var ids=members();
         votes.keySet().retainAll(ids);
@@ -187,22 +199,16 @@ final class HungerPublicLobby {
         invitations.entrySet().removeIf(e->!ids.contains(e.getKey())||!ids.contains(e.getValue()));
         if(now>=nextPublish){nextPublish=now+1000;publish();}
     }
-    static int publicCount(){return publicLobby()&&host()?Math.min(64,PartyGamesRelayClient.players().size()):0;}
+    static int publicCount(){return publicLobby()&&host()?Math.min(64,HungerRelay.players().size()):0;}
     static void requestJoin(String hostId){
-        if(PartyGamesRelayClient.isConnected()||SharedPartyGame.busy()||joining()){tell("Leave your current party or use /leavegame before joining another experience.");return;}
+        if(HungerRelay.connected()||SharedPartyGame.busy()||joining()){tell("Use /leavegame before joining another experience.");return;}
         if(!PartyExperienceRelay.hgPublic().containsKey(hostId))return;
-        pendingHost=hostId;pendingNonce=UUID.randomUUID().toString();pendingUntil=System.currentTimeMillis()+25000;joinRequested=true;
-        PartyExperienceRelay.event("hg_public_join",hostId,"request",pendingNonce);
+        pendingUntil=System.currentTimeMillis()+25000;joinRequested=true;HungerRelay.join(hostId);
     }
-    static void direct(String event,String actor,String payload){
-        if(event.equals("hg_public_join")){
-            if(!publicLobby()||!host()||PartyGamesRelayClient.players().size()>=64||!payload.matches("[0-9a-f-]{36}"))return;
-            PartyExperienceRelay.event("hg_public_ticket",actor,"ticket",payload+":"+room);
-        }else if(event.equals("hg_public_ticket")){
-            if(!joining()||!actor.equals(pendingHost)||PartyGamesRelayClient.isConnected()||SharedPartyGame.busy())return;
-            String[] parts=payload.split(":",-1);if(parts.length!=2||!parts[0].equals(pendingNonce)||!parts[1].matches("[A-HJ-NP-Z2-9]{6}"))return;
-            pendingHost="";pendingNonce="";
-            PartyGamesRelayClient.joinLobby(parts[1],Minecraft.getInstance().getUser().getName());
-        }
+    static void acceptInvite(){
+        if(HungerRelay.connected()||SharedPartyGame.busy())return;
+        pendingUntil=System.currentTimeMillis()+25000;joinRequested=true;HungerRelay.accept();
     }
+    // Legacy social-party HG packet is deliberately ignored: independent rooms carry all state.
+    static void direct(String event,String actor,String payload){}
 }

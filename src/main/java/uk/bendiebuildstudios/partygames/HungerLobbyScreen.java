@@ -17,19 +17,20 @@ final class HungerLobbyScreen extends Screen {
         b.active=enabled;addRenderableWidget(b);
     }
     private String state(){
-        return HungerPublicLobby.active()+"|"+HungerPublicLobby.creating()+"|"+HungerPublicLobby.joining()+"|"+HungerPublicLobby.duos()+"|"+HungerPublicLobby.publicLobby()+"|"+HungerPublicLobby.maps()+"|"+HungerPublicLobby.votes()+"|"+HungerPublicLobby.partners()+"|"+HungerPublicLobby.invites()+"|"+PartyGamesRelayClient.players()+"|"+PartyExperienceRelay.hgPublic()+"|"+PartyGamesRelayClient.status()+"|"+HungerPublicLobby.localMaps()+"|"+HungerPublicLobby.localVote()+"|"+HungerPublicLobby.localDuos()+"|"+PracticeBots.roster();
+        return HungerPublicLobby.active()+"|"+HungerPublicLobby.creating()+"|"+HungerPublicLobby.joining()+"|"+HungerPublicLobby.duos()+"|"+HungerPublicLobby.publicLobby()+"|"+HungerPublicLobby.maps()+"|"+HungerPublicLobby.votes()+"|"+HungerPublicLobby.partners()+"|"+HungerPublicLobby.invites()+"|"+HungerRelay.players()+"|"+PartyExperienceRelay.hgPublic()+"|"+HungerRelay.room()+'|'+HungerRelay.invitation()+'|'+HungerRelay.invitationName()+"|"+HungerPublicLobby.localMaps()+"|"+HungerPublicLobby.localVote()+"|"+HungerPublicLobby.localDuos()+"|"+PracticeBots.roster();
     }
     @Override protected void init(){
         clearWidgets();revision=state();
         int w=Math.min(620,width-22),l=(width-w)/2,half=(w-15)/2;
         add("← BACK",l,12,75,PartyGamesMenuScreen::openMinigames,true);
         if(!HungerPublicLobby.active()){
-            boolean connected=PartyGamesRelayClient.isConnected();
+            boolean connected=HungerRelay.connected();
             boolean free=!connected&&!HungerPublicLobby.creating()&&!HungerPublicLobby.joining();
-            add(connected?"OPEN PARTY LOBBY":"CREATE MULTIPLAYER",l,47,half,HungerPublicLobby::create,(!connected||PartyGamesRelayClient.isHost())&&!HungerPublicLobby.creating()&&!HungerPublicLobby.joining());
+            add(connected?"OPEN PARTY LOBBY":"CREATE MULTIPLAYER",l,47,half,HungerPublicLobby::create,(!connected||HungerRelay.host())&&!HungerPublicLobby.creating()&&!HungerPublicLobby.joining());
             add(HungerPublicLobby.localDuos()?"PRACTICE: DUOS":"PRACTICE: SOLOS",l+half+15,47,half,HungerPublicLobby::toggleLocalDuos,free);
             var listings=PartyExperienceRelay.hgPublic();
             int y=95,right=l+half+15;
+            if(HungerRelay.invitation()){add("ACCEPT "+HungerRelay.invitationName(),l,y,half*2/3,HungerPublicLobby::acceptInvite,free);add("NO",l+half*2/3+2,y,half-half*2/3-2,HungerRelay::decline,true);y+=25;}
             for(var entry:listings.entrySet()){
                 if(y>height-35)break;
                 var p=PartyExperienceRelay.players().stream().filter(a->a.id().equals(entry.getKey())).findFirst().orElse(null);if(p==null)continue;
@@ -44,13 +45,13 @@ final class HungerLobbyScreen extends Screen {
             add("START LOCAL PRACTICE",right,height-31,half,HungerPublicLobby::launchLocal,free&&!HungerPublicLobby.localMaps().isEmpty());
             return;
         }
-        boolean host=PartyGamesRelayClient.isHost();
+        boolean host=HungerRelay.host();
         if(host){
             add(HungerPublicLobby.publicLobby()?"PUBLIC • TURN OFF":"PRIVATE • GO PUBLIC",l,47,half,HungerPublicLobby::togglePublic,true);
             add(HungerPublicLobby.duos()?"DUOS":"SOLOS",l+half+15,47,half,HungerPublicLobby::toggleDuos,true);
         }
         String me=HungerPublicLobby.self();
-        var roster=PartyGamesRelayClient.players();
+        var roster=HungerRelay.players();
         String mate=HungerPublicLobby.partners().get(me);
         int right=l+half+15;
         int y=95;
@@ -86,8 +87,9 @@ final class HungerLobbyScreen extends Screen {
         if(host){
             add("LOCK VOTE & WARP",right,height-51,half,HungerPublicLobby::launch,!HungerPublicLobby.maps().isEmpty());
             add("CLOSE LOBBY",l,height-24,half,()->{HungerPublicLobby.closeLobby();init();},true);
+            add("INVITE ONLINE PLAYER",right,height-24,half,()->Minecraft.getInstance().gui.setScreen(new HungerRoomInviteScreen()),true);
         }else{
-            add("BACK TO MENU",right,height-24,half,PartyGamesMenuScreen::openMinigames,true);
+            add("LEAVE HG LOBBY",right,height-24,half,()->{HungerPublicLobby.closeLobby();init();},true);
         }
     }
     @Override public void tick(){
@@ -105,7 +107,7 @@ final class HungerLobbyScreen extends Screen {
             g.text(font,Component.literal("OPEN PUBLIC LOBBIES"),l,80,0xffacf5f5);
             int right=l+half+15;
             g.text(font,Component.literal("LOCAL PRACTICE • VOTE FOR MAP"),right,80,0xffacf5f5);
-            if(PartyExperienceRelay.hgPublic().isEmpty())g.text(font,Component.literal(font.plainSubstrByWidth("No public lobbies.",half)),l,100,0xffdceaf6);
+            if(PartyExperienceRelay.hgPublic().isEmpty()&&!HungerRelay.invitation())g.text(font,Component.literal(font.plainSubstrByWidth("No public lobbies.",half)),l,100,0xffdceaf6);
             if(HungerPublicLobby.localMaps().isEmpty())g.text(font,Component.literal(font.plainSubstrByWidth("Create with /hgmap create <name>",half)),right,100,0xffffdf7b);
             else if(height>=205){
                 g.text(font,Component.literal(font.plainSubstrByWidth(PracticeBots.roster().size()+" local practice bots",half)),right,170,0xffdceaf6);
@@ -114,13 +116,13 @@ final class HungerLobbyScreen extends Screen {
             if(HungerPublicLobby.creating()||HungerPublicLobby.joining())g.text(font,Component.literal("Connecting..."),l,height-18,0xffffdf7b);
         }else{
             var mate=HungerPublicLobby.partners().get(HungerPublicLobby.self());
-            String name=PartyGamesRelayClient.players().stream().filter(p->p.id().equals(mate)).map(SharedPartyGame::memberName).findFirst().orElse("");
+            String name=HungerRelay.players().stream().filter(p->p.id().equals(mate)).map(SharedPartyGame::memberName).findFirst().orElse("");
             String label=HungerPublicLobby.duos()?(mate==null?"CHOOSE YOUR DUO":"DUO: "+name):"SOLO LOBBY";
             g.text(font,Component.literal(font.plainSubstrByWidth(label,half)),l,80,0xffacf5f5);
             g.text(font,Component.literal("VOTE FOR MAP"),l+half+15,80,0xffacf5f5);
             if(HungerPublicLobby.maps().isEmpty())g.text(font,Component.literal(font.plainSubstrByWidth("Host needs configured arenas.",half)),l+half+15,97,0xffffdf7b);
-            if(!PartyGamesRelayClient.isHost())g.centeredText(font,Component.literal("Waiting for the host to lock the vote."),width/2,height-44,0xfff2f7ff);
-            else g.centeredText(font,Component.literal(PartyGamesRelayClient.players().size()+" players • podiums required after warp"),width/2,height-65,0xfff2f7ff);
+            if(!HungerRelay.host())g.centeredText(font,Component.literal("Waiting for the host to lock the vote."),width/2,height-44,0xfff2f7ff);
+            else g.centeredText(font,Component.literal(HungerRelay.players().size()+" players • podiums required after warp"),width/2,height-65,0xfff2f7ff);
         }
         super.extractRenderState(g,mx,my,delta);
     }

@@ -399,14 +399,19 @@ public final class PartyGamesWorldRenderer {
             return;
         }
         if(!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES||PartyMinigameState.hungerTraining())return;
-        for(var p:PartyMinigameState.players())if(p.alive&&p.botPositionSet){
-            var npc=new PartySkinPlayer(c.level,new com.mojang.authlib.GameProfile(
-                java.util.UUID.nameUUIDFromBytes(p.id.getBytes(java.nio.charset.StandardCharsets.UTF_8)),p.name.replace(" ","_")));
-            npc.setPos(p.botX,p.botY,p.botZ);npc.setId(-78000-Math.abs(p.id.hashCode()%1000));
+        for(var p:PartyMinigameState.players())if(p.alive&&(p.botPositionSet||p.hungerKnocked)){
+            var entity=PartyMinigameState.matchEntity(p);
+            if(!p.botPositionSet&&entity==null)continue;
+            var profile=entity==null?new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes(p.id.getBytes(java.nio.charset.StandardCharsets.UTF_8)),p.name.replace(" ","_")):entity.getGameProfile();
+            var npc=new PartySkinPlayer(c.level,profile);
+            double x=p.botPositionSet?p.botX:entity.getX(),y=p.botPositionSet?p.botY:entity.getY(),z=p.botPositionSet?p.botZ:entity.getZ();
+            if(entity!=null){npc.setYRot(entity.getYRot());npc.setYHeadRot(entity.getYRot());npc.yBodyRot=entity.getYRot();}
+            npc.setPos(x,y,z);npc.setId(-78000-Math.abs(p.id.hashCode()%1000));
+            npc.setPose(p.hungerKnocked?net.minecraft.world.entity.Pose.SLEEPING:net.minecraft.world.entity.Pose.STANDING);
             var render=c.getEntityRenderDispatcher().extractEntity(npc,1f);
-            render.x=p.botX;render.y=p.botY;render.z=p.botZ;render.lightCoords=FULL_BRIGHT;
-            render.nameTag=net.minecraft.network.chat.Component.literal(p.name);
-            render.nameTagAttachment=new Vec3(0,2.3,0);state.entityRenderStates.add(render);
+            render.x=x;render.y=y+(p.hungerKnocked?.18:0);render.z=z;render.lightCoords=FULL_BRIGHT;
+            render.nameTag=net.minecraft.network.chat.Component.literal(p.hungerKnocked?"§6DOWNED • "+p.name:p.name);
+            render.nameTagAttachment=new Vec3(0,p.hungerKnocked?1.35:2.3,0);state.entityRenderStates.add(render);
         }
     }
     private static void drawTrainingMannequin(LevelRenderContext context,PoseStack poseStack){
@@ -449,14 +454,19 @@ public final class PartyGamesWorldRenderer {
             }
             if(p.alive&&pos!=null&&pos.distanceToSqr(camera)<4096){
                 int health=Math.max(0,Math.min(20,p.health)),shield=Math.max(0,Math.min(20,p.shield));
-                Vec3 anchor=pos.add(0,2.50,0);
+                Vec3 anchor=pos.add(0,p.hungerKnocked?1.05:2.50,0);
                 faceCamera(stack,anchor,camera);
                 context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{
                     vitalsRect(out,pose,-.52f,-.13f,.52f,.13f,15,20,30,225);
                     vitalsRect(out,pose,-.48f,-.10f,.48f,-.015f,35,55,45,255);
                     vitalsRect(out,pose,-.48f,.015f,.48f,.10f,30,45,75,255);
-                    if(health>0)vitalsRect(out,pose,-.48f,-.10f,-.48f+.96f*health/20f,-.015f,72,225,108,255);
-                    if(shield>0)vitalsRect(out,pose,-.48f,.015f,-.48f+.96f*shield/20f,.10f,65,166,255,255);
+                    if(p.hungerKnocked){
+                        if(p.hungerBleedTicks>0)vitalsRect(out,pose,-.48f,-.10f,-.48f+.96f*p.hungerBleedTicks/HungerReviveRules.BLEED_TICKS,-.015f,255,130,58,255);
+                        if(p.hungerReviveTicks>0)vitalsRect(out,pose,-.48f,.015f,-.48f+.96f*p.hungerReviveTicks/HungerReviveRules.REVIVE_TICKS,.10f,68,216,244,255);
+                    }else{
+                        if(health>0)vitalsRect(out,pose,-.48f,-.10f,-.48f+.96f*health/20f,-.015f,72,225,108,255);
+                        if(shield>0)vitalsRect(out,pose,-.48f,.015f,-.48f+.96f*shield/20f,.10f,65,166,255,255);
+                    }
                 });
                 stack.popPose();
             }

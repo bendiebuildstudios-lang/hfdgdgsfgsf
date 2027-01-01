@@ -563,12 +563,13 @@ public final class PartyGamesClient implements ClientModInitializer {
     private static List<String> networkTabPlayerNames(){var names=new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);names.addAll(serverTabPlayerNames());names.addAll(NetworkPlayerScanner.cachedNames());return List.copyOf(names);}
 
     private static int exitHungerGames(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source, boolean end) {
+        if(HungerRelay.connected()&&!PartyMinigameState.active()){HungerPublicLobby.closeLobby();source.sendFeedback(Component.literal("§eLeft the Hunger Games lobby. Your social party is unchanged."));return 1;}
         if (PartyMinigameState.game() != PartyMinigameState.Game.HUNGER_GAMES ||
                 (end && !PartyMinigameState.active())) {
             source.sendFeedback(Component.literal("§eNo active Hunger Games match."));
             return 0;
         }
-        boolean host = PartyMinigameState.soloTest() || PartyGamesRelayClient.isHost();
+        boolean host = PartyMinigameState.soloTest() || PartyMinigameState.netHost();
         if (end && !host) {
             source.sendFeedback(Component.literal("§eOnly the host can end the match. Use /hg leave to leave it."));
             return 0;
@@ -1460,6 +1461,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         ClientTickEvents.START_CLIENT_TICK.register(client->{if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying&&!PartyMinigameState.hungerJetpackFlying()){client.player.getAbilities().flying=false;}});
         BendieFireworkLauncher.setSender(PartyGamesRelayClient::sendBendieFirework);
         ClientTickEvents.START_CLIENT_TICK.register(HungerInventoryOverlay::tickInput);
+        ClientTickEvents.START_CLIENT_TICK.register(PartyMinigameState::suppressHungerKnockedInput);
         ClientTickEvents.START_CLIENT_TICK.register(PartyMinigameState::amongKillInput);
         ClientTickEvents.START_CLIENT_TICK.register(PartyRhythm::suppressBindings);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

@@ -330,7 +330,7 @@ type ClientMessage =
 
 export class BingoLobby {
   private state: DurableObjectState;
-  private sessions = new Map<WebSocket, { id: string; name: string; host: boolean; uuid: string; developerVerified?: boolean; direct?: boolean; authenticated?: boolean; busy?: boolean; lastInvite?: number; hgCount?: number }>();
+  private sessions = new Map<WebSocket, { id: string; name: string; host: boolean; uuid: string; developerVerified?: boolean; direct?: boolean; authenticated?: boolean; busy?: boolean; lastInvite?: number; hgCount?: number; hgRoom?:string; hgPublic?:boolean; hgLocked?:boolean; hgInvite?:string; hgInviteUntil?:number }>();
   private env?:Env;
 
   /**
@@ -342,7 +342,7 @@ export class BingoLobby {
       if (this.sessions.has(socket)) continue;
       try {
         const saved = socket.deserializeAttachment() as
-          | { id?: unknown; name?: unknown; host?: unknown; uuid?: unknown; developerVerified?: unknown; direct?:unknown; authenticated?:unknown; busy?:unknown; lastInvite?:unknown; hgCount?:unknown }
+          | { id?: unknown; name?: unknown; host?: unknown; uuid?: unknown; developerVerified?: unknown; direct?:unknown; authenticated?:unknown; busy?:unknown; lastInvite?:unknown; hgCount?:unknown; hgRoom?:unknown; hgPublic?:unknown; hgLocked?:unknown; hgInvite?:unknown; hgInviteUntil?:unknown }
           | null;
         if (!saved || typeof saved.id !== "string") continue;
         this.sessions.set(socket, {
@@ -352,6 +352,7 @@ export class BingoLobby {
           uuid: typeof saved.uuid === "string" ? saved.uuid : "",
           developerVerified:saved.developerVerified===true,
           direct:saved.direct===true,authenticated:saved.authenticated===true,busy:saved.busy===true,lastInvite:typeof saved.lastInvite==="number"?saved.lastInvite:0,hgCount:typeof saved.hgCount==="number"?Math.max(0,Math.min(64,saved.hgCount)):0,
+          hgRoom:typeof saved.hgRoom==="string"?saved.hgRoom:"",hgPublic:saved.hgPublic===true,hgLocked:saved.hgLocked===true,hgInvite:typeof saved.hgInvite==="string"?saved.hgInvite:"",hgInviteUntil:typeof saved.hgInviteUntil==="number"?saved.hgInviteUntil:0,
         });
       } catch {
         // Ignore malformed attachments; a fresh hello can establish identity.
@@ -623,13 +624,14 @@ export class BingoLobby {
         if(this.sessions.get(socket)!==session)return;
         const uuid=String(hello.uuid).toLowerCase(),name=String(hello.username);
         // One authenticated presence per Minecraft account. No party details or position data.
-        for(const [other,p] of this.sessions)if(other!==socket&&p.authenticated&&p.uuid===uuid){this.sessions.delete(other);try{other.close(1000,"Reconnected");}catch{}}
+        for(const [other,p] of this.sessions)if(other!==socket&&p.authenticated&&p.uuid===uuid){this.leaveHg(other);this.sessions.delete(other);try{other.close(1000,"Reconnected");}catch{}}
         session.uuid=uuid;session.name=name;session.authenticated=true;session.busy=false;
         this.saveSession(socket);
         socket.send(JSON.stringify({type:"connected",playerId:session.id,players:this.directRoster()}));
         this.broadcastDirectRoster();return;
       }
       const msg=message as unknown as Record<string,unknown>;
+      if(typeof msg.type==="string"&&msg.type.startsWith("hg_room_")){this.handleHg(socket,msg);return;}
       if(msg.type==="hg_public"&&typeof msg.count==="number"&&Number.isInteger(msg.count)&&msg.count>=0&&msg.count<=64){
         session.hgCount=msg.count;this.saveSession(socket);this.broadcastDirectRoster();return;
       }
@@ -737,12 +739,58 @@ export class BingoLobby {
     }
   }
 
-  private directRoster(){return [...this.sessions.values()].filter(p=>p.direct&&p.authenticated).map(p=>({id:p.id,name:p.name,uuid:p.uuid,busy:p.busy===true,hgCount:p.busy?0:p.hgCount??0}));}
+  private hgMembers(room:string){return [...this.sessions.entries()].filter(([,p])=>p.direct&&p.authenticated&&p.hgRoom===room);}
+  private hgHost(room:string){return this.hgMembers(room).find(([,p])=>p.id===room);}
+  private sendHg(socket:WebSocket,value:unknown){try{socket.send(JSON.stringify(value));}catch{}}
+  private broadcastHg(room:string){
+    const host=this.hgHost(room);if(!host)return;
+    const players=this.hgMembers(room).map(([,p])=>({id:p.id,name:p.name,uuid:p.uuid,host:p.id===room}));
+    for(const [socket] of this.hgMembers(room))this.sendHg(socket,{type:"hg_room_roster",room,locked:host[1].hgLocked===true,public:host[1].hgPublic===true,players});
+    this.broadcastDirectRoster();
+  }
+  private leaveHg(socket:WebSocket){
+    const p=this.sessions.get(socket),room=p?.hgRoom;if(!p||!room)return;
+    if(p.id===room){for(const [member,s] of this.hgMembers(room)){s.hgRoom="";s.hgPublic=false;s.hgLocked=false;this.saveSession(member);this.sendHg(member,{type:"hg_room_roster",room:"",players:[]});}}
+    else{p.hgRoom="";this.saveSession(socket);this.sendHg(socket,{type:"hg_room_roster",room:"",players:[]});this.broadcastHg(room);}
+    this.broadcastDirectRoster();
+  }
+  private handleHg(socket:WebSocket,msg:Record<string,unknown>){
+    const p=this.sessions.get(socket)!;const room=p.hgRoom??"",host=this.hgHost(room),type=msg.type;
+    if(type==="hg_room_create"){if(p.busy||room)return; p.hgRoom=p.id;p.hgPublic=false;p.hgLocked=false;this.saveSession(socket);this.broadcastHg(p.id);return;}
+    if(type==="hg_room_leave"){this.leaveHg(socket);return;}
+    if(type==="hg_room_public"){if(room!==p.id||p.hgLocked||typeof msg.open!=="boolean")return;p.hgPublic=msg.open;this.saveSession(socket);this.broadcastHg(room);return;}
+    if(type==="hg_room_lock"){if(room!==p.id||p.hgLocked)return;const members=this.hgMembers(room);if(!Array.isArray(msg.members)||msg.members.length!==members.length||members.some(([,q])=>!(msg.members as unknown[]).includes(q.id))){this.broadcastHg(room);return;}p.hgLocked=true;p.hgPublic=false;this.saveSession(socket);this.broadcastHg(room);return;}
+    if(type==="hg_room_invite"){
+      if(room!==p.id||p.hgLocked||typeof msg.target!=="string")return;
+      const target=[...this.sessions.entries()].find(([,q])=>q.direct&&q.authenticated&&q.id===msg.target&&!q.hgRoom&&!q.busy);
+      const now=Date.now();if(!target||now-(p.lastInvite??0)<1000)return;
+      p.lastInvite=now;this.saveSession(socket);target[1].hgInvite=p.id;target[1].hgInviteUntil=now+60000;this.saveSession(target[0]);
+      this.sendHg(target[0],{type:"hg_room_invitation",host:p.id,name:p.name});return;
+    }
+    if(type==="hg_room_join"){
+      if(p.busy||room||typeof msg.host!=="string")return;
+      const dest=this.hgHost(msg.host);if(!dest||dest[1].hgLocked||this.hgMembers(msg.host).length>=64)return;
+      if(!dest[1].hgPublic&&(p.hgInvite!==msg.host||(p.hgInviteUntil??0)<Date.now()))return;
+      p.hgRoom=msg.host;p.hgInvite="";p.hgInviteUntil=0;this.saveSession(socket);this.broadcastHg(msg.host);return;
+    }
+    if(type!=="hg_room_event"||!room||!host||!msg.data||typeof msg.data!=="object"||Array.isArray(msg.data))return;
+    const event=String(msg.event),isHost=p.id===room;
+    if(!["lobby_state","lobby_action","snapshot","action"].includes(event))return;
+    const hostOnly=event==="lobby_state"||event==="snapshot";
+    if(hostOnly!==isHost)return;
+    if((event==="snapshot"||event==="action")&&!host[1].hgLocked)return;
+    if((event==="lobby_state"||event==="lobby_action")&&host[1].hgLocked)return;
+    const packet={type:"hg_room_event",event,room,from:p.id,data:msg.data};
+    if(hostOnly){for(const [target,q] of this.hgMembers(room))if(q.id!==p.id)this.sendHg(target,packet);}
+    else this.sendHg(host[0],packet);
+  }
+  private directRoster(){return [...this.sessions.values()].filter(p=>p.direct&&p.authenticated).map(p=>({id:p.id,name:p.name,uuid:p.uuid,busy:p.busy===true||Boolean(p.hgRoom),hgCount:p.hgRoom===p.id&&p.hgPublic&&!p.hgLocked?this.hgMembers(p.id).length:0}));}
   private broadcastDirectRoster(){const data=JSON.stringify({type:"players",players:this.directRoster()});for(const [socket,p] of this.sessions)if(p.direct&&p.authenticated)try{socket.send(data);}catch{}}
   async webSocketClose(socket: WebSocket): Promise<void> {
     this.restoreSessions();
     const direct=this.sessions.get(socket)?.direct===true;
     const wasHost = this.sessions.get(socket)?.host === true;
+    if(direct)this.leaveHg(socket);
     this.sessions.delete(socket);
     if(direct){this.broadcastDirectRoster();return;}
     if (wasHost) await this.promoteHostIfNeeded();
@@ -753,6 +801,7 @@ export class BingoLobby {
     this.restoreSessions();
     const direct=this.sessions.get(socket)?.direct===true;
     const wasHost = this.sessions.get(socket)?.host === true;
+    if(direct)this.leaveHg(socket);
     this.sessions.delete(socket);
     if(direct){this.broadcastDirectRoster();return;}
     if (wasHost) await this.promoteHostIfNeeded();

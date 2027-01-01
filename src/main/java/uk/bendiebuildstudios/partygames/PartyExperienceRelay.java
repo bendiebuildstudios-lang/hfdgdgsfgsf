@@ -27,6 +27,9 @@ final class PartyExperienceRelay {
     private static long heartbeat;
     private static volatile CompletableFuture<Void> tail=CompletableFuture.completedFuture(null);
     private PartyExperienceRelay(){}
+    static String localId(){return local;}
+    static List<PartyGamesRelayClient.Player> directPlayers(){return direct;}
+    static void sendHg(JsonObject j){if(!local.isBlank())send(j);}
     static List<PartyGamesRelayClient.Player> players(){
         var result=new ArrayList<>(PartyGamesRelayClient.players());
         for(var p:direct)if(result.stream().noneMatch(q->q.id().equals(p.id())))result.add(p);
@@ -44,7 +47,7 @@ final class PartyExperienceRelay {
     static boolean unavailable(String peer){if(busy.contains(peer))return true;String uuid=players().stream().filter(p->p.id().equals(peer)).map(PartyGamesRelayClient.Player::uuid).findFirst().orElse("");return !uuid.isBlank()&&direct.stream().anyMatch(p->p.uuid().equals(uuid)&&busy.contains(p.id()));}
     static boolean ready(){return !local.isBlank()||PartyGamesRelayClient.hasPartyMembership();}
     static void tick(Minecraft mc){
-        if(mc.player==null||mc.level==null){hgPublic=Map.of();lastHg=-1;if(socket!=null||opening){generation++;opening=false;var old=socket;socket=null;local="";direct=List.of();busy=Set.of();if(old!=null)old.abort();}return;}
+        if(mc.player==null||mc.level==null){hgPublic=Map.of();lastHg=-1;HungerRelay.disconnected();if(socket!=null||opening){generation++;opening=false;var old=socket;socket=null;local="";direct=List.of();busy=Set.of();if(old!=null)old.abort();}return;}
         long now=System.currentTimeMillis();
         if(socket==null&&!opening&&now>=retry){
             opening=true;long attempt=++generation;retry=now+20000;
@@ -59,12 +62,10 @@ final class PartyExperienceRelay {
             })).whenComplete((ws,e)->{if(attempt==generation){opening=false;if(e!=null)retry=System.currentTimeMillis()+20000;}});
         }
         HungerPublicLobby.tick();
-        int hg=HungerPublicLobby.publicCount();
-        if(!local.isBlank()&&hg!=lastHg){lastHg=hg;var advert=new JsonObject();advert.addProperty("type","hg_public");advert.addProperty("count",hg);send(advert);}
         boolean current=SharedPartyGame.busy();
         if(!local.isBlank()&&(current!=lastBusy||now>=heartbeat)){lastBusy=current;heartbeat=now+30000;var j=new JsonObject();j.addProperty("type","availability");j.addProperty("busy",current);send(j);}
     }
-    private static void reset(WebSocket ws){if(socket!=ws)return;socket=null;local="";direct=List.of();busy=Set.of();hgPublic=Map.of();lastHg=-1;retry=System.currentTimeMillis()+10000;}
+    private static void reset(WebSocket ws){if(socket!=ws)return;socket=null;local="";direct=List.of();busy=Set.of();hgPublic=Map.of();lastHg=-1;Minecraft.getInstance().execute(HungerRelay::disconnected);retry=System.currentTimeMillis()+10000;}
     private static synchronized void send(JsonObject j){
         var ws=socket;if(ws==null||ws.isOutputClosed())return;String payload=j.toString();
         tail=tail.handle((a,e)->(Void)null).thenCompose(a->socket==ws&&!ws.isOutputClosed()?ws.sendText(payload,true).thenApply(v->(Void)null):CompletableFuture.completedFuture(null));
@@ -82,12 +83,12 @@ final class PartyExperienceRelay {
                 for(var elem:j.getAsJsonArray("players")){var p=elem.getAsJsonObject();String id=p.get("id").getAsString();pp.add(new PartyGamesRelayClient.Player(id,p.get("name").getAsString(),false,p.get("uuid").getAsString()));if(p.has("busy")&&p.get("busy").getAsBoolean())bb.add(id);if(!id.equals(local)&&p.has("hgCount")&&p.get("hgCount").getAsInt()>0)hh.put(id,p.get("hgCount").getAsInt());}
                 direct=List.copyOf(pp);busy=Set.copyOf(bb);hgPublic=Collections.unmodifiableMap(hh);
             }
+            if(type.startsWith("hg_room_")){HungerRelay.receive(j);return;}
             if(!type.equals("event"))return;String actor=j.get("from").getAsString(),event=j.get("event").getAsString();var d=j.getAsJsonObject("data");
             if(!directPeer(actor)||actor.equals(local)||!d.get("to").getAsString().equals(local))return;
             var mc=Minecraft.getInstance();
             switch(event){
-                case "hg_public_join"->HungerPublicLobby.direct(event,actor,d.get("request").getAsString());
-                case "hg_public_ticket"->HungerPublicLobby.direct(event,actor,d.get("ticket").getAsString());
+                
                 case "checkers_action"->{var before=PartyCheckersState.incomingInvitation();PartyCheckersState.receiveRemoteAction(actor,d.get("move").getAsString());var after=PartyCheckersState.incomingInvitation();if(after!=null&&!after.equals(before)){if(mc.gui.screen()==null||mc.gui.screen() instanceof PartyCheckersScreen||mc.gui.screen() instanceof PartyCheckersInviteScreen)PartyCheckersScreen.openInvitations();else if(mc.player!=null)mc.player.sendSystemMessage(Component.literal("§eCheckers invitation received. Type /checkers to view it."));}}
                 case "checkers_snapshot"->PartyCheckersState.applyRemoteSnapshot(actor,d.get("board").getAsString());
                 case "quick_duel_action"->{var before=QuickDuelState.incomingInvitation();QuickDuelState.receiveAction(actor,d.get("action").getAsString());var after=QuickDuelState.incomingInvitation();if(after!=null&&!after.equals(before)){if(mc.gui.screen()==null||mc.gui.screen() instanceof QuickDuelScreen)QuickDuelScreen.open();else if(mc.player!=null)mc.player.sendSystemMessage(Component.literal("§eMini-game invitation received. Open Party Minigames to respond."));}}

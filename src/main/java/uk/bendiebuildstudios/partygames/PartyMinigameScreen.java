@@ -16,7 +16,7 @@ public final class PartyMinigameScreen extends Screen {
     public PartyMinigameScreen() { super(Component.literal("Party Minigames")); }
 
     @Override protected void init() {
-        lobbyCodeAtInit = PartyGamesRelayClient.lobbyCode();
+        lobbyCodeAtInit = PartyMinigameState.netLobbyCode();
         activeAtInit = PartyMinigameState.active();resultAtInit=!activeAtInit&&PartyMinigameState.resultVisible();
         int cx = width / 2;
         int y = Math.max(72, Math.min(height - 92, height / 2 - 50));
@@ -51,7 +51,7 @@ public final class PartyMinigameScreen extends Screen {
                         addWide("LIGHTS PANEL",cx+5,y+24,100,PartyMinigameState::openLightsPanel);
                     if (PartyMinigameState.meetingActive()) {
                         addWide("SKIP VOTE", cx + 5, y + 28, 100, () -> action("vote", "SKIP"));
-                        if (PartyGamesRelayClient.isHost()||PartyMinigameState.soloTest())
+                        if (PartyMinigameState.netHost()||PartyMinigameState.soloTest())
                             addWide("END VOTING", cx + 5, y + 50, 100, () -> action("endmeeting", null));
                     } else {
                         add("CALL MEETING", cx + 5, y, () -> action("report", null));
@@ -84,7 +84,7 @@ public final class PartyMinigameScreen extends Screen {
                     addChoice("SCISSORS",left+(choiceWidth+gap)*2,choiceY,choiceWidth,()->choose("SCISSORS"));
                 }
             }
-            if(PartyGamesRelayClient.isHost()||PartyMinigameState.soloTest())
+            if(PartyMinigameState.netHost()||PartyMinigameState.soloTest())
                 addWide("END GAME",cx-90,height-48,180,()->{PartyMinigameState.endByHost();Minecraft.getInstance().gui.setScreen(null);});
             else
                 addWide("LEAVE GAME",cx-90,height-48,180,()->{PartyMinigameState.leaveGame();Minecraft.getInstance().gui.setScreen(null);});
@@ -133,7 +133,7 @@ public final class PartyMinigameScreen extends Screen {
 
     @Override public void tick() {
         super.tick();
-        String currentLobbyCode = PartyGamesRelayClient.lobbyCode();
+        String currentLobbyCode = PartyMinigameState.netLobbyCode();
         if(resultAtInit&&!PartyMinigameState.active()&&!PartyMinigameState.resultVisible()){Minecraft.getInstance().gui.setScreen(null);return;}
         if (PartyMinigameState.active() != activeAtInit || !currentLobbyCode.equals(lobbyCodeAtInit))
             Minecraft.getInstance().gui.setScreen(new PartyMinigameScreen());

@@ -59,11 +59,11 @@ final class PartyServerLobbyScreen extends Screen {
         clearWidgets();
         int bw=Math.max(44,Math.min(96,(width-34)/4));
         if(hunger){
-            if(PartyMinigameState.manageHungerLobby()){
+            if(PartyMinigameState.manageHungerLobby()&&!PartyMinigameState.independentHungerRound()){
                 add(PartyMinigameState.hungerDuos()?"DUOS":"SOLOS",8,height-32,bw,22,()->{PartyMinigameState.setHungerDuos(!PartyMinigameState.hungerDuos());init();});
                 add("Add player +",14+bw,height-32,bw,22,this::openInvite);
             }
-            if(PartyGamesRelayClient.isConnected())add("Copy code",width-14-2*bw,height-32,bw,22,()->Minecraft.getInstance().keyboardHandler.setClipboard(PartyGamesRelayClient.lobbyCode()));
+            if(!PartyMinigameState.independentHungerRound()&&PartyGamesRelayClient.isConnected()&&!PartyMinigameState.soloTest())add("Copy code",width-14-2*bw,height-32,bw,22,()->Minecraft.getInstance().keyboardHandler.setClipboard(PartyGamesRelayClient.lobbyCode()));
             add("Enter arena",width-8-bw,height-32,bw,22,()->Minecraft.getInstance().gui.setScreen(null));
             return;
         }
@@ -266,7 +266,7 @@ final class PartyServerLobbyScreen extends Screen {
         g.text(font,Component.literal(hunger?"HUNGER GAMES / BR":shared?SharedPartyGame.caption():"PARTY GAMES"),12,9,ICE);
         g.pose().pushMatrix();g.pose().scale(1.5f,1.5f);
         g.text(font,Component.literal(hunger?(PartyMinigameState.hungerDuos()?"YOUR DUO":"SOLO LOBBY"):"YOUR PARTY"),8,15,WHITE);g.pose().popMatrix();
-        String detail=(hunger||shared)?roster().size()+" players • "+(PartyGamesRelayClient.isConnected()?"Code "+PartyGamesRelayClient.lobbyCode()+" • Share to join":"Create or join a party"):(PartyServerLobby.waiting()?"Refreshing...":PartyServerLobby.status());
+        String detail=hunger?roster().size()+" players • Hunger Games":shared?roster().size()+" players • "+(PartyGamesRelayClient.isConnected()?"Code "+PartyGamesRelayClient.lobbyCode()+" • Share to join":"Create or join a party"):(PartyServerLobby.waiting()?"Refreshing...":PartyServerLobby.status());
         g.text(font,Component.literal(font.plainSubstrByWidth(detail,Math.max(50,width-24))),12,51,ICE);
         if(hunger){
             int per=Math.max(1,Math.min(10,(width-20)/23));var roster=roster();

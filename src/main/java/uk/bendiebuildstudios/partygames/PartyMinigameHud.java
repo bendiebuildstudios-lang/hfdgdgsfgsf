@@ -105,11 +105,16 @@ public final class PartyMinigameHud implements HudElement {
         for(var p:PartyMinigameState.hungerLocalTeam()){
             var member=roster.stream().filter(m->m.name().equalsIgnoreCase(p.name)).findFirst().orElse(null);
             g.fill(5,y,5+w,y+34,0xd9121b29);
-            g.fill(5,y,7,y+34,p.alive?0xff75e0b6:0xffa0a0a0);
+            g.fill(5,y,7,y+34,p.hungerKnocked?0xffff9e46:p.alive?0xff75e0b6:0xffa0a0a0);
             if(member!=null)net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g,PartyLobbySkins.skin(member),10,y+4,24);
-            g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(p.name,w-38)),38,y+3,p.alive?0xffffffff:0xffaaaaaa);
-            hungerBar(g,38,y+15,w-38,5,p.shield,0xff2e9bff);
-            hungerBar(g,38,y+22,w-38,6,p.health,0xff55db69);
+            g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(p.name+(p.hungerKnocked?" (DOWN)":"") ,w-38)),38,y+3,p.hungerKnocked?0xffffb261:p.alive?0xffffffff:0xffaaaaaa);
+            if(p.hungerKnocked){
+                hungerBar(g,38,y+15,w-38,5,p.hungerReviveTicks*20/HungerReviveRules.REVIVE_TICKS,0xff42ddf5);
+                hungerBar(g,38,y+22,w-38,6,p.hungerBleedTicks*20/HungerReviveRules.BLEED_TICKS,0xffff8b42);
+            }else{
+                hungerBar(g,38,y+15,w-38,5,p.shield,0xff2e9bff);
+                hungerBar(g,38,y+22,w-38,6,p.health,0xff55db69);
+            }
             y+=37;
         }
         if(!PartyMinigameState.hungerTraining()){
@@ -121,9 +126,23 @@ public final class PartyMinigameHud implements HudElement {
                 net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g,PartyLobbySkins.skin(m),x,py,18);
                 var player=PartyMinigameState.players().stream().filter(p->p.name.equalsIgnoreCase(m.name())).findFirst().orElse(null);
                 if(player!=null&&!player.alive){g.fill(x,py,x+18,py+18,0x99111111);g.centeredText(mc.font,Component.literal("×"),x+9,py+4,0xffff6666);}
+                else if(player!=null&&player.hungerKnocked){g.fill(x,py,x+18,py+18,0x99bf5d18);g.centeredText(mc.font,Component.literal("↓"),x+9,py+4,0xffffdf89);}
             }
             if(roster.size()>shown)g.text(mc.font,Component.literal("+"+(roster.size()-shown)),g.guiWidth()-28,74,0xffffffff);
         }
+    }
+    private static void hungerReviveHud(GuiGraphicsExtractor g,Minecraft mc){
+        if(!PartyMinigameState.active()||PartyMinigameState.hungerCountdownSeconds()>0)return;
+        var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());if(me==null||!me.alive)return;
+        var target=me.hungerKnocked?me:PartyMinigameState.hungerReviveTarget();if(target==null)return;
+        int cx=g.guiWidth()/2,y=g.guiHeight()/2+31,w=Math.min(212,g.guiWidth()-14);
+        g.fill(cx-w/2,y,cx+w/2,y+35,0xe51e1820);
+        String title=me.hungerKnocked?"KNOCKED DOWN • "+((me.hungerBleedTicks+19)/20)+"s":"HOLD RIGHT CLICK TO REVIVE";
+        g.centeredText(mc.font,Component.literal(title),cx,y+4,me.hungerKnocked?0xffffa24e:0xff8eeeff);
+        String detail=me.hungerKnocked?(target.hungerReviveBy.isBlank()?"Wait for your teammate":"Your teammate is reviving you"):target.name;
+        g.centeredText(mc.font,Component.literal(mc.font.plainSubstrByWidth(detail,w-8)),cx,y+16,0xffffffff);
+        int progress=target.hungerReviveTicks*20/HungerReviveRules.REVIVE_TICKS;
+        hungerBar(g,cx-w/2+9,y+27,w-18,5,progress,0xff44d8f3);
     }
     private static void hungerLocalVitals(GuiGraphicsExtractor g,Minecraft mc,PartyMinigameState.PlayerState me){
         int w=Math.max(76,Math.min(140,g.guiWidth()/3)),x=g.guiWidth()-w-9;
@@ -170,7 +189,7 @@ public final class PartyMinigameHud implements HudElement {
         }
         if(PartyMinigameState.game()==PartyMinigameState.Game.MURDER_MYSTERY&&PartyMinigameState.resultVisible())
             graphics.centeredText(client.font,Component.literal(PartyMinigameState.winner()),graphics.guiWidth()/2,48,0xffffd675);
-        java.util.List<PartyGamesRelayClient.Player> relayMembers=PartyGamesRelayClient.players();
+        java.util.List<PartyGamesRelayClient.Player> relayMembers=PartyMinigameState.netPlayers();
         if (!PartyMinigameState.active()) {
             int centre=graphics.guiWidth()/2;
             if (PartyMinigameState.showingHungerWinner()) {
@@ -221,7 +240,7 @@ public final class PartyMinigameHud implements HudElement {
                 if(seconds>0)return;
             }
         }
-        if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES)hungerTeamHud(graphics,client);
+        if(PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES){hungerTeamHud(graphics,client);hungerReviveHud(graphics,client);}
         if (PartyMinigameState.game() == PartyMinigameState.Game.HUNGER_GAMES
                 && PartyMinigameState.hungerCountdownSeconds() > 0) {
             if (PartyMinigameState.waitingForHungerPlayers()) {

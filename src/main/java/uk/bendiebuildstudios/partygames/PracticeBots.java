@@ -102,7 +102,7 @@ final class PracticeBots {
     static synchronized int placeNamed(FabricClientCommandSource s,String name){return place(s,name,false);}
     private static int place(FabricClientCommandSource s,String requested,boolean hunger){
         load();if(failed)return reply(s,"Practice roster could not be loaded.",false);
-        if(hunger&&PartyGamesRelayClient.isConnected())return reply(s,"Practice bots are local; leave the multiplayer party first.",false);
+        if(hunger&&HungerRelay.connected())return reply(s,"Leave the Hunger Games room before placing local practice bots.",false);
         if(blocked()&&!(hunger&&PartyMinigameState.soloTest()&&PartyMinigameState.waitingForHungerPlayers()))return reply(s,"Use /leavegame before placing a practice bot.",false);
         if(!hunger&&!PartyGamesClient.authorizedDeveloper())return reply(s,"Developer map editing required.",false);
         if(!floorReady())return reply(s,"Aim at the top of the floor block where the bot should stand.",false);

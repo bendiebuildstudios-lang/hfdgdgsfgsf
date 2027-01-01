@@ -58,3 +58,52 @@ assert.equal(sent.at(-1).players[0].developerVerified,true);
 await socketLobby.webSocketMessage(fakeSocket,JSON.stringify({type:"hello",name:"GuestPlayer",uuid:guest}));
 assert.equal(sent.at(-1).players[0].developerVerified,false);
 console.log("PASS: a client hello cannot forge developer badge; verified proof is tied to socket identity");
+
+{
+ const roomStorage=new Map();
+ const sockets=[];
+ function peer(id,name,direct=true){
+   let data={id,uuid:id,name,host:!direct,direct,authenticated:direct,busy:false};
+   const inbox=[];
+   const ws={inbox,deserializeAttachment(){return data},serializeAttachment(value){data={...value}},send(raw){inbox.push(JSON.parse(raw))},close(){}};
+   sockets.push(ws);return ws;
+ }
+ const hostId="11111111-1111-4111-8111-111111111111",guestId="22222222-2222-4222-8222-222222222222",outsiderId="33333333-3333-4333-8333-333333333333";
+ const hgHost=peer(hostId,"Host"),hgGuest=peer(guestId,"Guest"),outsider=peer(outsiderId,"Other"),social=peer("44444444-4444-4444-8444-444444444444","Social",false);
+ const relay=new BingoLobby({storage:{async get(k){return roomStorage.get(k)},async put(k,v){roomStorage.set(k,v)}},getWebSockets(){return sockets}});
+ const send=(ws,message)=>relay.webSocketMessage(ws,JSON.stringify(message));
+ const lastRoom=ws=>ws.inbox.filter(x=>x.type==="hg_room_roster").at(-1);
+ await send(hgHost,{type:"hg_room_create"});
+ assert.equal(lastRoom(hgHost).room,hostId);
+ assert.equal(lastRoom(hgHost).players.length,1);
+ await send(outsider,{type:"hg_room_join",host:hostId});
+ assert.equal(lastRoom(outsider),undefined,"private HG cannot be joined without invitation");
+ await send(hgHost,{type:"hg_room_invite",target:guestId});
+ assert.equal(hgGuest.inbox.find(x=>x.type==="hg_room_invitation").host,hostId);
+ assert.equal(lastRoom(hgGuest),undefined,"no automatic join upon invite");
+ await send(hgGuest,{type:"hg_room_join",host:hostId});
+ assert.equal(lastRoom(hgGuest).players.length,2);
+ assert.equal(lastRoom(hgGuest).players[0].host,true);
+ assert.equal(lastRoom(outsider),undefined);
+ assert.equal(social.inbox.length,0,"social membership/socket untouched");
+ await send(hgHost,{type:"hg_room_lock",members:[hostId]});
+ assert.equal(lastRoom(hgHost).locked,false,"stale roster cannot lock a round");
+ await send(hgHost,{type:"hg_room_lock",members:[hostId,guestId]});
+ assert.equal(lastRoom(hgHost).locked,true);
+ await send(hgHost,{type:"hg_room_event",event:"snapshot",data:{game:"HUNGER_GAMES",round:7}});
+ assert.ok(hgGuest.inbox.some(x=>x.type==="hg_room_event"&&x.event==="snapshot"&&x.data.round===7));
+ assert.ok(!outsider.inbox.some(x=>x.type==="hg_room_event"));
+ await send(hgGuest,{type:"hg_room_event",event:"action",data:{action:"revive",target:"7:other"}});
+ assert.ok(hgHost.inbox.some(x=>x.type==="hg_room_event"&&x.event==="action"&&x.from===guestId));
+ const before=hgHost.inbox.length;
+ await send(hgGuest,{type:"hg_room_event",event:"snapshot",data:{forged:true}});
+ await send(outsider,{type:"hg_room_event",event:"action",data:{forged:true}});
+ assert.equal(hgHost.inbox.length,before,"forged guest snapshot and outsider actions rejected");
+ await send(hgGuest,{type:"hg_room_leave"});
+ assert.equal(lastRoom(hgGuest).room,"");
+ assert.equal(lastRoom(hgHost).players.length,1);
+ await send(hgHost,{type:"hg_room_leave"});
+ assert.equal(lastRoom(hgHost).room,"");
+ assert.equal(social.inbox.length,0);
+ console.log("PASS: independent HG room consent, locks, private state routing, social party isolation, and leave");
+}
