@@ -8758,5 +8758,8 @@
         "stream": true
       }
     ]
+  },
+  "events/toy_mania_full_ride": {
+    "sounds": [{"name": "partygames:events/toy_mania_full_ride", "stream": true}]
   }
 }

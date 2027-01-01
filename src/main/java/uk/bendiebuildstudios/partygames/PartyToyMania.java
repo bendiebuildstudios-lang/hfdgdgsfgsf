@@ -52,6 +52,54 @@ public final class PartyToyMania {
     private static PartyNpcPet actor;
     private static ToyManiaRules.Scene actorScene;
     private static boolean nativeActor;
+    private record Invite(String id,String host,String lobby,long at,Arena room){}
+    private record Racer(String name,int score,int hits,int shots,boolean done){}
+    private static Invite invite;
+    private static String session="",partyHost="",partyLobby="";
+    private static final Map<String,Racer> racers=new HashMap<>();
+    private static long lastReport;
+    private static SimpleSoundInstance rideAudio;
+    private static boolean rideAudioStarted;
+    private static ToyManiaRules.Scene latestScene,rearScene;
+    private static List<ToyManiaRules.Target> latestTargets=List.of(),rearTargets=List.of();
+    private static boolean shared(){return !session.isEmpty();}
+    private static String own(){return PartyGamesRelayClient.playerId();}
+    private static boolean member(String id){return PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(id));}
+    private static boolean hostActor(String id){return PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(id)&&p.host());}
+    private static String name(String id){return PartyGamesRelayClient.players().stream().filter(p->p.id().equals(id)).map(PartyGamesRelayClient.Player::name).findFirst().orElse("Rider");}
+    private static JsonObject packet(String kind){JsonObject j=new JsonObject();j.addProperty("kind",kind);j.addProperty("session",session);return j;}
+    private static void send(JsonObject j,boolean hostOnly){PartyGamesRelayClient.sendToyManiaEvent(j,hostOnly);}
+    private static String leaderboard(){return racers.values().stream().sorted(Comparator.comparingInt(Racer::score).reversed().thenComparing(Comparator.comparingInt(Racer::hits).reversed()).thenComparing(Racer::name)).limit(4).map(r->r.name+" "+r.score+" ("+(r.shots==0?0:Math.round(100d*r.hits/r.shots))+"%)").reduce((a,b)->a+" | "+b).orElse("No riders");}
+    private static void report(boolean done){
+        if(!shared()||game==null)return;
+        Racer r=new Racer(name(own()),game.score(),game.hits(),game.shots(),done);racers.put(own(),r);
+        JsonObject j=packet("score");j.addProperty("score",r.score);j.addProperty("hits",r.hits);j.addProperty("shots",r.shots);j.addProperty("done",done);send(j,false);lastReport=System.currentTimeMillis();
+    }
+    private static boolean validRoom(Arena a){return a!=null&&a.name!=null&&a.name.matches("[a-zA-Z0-9_-]{1,40}")&&a.scope!=null&&a.scope.length()<512&&Double.isFinite(a.x)&&Math.abs(a.x)<30_000_000&&Double.isFinite(a.z)&&Math.abs(a.z)<30_000_000&&Double.isFinite(a.y)&&Math.abs(a.y)<2048&&Float.isFinite(a.yaw);}
+    public static void receive(String actor,JsonObject j){
+        try{
+            if(actor.equals(own())||!member(actor)||!PartyGamesRelayClient.isConnected())return;
+            String kind=j.get("kind").getAsString(),id=j.get("session").getAsString();
+            if(!id.matches("[0-9a-fA-F-]{36}"))return;
+            long now=System.currentTimeMillis();
+            if(kind.equals("invite")){
+                if(!hostActor(actor)||active())return;
+                long at=j.get("at").getAsLong();Arena a=GSON.fromJson(j.get("room"),Arena.class);
+                if(!validRoom(a)||at<now+1000||at>now+45000)return;
+                invite=new Invite(id,actor,PartyGamesRelayClient.lobbyCode(),at,a);
+                notice(name(actor)+" invites you to a synchronized ride. Stand in your ride seat and /toystory join before countdown ends.");return;
+            }
+            if(!shared()||!session.equals(id)||!partyLobby.equals(PartyGamesRelayClient.lobbyCode()))return;
+            if(kind.equals("stop")&&actor.equals(partyHost)&&hostActor(actor)){stopLocal();notice("The host stopped the ride.");return;}
+            if(kind.equals("join")&&elapsed()<0){racers.putIfAbsent(actor,new Racer(name(actor),0,0,0,false));report(false);return;}
+            if(kind.equals("leave")){racers.remove(actor);return;}
+            if(!kind.equals("score"))return;
+            int score=j.get("score").getAsInt(),hits=j.get("hits").getAsInt(),shots=j.get("shots").getAsInt();boolean done=j.get("done").getAsBoolean();Racer old=racers.get(actor);
+            if(score<0||hits<0||shots<hits||shots>Math.max(0,elapsed())/120+25||score>hits*3000L||done&&elapsed()<game.duration()-2000)return;
+            if(old!=null&&(old.done||score<old.score||hits<old.hits||shots<old.shots))return;
+            racers.put(actor,new Racer(name(actor),score,hits,shots,done));
+        }catch(RuntimeException ignored){}
+    }
     private static String scope(){return PartyNightShowSetup.scope();}
     private static String key(String name){return scope()+"|"+name.toLowerCase(Locale.ROOT);}
     private static void load(){
@@ -89,11 +137,15 @@ public final class PartyToyMania {
         return ClientCommands.literal(name).executes(c->start(c.getSource()))
             .then(ClientCommands.literal("start").executes(c->start(c.getSource())))
             .then(ClientCommands.literal("test").executes(c->start(c.getSource())))
+            .then(ClientCommands.literal("solo").executes(c->start(c.getSource())))
+            .then(ClientCommands.literal("party").executes(c->startParty(c.getSource())))
+            .then(ClientCommands.literal("join").executes(c->joinParty(c.getSource())))
+            .then(ClientCommands.literal("scores").executes(c->say(c.getSource(),shared()?leaderboard():"No party ride active.",shared())))
             .then(ClientCommands.literal("stop").executes(c->{stop();return say(c.getSource(),"Ride stopped.",true);}))
             .then(ClientCommands.literal("leave").executes(c->{stop();return say(c.getSource(),"Ride stopped.",true);}))
             .then(ClientCommands.literal("guide").executes(c->guide(c.getSource())));
     }
-    private static int guide(FabricClientCommandSource s){return say(s,"Build an empty 10×10 interior at least 5 blocks high. Stand in its center facing the screen and use /amap toystory create <name>. /amap toystory preview toggles layout; /toystory starts the local ride. Aim and left/right click the virtual targets.",true);}
+    private static int guide(FabricClientCommandSource s){return say(s,"Build an empty 10×10 interior at least 5 blocks high. Stand in its center facing the screen and use /amap toystory create <name>. /amap toystory preview toggles layout; /toystory starts the local ride. Host /toystory party and guests /toystory join. Aim and left/right click the virtual targets.",true);}
     public static LiteralArgumentBuilder<FabricClientCommandSource> setupCommands(){
         var root=ClientCommands.literal("toystory").requires(c->PartyGamesClient.authorizedDeveloper()).executes(c->guide(c.getSource()));
         root.then(ClientCommands.literal("guide").executes(c->guide(c.getSource())));
@@ -106,24 +158,52 @@ public final class PartyToyMania {
         return root;
     }
     private static double distance(Arena a,Vec3 eye){double dx=eye.x-a.x,dy=eye.y-a.y,dz=eye.z-a.z;return dx*dx+dy*dy+dz*dz;}
+    private static Arena readyRoom(FabricClientCommandSource s,Arena offered){
+        if(active()){say(s,"Ride already active. Use /toystory stop first.",false);return null;}
+        if(!WorldGameExclusivity.allowOther())return null;
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null){say(s,"Enter a world first.",false);return null;}
+        Vec3 eye=mc.player.getEyePosition(1f);Arena a=current();
+        if(offered!=null&&offered.scope.equals(scope())&&distance(offered,eye)<=6.25)a=offered;
+        else if(a==null&&offered==null)a=capture("practice");
+        if(a==null||distance(a,eye)>6.25){say(s,"Return to the selected ride centre or either seat first.",false);return null;}
+        return a;
+    }
     private static int start(FabricClientCommandSource s){
-        if(active())return say(s,"Ride already active. Use /toystory stop first.",false);
-        if(!WorldGameExclusivity.allowOther())return 0;
-        var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return say(s,"Enter a world first.",false);
-        Arena a=current();
-        if(a==null)a=capture("practice");else if(distance(a,mc.player.getEyePosition(1f))>6.25)return say(s,"Return to the selected ride's centre first.",false);
-        var eye=mc.player.getEyePosition(1f);arena=new Arena(a.name,a.scope,eye.x,eye.y,eye.z,a.yaw);
-        world=mc.level;preview=false;game=new ToyManiaRules();SPARKS.clear();lastShot=null;lastScore=0;lastFire=finished=feedbackAt=0;actor=null;actorScene=null;nativeActor=false;
-        started=System.nanoTime()+3_000_000_000L;mouseDown=mouseMask();consumed=mouseDown;
-        previousFov=mc.options.fov().get();mc.options.fov().set(90);mc.gui.setScreen(null);
+        Arena a=readyRoom(s,null);if(a==null)return 0;
+        begin(a,System.currentTimeMillis()+3000,"","","");
         return say(s,"Midway Mania starts in 3 seconds. Stay seated — aim and click!",true);
+    }
+    private static int startParty(FabricClientCommandSource s){
+        if(!PartyGamesRelayClient.isConnected()||!PartyGamesRelayClient.isHost())return say(s,"Only the connected party host can start. Guests use /toystory join.",false);
+        Arena a=readyRoom(s,null);if(a==null)return 0;long when=System.currentTimeMillis()+15_000;
+        begin(a,when,UUID.randomUUID().toString(),own(),PartyGamesRelayClient.lobbyCode());
+        JsonObject j=packet("invite");j.addProperty("at",when);j.add("room",GSON.toJsonTree(a));send(j,true);report(false);
+        return say(s,"Party ride begins in 15 seconds. Guests stand in their seat and /toystory join.",true);
+    }
+    private static int joinParty(FabricClientCommandSource s){
+        Invite inv=invite;long now=System.currentTimeMillis();
+        if(inv==null||inv.at-now<1000||!PartyGamesRelayClient.isConnected()||!inv.lobby.equals(PartyGamesRelayClient.lobbyCode())||!hostActor(inv.host))return say(s,"No upcoming ride. Ask party host to use /toystory party.",false);
+        Arena a=readyRoom(s,inv.room);if(a==null)return 0;
+        begin(a,inv.at,inv.id,inv.host,inv.lobby);send(packet("join"),false);report(false);
+        return say(s,"Joined! Same galleries, same countdown, your own score.",true);
+    }
+    private static void begin(Arena a,long when,String share,String host,String lobby){
+        var mc=Minecraft.getInstance();stopAudio();rideAudioStarted=false;
+        arena=a;world=mc.level;preview=false;game=new ToyManiaRules();SPARKS.clear();lastShot=null;lastScore=0;lastFire=finished=feedbackAt=0;actor=null;actorScene=null;nativeActor=false;
+        latestScene=rearScene=null;latestTargets=rearTargets=List.of();session=share;partyHost=host;partyLobby=lobby;racers.clear();lastReport=0;invite=null;
+        if(shared())racers.put(own(),new Racer(name(own()),0,0,0,false));
+        started=System.nanoTime()+Math.max(0,when-System.currentTimeMillis())*1_000_000L;mouseDown=mouseMask();consumed=mouseDown;
+        previousFov=mc.options.fov().get();mc.options.fov().set(90);mc.gui.setScreen(null);
     }
     public static boolean active(){return game!=null;}
     public static boolean visible(){return active()||preview&&current()!=null;}
     public static boolean controlsActive(){return active();}
     private static long elapsed(){return game==null?0:finished>0?game.duration():(System.nanoTime()-started)/1_000_000;}
     private static void restoreFov(){if(previousFov!=null){Minecraft.getInstance().options.fov().set(previousFov);previousFov=null;}}
-    public static void stop(){restoreFov();game=null;arena=null;world=null;preview=false;actor=null;actorScene=null;nativeActor=false;SPARKS.clear();lastShot=null;finished=0;mouseDown=consumed=0;}
+    public static void stop(){if(shared()&&PartyGamesRelayClient.isConnected()&&partyLobby.equals(PartyGamesRelayClient.lobbyCode())){boolean host=partyHost.equals(own())&&PartyGamesRelayClient.isHost();send(packet(host?"stop":"leave"),host);}stopLocal();}
+    private static void stopAudio(){if(rideAudio!=null){try{Minecraft.getInstance().getSoundManager().stop(rideAudio);}catch(RuntimeException ignored){}rideAudio=null;}}
+    private static void syncAudio(long t){if(t<0||rideAudioStarted)return;rideAudioStarted=true;try{rideAudio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames","events/toy_mania_full_ride")),1f,.9f);Minecraft.getInstance().getSoundManager().play(rideAudio);}catch(RuntimeException ignored){rideAudio=null;}}
+    private static void stopLocal(){stopAudio();rideAudioStarted=false;restoreFov();game=null;arena=null;world=null;preview=false;actor=null;actorScene=null;nativeActor=false;SPARKS.clear();lastShot=null;finished=0;mouseDown=consumed=0;session=partyHost=partyLobby="";racers.clear();latestScene=rearScene=null;latestTargets=rearTargets=List.of();}
     private static int mouseMask(){long h=GLFW.glfwGetCurrentContext();if(h==0||GLFW.glfwGetWindowAttrib(h,GLFW.GLFW_FOCUSED)==0)return 0;return (GLFW.glfwGetMouseButton(h,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS?1:0)|(GLFW.glfwGetMouseButton(h,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS?2:0);}
     public static boolean intercept(int button){
         if(!controlsActive())return false;int bit=1<<button;
@@ -150,17 +230,23 @@ public final class PartyToyMania {
     }
     public static void tick(Minecraft mc){
         if(game==null)return;
+        if(shared()&&(!PartyGamesRelayClient.isConnected()||!partyLobby.equals(PartyGamesRelayClient.lobbyCode())||!hostActor(partyHost))){stopLocal();notice("Party ride disconnected.");return;}
         if(mc.level!=world||mc.player==null||distance(arena,mc.player.getEyePosition(1f))>6.25){stop();notice("Ride ended because you left the seat.");return;}
         int mask=mouseMask(),fresh=mask&~mouseDown;mouseDown=mask;consumed&=mask;
         if(mc.gui.screen()!=null)consumed|=mask;else for(int b=0;b<2;b++)if((fresh&(1<<b))!=0&&(consumed&(1<<b))==0){consumed|=1<<b;fire();}
-        long t=elapsed();if(t<0)return;game.advance(t);SPARKS.removeIf(s->t-s.at>600);
-        if(game.cue(t).done()&&finished==0){finished=System.currentTimeMillis();restoreFov();RhythmCelebration.start();notice("Ride complete! Score "+game.score()+" — accuracy "+game.accuracy()+"%.");}
+        long t=elapsed();syncAudio(t);if(t<0)return;var cue=game.cue(t);
+        if(latestScene!=null&&latestScene!=cue.scene()){rearScene=latestScene;rearTargets=latestTargets;latestScene=null;latestTargets=List.of();}
+        game.advance(t);SPARKS.removeIf(s->t-s.at>600);
+        if(!cue.transition()&&!cue.done()){latestScene=cue.scene();latestTargets=game.targets(t);}
+        if(shared()&&finished==0&&System.currentTimeMillis()-lastReport>=900)report(false);
+        if(game.cue(t).done()&&finished==0){finished=System.currentTimeMillis();if(shared())report(true);restoreFov();RhythmCelebration.start();notice("Ride complete! Score "+game.score()+" — accuracy "+game.accuracy()+"%.");}
     }
     public static void hud(GuiGraphicsExtractor g){
         if(game==null)return;var mc=Minecraft.getInstance();if(mc.player==null)return;int w=g.guiWidth(),h=g.guiHeight(),cx=w/2;long t=elapsed();var cue=game.cue(t);
         g.fill(0,0,w,35,0xe3261840);g.centeredText(mc.font,Component.literal("MIDWAY MANIA  •  "+cue.scene().title+"  "+(cue.index()+1)+"/"+ToyManiaRules.SCENES.size()),cx,3,0xffffda54);
         g.centeredText(mc.font,Component.literal("SCORE "+game.score()+"    STREAK "+game.streak()+"    "+game.accuracy()+"%    "+Math.max(0,(cue.left()+999)/1000)+"s"),cx,16,0xfff7f1ff);
         int progress=(int)(w*Math.max(0,Math.min(1,(double)t/game.duration())));g.fill(0,30,progress,35,cue.scene().accent);
+        if(shared()){String board=mc.font.plainSubstrByWidth("PARTY • "+leaderboard(),Math.max(20,w-12));g.fill(0,35,w,48,0xcb261840);g.centeredText(mc.font,Component.literal(board),cx,37,0xffffe6b2);}
         if(t<0){g.centeredText(mc.font,Component.literal("GET READY • "+Math.max(1,(-t+999)/1000)),cx,h/3,0xffffd650);}
         else if(finished>0){RhythmCelebration.hud(g,System.currentTimeMillis()-finished);g.fill(cx-100,h/2-33,cx+100,h/2+42,0xf021123b);g.centeredText(mc.font,Component.literal("MIDWAY COMPLETE!"),cx,h/2-27,0xffffdf5a);g.centeredText(mc.font,Component.literal("Score "+game.score()+" • "+game.hits()+"/"+game.shots()+" hits"),cx,h/2-11,0xfffef4ff);g.centeredText(mc.font,Component.literal("Best streak "+game.bestStreak()+" • "+game.accuracy()+"% accuracy"),cx,h/2+4,0xfffef4ff);g.centeredText(mc.font,Component.literal("/toystory stop to leave"),cx,h/2+23,0xffdbc6ff);}
         else{
@@ -195,16 +281,12 @@ public final class PartyToyMania {
     private static void room(List<Box> b,ToyManiaRules.Scene scene,long time){
         int dark=0xff302542,trim=0xffffce61;
         add(b,-4.72,-1.72,-4.72,9.44,.12,9.44,dark);
-        // Boardwalk planks and tracks sweep under the stationary ride seat.
-        double movement=(Math.max(0,time)%1300)/1300d;
-        for(int i=-5;i<=5;i++){double z=i*.86-movement*.86;if(z< -4.65||z>4.58)continue;
-            add(b,-4.67,-1.59,z,9.34,.035,.060,0xff58425d);
-        }
-        for(double x:new double[]{-.68,.55})add(b,x,-1.54,-4.65,.13,.065,9.30,0xff9e99a5);
-        // Low seat platform, not a forced camera or fake server entity.
-        add(b,-.88,-1.49,-.67,1.76,.16,1.68,0xff854d3c);
-        for(double x:new double[]{-.90,.76})add(b,x,-1.33,-.69,.14,.31,1.72,0xffd94e3d);
-        add(b,-.90,-1.33,-.69,1.80,.28,.14,0xffd94e3d);
+        // Fixed planks, rails and twin ride seats. The physical player's movement never translates these.
+        for(int i=-5;i<=5;i++)add(b,-4.67,-1.59,i*.86,9.34,.035,.060,0xff58425d);
+        for(double x:new double[]{-1.34,1.21})add(b,x,-1.54,-4.65,.13,.065,9.30,0xff9e99a5);
+        add(b,-1.56,-1.49,-.67,3.12,.16,1.68,0xff854d3c);
+        for(double x:new double[]{-1.58,-.07,1.44})add(b,x,-1.33,-.69,.14,.31,1.72,0xffd94e3d);
+        add(b,-1.58,-1.33,-.69,3.16,.28,.14,0xffd94e3d);
         // The launch wall stays in the footprint even during carousel transitions.
         for(double x:new double[]{-4.68,4.54}){add(b,x,-1.58,-4.68,.14,4.40,9.36,dark);
             for(int n=-4;n<=4;n++)if(n%2==0)add(b,x<0?x+.16:x-.10,-.82,n,.08,.85,.80,0xff42365f);
@@ -275,7 +357,7 @@ public final class PartyToyMania {
         Arena a=game!=null?arena:preview?current():null;if(a==null)return;var mc=Minecraft.getInstance();if(mc.player==null||distance(a,mc.player.getEyePosition(1f))>196)return;
         long time=game==null?0:elapsed();var cue=game==null?new ToyManiaRules.Cue(ToyManiaRules.Scene.PRACTICE,0,0,0,false,0,false):game.cue(time);
         List<Box> common=new ArrayList<>(),gallery=new ArrayList<>();room(common,cue.scene(),time);booth(gallery,cue.scene(),time);
-        if(game==null){for(var t:new ToyManiaRules().targets(ToyManiaRules.TRANSITION+1000))target(gallery,cue.scene(),t,false);host(gallery,cue.scene(),time);}
+        if(game==null){for(var t:new ToyManiaRules().targets(ToyManiaRules.Scene.PRACTICE.transition+1000))target(gallery,cue.scene(),t,false);host(gallery,cue.scene(),time);}
         else if(!cue.transition()&&!cue.done()&&time>=0){
             Vec3 p=local(mc.player.getEyePosition(1f),a,true),d=local(mc.player.getViewVector(1f),a,false);var aim=game.aim(time,p.x,p.y,p.z,d.x,d.y,d.z);
             for(var t:game.targets(time))target(gallery,cue.scene(),t,aim!=null&&aim.id()==t.id());
@@ -284,15 +366,39 @@ public final class PartyToyMania {
         }
         stack.pushPose();stack.translate(a.x,a.y,a.z);stack.mulPose(Axis.YP.rotationDegrees(-a.yaw));
         submit(ctx,stack,common);
-        // Carousel turns the old booth aside while the next booth swings into view. The
-        // player and camera stay still. Scale the turning radius slightly at diagonal angles
-        // so the whole scene stays inside the 10×10 square.
+        // The outgoing booth remains behind the rider; walls and doorways simulate virtual travel in the fixed footprint.
+        if(rearScene!=null&&rearScene!=cue.scene()){
+            List<Box> previous=new ArrayList<>();booth(previous,rearScene,time);
+            for(var t:rearTargets)target(previous,rearScene,t,false);
+            carousel(ctx,stack,previous,cue.transition()?180+cue.spin():180);
+        }
         if(cue.transition()){
-            double next=cue.spin();
-            if(cue.index()>0){List<Box> previous=new ArrayList<>();booth(previous,ToyManiaRules.SCENES.get(cue.index()-1),time);carousel(ctx,stack,previous,90+next);}
-            carousel(ctx,stack,gallery,next);
+            if(cue.elapsed()>=cue.scene().transition-2500)host(gallery,cue.scene(),cue.elapsed());
+            // For longer passages, the next booth waits behind a closed doorway until approach.
+            if(cue.scene().transition<=4500||cue.elapsed()>=cue.scene().transition-3500||cue.elapsed()<1800)carousel(ctx,stack,gallery,cue.spin());
+            corridor(ctx,stack,cue.elapsed(),cue.scene().transition,cue.scene().accent);
         }else submit(ctx,stack,gallery);
         stack.popPose();
+    }
+    private static void corridor(LevelRenderContext ctx,PoseStack stack,long elapsed,long duration,int accent){
+        if(duration-elapsed<550)return;
+        // Passing doorway posts and header create depth and forward travel without animating the floor.
+        List<Box> b=new ArrayList<>();double phase=(Math.max(0,elapsed)%2200)/2200d;
+        for(int i=-2;i<=2;i++){double z=i*2.0+1.6-phase*2.0;if(z< -4.4||z>4.3)continue;
+            double edge=Math.min(1,Math.max(0,(4.5-Math.abs(z))/.9));
+            for(int side:new int[]{-1,1}){double px=side*4.18;centered(b,px,.38,z,.20,3.9*edge,.31,0xff62556c);centered(b,px,.53,z,.25,.26*edge,.23,accent);}
+            if(edge>.8)add(b,-4.28,2.57,z-.12,8.56,.18,.24,0xff736781);
+        }
+        // Fixed doorway face, opens as the vehicle arrives. The panels part horizontally,
+        // never moving the seat or floor. It occludes the next gallery during the passage.
+        if(duration>4500&&elapsed>=1800){
+            double openness=Math.max(0,Math.min(1,1-(duration-elapsed)/3000d));
+            double panel=3.9*(1-openness);
+            if(panel>.03){add(b,-3.9,-1.48,3.08,panel,3.89,.18,0xff463b54);add(b,3.9-panel,-1.48,3.08,panel,3.89,.18,0xff463b54);}
+            add(b,-4.28,-1.48,3.04,.30,4.05,.32,accent);add(b,3.98,-1.48,3.04,.30,4.05,.32,accent);
+            add(b,-4.28,2.48,3.04,8.56,.22,.32,accent);
+        }
+        submit(ctx,stack,b);
     }
     private static void carousel(LevelRenderContext ctx,PoseStack stack,List<Box> boxes,double angle){
         double r=Math.toRadians(angle);float fit=(float)Math.min(1,1/(Math.abs(Math.cos(r))+Math.abs(Math.sin(r))));

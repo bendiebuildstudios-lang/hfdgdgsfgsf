@@ -5,15 +5,15 @@ import java.util.*;
 /** Deterministic, world-independent shooting-gallery targets and score. */
 final class ToyManiaRules {
     enum Scene {
-        PRACTICE("Practice gallery","Woody","parade_woody","Aim at the targets and pull the string!",31_000,0xffef393c,0xff40b5e5,0xffffd45f),
-        FARM("Farmyard splash","Hamm","parade_woody","Hit the moving ducks before they float away!",43_000,0xffb14532,0xff9de8ee,0xfff1cb48),
-        VOLCANO("Balloon blast","Rex","parade_buzz","Pop the rising balloons. Small ones are worth more!",43_000,0xfff96937,0xff354e3d,0xff7ce973),
-        PLATES("Plate smash","Army crew","parade_jessie","Break the plates! Look for the golden ones.",43_000,0xffd1a57d,0xff60afd5,0xffffd33f),
-        ROCKET("Space ring toss","Buzz","parade_buzz","Send rings through the alien targets!",43_000,0xff8272db,0xff291b5c,0xff4cecb8),
-        CARNIVAL("Carnival showdown","Woody","parade_woody","Final round! Keep your streak and aim for the bonus targets!",66_000,0xffed5364,0xff7038a6,0xffffcf4e);
+        PRACTICE("Practice gallery","Woody","parade_woody","Aim at the targets and pull the string!",2500,13000,0xffef393c,0xff40b5e5,0xffffd45f),
+        FARM("Farmyard splash","Hamm","parade_woody","Hit the moving ducks before they float away!",27000,35000,0xffb14532,0xff9de8ee,0xfff1cb48),
+        VOLCANO("Balloon blast","Rex","parade_buzz","Pop the rising balloons. Small ones are worth more!",6000,33000,0xfff96937,0xff354e3d,0xff7ce973),
+        PLATES("Plate smash","Army crew","parade_jessie","Break the plates! Look for the golden ones.",11000,33000,0xffd1a57d,0xff60afd5,0xffffd33f),
+        ROCKET("Space ring toss","Buzz","parade_buzz","Send rings through the alien targets!",8000,32000,0xff8272db,0xff291b5c,0xff4cecb8),
+        CARNIVAL("Carnival showdown","Woody","parade_woody","Final round! Keep your streak and aim for the bonus targets!",21000,79000,0xffed5364,0xff7038a6,0xffffcf4e);
         final String title,host,skin,caption;
-        final long duration; final int frame,back,accent;
-        Scene(String title,String host,String skin,String caption,long duration,int frame,int back,int accent){this.title=title;this.host=host;this.skin=skin;this.caption=caption;this.duration=duration;this.frame=frame;this.back=back;this.accent=accent;}
+        final long transition,duration; final int frame,back,accent;
+        Scene(String title,String host,String skin,String caption,long transition,long duration,int frame,int back,int accent){this.transition=transition;this.title=title;this.host=host;this.skin=skin;this.caption=caption;this.duration=duration;this.frame=frame;this.back=back;this.accent=accent;}
     }
     static final long TRANSITION=3000;
     static final List<Scene> SCENES=List.of(Scene.values());
@@ -25,13 +25,13 @@ final class ToyManiaRules {
     private static final int[] COLORS={0xffff5168,0xff44c8ff,0xffffd14a,0xff83ed70,0xffdc81ff,0xffff9860};
     private final HashSet<Integer> destroyed=new HashSet<>();
     private int sceneIndex=-1,score,shots,hits,streak,bestStreak,lastPoints;
-    long duration(){long total=0;for(Scene s:SCENES)total+=s.duration+TRANSITION;return total;}
+    long duration(){long total=0;for(Scene s:SCENES)total+=s.duration+s.transition;return total;}
     Cue cue(long ms){
         long remaining=Math.max(0,ms);
         for(int i=0;i<SCENES.size();i++){
             Scene s=SCENES.get(i);
-            if(remaining<TRANSITION){double p=(double)remaining/TRANSITION;double smooth=p*p*(3-2*p);return new Cue(s,i,remaining,s.duration,true,-90*(1-smooth),false);}
-            remaining-=TRANSITION;
+            if(remaining<s.transition){double p=Math.min(1,remaining/(double)Math.min(s.transition,4000));double smooth=p*p*(3-2*p);return new Cue(s,i,remaining,s.duration,true,-180*(1-smooth),false);}
+            remaining-=s.transition;
             if(remaining<s.duration)return new Cue(s,i,remaining,s.duration-remaining,false,0,false);
             remaining-=s.duration;
         }
