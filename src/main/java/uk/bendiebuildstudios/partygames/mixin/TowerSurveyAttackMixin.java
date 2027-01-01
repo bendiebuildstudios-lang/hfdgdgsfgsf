@@ -1,0 +1,22 @@
+package uk.bendiebuildstudios.partygames.mixin;
+
+import net.minecraft.client.Minecraft;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import uk.bendiebuildstudios.partygames.TowerSurveyEditor;
+
+/** Cancel virtual-editor attack input before vanilla can interact with real blocks or entities. */
+@Mixin(Minecraft.class)
+public abstract class TowerSurveyAttackMixin {
+    @Inject(method="startAttack",at=@At("HEAD"),cancellable=true)
+    private void partyGames$virtualSurveyAttack(CallbackInfoReturnable<Boolean> cir){
+        if(TowerSurveyEditor.attack())cir.setReturnValue(false);
+    }
+    @Inject(method="continueAttack",at=@At("HEAD"),cancellable=true,require=0)
+    private void partyGames$virtualSurveyHold(boolean down,CallbackInfo ci){
+        if(TowerSurveyEditor.intercepting())ci.cancel();
+    }
+}

@@ -1,0 +1,52 @@
+package uk.bendiebuildstudios.partygames;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.Arrays;
+import java.util.zip.GZIPOutputStream;
+
+public final class TowerSurveyModelSmoke {
+    static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
+    static Path fixture(Path root,String name,String text)throws IOException{
+        Path p=root.resolve(name);try(var out=new GZIPOutputStream(Files.newOutputStream(p))){out.write(text.getBytes(StandardCharsets.UTF_8));}return p;
+    }
+    static void reject(Path file)throws IOException{try{TowerSurveyModel.read(file);throw new AssertionError("Malformed survey accepted");}catch(IOException expected){}}
+    public static void main(String[] args)throws Exception{
+        Path root=Files.createTempDirectory("tower-survey-smoke");
+        try{
+            String head="#TowerBlockSurvey,1\n#bounds,100,40,200,103,44,203\n#observer,96.000,43.000,193.000,0.000,0.000\nkind,x,y,z,length,block\n";
+            Path source=fixture(root,"original.csv.gz",head+"B,100,40,200,3,minecraft:oak_log\nB,101,41,200,1,minecraft:oak_leaves\nU,103,40,203,5,unloaded\n#summary,4,2,1\n");
+            byte[] original=Files.readAllBytes(source);
+            var m=TowerSurveyModel.read(source);
+            check(m.solid()==4&&m.unknownColumns()==1&&m.minX==100&&m.minY==40&&m.minZ==200&&m.width==4&&m.height==5&&m.depth==4,"original dimensions/solid/unknown columns");
+            check(m.observer.x()==96&&m.observer.z()==193,"observer metadata");
+            var hit=m.ray(-3,1.5,.5,1,0,0,64);check(hit!=null&&hit.x()==0&&hit.y()==1&&hit.z()==0&&m.key(hit.index()).equals("minecraft:oak_log"),"ray enters virtual volume and finds first solid");
+            check(m.erase(hit.index())&&m.solid()==3&&m.erased()==1,"erase only selected cell");
+            var leaf=m.ray(-3,1.5,.5,1,0,0,64);
+            check(leaf!=null&&leaf.x()==1&&m.key(leaf.index()).equals("minecraft:oak_leaves"),"removed cell no longer occludes next virtual cell");
+            check(m.undo()&&m.solid()==4&&m.ray(-3,1.5,.5,1,0,0,64).x()==0,"undo restores ray and volume");
+            check(m.ray(9,1.5,.5,-1,0,0,64).x()==1&&m.ray(-3,1.5,10,1,0,0,64)==null,"negative rays and misses");
+            check(m.erase(hit.index()),"second erase");
+            Path edited=root.resolve("edited.csv.gz");TowerSurveyModel.write(m.snapshot(),edited);
+            check(Arrays.equals(original,Files.readAllBytes(source)),"source survey untouched");
+            var re=TowerSurveyModel.read(edited);
+            check(re.solid()==3&&re.unknownColumns()==1&&re.minX==100&&re.minY==40&&re.minZ==200&&re.observer.x()==96,"edited export preserves original dimensions and unknown columns");
+            check(re.get(0,1,0)==0&&re.get(1,1,0)!=0,"save preserves only chosen deletion");
+            try{TowerSurveyModel.write(m.snapshot(),edited);throw new AssertionError("existing export overwritten");}catch(FileAlreadyExistsException expected){}
+            try{TowerSurveyModel.write(m.snapshot(),source);throw new AssertionError("source overwritten");}catch(FileAlreadyExistsException expected){}
+            reject(fixture(root,"overlap.csv.gz",head+"B,100,40,200,3,minecraft:stone\nB,100,41,200,1,minecraft:stone\n"));
+            reject(fixture(root,"outside.csv.gz",head+"B,100,43,200,3,minecraft:stone\n"));
+            reject(fixture(root,"oversize.csv.gz","#TowerBlockSurvey,1\n#bounds,0,0,0,200,200,200\nkind,x,y,z,length,block\n"));
+            reject(fixture(root,"key.csv.gz",head+"B,100,40,200,1,../evil\n"));
+            StringBuilder cube=new StringBuilder("#TowerBlockSurvey,1\n#bounds,0,0,0,2,2,2\nkind,x,y,z,length,block\n");
+            for(int x=0;x<3;x++)for(int z=0;z<3;z++)cube.append("B,").append(x).append(",0,").append(z).append(",3,minecraft:stone\n");
+            var solid=TowerSurveyModel.read(fixture(root,"cube.csv.gz",cube.toString()));
+            int middle=(1*3+1)*3+1;
+            check(solid.faceMask(middle)==0,"internal faces not rendered");
+            var top=solid.ray(1.5,5,1.5,0,-1,0,64);
+            check(top!=null&&top.y()==2&&solid.erase(top.index())&&solid.faceMask(middle)!=0,"erase exposes neighbouring internal face");
+            check(solid.undo()&&solid.faceMask(middle)==0,"undo updates cached visible faces");
+            System.out.println("PASS Tower survey bounds, raycast, erase/undo, face cache, roundtrip, original preservation and malformed input");
+        }finally{try(var paths=Files.walk(root)){paths.sorted(java.util.Comparator.reverseOrder()).forEach(p->{try{Files.deleteIfExists(p);}catch(IOException e){throw new RuntimeException(e);}});}}
+    }
+}

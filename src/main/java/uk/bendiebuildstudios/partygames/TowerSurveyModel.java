@@ -1,0 +1,174 @@
+package uk.bendiebuildstudios.partygames;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+
+/** Bounded v1 survey codec and local editable voxel model. Coordinates in this
+ * model are relative to the export bounds; edited exports use original coordinates. */
+final class TowerSurveyModel {
+    static final long MAX_VOLUME=1_600_000L;
+    static final int MAX_UNDO=4096;
+    record Observer(double x,double y,double z,double yaw,double pitch){}
+    record Hit(int x,int y,int z,int index,double distance){}
+    record Chunk(int cx,int cy,int cz,int[] cells){}
+    record Snapshot(int minX,int minY,int minZ,int width,int height,int depth,Observer observer,List<String> palette,int[] blocks,BitSet unknown){}
+    private record Edit(int index,int material){}
+    final int minX,minY,minZ,width,height,depth;
+    final Observer observer;
+    final List<String> palette;
+    private final int[] blocks;
+    private final byte[] faces;
+    private final BitSet unknown;
+    private final int chunkWidth,chunkHeight,chunkDepth;
+    private final Chunk[] chunks;
+    private final ArrayDeque<Edit> undo=new ArrayDeque<>();
+    private int solid,erased;
+    private TowerSurveyModel(int x,int y,int z,int w,int h,int d,Observer obs,List<String> material,int[] data,BitSet absent){
+        minX=x;minY=y;minZ=z;width=w;height=h;depth=d;observer=obs;palette=List.copyOf(material);blocks=data;unknown=absent;faces=new byte[data.length];
+        chunkWidth=(w+15)/16;chunkHeight=(h+15)/16;chunkDepth=(d+15)/16;chunks=new Chunk[chunkWidth*chunkHeight*chunkDepth];
+        for(int i=0;i<data.length;i++)if(data[i]!=0){solid++;faces[i]=computeFaces(i);}
+        for(int cx=0;cx<chunkWidth;cx++)for(int cz=0;cz<chunkDepth;cz++)for(int cy=0;cy<chunkHeight;cy++)rebuild(cx,cy,cz);
+    }
+    int solid(){return solid;}
+    int erased(){return erased;}
+    int unknownColumns(){return unknown.cardinality();}
+    Chunk[] chunks(){return chunks;}
+    int x(int i){return (i/height)/depth;}
+    int y(int i){return i%height;}
+    int z(int i){return (i/height)%depth;}
+    private int index(int x,int y,int z){return (x*depth+z)*height+y;}
+    boolean inside(int x,int y,int z){return x>=0&&x<width&&y>=0&&y<height&&z>=0&&z<depth;}
+    int get(int x,int y,int z){return inside(x,y,z)?blocks[index(x,y,z)]:0;}
+    int material(int i){return blocks[i];}
+    String key(int i){return palette.get(blocks[i]);}
+    int faceMask(int i){return faces[i]&255;}
+    private byte computeFaces(int i){
+        if(blocks[i]==0)return 0;int x=x(i),y=y(i),z=z(i),mask=0;
+        if(get(x-1,y,z)==0)mask|=1;if(get(x+1,y,z)==0)mask|=2;
+        if(get(x,y-1,z)==0)mask|=4;if(get(x,y+1,z)==0)mask|=8;
+        if(get(x,y,z-1)==0)mask|=16;if(get(x,y,z+1)==0)mask|=32;
+        return (byte)mask;
+    }
+    private int chunkIndex(int x,int y,int z){return (x*chunkDepth+z)*chunkHeight+y;}
+    private void rebuild(int cx,int cy,int cz){
+        int[] data=new int[4096];int n=0;
+        for(int x=cx*16;x<Math.min(width,cx*16+16);x++)for(int z=cz*16;z<Math.min(depth,cz*16+16);z++)for(int y=cy*16;y<Math.min(height,cy*16+16);y++){
+            int i=index(x,y,z);if(faces[i]!=0)data[n++]=i;
+        }
+        chunks[chunkIndex(cx,cy,cz)]=new Chunk(cx,cy,cz,Arrays.copyOf(data,n));
+    }
+    private void refresh(int i){
+        int x=x(i),y=y(i),z=z(i);var changed=new LinkedHashSet<Integer>();
+        for(int[] p:new int[][]{{x,y,z},{x-1,y,z},{x+1,y,z},{x,y-1,z},{x,y+1,z},{x,y,z-1},{x,y,z+1}}){
+            if(!inside(p[0],p[1],p[2]))continue;int j=index(p[0],p[1],p[2]);faces[j]=computeFaces(j);
+            changed.add(chunkIndex(p[0]/16,p[1]/16,p[2]/16));
+        }
+        for(int c:changed){int cy=c%chunkHeight,cz=c/chunkHeight%chunkDepth,cx=c/chunkHeight/chunkDepth;rebuild(cx,cy,cz);}
+    }
+    boolean erase(int i){
+        if(i<0||i>=blocks.length||blocks[i]==0)return false;
+        if(undo.size()>=MAX_UNDO)undo.removeFirst();undo.addLast(new Edit(i,blocks[i]));blocks[i]=0;solid--;erased++;refresh(i);return true;
+    }
+    boolean undo(){
+        var edit=undo.pollLast();if(edit==null)return false;blocks[edit.index()]=edit.material();solid++;erased--;refresh(edit.index());return true;
+    }
+    Snapshot snapshot(){return new Snapshot(minX,minY,minZ,width,height,depth,observer,palette,blocks.clone(),(BitSet)unknown.clone());}
+
+    /** Grid DDA. Enter through the model's bounding box, then hit the first
+     * occupied virtual cell; unloaded/erased cells are transparent. */
+    Hit ray(double ox,double oy,double oz,double dx,double dy,double dz,double reach){
+        if(!Double.isFinite(ox+oy+oz+dx+dy+dz+reach)||reach<=0)return null;
+        double magnitude=Math.sqrt(dx*dx+dy*dy+dz*dz);if(magnitude<1e-8)return null;dx/=magnitude;dy/=magnitude;dz/=magnitude;
+        double near=0,far=reach;double[] origins={ox,oy,oz},directions={dx,dy,dz},dims={width,height,depth};
+        for(int a=0;a<3;a++){
+            if(Math.abs(directions[a])<1e-10){if(origins[a]<0||origins[a]>=dims[a])return null;continue;}
+            double t1=-origins[a]/directions[a],t2=(dims[a]-origins[a])/directions[a];
+            near=Math.max(near,Math.min(t1,t2));far=Math.min(far,Math.max(t1,t2));if(near>far)return null;
+        }
+        double t=near+1e-7;
+        int x=(int)Math.floor(ox+t*dx),y=(int)Math.floor(oy+t*dy),z=(int)Math.floor(oz+t*dz);
+        int sx=dx>1e-10?1:dx< -1e-10?-1:0,sy=dy>1e-10?1:dy< -1e-10?-1:0,sz=dz>1e-10?1:dz< -1e-10?-1:0;
+        double tx=sx==0?Double.POSITIVE_INFINITY:((sx>0?x+1:x)-ox)/dx;
+        double ty=sy==0?Double.POSITIVE_INFINITY:((sy>0?y+1:y)-oy)/dy;
+        double tz=sz==0?Double.POSITIVE_INFINITY:((sz>0?z+1:z)-oz)/dz;
+        double stepx=sx==0?Double.POSITIVE_INFINITY:Math.abs(1/dx),stepy=sy==0?Double.POSITIVE_INFINITY:Math.abs(1/dy),stepz=sz==0?Double.POSITIVE_INFINITY:Math.abs(1/dz);
+        int limit=width+height+depth+12;
+        while(limit-->0&&t<=far+1e-7&&inside(x,y,z)){
+            int i=index(x,y,z);if(blocks[i]!=0)return new Hit(x,y,z,i,Math.max(0,t));
+            double next=Math.min(tx,Math.min(ty,tz));if(!Double.isFinite(next))break;
+            t=next;if(tx<=next+1e-9){x+=sx;tx+=stepx;}if(ty<=next+1e-9){y+=sy;ty+=stepy;}if(tz<=next+1e-9){z+=sz;tz+=stepz;}
+        }
+        return null;
+    }
+
+    private static IOException invalid(String reason){return new IOException("Invalid Tower survey: "+reason);}
+    private static int number(String value)throws IOException{try{return Integer.parseInt(value);}catch(NumberFormatException e){throw invalid("expected integer coordinate or run length");}}
+    private static String boundedLine(BufferedReader in)throws IOException{
+        StringBuilder line=new StringBuilder(96);int c;
+        while((c=in.read())!=-1){if(c=='\n')break;if(c=='\r')continue;if(line.length()>=512)throw invalid("line is too long");line.append((char)c);}
+        return c==-1&&line.isEmpty()?null:line.toString();
+    }
+    static TowerSurveyModel read(Path file)throws IOException{
+        if(Files.size(file)>128_000_000L)throw invalid("compressed input exceeds 128 MB");
+        try(var in=new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(file)),StandardCharsets.UTF_8),32768)){
+            if(!"#TowerBlockSurvey,1".equals(boundedLine(in)))throw invalid("only survey version 1 is supported");
+            String header=boundedLine(in);if(header==null)throw invalid("missing bounds");
+            String[] b=header.split(",",-1);if(b.length!=7||!b[0].equals("#bounds"))throw invalid("missing bounds");
+            int x=number(b[1]),y=number(b[2]),z=number(b[3]),X=number(b[4]),Y=number(b[5]),Z=number(b[6]);
+            long w=(long)X-x+1,h=(long)Y-y+1,d=(long)Z-z+1;
+            if(w<1||h<1||d<1||w>4096||h>4096||d>4096||w*h*d>MAX_VOLUME||Math.abs((long)x)>30_000_000||Math.abs((long)X)>30_000_000||Math.abs((long)z)>30_000_000||Math.abs((long)Z)>30_000_000||Math.abs((long)y)>4096||Math.abs((long)Y)>4096)throw invalid("bounds exceed survey limits");
+            int width=(int)w,height=(int)h,depth=(int)d;Observer obs=null;
+            String row=boundedLine(in);
+            if(row!=null&&row.startsWith("#observer,")){
+                String[] o=row.split(",",-1);if(o.length!=6)throw invalid("observer row");
+                try{obs=new Observer(Double.parseDouble(o[1]),Double.parseDouble(o[2]),Double.parseDouble(o[3]),Double.parseDouble(o[4]),Double.parseDouble(o[5]));if(!Double.isFinite(obs.x()+obs.y()+obs.z()+obs.yaw()+obs.pitch())||Math.abs(obs.x())>30_000_000||Math.abs(obs.z())>30_000_000||Math.abs(obs.y())>4096)throw invalid("observer coordinates");}catch(NumberFormatException ex){throw invalid("observer coordinates");}
+                row=boundedLine(in);
+            }
+            if(!"kind,x,y,z,length,block".equals(row))throw invalid("missing columns");
+            int[] blocks=new int[(int)(w*h*d)];var unknown=new BitSet(width*depth);var materials=new ArrayList<String>();materials.add("minecraft:air");var ids=new HashMap<String,Integer>();ids.put("minecraft:air",0);
+            long rows=0;while((row=boundedLine(in))!=null){
+                if(++rows>MAX_VOLUME+2)throw invalid("too many rows");
+                if(row.startsWith("#summary,"))break;
+                String[] f=row.split(",",-1);if(f.length!=6||!Set.of("B","U").contains(f[0]))throw invalid("unrecognized block row");
+                int xx=number(f[1]),yy=number(f[2]),zz=number(f[3]),length=number(f[4]);
+                if(xx<x||xx>X||yy<y||yy>Y||zz<z||zz>Z||length<1||(long)yy+length-1>Y)throw invalid("run outside bounds");
+                int col=(xx-x)*depth+zz-z,base=col*height+yy-y;
+                if(f[0].equals("U")){
+                    if(yy!=y||length!=height||unknown.get(col)||!f[5].equals("unloaded"))throw invalid("invalid unloaded column");
+                    for(int i=base;i<base+length;i++)if(blocks[i]!=0)throw invalid("overlapping unloaded column");unknown.set(col);continue;
+                }
+                if(unknown.get(col)||f[5].length()>160||!f[5].matches("[a-z0-9_.-]+:[a-z0-9_./-]+")||f[5].equals("minecraft:air"))throw invalid("invalid block key");
+                Integer material=ids.get(f[5]);if(material==null){if(materials.size()>=4096)throw invalid("too many block kinds");material=materials.size();ids.put(f[5],material);materials.add(f[5]);}
+                for(int i=base;i<base+length;i++){if(blocks[i]!=0)throw invalid("overlapping block runs");blocks[i]=material;}
+            }
+            return new TowerSurveyModel(x,y,z,width,height,depth,obs,materials,blocks,unknown);
+        }
+    }
+    static void write(Snapshot s,Path target)throws IOException{
+        if(Files.exists(target))throw new FileAlreadyExistsException(target.toString());
+        Path temp=Files.createTempFile(target.getParent(),"edited-survey-",".tmp");
+        try{
+            try(var out=new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(temp)),StandardCharsets.UTF_8),32768)){
+                int X=s.minX+s.width-1,Y=s.minY+s.height-1,Z=s.minZ+s.depth-1;
+                out.write("#TowerBlockSurvey,1\n#bounds,"+s.minX+","+s.minY+","+s.minZ+","+X+","+Y+","+Z+"\n");
+                if(s.observer!=null){var o=s.observer;out.write(String.format(Locale.ROOT,"#observer,%.3f,%.3f,%.3f,%.3f,%.3f%n",o.x,o.y,o.z,o.yaw,o.pitch));}
+                out.write("kind,x,y,z,length,block\n");long blocks=0;int runs=0;
+                for(int x=0;x<s.width;x++)for(int z=0;z<s.depth;z++){
+                    int col=x*s.depth+z,base=col*s.height;
+                    if(s.unknown.get(col)){out.write("U,"+(s.minX+x)+","+s.minY+","+(s.minZ+z)+","+s.height+",unloaded\n");continue;}
+                    for(int y=0;y<s.height;){
+                        int material=s.blocks[base+y],start=y++;while(y<s.height&&s.blocks[base+y]==material)y++;
+                        if(material!=0){int length=y-start;out.write("B,"+(s.minX+x)+","+(s.minY+start)+","+(s.minZ+z)+","+length+","+s.palette.get(material)+"\n");blocks+=length;runs++;}
+                    }
+                }
+                out.write("#summary,"+blocks+","+runs+","+s.unknown.cardinality()+"\n");
+            }
+            // Do not overwrite the input or any other existing edited export.
+            Files.move(temp,target);
+        }finally{Files.deleteIfExists(temp);}
+    }
+}

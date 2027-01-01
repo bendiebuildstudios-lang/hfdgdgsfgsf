@@ -375,6 +375,7 @@ public final class PartyNightShowSetup {
         root.then(ClientCommands.literal("scanarea").requires(src->PartyGamesClient.authorizedDeveloper())
             .executes(c->TowerAreaSurvey.startArea(48,96,80,c.getSource())).then(surveyDistance));
         root.then(ClientCommands.literal("scancancel").requires(src->PartyGamesClient.authorizedDeveloper()).executes(c->TowerAreaSurvey.cancel(c.getSource())));
+        root.then(TowerSurveyEditor.commands("survey"));
         root.then(PartyNightShowHideArea.commands());
         root.then(projectionCommands());root.then(droneCommands());
         for(String op:List.of("hide","done","finish"))root.then(ClientCommands.literal(op).requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->{previewName="";hideAlignmentOutline();PartyNightShowHideArea.hidePreview();PartyNightShow.hideProjectionPreview();return say(c.getSource(),"Tower setup saved; all setup previews dismissed.",true);}));

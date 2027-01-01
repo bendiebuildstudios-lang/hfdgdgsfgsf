@@ -77,6 +77,8 @@ jobs:
           bash tests/parade-greeting-smoke.sh
           bash tests/parade-cast-smoke.sh
           bash tests/nightshow-smoke.sh
+          javac -d /tmp/tower-survey src/main/java/uk/bendiebuildstudios/partygames/TowerSurveyModel.java tests/TowerSurveyModelSmoke.java
+          java -cp /tmp/tower-survey uk.bendiebuildstudios.partygames.TowerSurveyModelSmoke
           bash tests/lava-smoke.sh
           bash tests/mystery-bow-smoke.sh
           bash tests/album-catalog-smoke.sh

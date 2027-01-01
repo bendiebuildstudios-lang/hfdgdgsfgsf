@@ -12,7 +12,8 @@
     "NightShowBlockEntityMixin",
     "KeyboardHeroClickInvoker",
     "KeyboardHeroHotbarInvoker",
-    "HungerBowVisualMixin"
+    "HungerBowVisualMixin",
+    "TowerSurveyAttackMixin"
   ],
   "injectors": {
     "defaultRequire": 1

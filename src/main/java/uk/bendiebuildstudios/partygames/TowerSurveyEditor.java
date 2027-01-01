@@ -1,0 +1,225 @@
+package uk.bendiebuildstudios.partygames;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
+
+/** Singleplayer-only, read-only-to-the-world hologram editor. The source survey remains untouched. */
+public final class TowerSurveyEditor {
+    private static final Path DIR=FabricLoader.getInstance().getConfigDir().resolve("party-night-show-exports");
+    private static final Identifier WHITE=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png");
+    private static final int FULL_BRIGHT=15728880,MAX_FACES=24000,REACH=64;
+    private static TowerSurveyModel model;
+    private static Path sourceFile;
+    private static Vec3 origin;
+    private static Object world;
+    private static int[] colours;
+    private static boolean shown,editing,loading,saving;
+    private static long generation;
+    private TowerSurveyEditor(){}
+    private static Minecraft mc(){return Minecraft.getInstance();}
+    /** Integrated server only, not a remote server or a singleplayer world opened to LAN. */
+    private static boolean singleplayer(){
+        var m=mc();return m.player!=null&&m.level!=null&&m.getSingleplayerServer()!=null&&!m.getSingleplayerServer().isPublished();
+    }
+    private static int say(FabricClientCommandSource s,String text,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§c")+text));return ok?1:0;}
+    private static void notice(String text){var p=mc().player;if(p!=null)p.sendSystemMessage(Component.literal("§b[Tower editor] §r"+text));}
+    private static boolean allowed(FabricClientCommandSource s){
+        if(singleplayer())return true;say(s,"Open a private singleplayer world first. The importer never edits a multiplayer server.",false);return false;
+    }
+    static boolean visible(){return shown&&model!=null&&origin!=null&&world==mc().level&&singleplayer();}
+    public static boolean intercepting(){return editing&&visible()&&mc().gui.screen()==null&&!PartyGameLeave.anyGame();}
+    private static String name(String value,boolean output)throws IOException{
+        if(value==null||value.isBlank()||value.length()>160||!value.matches("[A-Za-z0-9][A-Za-z0-9._-]*")||value.contains(".."))throw new IOException("Use a plain file name, not a path.");
+        if(output&&!value.endsWith(".csv.gz"))value+=".csv.gz";
+        if(!value.endsWith(".csv.gz"))throw new IOException("Choose an exported .csv.gz survey.");
+        return value;
+    }
+    private static Path input(String value)throws IOException{
+        String filename=name(value,false);Path root=DIR.toRealPath(),file=root.resolve(filename).toRealPath();
+        if(!file.getParent().equals(root)||!Files.isRegularFile(file))throw new IOException("Survey not found in the exports folder.");
+        return file;
+    }
+    private static List<String> files(){
+        if(!Files.isDirectory(DIR))return List.of();
+        try(var ls=Files.list(DIR)){return ls.filter(Files::isRegularFile).map(p->p.getFileName().toString()).filter(n->n.endsWith(".csv.gz")).sorted().limit(100).toList();}catch(IOException ex){return List.of();}
+    }
+    private static Vec3 location(TowerSurveyModel a,boolean original){
+        if(original)return new Vec3(a.minX,a.minY,a.minZ);
+        var p=mc().player;var obs=a.observer;
+        if(obs!=null&&Math.abs(obs.x()-a.minX)<512&&Math.abs(obs.z()-a.minZ)<512&&Math.abs(obs.y()-a.minY)<512)
+            return new Vec3(Math.floor(p.getX()-obs.x()+a.minX),Math.floor(p.getY()-obs.y()+a.minY),Math.floor(p.getZ()-obs.z()+a.minZ));
+        return new Vec3(Math.floor(p.getX()-a.width/2.0),Math.floor(p.getY()),Math.floor(p.getZ()+8));
+    }
+    private static int load(FabricClientCommandSource s,String file,boolean original){
+        if(!allowed(s))return 0;if(PartyGameLeave.anyGame())return say(s,"Leave the current experience first.",false);
+        if(loading||saving)return say(s,"Wait for the current survey file operation.",false);
+        final Path path;try{path=input(file);}catch(IOException e){return say(s,e.getMessage(),false);}
+        loading=true;long token=++generation;Object targetWorld=mc().level;
+        CompletableFuture.supplyAsync(()->{try{return TowerSurveyModel.read(path);}catch(IOException e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((loaded,error)->mc().execute(()->{
+            if(token!=generation)return;loading=false;
+            if(!singleplayer()||mc().level!=targetWorld){notice("Import cancelled: the singleplayer world changed.");return;}
+            if(error!=null){notice("Import failed: "+(error.getCause()!=null?error.getCause().getMessage():error.getMessage()));return;}
+            model=loaded;sourceFile=path;origin=location(loaded,original);world=targetWorld;colours=loaded.palette.stream().mapToInt(TowerSurveyEditor::colour).toArray();
+            shown=true;editing=false;
+            notice("Imported "+loaded.solid()+" blocks ("+loaded.width+" × "+loaded.height+" × "+loaded.depth+"), "+loaded.unknownColumns()+" unloaded columns. /toweredit edit to punch-remove virtual blocks; /toweredit save to export a new edited copy.");
+        }));
+        return say(s,"Loading "+path.getFileName()+" in the background…",true);
+    }
+    private static int save(FabricClientCommandSource s,String output){
+        if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);if(loading||saving)return say(s,"Wait for the current file operation.",false);
+        final Path target;
+        try{Files.createDirectories(DIR);Path root=DIR.toRealPath();String n=name(output==null?"edited-tower-"+System.currentTimeMillis():output,true);target=root.resolve(n);
+            if(target.equals(sourceFile)||Files.exists(target,LinkOption.NOFOLLOW_LINKS))return say(s,"That file already exists. Choose a new output name.",false);
+        }catch(IOException e){return say(s,e.getMessage(),false);}
+        var snapshot=model.snapshot();saving=true;
+        CompletableFuture.runAsync(()->{try{TowerSurveyModel.write(snapshot,target);}catch(IOException e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((unneeded,error)->mc().execute(()->{
+            saving=false;if(error!=null)notice("Save failed: "+(error.getCause()!=null?error.getCause().getMessage():error.getMessage()));
+            else notice("Saved edited survey in ORIGINAL coordinates: "+target.toAbsolutePath()+". The source file was not changed.");
+        }));
+        return say(s,"Saving edited copy; the original survey will stay unchanged.",true);
+    }
+    private static int preview(FabricClientCommandSource s){
+        if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
+        shown=!shown;editing=false;if(shown&&world!=mc().level){origin=location(model,false);world=mc().level;}
+        return say(s,shown?"Hologram visible. /toweredit edit enables virtual breaking.":"Hologram hidden; unsaved edits retained.",true);
+    }
+    private static int edit(FabricClientCommandSource s,Boolean value){
+        if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
+        if(PartyGameLeave.anyGame())return say(s,"Leave the current experience first.",false);
+        editing=value==null?!editing:value;
+        if(editing){shown=true;if(world!=mc().level){world=mc().level;origin=location(model,false);}}
+        return say(s,editing?"EDIT ON: left-click removes only virtual blocks (64-block reach). /toweredit undo, /toweredit edit off.":"Edit off: normal Minecraft controls restored.",true);
+    }
+    private static int anchor(FabricClientCommandSource s,boolean original){
+        if(!allowed(s))return 0;if(model==null)return say(s,"Import a survey first.",false);
+        origin=location(model,original);world=mc().level;shown=true;return say(s,original?"Using original survey world coordinates.":"Survey positioned relative to your current location.",true);
+    }
+    private static int list(FabricClientCommandSource s){
+        if(!allowed(s))return 0;var list=files();
+        s.sendFeedback(Component.literal("§bSurvey folder: "+DIR.toAbsolutePath()));
+        if(list.isEmpty())return say(s,"Copy your exported .csv.gz file into this folder.",false);
+        for(String f:list)s.sendFeedback(Component.literal("§e"+f));return 1;
+    }
+    static LiteralArgumentBuilder<FabricClientCommandSource> commands(String root){
+        var command=ClientCommands.literal(root).executes(c->say(c.getSource(),"/toweredit import <file> [original] • edit • undo • save [name] • preview • stop • clear",true));
+        command.then(ClientCommands.literal("list").executes(c->list(c.getSource())));
+        for(String alias:List.of("import","load"))command.then(ClientCommands.literal(alias).then(ClientCommands.argument("file",StringArgumentType.string()).suggests((c,b)->SharedSuggestionProvider.suggest(files(),b))
+            .executes(c->load(c.getSource(),StringArgumentType.getString(c,"file"),false))
+            .then(ClientCommands.literal("local").executes(c->load(c.getSource(),StringArgumentType.getString(c,"file"),false)))
+            .then(ClientCommands.literal("original").executes(c->load(c.getSource(),StringArgumentType.getString(c,"file"),true)))));
+        command.then(ClientCommands.literal("anchor").then(ClientCommands.literal("here").executes(c->anchor(c.getSource(),false))).then(ClientCommands.literal("original").executes(c->anchor(c.getSource(),true))));
+        command.then(ClientCommands.literal("preview").executes(c->preview(c.getSource())));
+        command.then(ClientCommands.literal("edit").executes(c->edit(c.getSource(),null)).then(ClientCommands.literal("on").executes(c->edit(c.getSource(),true))).then(ClientCommands.literal("off").executes(c->edit(c.getSource(),false))));
+        command.then(ClientCommands.literal("undo").executes(c->{if(!allowed(c.getSource())||model==null)return 0;return say(c.getSource(),model.undo()?"Restored one virtual block.":"No recent erased block to restore.",true);}));
+        command.then(ClientCommands.literal("save").executes(c->save(c.getSource(),null)).then(ClientCommands.argument("name",StringArgumentType.string()).executes(c->save(c.getSource(),StringArgumentType.getString(c,"name")))));
+        command.then(ClientCommands.literal("stop").executes(c->{shown=editing=false;return say(c.getSource(),"Hologram hidden; edited model retained.",true);}));
+        command.then(ClientCommands.literal("clear").executes(c->{generation++;loading=false;shown=editing=false;model=null;sourceFile=null;origin=null;colours=null;world=null;return say(c.getSource(),"Hologram unloaded. Unsaved virtual edits discarded; original file unchanged.",true);}));
+        return command;
+    }
+    static void tick(){
+        if(world!=null&&(!singleplayer()||world!=mc().level)){world=null;shown=editing=false;}
+        if(editing&&PartyGameLeave.anyGame())editing=false;
+    }
+    private static TowerSurveyModel.Hit target(){
+        if(!visible()||mc().player==null)return null;
+        var eye=mc().player.getEyePosition(1f);var direction=mc().player.getLookAngle();var base=origin;
+        return model.ray(eye.x-base.x,eye.y-base.y,eye.z-base.z,direction.x,direction.y,direction.z,REACH);
+    }
+    /** Consume the physical attack binding at the start of each client tick, so the hold-to-mine path never reaches real blocks. */
+    static void suppressBindings(Minecraft m){if(!intercepting())return;while(m.options.keyAttack.consumeClick())attack();m.options.keyAttack.setDown(false);}
+    /** Called at the vanilla attack HEAD. Never passes a click through to a real block in edit mode. */
+    public static boolean attack(){
+        if(!intercepting())return false;
+        var hit=target();if(hit!=null&&model.erase(hit.index()))PartyGamesAudio.playMinecraftSound("block.stone.break",1f);
+        return true;
+    }
+    static void hud(GuiGraphicsExtractor g){
+        if(!visible())return;int cx=g.guiWidth()/2,y=45;var hit=editing?target():null;
+        String text=editing?"TOWER EDIT • "+model.erased()+" removed • "+(hit==null?"aim at a virtual block":model.key(hit.index())):"TOWER HOLOGRAM • /toweredit edit";
+        int w=Math.min(g.guiWidth()-12,mc().font.width(text)+12);
+        g.fill(cx-w/2,y-3,cx+w/2,y+13,0xC0101C20);g.centeredText(mc().font,Component.literal(mc().font.plainSubstrByWidth(text,w-8)),cx,y,editing?0xffffff66:0xff8eeaff);
+    }
+    private static int colour(String id){
+        String k=id.substring(id.indexOf(':')+1);
+        if(k.contains("leaves")||k.contains("vine")||k.contains("moss")||k.contains("grass")||k.contains("sapling"))return 0x527e3d;
+        if(k.contains("log")||k.contains("wood")||k.contains("bark"))return 0x79582d;
+        if(k.contains("sandstone")||k.contains("sand")||k.contains("birch"))return 0xd6bc87;
+        if(k.contains("deepslate")||k.contains("blackstone")||k.contains("black_"))return 0x3e444a;
+        if(k.contains("prismarine")||k.contains("oxidized")||k.contains("cyan"))return 0x38a2ac;
+        if(k.contains("terracotta")||k.contains("brick")||k.contains("copper"))return 0xb77955;
+        if(k.contains("stone")||k.contains("andesite")||k.contains("cobble"))return 0x9b9c98;
+        if(k.contains("quartz")||k.contains("white_"))return 0xe5e3d8;
+        String[] names={"red","orange","yellow","lime","green","blue","purple","magenta","pink","brown","gray","light_blue"};
+        int[] rgb={0xc33e3e,0xe29a42,0xe4cf58,0xa5d348,0x4d8b4e,0x4d6cc7,0x9263c4,0xce62aa,0xe6a2b9,0x81613e,0x9c9a9b,0x6fbde0};
+        for(int i=0;i<names.length;i++)if(k.startsWith(names[i]+"_"))return rgb[i];
+        int hash=id.hashCode();return ((95+(hash&63))<<16)|((95+(hash>>>8&63))<<8)|(95+(hash>>>16&63));
+    }
+    static void render(LevelRenderContext ctx,PoseStack stack){
+        if(!visible())return;
+        var camera=ctx.levelState().cameraRenderState;if(camera==null||camera.pos==null)return;
+        var a=model;var base=origin;var palette=colours;double cx=camera.pos.x-base.x,cy=camera.pos.y-base.y,cz=camera.pos.z-base.z;
+        var ordered=new ArrayList<TowerSurveyModel.Chunk>();
+        for(var chunk:a.chunks())if(chunk.cells().length>0&&distance(chunk,cx,cy,cz)<128*128)ordered.add(chunk);
+        ordered.sort(Comparator.comparingDouble(c->distance(c,cx,cy,cz)));
+        stack.pushPose();stack.translate(base.x,base.y,base.z);
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(WHITE),(pose,out)->{
+            int budget=MAX_FACES;
+            for(var chunk:ordered){
+                for(int cell:chunk.cells()){
+                    int mask=a.faceMask(cell);if(mask==0)continue;
+                    float x=a.x(cell),y=a.y(cell),z=a.z(cell);int colour=palette[a.material(cell)];
+                    for(int f=0;f<6;f++){
+                        if((mask&(1<<f))==0)continue;
+                        if((f==0&&cx>x)||(f==1&&cx<x+1)||(f==2&&cy>y)||(f==3&&cy<y+1)||(f==4&&cz>z)||(f==5&&cz<z+1))continue;
+                        if(budget--<=0)return;
+                        face(out,pose,x,y,z,f,shade(colour,f));
+                    }
+                }
+            }
+        });
+        if(editing){var hit=target();if(hit!=null)ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->outline(out,pose,hit.x(),hit.y(),hit.z()));}
+        stack.popPose();
+    }
+    private static double distance(TowerSurveyModel.Chunk c,double x,double y,double z){double dx=c.cx()*16+8-x,dy=c.cy()*16+8-y,dz=c.cz()*16+8-z;return dx*dx+dy*dy+dz*dz;}
+    private static int shade(int color,int face){double b=face==3?1:face==2?.54:face<2?.82:.70;return 0xd8000000|((int)(((color>>16)&255)*b)<<16)|((int)(((color>>8)&255)*b)<<8)|(int)((color&255)*b);}
+    private static void v(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,int c,float nx,float ny,float nz){out.addVertex(p,x,y,z).setColor(c).setUv(.5f,.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(p,nx,ny,nz);}
+    private static void face(VertexConsumer o,PoseStack.Pose p,float x,float y,float z,int f,int c){
+        float X=x+1,Y=y+1,Z=z+1;
+        switch(f){
+            case 0->{v(o,p,x,y,z,c,-1,0,0);v(o,p,x,y,Z,c,-1,0,0);v(o,p,x,Y,Z,c,-1,0,0);v(o,p,x,Y,z,c,-1,0,0);}
+            case 1->{v(o,p,X,y,Z,c,1,0,0);v(o,p,X,y,z,c,1,0,0);v(o,p,X,Y,z,c,1,0,0);v(o,p,X,Y,Z,c,1,0,0);}
+            case 2->{v(o,p,x,y,Z,c,0,-1,0);v(o,p,x,y,z,c,0,-1,0);v(o,p,X,y,z,c,0,-1,0);v(o,p,X,y,Z,c,0,-1,0);}
+            case 3->{v(o,p,x,Y,z,c,0,1,0);v(o,p,x,Y,Z,c,0,1,0);v(o,p,X,Y,Z,c,0,1,0);v(o,p,X,Y,z,c,0,1,0);}
+            case 4->{v(o,p,X,y,z,c,0,0,-1);v(o,p,x,y,z,c,0,0,-1);v(o,p,x,Y,z,c,0,0,-1);v(o,p,X,Y,z,c,0,0,-1);}
+            default->{v(o,p,x,y,Z,c,0,0,1);v(o,p,X,y,Z,c,0,0,1);v(o,p,X,Y,Z,c,0,0,1);v(o,p,x,Y,Z,c,0,0,1);}
+        }
+    }
+    private static void outline(VertexConsumer o,PoseStack.Pose p,int x,int y,int z){
+        float a=x-.008f,b=y-.008f,c=z-.008f,A=x+1.008f,B=y+1.008f,C=z+1.008f;
+        for(float yy:new float[]{b,B}){line(o,p,a,yy,c,A,yy,c);line(o,p,A,yy,c,A,yy,C);line(o,p,A,yy,C,a,yy,C);line(o,p,a,yy,C,a,yy,c);}
+        line(o,p,a,b,c,a,B,c);line(o,p,A,b,c,A,B,c);line(o,p,A,b,C,A,B,C);line(o,p,a,b,C,a,B,C);
+    }
+    private static void line(VertexConsumer o,PoseStack.Pose p,float x,float y,float z,float X,float Y,float Z){
+        float dx=X-x,dy=Y-y,dz=Z-z,len=(float)Math.sqrt(dx*dx+dy*dy+dz*dz);
+        o.addVertex(p,x,y,z).setColor(0xffffed55).setNormal(p,dx/len,dy/len,dz/len).setLineWidth(2.5f);
+        o.addVertex(p,X,Y,Z).setColor(0xffffed55).setNormal(p,dx/len,dy/len,dz/len).setLineWidth(2.5f);
+    }
+}

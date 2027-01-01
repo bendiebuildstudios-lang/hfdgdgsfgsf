@@ -1406,7 +1406,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(PartyMemoryFour.commands("insideout"));
             dispatcher.register(ClientCommands.literal("tabletop").executes(ctx->{PartyGamesMenuScreen.openTabletopGames();return 1;}));
             dispatcher.register(BendieFireworkLauncher.command());
-            dispatcher.register(CarnivalFireworkShow.commands());
+            dispatcher.register(TowerSurveyEditor.commands("toweredit"));
             dispatcher.register(PartyAlbum.commands());
             dispatcher.register(NetworkPlayerScanner.commands());
             dispatcher.register(NearbyPlayerVisibility.hideCommand());
@@ -1466,6 +1466,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         ClientTickEvents.START_CLIENT_TICK.register(PartyMinigameState::suppressHungerKnockedInput);
         ClientTickEvents.START_CLIENT_TICK.register(PartyMinigameState::amongKillInput);
         ClientTickEvents.START_CLIENT_TICK.register(PartyRhythm::suppressBindings);
+        ClientTickEvents.START_CLIENT_TICK.register(TowerSurveyEditor::suppressBindings);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if(client.player!=null&&(PartyMinigameState.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active())&&client.player.getAbilities().flying&&!PartyMinigameState.hungerJetpackFlying())client.player.getAbilities().flying=false;
             if(client.level==null)ParkItems.cache.clear();PartyGamesGameScreen.clearPreviewIfWorldChanged(client.level);
@@ -1478,7 +1479,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             tickBingoFireworks(client);
             RhythmCelebration.tick(client);
             BendieFireworkLauncher.tick();
-            CarnivalFireworkShow.tick();
+            TowerSurveyEditor.tick();
             NetworkPlayerScanner.tick(client);
             PartyGamesAudio.tick();
             PartyCharactersTracker.tick(client);
