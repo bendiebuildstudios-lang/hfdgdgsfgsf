@@ -17,7 +17,7 @@ final class AmongLightsLevers {
             BlockPos p=new BlockPos(panel.x()+x,panel.y()+y,panel.z()+z);
             if(mc.level.getBlockState(p).getBlock() instanceof LeverBlock)found.add(p);
         }
-        found.sort(Comparator.comparingInt(BlockPos::getX).thenComparingInt(BlockPos::getY).thenComparingInt(BlockPos::getZ));
+        found.sort(Comparator.comparingInt((BlockPos p)->p.getX()).thenComparingInt(p->p.getY()).thenComparingInt(p->p.getZ()));
         // A partial or missing panel remains fully usable through the virtual GUI.
         return found.size()<AmongLightsCircuit.SWITCH_COUNT?List.of():List.copyOf(found.subList(0,AmongLightsCircuit.SWITCH_COUNT));
     }
