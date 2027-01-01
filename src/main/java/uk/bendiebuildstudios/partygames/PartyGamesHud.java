@@ -77,6 +77,7 @@ public final class PartyGamesHud implements HudElement {
             drawWallet(graphics,right,5);
         }
         renderNowPlaying(graphics);
+        CarnivalFireworkShow.hud(graphics);
         PartyPlunderHud.render(graphics);
         PartyRewardService.render(graphics);
         if(walletClient.gui.screen()==null){PartyCheckersPopout.render(graphics);QuickDuelPopout.render(graphics);PartyFamilyCardPopout.render(graphics);}
