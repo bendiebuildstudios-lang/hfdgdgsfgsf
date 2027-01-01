@@ -16,7 +16,9 @@ final class StageShowFrames {
     }
     record Actor(String id,String role,double x,double y,double z,double yaw,int color,int headColor,boolean armsUp,double height){}
     record Cue(long t,List<Actor> actors,Panel backdrop,Panel upper){}
-    record Data(long durationMs,String audio,List<Cue> cues){
+    record Data(long durationMs,String audio,List<Cue> cues,byte[] speech){
+        Data(long durationMs,String audio,List<Cue> cues){this(durationMs,audio,cues,new byte[0]);}
+        float speechAt(long elapsed){if(elapsed<0||speech.length==0)return 0;double pos=elapsed/50d;int i=Math.min(speech.length-1,(int)pos),j=Math.min(speech.length-1,i+1);float a=(speech[i]&255)/255f,b=(speech[j]&255)/255f;return (float)(a+(b-a)*(pos-Math.floor(pos)));}
         int index(long elapsed){
             int lo=0,hi=cues.size()-1;while(lo<hi){int m=(lo+hi+1)>>>1;if(cues.get(m).t()<=elapsed)lo=m;else hi=m-1;}return lo;
         }
@@ -51,7 +53,8 @@ final class StageShowFrames {
             if(pixels>32L*1024*1024)throw new IllegalArgumentException("Projection reference too large");
             cues.add(new Cue(t,actors,back,upper));
         }
-        return new Data(duration,audio,List.copyOf(cues));
+        byte[] speech=new byte[0];if(root.has("speech50ms")){String encoded=root.get("speech50ms").getAsString();if(encoded.length()>48008)throw new IllegalArgumentException("Speech envelope too large");speech=Base64.getDecoder().decode(encoded);if(speech.length<1||speech.length>36001||Math.abs(speech.length-duration/50d)>2)throw new IllegalArgumentException("Speech envelope duration mismatch");}
+        return new Data(duration,audio,List.copyOf(cues),speech);
     }
     private static Panel panel(JsonElement value){
         if(value==null||value.isJsonNull())return null;

@@ -1384,9 +1384,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("disney").executes(context -> testImage(context.getSource(), PartyGamesImageTheme.Theme.DISNEY))));
             registerImageTest.accept("bingotestsound");
             registerImageTest.accept("bingosoundpreview");
-            dispatcher.register(PartyRhythm.commands("rhythm"));
+            dispatcher.register(PartyRhythmRide.commands("rhythm"));
             dispatcher.register(PartyRhythm.commands("keyboardwarrior"));
-            dispatcher.register(PartyRhythm.commands("guitarhero"));
             dispatcher.register(PartyRhythmRide.commands("ride"));
             dispatcher.register(PartyRhythmRide.commands("rhythmride"));
             dispatcher.register(PartyMemoryFour.commands("memoryfour"));
@@ -1454,6 +1453,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             while(TOGGLE_BOARD.consumeClick())toggleRequested=true;
             if(toggleRequested)toggleGameSheet(client);
             tickBingoFireworks(client);
+            RhythmCelebration.tick(client);
             BendieFireworkLauncher.tick();
             NetworkPlayerScanner.tick(client);
             PartyGamesAudio.tick();

@@ -14,6 +14,11 @@ final class RideLyrics {
             String text=line.substring(end).strip();for(long ms:times)try{cues.add(new Cue(ms,text));}catch(IllegalArgumentException ignored){}
         }return sorted(cues);
     }
+    /** Actual audio-time subtitle, independent of the approaching note timing. */
+    static String current(List<Cue> cues,long now){
+        Cue active=null;for(Cue cue:cues){if(cue.ms()>now)break;active=cue;}
+        return active==null||now-active.ms()>8000?"":active.text();
+    }
     static List<Flight> flights(List<Cue> cues,long now){
         var visible=new ArrayList<Flight>();for(int i=0;i<cues.size();i++){Cue c=cues.get(i);long age=now-c.ms();if(age< -1100)break;if(age>1600)continue;
             visible.add(new Flight(c.text(),i%2==0,(age+1100)/2700.0));if(visible.size()>=4)break;

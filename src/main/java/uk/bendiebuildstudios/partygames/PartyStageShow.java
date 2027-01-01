@@ -47,6 +47,7 @@ public final class PartyStageShow {
     private static final Path WATCH=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("party-stage-show-watch.txt");
     private static final LinkedHashMap<String,Stage> STAGES=new LinkedHashMap<>();
     private static final Map<String,MirrorModel> MIRRORS=new HashMap<>();
+    private static final Set<String> DECOR_FLIPS=new HashSet<>();
     private static MirrorModel cachedMirror;
     private static Object cachedMirrorWorld;
     private static ItemStack cachedMirrorStack=ItemStack.EMPTY;
@@ -163,6 +164,7 @@ public final class PartyStageShow {
             if(root.has("stages"))for(JsonElement e:root.getAsJsonArray("stages")){
                 if(STAGES.size()>=64)break;try{JsonObject j=e.getAsJsonObject();Stage s=decode(j,j.get("scope").getAsString());STAGES.put(key(s.scope,s.name),s);}catch(RuntimeException ignored){}
             }
+            if(root.has("decorFlips")&&root.get("decorFlips").isJsonArray())for(var v:root.getAsJsonArray("decorFlips"))if(v.isJsonPrimitive()&&STAGES.containsKey(v.getAsString()))DECOR_FLIPS.add(v.getAsString());
             if(root.has("mirrors")&&root.get("mirrors").isJsonObject())for(var entry:root.getAsJsonObject("mirrors").entrySet()){
                 if(!STAGES.containsKey(entry.getKey()))continue;
                 try{var j=entry.getValue().getAsJsonObject();MIRRORS.put(entry.getKey(),new MirrorModel(j.get("stack").getAsString(),j.get("item").getAsString(),j.get("size").getAsFloat(),j.has("yaw")?j.get("yaw").getAsFloat():0,j.has("pitch")?j.get("pitch").getAsFloat():0,j.has("roll")?j.get("roll").getAsFloat():0));}catch(RuntimeException ignored){}
@@ -172,7 +174,7 @@ public final class PartyStageShow {
     private static void save()throws IOException{
         JsonObject json=new JsonObject(),selected=new JsonObject();SELECTED.forEach(selected::addProperty);json.add("selected",selected);JsonObject last=new JsonObject();LAST_VARIANTS.forEach(last::addProperty);json.add("lastVariants",last);
         JsonArray list=new JsonArray();for(Stage s:STAGES.values()){JsonObject j=encode(s);j.addProperty("scope",s.scope);list.add(j);}json.add("stages",list);
-        JsonObject mirrors=new JsonObject();MIRRORS.forEach((k,m)->{JsonObject j=new JsonObject();j.addProperty("stack",m.stack);j.addProperty("item",m.item);j.addProperty("size",m.size);j.addProperty("yaw",m.yaw);j.addProperty("pitch",m.pitch);j.addProperty("roll",m.roll);mirrors.add(k,j);});json.add("mirrors",mirrors);
+        JsonObject mirrors=new JsonObject();MIRRORS.forEach((k,m)->{JsonObject j=new JsonObject();j.addProperty("stack",m.stack);j.addProperty("item",m.item);j.addProperty("size",m.size);j.addProperty("yaw",m.yaw);j.addProperty("pitch",m.pitch);j.addProperty("roll",m.roll);mirrors.add(k,j);});json.add("mirrors",mirrors);JsonArray flips=new JsonArray();DECOR_FLIPS.forEach(flips::add);json.add("decorFlips",flips);
         Files.createDirectories(CONFIG.getParent());Path tmp=CONFIG.resolveSibling(CONFIG.getFileName()+".tmp");Files.writeString(tmp,json.toString());
         try{Files.move(tmp,CONFIG,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(tmp,CONFIG,StandardCopyOption.REPLACE_EXISTING);}
     }
@@ -257,6 +259,15 @@ public final class PartyStageShow {
     }
     public static void hideDecorPreview(){decorPreview="";decorWorld=null;}
     private static boolean decorPreviewVisible(){return !decorPreview.isBlank()&&decorWorld==Minecraft.getInstance().level;}
+    private static boolean decorFlipped(Stage s){load();return DECOR_FLIPS.contains(key(s.scope,s.name));}
+    private static int flipDecor(FabricClientCommandSource src,String name){
+        try{if(stage!=null||pending!=null)return say(src,"Stop the performance before flipping decorations.",false);
+            Stage s=require(name);String k=key(s.scope,s.name);boolean before=DECOR_FLIPS.contains(k);
+            if(before)DECOR_FLIPS.remove(k);else DECOR_FLIPS.add(k);
+            try{save();}catch(IOException failure){if(before)DECOR_FLIPS.add(k);else DECOR_FLIPS.remove(k);throw failure;}
+            return say(src,"All decor facing "+(before?"restored":"flipped 180°")+"; stage and projections unchanged.",true);
+        }catch(Exception failure){return say(src,failure.getMessage(),false);}
+    }
     private static int decorPreview(FabricClientCommandSource src,String name){
         try{
             if(stage!=null||pending!=null)return say(src,"Stop the current stage performance before previewing decorations.",false);
@@ -271,6 +282,7 @@ public final class PartyStageShow {
     public static LiteralArgumentBuilder<FabricClientCommandSource> decorCommands(){
         var branch=ClientCommands.literal("decor").requires(s->PartyGamesClient.authorizedDeveloper());
         branch.then(namedCommand("preview",PartyStageShow::decorPreview));
+        branch.then(namedCommand("flip",PartyStageShow::flipDecor));
         for(String command:List.of("stop","hide","clear"))branch.then(ClientCommands.literal(command).executes(c->{hideDecorPreview();return say(c.getSource(),"Stage decoration preview hidden.",true);}));
         return branch;
     }
@@ -331,7 +343,7 @@ public final class PartyStageShow {
         var reference=ClientCommands.literal("reference").requires(s->PartyGamesClient.authorizedDeveloper());
         for(String r:REFERENCES)reference.then(namedCommand(r,(src,name)->update(src,name,s->s.ref(r))));root.then(reference);
         root.then(namedCommand("clear",(src,name)->{
-            try{Stage s=require(name);String k=key(s.scope,s.name),before=SELECTED.get(s.scope);STAGES.remove(k);MirrorModel previousMirror=MIRRORS.remove(k);if(s.name.equals(before))SELECTED.remove(s.scope);try{save();}catch(IOException e){STAGES.put(k,s);if(previousMirror!=null)MIRRORS.put(k,previousMirror);if(before!=null)SELECTED.put(s.scope,before);throw e;}if(preview.equals(s.name))preview="";if(decorPreview.equalsIgnoreCase(s.name))hideDecorPreview();return say(src,"Removed mapped theatre. World unchanged.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
+            try{Stage s=require(name);String k=key(s.scope,s.name),before=SELECTED.get(s.scope);STAGES.remove(k);MirrorModel previousMirror=MIRRORS.remove(k);boolean flipped=DECOR_FLIPS.remove(k);if(s.name.equals(before))SELECTED.remove(s.scope);try{save();}catch(IOException e){STAGES.put(k,s);if(previousMirror!=null)MIRRORS.put(k,previousMirror);if(flipped)DECOR_FLIPS.add(k);if(before!=null)SELECTED.put(s.scope,before);throw e;}if(preview.equals(s.name))preview="";if(decorPreview.equalsIgnoreCase(s.name))hideDecorPreview();return say(src,"Removed mapped theatre. World unchanged.",true);}catch(Exception e){return say(src,e.getMessage(),false);}
         }).requires(s->PartyGamesClient.authorizedDeveloper()));
         for(boolean test:new boolean[]{true,false}){
             var branch=ClientCommands.literal(test?"test":"start").requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->request(c.getSource(),"",null,test));
@@ -502,11 +514,13 @@ public final class PartyStageShow {
                 float yaw=actorYaw(s.facing,a.yaw()),size=(float)(a.height()/1.8);
                 npc.setPos(pos.x,pos.y,pos.z);npc.setPose(Pose.STANDING);
                 npc.setYRot(yaw);npc.yBodyRot=yaw;npc.setYHeadRot(yaw);
-                npc.setXRot((float)(Math.sin(ms*.003+a.id().hashCode()*.01)*3.5));npc.attackAnim=0;
+                float speaking=pair.a().actors().size()==1?ref.speechAt(ms):0f;
+                double speechPhase=ms*.016+a.id().hashCode()*.01;
+                npc.setXRot((float)(Math.sin(speechPhase)*10*speaking));npc.attackAnim=0;
                 var extracted=mc.getEntityRenderDispatcher().extractEntity(npc,1f);
                 if(!(extracted instanceof AvatarRenderState avatar))continue;
                 avatar.x=pos.x;avatar.y=pos.y;avatar.z=pos.z;avatar.lightCoords=FULL_BRIGHT;avatar.nameTag=null;
-                avatar.scale=size;avatar.bodyRot=yaw;avatar.yRot=0;
+                avatar.scale=size;avatar.bodyRot=yaw;avatar.yRot=(float)(Math.sin(speechPhase*.73)*9*speaking);
                 // Cue arms-up means both empty arms raised. No real equipment or actions are sent.
                 if(a.armsUp()){
                     avatar.leftArmPose=HumanoidModel.ArmPose.THROW_TRIDENT;
@@ -514,8 +528,11 @@ public final class PartyStageShow {
                 }
                 StageShowFrames.Actor next=pair.b().actors().stream().filter(v->v.id().equals(a.id())).findFirst().orElse(previous);
                 Point before=actorPosition(s,previous),after=actorPosition(s,next);
-                float stride=(float)Math.min(.85,Math.hypot(after.x-before.x,after.z-before.z)*.35);
-                avatar.walkAnimationSpeed=stride;avatar.walkAnimationPos=(float)(ms*.006);
+                double distance=Math.hypot(after.x-before.x,after.z-before.z),seconds=Math.max(.05,(pair.b().t()-pair.a().t())/1000d);
+                double speed=distance/seconds;
+                float stride=distance<.025?0:(float)Math.max(.52,Math.min(1.1,speed*.72+.35));
+                float phase=(float)(ms*.012);avatar.walkAnimationSpeed=stride;avatar.walkAnimationPos=phase;
+                if(stride>0)avatar.y+=Math.abs(Math.sin(phase*.6662f))*stride*.055*size;
                 state.entityRenderStates.add(avatar);rendered.add(a.id());
             }catch(RuntimeException modelFailure){/* The procedural actor remains visible if native extraction fails. */}
         }
@@ -567,7 +584,7 @@ public final class PartyStageShow {
             stack.pushPose();
             try{
                 stack.translate(point.x-origin.x+d*nx,point.y-origin.y,point.z-origin.z+d*nz);
-                stack.mulPose(Axis.YP.rotationDegrees((float)Math.toDegrees(Math.atan2(nx,nz))+model.yaw));
+                stack.mulPose(Axis.YP.rotationDegrees((float)Math.toDegrees(Math.atan2(nx,nz))+model.yaw+(decorFlipped(s)?180f:0f)));
                 stack.mulPose(Axis.XP.rotationDegrees(model.pitch));stack.mulPose(Axis.ZP.rotationDegrees(model.roll));
                 stack.scale(model.size,model.size,model.size);
                 item.submit(stack,ctx.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);
@@ -578,7 +595,8 @@ public final class PartyStageShow {
     private static void renderDecor(LevelRenderContext ctx,PoseStack stack,Stage s,boolean running){
         Point origin=s.floor.center();var player=Minecraft.getInstance().player;
         if(player==null||player.distanceToSqr(origin.x,origin.y,origin.z)>384*384)return;
-        float nx=s.facing.dx(),nz=s.facing.dz(),rx=nz,rz=-nx;
+        float flip=decorFlipped(s)?-1f:1f;
+        float nx=s.facing.dx()*flip,nz=s.facing.dz()*flip,rx=nz,rz=-nx;
         stack.pushPose();stack.translate(origin.x,origin.y,origin.z);
         final boolean customMirror=renderMirror(ctx,stack,s,origin,running);
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(CANVAS),(p,out)->{
@@ -598,12 +616,12 @@ public final class PartyStageShow {
             for(int i=0;i<36;i++){
                 double a=Math.PI*i/36,b=Math.PI*(i+1)/36;
                 float x=(float)(archW*Math.cos(a)),y=shoulder+(float)(archRise*Math.sin(a)),X=(float)(archW*Math.cos(b)),Y=shoulder+(float)(archRise*Math.sin(b));
-                float d=running?-.04f:.035f;
+                float d=(running?-.04f:.035f)*flip;
                 ribbon(out,p,bx,by,bz,x,y,X,Y,trim*2.2f,d,rx,rz,nx,nz,0xff291b34);
                 ribbon(out,p,bx,by,bz,x,y,X,Y,trim*.46f,d+.01f,rx,rz,nx,nz,i%3==0?0xffd9b46b:0xff9e7748);
             }
             float mw=(float)Math.max(.16,Math.min(uw*.115,uh*.38)),mh=(float)(uh*.43);
-            float gold=(float)Math.max(.045,Math.min(mw,mh)*.09),frameDepth=running?-.045f:.075f;
+            float gold=(float)Math.max(.045,Math.min(mw,mh)*.09),frameDepth=(running?-.045f:.075f)*flip;
             // The oval opening remains clear for the existing upper projection.
             if(!customMirror)for(int i=0;i<48;i++){
                 double a=i*Math.PI*2/48,b=(i+1)*Math.PI*2/48;

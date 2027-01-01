@@ -40,8 +40,9 @@ final class RhythmRideEffects {
             double progress=Math.floorMod(ms+offset,duration)/(double)duration;
             float z=(float)(far-(far-.65)*progress),x=side*(float)(1.85+1.30*a),y=(float)(-.85+3.5*b);
             float size=(float)(.025+.035*c),length=(float)(.30+.72*progress);
-            int alpha=(int)(75+85*Math.sin(Math.PI*progress));
-            int rgb=(i%5==0?0xc4e6ff:i%5==1?0xffeed4:0xf4faff);
+            int alpha=(int)(100+110*Math.sin(Math.PI*progress));
+            int[] palette={0xff4e8b,0x37dfff,0xa36aff,0xffd94f,0x5df0a0,0x3d8bff,0xff883f};
+            int rgb=palette[i%palette.length];
             out.add(new Spark(x,y,z,size,length,alpha<<24|rgb,progress));
         }
         return List.copyOf(out);
