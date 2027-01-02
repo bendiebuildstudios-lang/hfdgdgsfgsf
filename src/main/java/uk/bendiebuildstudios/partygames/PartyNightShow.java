@@ -49,10 +49,10 @@ public final class PartyNightShow {
     static boolean autoNightEnabled(){return personalNightEnabled;}
     private static boolean readNightPreference(){try{return !java.nio.file.Files.exists(NIGHT_PREF)||!java.nio.file.Files.readString(NIGHT_PREF).trim().equalsIgnoreCase("off");}catch(Exception e){return true;}}
     private static void setNightPreference(boolean value){personalNightEnabled=value;try{java.nio.file.Files.writeString(NIGHT_PREF,value?"on":"off");}catch(Exception ignored){}if(!value)leaveWatchArea();}
-    private static void leaveWatchArea(){Object previous=personalNightConnection;personalNightConnection=null;personalNightActive=false;var c=Minecraft.getInstance();if(previous!=null&&c.player!=null&&c.player.connection==previous){try{c.player.connection.sendCommand("ptime reset");}catch(RuntimeException ignored){}}}
+    private static void leaveWatchArea(){Object previous=personalNightConnection;personalNightConnection=null;personalNightActive=false;var c=Minecraft.getInstance();if(previous!=null&&c.getSingleplayerServer()==null&&c.player!=null&&c.player.connection==previous){try{c.player.connection.sendCommand("ptime reset");}catch(RuntimeException ignored){}}}
     private static void watchArea(){
         var c=Minecraft.getInstance();var v=stage==null?null:stage.viewer();
-        if(!personalNightEnabled||v==null||c.player==null||world!=c.level){leaveWatchArea();return;}
+        if(!personalNightEnabled||c.getSingleplayerServer()!=null||v==null||c.player==null||world!=c.level){leaveWatchArea();return;}
         boolean inside=Math.abs(c.player.getY()-v.y())<=24&&Math.pow(c.player.getX()-v.x(),2)+Math.pow(c.player.getZ()-v.z(),2)<=Math.pow(stage.watchRadius(),2);
         if(personalNightConnection!=null&&personalNightConnection!=c.player.connection)leaveWatchArea();
         if(inside&&(personalNightConnection==null||!personalNightActive)){
@@ -1114,16 +1114,10 @@ public final class PartyNightShow {
         if(alpha<=12||NightShowFrames.intensity(color)<3)return;
         float size=Math.max(.19f,Math.min(.72f,scale*6f))*droneSize*(float)Math.sqrt(alpha/255d);
         float x=side*rx+nx*(plane+.05f),z=side*rz+nz*(plane+.05f);
-        int r=color>>16&255,g=color>>8&255,b=color&255,max=Math.max(r,Math.max(g,b));double boost=Math.min(2.6,255d/Math.max(1,max));
-        int rgb=(int)Math.min(255,r*boost)<<16|(int)Math.min(255,g*boost)<<8|(int)Math.min(255,b*boost);
-        // A small, bright LED core and a soft halo: no opaque cubes that touch when viewed close.
-        if(!low){
-            quad(out,pose,x,y,z,size*.98f,size*.98f,rx,rz,nx,nz,(alpha*34/255<<24)|rgb);
-            quad(out,pose,x+nx*.003f,y,z+nz*.003f,size*.76f,size*.76f,rx,rz,nx,nz,(alpha*72/255<<24)|rgb);
-        }
+        int rgb=TowerDroneColor.solid(color);
+        // One solid tinted LED tile. No overlapping translucent halo or white core.
         float core=size*.52f;
-        quad(out,pose,x+nx*.006f,y,z+nz*.006f,core,core*.66f,rx,rz,nx,nz,(alpha<<24)|rgb);
-        quad(out,pose,x+nx*.008f,y,z+nz*.008f,core*.66f,core,rx,rz,nx,nz,(alpha<<24)|rgb);
+        quad(out,pose,x+nx*.006f,y,z+nz*.006f,core,core,rx,rz,nx,nz,(alpha<<24)|rgb);
     }
     private static void horizontal(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float s,float rx,float rz,float nx,float nz,int direction,int color){
         float[] xx={x-rx*s-nx*s,x+rx*s-nx*s,x+rx*s+nx*s,x-rx*s+nx*s};

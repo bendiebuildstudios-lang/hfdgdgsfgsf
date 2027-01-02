@@ -934,7 +934,7 @@ public final class PartyNightShowSetup {
             if(x<0||x>=w||y<0||y>=h||z<0||z>=d)return;
             var seed=new TowerProjectionMarkers.Seed(x,y,z);if(p.mode.equals("include")){var normal=hit.getDirection();var outward=new TowerProjectionMarkers.Seed(x+normal.getStepX(),y+normal.getStepY(),z+normal.getStepZ());if(TowerProjectionMarkers.near(outward,w,h,d,s.markers().radius()))seed=outward;}
             final var brushSeed=seed;boolean changed=false;
-            if(p.mode.equals("erase"))changed=p.glow.removeIf(q->nearPaint(q,brushSeed,4))|p.sea.removeIf(q->nearPaint(q,seed,4));
+            if(p.mode.equals("erase"))changed=p.glow.removeIf(q->nearPaint(q,brushSeed,4))|p.sea.removeIf(q->nearPaint(q,brushSeed,4));
             else{
                 var points=p.mode.equals("exclude")?p.sea:p.glow;
                 if(points.size()<TowerProjectionMarkers.MAX_MARKERS&&points.stream().noneMatch(q->nearPaint(q,brushSeed,2)))changed=points.add(brushSeed);
