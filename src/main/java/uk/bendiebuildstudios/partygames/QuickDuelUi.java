@@ -18,7 +18,7 @@ final class QuickDuelUi {
     static String instructions(QuickDuelState.Game game){return switch(game){
         case CONNECT_FOUR->"Drop a disc • connect four in a row";
         case TIC_TAC_TOE->"Place X or O • make three in a row";
-        case ROCK_PAPER_SCISSORS->"Choose secretly • beat your opponent";
+        case ROCK_PAPER_SCISSORS->"First to three wins • draws do not score";
         case MEMORY_MATCH->"Flip two Bingo pictures • find matching pairs";
     };}
     static void label(GuiGraphicsExtractor g,String s,int x,int y,int w,int colour){
@@ -71,8 +71,8 @@ final class QuickDuelUi {
             g.fill(x+margin+span-1-j,y+margin+j,x+margin+span-1-j+t,y+margin+j+t,colour);
         }
     }
-    private static ItemStack rpsItem(int choice){return new ItemStack(switch(choice){case 0->Items.COBBLESTONE;case 1->Items.PAPER;default->Items.SHEARS;});}
-    private static String choiceName(int n){return switch(n){case 0->"ROCK";case 1->"PAPER";case 2->"SCISSORS";default->"—";};}
+    static ItemStack rpsItem(int choice){return new ItemStack(switch(choice){case 0->Items.COBBLESTONE;case 1->Items.PAPER;default->Items.SHEARS;});}
+    static String choiceName(int n){return switch(n){case 0->"ROCK";case 1->"PAPER";case 2->"SCISSORS";default->"—";};}
     private static void icon(GuiGraphicsExtractor g,ItemStack stack,int cx,int cy,int size){
         if(size<5)return;
         g.pose().pushMatrix();try{g.pose().translate(cx-size/2f,cy-size/2f);g.pose().scale(size/16f,size/16f);g.item(stack,0,0);}finally{g.pose().popMatrix();}
@@ -108,7 +108,7 @@ final class QuickDuelUi {
         int hover=b.action(mx,my);
         if(b.game()==QuickDuelState.Game.ROCK_PAPER_SCISSORS){
             int top=h/3,half=w/2,local=QuickDuelState.localSide(),other=1-local;
-            int lc=QuickDuelState.choice(local),oc=QuickDuelState.choice(other);
+            int lc=QuickDuelState.choice(local),oc=QuickDuelPopout.revealConcealed()?-1:QuickDuelState.choice(other);
             g.fill(x,y,x+w,y+top,0xff242b3c);
             label(g,"YOU: "+(lc<0?(QuickDuelState.locked(local)?"LOCKED":"CHOOSE"):choiceName(lc)),x,y+Math.max(1,top/2-4),half,0xfff6d86c);
             label(g,"THEM: "+(oc<0?(QuickDuelState.locked(other)?"LOCKED":"WAITING"):choiceName(oc)),x+half,y+Math.max(1,top/2-4),w-half,WHITE);
@@ -157,6 +157,7 @@ final class QuickDuelUi {
     }
     static String scores(){
         int a=QuickDuelState.score(0),b=QuickDuelState.score(1);
+        if(QuickDuelState.game()==QuickDuelState.Game.ROCK_PAPER_SCISSORS){int s=QuickDuelState.localSide();return "You "+QuickDuelState.score(s)+"/"+QuickDuelState.RPS_WIN_TARGET+"  •  "+QuickDuelState.score(1-s)+"/"+QuickDuelState.RPS_WIN_TARGET+" "+QuickDuelState.playerName(1-s);}
         return QuickDuelState.game()==QuickDuelState.Game.MEMORY_MATCH||QuickDuelState.game()==QuickDuelState.Game.ROCK_PAPER_SCISSORS
             ?QuickDuelState.playerName(0)+" "+a+"  •  "+b+" "+QuickDuelState.playerName(1)
             :QuickDuelState.playerName(0)+"  vs  "+QuickDuelState.playerName(1);

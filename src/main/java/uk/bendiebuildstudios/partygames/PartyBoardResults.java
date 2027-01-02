@@ -74,6 +74,7 @@ final class PartyBoardResults {
             var f=Minecraft.getInstance().font;String text=pairScore();int cx=g.guiWidth()/2,half=f.width(text)/2+9;
             g.fill(cx-half,8,cx+half,23,0xdc171d2a);g.centeredText(f,Component.literal(text),cx,12,0xfff5d76b);
         }
+        if(kind.equals("duel")&&QuickDuelPopout.usesRpsPresentation())return;
         draw(g);
     }
     static void screen(GuiGraphicsExtractor g,String game){if(kind.equals(game))draw(g);}

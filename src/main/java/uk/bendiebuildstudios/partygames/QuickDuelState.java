@@ -12,6 +12,7 @@ public final class QuickDuelState {
     public record Invitation(Game game,String playerId,String ticket,long expiresAt){}
     private QuickDuelState(){}
     private static final Random RNG=new Random();
+    static final int RPS_WIN_TARGET=3,RPS_REVEAL_MS=3200;
     private static final int[] EMPTY_CHOICES={-1,-1};
     private static Game game=Game.CONNECT_FOUR;
     private static boolean active,hasMatch,multiplayer,redVote,blackVote,rematchRequested,revealSent;
@@ -50,6 +51,7 @@ public final class QuickDuelState {
     public static synchronized int localSide(){return !multiplayer||authority()?0:1;}
     public static synchronized int turn(){return turn;}
     public static synchronized int winner(){return winner;}
+    public static synchronized int roundNumber(){return round;}
     public static synchronized String status(){return status;}
     public static synchronized int rows(){return switch(game){case CONNECT_FOUR->6;case TIC_TAC_TOE->3;case MEMORY_MATCH->4;case ROCK_PAPER_SCISSORS->1;};}
     public static synchronized int columns(){return switch(game){case CONNECT_FOUR->7;case TIC_TAC_TOE->3;case MEMORY_MATCH->4;case ROCK_PAPER_SCISSORS->3;};}
@@ -218,8 +220,8 @@ public final class QuickDuelState {
         int a=choices[0],b=choices[1];if(a<0||b<0)return;
         int roundWinner=a==b?-1:(a+2)%3==b?0:1;
         if(roundWinner>=0)score[roundWinner]++;
-        phase=2;delayUntil=now()+1500;status=roundWinner<0?"Round tied!":playerName(roundWinner)+" wins the round!";
-        if(score[0]>=2||score[1]>=2)finish(score[0]>=2?0:1);
+        phase=2;delayUntil=now()+RPS_REVEAL_MS;status=roundWinner<0?"Round tied!":playerName(roundWinner)+" wins the round!";
+        if(score[0]>=RPS_WIN_TARGET||score[1]>=RPS_WIN_TARGET)finish(score[0]>=RPS_WIN_TARGET?0:1);
         if(multiplayer)publish();
     }
     private static void newRpsRound(){round++;phase=0;clearRps();status="Choose rock, paper or scissors";}
@@ -339,6 +341,7 @@ public final class QuickDuelState {
             for(int i=0;i<2;i++)if(nextLocked[i]&&!isCommit(nextCommits[i])&&selected==Game.ROCK_PAPER_SCISSORS)return;
             int hostChoice=Integer.parseInt(f[21]);String hostNonce=f[22];
             boolean rps=selected==Game.ROCK_PAPER_SCISSORS;
+            if(rps&&Arrays.stream(nextScore).anyMatch(v->v>RPS_WIN_TARGET))return;
             if(rps&&hostChoice!=-1){
                 if(fresh||nextRound!=round||localChoice<0||!hash(match,round,localChoice,localNonce).equals(nextCommits[1]))return;
                 if(!nextLocked[0]||!nextLocked[1]||hostChoice<0||hostChoice>2||!validId(hostNonce)||!hash(f[2],nextRound,hostChoice,hostNonce).equals(nextCommits[0]))return;
@@ -347,7 +350,8 @@ public final class QuickDuelState {
                 if(hostChoice!=nextChoices[0]||(!fresh&&nextRound==round&&localChoice!=nextChoices[1]))return;
                 int rw=nextChoices[0]==nextChoices[1]?-1:(nextChoices[0]+2)%3==nextChoices[1]?0:1;
                 if(!fresh&&nextRound==round&&phase!=2&&(nextScore[0]!=score[0]+(rw==0?1:0)||nextScore[1]!=score[1]+(rw==1?1:0)))return;
-                if(!nextActive&&nextHas&&(nextWinner<0||nextScore[nextWinner]<2))return;
+                if(nextActive&&(nextScore[0]>=RPS_WIN_TARGET||nextScore[1]>=RPS_WIN_TARGET))return;
+                if(!nextActive&&nextHas&&(nextWinner<0||nextScore[nextWinner]<RPS_WIN_TARGET))return;
             }
             boolean newRound=fresh||nextRound!=round;
             if(fresh){remember(retired,match);remember(usedTickets,f[6]);accepted=null;rematchRequested=false;}

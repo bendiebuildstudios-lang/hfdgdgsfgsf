@@ -77,7 +77,9 @@ final class QuickDuelSmoke {
         set("delayUntil",0L);QuickDuelState.tick();
         set("choices",new int[]{0,2});call("resolveRps",new Class[]{});ensure(QuickDuelState.score(0)==1,"rock beats scissors");
         set("delayUntil",0L);QuickDuelState.tick();
-        set("choices",new int[]{1,0});call("resolveRps",new Class[]{});ensure(!QuickDuelState.active()&&QuickDuelState.winner()==0,"best of three");
+        set("choices",new int[]{1,0});call("resolveRps",new Class[]{});ensure(QuickDuelState.active()&&QuickDuelState.score(0)==2,"two wins does not finish");
+        set("delayUntil",0L);QuickDuelState.tick();
+        set("choices",new int[]{2,1});call("resolveRps",new Class[]{});ensure(!QuickDuelState.active()&&QuickDuelState.winner()==0&&QuickDuelState.score(0)==3,"first to three wins");
         QuickDuelState.stop();PartyGamesRelayClient.connected=true;PartyGamesRelayClient.local="guest";
         ensure(QuickDuelState.invite(ROCK_PAPER_SCISSORS,"target"),"nonhost invites nonhost");
         String ticket=QuickDuelState.outgoingInvitation().ticket();

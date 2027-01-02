@@ -20,6 +20,8 @@ public final class QuickDuelPopout {
     }
     private QuickDuelPopout(){}
     public static boolean enabled(){return enabled&&QuickDuelState.hasMatch();}
+    static boolean usesRpsPresentation(){int s=QuickDuelState.localSide();return enabled()&&!hidden&&QuickDuelState.game()==QuickDuelState.Game.ROCK_PAPER_SCISSORS&&QuickDuelState.choice(s)>=0&&QuickDuelState.choice(1-s)>=0;}
+    static boolean revealConcealed(){return usesRpsPresentation()&&RpsRoundPresentation.concealing();}
     public static void open(){
         if(!QuickDuelState.hasMatch())return;
         var mc=Minecraft.getInstance();world=mc.level;enabled=true;hidden=false;dragging=false;resize=null;mc.gui.setScreen(null);
@@ -27,6 +29,7 @@ public final class QuickDuelPopout {
     public static void disableForFull(){enabled=false;hidden=false;dragging=false;resize=null;}
     public static void toggleVisibility(){if(enabled()){hidden=!hidden;dragging=false;resize=null;}}
     public static void tick(Minecraft mc){
+        RpsRoundPresentation.observe(mc);
         if(mc.level==null||world!=mc.level||!QuickDuelState.hasMatch()){disableForFull();world=mc.level;}
         if(!(mc.gui.screen() instanceof ChatScreen)){dragging=false;resize=null;}
     }
@@ -47,6 +50,7 @@ public final class QuickDuelPopout {
     private static int chipY(int h){return Math.max(2,h-51);}
     public static void render(GuiGraphicsExtractor g){
         if(!enabled())return;
+        RpsRoundPresentation.observe(Minecraft.getInstance());
         var screen=Minecraft.getInstance().gui.screen();if(screen!=null&&!(screen instanceof ChatScreen))return;
         if(hidden){QuickDuelUi.stone(g,"+ DUEL (F8)",chipX(g.guiWidth()),chipY(g.guiHeight()),116,17,false,false);return;}
         var b=bounds(g.guiWidth(),g.guiHeight());int x=b.x(),y=b.y(),w=b.w(),h=b.h();
@@ -58,13 +62,16 @@ public final class QuickDuelPopout {
         QuickDuelUi.stone(g,"FULL",b.right()-64,y-header+4,42,14,false,false);
         QuickDuelUi.stone(g,"−",b.right()-19,y-header+4,19,14,false,false);
         if(header==HEADER)QuickDuelUi.label(g,QuickDuelUi.title(QuickDuelState.game()),x,y-header+23,w,QuickDuelUi.GOLD);
-        if(header==HEADER)QuickDuelUi.label(g,QuickDuelUi.scores(),x,y-24,w,QuickDuelUi.WHITE);
-        QuickDuelUi.label(g,header==HEADER?QuickDuelState.status():QuickDuelUi.scores()+" • "+QuickDuelState.status(),x,y-12,w,0xfff5d76b);
+        String viewStatus=revealConcealed()?"Revealing choices…":QuickDuelState.status();
+        String scoreText=revealConcealed()?"FIRST TO THREE":QuickDuelUi.scores();
+        if(header==HEADER)QuickDuelUi.label(g,scoreText,x,y-24,w,QuickDuelUi.WHITE);
+        QuickDuelUi.label(g,header==HEADER?viewStatus:scoreText+" • "+viewStatus,x,y-12,w,0xfff5d76b);
         QuickDuelUi.draw(g,b.board(),-1,-1);
         int rw=Math.min(82,w/2);
         QuickDuelUi.stone(g,QuickDuelState.multiplayer()?(QuickDuelState.localRestartVoted()?"VOTED ":"REMATCH ")+QuickDuelState.restartVotes()+"/2":"RESTART",x,b.bottom()+3,rw,15,QuickDuelState.localRestartVoted(),false);
         QuickDuelUi.label(g,screen instanceof ChatScreen?"CLICK TO PLAY":"T TO PLAY · F8",x+rw+1,b.bottom()+6,w-rw-1-PopoutGeometry.GRIP,0xffe5d5a0);
         PopoutGrip.draw(g,b.panel());
+        if(usesRpsPresentation())RpsRoundPresentation.draw(g);
     }
     public static boolean click(Screen screen,MouseButtonEvent e){
         if(!enabled()||!(screen instanceof ChatScreen))return false;

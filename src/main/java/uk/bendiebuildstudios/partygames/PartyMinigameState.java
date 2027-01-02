@@ -168,6 +168,8 @@ public final class PartyMinigameState {
     private static String potatoHolder = "";
     private static String potatoPreviousHolder = "";
     private static int potatoInputCooldown;
+    private static String pendingPotatoSwing="";
+    private static int pendingPotatoSwingTicks;
     private static float previousHealth = -1.0F;
     private static int potatoTicks;
     private static String winner = "";
@@ -641,6 +643,10 @@ public final class PartyMinigameState {
     public static synchronized boolean carriesPotato(net.minecraft.world.entity.player.Player player){
         return player!=null&&potatoCarrierEntity()==player;
     }
+    public static synchronized net.minecraft.world.item.ItemStack hotPotatoHeldStack(){
+        return active&&game==Game.HOT_POTATO&&localPlayerId().equals(potatoHolder)
+            ?new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TNT):null;
+    }
     public static synchronized String potatoHolder() { return potatoHolder; }
     public static synchronized int potatoSeconds() { return Math.max(0, (potatoTicks + 19) / 20); }
     public static synchronized float potatoProgress() { return Math.max(0.0F, Math.min(1.0F, potatoTicks / 400.0F)); }
@@ -789,7 +795,7 @@ public final class PartyMinigameState {
         game = selected; active = true; round++; timer = selected == Game.ROCK_PAPER_SCISSORS ? 10 * 20 : 20 * 180; winner = ""; hungerCountdownTicks = 0;hungerGoTicks=0;
         meetingActive = false;meetingResolved=false;meetingReporter="";meetingEjected="";meetingResult="";meetingFlashTicks=0;meetingTicks=0;meetingTravelGuests=List.of();meetingTravelCaller="";meetingTravelAge=0;lightsSabotaged = false;localBlackoutTest=false;lightsMask=AmongLightsCircuit.ALL_ON;sabotageTicks = 0; votes.clear();
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
-        potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;
+        potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;pendingPotatoSwing="";pendingPotatoSwingTicks=0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
         log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear();mapTaskModels.clear(); mapArea.clear(); mapLightsSwitch=null; lootedHungerChests.clear();randomRareChests.clear();
         HungerGroundLoot.clear();
@@ -1016,6 +1022,7 @@ public final class PartyMinigameState {
         if(hungerTraining&&Minecraft.getInstance().level!=trainingLevel){stopTraining();HungerPowerups.tickFlight(Minecraft.getInstance(),false);return;}
         applyHideVisibility();
         applyPotatoGlow();
+        tickPotatoSwing();
         if(amongUsGoTicks>0)amongUsGoTicks--;
         if(hungerGoTicks>0)hungerGoTicks--;
         if(active&&game==Game.AMONG_US&&(soloTest||netHost()))
@@ -1147,7 +1154,7 @@ public final class PartyMinigameState {
                 choosePotatoHolder();
             }
         }
-        if(game!=Game.AMONG_US&&timer==0){if(game==Game.MURDER_MYSTERY)end("INNOCENTS WIN • TIME UP");else if(game==Game.ROCK_PAPER_SCISSORS){var a=PLAYERS.get(rpsPlayerA);var b=PLAYERS.get(rpsPlayerB);boolean ac=a!=null&&!a.choice.isBlank(),bc=b!=null&&!b.choice.isBlank();if(ac!=bc)end((ac?a:b).name+" WINS BY TIMEOUT!");else end("ROCK PAPER SCISSORS DRAW!");}else finishByRemaining();}
+        if(game!=Game.AMONG_US&&timer==0){if(game==Game.MURDER_MYSTERY)end("INNOCENTS WIN • TIME UP");else if(game==Game.ROCK_PAPER_SCISSORS){var a=PLAYERS.get(rpsPlayerA);var b=PLAYERS.get(rpsPlayerB);boolean ac=a!=null&&!a.choice.isBlank(),bc=b!=null&&!b.choice.isBlank();if(ac!=bc)finishLegacyRpsRound(ac?a:b,"Round won by timeout");else finishLegacyRpsRound(null,"DRAW — choose again!");}else finishByRemaining();}
         if (!soloTest&&netHost()&&(game==Game.AMONG_US?Minecraft.getInstance().level!=null&&Minecraft.getInstance().level.getGameTime()%20==0:timer%20==0)) publishNetSnapshot(snapshot());
     }
 
@@ -1416,6 +1423,7 @@ public final class PartyMinigameState {
         if(a==null||b==null||a.distanceToSqr(b)>36)return;
         potatoPreviousHolder = p.id;
         potatoHolder = attacker.id;
+        pendingPotatoSwing="";pendingPotatoSwingTicks=0;
         // Keep the fuse running when the potato changes hands.
         note(p.name + " punched " + attacker.name + " and passed the potato!");
     }
@@ -1441,7 +1449,7 @@ public final class PartyMinigameState {
             }
             if (a.choice.equals(b.choice)) {
                 note("DRAW — both chose " + a.choice + ". Choose again!");
-                a.choice = ""; b.choice = ""; rpsRound++; timer=200; status = "DRAW — choose again!";
+                finishLegacyRpsRound(null,"DRAW — choose again!");
                 return;
             }
             boolean aWins = (a.choice.equals("ROCK") && b.choice.equals("SCISSORS"))
@@ -1450,10 +1458,17 @@ public final class PartyMinigameState {
             PlayerState roundWinner = aWins ? a : b;
             note(roundWinner.name + " wins (" + a.choice + " vs " + b.choice + ").");
             playRpsResult(roundWinner.id.equals(soloTest ? soloPlayerId : netPlayerId()));
-            end(roundWinner.name + " WINS ROCK PAPER SCISSORS!");
+            finishLegacyRpsRound(roundWinner,roundWinner.name+" wins the round!");
         }
     }
 
+    private static void finishLegacyRpsRound(PlayerState winner,String detail){
+        var a=PLAYERS.get(rpsPlayerA);var b=PLAYERS.get(rpsPlayerB);
+        if(a==null||b==null){finishByRemaining();return;}
+        if(winner!=null&&++winner.score>=3){end(winner.name+" WINS ROCK PAPER SCISSORS!");return;}
+        a.choice="";b.choice="";rpsRound++;timer=200;
+        status=detail+" • "+a.name+" "+a.score+" – "+b.score+" "+b.name+" • FIRST TO THREE";
+    }
     private static void playRpsResult(boolean won) {
         Minecraft client=Minecraft.getInstance();
         if(client.player==null)return;
@@ -2079,13 +2094,58 @@ public final class PartyMinigameState {
         if(!soloTest)publishNetSnapshot(snapshot());
         return 1;
     }
-    /** Only server-confirmed direct player damage can establish an unmodded player's return punch. */
+    /** Prefer a real direct damage event; practice swings cover PvP-disabled servers. */
     public static synchronized void confirmedPotatoHit(net.minecraft.world.entity.Entity causing,net.minecraft.world.entity.Entity direct,net.minecraft.world.entity.Entity damaged){
-        if(!active||game!=Game.HOT_POTATO||(!soloTest&&!netHost())||causing!=direct||
-            !(causing instanceof net.minecraft.world.entity.player.Player)||!(damaged instanceof net.minecraft.world.entity.player.Player))return;
-        String actor=playerIdForName(causing.getName().getString()),target=playerIdForName(damaged.getName().getString());
-        if(!actor.startsWith("server:")||!actor.equals(potatoHolder)||target.isBlank())return;
-        JsonObject data=new JsonObject();data.addProperty("action","hitpass");data.addProperty("target",target);receiveAction(actor,data);
+        if(!canObserveExternalPotatoCarrier()||causing!=direct||causing!=potatoCarrierEntity()||
+            !(damaged instanceof net.minecraft.world.entity.player.Player victim))return;
+        passObservedPotato(victim);
+    }
+    private static boolean canObserveExternalPotatoCarrier(){
+        return HotPotatoPunchPolicy.externalObservation(active&&game==Game.HOT_POTATO,soloTest||netHost(),potatoHolder);
+    }
+    private static void passObservedPotato(net.minecraft.world.entity.player.Player victim){
+        var target=PLAYERS.values().stream().filter(p->p.alive&&matchEntity(p)==victim).findFirst().orElse(null);
+        if(target==null||target.id.equals(potatoHolder))return;
+        JsonObject data=new JsonObject();data.addProperty("action","hitpass");data.addProperty("target",target.id);receiveAction(potatoHolder,data);
+    }
+    /** A server-broadcast main-hand swing is required. Never transfer from mere proximity. */
+    public static synchronized void observedPotatoSwing(net.minecraft.world.entity.Entity swinger){
+        if(!canObserveExternalPotatoCarrier()||swinger!=potatoCarrierEntity())return;
+        pendingPotatoSwing=potatoHolder;pendingPotatoSwingTicks=HotPotatoPunchPolicy.RETRY_TICKS;
+        tryObservedPotatoSwing();
+    }
+    private static void tickPotatoSwing(){
+        if(pendingPotatoSwingTicks<=0)return;
+        if(!canObserveExternalPotatoCarrier()||!pendingPotatoSwing.equals(potatoHolder)){pendingPotatoSwing="";pendingPotatoSwingTicks=0;return;}
+        pendingPotatoSwingTicks--;
+        tryObservedPotatoSwing();
+        if(pendingPotatoSwingTicks<=0)pendingPotatoSwing="";
+    }
+    private static void tryObservedPotatoSwing(){
+        var c=Minecraft.getInstance();var carrier=potatoCarrierEntity();
+        if(c.level==null||carrier==null||!canObserveExternalPotatoCarrier()||!pendingPotatoSwing.equals(potatoHolder))return;
+        var eye=carrier.getEyePosition(1f);
+        double yaw=Math.toRadians(carrier.getYHeadRot()),pitch=Math.toRadians(carrier.getXRot());
+        var dir=new net.minecraft.world.phys.Vec3(-Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+        var end=eye.add(dir.scale(HotPotatoPunchPolicy.REACH));
+        var block=c.level.clip(new net.minecraft.world.level.ClipContext(eye,end,net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,carrier));
+        if(block.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)end=block.getLocation();
+        double best=eye.distanceToSqr(end)+1e-6;
+        net.minecraft.world.entity.player.Player target=null;
+        // Include bystanders in the ray so a closer unregistered player prevents a false pass.
+        for(var candidate:c.level.players()){
+            if(candidate==carrier||candidate.isSpectator()||!candidate.isAlive())continue;
+            var bounds=candidate.getBoundingBox().inflate(HotPotatoPunchPolicy.AIM_PADDING);
+            var hit=bounds.contains(eye)?java.util.Optional.of(eye):bounds.clip(eye,end);
+            if(hit.isEmpty())continue;
+            double d=eye.distanceToSqr(hit.get());
+            if(d<best){best=d;target=candidate;}
+        }
+        if(target!=null){
+            // One animation can produce at most one attempt. A subsequent real damage
+            // packet also checks the current holder, so it cannot bounce TNT back twice.
+            pendingPotatoSwing="";pendingPotatoSwingTicks=0;passObservedPotato(target);
+        }
     }
 
     private static final double AMONG_KILL_RANGE_SQ=16.0;
@@ -2429,7 +2489,7 @@ public final class PartyMinigameState {
         List<PlayerState> alive = PLAYERS.values().stream().filter(p -> p.alive).toList();
         if (alive.size() <= 1) { finishByRemaining(); return; }
         PlayerState next = alive.get(RANDOM.nextInt(alive.size()));
-        potatoHolder = next.id; potatoTicks = 20 * 20;
+        potatoHolder = next.id; potatoTicks = 20 * 20;pendingPotatoSwing="";pendingPotatoSwingTicks=0;
         note(next.name + " received the potato!");
     }
 

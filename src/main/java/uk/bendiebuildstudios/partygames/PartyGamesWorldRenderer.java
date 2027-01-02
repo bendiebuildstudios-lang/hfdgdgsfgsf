@@ -62,7 +62,6 @@ public final class PartyGamesWorldRenderer {
 
         boolean activeGame=PartyMinigameState.active();
         boolean amongUs=activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US;
-        boolean hotPotato=activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HOT_POTATO;
         boolean editing=!activeGame&&(PartyMapEditor.beacons()||PartyMapEditor.recording());
         boolean amongUsPreview=editing&&"amongus".equals(PartyMapEditor.activeGameMode());
         boolean bingoCaller=PartyBingoNpc.visible();
@@ -76,7 +75,7 @@ public final class PartyGamesWorldRenderer {
         boolean hungerCountdown=HungerGamesMapManager.countdownPreview()||!PartyMinigameState.hungerCountdownLabel().isBlank();
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
-        if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!hotPotato&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hungerCountdown&&!hasFindPlayerTarget()&&!characterGlow
+        if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hungerCountdown&&!hasFindPlayerTarget()&&!characterGlow
             && !BuildBattle.visible() && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !ShowSchedule.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyToyMania.visible() && !PartyFloorLava.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !BendieFireworkLauncher.visible() && !TowerSurveyEditor.visible() && !PartyRideRecorder.visible() && !PartySmallWorld.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         // Use the same extracted camera position as vanilla entity/block-entity submits.
@@ -124,7 +123,6 @@ public final class PartyGamesWorldRenderer {
                 }
             });
         }
-        if (hotPotato) drawFloatingPotato(context, poseStack, client);
         if (bingoHolograms) drawBingoHolograms(context,poseStack);
         for(var tableCard:tableCards)drawTableCard(context,poseStack,tableCard);
         if (disneySnowWoman) drawDisneySnowWoman(context, poseStack);
@@ -589,73 +587,6 @@ public final class PartyGamesWorldRenderer {
             state.submit(poseStack,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);
             poseStack.popPose();
         }
-    }
-
-    /** Render vanilla potato item model above the actual UUID-resolved holder; fallback red outline is independent of native glowing. */
-    private static void drawFloatingPotato(LevelRenderContext context, PoseStack poseStack, Minecraft client) {
-        var entity=PartyMinigameState.potatoCarrierEntity();
-        if(entity==null)return;
-        // A first-person camera cannot see the model above its own head. The HUD shows the potato and red border instead.
-        if(entity==client.player&&client.options.getCameraType().isFirstPerson())return;
-        drawPotatoHolderOutline(context,poseStack,entity);
-        float bob=(float)Math.sin(client.level.getGameTime()*.12)*.08f;
-        var model=new ItemStackRenderState();
-        client.getItemModelResolver().updateForTopItem(model,new ItemStack(net.minecraft.world.item.Items.POTATO),ItemDisplayContext.FIXED,client.level,null,0);
-        poseStack.pushPose();
-        poseStack.translate(entity.getX(),entity.getY()+2.4+bob,entity.getZ());
-        poseStack.mulPose(Axis.YP.rotationDegrees((client.level.getGameTime()*2.5f)%360f));
-        poseStack.scale(1.55f,1.55f,1.55f);
-        model.submit(poseStack,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);
-        poseStack.popPose();
-    }
-
-    /** Draw an unmistakable, continuous red glow outline around the current potato holder. */
-    private static void drawPotatoHolderOutline(LevelRenderContext context, PoseStack poseStack,
-                                                net.minecraft.world.entity.player.Player entity) {
-        var bounds = entity.getBoundingBox().inflate(0.045);
-        double x1 = bounds.minX, x2 = bounds.maxX;
-        double y1 = bounds.minY, y2 = bounds.maxY;
-        double z1 = bounds.minZ, z2 = bounds.maxZ;
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, out) -> {
-            potatoLine(out, pose, x1,y1,z1,x2,y1,z1); potatoLine(out, pose, x2,y1,z1,x2,y1,z2);
-            potatoLine(out, pose, x2,y1,z2,x1,y1,z2); potatoLine(out, pose, x1,y1,z2,x1,y1,z1);
-            potatoLine(out, pose, x1,y2,z1,x2,y2,z1); potatoLine(out, pose, x2,y2,z1,x2,y2,z2);
-            potatoLine(out, pose, x2,y2,z2,x1,y2,z2); potatoLine(out, pose, x1,y2,z2,x1,y2,z1);
-            potatoLine(out, pose, x1,y1,z1,x1,y2,z1); potatoLine(out, pose, x2,y1,z1,x2,y2,z1);
-            potatoLine(out, pose, x2,y1,z2,x2,y2,z2); potatoLine(out, pose, x1,y1,z2,x1,y2,z2);
-        });
-        Identifier glowTexture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/white_wool.png");
-        double gx1=x1-0.07, gy1=y1-0.04, gz1=z1-0.07, gx2=x2+0.07, gy2=y2+0.04, gz2=z2+0.07;
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(glowTexture), (pose, out) -> {
-            glowQuad(out,pose,gx1,gy1,gz1,gx2,gy1,gz1,gx2,gy2,gz1,gx1,gy2,gz1,0,0,-1);
-            glowQuad(out,pose,gx2,gy1,gz2,gx1,gy1,gz2,gx1,gy2,gz2,gx2,gy2,gz2,0,0,1);
-            glowQuad(out,pose,gx1,gy1,gz2,gx1,gy1,gz1,gx1,gy2,gz1,gx1,gy2,gz2,-1,0,0);
-            glowQuad(out,pose,gx2,gy1,gz1,gx2,gy1,gz2,gx2,gy2,gz2,gx2,gy2,gz1,1,0,0);
-            glowQuad(out,pose,gx1,gy2,gz1,gx2,gy2,gz1,gx2,gy2,gz2,gx1,gy2,gz2,0,1,0);
-            glowQuad(out,pose,gx1,gy1,gz2,gx2,gy1,gz2,gx2,gy1,gz1,gx1,gy1,gz1,0,-1,0);
-        });
-    }
-
-    private static void glowQuad(VertexConsumer out, PoseStack.Pose pose,
-                                  double x1,double y1,double z1,double x2,double y2,double z2,
-                                  double x3,double y3,double z3,double x4,double y4,double z4,
-                                  float nx,float ny,float nz) {
-        glowVertex(out,pose,x1,y1,z1,0,0,nx,ny,nz);
-        glowVertex(out,pose,x2,y2,z2,1,0,nx,ny,nz);
-        glowVertex(out,pose,x3,y3,z3,1,1,nx,ny,nz);
-        glowVertex(out,pose,x4,y4,z4,0,1,nx,ny,nz);
-    }
-
-    private static void glowVertex(VertexConsumer out, PoseStack.Pose pose,
-                                   double x,double y,double z,float u,float v,float nx,float ny,float nz) {
-        out.addVertex(pose,(float)x,(float)y,(float)z).setColor(255,35,35,38).setUv(u,v)
-            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose,nx,ny,nz);
-    }
-
-    private static void potatoLine(VertexConsumer out, PoseStack.Pose pose,
-                                   double x1,double y1,double z1,double x2,double y2,double z2) {
-        out.addVertex(pose,(float)x1,(float)y1,(float)z1).setColor(255,45,45,255).setNormal(pose,0,1,0).setLineWidth(8.0f);
-        out.addVertex(pose,(float)x2,(float)y2,(float)z2).setColor(255,45,45,255).setNormal(pose,0,1,0).setLineWidth(6.0f);
     }
 
     /** Client-only humanoid stage caller; configured hall skin or vanilla default. */
