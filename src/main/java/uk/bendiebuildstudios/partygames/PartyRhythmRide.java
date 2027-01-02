@@ -540,9 +540,37 @@ public final class PartyRhythmRide {
     private static long chartTime(long elapsed){return tuning.chartTime(elapsed);}
     private static long lead(){return tuning.leadMs(LEAD_MS);}
     public static boolean controlsActive(){return game!=null&&finishedAt==0&&Minecraft.getInstance().gui.screen()==null;}
-    static boolean visible(){return !lyricOnly()&&(game!=null&&!immersive||preview&&current()!=null);}
-    static boolean immersive(){return immersive;}
-    static void toggleView(){immersive=!immersive;}
+    static boolean visible(){loadTheme();return !lyricOnly()&&(game!=null&&!immersive||preview&&current()!=null);}
+    private static final Path THEME_FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride-theme.txt");
+    private static RideScenery theme=RideScenery.WORLD,lastImmersiveTheme=RideScenery.IMMERSIVE;
+    private static boolean themeLoaded;
+    private static void loadTheme(){
+        if(themeLoaded)return;themeLoaded=true;
+        try{
+            if(Files.isRegularFile(THEME_FILE,LinkOption.NOFOLLOW_LINKS)&&Files.size(THEME_FILE)<128){
+                theme=RideScenery.parse(Files.readString(THEME_FILE));immersive=theme!=RideScenery.WORLD;
+                if(immersive)lastImmersiveTheme=theme;
+            }
+        }catch(Exception ignored){}
+    }
+    static RideScenery currentTheme(){loadTheme();return theme;}
+    static boolean immersive(){loadTheme();return immersive;}
+    static boolean selectTheme(RideScenery value){
+        loadTheme();Path tmp=null;
+        try{
+            Files.createDirectories(THEME_FILE.getParent());tmp=Files.createTempFile(THEME_FILE.getParent(),"ride-theme-",".tmp");
+            Files.writeString(tmp,value.id());
+            try{Files.move(tmp,THEME_FILE,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,THEME_FILE,StandardCopyOption.REPLACE_EXISTING);}
+            theme=value;immersive=value!=RideScenery.WORLD;if(immersive)lastImmersiveTheme=value;return true;
+        }catch(Exception ignored){return false;}finally{if(tmp!=null)try{Files.deleteIfExists(tmp);}catch(IOException ignored){}}
+    }
+    static void toggleView(){loadTheme();if(!selectTheme(immersive?RideScenery.WORLD:lastImmersiveTheme))notice("Could not save ride theme; previous theme kept.");}
+    private static LiteralArgumentBuilder<FabricClientCommandSource> themeCommands(String name){
+        var command=ClientCommands.literal(name).executes(c->message(c.getSource(),"View: "+currentTheme().title+". Available: "+String.join(", ",RideScenery.names()),true));
+        for(RideScenery value:RideScenery.values())command.then(ClientCommands.literal(value.id()).executes(c->selectTheme(value)?message(c.getSource(),"Ride theme: "+value.title+". Song and timing unchanged.",true):message(c.getSource(),"Could not save ride theme; previous theme kept.",false)));
+        command.then(ClientCommands.literal("mega_party").executes(c->selectTheme(RideScenery.MEGAPARTY)?message(c.getSource(),"Ride theme: Mega Party.",true):message(c.getSource(),"Could not save ride theme.",false)));
+        return command;
+    }
     static void open(){if(lyricMarkers!=null||lyricPreview&&finishedAt==0){notice("Save or stop the lyric timing/preview first.");return;}if(WorldGameExclusivity.active()&&!PartyRhythmRide.active()){WorldGameExclusivity.notice();return;}SharedPartyGame.selectForOpen("ride");Minecraft.getInstance().execute(()->{if(finishedAt>0)stop(false);reloadSongs();Minecraft.getInstance().gui.setScreen(new PartyRhythmRideScreen());});}
     private static void decode(JsonObject j,String expected,boolean local){
         String id=safe(str(j,"id",expected)),title=str(j,"title",id),artist=str(j,"artist","");
@@ -830,7 +858,7 @@ public final class PartyRhythmRide {
             .then(ClientCommands.literal("reset").executes(c->setHitSound(c.getSource(),DEFAULT_HIT_SOUND)))
             .then(ClientCommands.literal("preview").executes(c->{loadHitSound();if(hitSoundVolume==0)return message(c.getSource(),"Hit sound is muted.",false);playSlice(0,true);return message(c.getSource(),"Perfect-hit sound preview.",true);}))
         );
-        root.then(ClientCommands.literal("view").then(ClientCommands.literal("immersive").executes(c->{immersive=true;return message(c.getSource(),"Full black tunnel view enabled.",true);})).then(ClientCommands.literal("world").executes(c->{immersive=false;return message(c.getSource(),"Virtual track in world enabled.",true);})));
+        root.then(themeCommands("view"));root.then(themeCommands("theme"));
         return root;
     }
     public static LiteralArgumentBuilder<FabricClientCommandSource> setupCommands(){
@@ -852,6 +880,7 @@ public final class PartyRhythmRide {
     /** Perspective tunnel HUD, independent of wall occlusion. No camera movement or world packets. */
     private static void tunnel(GuiGraphicsExtractor g,int w,int h,long t){
         g.fill(0,0,w,h,0xff020309);
+        currentTheme().draw((x,y,bw,bh,c)->rect(g,x,y,bw,bh,c),w,h,t,lightTimeline.pulse(t));
         int cx=w/2,hy=h*35/100,nearY=h*78/100;double max=Math.min(w*.45,h*.69);
         // Tiny streaks live outside the two gameplay rails; depth brings them toward the rider.
         if(finishedAt==0)for(var s:RhythmRideEffects.sparks(t,31f)){
@@ -1000,7 +1029,7 @@ public final class PartyRhythmRide {
         g.centeredText(mc.font,Component.literal("/ride stop to leave preview"),cx,h-10,WHITE);
     }
     static void hud(GuiGraphicsExtractor g){
-        if(game==null)return;pollMouse();var mc=Minecraft.getInstance();long t=elapsed();int w=g.guiWidth(),h=g.guiHeight(),cx=w/2;
+        if(game==null)return;loadTheme();pollMouse();var mc=Minecraft.getInstance();long t=elapsed();int w=g.guiWidth(),h=g.guiHeight(),cx=w/2;
         if(lyricMarkers!=null){lyricRecordingHud(g,t);return;}
         if(lyricPreview){lyricPreviewHud(g,t);return;}
         if(immersive&&mc.gui.screen()==null)tunnel(g,w,h,t);
@@ -1032,7 +1061,7 @@ public final class PartyRhythmRide {
     }
     /** Real world mode: geometry is camera-relative via the existing render stack. */
     public static void render(LevelRenderContext context,PoseStack stack){
-        if(lyricOnly())return;
+        if(lyricOnly())return;loadTheme();
         Arena a=game!=null&&!immersive?arena:preview?current():null;if(a==null)return;long t=game==null?0:elapsed();
         List<RenderBox> boxes=new ArrayList<>();
         // Scenic walls and meadows are made of virtual geometry, never server blocks.

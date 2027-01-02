@@ -13,7 +13,7 @@ public final class PartyRhythmRideScreen extends Screen {
     private final ArrayList<Button> buttons=new ArrayList<>();
     private String notice="";
     void showNotice(String text){notice=text;}
-    private boolean choosingRecord;
+    private boolean choosingRecord,choosingTheme;
     private PartyRhythmRide.Difficulty difficulty=PartyRhythmRide.Difficulty.NORMAL;
     public PartyRhythmRideScreen(){super(Component.literal("Rhythm Ride"));}
     private void label(GuiGraphicsExtractor g,String text,int y,int color,int max){g.centeredText(font,Component.literal(font.plainSubstrByWidth(text,max)),width/2,y,color);}
@@ -28,13 +28,20 @@ public final class PartyRhythmRideScreen extends Screen {
             label(g,"The music continues while menus are open.",y+4,0xffffd56b,w);y+=17;
             button(g,"RETURN TO RIDE",x,y,w,20,true,true,mx,my,()->Minecraft.getInstance().gui.setScreen(null));y+=24;
             button(g,"STOP RIDE",x,y,w,20,false,true,mx,my,()->PartyRhythmRide.stop(true));
+        }else if(choosingTheme){
+            label(g,"CHOOSE AN ENVIRONMENT",y,0xffffd56b,w);y+=14;
+            int row=Math.max(10,Math.min(18,(height-y-28)/7-2)),half=(w-4)/2;
+            RideScenery[] themes=RideScenery.values();
+            for(int i=0;i<themes.length;i++){var theme=themes[i];button(g,font.plainSubstrByWidth(theme.title,half-8),x+(i%2)*(half+4),y+(i/2)*(row+2),half,row,theme==PartyRhythmRide.currentTheme(),true,mx,my,()->{if(PartyRhythmRide.selectTheme(theme)){choosingTheme=false;}else showNotice("Could not save theme.");});}
+            y+=((themes.length+1)/2)*(row+2);
+            button(g,"BACK TO SONG",x,y,w,row,false,true,mx,my,()->choosingTheme=false);
         }else if(choosingRecord){
             label(g,"RECORD A MISSING DIFFICULTY",y,0xffffd56b,w);y+=15;
             int recordRow=Math.max(10,Math.min(17,(height-y-28)/6-2));
             for(var d:PartyRhythmRide.Difficulty.values()){boolean missing=!PartyRhythmRide.hasDifficulty(d);button(g,d.name()+(missing?" • RECORD":" • EXISTS"),x,y,w,recordRow,false,missing,mx,my,()->{if(PartyRhythmRide.recordChart(d))choosingRecord=false;});y+=recordRow+2;}
             button(g,"BACK TO SONG",x,y,w,recordRow,false,true,mx,my,()->choosingRecord=false);
         }else{
-            int row=Math.max(12,Math.min(19,(height-y-58)/7));difficulty=PartyRhythmRide.availableDifficulty(difficulty);
+            int row=Math.max(12,Math.min(19,(height-y-58)/8));difficulty=PartyRhythmRide.availableDifficulty(difficulty);
             label(g,PartyRhythmRide.selectedTitle(),y+1,0xffb6e8cc,w-50);
             button(g,"<",x,y-2,22,row,false,true,mx,my,()->PartyRhythmRide.nextSong(-1));
             button(g,">",x+w-22,y-2,22,row,false,true,mx,my,()->PartyRhythmRide.nextSong(1));y+=row+1;
@@ -49,6 +56,7 @@ public final class PartyRhythmRideScreen extends Screen {
             button(g,"RECORD CHART",x,y,half,row,false,true,mx,my,()->choosingRecord=true);
             if(PartyRhythmRide.inviteAvailable())button(g,"JOIN PARTY RIDE",x+half+4,y,half,row,true,true,mx,my,PartyRhythmRide::join);
             else button(g,"PARTY RIDE",x+half+4,y,half,row,false,PartyGamesRelayClient.hasPartyMembership(),mx,my,()->PartyRhythmRide.launch(difficulty,true));
+            y+=row+2;button(g,"ENVIRONMENT • "+PartyRhythmRide.currentTheme().title,x,y,w,row,false,true,mx,my,()->choosingTheme=true);
         }
         if(!notice.isBlank()){
             String first=font.plainSubstrByWidth(notice,w-10);

@@ -157,8 +157,8 @@ final class PartyNpat {
     }
     static void receive(String actor,String event,JsonObject q){
         if(solo||!member(actor)||!me().equals(str(q,"to")))return;
-        if(event.equals("drawing_view")&&PartyGamesRelayClient.players().stream().anyMatch(p->p.host()&&p.id().equals(actor)))receiveView(actor,q);
-        else if(event.equals("drawing_action")&&isHost())handle(actor,q);
+        try{if(event.equals("drawing_view")&&PartyGamesRelayClient.players().stream().anyMatch(p->p.host()&&p.id().equals(actor)))receiveView(actor,q);
+        else if(event.equals("drawing_action")&&isHost())handle(actor,q);}catch(RuntimeException ignored){}
     }
     private static void receiveView(String actor,JsonObject q){
         String type=str(q,"type");if(type.equals("lobby")){
