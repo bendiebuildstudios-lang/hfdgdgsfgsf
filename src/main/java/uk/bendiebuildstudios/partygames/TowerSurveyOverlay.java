@@ -35,15 +35,15 @@ final class TowerSurveyOverlay{
     private static TowerSurveyProjectionSource projectionSource,cachedProjectionInput,cachedProjectionResult;
     private static PartyNightShowSetup.Stage cachedProjectionStage;
     private record SavedOverlay(TowerSurveyDelta.Delta delta,int[] colours,String scope,String description,Object world,Path baseline,Path captured,String removalScope,TowerSurveyRemovalMask mask,TowerSurveyProjectionSource projectionSource){}
-    private static String scheduledId="";private static SavedOverlay suspended;private static long scheduledToken;private static TowerSurveyRemovalMask scheduledMask;
+    private static String scheduledId="";private static SavedOverlay suspended;private static long scheduledToken;private static TowerSurveyRemovalMask scheduledMask,preparedPendingMask;private static String preparedPendingScope="";
     private TowerSurveyOverlay(){}
     private static Minecraft mc(){return Minecraft.getInstance();}
     private static boolean remote(){var c=mc();return c.level!=null&&c.player!=null&&c.getConnection()!=null&&c.getSingleplayerServer()==null;}
     private static int say(FabricClientCommandSource s,String text,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§c")+text));return ok?1:0;}
     private static void notice(String text){if(mc().player!=null)mc().player.sendSystemMessage(Component.literal("§b[Tower overlay] §r"+text));}
     static boolean visible(){return delta!=null&&remote()&&world==mc().level&&scope.equals(PartyNightShowSetup.scope());}
-    static void stop(){TowerSurveyRemovals.disable();generation++;removalGeneration++;removalLoading=false;removalScope="";baselinePath=capturedPath=null;lastFaces=lastCells=lastNative=lastNativeSkipped=lastNativeQuads=lastNativePending=0;MESH_CACHE.clear();meshWarning=false;nativeBudgetLimited=false;budgetLimited=false;loading=false;delta=null;colours=null;world=null;scope="";description="";projectionSource=null;cachedProjectionStage=null;cachedProjectionInput=cachedProjectionResult=null;PartyNightShow.overlayGeometryChanged();}
-    static void tick(){if(world!=null&&(!remote()||world!=mc().level||!scope.equals(PartyNightShowSetup.scope()))){if(scheduling())endScheduled(scheduledId);stop();}if(scheduling()&&suspended!=null&&scheduledMask!=null&&scheduledMask.count()>0&&!TowerSurveyRemovals.enabled()&&removalScope.isBlank()&&mc().level!=null&&TowerSurveyRemovals.supported(mc().level)){if(TowerSurveyRemovals.enable(mc().level,scheduledMask)){removalScope="scheduled verified removals";notice("Scheduled removal mask ON.");}}TowerSurveyRemovals.tick();}
+    static void stop(){TowerSurveyRemovals.disable();preparedPendingMask=null;preparedPendingScope="";generation++;removalGeneration++;removalLoading=false;removalScope="";baselinePath=capturedPath=null;lastFaces=lastCells=lastNative=lastNativeSkipped=lastNativeQuads=lastNativePending=0;MESH_CACHE.clear();meshWarning=false;nativeBudgetLimited=false;budgetLimited=false;loading=false;delta=null;colours=null;world=null;scope="";description="";projectionSource=null;cachedProjectionStage=null;cachedProjectionInput=cachedProjectionResult=null;PartyNightShow.overlayGeometryChanged();}
+    static void tick(){if(world!=null&&(!remote()||world!=mc().level||!scope.equals(PartyNightShowSetup.scope()))){if(scheduling())endScheduled(scheduledId);stop();}if(scheduling()&&suspended!=null&&scheduledMask!=null&&scheduledMask.count()>0&&!TowerSurveyRemovals.enabled()&&removalScope.isBlank()&&mc().level!=null&&TowerSurveyRemovals.supported(mc().level)){if(TowerSurveyRemovals.enable(mc().level,scheduledMask)){removalScope="scheduled verified removals";notice("Scheduled removal mask ON.");}}if(!scheduling()&&preparedPendingMask!=null&&visible()&&!TowerSurveyRemovals.enabled()&&TowerSurveyRemovals.supported(mc().level)&&TowerSurveyRemovals.enable(mc().level,preparedPendingMask)){removalScope=preparedPendingScope;preparedPendingMask=null;preparedPendingScope="";notice("Prepared removal mask ON.");}TowerSurveyRemovals.tick();}
     private static Path input(String name)throws IOException{
         if(name==null||name.length()>160||!name.matches("[A-Za-z0-9][A-Za-z0-9._-]*\\.csv\\.gz")||name.contains(".."))throw new IOException("Use a plain .csv.gz survey file name.");
         Path root=DIR.toRealPath(),file=root.resolve(name).toRealPath();if(!file.getParent().equals(root)||!Files.isRegularFile(file))throw new IOException("Survey not found in the exports folder.");return file;
@@ -64,6 +64,22 @@ final class TowerSurveyOverlay{
         if(projectionSource.matches(hash,stage.dimension(),stage.minX(),stage.minY(),stage.minZ(),stage.maxX(),stage.maxY(),stage.maxZ()))cachedProjectionResult=projectionSource;return cachedProjectionResult;
     }
     static boolean scheduling(){return !scheduledId.isBlank();}
+    static boolean ownsScheduled(String id){return id!=null&&!id.isBlank()&&scheduledId.equals(id);}
+    static boolean comparisonBusy(){return loading||removalLoading;}
+    private static String manualScope(TowerShowPreparation.Plan p){return p.radius()==0?"full verified comparison":"fixed cube ±"+p.radius()+" around "+p.x()+" "+p.y()+" "+p.z();}
+    private static SavedOverlay snapshot(){return new SavedOverlay(delta,colours,scope,description,world,baselinePath,capturedPath,removalScope,TowerSurveyRemovals.currentMask(),projectionSource);}
+    private static boolean sameVerifiedPair(Path oldFile,Path newFile){return visible()&&!delta.legacy()&&oldFile.equals(baselinePath)&&newFile.equals(capturedPath);}
+    /** Capture only a verified overlay that actually covers the selected stage. */
+    static TowerShowPreparation.Plan rememberedPlan(PartyNightShowSetup.Stage stage){
+        if(scheduling()||comparisonBusy()||stage==null||!visible()||delta.legacy()||baselinePath==null||capturedPath==null||projectionSource(stage)==null)return null;
+        int x=0,y=0,z=0,radius=0;
+        String desiredScope=TowerSurveyRemovals.enabled()?removalScope:preparedPendingMask!=null?preparedPendingScope:"";
+        if(!desiredScope.isBlank()&&!desiredScope.equals("full verified comparison")){
+            var m=java.util.regex.Pattern.compile("fixed cube ±(\\d+) around (-?\\d+) (-?\\d+) (-?\\d+)").matcher(desiredScope);if(!m.matches())return null;
+            try{radius=Integer.parseInt(m.group(1));x=Integer.parseInt(m.group(2));y=Integer.parseInt(m.group(3));z=Integer.parseInt(m.group(4));}catch(RuntimeException ignored){return null;}
+        }
+        try{return new TowerShowPreparation.Plan(capturedPath.getFileName().toString(),baselinePath.getFileName().toString(),x,y,z,radius);}catch(RuntimeException ignored){return null;}
+    }
     static boolean beginScheduled(String id,TowerShowPreparation.Plan plan){
         if(!remote()||id==null||id.isBlank()||plan==null)return false;
         if(scheduledId.equals(id))return true;
@@ -71,6 +87,9 @@ final class TowerSurveyOverlay{
         if(loading||removalLoading){notice("Finish the manual overlay comparison before scheduling preparation. Manual overlay left unchanged.");return false;}
         final Path oldFile,newFile;try{oldFile=input(plan.baseline());newFile=input(plan.captured());if(oldFile.equals(newFile))throw new IOException("Choose distinct survey files.");}catch(IOException e){notice("Scheduled preparation unavailable: "+e.getMessage());return false;}
         scheduledId=id;long token=++scheduledToken;Object target=mc().level;String targetScope=PartyNightShowSetup.scope(),hash=TowerSurveyModel.hashScope(targetScope),dimension=PartyNightShowSetup.dimension();
+        // The same verified manually prepared pair can be leased without flicker or rebuilding meshes.
+        if(sameVerifiedPair(oldFile,newFile)&&TowerSurveyRemovals.enabled()&&removalScope.equals(manualScope(plan))){notice("Already prepared; existing manual overlay retained through the countdown and show.");return true;}
+        if(sameVerifiedPair(oldFile,newFile)&&plan.radius()==0){suspended=snapshot();TowerSurveyRemovals.disable();removalScope="";scheduledMask=delta.removals();applyScheduledMask(plan);return true;}
         CompletableFuture.supplyAsync(()->{try{
             var old=TowerSurveyModel.read(oldFile);var now=TowerSurveyModel.read(newFile);
             var compared=TowerSurveyDelta.compare(old,now,hash,dimension,false);
@@ -80,14 +99,46 @@ final class TowerSurveyOverlay{
             if(token!=scheduledToken||!scheduledId.equals(id))return;
             if(!remote()||mc().level!=target||!targetScope.equals(PartyNightShowSetup.scope())){endScheduled(id);return;}
             if(error!=null){notice("Scheduled preparation not loaded: "+(error.getCause()==null?error.getMessage():error.getCause().getMessage()));endScheduled(id);return;}
-            suspended=new SavedOverlay(delta,colours,scope,description,world,baselinePath,capturedPath,removalScope,TowerSurveyRemovals.currentMask(),projectionSource);
+            suspended=snapshot();
             TowerSurveyRemovals.disable();delta=result.delta();colours=delta.palette().stream().mapToInt(TowerSurveyOverlay::color).toArray();scope=targetScope;description=plan.captured()+" minus "+plan.baseline()+" (scheduled)";world=target;baselinePath=oldFile;capturedPath=newFile;removalScope="";scheduledMask=result.mask();projectionSource=result.projectionSource();PartyNightShow.overlayGeometryChanged();
-            if(scheduledMask==null)notice("Scheduled additions visible, but full removals exceed the safe candidate limit. Configure an explicit smaller preparation radius.");
-            else if(scheduledMask.count()==0)notice("Scheduled additions visible; no known removals in the configured region.");
-            else if(TowerSurveyRemovals.enable(mc().level,scheduledMask)){removalScope="scheduled verified "+plan.scopeLabel();notice("Scheduled preparation ON: "+delta.added()+" additions, "+delta.changed()+" changes, "+scheduledMask.count()+" verified removal candidates.");}
-            else notice("Scheduled additions visible; removal mask waiting for the terrain renderer.");
+            applyScheduledMask(plan);
         }));
         return true;
+    }
+    private static void applyScheduledMask(TowerShowPreparation.Plan plan){
+        if(scheduledMask==null)notice("Scheduled additions visible, but full removals exceed the safe candidate limit. Configure an explicit smaller preparation radius.");
+        else if(scheduledMask.count()==0)notice("Scheduled additions visible; no known removals in the configured region.");
+        else if(TowerSurveyRemovals.enable(mc().level,scheduledMask)){removalScope=manualScope(plan);notice("Scheduled preparation ON: "+delta.added()+" additions, "+delta.changed()+" changes, "+scheduledMask.count()+" verified removal candidates.");}
+        else notice("Scheduled additions visible; removal mask waiting for the terrain renderer.");
+    }
+    /** Explicit manual application: compare before replacing the current visual overlay. */
+    static int applyPrepared(TowerShowPreparation.Plan plan,FabricClientCommandSource src){
+        if(plan==null||!remote())return say(src,"Join the original multiplayer destination and configure this stage's preparation first.",false);
+        if(scheduling()||comparisonBusy())return say(src,"Wait for or cancel the current preparation first.",false);
+        final Path oldFile,newFile;try{oldFile=input(plan.baseline());newFile=input(plan.captured());if(oldFile.equals(newFile))throw new IOException("Choose distinct survey files.");}catch(IOException e){return say(src,e.getMessage(),false);}
+        if(sameVerifiedPair(oldFile,newFile)&&TowerSurveyRemovals.enabled()&&removalScope.equals(manualScope(plan)))return say(src,"This preparation is already visible. No reload needed.",true);
+        if(sameVerifiedPair(oldFile,newFile)&&plan.radius()==0){TowerSurveyRemovals.disable();removalScope="";applyManualMask(plan,delta.removals());return say(src,"Existing verified pair reused; prepared removal mask updated locally.",true);}
+        Object target=mc().level;String targetScope=PartyNightShowSetup.scope(),hash=TowerSurveyModel.hashScope(targetScope),dimension=PartyNightShowSetup.dimension();long token=++generation;loading=true;
+        CompletableFuture.supplyAsync(()->{try{
+            var old=TowerSurveyModel.read(oldFile);var now=TowerSurveyModel.read(newFile);
+            var compared=TowerSurveyDelta.compare(old,now,hash,dimension,false);
+            var mask=plan.radius()==0?compared.removals():TowerSurveyDelta.scopedRemovals(old,now,hash,dimension,plan.x(),plan.y(),plan.z(),plan.radius());
+            return new ScheduledResult(compared,mask,TowerSurveyProjectionSource.create(old,now));
+        }catch(IOException e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((result,error)->mc().execute(()->{
+            if(token!=generation)return;loading=false;
+            if(!remote()||mc().level!=target||!targetScope.equals(PartyNightShowSetup.scope()))return;
+            if(error!=null){notice("Preparation not loaded: "+(error.getCause()==null?error.getMessage():error.getCause().getMessage())+". Previous overlay unchanged.");return;}
+            TowerSurveyRemovals.disable();delta=result.delta();colours=delta.palette().stream().mapToInt(TowerSurveyOverlay::color).toArray();scope=targetScope;description=plan.captured()+" minus "+plan.baseline()+" (prepared)";world=target;baselinePath=oldFile;capturedPath=newFile;removalScope="";projectionSource=result.projectionSource();PartyNightShow.overlayGeometryChanged();
+            applyManualMask(plan,result.mask());
+        }));
+        return say(src,"Loading the saved survey preparation locally. No real blocks will be changed.",true);
+    }
+    private static void applyManualMask(TowerShowPreparation.Plan plan,TowerSurveyRemovalMask mask){
+        preparedPendingMask=null;preparedPendingScope="";
+        if(mask==null)notice("Prepared additions visible; full removals exceed the safe limit. Set a fixed near preparation radius.");
+        else if(mask.count()==0)notice("Prepared additions visible; no verified removal candidates.");
+        else if(TowerSurveyRemovals.enable(mc().level,mask)){removalScope=manualScope(plan);notice("Prepared "+delta.added()+" additions, "+delta.changed()+" changes, "+mask.count()+" verified removal candidates. Visual only.");}
+        else {preparedPendingMask=mask;preparedPendingScope=manualScope(plan);notice("Prepared additions visible; removal mask will activate when terrain rendering is ready.");}
     }
     private record ScheduledResult(TowerSurveyDelta.Delta delta,TowerSurveyRemovalMask mask,TowerSurveyProjectionSource projectionSource){}
     private record ManualResult(TowerSurveyDelta.Delta delta,TowerSurveyProjectionSource projectionSource){}
@@ -133,7 +184,7 @@ final class TowerSurveyOverlay{
         if(value.legacy())return say(src,"Cannot hide removals for a legacy/unverified source. Keep changed-block overlay, or recapture with verified source identity.",false);
         if(mask==null)return say(src,"Over "+TowerSurveyRemovalMask.MAX_REMOVED+" removal candidates. Use /amap show surveyoverlay removals near 24 for a fixed local scope.",false);
         if(mask.count()==0)return say(src,"No known removed blocks in the compared surveys.",false);
-        removalGeneration++;removalLoading=false;
+        preparedPendingMask=null;preparedPendingScope="";removalGeneration++;removalLoading=false;
         if(!TowerSurveyRemovals.enable(mc().level,mask))return say(src,"This world's vanilla/Sodium removal render hook is not ready. Wait for terrain to load and retry; no removal mask enabled.",false);
         removalScope="full verified comparison";
         return say(src,"Visual removals ON: "+mask.count()+" verified candidates across "+mask.sections()+" sections. Only matching live block IDs hide; nearby meshes refresh in batches. No server effects/collision changes. /amap show surveyoverlay removals off restores rendering.",true);
@@ -145,7 +196,7 @@ final class TowerSurveyOverlay{
         var p=mc().player.blockPosition();int x=p.getX(),y=p.getY(),z=p.getZ();
         String hash=TowerSurveyModel.hashScope(scope),dim=PartyNightShowSetup.dimension();
         Path baseline=baselinePath,captured=capturedPath;Object target=world;long token=++removalGeneration;
-        TowerSurveyRemovals.disable();removalScope="";removalLoading=true;
+        preparedPendingMask=null;preparedPendingScope="";TowerSurveyRemovals.disable();removalScope="";removalLoading=true;
         CompletableFuture.supplyAsync(()->{try{return TowerSurveyDelta.scopedRemovals(TowerSurveyModel.read(baseline),TowerSurveyModel.read(captured),hash,dim,x,y,z,radius);}
             catch(IOException e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((mask,error)->mc().execute(()->{
             if(token!=removalGeneration)return;removalLoading=false;
@@ -176,7 +227,7 @@ final class TowerSurveyOverlay{
             .then(ClientCommands.literal("refresh").executes(c->say(c.getSource(),TowerSurveyRemovals.refresh()?"Rebuilding the same verified removal mask (no new candidates).":"No active removal mask.",TowerSurveyRemovals.enabled())))
             .then(ClientCommands.literal("on").executes(c->removalOn(c.getSource())))
             .then(ClientCommands.literal("near").then(ClientCommands.argument("radius",IntegerArgumentType.integer(8,32)).executes(c->removalNear(c.getSource(),IntegerArgumentType.getInteger(c,"radius")))))
-            .then(ClientCommands.literal("off").executes(c->{if(scheduling())return say(c.getSource(),"Scheduled show controls removals until it finishes or is canceled.",false);removalGeneration++;removalLoading=false;removalScope="";TowerSurveyRemovals.disable();return say(c.getSource(),"Visual removals OFF; original terrain meshes refreshing. Changed-solid hologram retained.",true);})));
+            .then(ClientCommands.literal("off").executes(c->{if(scheduling())return say(c.getSource(),"Scheduled show controls removals until it finishes or is canceled.",false);preparedPendingMask=null;preparedPendingScope="";removalGeneration++;removalLoading=false;removalScope="";TowerSurveyRemovals.disable();return say(c.getSource(),"Visual removals OFF; original terrain meshes refreshing. Changed-solid hologram retained.",true);})));
         root.then(ClientCommands.literal("appearance").executes(c->say(c.getSource(),"Appearance: "+(appearanceBlocks?"native Minecraft blocks":"colored holograms")+". Use appearance blocks or holograms.",true))
             .then(ClientCommands.literal("blocks").executes(c->{appearanceBlocks=true;return say(c.getSource(),"Native Minecraft block appearance: cached section meshes, up to "+TowerSurveyMeshPlan.MAX_FRAME_QUADS+" baked quads per frame; no real blocks changed.",true);}))
             .then(ClientCommands.literal("holograms").executes(c->{appearanceBlocks=false;return say(c.getSource(),"Fast colored hologram appearance, nearest 30,000 visible faces. No real blocks changed.",true);})));

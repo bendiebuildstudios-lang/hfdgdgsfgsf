@@ -172,12 +172,11 @@ public final class PartyNightShow {
         if(selected.warp().isBlank())return feedback(src,"Set the arrival warp with /amap show warp "+selected.name()+" <warp> first.",false);
         var viewer=selected.viewer();
         if(viewer==null)return feedback(src,"Set the audience circle center with /amap show viewer "+selected.name()+" first.",false);
-        var preparation=TowerShowPreparation.plan(selected);
         int result=ShowSchedule.schedule("tower","Avengers: Power the Night",selected.name(),selected.warp(),minutes,src,()->{
             if(stage!=null||pending!=null||PartyStageShow.active()||PartyParade.active()){notice("The scheduled night show could not start because another show is running.");return;}
             request(src,selected.name(),false);
         },payload->{String phase=payload.get("showSchedule").getAsString(),id=payload.get("id").getAsString();
-            if(phase.equals("announce")){TowerShowPreparation.attach(payload,preparation);TowerShowPreparation.announcement(id,selected.name(),preparation,payload.get("due").getAsLong(),null);}else if(phase.equals("starting"))TowerShowPreparation.starting(id);else if(phase.equals("cancel"))TowerShowPreparation.end(id);
+            if(phase.equals("announce")){var preparation=TowerShowPreparation.planForSchedule(selected);TowerShowPreparation.attach(payload,preparation);if(preparation!=null)TowerShowPreparation.announcement(id,selected.name(),preparation,payload.get("due").getAsLong(),null);else notice("No enabled verified survey preparation saved for "+selected.name()+". Configure /amap show prepareoverlay set "+selected.name()+" <captured.csv.gz> <baseline.csv.gz> or remember an active verified pair.");}else if(phase.equals("starting"))TowerShowPreparation.starting(id);else if(phase.equals("cancel"))TowerShowPreparation.end(id);
             ShowSchedule.circlePayload(payload,viewer.x(),viewer.y(),viewer.z(),selected.watchRadius());if(selected.preshow()&&"announce".equals(phase)){var p=PartyNightShowSetup.encodeStage(selected);p.remove("projectionMarkers");p.remove("projectionMarkersRadius");p.remove("projectionMarkersOnly");payload.add("preshowStage",p);}PartyGamesRelayClient.sendNightShowEvent(payload);TowerShowPreparation.publicSchedule(payload);});
         if(result>0)ShowSchedule.setCircle("tower",viewer.x(),viewer.y(),viewer.z(),selected.watchRadius());
         return result;
@@ -203,7 +202,7 @@ public final class PartyNightShow {
         if(!practice&&PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost())
             return feedback(source,"The party host starts the shared show. Use /amap show test for a local rehearsal.",false);
         if(stage!=null){if(shared&&!remote)publish(false);clear();}
-        if(!practice&&!TowerShowPreparation.activeFor(selected.name()))TowerShowPreparation.announcement(UUID.randomUUID().toString(),selected.name(),TowerShowPreparation.plan(selected),System.currentTimeMillis(),null);
+        if(!practice&&!TowerShowPreparation.activeFor(selected.name()))TowerShowPreparation.announcement(UUID.randomUUID().toString(),selected.name(),TowerShowPreparation.planForSchedule(selected),System.currentTimeMillis(),null);
         clearPreshowPreview();hideProjectionPreview();PartyNightShowSetup.hideAlignmentOutline();pending=new Pending(selected,c.level,practice);ensureData();
         if(data!=null){beginPending();return feedback(source,"Night show starts in four seconds.",true);}
         return feedback(source,"Loading the installed night show reference.",true);

@@ -590,6 +590,7 @@ public final class PartyStageShow {
     }
     private static VillainsTheatreScenic.Layout theatreLayout;
     private static List<VillainsTheatreScenic.Quad> theatreQuads=List.of();
+    private static List<VillainsTheatreScenic.Quad> theatreCruellaQuads=List.of();
     private static VillainsTheatreScenic.Section scenicSection(Bounds area,PartyNightShowSetup.Facing facing,Point origin,float rx,float rz,float nx,float nz,boolean floor){
         Point p=area.at(facing,.5,area.minY()+(floor?1:0),0);
         double x=p.x-origin.x,z=p.z-origin.z;
@@ -610,8 +611,11 @@ public final class PartyStageShow {
                 scenicSection(s.floor,s.facing,origin,rx,rz,nx,nz,true),
                 scenicSection(s.backdrop,s.facing,origin,rx,rz,nx,nz,false),
                 scenicSection(s.upper,s.facing,origin,rx,rz,nx,nz,false),custom);
-            if(!next.equals(theatreLayout)){theatreQuads=VillainsTheatreScenic.build(next);theatreLayout=next;}
-            final var mesh=theatreQuads;
+            if(!next.equals(theatreLayout)){theatreQuads=VillainsTheatreScenic.build(next);var combined=new java.util.ArrayList<VillainsTheatreScenic.Quad>(theatreQuads);combined.addAll(VillainsTheatreScenic.buildCruella(next));theatreCruellaQuads=java.util.List.copyOf(combined);theatreLayout=next;}
+            final long scenicMs=elapsed();
+            final var scenicRef=data;
+            final boolean cruella=running&&scenicRef!=null&&scenicMs>=52_000&&scenicMs<Math.min(179_000,scenicRef.durationMs())&&scenicRef.pair(scenicMs).a().actors().stream().anyMatch(actor->"cruella".equalsIgnoreCase(actor.role()));
+            final var mesh=cruella?theatreCruellaQuads:theatreQuads;
             ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(CANVAS),(p,out)->{
                 for(var q:mesh){var n=q.normal();int color=q.color();
                     scenicVertex(out,p,q.a(),n,rx,rz,nx,nz,0,1,color);scenicVertex(out,p,q.b(),n,rx,rz,nx,nz,1,1,color);

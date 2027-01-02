@@ -44,10 +44,15 @@ final class StageActorMotion {
     static Sample sample(StageShowFrames.Data ref,StageShowFrames.Actor fallback,long ms,double width,double depth){
         var actor=position(ref,ms,fallback.id(),fallback);var pair=ref.pair(ms);
         var key=StageActorOverrides.at(actor.id(),ms);
-        var voice=pair.a().actors().size()==1?StageActorMotionMath.speech(t->{
-            long time=Math.max(0,Math.min(ref.durationMs(),t));var cue=ref.pair(time).a().actors();
-            return cue.size()==1&&cue.getFirst().id().equals(actor.id())?ref.speechAt(time):0;
-        },ms):new StageActorMotionMath.Nod(0,0);
+        Map<Long,Double> voiceSamples=new HashMap<>();
+        var voice=StageActorMotionMath.speech(t->voiceSamples.computeIfAbsent(t,time->{
+            if(time<0||time>ref.durationMs())return 0d;
+            var cue=ref.pair(time).a().actors();
+            boolean[] gesture=new boolean[cue.size()];
+            for(int i=0;i<gesture.length;i++)gesture[i]=cue.get(i).armsUp();
+            int speaker=StageActorMotionMath.speaker(gesture);
+            return speaker>=0&&cue.get(speaker).id().equals(actor.id())?(double)ref.speechAt(time):0d;
+        }),ms);
         // A late joiner or host clock correction samples the same exact pose.
         long lo=Math.max(0,ms-45),hi=Math.min(ref.durationMs(),ms+45);
         var previous=position(ref,lo,actor.id(),actor);var next=position(ref,hi,actor.id(),actor);
