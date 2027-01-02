@@ -25,8 +25,10 @@ for entry in ids:
             parts=sorted(folder.glob("*.part"),key=lambda p:int(p.stem))
             assert parts and [int(p.stem) for p in parts]==list(range(len(parts))), (id,"missing bundled audio chunk")
             assert parts[0].read_bytes().startswith(b"OggS"), (id,"not Ogg audio")
-            assert all(p.stat().st_size==524288 for p in parts[:-1]), (id,"bad bundled chunk size")
-            assert 0<parts[-1].stat().st_size<=524288, (id,"bad final bundled audio chunk")
+            part_size=parts[0].stat().st_size if len(parts)>1 else 1048576
+            assert part_size in (524288,1048576), (id,"unsupported bundled chunk size")
+            assert all(p.stat().st_size==part_size for p in parts[:-1]), (id,"bad bundled chunk size")
+            assert 0<parts[-1].stat().st_size<=part_size, (id,"bad final bundled audio chunk")
         else:
             event=events[audio]
             for sound in event["sounds"]:
@@ -44,5 +46,15 @@ for entry in ids:
             assert side in (0,1) and 0<=ms<=chart["durationMs"],(id,label,ms,side)
             assert ms-last[side]>=35,(id,label,ms,side,"same-side timing")
             last[side]=ms
-print("Ride catalog and chart/audio relationships validated:",len(seen))
+    lighting=chart.get("lighting",{})
+    assert set(lighting).issubset(chart["charts"]), (id,"light difficulty")
+    assert sum(map(len,lighting.values()))<=12000, (id,"too many authored events")
+    for label,light in lighting.items():
+        assert 0<len(light)<=5000 and light==sorted(light,key=lambda e:e["ms"]), (id,label,"light event order/count")
+        assert all(0<=e["ms"]<=chart["durationMs"] and 0<=e["type"]<=4 and 0<=e["value"]<=12 and 0<=e["brightness"]<=1 for e in light), (id,label,"invalid light")
+alone=json.loads((base/"ride/bs_865.json").read_text())
+assert len(alone["lighting"]["hard"])==26
+assert all(e["ms"]<alone["charts"]["hard"][0]["ms"] for e in alone["lighting"]["hard"])
+assert alone["lighting"]["hard"][0]["ms"]==492
+print("Ride catalog and chart/audio/lighting relationships validated:",len(seen))
 PY

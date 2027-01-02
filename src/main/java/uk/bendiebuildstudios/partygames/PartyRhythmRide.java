@@ -92,6 +92,7 @@ public final class PartyRhythmRide {
     private static Arena arena;
     private static RhythmEngine game;
     private static RhythmRideEffects.Timeline lightTimeline=RhythmRideEffects.Timeline.EMPTY;
+    private static final Map<String,Map<Difficulty,RhythmRideEffects.Timeline>> AUTHORED_LIGHTING=new HashMap<>();
     private static float endGlowZ=30.9f;
     private static SimpleSoundInstance audio;
     private static final Gson GSON=new GsonBuilder().setPrettyPrinting().create();
@@ -555,18 +556,19 @@ public final class PartyRhythmRide {
     private static boolean controlLoaded;
     static ControlMode currentControlMode(){
         if(!controlLoaded){controlLoaded=true;try{if(Files.isRegularFile(CONTROL_FILE,LinkOption.NOFOLLOW_LINKS)&&Files.size(CONTROL_FILE)<64)controlMode=ControlMode.valueOf(Files.readString(CONTROL_FILE).strip());}catch(Exception ignored){}}
-        return controlMode;
+        loadTheme();return dimension==RideScenery.Dimension.TWO_D?ControlMode.CLASSIC:controlMode;
     }
+    static ControlMode preferredControlMode(){currentControlMode();return controlMode;}
     static boolean selectControlMode(ControlMode mode){
-        if(mode==null||game!=null&&finishedAt==0)return false;currentControlMode();Path tmp=null;
+        loadTheme();if(mode==null||game!=null&&finishedAt==0||dimension==RideScenery.Dimension.TWO_D&&mode==ControlMode.AIM_PUNCH)return false;currentControlMode();Path tmp=null;
         try{Files.createDirectories(CONTROL_FILE.getParent());tmp=Files.createTempFile(CONTROL_FILE.getParent(),"ride-controls-",".tmp");Files.writeString(tmp,mode.name());
             try{Files.move(tmp,CONTROL_FILE,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,CONTROL_FILE,StandardCopyOption.REPLACE_EXISTING);}
             controlMode=mode;return true;
         }catch(Exception ignored){return false;}finally{if(tmp!=null)try{Files.deleteIfExists(tmp);}catch(IOException ignored){}}
     }
     static ControlMode parseControlMode(JsonObject j){try{return ControlMode.valueOf(j.get("controls").getAsString());}catch(RuntimeException ignored){return ControlMode.CLASSIC;}}
-    private static boolean aimPunch(){return game!=null&&activeControl==ControlMode.AIM_PUNCH&&!recording&&!calibrating&&!lyricOnly();}
-    private static boolean effectiveImmersive(){return immersive&&!aimPunch();}
+    private static boolean aimPunch(){return dimension!=RideScenery.Dimension.TWO_D&&game!=null&&activeControl==ControlMode.AIM_PUNCH&&!recording&&!calibrating&&!lyricOnly();}
+    private static boolean effectiveImmersive(){return immersive;}
     private static float aimTravel(){return Math.max(1f,Math.min(28f,endGlowZ-HIT_PLANE-.35f));}
     private static RideAimPunch.Target aimedTarget(long noteTime){
         var p=Minecraft.getInstance().player;if(p==null||arena==null||game==null)return null;
@@ -575,27 +577,30 @@ public final class PartyRhythmRide {
         return RideAimPunch.select(game.visible(noteTime,lead()),origin,ray,noteTime,lead(),aimTravel(),HIT_PLANE,game.perfectWindow(),game.window());
     }
     private static RideScenery theme=RideScenery.WORLD;
+    private static RideScenery lockedDisneyTheme;
+    static RideScenery disneyTheme(String songId){if(songId==null)return null;Song s=SONGS.get(songId);return RideDisneyCollection.theme(songId,s==null?"":s.title(),s==null?"":s.artist());}
+    static String disneyFilm(String songId){return RideDisneyCollection.film(disneyTheme(songId));}
     private static RideScenery.Dimension dimension=RideScenery.Dimension.THREE_D;
-    private static boolean themeLoaded;
+    private static boolean themeLoaded;private static long nextPremiumThemeCheck;
     private static void loadTheme(){
         if(themeLoaded)return;themeLoaded=true;
         try{
             if(Files.isRegularFile(THEME_FILE,LinkOption.NOFOLLOW_LINKS)&&Files.size(THEME_FILE)<128){
-                String[] parts=Files.readString(THEME_FILE).trim().split("\\s+"); theme=RideScenery.parse(parts[0]); dimension=theme.legacyDimension(); if(parts.length>1){try{dimension=RideScenery.Dimension.parse(parts[1]);}catch(IllegalArgumentException ignored){}} immersive=dimension==RideScenery.Dimension.TWO_D;
+                String[] parts=Files.readString(THEME_FILE).trim().split("\\s+"); theme=RideScenery.parse(parts[0]); if(theme.collectionOnly()||!RideShop.canUseTheme(theme))theme=RideScenery.WORLD;dimension=theme.legacyDimension(); if(parts.length>1){try{dimension=RideScenery.Dimension.parse(parts[1]);}catch(IllegalArgumentException ignored){}} immersive=dimension==RideScenery.Dimension.TWO_D;
             }
         }catch(Exception ignored){}
     }
-    static RideScenery currentTheme(){loadTheme();return theme;}
+    static RideScenery currentTheme(){loadTheme();if(game!=null&&lockedDisneyTheme!=null)return lockedDisneyTheme;if(theme.premium()){long now=System.currentTimeMillis();if(now>=nextPremiumThemeCheck){nextPremiumThemeCheck=now+1000;if(!RideShop.canUseTheme(theme))theme=RideScenery.WORLD;}}return theme;}
     static boolean immersive(){loadTheme();return effectiveImmersive();}
     static RideScenery.Dimension currentDimension(){loadTheme();return dimension;}
     static boolean selectTheme(RideScenery value){return selectTheme(value,currentDimension());}
-    static boolean selectTheme(RideScenery value,RideScenery.Dimension mode){if(value==null||mode==null)return false;
+    static boolean selectTheme(RideScenery value,RideScenery.Dimension mode){if(value==null||mode==null||value.collectionOnly()||!RideShop.canUseTheme(value))return false;
         loadTheme();Path tmp=null;
         try{
             Files.createDirectories(THEME_FILE.getParent());tmp=Files.createTempFile(THEME_FILE.getParent(),"ride-theme-",".tmp");
             Files.writeString(tmp,value.id()+" "+mode.title);
             try{Files.move(tmp,THEME_FILE,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,THEME_FILE,StandardCopyOption.REPLACE_EXISTING);}
-            theme=value;dimension=mode;immersive=mode==RideScenery.Dimension.TWO_D;
+            theme=value;dimension=mode;immersive=mode==RideScenery.Dimension.TWO_D;nextPremiumThemeCheck=System.currentTimeMillis()+1000;
             if(mode==RideScenery.Dimension.SCENIC_3D&&(aimPunch()||value==RideScenery.MEGAPARTY))notice("Scenic bends are for Classic rides outside the stationary Mega Party club. This mode keeps the track straight.");return true;
         }catch(Exception ignored){return false;}finally{if(tmp!=null)try{Files.deleteIfExists(tmp);}catch(IOException ignored){}}
     }
@@ -603,8 +608,9 @@ public final class PartyRhythmRide {
     private static LiteralArgumentBuilder<FabricClientCommandSource> themeCommands(String name){
         var command=ClientCommands.literal(name).executes(c->message(c.getSource(),"View: "+currentTheme().title+". Available: "+String.join(", ",RideScenery.names()),true));
         for(RideScenery.Dimension mode:RideScenery.Dimension.values())command.then(ClientCommands.literal(mode.title.toLowerCase(Locale.ROOT)).executes(c->selectTheme(currentTheme(),mode)?message(c.getSource(),"Ride environment: "+currentTheme().title+" • "+mode.title,true):message(c.getSource(),"Could not save ride environment.",false)));
-        for(RideScenery value:RideScenery.values())command.then(ClientCommands.literal(value.id()).executes(c->selectTheme(value)?message(c.getSource(),"Ride theme: "+value.title+". Song and timing unchanged.",true):message(c.getSource(),"Could not save ride theme; previous theme kept.",false)));
+        for(RideScenery value:RideScenery.values())if(!value.collectionOnly())command.then(ClientCommands.literal(value.id()).executes(c->{if(!RideShop.canUseTheme(value)){RideShop.open(value);return message(c.getSource(),"Unlock this premium environment in the Rhythm Ride shop.",false);}return selectTheme(value)?message(c.getSource(),"Ride theme: "+value.title+". Song and timing unchanged.",true):message(c.getSource(),"Could not save ride theme; previous theme kept.",false);}));
         command.then(ClientCommands.literal("scenic").executes(c->selectTheme(currentTheme(),RideScenery.Dimension.SCENIC_3D)?message(c.getSource(),"Scenic 3D route: distant turns, rises and falls; hit timing unchanged.",true):message(c.getSource(),"Could not save scenic route.",false)));
+        command.then(ClientCommands.literal("fruit_ninja").executes(c->{if(!RideShop.canUseTheme(RideScenery.FRUITNINJA)){RideShop.open(RideScenery.FRUITNINJA);return message(c.getSource(),"Unlock this premium environment in the Rhythm Ride shop.",false);}return selectTheme(RideScenery.FRUITNINJA)?message(c.getSource(),"Ride theme: Fruit Ninja.",true):message(c.getSource(),"Could not save environment.",false);}));
         command.then(ClientCommands.literal("mega_party").executes(c->selectTheme(RideScenery.MEGAPARTY)?message(c.getSource(),"Ride theme: Mega Party.",true):message(c.getSource(),"Could not save ride theme.",false)));
         return command;
     }
@@ -637,6 +643,7 @@ public final class PartyRhythmRide {
         }
         if(variants.isEmpty())throw new IllegalArgumentException("No supported difficulty");
         SONGS.put(id,new Song(id,title,artist,sound,duration,Map.copyOf(variants),RhythmRideEffects.Timeline.from(lightingTimes)));
+        var authored=new EnumMap<Difficulty,RhythmRideEffects.Timeline>(Difficulty.class);for(var d:variants.keySet()){var timeline=RideBeatSaberImport.lightingTimeline(j,d.name().toLowerCase(Locale.ROOT),duration);if(timeline!=null)authored.put(d,timeline);}if(authored.isEmpty())AUTHORED_LIGHTING.remove(id);else AUTHORED_LIGHTING.put(id,Map.copyOf(authored));
         if(j.has("lyrics")&&j.get("lyrics").isJsonArray()){
             var cues=new ArrayList<RideLyrics.Cue>();for(var el:j.getAsJsonArray("lyrics")){try{if(cues.size()>=1000)break;var cue=el.getAsJsonObject();cues.add(new RideLyrics.Cue(cue.get("ms").getAsLong(),cue.get("text").getAsString()));}catch(Exception ignored){}}
             EMBEDDED_LYRICS.put(id,RideLyrics.sorted(cues));
@@ -692,7 +699,7 @@ public final class PartyRhythmRide {
     static void refreshSongLibrary(){if(game==null&&!importing&&!librarySyncing)reloadSongs();}
     private static void reloadSongs(){
         List<RideShop.Product> rideShopSongs=new ArrayList<>();Set<String> localRideIds=new HashSet<>();
-        SONGS.clear();EMBEDDED_LYRICS.clear();
+        SONGS.clear();EMBEDDED_LYRICS.clear();AUTHORED_LIGHTING.clear();
         try{var r=Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath(MOD,"ride/catalog.json"));
             if(r.isPresent())try(var reader=new InputStreamReader(r.get().open(),StandardCharsets.UTF_8)){JsonElement root=JsonParser.parseReader(reader);JsonArray ids=root.isJsonArray()?root.getAsJsonArray():root.getAsJsonObject().getAsJsonArray("songs");
                 for(JsonElement e:ids){if(e.isJsonPrimitive())loadResource(e.getAsString());else loadResource(e.getAsJsonObject().get("id").getAsString());}}
@@ -744,7 +751,7 @@ public final class PartyRhythmRide {
     static boolean invitedStart(PartyRideInvites.SongSpec spec,String id,String host,long wall){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null||lyricMarkers!=null||lyricPreview||SharedPartyGame.busy()||!partyChartAvailable(spec)){notice("Finish the current game and load the same invited song chart first.");return false;}
         Song s=SONGS.get(spec.id());Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat before starting.");return false;}
-        stop(false);selectedSong=s.id();install(s,spec.difficulty(),a,id,host,wall);activeControl=spec.controls();return true;
+        stop(false);selectedSong=s.id();install(s,spec.difficulty(),a,id,host,wall);activeControl=dimension==RideScenery.Dimension.TWO_D?ControlMode.CLASSIC:spec.controls();return true;
     }
     static void invitedScore(String actor,int score,double accuracy,int combo){if(game!=null&&SCORES.size()<65)SCORES.put(actor,new Result(score,accuracy,combo));}
     private static int signature(RhythmEngine.Chart c){return Objects.hash(c.id(),c.durationMs(),c.difficulty().name(),c.notes());}
@@ -793,7 +800,7 @@ public final class PartyRhythmRide {
         Invite i=invitation;if(game==null)reloadSongs();Song s=SONGS.get(i.id());if(s==null||!s.charts().containsKey(i.difficulty())||signature(s.charts().get(i.difficulty()))!=i.signature()){notice("You need the same song pack and chart version as the host.");return false;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){notice("Leave the other minigame first.");return false;}
         Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat first.");return false;}
-        stop(true);install(s,i.difficulty(),a,i.session(),i.host(),i.wall());activeControl=i.controls();invitation=null;return true;
+        stop(true);install(s,i.difficulty(),a,i.session(),i.host(),i.wall());activeControl=dimension==RideScenery.Dimension.TWO_D?ControlMode.CLASSIC:i.controls();invitation=null;return true;
     }
     /** Place the luminous portal just in front of the real end wall, not behind it.
      * This keeps the end glow visible in small existing black-box ride rooms. */
@@ -810,8 +817,9 @@ public final class PartyRhythmRide {
         GameViewOverrides.release("ride",mc);
     }
     private static void install(Song s,Difficulty d,Arena a,String id,String host,long wall){
+        lockedDisneyTheme=RideDisneyCollection.theme(s.id(),s.title(),s.artist());
         watching=false;watchIndex=0;activeControl=currentControlMode();
-        var mc=Minecraft.getInstance();loadHitSound();restoreRideFov(mc);GameViewOverrides.acquire("ride",mc);arena=alignStartedSeat(a);game=new RhythmEngine(s.charts().get(d),d==Difficulty.EASY?390:d==Difficulty.NORMAL?320:230,d==Difficulty.EASY?180:d==Difficulty.NORMAL?145:100,d==Difficulty.EASY?265:d==Difficulty.NORMAL?220:165);tuning=tuneFor(s.id());loadLyricOffsets();lyrics=lyricsFor(s.id());calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=s.lighting();endGlowZ=visibleGlowEnd(arena);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
+        var mc=Minecraft.getInstance();loadHitSound();restoreRideFov(mc);GameViewOverrides.acquire("ride",mc);arena=alignStartedSeat(a);game=new RhythmEngine(s.charts().get(d),d==Difficulty.EASY?390:d==Difficulty.NORMAL?320:230,d==Difficulty.EASY?180:d==Difficulty.NORMAL?145:100,d==Difficulty.EASY?265:d==Difficulty.NORMAL?220:165);tuning=tuneFor(s.id());loadLyricOffsets();lyrics=lyricsFor(s.id());calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=AUTHORED_LIGHTING.getOrDefault(s.id(),Map.of()).getOrDefault(d,s.lighting());endGlowZ=visibleGlowEnd(arena);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
     }
     static void stop(boolean announce){
         boolean wasWatch=watching;
@@ -820,7 +828,7 @@ public final class PartyRhythmRide {
         restoreRideFov(Minecraft.getInstance());
         if(PartyRideInvites.inMatch(session))PartyRideInvites.rideStopped(session);else if(announce&&!session.isBlank()&&sessionHost.equals(PartyGamesRelayClient.playerId())&&PartyGamesRelayClient.isConnected()){JsonObject j=new JsonObject();j.addProperty("kind","stop");j.addProperty("session",session);PartyGamesRelayClient.sendRideEvent(j,true);}
         if(audio!=null){try{Minecraft.getInstance().getSoundManager().stop(audio);}catch(RuntimeException ignored){}audio=null;}
-        game=null;watching=false;watchIndex=0;lyrics=List.of();calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;tuning=RideTuning.DEFAULT;lightTimeline=RhythmRideEffects.Timeline.EMPTY;arena=null;world=null;session=sessionHost="";finishedAt=finishElapsed=0;BURSTS.clear();SCORES.clear();consumed=down=0;
+        game=null;lockedDisneyTheme=null;watching=false;watchIndex=0;lyrics=List.of();calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;tuning=RideTuning.DEFAULT;lightTimeline=RhythmRideEffects.Timeline.EMPTY;arena=null;world=null;session=sessionHost="";finishedAt=finishElapsed=0;BURSTS.clear();SCORES.clear();consumed=down=0;
         if(wasWatch&&announce&&Minecraft.getInstance().level!=null)Minecraft.getInstance().execute(PartyRhythmRideScreen::reopenComparison);
     }
     static long elapsed(){return game==null?0:finishedAt>0?finishElapsed:(System.nanoTime()-startNano)/1_000_000;}
@@ -967,7 +975,7 @@ public final class PartyRhythmRide {
         }
         root.then(ClientCommands.literal("controls").executes(c->message(c.getSource(),"Ride controls: "+currentControlMode().title,true))
             .then(ClientCommands.literal("classic").executes(c->message(c.getSource(),selectControlMode(ControlMode.CLASSIC)?"Classic controls selected.":"Stop the ride before changing controls.",currentControlMode()==ControlMode.CLASSIC)))
-            .then(ClientCommands.literal("aim").executes(c->message(c.getSource(),selectControlMode(ControlMode.AIM_PUNCH)?"Aim & Punch selected: uses 3D scenery and left click for both colors.":"Stop the ride before changing controls.",currentControlMode()==ControlMode.AIM_PUNCH))));
+            .then(ClientCommands.literal("aim").executes(c->message(c.getSource(),selectControlMode(ControlMode.AIM_PUNCH)?"Aim & Punch selected: uses 3D scenery and left click for both colors.":"Aim & Punch requires 3D or Scenic3D; stop any running ride first.",currentControlMode()==ControlMode.AIM_PUNCH))));
         root.then(ClientCommands.literal("stop").executes(c->{stop(true);return 1;})).then(ClientCommands.literal("leave").executes(c->{stop(true);return 1;})).then(ClientCommands.literal("join").executes(c->join()?1:0));
         var calibration=ClientCommands.literal("calibrate").executes(c->calibrate(availableDifficulty(Difficulty.NORMAL))?1:0);
         for(var d:Difficulty.values())calibration.then(ClientCommands.literal(d.name().toLowerCase(Locale.ROOT)).executes(c->calibrate(d)?1:0));root.then(calibration);
@@ -1034,6 +1042,7 @@ public final class PartyRhythmRide {
         scenery.draw((x,y,bw,bh,c)->rect(g,x,y,bw,bh,c),w,h,t,light);
         RideShop.overlay(g,w,h,t,scenery);
         int cx=w/2,hy=h*35/100,nearY=h*78/100;double max=Math.min(w*.45,h*.69);
+        drawRoad(g,cx,hy,nearY,h,max);
         // Tiny streaks live outside the two gameplay rails; depth brings them toward the rider.
         int sparkBudget=scenery==RideScenery.MEGAPARTY?16:RhythmRideEffects.MAX_SPARKS,sparksDrawn=0;
         if(finishedAt==0)for(var s:RhythmRideEffects.sparks(t,31f)){
@@ -1046,12 +1055,12 @@ public final class PartyRhythmRide {
         }
         for(int layer=0;layer<3;layer++){
             int radius=Math.max(2,(int)((9-layer*3)*(1+.14*light)));int y=hy-7;
-            rect(g,cx-radius,y-radius,radius*2,radius*2,RhythmRideEffects.farLight(light,layer));
+            rect(g,cx-radius,y-radius,radius*2,radius*2,(lightTimeline.authored()?RhythmRideEffects.farLight(light,layer,lightTimeline.tint(t)):RhythmRideEffects.farLight(light,layer)));
         }
         for(int i=17;i>=0;i--){double z=(i-(Math.max(0,t)%155)/155.0)/18.0;double p=1-z;int y=hy+(int)((nearY-hy)*p*p),width=(int)(max*(.04+.96*p*p));int thick=Math.max(1,(int)(5*p));rect(g,cx-width,y,width*2,thick,0xff252a36);for(int side=-1;side<=1;side+=2)rect(g,cx+side*width/2-2,y,4,thick+4,0xff777a8e);}
         // rails and neon lane lines via perspective strips
         drawRailStrips(g,cx,hy,nearY,max);
-        long noteTime=chartTime(t);var visible=recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead());for(int i=visible.size()-1;i>=0;i--){var n=visible.get(i);double p=1-depth(n.ms(),noteTime);double k=.035+.965*p*p;int y=hy+(int)((nearY-hy)*k),x=cx+(int)((n.lane()==0?-1:1)*max*.55*k),s=Math.max(3,(int)(Math.min(62,h*.20)*k));int c=RideShop.blockColor(n.lane());rect(g,x-s/2-2,y-s/2-2,s+4,s+4,0xff1c1e2d);rect(g,x-s/2,y-s/2,s,s,c);rect(g,x-s/2+2,y-s/2+2,Math.max(1,s-4),Math.max(1,s/6),WHITE);}
+        long noteTime=chartTime(t);var visible=recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead());for(int i=visible.size()-1;i>=0;i--){var n=visible.get(i);double p=1-depth(n.ms(),noteTime);double k=.035+.965*p*p;int y=hy+(int)((nearY-hy)*k),x=cx+(int)((n.lane()==0?-1:1)*max*.55*k),s=Math.max(3,(int)(Math.min(62,h*.20)*k));int c=RideShop.blockColor(n.lane());if(scenery==RideScenery.FRUITNINJA)RidePremiumTargets.draw2D((a,b,ww,hh,cc)->rect(g,a,b,ww,hh,cc),x,y,s,RidePremiumTargets.fruit(n.ms(),n.lane()),c);else{rect(g,x-s/2-2,y-s/2-2,s+4,s+4,0xff1c1e2d);rect(g,x-s/2,y-s/2,s,s,c);rect(g,x-s/2+2,y-s/2+2,Math.max(1,s-4),Math.max(1,s/6),WHITE);}}
         for(int side=0;side<2;side++){int x=cx+(int)((side==0?-1:1)*max*.55),s=Math.max(14,(int)Math.min(68,h*.23));rect(g,x-s/2,nearY+s/2,s,3,color(side));}
         for(Burst b:BURSTS){long age=t-b.at();if(age<0||age>400)continue;int x=cx+(int)((b.side()==0?-1:1)*max*.55),s=10+(int)(age/12);int c=b.hit()?color(b.side()):0xff626076;rect(g,x-s,nearY-s,2*s,2,c);rect(g,x-s,nearY+s,2*s,2,c);rect(g,x-s,nearY-s,2,2*s,c);rect(g,x+s,nearY-s,2,2*s,c);
             // Animated virtual punch arc along the matching side.
@@ -1060,6 +1069,15 @@ public final class PartyRhythmRide {
     }
     /** Join adjacent perspective rows into bounded, connected strips.
      * This reduces GuiRenderState nodes at high resolution without touching notes. */
+    private static void drawRoad(GuiGraphicsExtractor g,int cx,int hy,int nearY,int end,double max){
+        // Fully opaque, perspective-correct track bed from the horizon to the viewport edge.
+        // Bounded strips match rail projection; the scenery never shows through the lanes.
+        int den=Math.max(1,nearY-hy),step=Math.max(1,(end-hy+119)/120);
+        for(int y=hy;y<end;y+=step){int h=Math.min(step,end-y);double f=(y+h-1-hy)/(double)den;int half=(int)(max*(.055+1.02*f));
+            rect(g,cx-half,y,half*2,h,0xff282b36);
+            int shoulder=Math.max(1,(int)(3*f));rect(g,cx-half,y,shoulder,h,0xff58606a);rect(g,cx+half-shoulder,y,shoulder,h,0xff58606a);
+        }
+    }
     private static void drawRailStrips(GuiGraphicsExtractor g,int cx,int hy,int nearY,double max){
         int end=nearY+20,step=Math.max(1,(end-hy+179)/180),den=Math.max(1,nearY-hy);
         for(int yy=hy;yy<end;yy+=step){
@@ -1265,22 +1283,23 @@ public final class PartyRhythmRide {
                     var target=RideAimPunch.target(n,noteTime,lead(),travel,HIT_PLANE,game.perfectWindow());
                     var p=target.center();float size=RideAimPunch.SIZE,depth=target.depth();
                     float x=(float)p.x()-size*.5f,y=(float)p.y()-size*.5f,z=(float)p.z()-depth*.5f;int col=RideShop.blockColor(n.lane());
-                    boxes.add(new RenderBox(x,y,z,size,size,depth,col));
-                    int edge=Math.abs(n.ms()-noteTime)<=game.perfectWindow()?WHITE:0xff25314e;
+                    if(scenery==RideScenery.FRUITNINJA)RidePremiumTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->boxes.add(new RenderBox(a0,b0,c0,w0,h0,d0,col0)),x,y,z,size,size,depth,RidePremiumTargets.fruit(n.ms(),n.lane()));
+                    else boxes.add(new RenderBox(x,y,z,size,size,depth,col));
+                    int edge=Math.abs(n.ms()-noteTime)<=game.perfectWindow()?WHITE:scenery==RideScenery.FRUITNINJA?col:0xff25314e;
                     float rim=.035f,front=z-.005f;
                     boxes.add(new RenderBox(x,y,front,size,rim,.012f,edge));boxes.add(new RenderBox(x,y+size-rim,front,size,rim,.012f,edge));
-                    boxes.add(new RenderBox(x,y,front,rim,size,.012f,edge));boxes.add(new RenderBox(x+size-rim,y,front,rim,size,.012f,edge));
+                    boxes.add(new RenderBox(x,y,front,rim,size,.012f,scenery==RideScenery.FRUITNINJA?col:edge));boxes.add(new RenderBox(x+size-rim,y,front,rim,size,.012f,scenery==RideScenery.FRUITNINJA?col:edge));
                     if(Math.abs(n.ms()-noteTime)<=game.window()){
                         float q=.42f,th=.035f,zz=HIT_PLANE-.035f,b=(float)p.y()-q,l=(float)p.x()-q,w=q*2;
                         boxes.add(new RenderBox(l,b,zz,w,th,.07f,col));boxes.add(new RenderBox(l,b+w-th,zz,w,th,.07f,col));
                         boxes.add(new RenderBox(l,b,zz,th,w,.07f,col));boxes.add(new RenderBox(l+w-th,b,zz,th,w,.07f,col));
                     }
                 }
-            }else for(var n:recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead())){float z=HIT_PLANE-cubeDepth*.5f+(float)((n.ms()-noteTime)*travel/lead());float x=n.lane()==0?.95f:-1.45f;int col=RideShop.blockColor(n.lane());boxes.add(new RenderBox(x,-.58f,z,.50f,.50f,cubeDepth,col));
+            }else for(var n:recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead())){float z=HIT_PLANE-cubeDepth*.5f+(float)((n.ms()-noteTime)*travel/lead());float x=n.lane()==0?.95f:-1.45f;int col=RideShop.blockColor(n.lane());if(scenery==RideScenery.FRUITNINJA)RidePremiumTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->boxes.add(new RenderBox(a0,b0,c0,w0,h0,d0,col0)),x,-.58f,z,.50f,.50f,cubeDepth,RidePremiumTargets.fruit(n.ms(),n.lane()));else boxes.add(new RenderBox(x,-.58f,z,.50f,.50f,cubeDepth,col));
                 // Contrasting front rim reads as a separate cube even when a second follows close behind.
-                float rim=.045f,front=z-.005f;boxes.add(new RenderBox(x,-.58f,front,.50f,rim,.008f,0xff303044));
-                boxes.add(new RenderBox(x,-.58f+.50f-rim,front,.50f,rim,.008f,0xffe6edff));
-                boxes.add(new RenderBox(x,-.58f,front,rim,.50f,.008f,0xff303044));boxes.add(new RenderBox(x+.50f-rim,-.58f,front,rim,.50f,.008f,0xffb9c8ec));}
+                float rim=.045f,front=z-.005f;int fruitRim=scenery==RideScenery.FRUITNINJA?col:0xff303044;boxes.add(new RenderBox(x,-.58f,front,.50f,rim,.008f,fruitRim));
+                boxes.add(new RenderBox(x,-.58f+.50f-rim,front,.50f,rim,.008f,scenery==RideScenery.FRUITNINJA?col:0xffe6edff));
+                boxes.add(new RenderBox(x,-.58f,front,rim,.50f,.008f,fruitRim));boxes.add(new RenderBox(x+.50f-rim,-.58f,front,rim,.50f,.008f,scenery==RideScenery.FRUITNINJA?col:0xffb9c8ec));}
             for(Burst b:BURSTS){long age=t-b.at();if(age<0||age>400)continue;float x=b.target()==null?(b.side()==0?1.2f:-1.2f):(float)b.target().x(),by=b.target()==null?-.35f:(float)b.target().y(),bz=b.target()==null?2.35f:(float)b.target().z();int c=b.hit()?color(b.side()):0xff77727e;for(int i=0;i<8;i++){double angle=i*Math.PI/4;float r=.15f+age*.0016f;boxes.add(new RenderBox(x+(float)Math.cos(angle)*r,by+(float)Math.sin(angle)*r,bz,.09f,.09f,.09f,c));}}
         }
         // Fullbright, translucent light and streaks, independent from hit/miss particles.
@@ -1293,7 +1312,7 @@ public final class PartyRhythmRide {
             float glowSize=Math.max(.50f,Math.min(1.35f,endGlowZ*.085f));
             for(int layer=0;layer<3;layer++){
                 float radius=(float)(glowSize*(1.55-layer*.43)*(1+.18*pulse)),cy=.58f;
-                effects.add(new RenderBox(-radius,cy-radius,endGlowZ-layer*.035f,radius*2,radius*2,.018f,RhythmRideEffects.farLight(pulse,layer)));
+                effects.add(new RenderBox(-radius,cy-radius,endGlowZ-layer*.035f,radius*2,radius*2,.018f,(lightTimeline.authored()?RhythmRideEffects.farLight(pulse,layer,lightTimeline.tint(t)):RhythmRideEffects.farLight(pulse,layer))));
             }
             float core=(float)(glowSize*(.31+.10*pulse));
             int bright=(int)(210+45*pulse);

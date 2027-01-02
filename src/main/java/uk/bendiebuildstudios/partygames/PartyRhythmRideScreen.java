@@ -30,8 +30,10 @@ public final class PartyRhythmRideScreen extends Screen {
     private long slideStart;
     private int slideDirection,scroll;
     private Page page=Page.MODE,returnPage=Page.MODE;
-    private boolean sharedChoice,returnAfterDifficulty;
+    private boolean sharedChoice,returnAfterDifficulty,disneyOnly;
     private RideScenery.Dimension renderDimension=PartyRhythmRide.currentDimension();
+    private PartyRhythmRide.ControlMode pendingControls;
+    private PartyRhythmRide.ControlMode displayedControls(){return pendingControls!=null?pendingControls:PartyRhythmRide.preferredControlMode();}
     private EditBox search;
     private PartyRhythmRide.Difficulty difficulty=PartyRhythmRide.Difficulty.NORMAL;
     public PartyRhythmRideScreen(){super(Component.literal("Rhythm Ride"));if(!PartyRhythmRide.watching())comparisonReturn=null;}
@@ -39,7 +41,13 @@ public final class PartyRhythmRideScreen extends Screen {
     private int panelWidth(){return Math.max(90,Math.min(560,width-16));}
     private int panelLeft(){return (width-panelWidth())/2;}
     private void stopPreview(){RideLyricCueAudio.stop();previewTarget="";previewRequested="";}
-    private void switchPage(Page p){if(p==Page.MODE||p==Page.SETTINGS||p==Page.RECORD)stopPreview();if(p==Page.MODE||p==Page.SONGS||p==Page.COVERS)returnAfterDifficulty=false;page=p;scroll=0;slideDirection=0;slideFromId="";clearWidgets();init();}
+    static void openDisneyCollection(String songId){
+        if(PartyRhythmRide.active())return;var screen=new PartyRhythmRideScreen();screen.disneyOnly=true;screen.page=Page.SONGS;
+        if(songId!=null&&!songId.isBlank())PartyRhythmRide.chooseSong(songId);Minecraft.getInstance().gui.setScreen(screen);
+    }
+    private void toggleDisney(){stopPreview();disneyOnly=!disneyOnly;query="";switchPage(page);}
+    private boolean lockedFilm(String id){return id!=null&&PartyRhythmRide.disneyTheme(id)!=null;}
+    private void switchPage(Page p){if(p==Page.MODE||p==Page.SETTINGS||p==Page.RECORD)stopPreview();if(p==Page.MODE||p==Page.SONGS||p==Page.COVERS)returnAfterDifficulty=false;if(p==Page.THEMES){renderDimension=PartyRhythmRide.currentDimension();pendingControls=null;}page=p;scroll=0;slideDirection=0;slideFromId="";clearWidgets();init();}
     @Override protected void init(){
         search=null;
         if(page==Page.SONGS&&!PartyRhythmRide.active()){
@@ -73,7 +81,7 @@ public final class PartyRhythmRideScreen extends Screen {
     private List<PartyRhythmRide.SongOption> songs(){
         String q=query.strip().toLowerCase(Locale.ROOT);var groups=new LinkedHashMap<String,List<PartyRhythmRide.SongOption>>();
         for(var song:rawSongs())groups.computeIfAbsent(group(song),k->new ArrayList<>()).add(song);
-        return groups.values().stream().filter(items->items.stream().anyMatch(a->(a.title()+" "+a.artist()+" "+a.id()).toLowerCase(Locale.ROOT).contains(q))).map(this::representative).toList();
+        return groups.values().stream().filter(items->!disneyOnly||items.stream().anyMatch(a->lockedFilm(a.id()))).filter(items->items.stream().anyMatch(a->(a.title()+" "+a.artist()+" "+a.id()+" "+java.util.Objects.toString(PartyRhythmRide.disneyFilm(a.id()),"")).toLowerCase(Locale.ROOT).contains(q))).map(this::representative).toList();
     }
     private PartyRhythmRide.SongOption selected(){return representative(members(rawSelected()));}
     private List<PartyRhythmRide.VariantInfo> chartVariants(PartyRhythmRide.SongOption song,PartyRhythmRide.Difficulty d){return members(song).stream().map(a->PartyRhythmRide.variantInfo(a.id(),d)).filter(java.util.Objects::nonNull).toList();}
@@ -87,7 +95,7 @@ public final class PartyRhythmRideScreen extends Screen {
     }
     private void pickDifficulty(PartyRhythmRide.SongOption song,PartyRhythmRide.Difficulty d){
         var variants=chartVariants(song,d);String id=preferred(song,d,variants);
-        if(!id.isBlank()&&PartyRhythmRide.chooseSong(id)){difficulty=d;var v=variants.stream().filter(a->a.id().equals(id)).findFirst().orElse(null);if(v!=null)previewSelection(id,v.audible());Page next=returnAfterDifficulty?Page.READY:Page.THEMES;returnAfterDifficulty=false;switchPage(next);}
+        if(!id.isBlank()&&PartyRhythmRide.chooseSong(id)){difficulty=d;var v=variants.stream().filter(a->a.id().equals(id)).findFirst().orElse(null);if(v!=null)previewSelection(id,v.audible());Page next=returnAfterDifficulty||lockedFilm(id)?Page.READY:Page.THEMES;returnAfterDifficulty=false;switchPage(next);}
     }
     private void compare(PartyRhythmRide.SongOption song,PartyRhythmRide.Difficulty d){if(PartyGamesClient.authorizedDeveloper()&&chartVariants(song,d).size()>1){compareSong=song;compareDifficulty=d;switchPage(Page.COMPARE);}}
     private void watch(PartyRhythmRide.VariantInfo variant){
@@ -156,7 +164,7 @@ public final class PartyRhythmRideScreen extends Screen {
         if(split){int px=x+listW+8,pw=w-listW-8;box(g,px,sy,pw,Math.max(32,height-sy-29),PANEL);
             int sz=Math.max(16,Math.min(pw-16,height-sy-82)),cx=px+pw/2;
             cover(g,focus,cx-sz/2,sy+7,sz,true);
-            if(focus!=null){text(g,focus.title(),cx,sy+sz+12,WHITE,pw-8);text(g,focus.artist(),cx,sy+sz+23,MUTED,pw-8);
+            if(focus!=null){text(g,focus.title(),cx,sy+sz+12,WHITE,pw-8);text(g,lockedFilm(focus.id())?PartyRhythmRide.disneyFilm(focus.id())+" • LOCKED VIEW":focus.artist(),cx,sy+sz+23,MUTED,pw-8);
                 buttons.add(new Button(cx-sz/2,sy+7,sz,sz,true,()->clickSong(focus)));
             }else text(g,"Click a song to preview",cx,sy+12,MUTED,pw-8);
             difficultyStrip(g,px+5,height-49,pw-10,focus,true,mx,my);
@@ -223,7 +231,7 @@ public final class PartyRhythmRideScreen extends Screen {
             buttons.add(new Button(center-sz/2,cy-sz/2,sz,sz,true,()->clickSong(focus)));
         }
         int yy=cy+sz/2+9,arrowY=yy+24;int aw=Math.min(54,Math.max(23,w/5));
-        text(g,focus.title(),center,yy,WHITE,w-16);text(g,focus.artist()+"  •  "+(i+1)+"/"+list.size(),center,yy+11,MUTED,w-16);
+        text(g,focus.title(),center,yy,WHITE,w-16);text(g,(lockedFilm(focus.id())?PartyRhythmRide.disneyFilm(focus.id())+" • LOCKED VIEW":focus.artist())+"  •  "+(i+1)+"/"+list.size(),center,yy+11,MUTED,w-16);
         button(g,"◀",center-aw-14,arrowY,aw,20,false,list.size()>1&&!anim,mx,my,()->swipe(-1));
         button(g,"▶",center+14,arrowY,aw,20,false,list.size()>1&&!anim,mx,my,()->swipe(1));
         difficultyStrip(g,x,height-48,w,focus,!anim,mx,my);
@@ -269,20 +277,24 @@ public final class PartyRhythmRideScreen extends Screen {
         button(g,"CONTINUE WITH PREFERRED",x+w/3,height-48,w-w/3,19,true,!pref.isBlank(),mx,my,()->pickDifficulty(compareSong,compareDifficulty));
     }
     private void themesPage(GuiGraphicsExtractor g,int x,int w,int mx,int my){
-        text(g,"02  /  CHOOSE ENVIRONMENT",width/2,43,BLUE,w);int third=(w-8)/3;button(g,"CONTROLS • "+PartyRhythmRide.currentControlMode().title,x,55,w,16,PartyRhythmRide.currentControlMode()==PartyRhythmRide.ControlMode.AIM_PUNCH,true,mx,my,()->PartyRhythmRide.selectControlMode(PartyRhythmRide.currentControlMode()==PartyRhythmRide.ControlMode.CLASSIC?PartyRhythmRide.ControlMode.AIM_PUNCH:PartyRhythmRide.ControlMode.CLASSIC));button(g,"3D",x,73,third,16,renderDimension==RideScenery.Dimension.THREE_D,true,mx,my,()->renderDimension=RideScenery.Dimension.THREE_D);button(g,"2D",x+third+4,73,third,16,renderDimension==RideScenery.Dimension.TWO_D,true,mx,my,()->renderDimension=RideScenery.Dimension.TWO_D);button(g,"SCENIC 3D",x+2*(third+4),73,w-2*(third+4),16,renderDimension==RideScenery.Dimension.SCENIC_3D,true,mx,my,()->renderDimension=RideScenery.Dimension.SCENIC_3D);int cols=w>=300?3:2;RideScenery[] themes=RideScenery.values();int rows=(themes.length+cols-1)/cols;int h=Math.max(8,Math.min(29,(height-116)/rows-2)),bw=(w-(cols-1)*4)/cols;
-        for(int i=0;i<themes.length;i++){var theme=themes[i];int xx=x+(i%cols)*(bw+4),yy=93+(i/cols)*(h+2);button(g,theme.title,xx,yy,bw,h,theme==PartyRhythmRide.currentTheme(),true,mx,my,()->{if(PartyRhythmRide.selectTheme(theme,renderDimension))switchPage(Page.READY);else showNotice("Could not save environment.");});}
+        if(lockedFilm(PartyRhythmRide.selectedSongId())){switchPage(Page.READY);return;}
+        text(g,"02  /  CHOOSE ENVIRONMENT",width/2,43,BLUE,w);int third=(w-8)/3;boolean twoD=renderDimension==RideScenery.Dimension.TWO_D;var controls=displayedControls();button(g,twoD?"CONTROLS • CLASSIC (2D)":"CONTROLS • "+controls.title,x,55,w,16,!twoD&&controls==PartyRhythmRide.ControlMode.AIM_PUNCH,!twoD,mx,my,()->pendingControls=controls==PartyRhythmRide.ControlMode.CLASSIC?PartyRhythmRide.ControlMode.AIM_PUNCH:PartyRhythmRide.ControlMode.CLASSIC);button(g,"3D",x,73,third,16,renderDimension==RideScenery.Dimension.THREE_D,true,mx,my,()->renderDimension=RideScenery.Dimension.THREE_D);button(g,"2D",x+third+4,73,third,16,renderDimension==RideScenery.Dimension.TWO_D,true,mx,my,()->renderDimension=RideScenery.Dimension.TWO_D);button(g,"SCENIC 3D",x+2*(third+4),73,w-2*(third+4),16,renderDimension==RideScenery.Dimension.SCENIC_3D,true,mx,my,()->renderDimension=RideScenery.Dimension.SCENIC_3D);int cols=w>=300?3:2;RideScenery[] themes=java.util.Arrays.stream(RideScenery.values()).filter(theme->!theme.collectionOnly()).toArray(RideScenery[]::new);int rows=(themes.length+cols-1)/cols;int h=Math.max(8,Math.min(29,(height-116)/rows-2)),bw=(w-(cols-1)*4)/cols;
+        for(int i=0;i<themes.length;i++){var theme=themes[i];int xx=x+(i%cols)*(bw+4),yy=93+(i/cols)*(h+2);boolean owned=RideShop.canUseTheme(theme);button(g,theme.title+(owned?"":" • LOCKED"),xx,yy,bw,h,theme==PartyRhythmRide.currentTheme(),true,mx,my,()->{if(!RideShop.canUseTheme(theme)){RideShop.open(theme);return;}if(PartyRhythmRide.selectTheme(theme,renderDimension)){if(renderDimension!=RideScenery.Dimension.TWO_D&&pendingControls!=null&&!PartyRhythmRide.selectControlMode(pendingControls))showNotice("Could not save control preference.");pendingControls=null;switchPage(Page.READY);}else showNotice("Could not save environment.");});}
     }
     private void readyPage(GuiGraphicsExtractor g,int x,int w,int mx,int my){
         text(g,"03  /  READY TO RIDE",width/2,43,BLUE,w);var s=rawSelected();int size=Math.max(20,Math.min(78,height-130));cover(g,s,x+6,58,size,true);
         int cx=x+(w+size)/2;int tw=w-size-10;
-        if(s!=null){text(g,s.title(),cx,61,WHITE,tw);text(g,s.artist(),cx,74,MUTED,tw);text(g,difficulty.name()+"  •  "+PartyRhythmRide.currentTheme().title+" "+(PartyRhythmRide.currentControlMode()==PartyRhythmRide.ControlMode.AIM_PUNCH?"3D":PartyRhythmRide.currentDimension().title),cx,87,BLUE,tw);}
+        boolean fixed=s!=null&&lockedFilm(s.id());
+        if(s!=null){text(g,s.title(),cx,61,WHITE,tw);text(g,s.artist(),cx,74,MUTED,tw);
+            if(fixed){text(g,difficulty.name()+"  •  DISNEY COLLECTION",cx,87,BLUE,tw);text(g,"LOCKED VIEW: "+PartyRhythmRide.disneyFilm(s.id()),cx,100,0xffffcf70,tw);}
+            else text(g,difficulty.name()+"  •  "+PartyRhythmRide.currentTheme().title+" "+(PartyRhythmRide.currentControlMode()==PartyRhythmRide.ControlMode.AIM_PUNCH?"3D":PartyRhythmRide.currentDimension().title),cx,87,BLUE,tw);}
         int half=(w-4)/2;int y=height-74;
         button(g,sharedChoice?"START PARTY RIDE":"START SOLO RIDE",x,y,w,23,true,true,mx,my,()->PartyRhythmRide.launch(difficulty,sharedChoice));
-        button(g,"CHANGE DIFFICULTY",x,height-48,half,19,false,true,mx,my,()->{returnAfterDifficulty=true;switchPage(Page.DIFFICULTY);});button(g,"CHANGE ENVIRONMENT",x+half+4,height-48,half,19,false,true,mx,my,()->switchPage(Page.THEMES));
+        button(g,"CHANGE DIFFICULTY",x,height-48,half,19,false,true,mx,my,()->{returnAfterDifficulty=true;switchPage(Page.DIFFICULTY);});if(fixed){boolean twoD=PartyRhythmRide.currentDimension()==RideScenery.Dimension.TWO_D;button(g,twoD?"CLASSIC (2D)":"CONTROLS • "+PartyRhythmRide.currentControlMode().title,x+half+4,height-48,half,19,false,!twoD,mx,my,()->PartyRhythmRide.selectControlMode(PartyRhythmRide.currentControlMode()==PartyRhythmRide.ControlMode.CLASSIC?PartyRhythmRide.ControlMode.AIM_PUNCH:PartyRhythmRide.ControlMode.CLASSIC));}else button(g,"CHANGE ENVIRONMENT",x+half+4,height-48,half,19,false,true,mx,my,()->switchPage(Page.THEMES));
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
         buttons.clear();rawCache=PartyRhythmRide.active()?List.of():PartyRhythmRide.songOptions();g.fill(0,0,width,height,BG);g.fill(0,0,width,36,0xff111d31);g.fill(0,35,width,36,0xff35516d);g.fill(0,35,width/3,36,RED);g.fill(width*2/3,35,width,36,BLUE);
-        text(g,"RHYTHM RIDE",width/2,5,WHITE,width-112);text(g,notice.isBlank()?"SELECT YOUR TRACK":notice,width/2,20,notice.isBlank()?MUTED:0xffffcf70,width-100);
+        text(g,"RHYTHM RIDE",width/2,5,WHITE,width-112);text(g,notice.isBlank()?(disneyOnly?"DISNEY COLLECTION • FILM-LOCKED RIDES":"SELECT YOUR TRACK"):notice,width/2,20,notice.isBlank()?MUTED:0xffffcf70,width-100);
         int w=panelWidth(),x=panelLeft();boolean admin=PartyGamesClient.authorizedDeveloper(),active=PartyRhythmRide.active();
         if(!active)tickPreview();
         if(!active){
@@ -305,7 +317,7 @@ public final class PartyRhythmRideScreen extends Screen {
             case SETTINGS->{if(admin){g.centeredText(font,Component.literal("ADMIN ONLY").withStyle(net.minecraft.ChatFormatting.BOLD),width/2,45,RED);text(g,"Recording and calibration tools",width/2,59,MUTED,w);button(g,"RECORD CHART",x,75,w,23,false,true,mx,my,()->switchPage(Page.RECORD));button(g,"CALIBRATE SELECTED DIFFICULTY",x,103,w,23,false,true,mx,my,()->PartyRhythmRide.calibrate(PartyRhythmRide.availableDifficulty(difficulty)));button(g,"BACK",x,height-48,w,19,false,true,mx,my,()->switchPage(returnPage));}else switchPage(Page.SONGS);}
             case RECORD->{if(admin){text(g,"ADMIN ONLY  /  RECORD A MISSING DIFFICULTY",width/2,44,RED,w);int row=Math.max(10,Math.min(21,(height-82)/5-2));for(int i=0;i<5;i++){var d=PartyRhythmRide.Difficulty.values()[i];boolean missing=!PartyRhythmRide.hasDifficulty(d);button(g,d.name()+(missing?"  •  RECORD":"  •  EXISTS"),x,58+i*(row+2),w,row,false,missing,mx,my,()->{if(PartyRhythmRide.recordChart(d))switchPage(Page.SONGS);});}}else switchPage(Page.SONGS);}
         }
-        if(!active&&(page==Page.SONGS||page==Page.COVERS)){int bw=Math.min(100,w/3);button(g,sharedChoice?"PARTY MODE":"SOLO MODE",x,height-23,bw,19,false,true,mx,my,()->switchPage(Page.MODE));button(g,"BACK TO PARTY GAMES",x+bw+4,height-23,w-bw-4,19,false,true,mx,my,()->{stopPreview();Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());});}else button(g,"BACK TO PARTY GAMES",x,height-23,w,19,false,true,mx,my,()->{stopPreview();Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());});
+        if(!active&&(page==Page.SONGS||page==Page.COVERS)){int bw=Math.min(100,Math.max(22,w/3-4)),dw=Math.min(125,Math.max(22,w/3-4));button(g,sharedChoice?"PARTY MODE":"SOLO MODE",x,height-23,bw,19,false,true,mx,my,()->switchPage(Page.MODE));button(g,disneyOnly?"ALL SONGS":"DISNEY SONGS",x+bw+4,height-23,dw,19,disneyOnly,true,mx,my,this::toggleDisney);button(g,"BACK TO PARTY GAMES",x+bw+dw+8,height-23,w-bw-dw-8,19,false,true,mx,my,()->{stopPreview();Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());});}else button(g,"BACK TO PARTY GAMES",x,height-23,w,19,false,true,mx,my,()->{stopPreview();Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());});
         super.extractRenderState(g,mx,my,delta);
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubleClick){

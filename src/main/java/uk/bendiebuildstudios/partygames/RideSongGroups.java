@@ -4,14 +4,16 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 
-/** Only the identified duplicate songs merge; raw IDs and original audio/charts remain intact. */
+/** Exact title/artist duplicates and known artist-credit variants merge; raw IDs and original audio/charts remain intact. */
 final class RideSongGroups {
     private RideSongGroups(){}
     static String key(String id,String title,String artist){
-        String t=title==null?"":title.strip().toLowerCase(Locale.ROOT),a=artist==null?"":artist.toLowerCase(Locale.ROOT);
+        String t=title==null?"":title.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+"," "),a=artist==null?"":artist.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");
         if(t.equals("stay")&&a.contains("kid laroi"))return "stay";
         if(t.equals("lucid dreams")&&a.contains("juice wrld"))return "lucid-dreams";
-        return "id:"+id;
+        if(t.equals("immortals")&&a.equals("fall out boy"))return "immortals";
+        if(t.isBlank()||a.isBlank())return "id:"+id;
+        return "exact-"+UUID.nameUUIDFromBytes((t.length()+":"+t+a).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
     static String prefer(List<String> available,String saved){
         if(available.isEmpty())return "";
@@ -26,7 +28,7 @@ final class RideSongGroups {
         }
         String preferred(String group,String difficulty,List<String> choices){load();return prefer(choices,props.getProperty(pref(group,difficulty),""));}
         boolean save(String group,String difficulty,String id,List<String> available){
-            if(!Set.of("stay","lucid-dreams").contains(group)||!Set.of("EASY","NORMAL","HARD","EXPERT","EXPERTPLUS").contains(difficulty)||!available.contains(id)||!id.matches("[a-z0-9_-]{1,40}"))return false;
+            if(!(Set.of("stay","lucid-dreams","immortals").contains(group)||group.matches("exact-[a-f0-9-]{36}"))||!Set.of("EASY","NORMAL","HARD","EXPERT","EXPERTPLUS").contains(difficulty)||!available.contains(id)||!id.matches("[a-z0-9_-]{1,40}"))return false;
             load();String key=pref(group,difficulty),old=props.getProperty(key);Path tmp=null;props.setProperty(key,id);
             try{Files.createDirectories(path.getParent());tmp=Files.createTempFile(path.getParent(),"ride-variants-",".tmp");try(var out=Files.newOutputStream(tmp)){props.store(out,"Rhythm Ride chart preferences");}
                 try{Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING);}return true;

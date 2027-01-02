@@ -10,6 +10,7 @@ import java.util.zip.*;
 /** Chart-only import of one user-provided Beat Saber map. Never extracts ZIP entries or reads audio. */
 final class RideBeatSaberImport {
     private static final int MAX_JSON=2_000_000, MAX_ENTRIES=2048, MAX_NOTES=50_000;
+    private static final int MAX_LIGHT_EVENTS=5000,MAX_TOTAL_LIGHT_EVENTS=12000,MAX_SOURCE_LIGHT_EVENTS=50000;
     private static final long MAX_ZIP=512L*1024*1024;
     private static final Set<String> DIFFICULTIES=Set.of("easy","normal","hard","expert","expertplus");
     record Imported(String id,String title,JsonObject chart,int difficulties,int notes,byte[] suppliedAudio,byte[] suppliedCover){}
@@ -101,6 +102,48 @@ final class RideBeatSaberImport {
             result.add(n);last[n.lane()]=n.ms();previous=n.ms();if(result.size()>5000)throw new IOException("Difficulty exceeds 5000 playable hits");}
         return result;
     }
+    /** Standard v2/v3 basic light groups only. Unsupported/custom events never become invented lights. */
+    private static List<RhythmRideEffects.LightEvent> lighting(JsonObject map,double bpm)throws IOException{
+        boolean v2=map.has("_notes");List<Tempo> tempo=tempos(map,bpm);
+        JsonArray source=array(map,v2?"_events":"basicBeatmapEvents");
+        var result=new ArrayList<RhythmRideEffects.LightEvent>();
+        int inspected=0;
+        for(var item:source){
+            if(++inspected>MAX_SOURCE_LIGHT_EVENTS)break;
+            try{
+                if(!item.isJsonObject())continue;var event=item.getAsJsonObject();
+                double group=number(event,v2?"_type":"et",-1),value=number(event,v2?"_value":"i",-1);
+                if(group!=(int)group||value!=(int)value||group<0||group>4||value<0||value>12)continue;
+                double brightness=number(event,v2?"_floatValue":"f",1);
+                if(brightness<0)continue;
+                long time=ms(number(event,v2?"_time":"b",-1),tempo);
+                result.add(new RhythmRideEffects.LightEvent(time,(int)group,(int)value,Math.min(1,brightness)));
+            }catch(IOException|RuntimeException ignored){/* Optional malformed event: retain valid chart notes. */}
+        }
+        result.sort(Comparator.comparingLong(RhythmRideEffects.LightEvent::ms));
+        return result;
+    }
+    private static JsonObject lightJson(RhythmRideEffects.LightEvent e){
+        var j=new JsonObject();j.addProperty("ms",e.ms());j.addProperty("type",e.group());j.addProperty("value",e.value());j.addProperty("brightness",e.brightness());return j;
+    }
+    /** Decode the optional normalized authored-light schema. Missing/invalid data preserves note-pulse fallback. */
+    static RhythmRideEffects.Timeline lightingTimeline(JsonObject song,String difficulty,long duration){
+        try{
+            if(song==null||!song.has("lighting")||!song.get("lighting").isJsonObject())return null;
+            JsonArray list=array(song.getAsJsonObject("lighting"),difficulty);
+            if(list.isEmpty()||list.size()>MAX_LIGHT_EVENTS)return null;
+            var events=new ArrayList<RhythmRideEffects.LightEvent>();
+            for(var item:list){
+                try{
+                    if(!item.isJsonObject())continue;var e=item.getAsJsonObject();
+                    double time=number(e,"ms",-1),group=number(e,"type",-1),value=number(e,"value",-1),brightness=number(e,"brightness",1);
+                    if(time!=(long)time||group!=(int)group||value!=(int)value||time<0||time>duration||group<0||group>4||value<0||value>12||brightness<0)continue;
+                    events.add(new RhythmRideEffects.LightEvent((long)time,(int)group,(int)value,Math.min(1,brightness)));
+                }catch(IOException|RuntimeException ignored){}
+            }
+            return events.isEmpty()?null:RhythmRideEffects.Timeline.authored(events);
+        }catch(RuntimeException ignored){return null;}
+    }
     static Imported convert(Path inputFolder,String filename,Set<String> existing)throws IOException{return convert(inputFolder,filename,existing,false);}
     static Imported convert(Path inputFolder,String filename,Set<String> existing,boolean withAudio)throws IOException{
         String name=safePath(filename.trim());if(name.contains("/"))throw new IOException("Choose a ZIP or folder directly inside the imports folder");
@@ -117,21 +160,25 @@ final class RideBeatSaberImport {
             JsonArray standard=null;
             for(JsonElement e:array(info,"_difficultyBeatmapSets")){JsonObject set=e.getAsJsonObject();if(string(set,"_beatmapCharacteristicName","").equalsIgnoreCase("Standard")){standard=array(set,"_difficultyBeatmaps");break;}}
             if(standard==null||standard.isEmpty())throw new IOException("No Standard Beat Saber difficulty set found");
-            JsonObject charts=new JsonObject();long end=0;int count=0;
+            JsonObject charts=new JsonObject(),lights=new JsonObject();long end=0,lightEnd=0;int count=0,lightCount=0;boolean lightsTruncated=false;
             for(JsonElement e:standard){JsonObject d=e.getAsJsonObject();String key=string(d,"_difficulty","").toLowerCase(Locale.ROOT);
                 if(!DIFFICULTIES.contains(key)||charts.has(key))continue;
                 String chartName=member(src,prefix,string(d,"_beatmapFilename",""));
                 if(!chartName.toLowerCase(Locale.ROOT).endsWith(".dat")&&!chartName.toLowerCase(Locale.ROOT).endsWith(".json"))throw new IOException("Expected a chart JSON file");
-                var list=notes(json(src,chartName),bpm,key);if(list.isEmpty())continue;
+                JsonObject beatmap=json(src,chartName);var list=notes(beatmap,bpm,key);if(list.isEmpty())continue;
                 JsonArray entries=new JsonArray();for(var n:list){JsonObject note=new JsonObject();note.addProperty("ms",n.ms());note.addProperty("side",n.lane());entries.add(note);end=Math.max(end,n.ms());}
                 charts.add(key,entries);count+=list.size();
+                var authored=lighting(beatmap,bpm);int keep=Math.min(authored.size(),Math.min(MAX_LIGHT_EVENTS,MAX_TOTAL_LIGHT_EVENTS-lightCount));
+                if(keep<authored.size())lightsTruncated=true;
+                if(keep>0){JsonArray events=new JsonArray();for(int i=0;i<keep;i++){var event=authored.get(i);events.add(lightJson(event));lightEnd=Math.max(lightEnd,event.ms());}lights.add(key,events);lightCount+=keep;}
             }
             if(charts.isEmpty())throw new IOException("No playable red/blue notes");
-            long duration=Math.max(1000,end+2500);double supplied=number(info,"_songDuration",0);if(supplied>0&&supplied<=600&&supplied*1000>=end)duration=Math.max(duration,Math.round(supplied*1000));
+            long duration=Math.max(Math.max(1000,end+2500),lightEnd);double supplied=number(info,"_songDuration",0);if(supplied>0&&supplied<=600&&supplied*1000>=end)duration=Math.max(duration,Math.round(supplied*1000));
             String slug=title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+","_").replaceAll("^_+|_+$","");if(slug.isBlank())slug="song";
             slug="import_"+slug.substring(0,Math.min(24,slug.length()));String id=slug;for(int i=2;existing.contains(id);i++)id=slug+"_"+i;
             byte[] audio=null;if(withAudio){String audioName=member(src,prefix,string(info,"_songFilename",""));String ext=audioName.toLowerCase(Locale.ROOT);if(!ext.endsWith(".ogg")&&!ext.endsWith(".egg"))throw new IOException("Optional audio must be a local Ogg/Vorbis .ogg or .egg");audio=src.read(audioName,RideLocalAudio.MAX_BYTES);long actual=RideLocalAudio.duration(audio);if(actual<end)throw new IOException("Supplied audio ends before the last playable hit");duration=actual;}
             JsonObject output=new JsonObject();output.addProperty("id",id);output.addProperty("title",title);output.addProperty("artist",artist);output.addProperty("audio",withAudio?RideLocalAudio.PREFIX+id:"");output.addProperty("durationMs",duration);output.add("charts",charts);
+            if(!lights.isEmpty()){output.add("lighting",lights);output.addProperty("lightingSource","beatsaber_basic_events");if(lightsTruncated)output.addProperty("lightingTruncated",true);}
             byte[] cover=null;String coverName=string(info,"_coverImageFilename","");if(!coverName.isBlank())try{cover=src.read(member(src,prefix,coverName),2_000_000);}catch(IOException ignored){}
             return new Imported(id,title,output,charts.size(),count,audio,cover);
         }catch(IllegalArgumentException|IllegalStateException ex){throw new IOException("Invalid map metadata or note data",ex);}

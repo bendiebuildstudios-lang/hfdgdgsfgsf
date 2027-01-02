@@ -22,12 +22,25 @@ final class RideShop {
         new Product("ride_environment_classic",Category.ENVIRONMENT,"Free Environments","All twelve original views stay free",0,0xff656883,0xff58c8dd,null,""),
         new Product("ride_environment_nebula",Category.ENVIRONMENT,"Nebula UFO","UFO view with a moving star field",180,0xffab72ed,0xff78efd5,RideScenery.UFO,""),
         new Product("ride_environment_laser",Category.ENVIRONMENT,"Laser Festival","Mega Party with colored light bars",220,0xffff75ac,0xff53d7e9,RideScenery.MEGAPARTY,""),
-        new Product("ride_environment_aurora",Category.ENVIRONMENT,"Aurora Snowland","Winter sky with an aurora curtain",180,0xff91eac6,0xff9d8cff,RideScenery.WINTER,"")
+        new Product("ride_environment_aurora",Category.ENVIRONMENT,"Aurora Snowland","Winter sky with an aurora curtain",180,0xff91eac6,0xff9d8cff,RideScenery.WINTER,""),
+        new Product("ride_environment_deadpool",Category.ENVIRONMENT,"Deadpool • Premium","Mystery premium ride • includes virtual katanas",5000,0xffca3449,0xff26232e,RideScenery.DEADPOOL,""),
+        new Product("ride_environment_fruitninja",Category.ENVIRONMENT,"Fruit Ninja","Premium fruit-slicing ride • knives and varied fruit",2200,0xffea6c42,0xff68b64e,RideScenery.FRUITNINJA,"")
     );
     private static List<Product> songs=List.of();
     private RideShop(){}
     static String key(Category c){return c.name().toLowerCase(Locale.ROOT);}
     static List<Product> products(Category c){return c==Category.SONG?songs:ITEMS.stream().filter(p->p.category()==c).toList();}
+    /** Disney catalogue mirrors supplied/owned charts at zero cost, plus any pre-existing explicitly priced chart product. */
+    static List<Product> disneyProducts(){
+        var result=new LinkedHashMap<String,Product>();var installed=PartyRhythmRide.songOptions();var seen=new HashSet<String>();
+        for(var option:installed){RideScenery film=PartyRhythmRide.disneyTheme(option.id());if(film==null)continue;String group=RideSongGroups.key(option.id(),option.title(),option.artist());if(!seen.add(group))continue;
+            Product existing=songs.stream().filter(p->p.song().equals(option.id())).findFirst().orElse(null);int price=existing==null?0:existing.price();String id=existing==null?"ride_song_"+option.id():existing.id();
+            result.put(id,new Product(id,Category.SONG,option.title(),PartyRhythmRide.disneyFilm(option.id())+" • matching view included",price,0xff5596c8,0xff6ecda2,film,option.id()));
+        }
+        for(var product:songs){RideScenery film=PartyRhythmRide.disneyTheme(product.song());if(film==null||installed.stream().anyMatch(a->a.id().equals(product.song())))continue;
+            result.putIfAbsent(product.id(),new Product(product.id(),Category.SONG,product.name(),PartyRhythmRide.disneyFilm(product.song())+" • "+product.description(),product.price(),product.red(),product.blue(),film,product.song()));}
+        return result.values().stream().sorted(Comparator.comparing(Product::name,String.CASE_INSENSITIVE_ORDER).thenComparing(Product::id)).toList();
+    }
     static Product product(String id){return ITEMS.stream().filter(p->p.id().equals(id)).findFirst().orElseGet(()->songs.stream().filter(p->p.id().equals(id)).findFirst().orElse(null));}
     static void updateSongs(List<Product> entries){songs=List.copyOf(entries);}
     static Product song(String id,String title,int price){
@@ -38,18 +51,23 @@ final class RideShop {
     static boolean songUnlocked(String id){return CosmeticProfile.isOwned("ride_song_"+id);}
     static int price(Product p){return p.price()==0?0:CosmeticProfile.shopPrice(p.id(),p.price());}
     static String equipped(Category c){return CosmeticProfile.rideEquipment(key(c),"ride_"+key(c)+"_classic");}
-    static boolean customSaber(){return !equipped(Category.SABER).equals("ride_saber_classic");}
-    static int saberColor(int side){Product p=product(equipped(Category.SABER));return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
-    static int blockColor(int side){Product p=product(equipped(Category.BLOCK));return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
+    static Product premiumTheme(RideScenery theme){return theme==RideScenery.DEADPOOL?product("ride_environment_deadpool"):theme==RideScenery.FRUITNINJA?product("ride_environment_fruitninja"):null;}
+    static boolean canUseTheme(RideScenery theme){if(theme!=null&&theme.collectionOnly())return false;var p=premiumTheme(theme);return p==null||owned(p);}
+    static String weaponStyle(){var theme=PartyRhythmRide.currentTheme();return theme==RideScenery.DEADPOOL?"katana":theme==RideScenery.FRUITNINJA?"fruitknife":equipped(Category.SABER);}
+    static boolean customSaber(){return !weaponStyle().equals("ride_saber_classic");}
+    static int saberColor(int side){if(PartyRhythmRide.currentTheme().premium())return side==0?0xffff355b:0xff31b8ff;Product p=product(equipped(Category.SABER));return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
+    static int blockColor(int side){if(PartyRhythmRide.currentTheme().premium())return side==0?0xffff355b:0xff31b8ff;Product p=product(equipped(Category.BLOCK));return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
     static boolean activate(Product p){
         if(p==null||PartyRhythmRide.active())return false;
+        if(p.category()==Category.SONG&&owned(p))return true;
         // Buy or equip atomically in the same shared wallet, without changing pet equipment.
         if(!CosmeticProfile.buyRideItem(p.id(),key(p.category()),price(p)))return false;
-        if(p.baseTheme()!=null)PartyRhythmRide.selectTheme(p.baseTheme());
+        if(p.category()!=Category.SONG&&p.baseTheme()!=null)PartyRhythmRide.selectTheme(p.baseTheme(),p.baseTheme().premium()?RideScenery.Dimension.SCENIC_3D:PartyRhythmRide.currentDimension());
         if(p.category()==Category.SONG)PartyRhythmRide.refreshSongLibrary();
         return true;
     }
-    static void open(){if(PartyRhythmRide.active())return;PartyRhythmRide.refreshSongLibrary();Minecraft.getInstance().gui.setScreen(new PartyRideShopScreen());}
+    static void open(){open(null);}
+    static void open(RideScenery theme){if(PartyRhythmRide.active())return;PartyRhythmRide.refreshSongLibrary();Minecraft.getInstance().gui.setScreen(new PartyRideShopScreen(premiumTheme(theme)));}
     static void overlay(GuiGraphicsExtractor g,int w,int h,long t,RideScenery theme){
         Product p=product(equipped(Category.ENVIRONMENT));if(p==null||p.baseTheme()!=theme)return;
         int cx=w/2,hy=h*35/100;String id=p.id();

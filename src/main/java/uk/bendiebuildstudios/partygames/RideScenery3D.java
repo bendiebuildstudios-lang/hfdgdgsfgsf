@@ -28,10 +28,11 @@ final class RideScenery3D {
         Geometry geometry=CACHE.computeIfAbsent(theme,RideScenery3D::build);
         for(Box box:geometry.fixed())box.emit(p,0);
         for(Station station:geometry.stations()){
-            float z=RideScenery.stationZ(station.index(),t);
+            float z=RideScenery.stationZ(station.index(),theme.extendedStations()?12:6,t);if(z>43f)continue;
             for(Box box:station.boxes())box.emit(p,z);
         }
         if(theme==RideScenery.MEGAPARTY)partyLights(p,t,pulse);
+        if(theme==RideScenery.UFO)farUfo(p,t);
     }
     private static Geometry build(RideScenery theme){
         var fixed=new ArrayList<Box>();var stations=new ArrayList<Station>();
@@ -39,7 +40,7 @@ final class RideScenery3D {
         int sky=0xff0a1120,floor=0xff181b28,wall=0xff1f273c;
         switch(theme){
             case WORLD->{sky=0xff85c9f1;floor=0xff559443;wall=0xff99d8f8;}
-            case IMMERSIVE->{sky=0xff030509;floor=0xff131621;wall=0xff0a0d17;}
+            case IMMERSIVE->{sky=0xff000000;floor=0xff000000;wall=0xff000000;}
             case UFO->{sky=0xff071421;floor=0xff253a35;wall=0xff0d3033;}
             case MEGAPARTY->{sky=0xff030308;floor=0xff101015;wall=0xff09090e;}
             case UNDERWATER->{sky=0xff123953;floor=0xff2c716d;wall=0xff145d79;}
@@ -50,6 +51,9 @@ final class RideScenery3D {
             case SUNSET->{sky=0xffdb745f;floor=0xff723c58;wall=0xff9e506d;}
             case RETRO->{sky=0xff190d36;floor=0xff241b40;wall=0xff301345;}
             case HAUNTED->{sky=0xff222940;floor=0xff343144;wall=0xff252536;}
+            case DEADPOOL->{sky=0xff3a192b;floor=0xff28232a;wall=0xff32232e;}
+            case FRUITNINJA->{sky=0xffc9bb83;floor=0xff576944;wall=0xff657e59;}
+            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP->{int[] c=RideDisneyScenery.palette(theme);sky=c[1];floor=c[2];wall=c[0];}
         }
         // Enclosed virtual scenery prevents real hotel walls/sky from leaking through the backdrop.
         b(p,-10f,-1.82f,-4f,20f,.12f,47f,floor);
@@ -61,15 +65,18 @@ final class RideScenery3D {
         // At the sides, two strips of contrasting terrain pass alongside the virtual cart.
         b(p,-9.9f,-1.70f,-3f,8.2f,.06f,45f,shade(floor,.82f));
         b(p,1.7f,-1.70f,-3f,8.2f,.06f,45f,shade(floor,.82f));
-        if(theme!=RideScenery.MEGAPARTY)for(int i=0;i<6;i++)for(int side:SIDES){
+        if(theme!=RideScenery.MEGAPARTY&&theme!=RideScenery.IMMERSIVE)for(int i=0;i<(theme.extendedStations()?12:6);i++)for(int side:SIDES){
+            if(!theme.stationVisible(i,side))continue;
             var local=new ArrayList<Box>();p=(x,y,z,w,h,d,c0)->local.add(new Box(x,y,z,w,h,d,c0));
             float z=0;
-            float x=side*(3.85f+(i%2)*1.25f);
+            float x=side*((theme.sparseProps()?5.15f:3.85f)+(i%2)*1.25f);
             int c=NEON[Math.floorMod(i+side,NEON.length)];
-            stationMotif(theme,p,x,z,side,i,Math.floorMod(i+(side>0?2:0),6),c);
+            Boxes raised=theme.sparseProps()?(xx,y,zz,w,h,d,col)->local.add(new Box(xx,-1.64f+(y+1.64f)*1.28f,zz,w,h*1.28f,d,col)):p;
+            stationMotif(theme,raised,x,z,side,i,Math.floorMod(theme.sparseProps()?i/3+(side>0?2:0):i+(side>0?2:0),theme.extendedStations()?12:6),c);
             stations.add(new Station(i,List.copyOf(local)));
         }
         p=(x,y,z,w,h,d,c)->fixed.add(new Box(x,y,z,w,h,d,c));
+        if(theme.collectionOnly())RideDisneyScenery.distant3D(theme,p);
         if(theme==RideScenery.SUNSET){
             orb(p,0f,6.8f,40f,2.9f,0xffffb966);
             for(int side:SIDES)for(int i=0;i<4;i++){float x=side*(5.4f+(i%2)*2.2f),z=30+i*2.9f,h=3.2f+(i*7%5)*1.2f;
@@ -85,6 +92,8 @@ final class RideScenery3D {
             if(i==1)b(p,x-.16f,-.75f,z-1.13f,.32f,h,.08f,0xffe65a2c);
         }
         if(theme==RideScenery.HAUNTED)orb(p,-5f,7.8f,40f,1.3f,0xffbac4d7);
+        if(theme==RideScenery.DEADPOOL)for(int side:SIDES)for(int j=0;j<4;j++){float xx=side*(4.8f+j*1.2f),zz=35+j*1.6f,h=3.5f+(j*7%5);b(p,xx-.55f,-1.64f,zz-.62f,1.1f,h,1.24f,0xff362632);b(p,xx-.35f,-1.64f+h,zz-.44f,.7f,.5f,.88f,0xff462d39);for(int k=0;k<2;k++)b(p,xx-.24f,-.5f+k*1.35f,zz-.65f,.20f,.16f,.05f,0xffdb6d65);}
+        if(theme==RideScenery.FRUITNINJA)for(int side:SIDES)for(int j=0;j<3;j++){float xx=side*(4.5f+j*2.1f),zz=37+j*1.2f,h=2.2f+(j*5%3)*.9f;for(int k=0;k<3;k++){float r=1.1f-k*.27f;b(p,xx-r,-1.64f+k*h/3,zz-r,2*r,h/3,2*r,shade(0xff557953,1-k*.10f));}}
         if(theme==RideScenery.MEGAPARTY){
             // A dark, empty club room with stationary narrow wall accents.
             for(int side:SIDES){float x=side<0?-9.96f:9.84f;
@@ -115,7 +124,6 @@ final class RideScenery3D {
                     case 1->{b(p,x-.25f,-1.64f,z-.25f,.5f,2.1f,.5f,0xff405962);b(p,x-.85f,.48f,z-.7f,1.7f,.22f,1.4f,0xff687d90);b(p,x-.12f,.7f,z-.12f,.24f,.85f,.24f,0xff81d4b5);orb(p,x,1.65f,z,.38f,0xff75ceb4);}
                     default->{b(p,x-.96f,-1.64f,z-.35f,.27f,2.6f,.7f,0xff375460);b(p,x+.69f,-1.64f,z-.35f,.27f,2.6f,.7f,0xff375460);b(p,x-.96f,.96f,z-.35f,1.92f,.3f,.7f,0xff5f8495);b(p,x-.68f,1.05f,z-.36f,1.36f,.1f,.12f,0xff77d8b4);}
                 }
-                if(variant%2==0){b(p,x-1.05f,4.9f,z-.75f,2.1f,.25f,1.5f,0xff677e96);orb(p,x,5.28f,z,.55f,0xff66c7b0);}
             }
             case UNDERWATER->{
                 switch(variant%3){
@@ -168,11 +176,8 @@ final class RideScenery3D {
                 }
             }
             case WINTER->{
-                switch(variant%3){
-                    case 0->{b(p,x-.18f,-1.64f,z-.18f,.36f,2.3f,.36f,0xff706051);for(int j=0;j<4;j++){float r=1.0f-.21f*j;b(p,x-r,-.9f+j*.55f,z-r,r*2,.56f,r*2,0xff52848b);b(p,x-r,-.36f+j*.55f,z-r,r*2,.10f,r*2,0xffe5f6fd);}}
-                    case 1->{orb(p,x,-1.16f,z,.52f,0xffe1f1f8);orb(p,x,-.38f,z,.36f,0xffedf9fe);b(p,x-.48f,-.65f,z-.37f,.96f,.13f,.74f,0xff8b4d68);b(p,x-.05f,-.38f,z-.38f,.10f,.08f,.20f,0xffdc8a49);}
-                    default->{b(p,x-1.05f,-1.64f,z-.75f,2.1f,.25f,1.5f,0xffa5bdcc);for(int j=-1;j<=1;j++){float h=1.1f+.34f*(j+1);b(p,x+j*.55f,-1.39f,z-.15f,.34f,h,.38f,0xffc6e5f4);b(p,x+j*.55f,-1.39f,z-.17f,.08f,h,.05f,0xff88bad9);}}
-                }
+                float extra=variant%2==0?0f:.55f;b(p,x-.18f,-1.64f,z-.18f,.36f,2.5f+extra,.36f,0xff706051);
+                for(int j=0;j<4;j++){float r=1.0f-.21f*j;b(p,x-r,-.9f+j*(.56f+extra*.20f),z-r,r*2,.56f+extra*.20f,r*2,0xff52848b);b(p,x-r,-.34f+j*(.56f+extra*.20f),z-r,r*2,.10f,r*2,0xffe5f6fd);}
             }
             case SUNSET->{
                 switch(variant){
@@ -205,21 +210,73 @@ final class RideScenery3D {
                     default->{b(p,x-.96f,-1.64f,z-.35f,.35f,2.2f,.7f,0xff383541);b(p,x+.61f,-1.64f,z-.35f,.35f,2.2f,.7f,0xff383541);b(p,x-.96f,.56f,z-.35f,1.92f,.35f,.7f,0xff504959);b(p,x-.12f,.05f,z-.12f,.24f,.52f,.24f,0xffcaa86c);}
                 }
             }
+            case DEADPOOL->deadpoolMotif(p,x,z,side,variant);
+            case FRUITNINJA->fruitMotif(p,x,z,side,variant);
+            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP->RideDisneyScenery.motif3D(theme,p,x,z,variant);
             case MEGAPARTY->{}
         }
     }
+    private static void maskSign(Boxes p,float x,float y,float z){
+        b(p,x-.61f,y-.62f,z-.08f,1.22f,1.24f,.18f,0xffb92b43);
+        b(p,x-.48f,y-.16f,z-.10f,.38f,.48f,.06f,0xff23212a);b(p,x+.10f,y-.16f,z-.10f,.38f,.48f,.06f,0xff23212a);
+        b(p,x-.40f,y+.02f,z-.13f,.23f,.13f,.04f,0xffeee9da);b(p,x+.17f,y+.02f,z-.13f,.23f,.13f,.04f,0xffeee9da);
+    }
+    private static void deadpoolMotif(Boxes p,float x,float z,int side,int n){
+        int ink=0xff292631,red=0xffa32d42,steel=0xff535663,light=0xffe3b786;
+        switch(n){
+            case 0->{b(p,x-1.04f,-1.64f,z-.62f,2.08f,2.65f,1.24f,ink);b(p,x-1.08f,.90f,z-.67f,2.16f,.16f,1.34f,red);for(int j=-1;j<=1;j++)b(p,x+j*.55f-.15f,-.22f,z-.66f,.3f,.4f,.08f,light);}
+            case 1->{b(p,x-1.15f,-1.64f,z-.86f,2.3f,1.7f,1.72f,0xff70474a);b(p,x-1.20f,.06f,z-.92f,2.4f,.17f,1.84f,red);b(p,x-.86f,-.58f,z-.9f,1.72f,.13f,.08f,light);b(p,x+.62f,-1.64f,z-.91f,.40f,1.08f,.10f,ink);}
+            case 2->{b(p,x-.8f,-1.64f,z-.74f,1.6f,4f,1.48f,ink);b(p,x-.88f,2.36f,z-.82f,1.76f,.20f,1.64f,steel);b(p,x-.11f,.4f,z-.78f,.22f,1.75f,.08f,red);b(p,x-.62f,-1.2f,z-.78f,.22f,.4f,.08f,light);}
+            case 3->{b(p,x-.96f,-1.64f,z-.44f,1.92f,2.45f,.88f,steel);b(p,x-.87f,-.38f,z-.50f,1.74f,1.10f,.08f,red);maskSign(p,x,.10f,z-.60f);}
+            case 4->{b(p,x-.72f,-1.36f,z-1.02f,1.44f,.42f,2.04f,red);b(p,x-.54f,-.94f,z-.36f,1.08f,.42f,1.06f,ink);b(p,x-.48f,-.90f,z-.40f,.96f,.30f,.07f,0xff91adb5);for(float wx:new float[]{-.75f,.55f})for(float wz:new float[]{-.70f,.53f})b(p,x+wx,-1.64f,z+wz,.20f,.31f,.31f,0xff171820);}
+            case 5->{for(int j=0;j<4;j++){float h=.55f+j*.42f;b(p,x-.88f+j*.42f,-1.64f,z-.67f,.40f,h,1.34f,steel);b(p,x-.88f+j*.42f,-1.64f+h,z-.69f,.40f,.06f,1.38f,red);}}
+            case 6->{b(p,x-1.05f,-1.64f,z-.36f,.32f,2.75f,.72f,ink);b(p,x+.73f,-1.64f,z-.36f,.32f,2.75f,.72f,ink);b(p,x-1.05f,1.11f,z-.36f,2.10f,.34f,.72f,red);b(p,x-.63f,1.45f,z-.38f,1.26f,.12f,.76f,steel);}
+            case 7->{b(p,x-1.03f,-1.64f,z-.85f,2.06f,.94f,1.70f,0xff885743);b(p,x-1.08f,-.70f,z-.9f,2.16f,.14f,1.8f,light);b(p,x-.8f,-.56f,z+.62f,.13f,1.55f,.13f,steel);b(p,x+.67f,-.56f,z+.62f,.13f,1.55f,.13f,steel);b(p,x-.96f,.99f,z-.8f,1.92f,.18f,1.6f,red);for(int j=-1;j<=1;j++)b(p,x+j*.46f-.16f,-.55f,z-.40f,.32f,.26f,.44f,0xffe0ae66);}
+            case 8->{b(p,x-1.06f,-1.64f,z-.75f,2.12f,3.2f,1.5f,ink);for(int j=0;j<3;j++){b(p,x-.61f,-.90f+j*.70f,z-.80f,.25f,.16f,.10f,red);b(p,x+.34f,-.9f+j*.70f,z-.80f,.25f,.16f,.10f,light);}}
+            case 9->{b(p,x-.95f,-1.64f,z-.52f,.3f,2.3f,1.04f,steel);b(p,x+.65f,-1.64f,z-.52f,.3f,2.3f,1.04f,steel);b(p,x-.95f,.66f,z-.54f,1.90f,.23f,1.08f,red);b(p,x-.12f,.35f,z-.58f,.24f,.24f,.08f,light);}
+            case 10->{b(p,x-1.05f,-1.64f,z-.71f,2.1f,.72f,1.42f,ink);b(p,x-.67f,-.92f,z-.59f,1.34f,1.13f,1.18f,steel);maskSign(p,x,-.13f,z-.70f);}
+            default->{b(p,x-.85f,-1.64f,z-.83f,1.7f,.58f,1.66f,ink);b(p,x-.56f,-1.06f,z-.58f,1.12f,.62f,1.16f,steel);b(p,x-.14f,-.44f,z-.2f,.28f,1.4f,.4f,red);b(p,x-.57f,.96f,z-.35f,1.14f,.12f,.70f,light);}
+        }
+    }
+    private static void fruitMotif(Boxes p,float x,float z,int side,int n){
+        int wood=0xff80543d,leaf=0xff568651,ripe=CANDY[n%CANDY.length];
+        switch(n){
+            case 0->{b(p,x-.22f,-1.64f,z-.22f,.44f,2.6f,.44f,wood);orb(p,x,1.12f,z,1.02f,leaf);orb(p,x-.60f,.76f,z+.3f,.22f,0xffd34b43);}
+            case 1->{b(p,x-1.02f,-1.64f,z-.76f,2.04f,.54f,1.52f,wood);for(int j=-1;j<=1;j++)orb(p,x+j*.56f,-.95f,z,.30f,j%2==0?0xffe59e42:0xffb64c45);}
+            case 2->{for(int j=-1;j<=1;j++){float xx=x+j*.48f,h=2.5f+(j%2)*.3f;b(p,xx-.08f,-1.64f,z-.08f,.16f,h,.16f,0xff67994a);b(p,xx-.15f,-.1f,z-.15f,.30f,.12f,.30f,0xffa5bd73);}}
+            case 3->{b(p,x-.96f,-1.64f,z-.36f,.38f,2.5f,.72f,wood);b(p,x+.58f,-1.64f,z-.36f,.38f,2.5f,.72f,wood);b(p,x-1.06f,.86f,z-.45f,2.12f,.24f,.9f,0xffbd5347);b(p,x-.64f,1.10f,z-.50f,1.28f,.17f,1f,0xffedbf72);}
+            case 4->{b(p,x-.82f,-1.64f,z-.82f,1.64f,1.06f,1.64f,wood);b(p,x-.84f,-.58f,z-.84f,1.68f,.13f,1.68f,0xffe2a95d);b(p,x-.06f,-1.64f,z-.86f,.12f,1.06f,.09f,0xffd7aa64);}
+            case 5->{b(p,x-.18f,-1.64f,z-.18f,.36f,2.25f,.36f,wood);orb(p,x,.75f,z,.50f,0xffe99252);b(p,x-.53f,1.24f,z-.4f,1.06f,.13f,.8f,0xffd55a45);}
+            case 6->{b(p,x-1.10f,-1.64f,z-.7f,2.20f,1.06f,1.4f,0xff566d58);b(p,x-.62f,-.58f,z-.47f,1.24f,1.3f,.94f,0xff374f4c);b(p,x-.15f,-1.64f,z-.75f,.30f,2.2f,.10f,0xff7acbc7);}
+            case 7->{orb(p,x-.52f,-1.1f,z,.52f,0xff9b6ac1);orb(p,x+.6f,-1.16f,z+.30f,.46f,0xffe58b40);b(p,x-1.1f,-1.64f,z-.8f,2.2f,.09f,1.6f,wood);}
+            case 8->{b(p,x-1.02f,-1.64f,z-.22f,2.04f,2.2f,.44f,0xffc6ac82);for(int j=-1;j<=1;j++)b(p,x+j*.6f-.05f,-1.64f,z-.26f,.10f,2.2f,.07f,wood);b(p,x-1.02f,-.60f,z-.29f,2.04f,.10f,.08f,wood);}
+            case 9->{b(p,x-.2f,-1.64f,z-.2f,.4f,3.1f,.4f,wood);orb(p,x,1.7f,z,1.06f,leaf);orb(p,x+side*.72f,.9f,z+.4f,.34f,ripe);}
+            case 10->{b(p,x-1.05f,-1.64f,z-.76f,2.1f,.82f,1.52f,0xff9f704c);b(p,x-1.09f,-.82f,z-.8f,2.18f,.16f,1.6f,0xffe0bb69);for(int j=-1;j<=1;j++)orb(p,x+j*.57f,-.51f,z,.23f,ripe);}
+            default->{b(p,x-.88f,-1.64f,z-.32f,.28f,2.3f,.64f,wood);b(p,x+.60f,-1.64f,z-.32f,.28f,2.3f,.64f,wood);b(p,x-.88f,.66f,z-.32f,1.76f,.22f,.64f,leaf);orb(p,x,.20f,z,.40f,ripe);}
+        }
+    }
+    private static void farUfo(Boxes p,long t){
+        float x=(float)Math.sin(t/2500.0)*6.3f,y=7.6f,z=38.8f;
+        b(p,x-1.95f,y,z-.92f,3.90f,.20f,1.84f,0xff435f79);
+        b(p,x-1.65f,y+.2f,z-.78f,3.30f,.24f,1.56f,0xff7c8ba3);
+        b(p,x-1.22f,y+.44f,z-.57f,2.44f,.20f,1.14f,0xff9da6b7);
+        orb(p,x,y+.78f,z,.52f,0xff63d2bf);
+        for(int k=-2;k<=2;k++)b(p,x+k*.66f-.09f,y+.12f,z-.96f,.18f,.10f,.12f,0xffdbfa91);
+    }
+    private static int smoothNeon(long t,int period){int i=(int)Math.floorMod(Math.floorDiv(t,period),NEON.length);double f=Math.floorMod(t,(long)period)/(double)period;f=f*f*(3-2*f);int a=NEON[i],b=NEON[(i+1)%NEON.length];return 0xff000000|((int)(((a>>16)&255)*(1-f)+((b>>16)&255)*f)<<16)|((int)(((a>>8)&255)*(1-f)+((b>>8)&255)*f)<<8)|(int)((a&255)*(1-f)+(b&255)*f);}
     private static int tint(int rgb,int alpha){return (alpha<<24)|(rgb&0xffffff);}
     private static void partyLights(Boxes p,long t,double pulse){
         // Stationary fixtures; only light and low-opacity haze animate.
         double beat=.32+.68*pulse;
         for(int side:SIDES){
-            for(int i=0;i<5;i++){float z=3+i*8f,x=side<0?-9.80f:9.68f;int c=NEON[Math.floorMod(i+(int)Math.floorMod(t/400L,NEON.length)+side,NEON.length)];
+            for(int band=0;band<4;band++){float x=side<0?-9.84f:9.79f,z=band*10f+1f;int c=smoothNeon(t+band*410L+side*820L,2100);b(p,x,-1.6f,z,.06f,7.5f,10f,tint(c,(int)(19+10*pulse)));}
+            for(int i=0;i<5;i++){float z=3+i*8f,x=side<0?-9.80f:9.68f;int c=smoothNeon(t+i*320L+side*960L,760);
                 int alpha=(int)(65+135*beat);b(p,x,.5f,z,.09f,.09f,2.6f,tint(c,alpha));b(p,x,2.8f,z+2.7f,.09f,1.65f,.09f,tint(c,alpha));
             }
             for(int fixture=0;fixture<2;fixture++){
                 float bx=side*7.9f,bz=10+fixture*17f;double phase=t/1400.0+side*.7+fixture;
                 float tx=side*2.5f+(float)Math.sin(phase)*2.4f,tz=bz-3+(float)Math.cos(phase)*4.5f;
-                int c=NEON[Math.floorMod(fixture+side+(int)Math.floorMod(t/550L,NEON.length),NEON.length)];
+                int c=smoothNeon(t+fixture*600L+side*820L,920);
                 for(int k=0;k<7;k++){float f=k/7f,x=bx+(tx-bx)*f,y=4.4f+f*3.1f,z=bz+(tz-bz)*f;
                     b(p,x-.17f,y-.12f,z-.28f,.34f,.24f,.56f,tint(c,(int)((75+65*beat)*(1-f*.5f))));
                 }

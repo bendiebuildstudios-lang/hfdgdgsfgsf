@@ -115,8 +115,24 @@ public final class PartyRhythmRideCosmetics {
                 pose.scale(size/16f,size/16f);g.item(stack,-8,-15);
             }else{
                 int blade=Math.max(26,size),half=Math.max(2,size/10),color=RideShop.saberColor(side);
-                String style=RideShop.equipped(RideShop.Category.SABER);
-                if(style.endsWith("crystal")){
+                String style=RideShop.weaponStyle();
+                if(style.equals("katana")){
+                    // Slender curved steel blade, wrapped grip, lane-marked guard.
+                    int bw=Math.max(2,size/18),height=Math.max(32,size+10);
+                    g.fill(-bw,-height+8,bw,-6,0xffacb8c5);
+                    g.fill(-bw,-height+7,-bw+1,-7,0xfff8fcff);
+                    g.fill(-bw-1,-height+3,bw-1,-height+9,0xffdfe8ed);
+                    g.fill(-bw-2,-height,bw-2,-height+4,0xffedf4f7);
+                    g.fill(bw-1,-height+9,bw+1,-6,color);
+                }else if(style.equals("fruitknife")){
+                    // Short, broad chef-style virtual blade and distinct lane guard.
+                    int fw=Math.max(4,size/9),height=Math.max(22,size*3/4);
+                    g.fill(-fw,-height+8,fw,-6,0xffb8cad8);
+                    g.fill(-fw,-height+4,fw-2,-height+9,0xffecf4f8);
+                    g.fill(-fw,-height,fw-4,-height+5,0xfff7fcff);
+                    g.fill(-fw,-height+8,-fw+2,-6,0xfff7fcff);
+                    g.fill(fw-2,-height+10,fw,-6,color);
+                }else if(style.endsWith("crystal")){
                     g.fill(-half,-blade-3,half,-blade+5,color);g.fill(-half-2,-blade+5,half+2,-6,color);
                     g.fill(-half,-blade+7,half,-6,0xffdefaff);g.fill(-1,-blade,2,-7,0xffffffff);
                 }else if(style.endsWith("plasma")){
@@ -128,6 +144,7 @@ public final class PartyRhythmRideCosmetics {
                 g.fill(-half-1,-6,half+1,8,0xff666474);g.fill(-half-2,-6,half+2,-2,style.endsWith("royal")?0xffffca57:0xffc1bdcd);
                 if(style.endsWith("royal")){g.fill(-half-1,4,half+1,8,0xffd5a745);g.fill(-half-4,-7,half+4,-4,0xfff7dc8b);}
                 if(style.endsWith("plasma"))g.fill(-half,0,half,3,color);
+                if(style.equals("katana")||style.equals("fruitknife")){g.fill(-half,-5,half,9,0xff202127);g.fill(-half-3,-8,half+3,-4,color);for(int j=-3;j<8;j+=4)g.fill(-half,j,half,j+1,style.equals("katana")?0xff72737d:color);}
             }
             pose.popMatrix();
         }

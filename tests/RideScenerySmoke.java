@@ -12,14 +12,14 @@ public final class RideScenerySmoke {
         return new Frame(hash[0],count[0]);
     }
     public static void main(String[] args){
-        if(RideScenery.values().length!=12||RideScenery.parse("mega_party")!=RideScenery.MEGAPARTY)throw new AssertionError("Theme entry points");
+        if(RideScenery.values().length!=20||RideScenery.parse("mega_party")!=RideScenery.MEGAPARTY)throw new AssertionError("Theme entry points");
         Set<Long> distinct=new HashSet<>();Set<Integer> volumes=new HashSet<>();
         for(RideScenery s:RideScenery.values()){
             if(RideScenery.parse(s.id())!=s)throw new AssertionError("Round-trip "+s);
             Frame a=frame(s,320,180,0),b=frame(s,320,180,523);
-            if(a.equals(b)||a.count()<40||!distinct.add(a.hash()))throw new AssertionError("Static or duplicate theme "+s);
+            if(a.equals(b)||a.count()<(s==RideScenery.IMMERSIVE?19:40)||!distinct.add(a.hash()))throw new AssertionError("Static or duplicate theme "+s);
             if(!a.equals(frame(s,320,180,0)))throw new AssertionError("Non-deterministic");
-            int[] volumeHash={1},boxes={0};for(long time:new long[]{-3000L,0L,500L,8999L}){volumeHash[0]=1;boxes[0]=0;RideScenery3D.draw(s,(x,y,z,w,d,h,c)->{if(!Float.isFinite(x+y+z+w+d+h)||w<=0||d<=0||h<=0)throw new AssertionError("Invalid 3D box "+s);boxes[0]++;volumeHash[0]=31*volumeHash[0]+c;},time,.5);if(boxes[0]<12||boxes[0]>300)throw new AssertionError("3D budget "+s+" "+boxes[0]);}if(!volumes.add(volumeHash[0]))throw new AssertionError("Duplicate 3D theme "+s);
+            int[] volumeHash={1},boxes={0};for(long time:new long[]{-3000L,0L,500L,8999L}){volumeHash[0]=1;boxes[0]=0;RideScenery3D.draw(s,(x,y,z,w,d,h,c)->{if(!Float.isFinite(x+y+z+w+d+h)||w<=0||d<=0||h<=0)throw new AssertionError("Invalid 3D box "+s);boxes[0]++;volumeHash[0]=31*volumeHash[0]+c;},time,.5);if(boxes[0]<(s==RideScenery.IMMERSIVE?8:12)||boxes[0]>(s.collectionOnly()?500:300))throw new AssertionError("3D budget "+s+" "+boxes[0]);}if(!volumes.add(volumeHash[0]))throw new AssertionError("Duplicate 3D theme "+s);
             for(int[] dimension:new int[][]{{12,12},{120,84},{1920,1080}})for(long t:new long[]{-3000,0,12345,9000000}){
                 if(frame(s,dimension[0],dimension[1],t).count()>4000)throw new AssertionError("Unbounded effects");
             }
@@ -62,6 +62,26 @@ public final class RideScenerySmoke {
         }
         if(RideRouteVisual.segments(.5f)!=1||RideRouteVisual.segments(47f)>12)throw new AssertionError("Route geometry budget");
         if(RideRouteVisual.x(28,0)==RideRouteVisual.x(28,1000))throw new AssertionError("Route must vary over time");
-        System.out.println("12 varying 2D and 3D ride themes: aligned horizons, continuous motion, bounded scenic route and stationary nightclub passed.");
+        if(Arrays.stream(RideScenery.values()).filter(RideScenery::premium).count()!=2||!RideScenery.DEADPOOL.premium()||!RideScenery.FRUITNINJA.premium())throw new AssertionError("Only premium new themes are marked locked");
+        if(RideScenery.parse("fruit_ninja")!=RideScenery.FRUITNINJA||RideScenery.parse("Deadpool")!=RideScenery.DEADPOOL)throw new AssertionError("Premium theme IDs");
+        Set<Integer> fruitKinds=new HashSet<>();for(long t=0;t<10000;t+=137){int k=RidePremiumTargets.fruit(t,0);if(k!=RidePremiumTargets.fruit(t,0)||k<0||k>=6)throw new AssertionError("Fruit must be deterministic");fruitKinds.add(k);}
+        if(fruitKinds.size()!=6)throw new AssertionError("Missing varied fruit models");
+        for(int k=0;k<6;k++){
+            int[] count={0};RidePremiumTargets.draw3D((x,y,z,w,h,d,c)->{if(x<-.001||y<-.001||z<-.001||x+w>.501||y+h>.501||z+d>.251||w<=0||h<=0||d<=0)throw new AssertionError("Fruit exceeded original hitbox");count[0]++;},0,0,0,.5f,.5f,.25f,k);
+            if(count[0]<2||count[0]>8)throw new AssertionError("Fruit geometry budget");
+            Set<Integer> colors=new HashSet<>();RidePremiumTargets.draw2D((x,y,w,h,c)->colors.add(c),40,40,28,k,0xff31b8ff);
+            if(!colors.contains(0xff31b8ff))throw new AssertionError("Lane rim missing");
+        }
+        for(long boundary=0;boundary<=12000;boundary+=1000)for(int i=0;i<12;i++){float a=RideScenery.stationZ(i,12,boundary-1),b=RideScenery.stationZ(i,12,boundary);if(Math.abs(a-b)>.02&&!(a< -2.7f&&b>73f))throw new AssertionError("Premium station loop discontinuity");}
+        for(var theme:RideScenery.values())if(theme.sparseProps()){
+            for(int side:new int[]{-1,1}){int occupied=0;for(int i=0;i<12;i++)if(theme.stationVisible(i,side))occupied++;if(occupied!=4)throw new AssertionError("Sparse station budget "+theme);}
+        }
+        int[] black={0};RideScenery3D.draw(RideScenery.IMMERSIVE,(x,y,z,w,h,d,c)->{if(c!=0xff000000)throw new AssertionError("Black tunnel solid color");black[0]++;},0,.5);if(black[0]!=8)throw new AssertionError("Black tunnel side props present");
+        List<Float> ufoA=new ArrayList<>(),ufoB=new ArrayList<>();
+        RideScenery3D.draw(RideScenery.UFO,(x,y,z,w,h,d,c)->{if(y>7&&z>37&&c==0xff435f79)ufoA.add(x);},0,.5);
+        RideScenery3D.draw(RideScenery.UFO,(x,y,z,w,h,d,c)->{if(y>7&&z>37&&c==0xff435f79)ufoB.add(x);},1200,.5);
+        if(ufoA.size()!=1||ufoB.size()!=1||ufoA.equals(ufoB))throw new AssertionError("Far background UFO motion missing");
+        RideDisneySmoke.main(new String[0]);
+        System.out.println("20 themes: continuous motion, horizon, scenic route, premium fruit bounds and stationary club passed.");
     }
 }

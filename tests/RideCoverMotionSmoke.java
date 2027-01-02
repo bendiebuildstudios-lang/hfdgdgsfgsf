@@ -22,13 +22,21 @@ public final class RideCoverMotionSmoke {
         check(RideSongGroups.key("bs_1d38a","STAY","The Kid LAROI ft. Justin Bieber").equals(RideSongGroups.key("bs_29464","STAY","The Kid LAROI")),"same song with different artist metadata");
         check(RideSongGroups.key("bs_4324c","Lucid Dreams","Juice WRLD").equals(RideSongGroups.key("bs_101b0","Lucid Dreams","Juice WRLD")),"Lucid Dreams grouped");
         check(!RideSongGroups.key("unrelated","Stay","Another Artist").equals("stay"),"unrelated title not merged");
+        check(RideSongGroups.key("bs_11505","Immortals","Fall Out Boy").equals(RideSongGroups.key("bs_6307","Immortals","Fall Out Boy")),"Immortals chart versions merge");
+        check(!RideSongGroups.key("bs_42673","The Avengers","Alan Silvestri").equals(RideSongGroups.key("bs_592","Avengers - Infinity War Cover","Norman Duck")),"distinct Marvel recordings stay separate");
+        check(RideSongGroups.key("a","Future Song","An Artist").equals(RideSongGroups.key("b","future song","an artist")),"exact metadata duplicates safely merge");
+        check(!RideSongGroups.key("a","Future Song","An Artist").equals(RideSongGroups.key("b","future song","Different Artist")),"same title different artist stays separate");
         Path dir=Files.createTempDirectory("ride-variant-test");Path f=dir.resolve("variants.properties");
         try{
             var prefs=new RideSongGroups.Preferences(f);var both=List.of("bs_1d38a","bs_29464");
             check(prefs.preferred("stay","EASY",both).equals("bs_1d38a"),"stable initial default");
             check(prefs.save("stay","EASY","bs_29464",both),"save exact preferred source");
             check(!prefs.save("stay","EASY","missing",both),"invalid source not saved");
+            check(prefs.save("immortals","HARD","bs_6307",List.of("bs_11505","bs_6307")),"Immortals preferred chart saved");
+            String future=RideSongGroups.key("a","Future Song","An Artist");check(prefs.save(future,"EASY","b",List.of("a","b")),"generic exact song preference saved");
             var again=new RideSongGroups.Preferences(f);
+            check(again.preferred("immortals","HARD",List.of("bs_11505","bs_6307")).equals("bs_6307"),"Immortals preference persists");
+            check(again.preferred(future,"EASY",List.of("a","b")).equals("b"),"generic preference persists");
             check(again.preferred("stay","EASY",both).equals("bs_29464"),"saved preference persists");
             check(again.preferred("stay","NORMAL",List.of("bs_29464")).equals("bs_29464"),"unique chart picks actual available raw source");
             check(again.preferred("stay","EXPERT",both).equals("bs_1d38a"),"independent difficulty");
@@ -42,9 +50,13 @@ public final class RideCoverMotionSmoke {
         String request=src.substring(src.indexOf("private void clickSong("),src.indexOf("private void tickPreview("));
         check(request.contains("previewSelection(actual.id()")&&request.contains("previewTarget=id")&&request.contains("tickPreview()"),"explicit song click starts preview request");
         check(src.contains("()->clickSong(song)")&&src.contains("()->clickSong(focus)"),"actual list and cover click handlers");
-        check(src.contains("returnAfterDifficulty?Page.READY:Page.THEMES")&&src.contains("returnAfterDifficulty=true"),"change difficulty returns to ready");
+        check(src.contains("returnAfterDifficulty||lockedFilm(id)?Page.READY:Page.THEMES")&&src.contains("returnAfterDifficulty=true"),"change difficulty returns to ready");
         check(src.contains("PartyRhythmRide.watchVariant(variant.id(),compareDifficulty)")&&src.contains("PartyRhythmRide.chooseSong(id)"),"watch and play exact original source");
         check(src.contains("CHART_COLORS[k]")&&src.contains("chartVariants(song,PartyRhythmRide.Difficulty.values()[k])"),"combined list difficulty availability squares");
+        check(src.contains("DISNEY SONGS")&&src.contains("!disneyOnly||items.stream().anyMatch")&&src.contains("!theme.collectionOnly()"),"dedicated Disney filter and film-only theme guard");
+        String shop=Files.readString(Path.of(path+"RideShop.java"));check(shop.contains("existing==null?0:existing.price()")&&shop.contains("p.category()==Category.SONG&&owned(p)")&&shop.contains("p.category()!=Category.SONG&&p.baseTheme()!=null"),"supplied Disney charts remain free, explicit product prices preserved, song unlock does not equip scenery");
+        check(shop.contains("theme.collectionOnly())return false"),"film-only scenery cannot become selected generic environment");
+        String shopScreen=Files.readString(Path.of(path+"PartyRideShopScreen.java"));check(shopScreen.contains("DISNEY")&&shopScreen.contains("RideShop.disneyProducts()")&&shopScreen.contains("PartyRhythmRideScreen.openDisneyCollection(p.song())"),"Disney shop section links to playable collection");
         String audio=Files.readString(Path.of(path+"RideLyricCueAudio.java"));
         check(audio.contains("-20f,true,report")&&audio.contains("clip.loop(Clip.LOOP_CONTINUOUSLY)")&&audio.contains("sample*previewGain*fade"),"quiet looping preview without repeating decode");
         System.out.println("Ride stacked cover animation, merged chart preferences, silent arrow and click-only preview routes passed");

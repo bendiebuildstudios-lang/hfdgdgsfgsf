@@ -11,11 +11,22 @@ import java.util.*;
 final class RideBundledAssets {
     private static final String ROOT="/assets/partygames/ride/bundled/";
     private static final int PART=524288;
-    private record Audio(int size,String sha256){}
-    private static final Map<String,Audio> AUDIO=Map.of(
-        "import_barbie_girl",new Audio(4157970,"6fa7d5a40c4e95533e13793f53c53e445bb33fcf8c5031f6377bae9d0e37003e"),
-        "import_i_think_i_m_okay",new Audio(2964622,"cb53832e417431f87bf6c6e0c44617c37c0b928b81a4d59848defb6aa0edf4de"),
-        "import_eye_of_the_tiger",new Audio(4567139,"e5d71186b212eb6cdbca13ea5b1e2d10c8c79198bf7069eb89b410d02e11b1ca"));
+    private record Audio(int size,String sha256,int partSize){Audio(int size,String sha256){this(size,sha256,PART);}}
+    private static final Map<String,Audio> AUDIO=Map.ofEntries(
+        Map.entry("import_barbie_girl",new Audio(4157970,"6fa7d5a40c4e95533e13793f53c53e445bb33fcf8c5031f6377bae9d0e37003e")),
+        Map.entry("import_i_think_i_m_okay",new Audio(2964622,"cb53832e417431f87bf6c6e0c44617c37c0b928b81a4d59848defb6aa0edf4de")),
+        Map.entry("import_eye_of_the_tiger",new Audio(4567139,"e5d71186b212eb6cdbca13ea5b1e2d10c8c79198bf7069eb89b410d02e11b1ca")),
+        Map.entry("bs_11505",new Audio(4106693,"9601402171c4ff5773bcd93c00a036b49e0c9c994bdba4ff9a77acb90f531845",1048576)),
+        Map.entry("bs_119ed",new Audio(8748270,"fd133b994f114fc8d1d57733b00c8fd093515a0be28aaa0d97b0dd6961482679",1048576)),
+        Map.entry("bs_19605",new Audio(3193932,"52858a1227e019daabeb0e80cf57bd5f7d619fe596fa0b35955c5c66bf570b6f",1048576)),
+        Map.entry("bs_1b6c2",new Audio(4891784,"2741abca0ba81161fc40c4d1a2f7308760f221c2e741b68ec2939f1258161154",1048576)),
+        Map.entry("bs_3f8b8",new Audio(4947472,"71d04faa9e9cbd4e1cf376d01553d9151e3af57671d377f9cadc064dbba9a1b9",1048576)),
+        Map.entry("bs_42673",new Audio(4319841,"e04185c281c8fa3184080c9629b12e118caac6f80f0ffa133e9ed42c9eb30920",1048576)),
+        Map.entry("bs_45826",new Audio(11533622,"d1c0f8738036aa83cbf8b8adeab084c741f3978aae347944e072f8e0257b1ee9",1048576)),
+        Map.entry("bs_592",new Audio(1568103,"8df82ef4428d4c9a89116f627f2f8e6c59f3a3c7597e1efa6409c48b3633c568",1048576)),
+        Map.entry("bs_5fc1",new Audio(2441180,"7a88a44a15c11b054c25ad10cf9783dffdecab8afdf32c9ffc767a853702428e",1048576)),
+        Map.entry("bs_6307",new Audio(10734380,"67c325f42b900bee83ec106f23623fb7d8f2801d6e44a36c0f6dcd94717572fd",1048576)),
+        Map.entry("bs_865",new Audio(3941615,"123bcd963f9bde37eaa71f9bbba95f100f49d9e7e0c3a9629c75b6beefd36f5a",1048576)));
     private static final Map<String,String> ALIASES=Map.ofEntries(
         Map.entry("bs_487aa","import_empty_out_your_pockets"),Map.entry("bs_d91b","import_sunflower"),Map.entry("bs_770","import_sorry"),
         Map.entry("bs_4324c","import_lucid_dreams"),Map.entry("bs_167ec","import_robbery"),Map.entry("bs_3742e","import_what_just_happened"),
@@ -33,7 +44,7 @@ final class RideBundledAssets {
             return b;
         }
     }
-    static byte[] cover(String id)throws IOException{String key=alias(id);return key==null?null:read("covers/"+key+".cover.png",2_000_000);}
+    static byte[] cover(String id)throws IOException{String key=alias(id);if(key==null)return null;byte[] png=read("covers/"+key+".cover.png",2_000_000);return png!=null?png:read("covers/"+key+".cover.jpg",2_000_000);}
     static String lyrics(String id){
         String key=alias(id);if(key==null)return null;
         try{byte[] b=read("lyrics/"+key+".lrc",65536);return b==null?null:new String(b,StandardCharsets.UTF_8);}
@@ -44,7 +55,7 @@ final class RideBundledAssets {
         Audio asset=AUDIO.get(id);if(asset==null)throw new IOException("No supplied local or bundled audio");
         ByteArrayOutputStream out=new ByteArrayOutputStream(asset.size());
         for(int n=0,remaining=asset.size();remaining>0;n++){
-            int expected=Math.min(remaining,PART);byte[] part=read("audio/"+id+"/"+n+".part",expected);
+            int expected=Math.min(remaining,asset.partSize());byte[] part=read("audio/"+id+"/"+n+".part",expected);
             if(part==null||part.length!=expected)throw new IOException("Bundled Ogg part missing or damaged");
             out.write(part);remaining-=expected;
         }
