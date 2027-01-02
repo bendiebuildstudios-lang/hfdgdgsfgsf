@@ -19,8 +19,8 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-/** Explicit multiplayer visual overlay of ONLY locally captured additions/
- * changed solids. Never imports the private editor, no block writes or packets. */
+/** Explicit multiplayer visual overlay of locally captured changed solids and optional verified removals.
+ * Never imports the private editor, no block writes or packets. */
 final class TowerSurveyOverlay{
     private static final Path DIR=FabricLoader.getInstance().getConfigDir().resolve("party-night-show-exports");
     private static final Identifier WHITE=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_concrete.png");
@@ -33,8 +33,8 @@ final class TowerSurveyOverlay{
     private static int say(FabricClientCommandSource s,String text,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§c")+text));return ok?1:0;}
     private static void notice(String text){if(mc().player!=null)mc().player.sendSystemMessage(Component.literal("§b[Tower overlay] §r"+text));}
     static boolean visible(){return delta!=null&&remote()&&world==mc().level&&scope.equals(PartyNightShowSetup.scope());}
-    static void stop(){generation++;loading=false;delta=null;colours=null;world=null;scope="";description="";}
-    static void tick(){if(world!=null&&(!remote()||world!=mc().level||!scope.equals(PartyNightShowSetup.scope())))stop();}
+    static void stop(){TowerSurveyRemovals.disable();generation++;loading=false;delta=null;colours=null;world=null;scope="";description="";}
+    static void tick(){if(world!=null&&(!remote()||world!=mc().level||!scope.equals(PartyNightShowSetup.scope())))stop();TowerSurveyRemovals.tick();}
     private static Path input(String name)throws IOException{
         if(name==null||name.length()>160||!name.matches("[A-Za-z0-9][A-Za-z0-9._-]*\\.csv\\.gz")||name.contains(".."))throw new IOException("Use a plain .csv.gz survey file name.");
         Path root=DIR.toRealPath(),file=root.resolve(name).toRealPath();if(!file.getParent().equals(root)||!Files.isRegularFile(file))throw new IOException("Survey not found in the exports folder.");return file;
@@ -44,7 +44,7 @@ final class TowerSurveyOverlay{
         catch(IOException e){return List.of();}
     }
     private static int start(String captured,String baseline,boolean legacy,FabricClientCommandSource src){
-        if(!remote())return say(src,"Join the original multiplayer destination first. This command only renders changed blocks locally there.",false);
+        if(!remote())return say(src,"Join the original multiplayer destination first. This command only renders survey differences locally there.",false);
         if(loading)return say(src,"An overlay comparison is already running. Use surveyoverlay off to cancel.",false);
         final Path oldFile,newFile;try{oldFile=input(baseline);newFile=input(captured);if(oldFile.equals(newFile))throw new IOException("Choose different baseline and captured survey files.");}catch(IOException e){return say(src,e.getMessage(),false);}
         stop();world=mc().level;scope=PartyNightShowSetup.scope();String capturedScope=scope,dimension=PartyNightShowSetup.dimension();Object target=world;
@@ -55,15 +55,34 @@ final class TowerSurveyOverlay{
             if(!remote()||mc().level!=target||!capturedScope.equals(PartyNightShowSetup.scope())){stop();return;}
             if(error!=null){notice("Overlay not loaded: "+(error.getCause()==null?error.getMessage():error.getCause().getMessage()));stop();return;}
             delta=value;colours=value.palette().stream().mapToInt(TowerSurveyOverlay::color).toArray();description=captured+" minus "+baseline;
-            notice("Showing "+value.added()+" newly added and "+value.changed()+" changed solid blocks at their original coordinates. "+value.removed()+" removed blocks NOT hidden; "+value.unknownColumns()+" unknown columns ignored."+ (value.legacy()?" Legacy source identity unverified.":" Source server/dimension verified.")+" No real blocks or collisions changed.");
+            notice("Showing "+value.added()+" newly added and "+value.changed()+" changed solid blocks at their original coordinates. "+value.removed()+" removed candidates; removals OFF until explicitly enabled. "+value.unknownColumns()+" unknown columns ignored."+ (value.legacy()?" Legacy source unverified: removals cannot be hidden.":" Source server/dimension verified.")+" No real blocks or collisions changed. /amap show surveyoverlay removals status");
         }));
         return say(src,"Comparing local surveys in the background. No server requests or edits.",true);
     }
+    private static int removalStatus(FabricClientCommandSource src){
+        if(!visible()||delta==null)return say(src,"Load the two survey files first. Removal mask is OFF.",false);
+        var value=delta;var mask=value.removals();
+        String why=value.legacy()?" • unverified legacy survey; hiding prohibited":mask==null?" • exceeds "+TowerSurveyRemovalMask.MAX_REMOVED+" safe candidate limit; no partial mask":mask.count()==0?" • no known solid-to-air positions":" • "+mask.sections()+" affected sections";
+        return say(src,"Removals "+(TowerSurveyRemovals.enabled()?"ON":"OFF")+" • "+value.removed()+" known candidates"+why+" • "+value.unknownColumns()+" unknown columns ignored"+(TowerSurveyRemovals.refreshing()?" • refreshing client meshes":"")+". Only unchanged baseline block IDs are visually hidden; real blocks and collision remain.",true);
+    }
+    private static int removalOn(FabricClientCommandSource src){
+        if(!visible()||delta==null)return say(src,"Load a verified comparison of the original server/dimension first.",false);
+        var value=delta;var mask=value.removals();
+        if(value.legacy())return say(src,"Cannot hide removals for a legacy/unverified source. Keep changed-block overlay, or recapture with verified source identity.",false);
+        if(mask==null)return say(src,"Over "+TowerSurveyRemovalMask.MAX_REMOVED+" removal candidates. Use a smaller survey comparison; no partial hide applied.",false);
+        if(mask.count()==0)return say(src,"No known removed blocks in the compared surveys.",false);
+        if(!TowerSurveyRemovals.enable(mc().level,mask))return say(src,"This world's vanilla/Sodium removal render hook is not ready. Wait for terrain to load and retry; no removal mask enabled.",false);
+        return say(src,"Visual removals ON: "+mask.count()+" verified candidates across "+mask.sections()+" sections. Only matching live block IDs hide; nearby meshes refresh in batches. No server effects/collision changes. /amap show surveyoverlay removals off restores rendering.",true);
+    }
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         var root=ClientCommands.literal("surveyoverlay").requires(s->PartyGamesClient.authorizedDeveloper());
-        root.executes(c->say(c.getSource(),"Use /amap show surveyoverlay <captured.csv.gz> <baseline.csv.gz> [legacy] or off/status.",true));
-        root.then(ClientCommands.literal("off").executes(c->{stop();return say(c.getSource(),"Changed-block hologram hidden.",true);}));
-        root.then(ClientCommands.literal("status").executes(c->say(c.getSource(),loading?"Comparing survey files…":visible()?description+" • "+delta.added()+" added / "+delta.changed()+" changed • original coordinates":"No changed-block overlay.",true)));
+        root.executes(c->say(c.getSource(),"Use /amap show surveyoverlay <captured.csv.gz> <baseline.csv.gz> [legacy] or off/status. Optional removals on/off/status.",true));
+        root.then(ClientCommands.literal("off").executes(c->{stop();return say(c.getSource(),"Overlay hidden; any visual removal mask OFF and original meshes refreshing.",true);}));
+        root.then(ClientCommands.literal("removals").executes(c->removalStatus(c.getSource()))
+            .then(ClientCommands.literal("status").executes(c->removalStatus(c.getSource())))
+            .then(ClientCommands.literal("on").executes(c->removalOn(c.getSource())))
+            .then(ClientCommands.literal("off").executes(c->{TowerSurveyRemovals.disable();return say(c.getSource(),"Visual removals OFF; original terrain meshes refreshing. Changed-solid hologram retained.",true);})));
+        root.then(ClientCommands.literal("status").executes(c->say(c.getSource(),loading?"Comparing survey files…":visible()?description+" • "+delta.added()+" added / "+delta.changed()+" changed / "+delta.removed()+" removed candidates • removals "+(TowerSurveyRemovals.enabled()?"ON":"OFF")+" • original coordinates":"No changed-block overlay.",true)));
         root.then(ClientCommands.argument("captured",StringArgumentType.string()).suggests((c,b)->SharedSuggestionProvider.suggest(files(),b))
             .then(ClientCommands.argument("baseline",StringArgumentType.string()).suggests((c,b)->SharedSuggestionProvider.suggest(files(),b))
                 .executes(c->start(StringArgumentType.getString(c,"captured"),StringArgumentType.getString(c,"baseline"),false,c.getSource()))

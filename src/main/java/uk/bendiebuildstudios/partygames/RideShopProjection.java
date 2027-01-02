@@ -12,7 +12,7 @@ final class RideShopProjection {
     private record P(double x,double y,double z){P at(P b,double t){return new P(x+(b.x-x)*t,y+(b.y-y)*t,z+(b.z-z)*t);}}
     private record V(double x,double y,double invZ){}
     private static final int[][] FACES={{0,1,2,3},{4,7,6,5},{0,3,7,4},{1,5,6,2},{3,2,6,7},{0,4,5,1}};
-    private static final double[] SHADE={1,.76,.79,.90,1,.61};
+    private static final double[] SHADE={1,.76,.79,.90,.94,.61};
     static final class Canvas{
         private static final double NEAR=.14;
         final int w,h; final int[] colors;private final double[] depth;

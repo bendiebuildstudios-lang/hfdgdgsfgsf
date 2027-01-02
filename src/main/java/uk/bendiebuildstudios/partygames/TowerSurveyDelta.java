@@ -6,7 +6,7 @@ final class TowerSurveyDelta {
     static final int MAX_CHANGED=250_000;
     record Cell(int x,int y,int z,int material,int mask){}
     record Chunk(int cx,int cy,int cz,List<Cell> cells){}
-    record Delta(int minX,int minY,int minZ,List<String> palette,List<Chunk> chunks,int added,int changed,int removed,int unknownColumns,boolean legacy){}
+    record Delta(int minX,int minY,int minZ,List<String> palette,List<Chunk> chunks,int added,int changed,int removed,int unknownColumns,boolean legacy,TowerSurveyRemovalMask removals){}
     static Delta compare(TowerSurveyModel baseline,TowerSurveyModel captured,String scopeHash,String dimension,boolean allowLegacy){
         if(baseline.minX!=captured.minX||baseline.minY!=captured.minY||baseline.minZ!=captured.minZ||baseline.width!=captured.width||baseline.height!=captured.height||baseline.depth!=captured.depth)
             throw new IllegalArgumentException("Captured and baseline survey bounds differ. Use the capture from this same original survey.");
@@ -16,13 +16,14 @@ final class TowerSurveyDelta {
         if(legacy&&!allowLegacy)throw new IllegalArgumentException("One survey has no source identity. Verify its original coordinates and use the explicit legacy option if appropriate.");
         int w=baseline.width,h=baseline.height,d=baseline.depth;
         BitSet marked=new BitSet(w*h*d);int added=0,changed=0,removed=0,unknown=0;
+        var removedMask=legacy?null:new TowerSurveyRemovalMask.Builder();
         // Remap baseline palette once: no string comparison per voxel.
         Map<String,Integer> ids=new HashMap<>();for(int i=0;i<captured.palette.size();i++)ids.put(captured.palette.get(i),i);
         int[] baselineId=new int[baseline.palette.size()];for(int i=0;i<baselineId.length;i++)baselineId[i]=ids.getOrDefault(baseline.palette.get(i),-1);
         for(int x=0;x<w;x++)for(int z=0;z<d;z++){
             if(baseline.sample(x,0,z)<0||captured.sample(x,0,z)<0){unknown++;continue;}
             for(int y=0;y<h;y++){int old=baseline.get(x,y,z),now=captured.get(x,y,z);
-                if(now==0){if(old!=0)removed++;continue;}
+                if(now==0){if(old!=0){removed++;if(removedMask!=null)removedMask.add(baseline.minX+x,baseline.minY+y,baseline.minZ+z,old);}continue;}
                 if(old==0)added++;else if(baselineId[old]!=now)changed++;else continue;
                 if(added+changed>MAX_CHANGED)throw new IllegalArgumentException("More than "+MAX_CHANGED+" new/changed solid blocks; use a smaller captured survey region.");
                 marked.set((x*d+z)*h+y);
@@ -38,7 +39,7 @@ final class TowerSurveyDelta {
             chunks.computeIfAbsent(key,k->new ArrayList<>()).add(new Cell(x,y,z,captured.get(x,y,z),mask));
         }
         var result=new ArrayList<Chunk>();for(var entry:chunks.entrySet()){int k=entry.getKey();result.add(new Chunk(k/ch/cd,k%ch,k/ch%cd,List.copyOf(entry.getValue())));}
-        return new Delta(baseline.minX,baseline.minY,baseline.minZ,captured.palette,List.copyOf(result),added,changed,removed,unknown,legacy);
+        return new Delta(baseline.minX,baseline.minY,baseline.minZ,captured.palette,List.copyOf(result),added,changed,removed,unknown,legacy,removedMask==null?null:removedMask.build(baseline.palette));
     }
     private TowerSurveyDelta(){}
 }

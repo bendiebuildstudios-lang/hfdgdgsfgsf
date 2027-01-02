@@ -122,7 +122,7 @@ final class PartyRhythmKeyboard {
     static void flush(Minecraft mc){
         if(!session||mc.player==null||mc.level==null||mc.gui.screen()!=null||!PartyRhythm.playing()){pending.clear();return;}
         while(!pending.isEmpty()){
-            RhythmEngine.Note n=pending.removeFirst();int slot=n.slot();
+            RhythmEngine.Note n=pending.removeFirst();int slot=RhythmInstrumentClicks.instrumentSlot(n.slot());
             // Require the currently selected item and the target slot to match the captured keyboard.
             // Looking into air prevents a vanilla click from mining a block or attacking another player.
             if(!valid(mc,mc.player.getInventory().getSelectedSlot())||!valid(mc,slot)||mc.hitResult==null||mc.hitResult.getType()!=HitResult.Type.MISS){
@@ -132,9 +132,10 @@ final class PartyRhythmKeyboard {
                 mc.player.getInventory().setSelectedSlot(slot);
                 syncSlot(mc);
                 var click=(KeyboardHeroClickInvoker)(Object)mc;
-                // The server piano/harmonica reads the selected 1–9 pitch slot on an ordinary use click.
-                // A left-click swings instead and does not trigger the instrument for nearby players.
-                click.partyGames$keyboardRight();
+                // The physical instrument only uses slots 1–7. Old chart slots 8/9
+                // are high G/A on slots 1/2, not invalid physical slots 8/9.
+                if(RhythmInstrumentClicks.rightClick(n.slot(),n.high()))click.partyGames$keyboardRight();
+                else click.partyGames$keyboardLeft();
                 dispatched++;lastIssue="";
             }catch(RuntimeException ex){warn(mc,"Keyboard action unavailable. Keep your recognized piano or harmonica equipped and restart the match.");}
         }

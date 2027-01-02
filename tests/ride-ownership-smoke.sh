@@ -84,7 +84,7 @@ JAVA
 javac -d "$TMP/out" $(find "$TMP" -name '*.java')
 java -cp "$TMP/out" uk.bendiebuildstudios.partygames.RideOwnershipSmoke
 # Verify core/shop integration retains the free Disney collection.
-grep -Fq 'if(film!=null)continue;' "$SRC/PartyRhythmRide.java"
-grep -Fq 'PartyRhythmRide.disneyTheme(id)!=null||CosmeticProfile.isOwned' "$SRC/RideShop.java"
+grep -Fq 'RideDisneyCollection.theme(song.id(),song.title(),song.artist())!=null)continue;' "$SRC/PartyRhythmRide.java"
+grep -Fq 'PartyRhythmRide.disneyTheme(id)!=null||CosmeticProfile.isOwned(entitlementByChart.getOrDefault' "$SRC/RideShop.java"
 grep -Fq 'if(RideShop.songUnlocked(song.id()))' "$SRC/PartyRhythmRide.java"
 grep -Fq 'previewShopSong(String id' "$SRC/PartyRhythmRide.java"

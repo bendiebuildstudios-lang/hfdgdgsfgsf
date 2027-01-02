@@ -310,7 +310,7 @@ public final class PartyRhythm {
     private static void noteSound(RhythmEngine.Note note){
         if(!localNotes)return;
         try{var event=SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft","block.note_block.bit"));
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event,(float)(.5*Math.pow(2,(SEMITONES[note.slot()]+(note.high()?12:0))/12.0)),.65f));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event,(float)(.5*Math.pow(2,(SEMITONES[note.slot()]+RhythmInstrumentClicks.octave(note.slot(),note.high()))/12.0)),.65f));
         }catch(RuntimeException ignored){}
     }
     private static void update(Minecraft mc){

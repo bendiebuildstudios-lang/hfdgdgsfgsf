@@ -17,6 +17,9 @@ class KeyboardHeroSmoke {
         check(keys.event('K',0)==-1&&keys.event('K',1)==3&&keys.poll(0)==0);
         keys.reset(0);check(keys.poll(8)==8&&keys.event('K',1)==-1&&keys.event('K',0)==-1&&keys.event('K',1)==3);
         keys.reset(8);check(keys.poll(8)==0&&keys.poll(0)==0&&keys.poll(8)==8);
+        for(int slot=0;slot<7;slot++){check(!RhythmInstrumentClicks.rightClick(slot,false));check(RhythmInstrumentClicks.rightClick(slot,true));check(RhythmInstrumentClicks.octave(slot,true)==12);}
+        for(int slot=7;slot<9;slot++){check(RhythmInstrumentClicks.instrumentSlot(slot)==slot-7);check(RhythmInstrumentClicks.rightClick(slot,false));check(RhythmInstrumentClicks.rightClick(slot,true));check(RhythmInstrumentClicks.octave(slot,true)==0);}
+        for(int slot=0;slot<7;slot++)check(RhythmInstrumentClicks.instrumentSlot(slot)==slot);
         var n=new RhythmEngine.Note(1000,0,2,true);
         var second=new RhythmEngine.Note(1500,3,8,false);
         var r=new RhythmEngine(new RhythmEngine.Chart("test","Test",120,2500,RhythmEngine.Difficulty.NORMAL,List.of(n,second)));
@@ -37,7 +40,7 @@ class KeyboardHeroSmoke {
 }
 
 JAVA
-javac -d "$T" src/main/java/uk/bendiebuildstudios/partygames/RhythmEngine.java src/main/java/uk/bendiebuildstudios/partygames/RhythmKeyInput.java "$T/KeyboardHeroSmoke.java"
+javac -d "$T" src/main/java/uk/bendiebuildstudios/partygames/RhythmEngine.java src/main/java/uk/bendiebuildstudios/partygames/RhythmKeyInput.java src/main/java/uk/bendiebuildstudios/partygames/RhythmInstrumentClicks.java "$T/KeyboardHeroSmoke.java"
 java -cp "$T" uk.bendiebuildstudios.partygames.KeyboardHeroSmoke
 python3 - <<'PY'
 import pathlib,json
