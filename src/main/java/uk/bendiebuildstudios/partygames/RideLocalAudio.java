@@ -12,7 +12,7 @@ import org.lwjgl.stb.STBVorbis;
 import org.lwjgl.stb.STBVorbisInfo;
 import org.lwjgl.system.MemoryUtil;
 
-/** Plays only an explicitly imported local Vorbis file. No resource-pack reload, network or song reconstruction. */
+/** Plays explicitly supplied local Vorbis or its exact bundled fallback. No resource-pack reload, network or song reconstruction. */
 final class RideLocalAudio {
     static final int MAX_BYTES=40*1024*1024;
     static final String PREFIX="local_ride/";
@@ -24,7 +24,9 @@ final class RideLocalAudio {
     static byte[] read(String event)throws IOException{
         if(!local(event))throw new IOException("Not a local ride recording");
         String id=event.substring(PREFIX.length());if(!id.matches("[a-z0-9_-]{1,40}"))throw new IOException("Invalid local recording id");
-        Path p=DIR.resolve(id+".ogg");if(Files.isSymbolicLink(DIR)||!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)||Files.size(p)>MAX_BYTES)throw new IOException("Local Ogg missing or too large");
+        Path p=DIR.resolve(id+".ogg");if(Files.isSymbolicLink(DIR))throw new IOException("Local ride folder must not be a symbolic link");
+        if(!Files.exists(p,LinkOption.NOFOLLOW_LINKS))return RideBundledAssets.audio(id);
+        if(!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)||Files.size(p)>MAX_BYTES)throw new IOException("Local Ogg missing or too large");
         try(InputStream in=Files.newInputStream(p,LinkOption.NOFOLLOW_LINKS)){byte[] data=in.readNBytes(MAX_BYTES+1);if(data.length==0||data.length>MAX_BYTES)throw new IOException("Local Ogg missing or too large");return data;}
     }
     private static final class Decoder implements AutoCloseable{

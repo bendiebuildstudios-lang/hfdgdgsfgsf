@@ -26,9 +26,15 @@ final class RideCoverArt {
         RETRY.put(id,now+10000);
         try{
             Path file=DIR.resolve(id+".cover.png");if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))file=DIR.resolve(id+".cover");
-            if(Files.isSymbolicLink(DIR)||!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)>2_000_000)return null;
+            if(Files.isSymbolicLink(DIR))return null;
+            byte[] source;
+            if(Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)){
+                if(Files.size(file)>2_000_000)return null;
+                try(InputStream in=Files.newInputStream(file,LinkOption.NOFOLLOW_LINKS)){source=in.readNBytes(2_000_001);}
+            }else source=RideBundledAssets.cover(id);
+            if(source==null||source.length==0||source.length>2_000_000)return null;
             BufferedImage art;
-            try(var stream=ImageIO.createImageInputStream(file.toFile())){
+            try(var stream=ImageIO.createImageInputStream(new ByteArrayInputStream(source))){
                 if(stream==null)return null;var readers=ImageIO.getImageReaders(stream);if(!readers.hasNext())return null;
                 var reader=readers.next();try{reader.setInput(stream,true,true);int w=reader.getWidth(0),h=reader.getHeight(0);if(w<1||h<1||w>4096||h>4096||(long)w*h>8_000_000)return null;art=reader.read(0);}finally{reader.dispose();}
             }

@@ -240,6 +240,7 @@ public final class TowerSurveyEditor {
             try{var entry=placement(key,dimension,target,current?origin:anchor,current?shown:wasShown);persist(key,entry);
                 notice("Saved edited survey in ORIGINAL coordinates and remembered its local placement at "+entry.x()+" "+entry.y()+" "+entry.z()+": "+target.getFileName()+". Source file unchanged; hologram returns in this private world."+(current&&model.revision()!=revision?" Later edits are not saved yet.":""));
             }catch(IOException|RuntimeException ex){notice("Edited survey saved: "+target.getFileName()+", but placement could not be remembered: "+ex.getMessage());}
+            var player=mc().player;if(player!=null)player.sendSystemMessage(LocalFileChat.saved("§b[Tower editor] §rSaved file: ",target));
         }));
         return say(s,"Saving edited copy and remembering this world's hologram placement; the original stays unchanged.",true);
     }
@@ -293,7 +294,7 @@ public final class TowerSurveyEditor {
     }
     private static int list(FabricClientCommandSource s){
         if(!allowed(s))return 0;var list=files();
-        s.sendFeedback(Component.literal("§bSurvey folder: "+DIR.toAbsolutePath()));
+        s.sendFeedback(Component.literal("§bSurvey folder: ").append(LocalFileChat.path(DIR)));
         if(list.isEmpty())return say(s,"Copy your exported .csv.gz file into this folder.",false);
         for(String f:list)s.sendFeedback(Component.literal("§e"+f));return 1;
     }

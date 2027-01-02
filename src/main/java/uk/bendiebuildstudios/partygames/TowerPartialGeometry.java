@@ -47,5 +47,33 @@ final class TowerPartialGeometry {
         }
         return List.copyOf(out);
     }
+    /** Clip a boundary patch to the uncovered portions of the neighboring block's true shape.
+     * Unloaded or full-cube neighbors are not exposed; air keeps the complete patch.
+     * Interior slab/stair patches are inside their own cell and unaffected by adjacent cells. */
+    static List<Patch> exposed(Patch patch,TowerPerspectiveProjection.Face face,List<Box> neighbor){
+        int axis=face.nx()!=0?0:face.ny()!=0?1:2,sign=axis==0?face.nx():axis==1?face.ny():face.nz();
+        double[] center={patch.x(),patch.y(),patch.z()};
+        if(sign>0?center[axis]<.999999:center[axis]>.000001)return List.of(patch);
+        if(neighbor==null||full(neighbor))return List.of();
+        if(neighbor.isEmpty())return List.of(patch);
+        int u=axis==0?2:0,v=axis==1?2:1;
+        double left=center[u]-patch.halfU(),right=center[u]+patch.halfU(),bottom=center[v]-patch.halfV(),top=center[v]+patch.halfV();
+        var blockers=new ArrayList<Box>();var us=new TreeSet<Double>();var vs=new TreeSet<Double>();us.add(left);us.add(right);vs.add(bottom);vs.add(top);
+        for(var box:neighbor){
+            if(sign>0?box.min(axis)>.000001:box.max(axis)<.999999)continue;
+            double l=Math.max(left,box.min(u)),r=Math.min(right,box.max(u)),b=Math.max(bottom,box.min(v)),t=Math.min(top,box.max(v));
+            if(r-l<=1e-9||t-b<=1e-9)continue;
+            blockers.add(box);us.add(l);us.add(r);vs.add(b);vs.add(t);
+        }
+        if(blockers.isEmpty())return List.of(patch);
+        var U=new ArrayList<>(us);var V=new ArrayList<>(vs);var out=new ArrayList<Patch>();
+        for(int i=0;i+1<U.size();i++)for(int j=0;j+1<V.size();j++){
+            double l=U.get(i),r=U.get(i+1),b=V.get(j),t=V.get(j+1),m=(l+r)*.5,n=(b+t)*.5;
+            boolean covered=false;for(var box:blockers)if(m>box.min(u)-1e-9&&m<box.max(u)+1e-9&&n>box.min(v)-1e-9&&n<box.max(v)+1e-9){covered=true;break;}
+            if(covered)continue;
+            double[] c=center.clone();c[u]=m;c[v]=n;out.add(new Patch(c[0],c[1],c[2],(r-l)*.5,(t-b)*.5));
+        }
+        return List.copyOf(out);
+    }
     private TowerPartialGeometry(){}
 }

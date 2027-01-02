@@ -463,7 +463,7 @@ public final class PartyNightShowSetup {
             var j=encodeSavedStage(s);var mapping=s.mapping();var mc=Minecraft.getInstance();if(mapping!=null&&!mapping.sourceHash().isBlank()&&!mapping.sourceDimension().isBlank()){boolean local=mc.getSingleplayerServer()!=null&&!mc.getSingleplayerServer().isPublished();if(local||mapping.original()&&mc.getCurrentServer()!=null){j.addProperty("calibrationFormat",1);j.addProperty("coordinateMode",local?"local":"original");}}JsonArray coords=new JsonArray();for(Facade f:s.facade()){JsonArray a=new JsonArray();for(int n:new int[]{f.x(),f.y(),f.z(),f.u(),f.v()})a.add(n);coords.add(a);}j.add("facadeCoordinatesXYZUV",coords);Files.writeString(file,new GsonBuilder().setPrettyPrinting().create().toJson(j));
             src.sendFeedback(Component.literal("§e"+s.name()+" ["+s.dimension()+"] • from "+s.minX()+" "+s.minY()+" "+s.minZ()+" to "+s.maxX()+" "+s.maxY()+" "+s.maxZ()+" • facing "+s.facing()));
             src.sendFeedback(Component.literal("§eCenter "+s.center().x()+" "+s.center().y()+" "+s.center().z()+" • viewer "+(s.viewer()==null?"not set":s.viewer().x()+" "+s.viewer().y()+" "+s.viewer().z())));
-            return say(src,"Exported "+s.facade().size()+" facade coordinates to "+file,true);
+            src.sendFeedback(LocalFileChat.saved("§aExported "+s.facade().size()+" facade coordinates to ",file));return 1;
         }catch(Exception e){return say(src,e.getMessage(),false);}
     }
     private static int list(FabricClientCommandSource src){var n=names();if(n.isEmpty())return say(src,"No stages saved in this world. Try /amap show listall or /amap show recover last.",false);for(String name:n){var s=named(name);src.sendFeedback(Component.literal("§e"+name+" • "+s.width()+"×"+s.height()+"×"+s.depth()+" • "+s.facade().size()+" samples • warp "+(s.warp().isBlank()?"not set":s.warp())));}return n.size();}
@@ -856,8 +856,8 @@ public final class PartyNightShowSetup {
     }
     private static void tickMarkerCleanup(Minecraft c){
         var j=cleanupJob;if(j==null||j.inFlight)return;var p=j.plan;
-        if(j.cancelled||!cleanupContext(p,c)||TowerSurveyMaterializer.busy()){cleanupJob=null;notice("Marker cleanup stopped: "+j.removed+" removed, "+j.skipped+" skipped.");return;}
-        if(j.cursor>=p.positions().size()){cleanupJob=null;notice("Marker cleanup finished: "+j.removed+" removed, "+j.skipped+" skipped. Saved marker mask unchanged.");return;}
+        if(j.cancelled||!cleanupContext(p,c)||TowerSurveyMaterializer.busy()){cleanupJob=null;PartyNightShow.invalidateProjectionGeometry();notice("Marker cleanup stopped: "+j.removed+" removed, "+j.skipped+" skipped.");return;}
+        if(j.cursor>=p.positions().size()){cleanupJob=null;PartyNightShow.invalidateProjectionGeometry();notice("Marker cleanup finished: "+j.removed+" removed, "+j.skipped+" skipped. Saved marker mask unchanged.");return;}
         j.inFlight=true;p.server().execute(()->{
             try{
                 var level=p.server().getLevel(p.dimension());if(level==null||p.server().isPublished()||level.players().stream().noneMatch(pl->pl.getUUID().equals(p.player()))){j.cancelled=true;return;}

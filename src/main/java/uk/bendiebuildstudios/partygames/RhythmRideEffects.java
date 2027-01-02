@@ -32,20 +32,29 @@ final class RhythmRideEffects {
         }
     }
     record Spark(float x,float y,float z,float size,float length,int color,double approach){}
-    static List<Spark> sparks(long ms,float farZ){
-        float far=Math.max(10,Math.min(64,farZ));var out=new ArrayList<Spark>(MAX_SPARKS);
+    private record SparkSeed(float x,float y,float size,int duration,long offset,int rgb){}
+    private static final int[] PALETTE={0xff4e8b,0x37dfff,0xa36aff,0xffd94f,0x5df0a0,0x3d8bff,0xff883f};
+    private static final SparkSeed[] SPARK_SEEDS=makeSparkSeeds();
+    private static SparkSeed[] makeSparkSeeds(){
+        var out=new SparkSeed[MAX_SPARKS];
         for(int i=0;i<MAX_SPARKS;i++){
             int side=(i&1)==0?-1:1;double a=random(i*7+11),b=random(i*7+13),c=random(i*7+17);
             int duration=1700+(int)(random(i*7+19)*1800);long offset=(long)(random(i*7+23)*duration);
-            double progress=Math.floorMod(ms+offset,duration)/(double)duration;
-            float z=(float)(far-(far-.65)*progress),x=side*(float)(1.85+1.30*a),y=(float)(-.85+3.5*b);
-            float size=(float)(.025+.035*c),length=(float)(.30+.72*progress);
-            int alpha=(int)(100+110*Math.sin(Math.PI*progress));
-            int[] palette={0xff4e8b,0x37dfff,0xa36aff,0xffd94f,0x5df0a0,0x3d8bff,0xff883f};
-            int rgb=palette[i%palette.length];
-            out.add(new Spark(x,y,z,size,length,alpha<<24|rgb,progress));
+            out[i]=new SparkSeed(side*(float)(1.85+1.30*a),(float)(-.85+3.5*b),(float)(.025+.035*c),duration,offset,PALETTE[i%PALETTE.length]);
         }
-        return List.copyOf(out);
+        return out;
+    }
+    static List<Spark> sparks(long ms,float farZ){
+        float far=Math.max(10,Math.min(64,farZ));var out=new ArrayList<Spark>(MAX_SPARKS);
+        for(var seed:SPARK_SEEDS){
+            double progress=Math.floorMod(ms+seed.offset(),seed.duration())/(double)seed.duration();
+            float z=(float)(far-(far-.65)*progress),length=(float)(.30+.72*progress);
+            // Fade out at the wrap point, so each streak appears/disappears
+            // smoothly rather than jumping from the rider back to the horizon.
+            double edge=Math.min(1,Math.min(progress/.08,(1-progress)/.08));
+            int alpha=(int)((100+110*Math.sin(Math.PI*progress))*smooth(edge));
+            out.add(new Spark(seed.x(),seed.y(),z,seed.size(),length,alpha<<24|seed.rgb(),progress));
+        }return List.copyOf(out);
     }
     static int farLight(double pulse,int layer){
         double p=clamp(pulse);

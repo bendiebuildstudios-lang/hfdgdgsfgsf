@@ -120,7 +120,7 @@ final class PartyRideRecorder {
         CompletableFuture.runAsync(()->{try{Files.createDirectories(DIR);RidePathRecording.write(route,target);}catch(IOException e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((value,error)->mc().execute(()->{
             saving=false;
             if(error!=null){notice("Could not save "+route.name()+": "+(error.getCause()!=null?error.getCause().getMessage():error.getMessage())+". /riderecord save retries.");return;}
-            lastFile=target;notice(reason+". Saved "+route.samples().size()+" samples ("+time(route.duration())+"), "+route.breaks()+" flagged route breaks. Upload this file: "+target.toAbsolutePath());
+            lastFile=target;lastStatus=reason+". Saved "+route.samples().size()+" samples ("+time(route.duration())+"), "+route.breaks()+" flagged route breaks. Upload this file: "+target.toAbsolutePath();var player=mc().player;if(player!=null)player.sendSystemMessage(LocalFileChat.saved("§b[Ride recorder] §r"+reason+". Saved "+route.samples().size()+" samples. Upload this file: ",target));
         }));
     }
     private static int stop(FabricClientCommandSource src){
@@ -134,7 +134,7 @@ final class PartyRideRecorder {
         return say(src,lastStatus.isBlank()?"Not recording. /riderecord start <name>":lastStatus,true);
     }
     private static int list(FabricClientCommandSource src){
-        var list=files();src.sendFeedback(Component.literal("§bRide recording folder: "+DIR.toAbsolutePath()));
+        var list=files();src.sendFeedback(Component.literal("§bRide recording folder: ").append(LocalFileChat.path(DIR)));
         for(String name:list.stream().limit(40).toList())src.sendFeedback(Component.literal("§e"+name));
         return list.isEmpty()?say(src,"No saved ride recordings.",false):1;
     }

@@ -1,5 +1,9 @@
 package uk.bendiebuildstudios.partygames;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.EnumMap;
+
 /** Block-scale, camera-depth geometry; purely decorative and never writes world blocks.
  * Local coordinates match the ride arena: +Z forwards, floor Y=-1.7, rails within |X|<1.5.
  * Each side contains at most six repeating scenic stations. Every motif has physical depth. */
@@ -7,6 +11,11 @@ final class RideScenery3D {
     @FunctionalInterface interface Boxes {void add(float x,float y,float z,float width,float height,float depth,int color);}
     private static final int[] CANDY={0xfffa78b8,0xffb69aed,0xff80e4dc,0xffffd18e};
     private static final int[] NEON={0xffff5bd7,0xff40e9ea,0xffffc654,0xffab7fff,0xff8af67a};
+    private static final int[] SIDES={-1,1};
+    private record Box(float x,float y,float z,float w,float h,float d,int c){void emit(Boxes p,float dz){p.add(x,y,z+dz,w,h,d,c);}}
+    private record Station(int index,List<Box> boxes){}
+    private record Geometry(List<Box> fixed,List<Station> stations){}
+    private static final EnumMap<RideScenery,Geometry> CACHE=new EnumMap<>(RideScenery.class);
     private RideScenery3D(){}
     private static void b(Boxes sink,float x,float y,float z,float w,float h,float d,int c){sink.add(x,y,z,w,h,d,c);}
     private static int shade(int c,float f){return 0xff000000|((int)(((c>>16)&255)*f)<<16)|((int)(((c>>8)&255)*f)<<8)|(int)((c&255)*f);}
@@ -16,12 +25,23 @@ final class RideScenery3D {
             b(p,x-d/2,y+i*r*.38f,z-d/2,d,r*.4f,d,shade(c,.78f+.055f*(i+2)));}
     }
     static void draw(RideScenery theme,Boxes p,long t,double pulse){
+        Geometry geometry=CACHE.computeIfAbsent(theme,RideScenery3D::build);
+        for(Box box:geometry.fixed())box.emit(p,0);
+        for(Station station:geometry.stations()){
+            float z=RideScenery.stationZ(station.index(),t);
+            for(Box box:station.boxes())box.emit(p,z);
+        }
+        if(theme==RideScenery.MEGAPARTY)partyLights(p,t,pulse);
+    }
+    private static Geometry build(RideScenery theme){
+        var fixed=new ArrayList<Box>();var stations=new ArrayList<Station>();
+        Boxes p=(x,y,z,w,h,d,c)->fixed.add(new Box(x,y,z,w,h,d,c));
         int sky=0xff0a1120,floor=0xff181b28,wall=0xff1f273c;
         switch(theme){
             case WORLD->{sky=0xff85c9f1;floor=0xff559443;wall=0xff99d8f8;}
             case IMMERSIVE->{sky=0xff030509;floor=0xff131621;wall=0xff0a0d17;}
             case UFO->{sky=0xff071421;floor=0xff253a35;wall=0xff0d3033;}
-            case MEGAPARTY->{sky=0xff160f36;floor=0xff302248;wall=0xff211744;}
+            case MEGAPARTY->{sky=0xff030308;floor=0xff101015;wall=0xff09090e;}
             case UNDERWATER->{sky=0xff123953;floor=0xff2c716d;wall=0xff145d79;}
             case VOLCANO->{sky=0xff5d1c25;floor=0xff3a2527;wall=0xff6c302b;}
             case CANDYLAND->{sky=0xffc58cde;floor=0xfff5b3c9;wall=0xffcf91ce;}
@@ -41,9 +61,9 @@ final class RideScenery3D {
         // At the sides, two strips of contrasting terrain pass alongside the virtual cart.
         b(p,-9.9f,-1.70f,-3f,8.2f,.06f,45f,shade(floor,.82f));
         b(p,1.7f,-1.70f,-3f,8.2f,.06f,45f,shade(floor,.82f));
-        float travel=(float)(Math.floorMod(t,1000L)/1000.0*6.4);
-        for(int i=0;i<6;i++)for(int side:new int[]{-1,1}){
-            float z=2.6f+i*6.4f-travel;if(z<-2.8f)z+=38.4f;
+        if(theme!=RideScenery.MEGAPARTY)for(int i=0;i<6;i++)for(int side:SIDES){
+            var local=new ArrayList<Box>();p=(x,y,z,w,h,d,c0)->local.add(new Box(x,y,z,w,h,d,c0));
+            float z=0;
             float x=side*(3.85f+(i%2)*1.25f);
             int c=NEON[Math.floorMod(i+side,NEON.length)];
             switch(theme){
@@ -65,13 +85,7 @@ final class RideScenery3D {
                     b(p,x-1.05f,4.9f,z-.75f,2.1f,.25f,1.5f,0xff677e96);
                     orb(p,x,5.28f,z,.55f,0xff66c7b0);
                 }
-                case MEGAPARTY->{
-                    b(p,x-.6f,-1.64f,z-.55f,1.2f,2.55f,1.1f,0xff34284f);
-                    b(p,x-.47f,-.9f,z-.58f,.94f,.75f,.12f,c);
-                    b(p,x-.47f,.07f,z-.58f,.94f,.68f,.12f,shade(c,.62f));
-                    orb(p,x,4.6f,z,.65f,c);
-                    b(p,x-.06f,3.1f,z-.06f,.12f,1f,.12f,0xff8b82a9);
-                }
+                case MEGAPARTY->{} // No moving props in the nightclub.
                 case UNDERWATER->{
                     for(int j=0;j<3;j++){float dx=(j-1)*.55f;
                         b(p,x+dx-.15f,-1.64f,z+j*.28f,.3f,1.0f+j*.45f,.3f,0xff35a899);
@@ -133,9 +147,40 @@ final class RideScenery3D {
                     b(p,x+side*1.45f-.4f,-1.64f,z+1.45f,.8f,.9f,.4f,0xff6d7084);
                 }
             }
+            stations.add(new Station(i,List.copyOf(local)));
         }
+        p=(x,y,z,w,h,d,c)->fixed.add(new Box(x,y,z,w,h,d,c));
         if(theme==RideScenery.SUNSET)orb(p,0f,6.8f,40f,2.9f,0xffffb966);
         if(theme==RideScenery.HAUNTED)orb(p,-5f,7.8f,40f,1.3f,0xffbac4d7);
-        if(theme==RideScenery.MEGAPARTY)orb(p,0f,7.7f,34f,1.35f,NEON[(int)Math.floorMod(t/350L,NEON.length)]);
+        if(theme==RideScenery.MEGAPARTY){
+            // A dark, empty club room with stationary narrow wall accents.
+            for(int side:SIDES){float x=side<0?-9.96f:9.84f;
+                for(int i=0;i<5;i++){float z=3+i*8f;b(p,x,.5f,z,.12f,.11f,2.6f,0xff353843);b(p,x,2.8f,z+2.7f,.12f,1.65f,.10f,0xff373746);}
+            }
+        }
+        return new Geometry(List.copyOf(fixed),List.copyOf(stations));
+    }
+    private static int tint(int rgb,int alpha){return (alpha<<24)|(rgb&0xffffff);}
+    private static void partyLights(Boxes p,long t,double pulse){
+        // Stationary fixtures; only light and low-opacity haze animate.
+        double beat=.32+.68*pulse;
+        for(int side:SIDES){
+            for(int i=0;i<5;i++){float z=3+i*8f,x=side<0?-9.80f:9.68f;int c=NEON[Math.floorMod(i+(int)Math.floorMod(t/400L,NEON.length)+side,NEON.length)];
+                int alpha=(int)(65+135*beat);b(p,x,.5f,z,.09f,.09f,2.6f,tint(c,alpha));b(p,x,2.8f,z+2.7f,.09f,1.65f,.09f,tint(c,alpha));
+            }
+            for(int fixture=0;fixture<2;fixture++){
+                float bx=side*7.9f,bz=10+fixture*17f;double phase=t/1400.0+side*.7+fixture;
+                float tx=side*2.5f+(float)Math.sin(phase)*2.4f,tz=bz-3+(float)Math.cos(phase)*4.5f;
+                int c=NEON[Math.floorMod(fixture+side+(int)Math.floorMod(t/550L,NEON.length),NEON.length)];
+                for(int k=0;k<7;k++){float f=k/7f,x=bx+(tx-bx)*f,y=4.4f+f*3.1f,z=bz+(tz-bz)*f;
+                    b(p,x-.17f,y-.12f,z-.28f,.34f,.24f,.56f,tint(c,(int)((75+65*beat)*(1-f*.5f))));
+                }
+                // Haze rises at fixed wall-side emitters, away from the play lanes.
+                for(int k=0;k<3;k++){double f=Math.floorMod(t+k*700L+fixture*500,2100L)/2100.0;float r=(float)(.25+.55*f);
+                    int alpha=(int)(30*Math.sin(Math.PI*f));if(alpha>0)b(p,bx-r,-1.52f+(float)(f*2.4),bz-r,r*2,.28f,r*2,tint(0xb1c8dc,alpha));
+                }
+            }
+        }
     }
 }
+

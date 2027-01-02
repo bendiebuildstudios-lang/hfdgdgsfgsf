@@ -16,6 +16,25 @@ final class TowerSideProjection {
         for(int round=1;out.size()<capacity;round++){boolean found=false;for(var group:faces){if(round<group.size()&&out.size()<capacity){out.add(group.get(round));found=true;}}if(!found)break;}
         return new Selection<>(List.copyOf(out),groups.size()-faces.size(),total-out.size());
     }
+    /** Give exact nearby-marker-facing faces first refusal, then distribute broad-radius faces;
+     * only after every chosen face has one patch should additional patches consume slots. */
+    static <T> Selection<T> choosePrioritized(List<List<T>> direct,List<List<T>> broad,int capacity){
+        int total=direct.stream().mapToInt(List::size).sum()+broad.stream().mapToInt(List::size).sum();
+        int faceCount=direct.size()+broad.size();
+        if(capacity<=0)return new Selection<>(List.of(),faceCount,total);
+        var directChosen=TowerProjectionMarkers.evenly(direct,capacity);
+        var broadChosen=TowerProjectionMarkers.evenly(broad,Math.max(0,capacity-directChosen.size()));
+        var out=new ArrayList<T>(Math.min(capacity,total));
+        for(var group:directChosen)if(!group.isEmpty())out.add(group.getFirst());
+        for(var group:broadChosen)if(!group.isEmpty())out.add(group.getFirst());
+        for(int round=1;out.size()<capacity;round++){
+            boolean found=false;
+            for(var group:directChosen)if(round<group.size()&&out.size()<capacity){out.add(group.get(round));found=true;}
+            for(var group:broadChosen)if(round<group.size()&&out.size()<capacity){out.add(group.get(round));found=true;}
+            if(!found)break;
+        }
+        return new Selection<>(List.copyOf(out),faceCount-directChosen.size()-broadChosen.size(),total-out.size());
+    }
     static TowerPerspectiveProjection.Camera camera(TowerPerspectiveProjection.Vec feet,Set<TowerPerspectiveProjection.Face> existing,TowerHybridProjection.Plane plane,int w,int h){
         var points=new ArrayList<TowerPerspectiveProjection.Vec>();
         for(var face:existing){var c=face.center();if(upperRegion(plane.pixel(c,w,h),w,h))points.add(c);}

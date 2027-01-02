@@ -90,7 +90,7 @@ final class TowerAreaSurvey {
             if(a.cursor>=a.columns){
                 a.writer.write("#summary,"+a.blocks+","+a.runs+","+a.skipped+"\n");a.writer.close();
                 try{Files.move(a.temp,a.target,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(a.temp,a.target);}
-                job=null;notice("Saved "+a.blocks+" solid block positions ("+a.skipped+" unloaded columns skipped). Upload this file: "+a.target.toAbsolutePath());
+                job=null;var player=Minecraft.getInstance().player;if(player!=null)player.sendSystemMessage(LocalFileChat.saved("§b[Tower survey] §rSaved "+a.blocks+" solid block positions ("+a.skipped+" unloaded columns skipped). Upload this file: ",a.target));
             }
         }catch(IOException|RuntimeException e){abort(a);notice("Survey could not finish: "+e.getMessage());}
     }
