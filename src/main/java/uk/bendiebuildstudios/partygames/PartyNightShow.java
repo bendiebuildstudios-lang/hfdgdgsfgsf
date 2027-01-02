@@ -119,6 +119,7 @@ public final class PartyNightShow {
     private static float previewPlane;
     private static PartyNightShowSetup.Stage previewCoverageStage;private static long previewCoverageMs=Long.MIN_VALUE;
     private static float sampledPlane;
+    private static TowerShowBeams.Plan activeBeamPlan;
     private static String preshowPreviewName="";private static Object preshowPreviewWorld;private static PartyNightShowSetup.Stage remotePreshow,preCacheStage;private static Object preCacheWorld;private static long preRetry;
     private static List<ScanEdge> preEdges=List.of();private static TowerPreshowLighting.Plan prePlan=new TowerPreshowLighting.Plan(List.of());
     private record Pending(PartyNightShowSetup.Stage stage,Object world,boolean practice){}
@@ -302,7 +303,7 @@ public final class PartyNightShow {
         if(stage!=null){TowerShowPreparation.endPlayback();if(!remote)TowerShowPreparation.publicFinish();}
         if(!remote&&stage!=null)PartyNightShowSetup.preserveAfterPlayback(stage);
         PartyNightShowHideArea.stop();leaveWatchArea();retire(session);if(sound!=null){try{Minecraft.getInstance().getSoundManager().stop(sound);}catch(RuntimeException ignored){}sound=null;}
-        stage=null;world=null;session=owner="";shared=remote=publicRemote=false;publicScheduleId="";pair=null;pairIndex=-1;cells=List.of();
+        stage=null;world=null;session=owner="";shared=remote=publicRemote=false;publicScheduleId="";pair=null;pairIndex=-1;cells=List.of();activeBeamPlan=null;
     }
     private static void publish(boolean active){
         if(!shared||remote||stage==null||!PartyGamesRelayClient.isHost())return;
@@ -1121,6 +1122,17 @@ public final class PartyNightShow {
     private static void buildCells(){
         if(data==null||stage==null)return;
         cells=layout(stage,data.width(),data.height());sampledPlane=medianSurface(stage);
+        // Resolve actual fixture positions once from the mapped physical faces,
+        // not from the drone plane or by scanning all cells every rendered frame.
+        var center=stage.center();var beamSurfaces=new ArrayList<TowerShowBeams.Vec>();
+        for(var tile:cells)if(!tile.extra()){
+            var face=tile.face();
+            if(face!=null)beamSurfaces.add(new TowerShowBeams.Vec(face.x()+.5+face.nx()*.5-center.x(),face.y()+.5+face.ny()*.5-center.y(),face.z()+.5+face.nz()*.5-center.z()));
+            else beamSurfaces.add(new TowerShowBeams.Vec(tile.x(),tile.y(),tile.z()));
+        }
+        float nx=normalX(stage),nz=normalZ(stage);var viewer=stage.viewer();
+        var view=viewer==null?new TowerShowBeams.Vec(nx*80,0,nz*80):new TowerShowBeams.Vec(viewer.x()-center.x(),viewer.y()-center.y(),viewer.z()-center.z());
+        activeBeamPlan=TowerShowBeams.plan(beamSurfaces,new TowerShowBeams.Vec(nx,0,nz),view,stage.width(),stage.height(),stage.minY()-center.y(),sampledPlane);
     }
     private static int sourcePixel(int pixel,int width,int height,PartyNightShowSetup.Stage stage){pixel=TowerUpperProjectionWarp.pixel(pixel,width,height,stage.upperWarp());boolean mirrored=stage.projection().mirrored();return mirrored?(pixel/width)*width+width-1-(pixel%width):pixel;}
     private static int calibrationColor(int pixel,int w,int h){
@@ -1286,8 +1298,9 @@ public final class PartyNightShow {
             drawPoints(out,pose,framePair,fraction,scale,rx,rz,nx,nz,drone.plane(),drone.shiftX(),drone.shiftY(),low,drone.size(),drone.spread());
             drawFireworks(out,pose,ms,scale,rx,rz,nx,nz,drone.plane(),drone.shiftX(),drone.shiftY(),drone.spread());
         });
-        if(!low)ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(pose,out)->
-            drawAmbience(out,pose,framePair,fraction,ms,width,height,rx,rz,nx,nz,plane));
+        final var beamPlan=activeBeamPlan;
+        if(!low&&beamPlan!=null)ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(pose,out)->
+            drawAmbience(out,pose,framePair,fraction,ms,beamPlan));
         stack.popPose();
     }
     private static void drawFireworks(VertexConsumer out,PoseStack.Pose pose,long ms,float scale,float rx,float rz,float nx,float nz,float plane,float sx,float sy,float spread){
@@ -1324,26 +1337,18 @@ public final class PartyNightShow {
         float[] zz={z-rz*s-nz*s,z+rz*s-nz*s,z+rz*s+nz*s,z-rz*s+nz*s};
         for(int i=0;i<4;i++){int j=direction>0?3-i:i;out.addVertex(p,xx[j],y,zz[j]).setColor(color).setUv(i==0||i==3?0:1,i<2?1:0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(p,0,direction,0);}
     }
-    private static void drawAmbience(VertexConsumer out,PoseStack.Pose pose,NightShowFrames.Pair pair,double f,long ms,int width,int height,float rx,float rz,float nx,float nz,float plane){
+    private static void drawAmbience(VertexConsumer out,PoseStack.Pose pose,NightShowFrames.Pair pair,double f,long ms,TowerShowBeams.Plan plan){
         int color=NightShowFrames.blend(pair.a().effect(),pair.b().effect(),f);
         int confidence=(int)Math.round(pair.a().confidence()*(1-f)+pair.b().confidence()*f);
-        int power=NightShowFrames.intensity(color);if(power<42||confidence<30)return;
-        int alpha=Math.min(185,power)*confidence/255;
-        for(int i=0;i<4;i++){
-            float base=(i-1.5f)*width*.22f;
-            float dest=base+(float)Math.sin(ms*.0018+i*1.8)*width*.65f;
-            float y=height*(.7f+.16f*(float)Math.sin(ms*.0011+i));
-            beam(out,pose,base,dest,y,((alpha/3)<<24)|color,rx,rz,nx,nz,plane,.48f,1.7f);beam(out,pose,base,dest,y,(Math.min(235,alpha+25)<<24)|color,rx,rz,nx,nz,plane+.01f,.15f,.55f);
-        }
-
-    }
-    private static void beam(VertexConsumer out,PoseStack.Pose p,float base,float dest,float y,int color,float rx,float rz,float nx,float nz,float plane,float root,float end){
-        float off=plane+.09f;float x1=(base-root)*rx+nx*off,z1=(base-root)*rz+nz*off;
-        float x2=(base+root)*rx+nx*off,z2=(base+root)*rz+nz*off;
-        float x3=(dest+end)*rx+nx*off,z3=(dest+end)*rz+nz*off;
-        float x4=(dest-end)*rx+nx*off,z4=(dest-end)*rz+nz*off;
-        vertex(out,p,x1,0,z1,0,1,nx,nz,color);vertex(out,p,x2,0,z2,1,1,nx,nz,color);
-        vertex(out,p,x3,y,z3,1,0,nx,nz,color&0x00ffffff);vertex(out,p,x4,y,z4,0,0,nx,nz,color&0x00ffffff);
+        int power=NightShowFrames.intensity(color);
+        var rays=TowerShowBeams.rays(plan,color,power,confidence,ms);
+        TowerShowBeams.mesh(plan,rays,(a,b,c,d,n,ca,cb,cc,cd)->{
+            float nx=(float)n.x(),ny=(float)n.y(),nz=(float)n.z();
+            vertex3(out,pose,(float)a.x(),(float)a.y(),(float)a.z(),0,1,nx,ny,nz,ca);
+            vertex3(out,pose,(float)b.x(),(float)b.y(),(float)b.z(),1,1,nx,ny,nz,cb);
+            vertex3(out,pose,(float)c.x(),(float)c.y(),(float)c.z(),1,0,nx,ny,nz,cc);
+            vertex3(out,pose,(float)d.x(),(float)d.y(),(float)d.z(),0,0,nx,ny,nz,cd);
+        });
     }
     private static void quad(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float w,float h,float rx,float rz,float nx,float nz,int color){
         float dx=rx*w,dz=rz*w;
