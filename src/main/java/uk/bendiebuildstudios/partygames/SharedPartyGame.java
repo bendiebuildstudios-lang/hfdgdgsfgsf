@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 
 /** A game choice attached to the existing Bingo relay party, not the server party. */
 final class SharedPartyGame {
-    static final List<String> GAMES=List.of("british","american","arcade","image","hungergames","amongus","hidenseek","hotpotato","checkers","rockpaperscissors","murdermystery","memorybuilders","connectfour","tictactoe","memorymatch","drawguess","garticphone","npat","hangman","partycards","buildguess","buildbattle","rhythm","ride","lava");
+    static final List<String> GAMES=List.of("british","american","arcade","image","hungergames","amongus","hidenseek","hotpotato","checkers","rockpaperscissors","murdermystery","memorybuilders","connectfour","tictactoe","memorymatch","drawguess","garticphone","npat","hangman","guesswho","partycards","buildguess","buildbattle","rhythm","ride","lava");
     private static String game="british",map="",lobby="";
     private static int ticks;
     static String canonical(String value){
@@ -22,9 +22,9 @@ final class SharedPartyGame {
         case "hungergames"->"HUNGER GAMES / BR";case "amongus"->"AMONG US";case "hidenseek"->"HIDE AND SEEK";case "hotpotato"->"HOT POTATO";
         case "rockpaperscissors"->"ROCK PAPER SCISSORS";case "murdermystery"->"MURDER MYSTERY";case "memorybuilders"->"MEMORY BUILDERS";
         case "connectfour"->"CONNECT FOUR";case "tictactoe"->"TIC-TAC-TOE";case "memorymatch"->"MEMORY MATCH";
-        case "drawguess"->"DRAW & GUESS";case "garticphone"->"GARTIC PHONE";case "hangman"->"HANGMAN";case "npat"->"NPAT / CATEGORIES";case "partycards"->"PARTY CARDS";case "buildguess"->"BUILD & GUESS";case "buildbattle"->"BUILD BATTLE";case "rhythm"->"KEYBOARD WARRIOR";case "ride"->"RHYTHM RIDE";case "memoryfour"->"MEMORY FOUR";case "toystory"->"TOY STORY MANIA";case "lava"->"FLOOR IS LAVA";case "checkers"->"CHECKERS";default->s.replace('_',' ').replace('-',' ').toUpperCase(Locale.ROOT);};}
+        case "drawguess"->"DRAW & GUESS";case "garticphone"->"GARTIC PHONE";case "hangman"->"HANGMAN";case "guesswho"->"GUESS WHO";case "npat"->"NPAT / CATEGORIES";case "partycards"->"PARTY CARDS";case "buildguess"->"BUILD & GUESS";case "buildbattle"->"BUILD BATTLE";case "rhythm"->"KEYBOARD WARRIOR";case "ride"->"RHYTHM RIDE";case "memoryfour"->"MEMORY FOUR";case "toystory"->"TOY STORY MANIA";case "lava"->"FLOOR IS LAVA";case "checkers"->"CHECKERS";default->s.replace('_',' ').replace('-',' ').toUpperCase(Locale.ROOT);};}
     static boolean host(){return !PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost();}
-    static boolean busy(){return QuickDuelState.active()||PartyCheckersState.active()||PartyRhythm.active()||PartyRhythmRide.active()||PartyMemoryFour.active()||PartyToyMania.active()||PartyFloorLava.active()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||BuildBattle.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyNpat.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
+    static boolean busy(){return QuickDuelState.active()||PartyCheckersState.active()||PartyRhythm.active()||PartyRhythmRide.active()||PartyMemoryFour.active()||PartyToyMania.active()||PartyFloorLava.active()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||BuildBattle.active()||PartyDrawingGames.active()||PartyGuessWho.active()||PartyHangman.active()||PartyNpat.active()||PartyFamilyCards.active()||PartyGamesGameState.active&&!PartyGamesGameState.won;}
     static String current(){
         if(PartyMinigameState.active()&&PartyMinigameState.game()!=null)return canonical(PartyMinigameState.game().name());
         if(MemoryBuilders.active())return "memorybuilders";
@@ -32,6 +32,7 @@ final class SharedPartyGame {
         if(BuildBattle.active())return "buildbattle";
         if(PartyDrawingGames.active())return PartyDrawingGames.game()==PartyDrawingGames.Game.GARTIC_PHONE?"garticphone":"drawguess";
         if(PartyNpat.active())return "npat";
+        if(PartyGuessWho.active())return "guesswho";
         if(PartyHangman.active())return "hangman";
         if(PartyFamilyCards.active())return "partycards";
         if(PartyRhythm.active())return "rhythm";
@@ -119,6 +120,7 @@ final class SharedPartyGame {
             case "garticphone"->PartyDrawingGames.open(PartyDrawingGames.Game.GARTIC_PHONE);
             case "npat"->PartyNpat.open();
             case "hangman"->PartyHangman.open();
+            case "guesswho"->PartyGuessWho.open();
             case "partycards"->PartyFamilyCards.open();
             case "rhythm"->PartyRhythm.open();
             case "ride"->PartyRhythmRide.open();

@@ -61,7 +61,7 @@ public final class PartyDrawingGames {
     static boolean isHost(){return connected()&&PartyGamesRelayClient.isHost();}
     private static boolean member(String id){return id!=null&&!id.isBlank()&&connected()&&PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(id));}
     static boolean busyOther(){
-        return PartyNpat.active()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyHangman.active()||PartyFamilyCards.active()||(PartyGamesGameState.active&&!PartyGamesGameState.won);
+        return PartyGuessWho.active()||PartyNpat.active()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||PartyHangman.active()||PartyFamilyCards.active()||(PartyGamesGameState.active&&!PartyGamesGameState.won);
     }
     private static String playerName(String id){
         return PartyGamesRelayClient.players().stream().filter(p->p.id().equals(id)).findFirst().map(p->{

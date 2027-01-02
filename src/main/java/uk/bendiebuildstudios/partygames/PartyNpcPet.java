@@ -106,13 +106,13 @@ public final class PartyNpcPet extends PartySkinPlayer {
         String key=UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
         return Minecraft.getInstance().gameDirectory.toPath().resolve("config/partygames/npc-skins/"+key+".png");
     }
-    private void installSkin(String url,NativeImage img){
+    private static void installSkin(String url,NativeImage img,String label){
         try{
             Minecraft.getInstance().execute(()->{
                 DynamicTexture texture=null;
                 try{
                     Identifier id=Identifier.fromNamespaceAndPath("partygames","npcskins/"+UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-                    texture=new DynamicTexture(()->"Party NPC "+pet,img);
+                    texture=new DynamicTexture(()->"Party NPC "+label,img);
                     Minecraft.getInstance().getTextureManager().register(id,texture);
                     ClientAsset.Texture skin=new ClientAsset.Texture(){
                         public Identifier id(){return id;}
@@ -132,16 +132,28 @@ public final class PartyNpcPet extends PartySkinPlayer {
         if(url==null||url.isBlank())return fallbackSkin();
         PlayerSkin cached=SKINS.get(url);
         if(cached!=null)return cached;
-        if(System.currentTimeMillis()>=RETRY_AT.getOrDefault(url,0L)&&PENDING.add(url)){
+        requestSkin(url,pet,Integer.MAX_VALUE);
+        return fallbackSkin();
+    }
+    /** Game launchers reuse the same validated cached texture without constructing any entity. */
+    static Identifier launcherTexture(String url){
+        if(url==null||url.isBlank())return null;
+        PlayerSkin cached=SKINS.get(url);
+        if(cached!=null)return cached.body().texturePath();
+        requestSkin(url,"Game Launcher",3);
+        return null;
+    }
+    private static void requestSkin(String url,String label,int pendingLimit){
+        if(PENDING.size()<pendingLimit&&System.currentTimeMillis()>=RETRY_AT.getOrDefault(url,0L)&&PENDING.add(url)){
+            RETRY_AT.put(url,System.currentTimeMillis()+30_000L);
             java.util.concurrent.CompletableFuture.runAsync(()->{
-                RETRY_AT.put(url,System.currentTimeMillis()+30_000L);
                 try{
                     // Persist validated user-supplied skins so a signed URL expiring after a restart does not turn the NPC into Alex.
                     var path=skinCache(url);
                     if(java.nio.file.Files.isRegularFile(path)&&java.nio.file.Files.size(path)<=262144) {
                         try(var input=java.nio.file.Files.newInputStream(path)){
                             var cachedImage=NativeImage.read(input);
-                            if(cachedImage.getWidth()==64&&cachedImage.getHeight()==64){installSkin(url,cachedImage);return;}
+                            if(cachedImage.getWidth()==64&&cachedImage.getHeight()==64){installSkin(url,cachedImage,label);return;}
                             cachedImage.close();
                         }catch(Exception ignored){}
                     }
@@ -158,11 +170,10 @@ public final class PartyNpcPet extends PartySkinPlayer {
                             java.nio.file.Files.createDirectories(path.getParent());
                             java.nio.file.Files.write(path,bytes);
                         }catch(java.io.IOException ignored){}
-                        installSkin(url,img);
+                        installSkin(url,img,label);
                     }
                 }catch(Exception ignored){}finally{PENDING.remove(url);}
             });
         }
-        return fallbackSkin();
     }
 }

@@ -39,6 +39,7 @@ public abstract class HungerHandMixin {
             mainHandItem=PartyRhythmRideCosmetics.mainHand(player);offHandItem=PartyRhythmRideCosmetics.offHand(player);return;
         }
         ItemStack actual=uk.bendiebuildstudios.partygames.BuildBattle.heldStack();
+        if(actual==null)actual=uk.bendiebuildstudios.partygames.PartyGuessWho.heldStack();
         if(actual==null)actual=uk.bendiebuildstudios.partygames.MemoryBuilders.heldStack();
         if(actual==null)actual=uk.bendiebuildstudios.partygames.PartyToyMania.heldStack();
         if(actual==null)actual=PartyMinigameState.hungerHeldStack();

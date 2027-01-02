@@ -1583,6 +1583,18 @@ public final class PartyGamesMenuScreen extends Screen {
         centered(g,(coin.isEmpty()?"◆ ":"")+CosmeticProfile.bingold(),width-29,13,GOLD);
         if(page==Page.HOME){label(g,font.plainSubstrByWidth(mc.getUser().getName()+"  •  PROFILE",width-182),36,13,WHITE);zones.add(new Area(34,4,width-178,24,()->go(Page.PROFILE)));}
     }
+    private final long splashOpened=System.currentTimeMillis();
+    private static final String[] HOME_SPLASHES={"/warp minigames!","Right-click a game NPC!","Bring your friends!","Eyes down!","Bingold awaits!","One more round?","/warp minigames!"};
+    private void homeSplash(GuiGraphicsExtractor g,int side){
+        long age=Math.max(0,System.currentTimeMillis()-splashOpened);
+        String tip=HOME_SPLASHES[(int)((age/8500)%HOME_SPLASHES.length)];
+        float scale=Math.min(1.12f,(width-side-28f)/Math.max(1,font.width(tip)))*(1f+.035f*(float)Math.sin(age/450.0));
+        scale=Math.max(.55f,scale);float textWidth=font.width(tip)*scale;
+        float x=width-16-textWidth/2,y=47;
+        g.pose().pushMatrix();try{g.pose().translate(x,y);g.pose().rotate(-.12f);g.pose().scale(scale,scale);
+            centered(g,tip,1,1,0xff4a340a);centered(g,tip,0,0,0xffffff55);
+        }finally{g.pose().popMatrix();}
+    }
     private void modernDraw(GuiGraphicsExtractor g,int mx,int my){
         zones.clear();pointerX=mx;pointerY=my;
         if(!crateReveal.isBlank()){drawCrateReveal(g,mx,my);return;}
@@ -1612,6 +1624,7 @@ public final class PartyGamesMenuScreen extends Screen {
             menuKey(g,pageIcon(Page.PARTY),"PARTY",cx-half,buttonY+bh+4,half*2,bh,false,()->go(Page.PARTY));
             menuKey(g,"battlepass","✦ BATTLE PASS ✦",cx-half,buttonY+2*(bh+4),half*2,bh,false,()->go(Page.BATTLE_PASS));
             menuKey(g,pageIcon(Page.INVENTORY),"LOCKER",cx-half,buttonY+3*(bh+4),half*2,bh,false,()->go(Page.INVENTORY));
+            homeSplash(g,side);
         }else if(page==Page.PROFILE){
             int x=width/2;
             if(mc.player!=null)PartyGamesGameScreen.drawPlayerPreviewSafe(g,5,52,x-12,height-32,Math.min(78,(height-90)/3),x/2,cy,mc.player);
@@ -1675,6 +1688,7 @@ public final class PartyGamesMenuScreen extends Screen {
                         case "garticphone"->PartyDrawingGames.open(PartyDrawingGames.Game.GARTIC_PHONE);
                         case "npat"->PartyNpat.open();
                         case "hangman"->PartyHangman.open();
+                        case "guesswho"->PartyGuessWho.open();
                         case "partycards"->PartyFamilyCards.open();
                         case "buildguess"->BuildGuess.open();
                         case "buildbattle"->BuildBattle.open();

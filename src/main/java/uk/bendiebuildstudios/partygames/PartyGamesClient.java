@@ -180,6 +180,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         amap.addChild(CharacterWardrobe.commands().build());
         amap.addChild(PartyBoardTables.commands().requires(src->authorizedDeveloper()).build());
         amap.addChild(PartyHangmanDisplay.commands().build());
+        amap.addChild(GuessWhoBoard.commands().build());
         amap.addChild(PartyParade.commands().build());
         dispatcher.register(PartyParade.commands());
         amap.addChild(PartyNightShowSetup.commands().then(PartyNightShow.startCommand()).then(PartyNightShow.testCommand()).then(PartyNightShow.stopCommand()).then(PartyNightShow.statusCommand()).then(PartyNightShow.effectsCommand()).then(PartyNightShow.autoNightCommand()).then(PartyNightShow.scheduleCommand()).then(PartyNightShow.announceCommand()).then(PartyNightShow.cancelScheduleCommand()).then(PartyNightShow.skipTimerCommand()).build());
@@ -427,6 +428,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         if(screen instanceof QuickDuelScreen)return "quickduel";
         if(screen instanceof PartyNpatScreen)return "npat";
         if(screen instanceof PartyDrawingScreen)return "drawing";
+        if(PartyGuessWho.isScreen(screen))return "guesswho";
         if(PartyHangman.isScreen(screen))return "hangman";
         if(screen instanceof PartyFamilyCardScreen)return "partycards";
         if(screen!=null&&screen.getClass().getEnclosingClass()==BuildGuess.class)return "buildguess";
@@ -453,6 +455,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             case "memorybuilders"->MemoryBuilders.active();
             case "npat"->PartyNpat.hasSession();
             case "drawing"->PartyDrawingGames.hasSession();
+            case "guesswho"->PartyGuessWho.hasMatch();
             case "hangman"->PartyHangman.hasMatch();
             case "partycards"->PartyFamilyCards.active();
             case "buildguess"->BuildGuess.active();
@@ -471,6 +474,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         if(BuildBattle.active())return "buildbattle";
         if(PartyNpat.hasSession())return "npat";
         if(PartyDrawingGames.hasSession())return "drawing";
+        if(PartyGuessWho.hasMatch())return "guesswho";
         if(PartyHangman.hasMatch())return "hangman";
         if(PartyFamilyCards.active())return "partycards";
         if(PartyGamesGameState.active&&!PartyGamesGameState.won)return "bingo";
@@ -517,6 +521,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             case "quickduel" -> QuickDuelScreen.open();
             case "npat" -> PartyNpat.open();
             case "drawing" -> PartyDrawingGames.open(PartyDrawingGames.game());
+            case "guesswho" -> PartyGuessWho.open();
             case "hangman" -> PartyHangman.open();
             case "partycards" -> PartyFamilyCards.open();
             case "buildguess" -> BuildGuess.openGuess();
@@ -588,7 +593,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     /** Keep both tick guards identical; spectators can only use flight already granted by the server. */
     private static void restrictMinigameFlight(Minecraft client){
         if(client.player==null||!client.player.getAbilities().flying)return;
-        boolean other=PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active();
+        boolean other=PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active()||PartyGuessWho.active();
         if(HungerSpectatorPolicy.suppressFlight(PartyMinigameState.active(),other,(PartyMinigameState.hungerSpectating()||PartyMinigameState.amongGhost()),client.player.getAbilities().mayfly,PartyMinigameState.hungerJetpackFlying()))
             client.player.getAbilities().flying=false;
     }
@@ -1400,6 +1405,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("end").executes(ctx->{if(!PartyDrawingGames.solo()&&!PartyDrawingGames.isHost())return PartyGameLeave.hostOnly(ctx.getSource());PartyDrawingGames.end();return 1;}))
                 .then(ClientCommands.literal("leave").executes(ctx->{PartyDrawingGames.end();return 1;})));
             dispatcher.register(PartyHangman.commands());
+            dispatcher.register(PartyGuessWho.commands());
             for(String alias:List.of("npat","categories"))dispatcher.register(ClientCommands.literal(alias).executes(ctx->{Minecraft.getInstance().execute(PartyNpat::open);return 1;}).then(ClientCommands.literal("leave").executes(ctx->{PartyNpat.stop();return 1;})));
             dispatcher.register(PracticeBots.commands());
             for(String alias:List.of("partycards","familycards"))dispatcher.register(ClientCommands.literal(alias).executes(ctx->{Minecraft.getInstance().execute(PartyFamilyCards::open);return 1;})
@@ -1490,6 +1496,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_four_hud"),(g,d)->PartyMemoryFour.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"board_result_hud"),(g,d)->PartyBoardResults.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"hangman_letters_hud"),(g,d)->PartyHangmanHud.render(g));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"guesswho_hud"),(g,d)->PartyGuessWho.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"parade_hud"),(g,d)->{PartyParadeFinale.renderHud(g);PartyParadeBoundary.hud(g);});
 
         ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
@@ -1555,6 +1562,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyDrawingGames.tick();
             PartyNpat.tick();
             PartyHangman.tick();
+            PartyGuessWho.tick();
             PartyHangmanDisplay.tick();
             PartyParade.tick();
             PartyNightShowSetup.tick();

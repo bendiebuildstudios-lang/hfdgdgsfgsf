@@ -292,7 +292,7 @@ public final class PartyGamesRelayClient {
                     if(data.has("to")&&!data.get("to").getAsString().equals(playerId()))return;
                     Minecraft.getInstance().execute(()->{
                         switch(event){
-                            case "drawing_action","drawing_view"->{if(data.has("npat")&&data.get("npat").getAsBoolean())PartyNpat.receive(actor,event,data);else PartyDrawingGames.receive(actor,event,data);}
+                            case "drawing_action","drawing_view"->{if(data.has("guesswho")&&data.get("guesswho").getAsBoolean())PartyGuessWho.receive(actor,event,data);else if(data.has("npat")&&data.get("npat").getAsBoolean())PartyNpat.receive(actor,event,data);else PartyDrawingGames.receive(actor,event,data);}
                             case "hangman_action","hangman_snapshot"->PartyHangman.receive(actor,event,data);
                             case "family_cards_action","family_cards_view"->PartyFamilyCards.receive(actor,event,data);
                             case "build_guess_action"->BuildGuess.receiveAction(actor,data);

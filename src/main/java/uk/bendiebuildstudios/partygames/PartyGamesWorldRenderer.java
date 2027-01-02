@@ -49,8 +49,9 @@ public final class PartyGamesWorldRenderer {
         // there can retain the prior camera transform until the following frame.
         LevelRenderEvents.COLLECT_SUBMITS.register(PartyGamesWorldRenderer::render);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->BingoCardTables.tick());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(GameLaunchers::tick);
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
-            extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
+            extractWinner(context.levelState());extractCaller(context.levelState());
             extractTablePets(context.levelState());
             extractHungerBots(context.levelState());extractHungerGhosts(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());extractBuildBattleNpc(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());PartyStageShow.extract(context.levelState());PartyToyMania.extract(context.levelState());PartySmallWorld.extract(context.levelState());
         });
@@ -76,7 +77,7 @@ public final class PartyGamesWorldRenderer {
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
         if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hungerCountdown&&!hasFindPlayerTarget()&&!characterGlow
-            && !BuildBattle.visible() && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !ShowSchedule.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyToyMania.visible() && !PartyFloorLava.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !BendieFireworkLauncher.visible() && !TowerSurveyEditor.visible() && !PartyRideRecorder.visible() && !PartySmallWorld.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
+            && !GameLaunchers.visible() && !BuildBattle.visible() && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !GuessWhoBoard.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !ShowSchedule.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyToyMania.visible() && !PartyFloorLava.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !BendieFireworkLauncher.visible() && !TowerSurveyEditor.visible() && !PartyRideRecorder.visible() && !PartySmallWorld.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         // Use the same extracted camera position as vanilla entity/block-entity submits.
         // The render pass already applies view rotation and projection (including view bob).
@@ -88,11 +89,13 @@ public final class PartyGamesWorldRenderer {
         PoseStack poseStack = new PoseStack();
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
+        if(GameLaunchers.visible())GameLaunchers.render(context,poseStack);
         if (editing && !area.isEmpty())
             drawNearbyFloorHolograms(context, poseStack, client, area);
         if(MemoryBuilders.visible())drawMemoryBuilders(context,poseStack);
         if(BuildBattle.visible())drawBuildBattle(context,poseStack);
         if(PartyHangmanDisplay.visible())PartyHangmanDisplay.render(context,poseStack);
+        if(GuessWhoBoard.visible())GuessWhoBoard.render(context,poseStack);
         if(PartyParade.visible())PartyParade.render(context,poseStack);
         if(PartyNightShowSetup.visible())PartyNightShowSetup.render(context,poseStack);
         if(ShowSchedule.visible())ShowSchedule.render(context,poseStack);

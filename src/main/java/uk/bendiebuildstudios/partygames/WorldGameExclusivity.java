@@ -45,6 +45,7 @@ final class WorldGameExclusivity {
         if(PartyMemoryFour.active())PartyMemoryFour.leaveForWorld();
         if(PartyNpat.hasSession())PartyNpat.stop();
         if(PartyDrawingGames.hasSession())PartyDrawingGames.end();
+        if(PartyGuessWho.hasMatch())PartyGuessWho.stop();
         if(PartyHangman.hasMatch())PartyHangman.stop();
         if(PartyFamilyCards.active())PartyFamilyCards.stop();
         if(PartyRhythm.active())PartyRhythm.stop(true);
