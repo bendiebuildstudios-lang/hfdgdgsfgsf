@@ -25,7 +25,7 @@ public final class RideScenerySmoke {
             }
         }
         for(var dim:RideScenery.Dimension.values())if(RideScenery.Dimension.parse(dim.title)!=dim)throw new AssertionError("Mode round-trip");
-        if(RideScenery.WORLD.legacyDimension()!=RideScenery.Dimension.EXTREME_3D||RideScenery.CANDYLAND.legacyDimension()!=RideScenery.Dimension.TWO_D)throw new AssertionError("Legacy mode migration");
+        if(RideScenery.WORLD.legacyDimension()!=RideScenery.Dimension.THREE_D||RideScenery.CANDYLAND.legacyDimension()!=RideScenery.Dimension.TWO_D)throw new AssertionError("Legacy mode migration");
         // The old one-second modulo reset teleported every scenic motif by
         // one complete slot. Verify the same identity retains its depth across
         // each millisecond boundary; only the faded near-to-far wrap is allowed.
@@ -88,7 +88,8 @@ public final class RideScenerySmoke {
         RideScenery3D.drawExtreme(RideScenery.WORLD,(x,y,z,w,h,d,c)->{if(c==0xfff2f9ff&&y>=1.55f&&y<=2.36f)cloudsA.add(z);if(c==0xff428e42)grassA.add(z);if(x==-3.65f&&c==0xff66baf4&&w==.15f)exactWall[0]=true;if(x==-3.50f&&c==0xff67b44e&&w==1.95f)exactGrass[0]=true;},0,.5);
         RideScenery3D.drawExtreme(RideScenery.WORLD,(x,y,z,w,h,d,c)->{if(c==0xfff2f9ff&&y>=1.55f&&y<=2.36f)cloudsB.add(z);if(c==0xff428e42)grassB.add(z);},1400,.5);
         if(cloudsA.isEmpty()||cloudsA.equals(cloudsB)||grassA.isEmpty()||grassA.equals(grassB)||!exactWall[0]||!exactGrass[0])throw new AssertionError("Historical Blue Sky wall/grass/cloud geometry or motion missing");
-        if(RideScenery.WORLD.supportsDimension(RideScenery.Dimension.THREE_D)||!RideScenery.WORLD.supportsDimension(RideScenery.Dimension.TWO_D)||RideScenery.WORLD.supportsDimension(RideScenery.Dimension.SCENIC_3D)||!RideScenery.WORLD.supportsDimension(RideScenery.Dimension.EXTREME_3D)||!RideScenery.UFO.supportsDimension(RideScenery.Dimension.THREE_D))throw new AssertionError("Blue Sky mode availability");
+        if(!RideScenery.WORLD.supportsDimension(RideScenery.Dimension.THREE_D)||!RideScenery.WORLD.supportsDimension(RideScenery.Dimension.TWO_D)||RideScenery.WORLD.supportsDimension(RideScenery.Dimension.SCENIC_3D)||RideScenery.WORLD.supportsDimension(RideScenery.Dimension.EXTREME_3D)||!RideScenery.UFO.supportsDimension(RideScenery.Dimension.THREE_D))throw new AssertionError("Blue Sky mode availability");
+        for(var single:new RideScenery[]{RideScenery.WORLD,RideScenery.IMMERSIVE,RideScenery.UFO})if(single.supportsDimension(RideScenery.Dimension.EXTREME_3D)||!single.supportsDimension(RideScenery.Dimension.THREE_D))throw new AssertionError("Single detailed 3D "+single);
         for(var any:RideScenery.values())if(any.supportsDimension(RideScenery.Dimension.SCENIC_3D))throw new AssertionError("Scenic mode retired");
         for(var film:RideScenery.values())if(film.collectionOnly()||film==RideScenery.DEADPOOL){if(!film.supportsDimension(RideScenery.Dimension.TWO_D)||!film.supportsDimension(RideScenery.Dimension.THREE_D)||film.supportsDimension(RideScenery.Dimension.SCENIC_3D)||film.supportsDimension(RideScenery.Dimension.EXTREME_3D))throw new AssertionError("Film options: one 2D and 3D "+film);}
         RideDisneySmoke.main(new String[0]);

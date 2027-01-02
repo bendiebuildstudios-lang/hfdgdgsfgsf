@@ -8,6 +8,7 @@ import java.util.EnumMap;
  * individual roadside objects, layered distant landscapes, no black tunnel.
  * All geometry is decorative; the foreground hit lanes and timing are untouched. */
 final class RideNatureScenery {
+    private static final int[] SIDES={-1,1};
     private RideNatureScenery(){}
     private static final float FLOOR=-1.68f,NEAR=-4f,FAR=47f,LANE=1.82f;
     private static final double SPEED=.0064,SPACE=8.6;

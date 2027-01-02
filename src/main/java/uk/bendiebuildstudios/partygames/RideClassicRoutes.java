@@ -346,6 +346,20 @@ final class RideClassicRoutes {
     private static void drawSunset2D(RideScenery.Paint p,int w,int h,long time,long duration){
         int hy=h*35/100,nearY=h*78/100,cx=w/2;
         double max=Math.min(w*.45,h*.69);long first=first(time);
+        // Add adjacent asphalt lanes at that identical ground plane, behind
+        // scenery and alongside the existing game road. No bridge/deck gap:
+        // vehicle tires stand on the same perspective surface as the rails.
+        int rowStep=Math.max(1,(h-hy+99)/100);
+        for(int y=hy;y<h;y+=rowStep){
+            int rh=Math.min(rowStep,h-y);float rowK=Math.max(0,(y+rh-1-hy)/(float)Math.max(1,nearY-hy));
+            int edge=sunsetRoadEdge(w,h,y+rh-1),width=Math.max(2,(int)Math.round(max*(.075+.19*rowK)));
+            for(int side:new int[]{-1,1}){
+                int left=side<0?cx-edge-width:cx+edge;
+                sunsetRect(p,w,h,side,Math.min(1,rowK),left,y,width,rh,0xff514451);
+                int stripe=side<0?left: left+width-2;
+                sunsetRect(p,w,h,side,Math.min(1,rowK),stripe,y,Math.max(1,Math.round(1+rowK)),rh,0xffb58782);
+            }
+        }
         for(long n=first+6;n>=first;n--){
             float zz=z(n,time);if(zz< -1||zz>38.5f)continue;
             float progress=1-Math.max(0,zz)/39f,k=.035f+.965f*progress*progress;
