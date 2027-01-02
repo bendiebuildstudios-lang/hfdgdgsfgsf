@@ -189,6 +189,7 @@ public final class PartyMinigameHud implements HudElement {
             graphics.centeredText(client.font,Component.literal(PartyMinigameState.winner()),graphics.guiWidth()/2,48,0xffffd675);
         java.util.List<PartyGamesRelayClient.Player> relayMembers=PartyMinigameState.netPlayers();
         if (!PartyMinigameState.active()) {
+            if(PartyMinigameState.game()==PartyMinigameState.Game.HOT_POTATO&&PartyMinigameState.resultVisible())HotPotatoKillFeed.draw(graphics,client);
             int centre=graphics.guiWidth()/2;
             if (PartyMinigameState.showingHungerWinner()) {
                 hungerTeamHud(graphics,client);
@@ -361,15 +362,18 @@ public final class PartyMinigameHud implements HudElement {
                 int w=graphics.guiWidth(),h=graphics.guiHeight(),red=0xAAFF3030;
                 graphics.fill(0,0,w,3,red);graphics.fill(0,h-3,w,h,red);
                 graphics.fill(0,3,3,h-3,red);graphics.fill(w-3,3,w,h-3,red);
-                graphics.pose().pushMatrix();graphics.pose().scale(2f,2f);
-                graphics.item(TntTagCosmetics.equipped(),centre/2-8,35);
-                graphics.pose().popMatrix();
+                if(client.options.getCameraType().isFirstPerson()){
+                    graphics.pose().pushMatrix();graphics.pose().scale(2f,2f);
+                    graphics.item(HotPotatoCarrierVisual.model(),centre/2-8,35);
+                    graphics.pose().popMatrix();
+                }
                 graphics.centeredText(client.font, Component.literal("YOU HAVE THE TNT — PASS IT!"),
                     centre, 58, 0xFFFFD65A);
             } else {
                 graphics.centeredText(client.font, Component.literal("The holder must punch another player • /hotpotato end"),
                     centre, 58, 0xFFE8E8E8);
             }
+            HotPotatoKillFeed.draw(graphics,client);
             return;
         }
         if(PartyMinigameState.game()!=PartyMinigameState.Game.AMONG_US)return;

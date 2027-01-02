@@ -795,7 +795,7 @@ public final class PartyMinigameState {
         game = selected; active = true; round++; timer = selected == Game.ROCK_PAPER_SCISSORS ? 10 * 20 : 20 * 180; winner = ""; hungerCountdownTicks = 0;hungerGoTicks=0;
         meetingActive = false;meetingResolved=false;meetingReporter="";meetingEjected="";meetingResult="";meetingFlashTicks=0;meetingTicks=0;meetingTravelGuests=List.of();meetingTravelCaller="";meetingTravelAge=0;lightsSabotaged = false;localBlackoutTest=false;lightsMask=AmongLightsCircuit.ALL_ON;sabotageTicks = 0; votes.clear();
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
-        potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;pendingPotatoSwing="";pendingPotatoSwingTicks=0;
+        potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;pendingPotatoSwing="";pendingPotatoSwingTicks=0;HotPotatoKillFeed.reset();
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
         log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear();mapTaskModels.clear(); mapArea.clear(); ArenaGuestVisibility.setFloor(mapArea);mapLightsSwitch=null; lootedHungerChests.clear();randomRareChests.clear();
         HungerGroundLoot.clear();
@@ -1150,7 +1150,7 @@ public final class PartyMinigameState {
             potatoTicks--;
             if (potatoTicks == 0) {
                 PlayerState exploded = PLAYERS.get(potatoHolder);
-                if (exploded != null && exploded.alive) { playPotatoExplosion(exploded); exploded.alive=false; note(exploded.name + " was eliminated by the potato!"); }
+                if (exploded != null && exploded.alive) { playPotatoExplosion(exploded); exploded.alive=false; HotPotatoKillFeed.exploded(exploded.name);note(exploded.name + " was eliminated by the potato!"); }
                 potatoPreviousHolder = "";
                 choosePotatoHolder();
             }
@@ -2700,7 +2700,7 @@ public final class PartyMinigameState {
         JsonObject out = new JsonObject();
         out.addProperty("game", game == null ? "" : game.name());
         out.addProperty("roundWarp",roundWarp);out.addProperty("roundRoom",roundRoom);
-        if(game==Game.HOT_POTATO)out.addProperty("hotPotatoMapChosen",!activeMapName.isBlank());
+        if(game==Game.HOT_POTATO){out.addProperty("hotPotatoMapChosen",!activeMapName.isBlank());out.add("potatoKillFeed",HotPotatoKillFeed.snapshot());}
         out.addProperty("session", snapshotSession);
         out.addProperty("sequence", ++outgoingSequence);
         out.addProperty("hungerCountdownTicks", hungerCountdownTicks);
@@ -2844,6 +2844,7 @@ public final class PartyMinigameState {
             meetingEjected=in.has("meetingEjected")?in.get("meetingEjected").getAsString():"";
             meetingResult=in.has("meetingResult")?in.get("meetingResult").getAsString():"";
             round=in.has("round")?in.get("round").getAsInt():round;
+            if(game==Game.HOT_POTATO&&!netHost())HotPotatoKillFeed.receive(session,round,in.has("potatoKillFeed")&&in.get("potatoKillFeed").isJsonArray()?in.getAsJsonArray("potatoKillFeed"):null);
             activeMapName=in.has("mapName")?in.get("mapName").getAsString():activeMapName;
             if(game==Game.HUNGER_GAMES){
                 if(in.has("hungerArena"))HungerGamesMapManager.applyMatchArena(activeMapName,in.get("hungerArena").getAsString());

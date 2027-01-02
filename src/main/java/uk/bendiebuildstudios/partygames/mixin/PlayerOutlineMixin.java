@@ -38,7 +38,10 @@ public abstract class PlayerOutlineMixin {
                 }
             }
         }
-        if(entity instanceof Player carrier && uk.bendiebuildstudios.partygames.PartyMinigameState.carriesPotato(carrier))cir.getReturnValue().outlineColor=0xFFFF3030;
+        if(entity instanceof Player carrier && uk.bendiebuildstudios.partygames.PartyMinigameState.carriesPotato(carrier)){
+            cir.getReturnValue().outlineColor=0xFFFF3030;
+            uk.bendiebuildstudios.partygames.HotPotatoCarrierVisual.extract(carrier,cir.getReturnValue());
+        }
         else if(entity instanceof Player player && PartyCharactersTracker.isTracked(player)){
             EntityRenderState state=cir.getReturnValue();
             state.outlineColor=0xFF55FF55;

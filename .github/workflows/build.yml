@@ -34,6 +34,9 @@ jobs:
       - name: Verify saved profile behavior
         run: |
           bash tests/hot-potato-map-smoke.sh
+          mkdir -p /tmp/potato-carrier-feed
+          javac -d /tmp/potato-carrier-feed src/main/java/uk/bendiebuildstudios/partygames/HotPotatoFeedTimeline.java tests/HotPotatoCarrierFeedSmoke.java
+          java -cp /tmp/potato-carrier-feed uk.bendiebuildstudios.partygames.HotPotatoCarrierFeedSmoke
           bash tests/hunger-powerup-smoke.sh
           mkdir -p /tmp/ride-tuning
           javac -d /tmp/ride-tuning src/main/java/uk/bendiebuildstudios/partygames/RideTuning.java src/main/java/uk/bendiebuildstudios/partygames/RideLyrics.java tests/RideTuningSmoke.java tests/RideLyricsSmoke.java

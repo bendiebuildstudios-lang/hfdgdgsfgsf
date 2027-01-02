@@ -62,6 +62,7 @@ public final class PartyGamesWorldRenderer {
         if (client.level == null) return;
 
         boolean activeGame=PartyMinigameState.active();
+        boolean potatoMarker=HotPotatoCarrierVisual.visible();
         boolean amongUs=activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US;
         boolean editing=!activeGame&&(PartyMapEditor.beacons()||PartyMapEditor.recording());
         boolean amongUsPreview=editing&&"amongus".equals(PartyMapEditor.activeGameMode());
@@ -76,7 +77,7 @@ public final class PartyGamesWorldRenderer {
         boolean hungerCountdown=HungerGamesMapManager.countdownPreview()||!PartyMinigameState.hungerCountdownLabel().isBlank();
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
-        if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hungerCountdown&&!hasFindPlayerTarget()&&!characterGlow
+        if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!potatoMarker&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hungerCountdown&&!hasFindPlayerTarget()&&!characterGlow
             && !GameLaunchers.visible() && !PartyWorldVotePads.visible() && !BuildBattle.visible() && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !GuessWhoBoard.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !ShowSchedule.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyToyMania.visible() && !PartyFloorLava.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !BendieFireworkLauncher.visible() && !TowerSurveyEditor.visible() && !PartyRideRecorder.visible() && !PartySmallWorld.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         // Use the same extracted camera position as vanilla entity/block-entity submits.
@@ -89,6 +90,7 @@ public final class PartyGamesWorldRenderer {
         PoseStack poseStack = new PoseStack();
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
+        if(potatoMarker)HotPotatoCarrierVisual.render(context,poseStack);
         if(GameLaunchers.visible())GameLaunchers.render(context,poseStack);
         if(PartyWorldVotePads.visible())PartyWorldVotePads.render(context,poseStack);
         if (editing && !area.isEmpty())

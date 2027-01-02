@@ -14,6 +14,31 @@ final class MemoryBuildersRules {
     // Odd-width models align exactly with cell 4. Even widths have the unavoidable
     // half-block offset; put the spare cell consistently on the positive edge.
     static int centeredStart(int span){return (SIZE-span)/2;}
+    /** Decorative ocean monument: never enters the reference/score/inventory maps. */
+    static final Map<Integer,String> MONUMENT=monument();
+    private static Map<Integer,String> monument(){
+        var blocks=new LinkedHashMap<Integer,String>();
+        String prism="prismarine",brick="prismarine_bricks",dark="dark_prismarine",light="sea_lantern";
+        for(int x=0;x<SIZE;x++)for(int z=0;z<SIZE;z++){
+            boolean edge=x==0||z==0||x==SIZE-1||z==SIZE-1;
+            blocks.put(cell(x,0,z),edge?dark:brick);
+        }
+        // Four open archways; stepped, lit corners leave the centre and Guardian
+        // beam above the structure unobstructed.
+        for(int x:new int[]{1,7})for(int z:new int[]{1,7}){
+            for(int y=1;y<=4;y++)blocks.put(cell(x,y,z),y==3?light:prism);
+            for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)if(Math.abs(dx)+Math.abs(dz)<=1)blocks.put(cell(x+dx,5,z+dz),dark);
+            blocks.put(cell(x,6,z),light);
+        }
+        for(int i=2;i<=6;i++){
+            blocks.put(cell(i,4,1),i==4?light:brick);blocks.put(cell(i,4,7),i==4?light:brick);
+            blocks.put(cell(1,4,i),i==4?light:brick);blocks.put(cell(7,4,i),i==4?light:brick);
+        }
+        for(int x:new int[]{2,6})for(int z:new int[]{2,6})blocks.put(cell(x,1,z),light);
+        // Sunken altar, with an open vertical shaft rather than a solid roof.
+        for(int x=3;x<=5;x++)for(int z=3;z<=5;z++)blocks.put(cell(x,1,z),x==4&&z==4?light:dark);
+        return Collections.unmodifiableMap(blocks);
+    }
     private static final List<String> PATTERN_NAMES=List.of(
         "Cherry Apple","Garden Mushroom","Bumblebee","Little Sailboat",
         "Lucky Duck","Mini Rocket","Apple Tree","Castle Gate",
@@ -34,8 +59,9 @@ final class MemoryBuildersRules {
         long correct=all.stream().filter(k->target.containsKey(k)&&Objects.equals(target.get(k),build.get(k))).count();
         return (int)(100*correct/all.size());
     }
-    static int memoryTicks(int round){return 20*Math.max(2,5-(round-1));}
-    static int buildTicks(int round){return 20*Math.max(8,30-4*(round-1));}
+    static final int MEMORY_TITLE_TICKS=80,MEMORY_COUNTDOWN_TICKS=120;
+    static int memoryTicks(int round){return MEMORY_TITLE_TICKS+MEMORY_COUNTDOWN_TICKS;}
+    static int buildTicks(int round){return 20*Math.max(8,45-4*(round-1));}
     static Map<String,Integer> inventory(Map<Integer,String> target){
         Map<String,Integer> counts=new LinkedHashMap<>();
         for(String block:target.values())counts.merge(block,1,Integer::sum);

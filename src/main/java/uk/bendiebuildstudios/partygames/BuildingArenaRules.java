@@ -2,7 +2,7 @@ package uk.bendiebuildstudios.partygames;
 
 /** Pure arena-boundary and return-warp validation shared by the two building games. */
 final class BuildingArenaRules {
-    static final int RETURN_TICKS=60;
+    static final int RETURN_TICKS=60,MEMORY_RETURN_GRACE_TICKS=140;
     private BuildingArenaRules(){}
     static String warpName(String input){
         if(input==null)return "";
@@ -23,5 +23,7 @@ final class BuildingArenaRules {
         if(inside==null)return Math.max(0,Math.min(RETURN_TICKS,previous));
         return Math.min(RETURN_TICKS,Math.max(0,previous)+1);
     }
+    static boolean memoryBoundaryActive(boolean building,int returnGrace){return building&&returnGrace<=0;}
+    static int memoryOutsideTicks(boolean building,int returnGrace,boolean entered,Boolean inside,int previous){return memoryBoundaryActive(building,returnGrace)?outsideTicks(entered,inside,previous):0;}
     static int secondsLeft(int outsideTicks){return Math.max(0,(RETURN_TICKS-Math.max(0,outsideTicks)+19)/20);}
 }

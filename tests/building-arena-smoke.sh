@@ -29,7 +29,15 @@ public final class BuildingArenaSmoke {
         check(BuildingArenaRules.outsideTicks(true,true,n)==0,"re-enter clears countdown");
         check(BuildingArenaRules.outsideTicks(true,false,n)==60,"sixtieth outside tick eliminates");
         check(BuildingArenaRules.secondsLeft(1)==3&&BuildingArenaRules.secondsLeft(20)==2&&BuildingArenaRules.secondsLeft(40)==1&&BuildingArenaRules.secondsLeft(60)==0,"visible seconds count");
-        System.out.println("Building arena warps, volume and countdown verified.");
+        check(BuildingArenaRules.MEMORY_RETURN_GRACE_TICKS==140,"7-second full return grace");
+        int count=35;for(int i=0;i<200;i++)count=BuildingArenaRules.memoryOutsideTicks(false,0,true,false,count);
+        check(count==0,"memorising never advances boundary penalty");
+        for(int grace=140;grace>0;grace--)count=BuildingArenaRules.memoryOutsideTicks(true,grace,true,false,count);
+        check(count==0,"return grace never advances boundary penalty");
+        for(int i=0;i<60;i++)count=BuildingArenaRules.memoryOutsideTicks(true,0,true,false,count);
+        check(count==60,"build phase retains exact three-second penalty after entry");
+        check(BuildingArenaRules.memoryOutsideTicks(true,0,false,false,0)==0,"initial approach remains safe");
+        System.out.println("Building arena warps, volume, memory viewing grace and countdown verified.");
     }
 }
 JAVA

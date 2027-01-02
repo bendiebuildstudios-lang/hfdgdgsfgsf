@@ -10,6 +10,11 @@ class MemorySmoke{
  static void check(boolean b,String text){if(!b)throw new AssertionError(text);}
  public static void main(String[] args){
    check(MemoryBuildersRules.practiceBotCapacity(4)==3&&MemoryBuildersRules.practiceBotCapacity(1)==0,"one human plus available practice bots");
+   var monument=MemoryBuildersRules.MONUMENT;
+   check(monument.size()>100&&monument.size()<220,"bounded decorative monument geometry");
+   check(monument.keySet().stream().allMatch(k->k>=0&&k<MemoryBuildersRules.CELLS),"monument entirely in reference plot");
+   check(monument.containsValue("sea_lantern")&&monument.containsValue("prismarine_bricks")&&monument.containsValue("dark_prismarine"),"recognizable ocean monument palette");
+   check(!monument.containsKey(MemoryBuildersRules.cell(4,6,4))&&!monument.containsKey(MemoryBuildersRules.cell(4,8,4)),"Guardian shaft clear");
    int size=MemoryBuildersRules.SIZE;
    int cells=size*size*size;
    check(size==9&&cells==729&&MemoryBuildersRules.CELLS==cells,"9 cubed plot");
@@ -34,9 +39,9 @@ class MemorySmoke{
    check(MemoryBuildersRules.accuracy(pattern,build)<100,"wrong color");
    build.put(wrong,pattern.get(wrong));build.put(MemoryBuildersRules.cell(8,8,8),"green_wool");
    check(MemoryBuildersRules.accuracy(pattern,build)<100,"extra block");
-   check(MemoryBuildersRules.memoryTicks(2)<MemoryBuildersRules.memoryTicks(1),"shorter memory");
-   check(MemoryBuildersRules.buildTicks(2)<MemoryBuildersRules.buildTicks(1),"shorter build");
-   check(MemoryBuildersRules.memoryTicks(100)==40&&MemoryBuildersRules.buildTicks(100)==160,"timer floors");
+   check(MemoryBuildersRules.MEMORY_TITLE_TICKS==80&&MemoryBuildersRules.MEMORY_COUNTDOWN_TICKS==120&&MemoryBuildersRules.memoryTicks(1)==200&&MemoryBuildersRules.memoryTicks(2)==200,"4-second title and six-second countdown");
+   check(MemoryBuildersRules.buildTicks(1)==900&&MemoryBuildersRules.buildTicks(2)<MemoryBuildersRules.buildTicks(1),"45-second first build and shorter subsequent rounds");
+   check(MemoryBuildersRules.memoryTicks(100)==200&&MemoryBuildersRules.buildTicks(100)==160,"timer floors");
    int count=MemoryBuildersRules.patternCount();
    check(count>=40,"expanded model library");
    var names=new HashSet<String>();var patterns=new HashSet<Map<Integer,String>>();
