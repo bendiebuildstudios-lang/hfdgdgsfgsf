@@ -15,6 +15,7 @@ final class RideDisneyCollection {
             case "bs_1b6c2"->RideScenery.DISNEY_PIRATES;
             case "bs_3f8b8"->RideScenery.DEADPOOL;
             case "bs_42673","bs_592"->RideScenery.DISNEY_AVENGERS;
+            case "bs_1b51","bs_525b"->RideScenery.DISNEY_TOYSTORY;
             default->null;
         };
         if(exact!=null)return exact;
@@ -25,6 +26,7 @@ final class RideDisneyCollection {
         if(t.equals("hes a pirate")&&(a.contains("pirate")||a.contains("klaus badelt")||a.contains("hans zimmer")))return RideScenery.DISNEY_PIRATES;
         if(t.equals("bye bye bye")&&a.contains("nsync"))return RideScenery.DEADPOOL;
         if(t.equals("the avengers")&&a.contains("alan silvestri")||t.equals("avengers infinity war cover")&&a.contains("norman duck"))return RideScenery.DISNEY_AVENGERS;
+        if((t.equals("youve got a friend in me")||t.equals("youve got a friend in me toy story")||t.equals("real ver youve got a friend in me"))&&a.contains("randy newman"))return RideScenery.DISNEY_TOYSTORY;
         if(t.equals("married life")&&a.contains("michael giacchino"))return RideScenery.DISNEY_UP;
         return null;
     }

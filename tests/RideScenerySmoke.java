@@ -12,7 +12,7 @@ public final class RideScenerySmoke {
         return new Frame(hash[0],count[0]);
     }
     public static void main(String[] args){
-        if(RideScenery.values().length!=20||RideScenery.parse("mega_party")!=RideScenery.MEGAPARTY)throw new AssertionError("Theme entry points");
+        if(RideScenery.values().length!=21||RideScenery.parse("mega_party")!=RideScenery.MEGAPARTY)throw new AssertionError("Theme entry points");
         Set<Long> distinct=new HashSet<>();Set<Integer> volumes=new HashSet<>();
         for(RideScenery s:RideScenery.values()){
             if(RideScenery.parse(s.id())!=s)throw new AssertionError("Round-trip "+s);
@@ -81,7 +81,13 @@ public final class RideScenerySmoke {
         RideScenery3D.draw(RideScenery.UFO,(x,y,z,w,h,d,c)->{if(y>7&&z>37&&c==0xff435f79)ufoA.add(x);},0,.5);
         RideScenery3D.draw(RideScenery.UFO,(x,y,z,w,h,d,c)->{if(y>7&&z>37&&c==0xff435f79)ufoB.add(x);},1200,.5);
         if(ufoA.size()!=1||ufoB.size()!=1||ufoA.equals(ufoB))throw new AssertionError("Far background UFO motion missing");
+        if(RideScenery.Dimension.parse("3D EXTREME")!=RideScenery.Dimension.EXTREME_3D||RideScenery.Dimension.parse("extreme3d")!=RideScenery.Dimension.EXTREME_3D)throw new AssertionError("Extreme mode persistence");
+        for(var theme:RideScenery.values()){int[] count={0};RideScenery3D.drawExtreme(theme,(x,y,z,w,h,d,c)->{if(!Float.isFinite(x+y+z+w+h+d)||w<=0||h<=0||d<=0)throw new AssertionError("Invalid Extreme geometry");count[0]++;},1560,.42);if(count[0]<8||count[0]>650)throw new AssertionError("Extreme geometry budget "+theme+" "+count[0]);}
+        List<Float> cloudsA=new ArrayList<>(),cloudsB=new ArrayList<>();
+        RideScenery3D.drawExtreme(RideScenery.WORLD,(x,y,z,w,h,d,c)->{if(y>8&&c==0xfffafcff)cloudsA.add(x);},0,.5);
+        RideScenery3D.drawExtreme(RideScenery.WORLD,(x,y,z,w,h,d,c)->{if(y>8&&c==0xfffafcff)cloudsB.add(x);},1400,.5);
+        if(cloudsA.isEmpty()||cloudsA.equals(cloudsB))throw new AssertionError("Extreme Blue Sky needs moving cloud geometry");
         RideDisneySmoke.main(new String[0]);
-        System.out.println("20 themes: continuous motion, horizon, scenic route, premium fruit bounds and stationary club passed.");
+        System.out.println("21 themes: continuous motion, horizon, scenic route, premium fruit bounds and stationary club passed.");
     }
 }

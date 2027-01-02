@@ -22,7 +22,8 @@
     "BuildBattleMouseMixin",
     "ParadeVehicleRendererMixin",
     "ParadeVehicleDispatcherMixin",
-    "BuildBattleMovementMixin"
+    "BuildBattleMovementMixin",
+    "RideMusicVolumeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

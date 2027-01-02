@@ -22,6 +22,16 @@ public class RideAimPunchSmoke {
         require(engine.pressNote(0,2000,2000)==RhythmEngine.Hit.PERFECT,"future note stays available");
         require(engine.hits()==4&&engine.wrong()==2,"exact judgment");
         var look=RideAimPunch.look(90,0,90);require(Math.abs(look.x())<1e-8&&look.z()>.9999,"yaw coordinate transform");
-        System.out.println("Ride aim geometry + exact note scoring passed");
+        var upcoming=new RhythmEngine(chart,320,145,220);
+        long[] first=RideNoteVisual.nearest(upcoming.visible(0,4500),0,320);
+        require(first[0]==1000&&first[1]==Long.MIN_VALUE,"first upcoming note highlighted well before timing window");
+        require(RideNoteVisual.intensity(1000,0,4500,320,true)==1&&RideNoteVisual.intensity(1060,0,4500,320,false)<1,"upcoming sequence brightness");
+        upcoming.press(0,1000);
+        long[] pair=RideNoteVisual.nearest(upcoming.visible(1000,4500),1000,320);
+        require(pair[0]==1060&&pair[1]==1060,"advance highlight to simultaneous pair");
+        require(Math.abs(RideNoteVisual.screenScale(1000,1000,4500)-1)<1e-8,"screen position exact at judgement");
+        require(RideNoteVisual.screenScale(1000,1050,4500)>1,"late note passes through hit plane");
+        require(RideNoteVisual.CLASSIC_CENTER<1.2f&&RideNoteVisual.CLASSIC_SIZE<.5f,"smaller closer classic notes");
+        System.out.println("Ride aim geometry, visual guidance + exact note scoring passed");
     }
 }

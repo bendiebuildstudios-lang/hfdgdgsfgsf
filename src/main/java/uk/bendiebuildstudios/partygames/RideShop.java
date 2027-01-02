@@ -67,7 +67,8 @@ final class RideShop {
         return true;
     }
     static void open(){open(null);}
-    static void open(RideScenery theme){if(PartyRhythmRide.active())return;PartyRhythmRide.refreshSongLibrary();Minecraft.getInstance().gui.setScreen(new PartyRideShopScreen(premiumTheme(theme)));}
+    static void open(RideScenery theme){openFrom(null,theme);}
+    static void openFrom(net.minecraft.client.gui.screens.Screen previous,RideScenery theme){if(PartyRhythmRide.active())return;PartyRhythmRide.refreshSongLibrary();Minecraft.getInstance().gui.setScreen(new PartyRideShopScreen(premiumTheme(theme),previous));}
     static void overlay(GuiGraphicsExtractor g,int w,int h,long t,RideScenery theme){
         Product p=product(equipped(Category.ENVIRONMENT));if(p==null||p.baseTheme()!=theme)return;
         int cx=w/2,hy=h*35/100;String id=p.id();

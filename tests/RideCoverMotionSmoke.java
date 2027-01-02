@@ -57,6 +57,10 @@ public final class RideCoverMotionSmoke {
         String shop=Files.readString(Path.of(path+"RideShop.java"));check(shop.contains("existing==null?0:existing.price()")&&shop.contains("p.category()==Category.SONG&&owned(p)")&&shop.contains("p.category()!=Category.SONG&&p.baseTheme()!=null"),"supplied Disney charts remain free, explicit product prices preserved, song unlock does not equip scenery");
         check(shop.contains("theme.collectionOnly())return false"),"film-only scenery cannot become selected generic environment");
         String shopScreen=Files.readString(Path.of(path+"PartyRideShopScreen.java"));check(shopScreen.contains("DISNEY")&&shopScreen.contains("RideShop.disneyProducts()")&&shopScreen.contains("PartyRhythmRideScreen.openDisneyCollection(p.song())"),"Disney shop section links to playable collection");
+        check(src.contains("CONTROLS • CLASSIC (2D)")&&src.contains("!twoD,mx,my")&&src.contains("pendingControls!=null")&&src.contains("PartyRhythmRide.preferredControlMode()"),"2D disables Aim while preserving saved 3D preference");
+        check(src.contains("case COVERS->coverBrowser(g,x,w,mx,my,false)")&&src.contains("case STACK->coverBrowser(g,x,w,mx,my,true)")&&src.contains("if(anim&&!stackMode)"),"independent cover-flow and stack layouts");
+        check(src.contains("RideScenery.Dimension.EXTREME_3D")&&src.contains("RideShop.openFrom(this,null)"),"fourth scenery choice and shop return context");
+        check(shopScreen.contains("preview(GuiGraphicsExtractor")&&shopScreen.contains("detail(GuiGraphicsExtractor")&&shopScreen.contains("previous!=null?previous:new PartyRhythmRideScreen()"),"preview-first shop cards and return to same browser");
         String audio=Files.readString(Path.of(path+"RideLyricCueAudio.java"));
         check(audio.contains("-20f,true,report")&&audio.contains("clip.loop(Clip.LOOP_CONTINUOUSLY)")&&audio.contains("sample*previewGain*fade"),"quiet looping preview without repeating decode");
         System.out.println("Ride stacked cover animation, merged chart preferences, silent arrow and click-only preview routes passed");

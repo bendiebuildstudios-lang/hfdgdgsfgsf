@@ -15,7 +15,7 @@ final class RideScenery3D {
     private record Box(float x,float y,float z,float w,float h,float d,int c){void emit(Boxes p,float dz){p.add(x,y,z+dz,w,h,d,c);}}
     private record Station(int index,List<Box> boxes){}
     private record Geometry(List<Box> fixed,List<Station> stations){}
-    private static final EnumMap<RideScenery,Geometry> CACHE=new EnumMap<>(RideScenery.class);
+    private static final EnumMap<RideScenery,Geometry> CACHE=new EnumMap<>(RideScenery.class),EXTREME_CACHE=new EnumMap<>(RideScenery.class);
     private RideScenery3D(){}
     private static void b(Boxes sink,float x,float y,float z,float w,float h,float d,int c){sink.add(x,y,z,w,h,d,c);}
     private static int shade(int c,float f){return 0xff000000|((int)(((c>>16)&255)*f)<<16)|((int)(((c>>8)&255)*f)<<8)|(int)((c&255)*f);}
@@ -34,6 +34,118 @@ final class RideScenery3D {
         if(theme==RideScenery.MEGAPARTY)partyLights(p,t,pulse);
         if(theme==RideScenery.UFO)farUfo(p,t);
     }
+    /** Separate detailed visual mode. The normal 3D geometry and all note coordinates
+     * are untouched. Expanded enclosure, cached scene stations, long visible sightline. */
+    static void drawExtreme(RideScenery theme,Boxes p,long t,double pulse){
+        if(theme==RideScenery.IMMERSIVE){draw(theme,p,t,pulse);return;}
+        if(theme==RideScenery.MEGAPARTY){
+            draw(theme,p,t,pulse);
+            for(int i=0;i<4;i++){float z=11f+i*7f;int c=smoothNeon(t+i*590L,1850);
+                for(int side:SIDES){float x=side*8.8f;
+                    b(p,x-.045f,6.4f,z,.09f,.18f,2.1f,tint(c,(int)(50+60*pulse)));
+                    b(p,x-.18f,6.4f,z+2f,.36f,.12f,.12f,tint(c,100));
+                }
+            }
+            return;
+        }
+        Geometry geo=EXTREME_CACHE.computeIfAbsent(theme,RideScenery3D::buildExtreme);
+        for(Box box:geo.fixed())box.emit(p,0);
+        for(Station station:geo.stations()){
+            float z=RideScenery.stationZ(station.index(),12,t);
+            if(z>46f)continue;
+            for(Box box:station.boxes())box.emit(p,z);
+        }
+        if(theme==RideScenery.WORLD||theme==RideScenery.WINTER||theme==RideScenery.DISNEY_UP||theme==RideScenery.DISNEY_STITCH){
+            for(int i=0;i<4;i++){
+                float x=(float)Math.sin(t/8800.0+i*1.7)*3.5f+(i%2==0?-7f:7f);
+                float z=25+i*5f+(float)Math.sin(t/13200.0+i)*2.3f,y=8.4f+(i%3)*.7f;
+                cloud(p,x,y,z,theme==RideScenery.WINTER?0xffe3eef8:0xfffafcff);
+            }
+        }
+        if(theme==RideScenery.UFO)farUfo(p,t);
+    }
+    private static void cloud(Boxes p,float x,float y,float z,int c){b(p,x-1.9f,y,z-.75f,3.8f,.35f,1.5f,shade(c,.9f));b(p,x-1.2f,y+.35f,z-.65f,2.4f,.45f,1.3f,c);b(p,x-.44f,y+.80f,z-.48f,1.4f,.25f,.96f,c);b(p,x+1.05f,y+.25f,z-.53f,1.45f,.32f,1.06f,c);}
+    private static int[] extremePalette(RideScenery theme){return switch(theme){
+        case WORLD->new int[]{0xff85c9f1,0xff559443,0xff85c9f1,0xffa4ba62};
+        case UFO->new int[]{0xff071421,0xff253a35,0xff0d3033,0xff82d4b5};
+        case UNDERWATER->new int[]{0xff123953,0xff2c716d,0xff145d79,0xff7cd2d7};
+        case VOLCANO->new int[]{0xff5d1c25,0xff3a2527,0xff6c302b,0xffff8634};
+        case CANDYLAND->new int[]{0xffc58cde,0xfff5b3c9,0xffcf91ce,0xfff6e2a8};
+        case JUNGLE->new int[]{0xff38644b,0xff396330,0xff204937,0xff73a562};
+        case WINTER->new int[]{0xff96b7dd,0xffcddfea,0xff96b7dd,0xffedf7ff};
+        case SUNSET->new int[]{0xffdb745f,0xff723c58,0xff9e506d,0xffffcb82};
+        case RETRO->new int[]{0xff190d36,0xff241b40,0xff301345,0xff62d9ec};
+        case HAUNTED->new int[]{0xff222940,0xff343144,0xff252536,0xffb7c6cf};
+        case DEADPOOL->new int[]{0xff3a192b,0xff28232a,0xff32232e,0xffca5364};
+        case FRUITNINJA->new int[]{0xffc9bb83,0xff576944,0xff657e59,0xfff0cf78};
+        case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY->{int[] c=RideDisneyScenery.palette(theme);yield new int[]{c[1],c[2],c[0],c[3]};}
+        default->new int[]{0xff000000,0xff000000,0xff000000,0xff000000};
+    };}
+    private static Geometry buildExtreme(RideScenery theme){
+        var fixed=new ArrayList<Box>();var stations=new ArrayList<Station>();
+        Boxes p=(x,y,z,w,h,d,c)->fixed.add(new Box(x,y,z,w,h,d,c));
+        int[] pal=extremePalette(theme);int sky=pal[0],floor=pal[1],wall=pal[2],accent=pal[3];
+        b(p,-15f,-1.84f,-5f,30f,.14f,52f,floor);
+        b(p,-15.1f,-1.84f,-5f,.1f,17f,52f,wall);b(p,15f,-1.84f,-5f,.1f,17f,52f,wall);
+        b(p,-15f,-1.84f,47f,30f,17f,.1f,sky);b(p,-15f,-1.84f,-5.1f,30f,17f,.1f,wall);
+        b(p,-15f,15.16f,-5f,30f,.1f,52f,sky);
+        // Track stays at the exact standard height; ground slopes begin outside the rails.
+        for(int side:SIDES){float x=side<0?-14.8f:1.8f; 
+            b(p,x,-1.70f,-4f,13f,.04f,51f,shade(floor,.93f));
+            for(int i=0;i<4;i++){float xx=side*(9.6f+(i%2)*2.3f),z=31f+i*4f;
+                distant(theme,p,xx,z,i,side,pal);
+            }
+        }
+        if(theme==RideScenery.SUNSET)orb(p,0,8.5f,44f,3.1f,0xffffbf75);
+        if(theme==RideScenery.HAUNTED)orb(p,-7,9f,44f,1.8f,0xffbec5d7);
+        if(theme==RideScenery.UFO)for(int j=0;j<18;j++)b(p,(j*31%270)*.1f-13.5f,8.5f+(j*23%46)*.1f,46.8f,.07f,.07f,.06f,0xff9de0d7);
+        for(int i=0;i<12;i++)for(int side:SIDES){
+            // Leave real breathing space between foreground landmarks, but use varied far layers.
+            if(theme.sparseProps()&&!theme.stationVisible(i,side))continue;
+            if(!theme.sparseProps()&&Math.floorMod(i+(side>0?1:0),4)==3)continue;
+            var local=new ArrayList<Box>();Boxes q=(x,y,z,w,h,d,c)->local.add(new Box(x,y,z,w,h,d,c));
+            float x=side*(4.5f+(i%3)*1.28f);
+            int n=Math.floorMod(i+(side>0?2:0),theme.premium()||theme.collectionOnly()?12:6);
+            Boxes detailed=(xx,y,zz,w,h,d,c)->q.add(xx,-1.64f+(y+1.64f)*1.22f,zz,w,h*1.22f,d,c);
+            stationMotif(theme,detailed,x,0,side,i,n,NEON[Math.floorMod(i+side,NEON.length)]);
+            // Grounded side strip carries a few subtle details, rather than extra large props.
+            float xx=side*(7.4f+(i%2)*.65f);
+            if(theme==RideScenery.WORLD){
+                b(q,xx-1.6f,-1.62f,-1.1f,3.2f,.18f,2.2f,0xff649d46);
+                for(int j=0;j<3;j++){float gx=xx-1+j*.83f,gz=(j%2)*.49f-.55f;b(q,gx,-1.43f,gz,.07f,.25f,.07f,0xff3b8035);b(q,gx-.07f,-1.19f,gz-.07f,.22f,.11f,.22f,j%2==0?0xffe9d771:0xfff7f0df);}
+            }else if(theme==RideScenery.WINTER){
+                b(q,xx-1.1f,-1.62f,-.9f,2.2f,.20f,1.8f,0xffe8f5fc);
+            }else {
+                b(q,xx-1.25f,-1.62f,-.8f,2.5f,.13f,1.6f,shade(floor,.98f));
+                for(int j=0;j<2;j++)b(q,xx-.64f+j*.96f,-1.49f,-.38f,.25f,.28f,.25f,accent);
+            }
+            stations.add(new Station(i,List.copyOf(local)));
+        }
+        return new Geometry(List.copyOf(fixed),List.copyOf(stations));
+    }
+    private static void distant(RideScenery theme,Boxes p,float x,float z,int i,int side,int[] pal){
+        int floor=pal[1],wall=pal[2],accent=pal[3];float h=2.0f+i%3;
+        switch(theme){
+            case WORLD,WINTER,DISNEY_UP,DISNEY_STITCH->{
+                int grass=theme==RideScenery.WINTER?0xffc7dce9:0xff6da45d;
+                b(p,x-2.0f,-1.64f,z-1.25f,4f,.7f,2.5f,grass);
+                b(p,x-1.6f,-.94f,z-1f,3.2f,.55f,2f,shade(grass,.88f));
+                b(p,x-1.2f,-.39f,z-.8f,2.4f,.45f,1.6f,grass);
+            }
+            case VOLCANO->{
+                for(int j=0;j<4;j++){float w=3.6f-j*.57f;b(p,x-w/2,-1.64f+j*.76f,z-w/2,w,.76f,w,shade(wall,.76f+j*.05f));}
+                if(i%2==0){b(p,x-.28f,-1.4f,z-1.84f,.56f,2.9f,.1f,accent);b(p,x-1.17f,-1.59f,z-2.1f,2.34f,.06f,.8f,0xffe87630);}
+            }
+            case UNDERWATER->{b(p,x-1.4f,-1.64f,z-1.4f,2.8f,1.0f,2.8f,shade(floor,.82f));for(int k=-1;k<=1;k++){float dx=k*.7f;b(p,x+dx-.16f,-.64f,z-.2f,.32f,1.8f+(k+i%2)*.4f,.4f,0xff459388);orb(p,x+dx,1.16f+(k+i%2)*.4f,z,.29f,accent);}}
+            case JUNGLE->{b(p,x-.22f,-1.64f,z-.22f,.44f,4.5f,.44f,0xff79573d);orb(p,x,3.1f,z,1.45f,0xff3f7f4d);b(p,x-1.1f,-1.64f,z-1.6f,2.2f,.28f,2.4f,0xff547c44);}
+            case CANDYLAND->{for(int k=0;k<3;k++){float xx=x+(k-1)*.8f;b(p,xx-.1f,-1.64f,z-.1f,.2f,2.4f+k*.35f,.2f,0xfff5ddea);orb(p,xx,.9f+k*.35f,z,.48f,CANDY[(i+k)%CANDY.length]);}}
+            case UFO->{b(p,x-1.1f,-1.64f,z-1f,2.2f,h+1.3f,2f,wall);b(p,x-.8f,h-.34f,z-.8f,1.6f,.30f,1.6f,accent);b(p,x-.18f,-.7f,z-1.02f,.36f,h,.08f,accent);}
+            case RETRO->{b(p,x-1.28f,-1.64f,z-.4f,2.56f,h+1f,.8f,wall);for(int j=0;j<4;j++){b(p,x-1.10f,-1.3f+j*.66f,z-.43f,2.2f,.075f,.08f,NEON[(i+j)%NEON.length]);}}
+            case HAUNTED->{b(p,x-1.1f,-1.64f,z-.84f,2.2f,h+1.5f,1.68f,wall);b(p,x-.8f,h-.14f,z-.70f,1.6f,.7f,1.4f,shade(wall,.65f));for(int j=-1;j<=1;j++)b(p,x+j*.58f-.13f,-.3f,z-.86f,.26f,.45f,.08f,0xffb39d80);}
+            default->{b(p,x-1.25f,-1.64f,z-1.03f,2.5f,h+1.8f,2.06f,wall);b(p,x-.84f,h+.16f,z-.74f,1.68f,.38f,1.48f,shade(wall,.82f));for(int j=0;j<3;j++)b(p,x-.75f,-.8f+j*.88f,z-1.05f,.30f,.22f,.08f,accent);if(i%2==0)b(p,x+.42f,-.8f,z-1.05f,.32f,2.2f,.08f,accent);}
+        }
+    }
+
     private static Geometry build(RideScenery theme){
         var fixed=new ArrayList<Box>();var stations=new ArrayList<Station>();
         Boxes p=(x,y,z,w,h,d,c)->fixed.add(new Box(x,y,z,w,h,d,c));
@@ -53,7 +165,7 @@ final class RideScenery3D {
             case HAUNTED->{sky=0xff222940;floor=0xff343144;wall=0xff252536;}
             case DEADPOOL->{sky=0xff3a192b;floor=0xff28232a;wall=0xff32232e;}
             case FRUITNINJA->{sky=0xffc9bb83;floor=0xff576944;wall=0xff657e59;}
-            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP->{int[] c=RideDisneyScenery.palette(theme);sky=c[1];floor=c[2];wall=c[0];}
+            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY->{int[] c=RideDisneyScenery.palette(theme);sky=c[1];floor=c[2];wall=c[0];}
         }
         // Enclosed virtual scenery prevents real hotel walls/sky from leaking through the backdrop.
         b(p,-10f,-1.82f,-4f,20f,.12f,47f,floor);
@@ -212,7 +324,7 @@ final class RideScenery3D {
             }
             case DEADPOOL->deadpoolMotif(p,x,z,side,variant);
             case FRUITNINJA->fruitMotif(p,x,z,side,variant);
-            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP->RideDisneyScenery.motif3D(theme,p,x,z,variant);
+            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY->RideDisneyScenery.motif3D(theme,p,x,z,variant);
             case MEGAPARTY->{}
         }
     }

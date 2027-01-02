@@ -10,6 +10,7 @@ final class RideDisneyScenery {
         case DISNEY_CARS->new int[]{0xffa95443,0xfff2b878,0xff72483b,0xffd84b3c,0xffead4a5};
         case DISNEY_PIRATES->new int[]{0xff13263c,0xff536e7f,0xff263f45,0xffb89959,0xff644b36};
         case DISNEY_AVENGERS->new int[]{0xff101e43,0xff486d9d,0xff293b5b,0xff57cce9,0xff9caabb};
+        case DISNEY_TOYSTORY->new int[]{0xff79b9df,0xfff6de9a,0xffa88c64,0xffd94b45,0xff406ba6};
         case DISNEY_UP->new int[]{0xff78b9d7,0xfff6d6a1,0xff6c9d62,0xffed7474,0xffb48b5e};
         default->throw new IllegalArgumentException("Not a collection film");
     };}
@@ -39,6 +40,17 @@ final class RideDisneyScenery {
             case DISNEY_PIRATES->{switch(n){case 0,6->ship(p,b,0xffd7c7a2,n);case 1,8->crates(p,b,a,n);case 2->arch(p,0xff586063,a);case 3,10->{p.b(-1.05f,0,-.7f,2.1f,.10f,1.4f,0xff385d6c);for(int j=-1;j<=1;j++){post(p,j*.8f,1.35f,b);p.b(j*.8f-.11f,1.25f,-.14f,.22f,.32f,.28f,a);}p.b(-1.15f,.65f,-.12f,2.3f,.13f,.24f,b);}case 4->{p.b(-.75f,0,-.52f,1.5f,.75f,1.04f,b);p.b(-.79f,.75f,-.55f,1.58f,.18f,1.10f,a);p.b(-.12f,.3f,-.58f,.24f,.23f,.08f,a);}case 5,9->house(p,0xff696a60,b,0xffcbb779,1.4f);case 7->{orb(p,0,.6f,0,.59f,0xffcdbb99);p.b(-.37f,.27f,-.55f,.22f,.22f,.08f,INK);p.b(.15f,.27f,-.55f,.22f,.22f,.08f,INK);p.b(-.18f,0,-.40f,.36f,.26f,.19f,0xffcdbb99);}default->ship(p,0xff55483d,0xff8a9294,n);}}
             case DISNEY_AVENGERS->{switch(n){case 0,7->tower(p,shade,a,n);case 1,9->panel(p,b,a,n);case 2->{orb(p,0,1.45f,0,.86f,b);orb(p,0,1.45f,-.57f,.48f,a);orb(p,0,1.45f,-.89f,.22f,WHITE);p.b(-.62f,0,-.48f,1.24f,.38f,.96f,shade);}case 3->arch(p,shade,a);case 4->car(p,shade,b);case 5,10->crates(p,shade,b,n);case 6->{for(int k=0;k<4;k++){float w=2-k*.35f;p.b(-w/2,k*.52f,-.57f,w,.52f,1.14f,b);p.b(-w/2,k*.52f+.20f,-.60f,w,.08f,.06f,a);}}case 8->tower(p,0xff4d4d71,WHITE,n);default->{post(p,-.7f,2.65f,b);post(p,.7f,2.65f,b);p.b(-.82f,2.52f,-.22f,1.64f,.23f,.44f,shade);orb(p,0,2.19f,0,.33f,a);}}}
             case DISNEY_UP->{switch(n){case 0,6->balloons(p,n);case 1,7->{post(p,0,1.95f,b);orb(p,0,2.0f,0,.9f,LEAF);orb(p,.7f,1.75f,0,.53f,0xff7ea454);}case 2->house(p,0xffe4c88f,0xff925e69,0xff6eb6d6,1.35f);case 3,9->{for(int j=0;j<3;j++){float w=2.15f-j*.45f;p.b(-w/2,j*.48f,-.7f,w,.48f,1.4f,0xff76916f);}p.b(-.16f,.05f,-.73f,.32f,1.38f,.08f,0xff83c6d2);}case 4->crates(p,b,WHITE,n);case 5->{for(int j=-1;j<=1;j++){post(p,j*.66f,.8f,LEAF);orb(p,j*.66f,.8f,0,.28f,BALLOONS[(j+6)%5]);}}case 8->arch(p,b,WHITE);case 10->{post(p,0,2.5f,b);for(int j=0;j<3;j++)orb(p,(j-1)*.55f,2.5f+(j%2)*.4f,0,.4f,BALLOONS[(j+n)%5]);}default->house(p,0xffd2ad79,0xff776e9c,0xffa2cce0,1.15f);}}
+            case DISNEY_TOYSTORY->{switch(n){
+                case 0,6->{for(int j=0;j<3;j++){float x=(j-1)*.72f,h=.6f+(j+n)%3*.34f;int q=BALLOONS[(n+j)%5];p.b(x-.34f,0,-.34f,.68f,h,.68f,q);p.b(x-.24f,.19f,-.36f,.48f,.09f,.06f,WHITE);p.b(x-.06f,.10f,-.37f,.12f,.46f,.07f,WHITE);}}
+                case 1->{house(p,0xffe4b967,0xffd44947,0xff80b6d5,1.2f);}
+                case 2,8->{car(p,n==2?0xffce4639:0xff54a2c7,0xffd1e5df);p.b(-.15f,1.27f,-.12f,.30f,.35f,.24f,WHITE);}
+                case 3->{orb(p,0,.70f,0,.68f,0xffe7b843);p.b(-.40f,.64f,-.65f,.8f,.16f,.09f,a);p.b(-.08f,.30f,-.66f,.16f,.8f,.09f,a);}
+                case 4->{arch(p,b,a);for(int j=-1;j<=1;j++)p.b(j*.55f-.19f,2.70f,-.35f,.38f,.25f,.70f,BALLOONS[(j+5)%5]);}
+                case 5,10->{crates(p,n==5?b:a,WHITE,n);}
+                case 7->{p.b(-.85f,0,-.6f,1.7f,.26f,1.2f,b);p.b(-.56f,.26f,-.43f,1.12f,.65f,.86f,0xffa1c847);orb(p,0,1.26f,0,.54f,0xff91b43d);p.b(-.31f,1.30f,-.51f,.62f,.12f,.08f,WHITE);for(int j=-1;j<=1;j++)p.b(j*.22f-.04f,1.30f,-.54f,.08f,.12f,.06f,INK);}
+                case 9->{post(p,0,2.22f,b);orb(p,0,2.2f,0,.73f,0xffe7d2a4);p.b(-.73f,2.5f,-.2f,1.46f,.19f,.4f,a);p.b(-.40f,2.68f,-.24f,.8f,.25f,.48f,a);}
+                default->{p.b(-1.05f,0,-.56f,2.1f,.84f,1.12f,0xffb87a4b);for(int j=-1;j<=1;j++)orb(p,j*.55f,.98f,0,.30f,BALLOONS[(j+7)%5]);}
+            }}
             default->{}
         }
     }

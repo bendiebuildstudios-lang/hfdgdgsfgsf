@@ -77,6 +77,7 @@ jobs:
           javac -d /tmp/ride-cover-motion src/main/java/uk/bendiebuildstudios/partygames/{RideCoverMotion,RideSongGroups}.java tests/RideCoverMotionSmoke.java
           java -cp /tmp/ride-cover-motion uk.bendiebuildstudios.partygames.RideCoverMotionSmoke
           bash tests/ride-watch-smoke.sh
+          bash tests/ride-music-mute-smoke.sh
           mkdir -p /tmp/ride-chart-adaptation
           javac -d /tmp/ride-chart-adaptation src/main/java/uk/bendiebuildstudios/partygames/{RhythmEngine,RideChartAdaptation}.java tests/RideChartAdaptationSmoke.java
           java -cp /tmp/ride-chart-adaptation uk.bendiebuildstudios.partygames.RideChartAdaptationSmoke

@@ -7,5 +7,5 @@ javac -d "$build" src/main/java/uk/bendiebuildstudios/partygames/{RideScenery,Ri
 java -cp "$build" uk.bendiebuildstudios.partygames.RideScenerySmoke
 java -cp "$build" uk.bendiebuildstudios.partygames.RideSweepPcmSmoke
 
-javac -d "$build" src/main/java/uk/bendiebuildstudios/partygames/{RhythmEngine,RideAimPunch}.java tests/RideAimPunchSmoke.java
+javac -d "$build" src/main/java/uk/bendiebuildstudios/partygames/{RhythmEngine,RideAimPunch,RideNoteVisual}.java tests/RideAimPunchSmoke.java
 java -cp "$build" uk.bendiebuildstudios.partygames.RideAimPunchSmoke

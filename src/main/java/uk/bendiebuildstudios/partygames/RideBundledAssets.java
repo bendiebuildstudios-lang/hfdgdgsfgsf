@@ -26,7 +26,9 @@ final class RideBundledAssets {
         Map.entry("bs_592",new Audio(1568103,"8df82ef4428d4c9a89116f627f2f8e6c59f3a3c7597e1efa6409c48b3633c568",1048576)),
         Map.entry("bs_5fc1",new Audio(2441180,"7a88a44a15c11b054c25ad10cf9783dffdecab8afdf32c9ffc767a853702428e",1048576)),
         Map.entry("bs_6307",new Audio(10734380,"67c325f42b900bee83ec106f23623fb7d8f2801d6e44a36c0f6dcd94717572fd",1048576)),
-        Map.entry("bs_865",new Audio(3941615,"123bcd963f9bde37eaa71f9bbba95f100f49d9e7e0c3a9629c75b6beefd36f5a",1048576)));
+        Map.entry("bs_865",new Audio(3941615,"123bcd963f9bde37eaa71f9bbba95f100f49d9e7e0c3a9629c75b6beefd36f5a",1048576)),
+        Map.entry("bs_1b51",new Audio(1960158,"adae469749dce44306114e3727c82fd9287b9d22a0102ee389902a2b41039c7a",1048576)),
+        Map.entry("bs_525b",new Audio(2251226,"d21e8f2c00f2bc3c924646647c0861db9f5fe4daf642b57af2cb31670fa91620",1048576)));
     private static final Map<String,String> ALIASES=Map.ofEntries(
         Map.entry("bs_487aa","import_empty_out_your_pockets"),Map.entry("bs_d91b","import_sunflower"),Map.entry("bs_770","import_sorry"),
         Map.entry("bs_4324c","import_lucid_dreams"),Map.entry("bs_167ec","import_robbery"),Map.entry("bs_3742e","import_what_just_happened"),

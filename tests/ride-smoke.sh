@@ -56,5 +56,14 @@ alone=json.loads((base/"ride/bs_865.json").read_text())
 assert len(alone["lighting"]["hard"])==26
 assert all(e["ms"]<alone["charts"]["hard"][0]["ms"] for e in alone["lighting"]["hard"])
 assert alone["lighting"]["hard"][0]["ms"]==492
+friend=json.loads((base/"ride/bs_525b.json").read_text())
+assert friend["durationMs"]==123462 and len(friend["charts"]["normal"])==187 and len(friend["charts"]["expert"])==342
+assert len(friend["lighting"]["normal"])==1122 and len(friend["lighting"]["expert"])==1122
+# This legacy chart contains eight explicit tempo changes: the last note and
+# light times exercise the piecewise tempo integration and remain inside audio.
+assert friend["charts"]["expert"][-1]["ms"]==121653 and friend["lighting"]["expert"][-1]["ms"]==123043
+other_friend=json.loads((base/"ride/bs_1b51.json").read_text())
+assert other_friend["durationMs"]==121400 and len(other_friend["charts"]["hard"])==154 and len(other_friend["lighting"]["hard"])==154
+assert friend["title"]==other_friend["title"] and friend["artist"]==other_friend["artist"] and friend["audio"]!=other_friend["audio"]
 print("Ride catalog and chart/audio/lighting relationships validated:",len(seen))
 PY
