@@ -124,6 +124,9 @@ final class PartyParadeBoundary {
         }catch(Exception e){return say(s,"Could not save: "+e.getMessage(),false);}
     }
     static boolean recording(){return !recording.isBlank();}
+    static String ashowRecordingName(){return recordWorld==Minecraft.getInstance().level?recording:"";}
+    static String ashowPreviewName(){return previewWorld==Minecraft.getInstance().level?preview:"";}
+    static boolean ashowHidePreview(String name){if(!name.equals(ashowPreviewName()))return false;preview="";resetZones();return true;}
     static boolean visible(){return recording()||!preview.isBlank()||violated!=null;}
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         var root=ClientCommands.literal("boundary").requires(s->PartyGamesClient.authorizedDeveloper());

@@ -188,6 +188,17 @@ public final class PartyNightShow {
     }
     private static long elapsed(){return System.currentTimeMillis()-startAt;}
     public static boolean visible(){return stage!=null&&data!=null||projectionPreviewVisible()||preshowStage()!=null;}
+    static String ashowRunningName(){return stage!=null?stage.name():pending!=null?pending.stage().name():"";}
+    static List<String> ashowPreviewNames(){
+        var names=new LinkedHashSet<String>();if(projectionPreviewVisible())names.add(projectionPreviewName);
+        if(preshowPreviewWorld==Minecraft.getInstance().level&&!preshowPreviewName.isBlank())names.add(preshowPreviewName);
+        return List.copyOf(names);
+    }
+    static boolean ashowHidePreview(String name){
+        boolean stopped=false;if(projectionPreviewVisible()&&projectionPreviewName.equalsIgnoreCase(name)){hideProjectionPreview();stopped=true;}
+        if(preshowPreviewWorld==Minecraft.getInstance().level&&preshowPreviewName.equalsIgnoreCase(name)){clearPreshowPreview();stopped=true;}
+        return stopped;
+    }
     public static boolean active(){return stage!=null;}
     private static void retire(String id){if(id==null||id.isEmpty())return;RETIRED.add(id);while(RETIRED.size()>32)RETIRED.remove(RETIRED.iterator().next());}
     private static void clear(){

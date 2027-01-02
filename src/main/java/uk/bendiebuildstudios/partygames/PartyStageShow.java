@@ -179,6 +179,10 @@ public final class PartyStageShow {
         try{Files.move(tmp,CONFIG,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(tmp,CONFIG,StandardCopyOption.REPLACE_EXISTING);}
     }
     private static List<String> names(){load();return STAGES.values().stream().filter(s->s.scope.equals(scope())).map(Stage::name).toList();}
+    static List<String> ashowNames(){return names();}
+    static String ashowRunningName(){return stage!=null?stage.name:pending!=null?pending.stage.name:"";}
+    static List<String> ashowPreviewNames(){var out=new LinkedHashSet<String>();if(previewVisible())out.add(preview);if(decorPreviewVisible())out.add(decorPreview);return List.copyOf(out);}
+    static boolean ashowHidePreview(String name){boolean stopped=false;if(previewVisible()&&preview.equalsIgnoreCase(name)){preview="";previewWorld=null;stopped=true;}if(decorPreviewVisible()&&decorPreview.equalsIgnoreCase(name)){hideDecorPreview();stopped=true;}return stopped;}
     private static Stage named(String name){load();if(name==null||name.isBlank())name=SELECTED.get(scope());return name==null?null:STAGES.get(key(scope(),name));}
     private static Stage require(String name){Stage s=named(name);if(!inWorld(s))throw new IllegalArgumentException("Create or select a theatre first.");return s;}
     private static void commit(Stage s,boolean showOutline)throws IOException{

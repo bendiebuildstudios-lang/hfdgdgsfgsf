@@ -604,6 +604,11 @@ public final class PartyParade {
 
     static List<ParadeTimeline.Point> boundaryPath(String name){Route r=show!=null&&show.name().equals(name)?show:named(name);return r==null||!sameWorld(r)?List.of():mainPoints(r);}
     static List<String> boundaryNames(){return names();}
+    static List<String> ashowNames(){load();return ROUTES.values().stream().filter(PartyParade::sameWorld).map(Route::name).toList();}
+    static String ashowRunningName(){return show!=null?show.name():recording;}
+    static String ashowPreviewName(){return previewWorld==Minecraft.getInstance().level?preview:"";}
+    static boolean ashowHidePreview(String name){if(!name.equals(ashowPreviewName()))return false;preview="";previewWorld=null;PartyParadeVehicleMask.stopPreview();return true;}
+    static int ashowClearWarp(String name,FabricClientCommandSource src){if(!PartyGamesClient.authorizedDeveloper())return say(src,"Developer access required.",false);return setWarp(name,"",src);}
     static String boundarySession(){return show==null?"":session;}
     static boolean boundaryRemote(){return remote;}
     static boolean boundaryEditing(){return editing();}

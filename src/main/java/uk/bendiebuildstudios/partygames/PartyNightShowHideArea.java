@@ -241,6 +241,8 @@ public final class PartyNightShowHideArea {
         Active a=active;return (a!=null&&a.world==level&&a.bounds.contains(x,y,z))||PartySmallWorld.hidden(level,x,y,z);
     }
     static boolean previewVisible(){Active a=active;return a!=null&&a.preview&&a.world==Minecraft.getInstance().level;}
+    static String ashowPreviewName(){Active a=active;if(a==null||!previewVisible())return "";Saved selected=saved.get(a.key());return selected==null?"":selected.name();}
+    static boolean ashowHidePreview(String name){if(!ashowPreviewName().equalsIgnoreCase(name))return false;hidePreview();return true;}
     private static void line(VertexConsumer out,PoseStack.Pose pose,double a,double b,double c,double x,double y,double z){
         double dx=x-a,dy=y-b,dz=z-c,len=Math.sqrt(dx*dx+dy*dy+dz*dz);if(len<1e-5)return;
         out.addVertex(pose,(float)a,(float)b,(float)c).setColor(0xffff752e).setNormal(pose,(float)(dx/len),(float)(dy/len),(float)(dz/len)).setLineWidth(4);

@@ -142,7 +142,7 @@ public final class PartyNightShowSetup {
     private static final Map<String,Stage> stages=new LinkedHashMap<>();
     private static final Map<String,String> selected=new HashMap<>();
     private static boolean loaded;
-    private static String previewName="",silhouetteName="";
+    private static String previewName="",silhouetteName="",actualOutlineName="";
     private static Object previewWorld,silhouetteWorld,actualOutlineWorld;
     private static List<PartyNightShow.ScanEdge> actualOutline=List.of();
     private static Scan scan;
@@ -238,6 +238,23 @@ public final class PartyNightShowSetup {
         return saved;
     }
     static List<String> names(){load();return stages.values().stream().filter(s->s.worldKey().equals(scope())).map(Stage::name).toList();}
+    static List<String> ashowNames(){
+        var names=new ArrayList<>(names());if(lastPlayed!=null&&lastPlayed.worldKey().equals(scope())&&names.stream().noneMatch(n->n.equalsIgnoreCase(lastPlayed.name())))names.add(lastPlayed.name());return List.copyOf(names);
+    }
+    static List<String> ashowPreviewNames(){
+        var out=new LinkedHashSet<String>();var level=Minecraft.getInstance().level;
+        if(level!=null&&previewWorld==level&&!previewName.isBlank())out.add(previewName);
+        if(level!=null&&silhouetteWorld==level&&!silhouetteName.isBlank())out.add(silhouetteName);
+        if(level!=null&&actualOutlineWorld==level&&!actualOutlineName.isBlank()&&!actualOutline.isEmpty())out.add(actualOutlineName);
+        return List.copyOf(out);
+    }
+    static boolean ashowHidePreview(String name){
+        boolean stopped=false;var level=Minecraft.getInstance().level;if(level==null)return false;
+        if(previewWorld==level&&previewName.equalsIgnoreCase(name)){previewName="";previewWorld=null;stopped=true;}
+        if(silhouetteWorld==level&&silhouetteName.equalsIgnoreCase(name)){silhouetteName="";silhouetteWorld=null;stopped=true;}
+        if(actualOutlineWorld==level&&actualOutlineName.equalsIgnoreCase(name)){actualOutline=List.of();actualOutlineWorld=null;actualOutlineName="";stopped=true;}
+        return stopped;
+    }
     private static int say(FabricClientCommandSource src,String text,boolean ok){src.sendFeedback(Component.literal((ok?"§a":"§c")+text));return ok?1:0;}
     private static void notice(String msg){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§e[Night Show] "+msg));}
     private static BlockPos looked(){
@@ -265,7 +282,7 @@ public final class PartyNightShowSetup {
     private static void commit(Stage s,boolean outline) throws Exception{
         String k=key(s.worldKey(),s.name());Stage old=stages.put(k,s);String before=selected.put(s.worldKey(),s.name());
         try{save();}catch(Exception e){if(old==null)stages.remove(k);else stages.put(k,old);if(before==null)selected.remove(s.worldKey());else selected.put(s.worldKey(),before);throw e;}
-        actualOutline=List.of();actualOutlineWorld=null;
+        actualOutline=List.of();actualOutlineWorld=null;actualOutlineName="";
         if(outline&&!silhouetteActive(s)){previewName=s.name();previewWorld=Minecraft.getInstance().level;}
     }
     private static int create(String name,FabricClientCommandSource src){
@@ -345,7 +362,7 @@ public final class PartyNightShowSetup {
         return s.geometry(x,s.minY(),z,x+sx-1,s.minY()+height-1,z+sz-1,s.facing(),null);
     }
     private static boolean silhouetteActive(Stage s){return s!=null&&silhouetteWorld==Minecraft.getInstance().level&&silhouetteName.equalsIgnoreCase(s.name());}
-    static void hideAlignmentOutline(){silhouetteName="";silhouetteWorld=null;actualOutline=List.of();actualOutlineWorld=null;}
+    static void hideAlignmentOutline(){silhouetteName="";silhouetteWorld=null;actualOutline=List.of();actualOutlineWorld=null;actualOutlineName="";}
     private static int silhouette(String name,FabricClientCommandSource src){
         try{if(PartyNightShow.active())return say(src,"Stop the show before calibrating.",false);Stage s=require(name);
             if(silhouetteActive(s)){hideAlignmentOutline();return say(src,"Tower silhouette hidden.",true);}
@@ -382,7 +399,7 @@ public final class PartyNightShowSetup {
         try{if(scan!=null)throw new IllegalArgumentException("A facade scan is already running.");var c=Minecraft.getInstance();if(c.level==null)throw new IllegalStateException("Join the world first.");Stage s=require(name);ensureMapping(s);var survey=TowerSurveyEditor.surveyView();scan=new Scan(s,c.level,survey);return say(src,"Scanning front facade from "+s.facing().name().toLowerCase(Locale.ROOT)+(survey==null?". Only loaded world blocks will be sampled.":". Using retained imported hologram blocks, NOT terrain."+surveyAnchorWarning()),true);}catch(Exception e){return say(src,e.getMessage(),false);}
     }
     public static void tick(){
-        TowerAreaSurvey.tick();TowerSurveyOverlay.tick();PartyNightShowHideArea.tick();var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";if(c.level!=silhouetteWorld){silhouetteName="";silhouetteWorld=null;}if(c.level!=actualOutlineWorld){actualOutline=List.of();actualOutlineWorld=null;}
+        TowerAreaSurvey.tick();TowerSurveyOverlay.tick();PartyNightShowHideArea.tick();var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";if(c.level!=silhouetteWorld){silhouetteName="";silhouetteWorld=null;}if(c.level!=actualOutlineWorld){actualOutline=List.of();actualOutlineWorld=null;actualOutlineName="";}
         tickMarkers(c);tickMarkerCleanup(c);if(scan==null)return;Scan active=scan;
         if(c.level==null||c.level!=active.world||named(active.stage.name())!=active.stage||active.survey!=null&&!TowerSurveyEditor.surveyUnchanged(active.survey)){scan=null;notice("Facade scan cancelled because the world, stage or imported survey/anchor changed.");return;}
         Stage s=active.stage;int budget=Math.max(1,Math.min(128,8192/s.depth()));
@@ -828,7 +845,7 @@ public final class PartyNightShowSetup {
     }
     private static int scanOutline(String name,FabricClientCommandSource src){
         try{if(PartyNightShow.active())return say(src,"Stop the active show first.",false);Stage s=require(name);var edges=PartyNightShow.actualOutline(s,fitAngle(s));
-            hideAlignmentOutline();PartyNightShow.hideProjectionPreview();previewName="";previewWorld=null;actualOutline=edges;actualOutlineWorld=Minecraft.getInstance().level;
+            hideAlignmentOutline();PartyNightShow.hideProjectionPreview();previewName="";previewWorld=null;actualOutline=edges;actualOutlineWorld=Minecraft.getInstance().level;actualOutlineName=s.name();
             return say(src,"Actual scanned facade outline ("+edges.size()+" exterior edges) shown in orange. This is the loaded block silhouette, not the reference template. View from the saved angle; /amap show projection hide to dismiss.",true);
         }catch(Exception e){return say(src,e.getMessage(),false);}
     }
