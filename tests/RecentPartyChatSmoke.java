@@ -16,6 +16,13 @@ public final class RecentPartyChatSmoke{
         String shortened=b.recent(9201,1).get(0).text();
         check(shortened.codePointCount(0,shortened.length())==280&&shortened.endsWith("…"),"Unicode length bound");
         b.clear();check(b.recent(9300,5).isEmpty(),"connection reset clears ephemeral buffer");
+        b.add(List.of(new RecentPartyChatBuffer.Span("Rank ",0xffaa00),new RecentPartyChatBuffer.Span("Name",0x55ffff),new RecentPartyChatBuffer.Span(": §aHi §x§1§2§3§4§5§6RGB",RecentPartyChatBuffer.DEFAULT)),9400);
+        var rich=b.recent(9401,1).getFirst();
+        check(rich.text().equals("Rank Name: Hi RGB"),"styled and legacy text normalize");
+        check(rich.spans().stream().anyMatch(s->s.rgb()==0xffaa00)&&rich.spans().stream().anyMatch(s->s.rgb()==0x55ffff)&&rich.spans().stream().anyMatch(s->s.rgb()==0x55ff55)&&rich.spans().stream().anyMatch(s->s.rgb()==0x123456),"real RGB and legacy colors retained");
+        check(rich.slice(5,9).equals(List.of(new RecentPartyChatBuffer.Span("Name",0x55ffff))),"wrapping retains span style");
+        b.add("Rank Name: Hi RGB",9405);
+        check(b.recent(9406,1).getFirst().spans().equals(rich.spans()),"plain duplicate does not erase colours");
         System.out.println("PASS recent chat dedup, order, fade, bounds, Unicode and reset");
     }
 }

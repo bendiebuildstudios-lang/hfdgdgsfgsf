@@ -8,13 +8,15 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import java.util.Optional;
 
 /** A small read-only copy of delivered chat while a Party Games fullscreen menu covers the HUD. */
 public final class PartyRecentChatOverlay {
     private static final RecentPartyChatBuffer BUFFER=new RecentPartyChatBuffer();
     private static final int MAX_MESSAGES=5,MAX_LINES=7,ROW=10;
     private static Object connection;
-    private record RenderLine(String text,double opacity){}
+    private record RenderLine(Component text,double opacity){}
     private PartyRecentChatOverlay(){}
     private static long now(){return System.nanoTime()/1_000_000L;}
     private static synchronized boolean currentWorld(Minecraft mc){
@@ -25,7 +27,14 @@ public final class PartyRecentChatOverlay {
     /** Hook receives only the ChatComponent message already being delivered locally. */
     public static void capture(Component message){
         var mc=Minecraft.getInstance();
-        if(message!=null&&currentWorld(mc))BUFFER.add(message.getString(),now());
+        if(message!=null&&currentWorld(mc)){
+            var spans=new ArrayList<RecentPartyChatBuffer.Span>();
+            message.visit((style,text)->{
+                spans.add(new RecentPartyChatBuffer.Span(text,style.getColor()==null?RecentPartyChatBuffer.DEFAULT:style.getColor().getValue()));
+                return Optional.empty();
+            },Style.EMPTY);
+            BUFFER.add(spans,now());
+        }
     }
     static boolean owns(Screen screen){
         return screen!=null&&!(screen instanceof ChatScreen)&&screen.getClass().getName().startsWith("uk.bendiebuildstudios.partygames.");
@@ -41,15 +50,22 @@ public final class PartyRecentChatOverlay {
         // Prefer complete recent feedback; fit it from newest to oldest in the compact panel.
         for(int i=recent.size()-1;i>=0&&lineCount<limit;i--){
             var item=recent.get(i);double opacity=RecentPartyChatBuffer.opacity(now,item.at());if(opacity<.055)continue;
-            var group=new ArrayList<RenderLine>();String rest=item.text();int groupLimit=Math.min(3,limit-lineCount);
+            var group=new ArrayList<RenderLine>();String full=item.text(),rest=full;int offset=0,groupLimit=Math.min(3,limit-lineCount);
             while(!rest.isBlank()&&group.size()<groupLimit){
                 String part=mc.font.plainSubstrByWidth(rest,width-10);if(part.isEmpty())break;
                 if(part.length()<rest.length()){int split=part.lastIndexOf(' ');if(split>0&&split>part.length()/2)part=part.substring(0,split);}
-                String remaining=rest.substring(part.length()).stripLeading();
-                if(group.size()==groupLimit-1&&!remaining.isBlank()){
-                    String clipped=mc.font.plainSubstrByWidth(part,Math.max(8,width-10-mc.font.width("…")));part=clipped+"…";remaining="";
+                String remainingRaw=rest.substring(part.length()),remaining=remainingRaw.stripLeading();
+                boolean ellipsis=group.size()==groupLimit-1&&!remaining.isBlank();
+                String drawn=ellipsis?mc.font.plainSubstrByWidth(part,Math.max(8,width-10-mc.font.width("…"))):part;
+                var piece=Component.empty();int last=RecentPartyChatBuffer.DEFAULT;
+                for(var span:item.slice(offset,offset+drawn.length())){
+                    var segment=Component.literal(span.text());last=span.rgb();
+                    if(last!=RecentPartyChatBuffer.DEFAULT){final int color=last;segment.withStyle(style->style.withColor(color));}
+                    piece.append(segment);
                 }
-                group.add(new RenderLine(part,opacity));panelWidth=Math.max(panelWidth,mc.font.width(part)+10);rest=remaining;
+                if(ellipsis){var marker=Component.literal("…");if(last!=RecentPartyChatBuffer.DEFAULT){final int color=last;marker.withStyle(style->style.withColor(color));}piece.append(marker);}
+                group.add(new RenderLine(piece,opacity));panelWidth=Math.max(panelWidth,mc.font.width(drawn+(ellipsis?"…":""))+10);
+                offset+=part.length()+remainingRaw.length()-remaining.length();rest=ellipsis?"":remaining;
             }
             if(!group.isEmpty()){lineCount+=group.size();groups.add(group);}
         }
@@ -59,7 +75,7 @@ public final class PartyRecentChatOverlay {
             int bg=(int)(170*line.opacity())<<24|0x101722;
             int fg=(int)(255*line.opacity())<<24|0xf5f6ff;
             graphics.fill(x,y-1,x+Math.min(width,panelWidth),y+ROW-1,bg);
-            graphics.text(mc.font,Component.literal(line.text()),x+4,y,fg);y+=ROW;
+            graphics.text(mc.font,line.text(),x+4,y,fg);y+=ROW;
         }
     }
 }
