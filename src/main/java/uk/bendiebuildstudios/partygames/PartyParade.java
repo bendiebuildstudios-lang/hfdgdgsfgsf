@@ -840,7 +840,7 @@ public final class PartyParade {
                 created.setId(-160000-Math.floorMod(id.hashCode(),20_000));return created;
             });
             npc.setPos(p.x(),p.y(),p.z());npc.setYRot(bodyYaw);npc.yBodyRot=bodyYaw;
-            npc.setYHeadRot(bodyYaw+(float)Math.sin(elapsed()*.009)*10);npc.setXRot(pitch);npc.attackAnim=swing;
+            npc.setYHeadRot(bodyYaw+(key.startsWith("boundary_cast_")?0:(float)Math.sin(elapsed()*.009)*10));npc.setXRot(pitch);npc.attackAnim=swing;
             PartyPetHats.setHat(npc,hat,"parade");
             var render=c.getEntityRenderDispatcher().extractEntity(npc,1f);
             render.x=p.x();render.y=p.y();render.z=p.z();render.lightCoords=FULL_BRIGHT;render.nameTag=null;state.entityRenderStates.add(render);

@@ -41,14 +41,16 @@ public final class PartyFloorLava {
         double lx(double x,double z){return (x-ox)*fz-(z-oz)*fx;}
         double lz(double x,double z){return (x-ox)*fx+(z-oz)*fz;}
         int cell(double x,double z){return LavaRules.at(width,length,(int)Math.floor(lx(x,z)),(int)Math.floor(lz(x,z)));}
-        boolean floor(double y){return Math.abs(y-this.y)<.65;}
+        boolean floor(double y){return LavaFloorGeometry.floorLevel(this.y,y);}
     }
     private record Invite(String actor,JsonObject data){}
     private record Box(float x,float y,float z,float w,float h,float d,int color){}
     private static boolean loaded,preview;
     private static int paint=0,lastPaintCell=-1;
     private static String selected="";
-    private static Arena arena;
+    private static Arena arena,maskArena;
+    private static LavaFloorGeometry.Grid floorGrid;
+    private static LavaFloorGeometry.Grid grid(Arena a){if(maskArena!=a||floorGrid==null){maskArena=a;floorGrid=new LavaFloorGeometry.Grid(a.ox,a.y,a.oz,a.fx,a.fz,a.width,a.length,new HashSet<>(a.safe));}return floorGrid;}
     private static LavaRules.Session game;
     private static Object world;
     private static long startAt,finishAt,lastReport,lastSnapshot,snapshotSequence,seenSnapshot;
@@ -202,12 +204,12 @@ public final class PartyFloorLava {
     public static boolean visible(){return active()||preview&&current()!=null;}
     private static JsonObject packet(String kind){JsonObject j=new JsonObject();j.addProperty("kind",kind);j.addProperty("session",session);return j;}
     public static void stop(){if(shared()){if(host()){PartyGamesRelayClient.sendLavaEvent(packet("stop"),true);}else if(!raceEnded){lastStatus="left";report();}}clear();}
-    private static void clear(){game=null;arena=null;world=null;session=hostId=winner="";race=null;scoreboard.clear();preview=false;paint=0;raceEnded=false;invitation=null;}
+    private static void clear(){LavaFloorMask.stop();game=null;arena=null;world=null;session=hostId=winner="";race=null;scoreboard.clear();preview=false;paint=0;raceEnded=false;invitation=null;}
     private static int bridge(FabricClientCommandSource src){
         if(!active()||raceEnded||System.currentTimeMillis()<startAt||localAbsent)return say(src,"Start a lava run first.",false);var p=Minecraft.getInstance().player;if(p==null)return 0;
         var hit=p.pick(5d,1f,false);
         if(!(hit instanceof BlockHitResult b)||b.getType()!=HitResult.Type.BLOCK)return say(src,"Look at a nearby floor tile.",false);
-        var pos=b.getBlockPos();if(Math.abs(pos.getY()+1-arena.y)>.7)return say(src,"Look at the physical floor inside the lava arena.",false);
+        var pos=b.getBlockPos();if(!arena.floor(pos.getY()+1))return say(src,"Look at the physical floor or one-block-raised platform inside the lava arena.",false);
         int n=arena.cell(pos.getX()+.5,pos.getZ()+.5),here=arena.cell(p.getX(),p.getZ());
         boolean ok=game.build(n,here,p.onGround()&&arena.floor(p.getY()));
         return say(src,ok?"Temporary safe hologram placed for 16s. Bridges remaining: "+game.remaining:"Stand on a safe tile and aim at lava within four blocks; limited bridges per race.",ok);
@@ -264,15 +266,22 @@ public final class PartyFloorLava {
         }catch(RuntimeException ignored){}
     }
     public static void tick(Minecraft mc){
-        if(!active()){paintTick(mc);if(preview&&(mc.level==null||current()==null))preview=false;return;}
+        LavaFloorMask.tick();
+        if(!active()){
+            paintTick(mc);if(preview&&(mc.level==null||current()==null))preview=false;
+            Arena shown=preview&&paint==0?current():null;
+            if(shown!=null&&mc.level!=null)LavaFloorMask.sync(mc.level,grid(shown),false);else LavaFloorMask.stop();
+            return;
+        }
         long now=System.currentTimeMillis();if(mc.level!=world||mc.player==null||shared()&&(!PartyGamesRelayClient.isConnected()||!hostActor(hostId))){clear();return;}
+        if(mc.level!=null)LavaFloorMask.sync(mc.level,grid(arena),true);
         if(raceEnded)return;
         String before=status();
         if(now>=startAt&&!localAbsent){
             if(game.ticks==0&&!startArea(arena)){localAbsent=true;game.eliminated=true;game.health=0;notice("Missed the starting area. Eliminated from this run.");}
             else if(!game.complete&&!game.eliminated){
                 var p=mc.player;double x=arena.lx(p.getX(),p.getZ()),z=arena.lz(p.getX(),p.getZ());
-                boolean floor=arena.floor(p.getY()),contact=p.onGround()||p.getY()<arena.y-.65;
+                boolean floor=arena.floor(p.getY()),contact=LavaFloorGeometry.contact(arena.y,p.getY(),p.onGround());
                 game.tick(x,z,arena.cell(p.getX(),p.getZ()),contact,floor);
                 if(game.health<previousHealth)sound("entity.player.hurt",.85f,.55f);previousHealth=game.health;
                 if(game.complete&&!shared()&&finishAt==0){finishAt=now;notice("Course complete! Time "+time(now-startAt)+"; falls "+game.falls+".");sound("entity.player.levelup",1f,.8f);}
@@ -302,10 +311,17 @@ public final class PartyFloorLava {
     }
     private static void add(List<Box> b,double x,double y,double z,double w,double h,double d,int color){if(w>0&&h>0&&d>0)b.add(new Box((float)x,(float)y,(float)z,(float)w,(float)h,(float)d,color));}
     private static void centered(List<Box> b,double x,double y,double z,double w,double h,double d,int c){add(b,x-w/2,y-h/2,z-d/2,w,h,d,c);}
+    static void extractDragon(net.minecraft.client.renderer.state.level.LevelRenderState state){
+        var p=Minecraft.getInstance().player;
+        if(!active()||arena==null||p==null||raceEnded||game.mode!=LavaRules.Mode.DRAGON||!game.hazardVisible()){LavaDragonVisual.clear();return;}
+        double x=arena.ox+game.hazardX*arena.fz+game.hazardZ*arena.fx,z=arena.oz-game.hazardX*arena.fx+game.hazardZ*arena.fz;
+        LavaDragonVisual.extract(state,game,x,arena.y+2.2+Math.sin(System.currentTimeMillis()*.003)*.27,z,p.getX(),p.getZ());
+    }
     public static void render(LevelRenderContext ctx,PoseStack stack){
         Arena a=active()?arena:preview?current():null;if(a==null)return;var p=Minecraft.getInstance().player;if(p==null)return;
         double px=a.lx(p.getX(),p.getZ()),pz=a.lz(p.getX(),p.getZ());if(Math.abs(px-a.width*.5)>110||Math.abs(pz-a.length*.5)>110||Math.abs(p.getY()-a.y)>80)return;
         Set<Integer> safe=active()?game.permanent:new HashSet<>(a.safe);long now=System.currentTimeMillis();double phase=now*.003;
+        boolean lowered=LavaFloorMask.lowered(Minecraft.getInstance().level,grid(a));
         List<Box> floor=new ArrayList<>();
         // Local colored floor tiles use the same world render path as the existing map holograms.
         for(int z=0;z<a.length;z++)for(int x=0;x<a.width;x++){
@@ -316,13 +332,14 @@ public final class PartyFloorLava {
             boolean checkpoint=active()&&game.recovering&&game.checkpoint==cell;
             if(cell==a.start||checkpoint||(!active()||now<startAt)&&safe.contains(cell)&&z==LavaRules.z(a.width,a.start)&&Math.abs(x-LavaRules.x(a.width,a.start))<=3){base=0xe12795ad;inner=0xf06ffaff;}
             if(!ok){int glow=(int)(24+18*Math.sin(phase+x*.58+z*.35));inner=(0xe8<<24)|(255<<16)|((80+glow)<<8)|16;}
-            add(floor,x+.012,.018,z+.012,.976,.009,.976,base);
-            add(floor,x+.075,.031,z+.075,.85,.006,.85,inner);
-            if(!ok){double off=.18+.14*Math.sin(phase*.8+x*.7+z);add(floor,x+.12,.042,z+off,.68,.004,.065,0xeaffcf52);}
+            double level=LavaFloorGeometry.visualOffset(ok,lowered);
+            add(floor,x+.012,level+.018,z+.012,.976,.009,.976,base);
+            add(floor,x+.075,level+.031,z+.075,.85,.006,.85,inner);
+            if(!ok){double off=.18+.14*Math.sin(phase*.8+x*.7+z);add(floor,x+.12,level+.042,z+off,.68,.004,.065,0xeaffcf52);}
         }
         stack.pushPose();stack.translate(a.ox,a.y,a.oz);stack.mulPose(Axis.YP.rotationDegrees((float)Math.toDegrees(Math.atan2(a.fx,a.fz))));
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(WHITE),(pose,out)->{for(Box b:floor)top(out,pose,b);});
-        if(active()&&game.hazardVisible()&&!raceEnded){
+        if(active()&&game.hazardVisible()&&!raceEnded&&game.mode!=LavaRules.Mode.DRAGON){
             List<Box> mob=new ArrayList<>();hazard(mob,game,phase,px,pz);
             ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(WHITE),(pose,out)->{for(Box b:mob)box(out,pose,b);});
         }

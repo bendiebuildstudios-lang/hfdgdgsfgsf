@@ -238,7 +238,7 @@ public final class PartyNightShowHideArea {
         return hidden(level,pos.getX(),pos.getY(),pos.getZ());
     }
     public static boolean hidden(ClientLevel level,int x,int y,int z){
-        Active a=active;return (a!=null&&a.world==level&&a.bounds.contains(x,y,z))||PartySmallWorld.hidden(level,x,y,z)||RideStageIsolation.hidden(level,x,y,z);
+        Active a=active;return (a!=null&&a.world==level&&a.bounds.contains(x,y,z))||PartySmallWorld.hidden(level,x,y,z)||RideStageIsolation.hidden(level,x,y,z)||LavaFloorMask.hidden(level,x,y,z);
     }
     static boolean previewVisible(){Active a=active;return a!=null&&a.preview&&a.world==Minecraft.getInstance().level;}
     static String ashowPreviewName(){Active a=active;if(a==null||!previewVisible())return "";Saved selected=saved.get(a.key());return selected==null?"":selected.name();}

@@ -53,7 +53,7 @@ public final class PartyGamesWorldRenderer {
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());
             extractTablePets(context.levelState());
-            extractHungerBots(context.levelState());extractHungerGhosts(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());extractBuildBattleNpc(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());PartyStageShow.extract(context.levelState());PartyToyMania.extract(context.levelState());PartySmallWorld.extract(context.levelState());
+            extractHungerBots(context.levelState());extractHungerGhosts(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());extractBuildBattleNpc(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());PartyStageShow.extract(context.levelState());PartyToyMania.extract(context.levelState());PartyFloorLava.extractDragon(context.levelState());PartySmallWorld.extract(context.levelState());
         });
     }
 

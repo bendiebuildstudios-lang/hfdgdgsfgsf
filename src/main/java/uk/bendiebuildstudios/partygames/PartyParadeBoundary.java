@@ -242,7 +242,7 @@ final class PartyParadeBoundary {
         var actors=RESPONSE.sample(System.currentTimeMillis());
         for(int i=0;i<actors.size();i++){
             var a=actors.get(i);
-            PartyParade.renderActor(state,"boundary_cast_"+i,CAST[i],new ParadeTimeline.Pose(a.x(),a.y(),a.z(),a.yaw()),a.yaw(),a.pitch(),a.gesture(),"");
+            PartyParade.renderActor(state,"boundary_cast_"+i,CAST[i%CAST.length],new ParadeTimeline.Pose(a.x(),a.y(),a.z(),a.yaw()),a.yaw(),a.pitch(),a.gesture(),"");
         }
     }
     static void hud(GuiGraphicsExtractor g){
@@ -252,7 +252,7 @@ final class PartyParadeBoundary {
         }
         if(!RESPONSE.warning()||!PartyParade.active())return;
         var c=Minecraft.getInstance();int center=g.guiWidth()/2,y=Math.max(6,g.guiHeight()-71);
-        String text="CAST MEMBER: Please return to the sidewalk behind the red line.";int half=c.font.width(text)/2+8;
+        String text="CAST MEMBERS: Please return to the sidewalk behind the red line.";int half=c.font.width(text)/2+8;
         g.fill(center-half,y-3,center+half,y+12,0xd72a1820);
         g.centeredText(c.font,Component.literal(text),center,y,0xffff9898);
     }
