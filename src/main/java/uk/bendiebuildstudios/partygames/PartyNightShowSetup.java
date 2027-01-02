@@ -415,7 +415,7 @@ public final class PartyNightShowSetup {
     }
     public static void tick(){
         TowerAreaSurvey.tick();TowerSurveyOverlay.tick();PartyNightShowHideArea.tick();var c=Minecraft.getInstance();if(c.level!=previewWorld)previewName="";if(c.level!=silhouetteWorld){silhouetteName="";silhouetteWorld=null;}if(c.level!=actualOutlineWorld){actualOutline=List.of();actualOutlineWorld=null;actualOutlineName="";}
-        tickMarkers(c);tickMarkerCleanup(c);if(scan==null)return;Scan active=scan;
+        tickMarkers(c);tickMarkerCleanup(c);tickProjectionPaint(c);if(scan==null)return;Scan active=scan;
         if(c.level==null||c.level!=active.world||named(active.stage.name())!=active.stage||active.survey!=null&&!TowerSurveyEditor.surveyUnchanged(active.survey)){scan=null;notice("Facade scan cancelled because the world, stage or imported survey/anchor changed.");return;}
         Stage s=active.stage;int budget=Math.max(1,Math.min(128,8192/s.depth()));
         while(budget-->0&&active.cursor<active.total){
@@ -643,7 +643,7 @@ public final class PartyNightShowSetup {
         root.then(ClientCommands.literal("scancancel").requires(src->PartyGamesClient.authorizedDeveloper()).executes(c->TowerAreaSurvey.cancel(c.getSource())));
         root.then(TowerSurveyEditor.commands("survey"));root.then(TowerSurveyOverlay.commands());
         root.then(PartyNightShowHideArea.commands());
-        root.then(projectionCommands());root.then(droneCommands());root.then(markerCommands());
+        root.then(projectionCommands());root.then(droneCommands());root.then(markerCommands());root.then(paintCommands());
         var pre=ClientCommands.literal("preshow").requires(src->PartyGamesClient.authorizedDeveloper());
         pre.then(namedCommand("preview",(name,src)->PartyNightShow.preshowPreview(name,src)));
         pre.then(namedCommand("on",(name,src)->preshowSetting(name,true,src)));
@@ -705,7 +705,7 @@ public final class PartyNightShowSetup {
             .executes(c->excludeHere(StringArgumentType.getString(c,"name"),IntegerArgumentType.getInteger(c,"radius"),c.getSource()))));
         exclude.then(here);root.then(exclude);
         root.then(namedCommand("darkfill",(name,src)->darkFill(name,src)));root.then(namedCommand("blackout",(name,src)->darkFill(name,src)));
-        root.then(markerCommands());
+        root.then(markerCommands());root.then(paintCommands());
         root.then(namedCommand("lowerlight",(name,src)->projectionUpdate(name,src,p->p.withLowerLight(p.lowerLight()==null?TowerProjectionLight.Lower.defaults():null))));
         root.then(namedCommand("orthographic",(name,src)->projectionUpdate(name,src,p->p.withPerspective(null))));
         var autofit=namedCommand("autofit",(name,src)->autoFitProjection(name,src));autofit.then(namedCommand("extend",(name,src)->autoExtendProjection(name,src)));root.then(autofit);
@@ -830,7 +830,7 @@ public final class PartyNightShowSetup {
         }catch(Exception e){return say(src,e.getMessage(),false);}
     }
     private static int darkFill(String name,FabricClientCommandSource src){try{if(PartyNightShow.active())return say(src,"Stop the show before changing dark coverage.",false);Stage s=require(name);commit(s.withDarkFill(!s.darkFill()),false);PartyNightShow.hideProjectionPreview();return say(src,"Dark/source coverage "+(!s.darkFill()?"ON: actual dark pixels now shade mapped surfaces; unmapped geometry stays unchanged.":"OFF: dark pixels are transparent."),true);}catch(Exception e){return say(src,e.getMessage(),false);}}
-    private static int markerRadius(String name,int radius,FabricClientCommandSource src){try{if(PartyNightShow.active())return say(src,"Stop the show first.",false);Stage s=require(name);var mask=s.markers().radius(radius);var expanded=TowerProjectionMarkers.expanded(mask,s.maxX()-s.minX()+1,s.height(),s.maxZ()-s.minZ()+1);if(expanded==null)return say(src,"Radius exceeds the 45,000-candidate limit. Use a smaller radius or fewer seeds.",false);commit(s.withMarkers(mask),false);PartyNightShow.hideProjectionPreview();return say(src,"Marker radius "+radius+" blocks; "+expanded.size()+" deduplicated candidates.",true);}catch(Exception e){return say(src,e.getMessage(),false);}}
+    private static int markerRadius(String name,int radius,FabricClientCommandSource src){try{if(PartyNightShow.active())return say(src,"Stop the show first.",false);Stage s=require(name);var mask=s.markers().radius(radius);var expanded=TowerProjectionMarkers.expanded(mask,s.maxX()-s.minX()+1,s.height(),s.maxZ()-s.minZ()+1);if(expanded==null)return say(src,"Radius exceeds the 90,000-candidate limit. Use a smaller radius or fewer seeds.",false);commit(s.withMarkers(mask),false);PartyNightShow.hideProjectionPreview();return say(src,"Marker radius "+radius+" blocks; "+expanded.size()+" deduplicated candidates.",true);}catch(Exception e){return say(src,e.getMessage(),false);}}
     private record CleanupTarget(BlockPos pos,boolean sea){}
     private record CleanupPlan(Stage stage,Object clientWorld,net.minecraft.client.server.IntegratedServer server,net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,UUID player,TowerSurveyModel.WorldView original,List<CleanupTarget> positions,long until){}
     private static CleanupPlan cleanupPreview;private static CleanupJob cleanupJob;
@@ -880,11 +880,73 @@ public final class PartyNightShowSetup {
             scanX=sx+2*margin;scanY=sy+2*margin;scanZ=sz+2*margin;total=scanX*scanY*scanZ;
         }
     }
+    
+    private static final class ProjectionPaint {
+        final Stage stage; final Object world;
+        final LinkedHashSet<TowerProjectionMarkers.Seed> glow,sea;
+        String mode; int tick; boolean changed;
+        ProjectionPaint(Stage s,Object world,String mode){this.stage=s;this.world=world;this.mode=mode;glow=new LinkedHashSet<>(s.markers().glowSeeds());sea=new LinkedHashSet<>(s.markers().sea());}
+    }
+    private static ProjectionPaint paint;
+    private static LiteralArgumentBuilder<FabricClientCommandSource> paintCommands(){
+        var root=ClientCommands.literal("paint").requires(src->PartyGamesClient.authorizedDeveloper());
+        for(String mode:List.of("include","exclude","erase","done","cancel","show","hide"))root.then(namedCommand(mode,(name,src)->paintProjection(mode,name,src)));
+        return root;
+    }
+    private static void showPaint(Stage s,Collection<TowerProjectionMarkers.Seed> glow,Collection<TowerProjectionMarkers.Seed> sea){
+        markerPreview=TowerProjectionMarkers.evenly(new ArrayList<>(glow),1000);seaMarkerPreview=TowerProjectionMarkers.evenly(new ArrayList<>(sea),1000);
+        markerPreviewStage=s;markerPreviewWorld=Minecraft.getInstance().level;
+    }
+    private static int paintProjection(String mode,String name,FabricClientCommandSource src){
+        try{
+            if(mode.equals("cancel")){paint=null;clearMarkerPreview();return say(src,"Unsaved projection paint discarded. Saved stage unchanged.",true);}
+            if(mode.equals("hide")){if(paint!=null)paint.mode="";clearMarkerPreview();return say(src,"Paint outline hidden and brush paused. Use paint show or paint done.",true);}
+            var c=Minecraft.getInstance();if(c.level==null||c.player==null||PartyNightShow.active())return say(src,"Join the tower world and stop the active show first.",false);
+            Stage s=require(name);if(markerScan!=null||cleanupJob!=null)return say(src,"Wait for the marker operation to finish first.",false);
+            if(paint!=null&&(paint.stage!=s||paint.world!=c.level))return say(src,"Finish or cancel the previous paint session first.",false);
+            if(mode.equals("show")){if(paint!=null)showPaint(s,paint.glow,paint.sea);else showPaint(s,s.markers().glowSeeds(),s.markers().sea());return say(src,"Green: wanted projection; red: excluded. Paint hide hides this outline.",true);}
+            if(mode.equals("done")){
+                if(paint==null)return say(src,"No unsaved paint session.",false);
+                var p=paint;int w=s.maxX()-s.minX()+1,h=s.height(),d=s.maxZ()-s.minZ()+1;
+                var mask=new TowerProjectionMarkers.Mask(List.of(),s.markers().only(),s.markers().radius()).merge(new ArrayList<>(p.glow),new ArrayList<>(p.sea),w,h,d);
+                if(TowerProjectionMarkers.expanded(mask,w,h,d)==null)return say(src,"Paint exceeds the 90,000 candidate limit; erase unwanted brush points before saving.",false);
+                if(p.changed)commit(s.withMarkers(mask),false);paint=null;clearMarkerPreview();PartyNightShow.hideProjectionPreview();
+                return say(src,"Saved projection paint: "+mask.glowCount()+" wanted seeds and "+mask.sea().size()+" exclusion seeds. No world blocks changed. Re-preview your frame.",true);
+            }
+            if(s.projection().hybrid()==null||s.viewer()==null||TowerSurveyEditor.surveyView()!=null)return say(src,"Use a real-block calibrated hybrid tower, not the survey hologram.",false);
+            if(paint==null)paint=new ProjectionPaint(s,c.level,mode);else paint.mode=mode;
+            showPaint(s,paint.glow,paint.sea);
+            return say(src,"Projection brush "+mode+" active. Hold LEFT ALT and aim across the tower to paint. Release ALT to pause. /ashow paint done saves; paint cancel discards; paint hide pauses and hides.",true);
+        }catch(Exception e){return say(src,e.getMessage()==null?"Paint operation failed.":e.getMessage(),false);}
+    }
+    private static boolean nearPaint(TowerProjectionMarkers.Seed p,TowerProjectionMarkers.Seed q,int radius){
+        int x=p.x()-q.x(),y=p.y()-q.y(),z=p.z()-q.z();return x*x+y*y+z*z<=radius*radius;
+    }
+    private static void tickProjectionPaint(Minecraft c){
+        var p=paint;if(p==null)return;
+        if(c.level==null||c.level!=p.world||named(p.stage.name())!=p.stage||PartyNightShow.active()){paint=null;clearMarkerPreview();notice("Projection paint cancelled because the stage/world/show changed.");return;}
+        if(p.mode.isBlank()||c.player==null||c.gui.screen()!=null||++p.tick%4!=0)return;
+        long handle=org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
+        if(handle==0||org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(handle,org.lwjgl.glfw.GLFW.GLFW_FOCUSED)==0||org.lwjgl.glfw.GLFW.glfwGetKey(handle,org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT)!=org.lwjgl.glfw.GLFW.GLFW_PRESS)return;
+        try{
+            Stage s=p.stage;BlockPos pos=exclusionHit().getBlockPos();int x=pos.getX()-s.minX(),y=pos.getY()-s.minY(),z=pos.getZ()-s.minZ();int w=s.maxX()-s.minX()+1,h=s.height(),d=s.maxZ()-s.minZ()+1;
+            if(x<0||x>=w||y<0||y>=h||z<0||z>=d)return;
+            var seed=new TowerProjectionMarkers.Seed(x,y,z);boolean changed=false;
+            if(p.mode.equals("erase"))changed=p.glow.removeIf(q->nearPaint(q,seed,4))|p.sea.removeIf(q->nearPaint(q,seed,4));
+            else{
+                var points=p.mode.equals("exclude")?p.sea:p.glow;
+                if(points.size()<TowerProjectionMarkers.MAX_MARKERS&&points.stream().noneMatch(q->nearPaint(q,seed,2)))changed=points.add(seed);
+            }
+            if(changed){p.changed=true;showPaint(s,p.glow,p.sea);}
+        }catch(IllegalArgumentException ignored){}
+    }
+
     private static void clearMarkerPreview(){markerPreview=List.of();seaMarkerPreview=List.of();markerPreviewStage=null;}
     private static int markers(String mode,String name,FabricClientCommandSource src){
         try{
             if(mode.equals("off")){markerScan=null;cleanupPreview=null;if(cleanupJob!=null)cleanupJob.cancelled=true;clearMarkerPreview();return say(src,"Marker scan/outline stopped; saved masks retained.",true);}
             Stage s=require(name);
+            if(paint!=null)return say(src,"Finish or cancel projection paint before scanning markers.",false);
             if(mode.equals("cleanup")||mode.equals("cleanupconfirm"))return markerCleanup(s,mode.equals("cleanupconfirm"),src);
             if(mode.equals("status"))return say(src,s.name()+": "+s.markers().glowCount()+" saved glowstone seeds ("+s.markers().outside().size()+" outside bounds), "+s.markers().sea().size()+" sea lantern exclusion seeds; glow radius "+s.markers().radius()+", sea radius 4; "+TowerProjectionMarkers.excludedCount(s.markers(),s.maxX()-s.minX()+1,s.height(),s.maxZ()-s.minZ()+1)+" excluded in-bounds positions"+(s.markers().only()?" (marker-only rendering)":" (normal hybrid + markers)")+(markerScan==null?"":", scan "+markerScan.cursor+"/"+markerScan.total)+".",true);
             if(PartyNightShow.active())return say(src,"Stop the show first.",false);
@@ -940,7 +1002,7 @@ public final class PartyNightShowSetup {
             int newGlow=mask.glowCount()-s.markers().glowCount(),newSea=mask.sea().size()-s.markers().sea().size();
             notice("Merged mask preview: "+mask.glowCount()+" glowstone seeds ("+newGlow+" new), "+mask.sea().size()+" sea lanterns ("+newSea+" new); "+TowerProjectionMarkers.excludedCount(mask,a.sx,a.sy,a.sz)+" excluded in-bounds positions; "+(expanded==null?"over 90,000":expanded.size())+" eligible glowstone candidates after sea exclusions.");
             if(!a.capture)return;
-            if(a.unknown>0||expanded==null){notice("Capture not saved: "+(a.unknown>0?"load the entire stage before capture":"45,000 inclusion-candidate limit exceeded; reduce radius")+". Existing masks unchanged.");return;}
+            if(a.unknown>0||expanded==null){notice("Capture not saved: "+(a.unknown>0?"load the entire stage before capture":"90,000 inclusion-candidate limit exceeded; reduce radius")+". Existing masks unchanged.");return;}
             if(newGlow==0&&newSea==0){notice("No new verified markers; saved masks unchanged.");return;}
             commit(s.withMarkers(mask),false);PartyNightShow.hideProjectionPreview();
             notice("Saved merged glowstone/sea lantern masks ("+mask.glowCount()+" glowstone, "+mask.sea().size()+" sea lantern). Exclusion wins on overlap, even for source-black pixels. Copy this stage to the original server; do not transfer marker blocks.");
@@ -1058,7 +1120,7 @@ public final class PartyNightShowSetup {
             var ms=markerPreviewStage;var glow=markerPreview;var sea=seaMarkerPreview;
             ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.lines(),(pose,out)->{
                 for(boolean exclusion:new boolean[]{false,true})for(var seed:exclusion?sea:glow){
-                    double x=ms.minX()+seed.x(),y=ms.minY()+seed.y(),z=ms.minZ()+seed.z();int color=exclusion?0xffff4050:0xffffc43c;
+                    double x=ms.minX()+seed.x(),y=ms.minY()+seed.y(),z=ms.minZ()+seed.z();int color=exclusion?0xffff4050:0xff44ff78;
                     for(int a=0;a<2;a++)for(int b=0;b<2;b++){line(out,pose,x,y+a,z+b,x+1,y+a,z+b,color,2);line(out,pose,x+a,y,z+b,x+a,y+1,z+b,color,2);line(out,pose,x+a,y+b,z,x+a,y+b,z+1,color,2);}
                 }
             });
