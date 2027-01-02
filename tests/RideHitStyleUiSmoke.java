@@ -29,6 +29,7 @@ public final class RideHitStyleUiSmoke{
         if(!cosmetics.contains("case PUNCH_GLOVES,BEAT_SABER->true")||!cosmetics.contains("hideHeldVisuals()?ItemStack.EMPTY")||!hands.contains("PartyRhythmRideCosmetics.hideNativeHands()"))throw new AssertionError("native hand rendering policies");
         String client=Files.readString(Path.of(path+"PartyGamesClient.java"));
         if(client.split("\"ride_hud\"",-1).length!=2||client.indexOf("\"ride_hud\"")<client.indexOf("\"parade_hud\""))throw new AssertionError("Ride HUD not final single callback");
-        if(!core.contains("if(mc.options.hideGui)return;")||!core.contains("options.hideGui=false")||!core.contains("statusHud(g,t);")||!core.contains("if(t>=0)timingGuide(g,t);")||core.contains("if(t>=0&&!aimPunch())timingGuide(g,t)"))throw new AssertionError("HUD recovery or guide gate");
+        if(core.split("endPulse=endMarkerPulse", -1).length!=3||core.contains("if(scenery!=RideScenery.MEGAPARTY){double endPulse"))throw new AssertionError("Music-reactive distant square missing in a scenery");
+        if(!core.contains("if(mc.gui.hud.isHidden())return;")||!core.contains("if(hud.isHidden())hud.toggle();")||!core.contains("statusHud(g,t);")||!core.contains("if(t>=0)timingGuide(g,t);")||core.contains("if(t>=0&&!aimPunch())timingGuide(g,t)"))throw new AssertionError("HUD recovery or guide gate");
     }
 }

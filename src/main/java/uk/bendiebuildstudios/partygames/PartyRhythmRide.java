@@ -1123,7 +1123,7 @@ public final class PartyRhythmRide {
         root.then(ClientCommands.literal("rescan").executes(c->{if(active()||importing||librarySyncing)return message(c.getSource(),"Stop the current ride or import first.",false);reloadSongs();return message(c.getSource(),"Rescanned "+SONGS.size()+" bundled, local and cached songs.",true);}));
         root.then(ClientCommands.literal("library").then(ClientCommands.literal("sync").executes(c->syncLibrary()?1:0)).then(ClientCommands.literal("folder").executes(c->message(c.getSource(),"Local charts: "+CHART_DIR,true))));
         root.then(ClientCommands.literal("songs").executes(c->{reloadSongs();for(Song s:SONGS.values())c.getSource().sendFeedback(Component.literal("§e"+s.id()+" §7— "+s.title()+(s.audio().isBlank()?" (silent)":"")));return 1;}));
-        root.then(ClientCommands.literal("hud").executes(c->{Minecraft.getInstance().options.hideGui=false;return message(c.getSource(),"Rhythm Ride HUD visible. F1 toggles the normal GUI.",true);}));
+        root.then(ClientCommands.literal("hud").executes(c->{var hud=Minecraft.getInstance().gui.hud;if(hud.isHidden())hud.toggle();return message(c.getSource(),"Rhythm Ride HUD visible. F1 toggles the normal GUI.",true);}));
         root.then(ClientCommands.literal("maps").executes(c->{loadMaps();Arena selected=current();int count=0;for(Arena a:ARENAS.values())if(a.scope().equals(scope())){count++;c.getSource().sendFeedback(Component.literal((selected!=null&&selected.name().equalsIgnoreCase(a.name())?"§a✓ ":"§e")+a.name()));}return count==0?message(c.getSource(),"No saved ride arenas in this world.",false):1;}));
         root.then(ClientCommands.literal("map").then(ClientCommands.argument("name",StringArgumentType.word())
             .suggests((c,b)->{loadMaps();return net.minecraft.commands.SharedSuggestionProvider.suggest(ARENAS.values().stream().filter(v->v.scope().equals(scope())).map(Arena::name).toList(),b);})
@@ -1183,7 +1183,7 @@ public final class PartyRhythmRide {
             int width=Math.max(1,(int)(1+2*k)),length=Math.max(1,(int)(2+9*k));
             rect(g,xx,yy,width,length,s.color());
         }
-        double endPulse=film?lightTimeline.pulse(t):light;
+        double endPulse=endMarkerPulse(t);
         for(int layer=0;layer<3;layer++){
             int radius=Math.max(2,(int)((9-layer*3)*(1+.14*endPulse)));int y=hy-7;
             rect(g,cx-radius,y-radius,radius*2,radius*2,(renderLights.authored()?RhythmRideEffects.farLight(endPulse,layer,renderLights.tint(t)):RhythmRideEffects.farLight(endPulse,layer)));
@@ -1216,6 +1216,12 @@ public final class PartyRhythmRide {
             rect(g,cx-half,y,half*2,h,0xff282b36);
             int shoulder=Math.max(1,(int)(3*f));rect(g,cx-half,y,shoulder,h,0xff58606a);rect(g,cx+half-shoulder,y,shoulder,h,0xff58606a);
         }
+    }
+    /** The distant target stays visible and follows the supplied chart/authored cue pulse in every scenery. */
+    private static double endMarkerPulse(long t){
+        Song song=game==null?null:SONGS.get(game.chart().id());
+        double fallback=song==null?0:song.lighting().pulse(t);
+        return Math.max(fallback,lightTimeline.pulse(t));
     }
     private static void drawRailStrips(GuiGraphicsExtractor g,int cx,int hy,int nearY,int end,double max){
         int step=Math.max(1,(end-hy+179)/180),den=Math.max(1,nearY-hy);
@@ -1378,7 +1384,7 @@ public final class PartyRhythmRide {
         if(lyricPreview){lyricPreviewHud(g,t);return;}
         if(effectiveImmersive()&&mc.gui.screen()==null)tunnel(g,w,h,t);else if(mc.gui.screen()==null&&currentTheme()!=RideScenery.MEGAPARTY)RideShop.overlay(g,w,h,t,currentTheme());
         // The 2D scene is gameplay, not a vanilla HUD; F1 only hides the ride overlays.
-        if(mc.options.hideGui)return;
+        if(mc.gui.hud.isHidden())return;
         PartyRhythmRideCosmetics.hud(g,effectiveImmersive());
         if(t< -3000)g.centeredText(mc.font,Component.literal("STARTING IN "+Math.max(1,(long)Math.ceil(-t/1000.0))),cx,h/2,0xffffd36b);
         else if(t<0)countdownTitle(g,cx,h,t);
@@ -1490,7 +1496,7 @@ public final class PartyRhythmRide {
                 if(sparksDrawn++>=sparkBudget)break;
                 if((s.color()>>>24)>0)effects.add(new RenderBox(s.x()-s.size()*.5f,s.y(),s.z(),s.size(),s.size(),s.length(),s.color()));
             }
-            if(scenery!=RideScenery.MEGAPARTY){double endPulse=film?lightTimeline.pulse(t):pulse;float glowSize=Math.max(.50f,Math.min(1.35f,endGlowZ*.085f));
+            {double endPulse=endMarkerPulse(t);float glowSize=Math.max(.50f,Math.min(1.35f,endGlowZ*.085f));
             for(int layer=0;layer<3;layer++){
                 float radius=(float)(glowSize*(1.55-layer*.43)*(1+.18*endPulse)),cy=.58f;
                 effects.add(new RenderBox(-radius,cy-radius,endGlowZ-layer*.035f,radius*2,radius*2,.018f,(renderLights.authored()?RhythmRideEffects.farLight(endPulse,layer,renderLights.tint(t)):RhythmRideEffects.farLight(endPulse,layer))));
