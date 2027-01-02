@@ -9,6 +9,11 @@ public final class ToyManiaSmoke {
         check(ToyManiaRules.audienceStrokeX(0,2,1,0,1)>ToyManiaRules.audienceStrokeX(0,2,1,4,1),"glyph orientation follows audience left-to-right");
         for(var scene:ToyManiaRules.SCENES){
             check(game.cue(begin).transition(),"stage transition");
+            check(!ToyManiaRules.screenVisible(ToyManiaRules.ViewMode.SCREEN,flat.cue(begin),true),"screen hidden at entry");
+            check(!ToyManiaRules.screenVisible(ToyManiaRules.ViewMode.SCREEN,flat.cue(begin+scene.transition-1),true),"screen hidden until exact docking");
+            check(ToyManiaRules.screenVisible(ToyManiaRules.ViewMode.SCREEN,flat.cue(begin+scene.transition),true),"screen revealed on live dock");
+            check(!ToyManiaRules.screenVisible(ToyManiaRules.ViewMode.SCREEN,flat.cue(begin+scene.transition),false),"no shooting screen in layout preview");
+            check(!ToyManiaRules.screenVisible(ToyManiaRules.ViewMode.THREE_D,game.cue(begin+scene.transition),true),"3D remains not a screen");
             for(int side:new int[]{-1,1}){
                 double oldDoor=Double.POSITIVE_INFINITY,oldDepart=0,oldArrive=Double.POSITIVE_INFINITY;
                 for(long delta=0;delta<=scene.transition;delta+=Math.max(1,scene.transition/120)){
@@ -38,9 +43,21 @@ public final class ToyManiaSmoke {
             check(flat.targets(live).stream().noneMatch(t->t.id()==fh.target().id()),"screen destroyed target removed");
             check(flat.fire(live,0,0,0,0,0,-1)==null,"screen backwards miss");
             check(game.fire(live,0,0,0,0,0,-1)==null,"miss returns null");
+            long dock=begin+scene.transition,end=dock+scene.duration;
+            if(scene==ToyManiaRules.Scene.VOLCANO||scene==ToyManiaRules.Scene.PLATES){long stop=end-(scene==ToyManiaRules.Scene.VOLCANO?7000:4000);
+                for(var mode:new ToyManiaRules[]{game,flat}){
+                    check(mode.canShoot(stop-1)&&!mode.targets(stop-1).isEmpty(),"Dino/Army last millisecond still shootable");
+                    check(!mode.canShoot(stop)&&mode.targets(stop).isEmpty(),"Dino/Army stops precisely at requested early cutoff");
+                    int shots=mode.shots(),hits=mode.hits(),score=mode.score();
+                    check(mode.fire(stop,0,0,0,0,0,1)==null&&mode.fire(end-1,0,0,0,0,0,1)==null,"no Dino/Army shots in pre-exit");
+                    check(mode.shots()==shots&&mode.hits()==hits&&mode.score()==score,"Dino/Army pre-exit no miss or scoring");
+                    check(mode.cue(end-1).scene()==scene&&!mode.cue(end-1).transition(),"Dino/Army room/audio duration retained");
+                }
+                check(ToyManiaRules.screenVisible(ToyManiaRules.ViewMode.SCREEN,flat.cue(stop),true),"Dino/Army screen background remains in room, targets removed");
+            }else{check(game.canShoot(end-1)&&flat.canShoot(end-1),"other gallery remains playable until original cutoff");}
             begin+=scene.duration+scene.transition;total+=scene.duration+scene.transition;
         }
-        check(game.cue(total).done(),"finish");check(game.hits()==6&&game.shots()==12&&game.accuracy()==50,"score stats");
+        check(game.cue(total).done(),"finish");check(!ToyManiaRules.screenVisible(ToyManiaRules.ViewMode.SCREEN,flat.cue(total),true),"no shooting screen on exit/results");check(game.hits()==6&&game.shots()==12&&game.accuracy()==50,"score stats");
         check(flat.duration()==game.duration()&&flat.score()==game.score()&&flat.hits()==game.hits()&&flat.shots()==game.shots(),"screen mode same final result");
         check(game.duration()==total&&total==300500,"recorded ride timeline");System.out.println("Toy Mania smoke OK — six rounds, scoring, targeting, transitions and finish");
     }

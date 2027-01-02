@@ -58,7 +58,7 @@ public final class PartyToyMania {
     private record Spark(ToyManiaRules.Scene scene,ToyManiaRules.Target target,long at,int points){}
     private record Shot(ToyManiaRules.Scene scene,double ox,double oy,double oz,double x,double y,double z,long at){}
     private static final ArrayList<Spark> SPARKS=new ArrayList<>();
-    private static final EnumMap<ToyManiaRules.Scene,List<Box>> ROOM_CACHE=new EnumMap<>(ToyManiaRules.Scene.class),BOOTH_CACHE=new EnumMap<>(ToyManiaRules.Scene.class),SCREEN_BOOTH_CACHE=new EnumMap<>(ToyManiaRules.Scene.class);
+    private static final EnumMap<ToyManiaRules.Scene,List<Box>> ROOM_CACHE=new EnumMap<>(ToyManiaRules.Scene.class),BOOTH_CACHE=new EnumMap<>(ToyManiaRules.Scene.class),SCREEN_BOOTH_CACHE=new EnumMap<>(ToyManiaRules.Scene.class),SCREEN_ENTRY_CACHE=new EnumMap<>(ToyManiaRules.Scene.class);
     private static boolean loaded,preview;
     private static ToyManiaRules.ViewMode preferredView=ToyManiaRules.ViewMode.THREE_D;
     private static ToyManiaRules.ViewMode view(){return game!=null?game.view():buzzPreview!=null?ToyManiaRules.ViewMode.THREE_D:preferredView;}
@@ -350,7 +350,7 @@ public final class PartyToyMania {
     private static String hitSound(ToyManiaRules.Scene scene){return switch(scene){case PRACTICE->"entity.experience_orb.pickup";case FARM->"entity.chicken.egg";case VOLCANO->"entity.firework_rocket.blast";case PLATES->"block.glass.break";case ROCKET->"block.note_block.chime";case CARNIVAL->"entity.arrow.hit_player";};}
     private static void fire(){
         if(game==null||finished>0||Minecraft.getInstance().gui.screen()!=null)return;
-        long time=elapsed(),wall=System.currentTimeMillis();if(time<0||wall-lastFire<120||game.cue(time).transition()||game.cue(time).done())return;lastFire=wall;
+        long time=elapsed(),wall=System.currentTimeMillis();if(!game.canShoot(time)||wall-lastFire<120)return;lastFire=wall;
         var p=Minecraft.getInstance().player;if(p==null)return;
         Vec3 eye=local(p.getEyePosition(1f),arena,true),look=local(p.getViewVector(1f),arena,false).normalize();
         var scene=game.cue(time).scene();
@@ -370,6 +370,7 @@ public final class PartyToyMania {
         long t=elapsed();syncAudio(t);if(t<0)return;var cue=game.cue(t);
         if(latestScene!=null&&latestScene!=cue.scene()){rearScene=latestScene;rearTargets=latestTargets;latestScene=null;latestTargets=List.of();}
         game.advance(t);SPARKS.removeIf(s->t-s.at>600);
+        if(!cue.transition()&&!cue.done()&&!ToyManiaRules.shootingOpen(cue)){SPARKS.clear();lastShot=null;feedbackAt=0;}
         if(!cue.transition()&&!cue.done()){latestScene=cue.scene();latestTargets=game.targets(t);}
         if(shared()&&finished==0&&System.currentTimeMillis()-lastReport>=900)report(false);
         if(game.cue(t).done()&&finished==0){finished=System.currentTimeMillis();restoreFov();if(shared())report(true);notice("Final score: "+game.score()+" — "+game.accuracy()+"% accuracy.");}
@@ -394,7 +395,7 @@ public final class PartyToyMania {
             return;
         }
         g.fill(0,0,w,35,0xe3261840);g.centeredText(mc.font,Component.literal(rideTitle()+"  •  "+cue.scene().title+"  "+(cue.index()+1)+"/"+ToyManiaRules.SCENES.size()),cx,3,0xffffda54);
-        g.centeredText(mc.font,Component.literal("SCORE "+game.score()+"    STREAK "+game.streak()+"    "+game.accuracy()+"%    "+Math.max(0,(cue.left()+999)/1000)+"s"),cx,16,0xfff7f1ff);
+        g.centeredText(mc.font,Component.literal("SCORE "+game.score()+"    STREAK "+game.streak()+"    "+game.accuracy()+"%    "+Math.max(0,((cue.transition()?cue.left():ToyManiaRules.shootingLeft(cue))+999)/1000)+"s"),cx,16,0xfff7f1ff);
         int progress=(int)(w*Math.max(0,Math.min(1,(double)t/game.duration())));g.fill(0,30,progress,35,cue.scene().accent);
         if(shared()){String board=mc.font.plainSubstrByWidth("PARTY • "+leaderboard(),Math.max(20,w-12));g.fill(0,35,w,48,0xcb261840);g.centeredText(mc.font,Component.literal(board),cx,37,0xffffe6b2);}
         if(t<0){String waiting=t< -3000?"WAITING FOR RIDERS":"GET READY • "+Math.max(1,(-t+999)/1000);g.centeredText(mc.font,Component.literal(waiting),cx,h/3,0xffffd650);}
@@ -403,13 +404,15 @@ public final class PartyToyMania {
             else if(cue.elapsed()<9000){String text=(cue.scene()==ToyManiaRules.Scene.CARNIVAL?"Jessie / Woody":cue.scene().host)+": "+cue.scene().caption;String line=mc.font.plainSubstrByWidth(text,Math.max(40,w-20));g.fill(6,h-40,w-6,h-21,0xe61e1632);g.centeredText(mc.font,Component.literal(line),cx,h-35,0xfff9e7b2);}
             if(cue.scene()==ToyManiaRules.Scene.CARNIVAL&&!cue.transition()&&cue.left()>0&&cue.left()<=3000)g.centeredText(mc.font,Component.literal("ENDS IN "+((cue.left()+999)/1000)),cx,h/3,0xffffd650);
             if(t-feedbackAt<700&&feedbackAt>0)g.centeredText(mc.font,Component.literal(lastScore>0?"+"+lastScore:"MISS"),cx,h/2-23,lastScore>0?0xff8fffa0:0xffff8298);
-            if(!cue.transition()){
+            if(ToyManiaRules.shootingOpen(cue)){
                 Vec3 p=local(mc.player.getEyePosition(1f),arena,true),d=local(mc.player.getViewVector(1f),arena,false);
                 ToyManiaRules.Target aim=game.aim(t,p.x,p.y,p.z,d.x,d.y,d.z);int c=aim==null?0xfff5efff:0xffffdf4c;
                 g.fill(cx-6,h/2,cx-2,h/2+1,c);g.fill(cx+3,h/2,cx+7,h/2+1,c);g.fill(cx,h/2-6,cx+1,h/2-2,c);g.fill(cx,h/2+3,cx+1,h/2+7,c);
                 if(aim!=null)g.centeredText(mc.font,Component.literal(aim.points()+" points"),cx,h/2+12,c);
             }
-            g.centeredText(mc.font,Component.literal("AIM + LEFT OR RIGHT CLICK • /toystory stop"),cx,h-10,0xfff0e5ff);
+            boolean shootingClosed=!cue.transition()&&!cue.done()&&!ToyManiaRules.shootingOpen(cue);
+            if(shootingClosed)g.centeredText(mc.font,Component.literal("SHOOTING COMPLETE"),cx,h/3,0xffffd650);
+            g.centeredText(mc.font,Component.literal(shootingClosed?"NEXT GALLERY • /toystory stop":"AIM + LEFT OR RIGHT CLICK • /toystory stop"),cx,h-10,0xfff0e5ff);
         }
     }
     private static double hostX(ToyManiaRules.Scene scene,long time){if(scene==ToyManiaRules.Scene.ROCKET)return ToyManiaRules.SPACE_BUZZ_X;double start=scene==ToyManiaRules.Scene.CARNIVAL?-1.57:-2.00;double p=smooth((time-7500)/4500d);return start+(-3.72-start)*p;}
@@ -485,7 +488,6 @@ public final class PartyToyMania {
         long t=game==null?0:elapsed();if(t<0)return;
         var cue=game==null?new ToyManiaRules.Cue(ToyManiaRules.Scene.PRACTICE,0,0,0,false,0,false):game.cue(t);
         if(cue.done()){if(resultAge(t)>=RESULT_TRAVEL_MS)extractPodium(state);return;}
-        if(screenMode())return;
         prepareRideActors();Transit motion=cue.transition()?transit(cue):null;
         if(motion!=null&&!ToyManiaRules.travel(motion.progress,motion.side).arrivalVisible())return;
         long remaining=cue.scene().transition-cue.elapsed();long time=cue.transition()?0:cue.elapsed();
@@ -563,7 +565,10 @@ public final class PartyToyMania {
         material(b,Mat.DARK_OAK,x-.34,2.14,z-.25,.68,.20,.65);material(b,v.trim,x-.30,2.34,z-.22,.60,.14,.60);
     }
     private static List<Box> fixedRoom(ToyManiaRules.Scene scene){return ROOM_CACHE.computeIfAbsent(scene,key->{List<Box> b=new ArrayList<>();room(b,key,0);return List.copyOf(b);});}
-    private static List<Box> fixedBooth(ToyManiaRules.Scene scene){return screenMode()?SCREEN_BOOTH_CACHE.computeIfAbsent(scene,key->{List<Box> b=new ArrayList<>();screenBooth(b,key);return List.copyOf(b);}):BOOTH_CACHE.computeIfAbsent(scene,key->{List<Box> b=new ArrayList<>();booth(b,key,0);return List.copyOf(b);});}
+    private static List<Box> fixedBooth(ToyManiaRules.Scene scene,boolean showScreen){
+        if(!screenMode())return BOOTH_CACHE.computeIfAbsent(scene,key->{List<Box> b=new ArrayList<>();booth(b,key,0);return List.copyOf(b);});
+        return showScreen?SCREEN_BOOTH_CACHE.computeIfAbsent(scene,key->{List<Box> b=new ArrayList<>();screenBooth(b,key);return List.copyOf(b);}):SCREEN_ENTRY_CACHE.computeIfAbsent(scene,key->{List<Box> b=new ArrayList<>();screenEntrance(b,key);return List.copyOf(b);});
+    }
     private static void booth(List<Box> b,ToyManiaRules.Scene scene,long t){
         Style v=style(scene);
         // Three depths: stage-facing proscenium, tiered counter/targets, distant relief backdrop.
@@ -644,6 +649,28 @@ public final class PartyToyMania {
     private static void screenOval(List<Box> b,double x,double y,double rx,double ry,int c,int layer){
         int rows=9;for(int i=0;i<rows;i++){double f=(i+.5)/rows*2-1,ww=rx*2*Math.sqrt(Math.max(0,1-f*f));
             screenRect(b,x,y+f*ry,ww,ry*2/rows+.005,c,layer);}
+    }
+    /** Physical proscenium and closed curtain for the whole arrival/departure.
+     * No shooting canvas or target art is submitted until the live cue starts. */
+    private static void screenEntrance(List<Box> b,ToyManiaRules.Scene scene){
+        Style v=style(scene);
+        material(b,Mat.DARK_OAK,-4.47,-1.58,3.67,8.94,4.12,.34);
+        material(b,v.frame,-4.40,-1.48,3.35,.31,3.97,.35);
+        material(b,v.frame,4.09,-1.48,3.35,.31,3.97,.35);
+        material(b,v.trim,-4.24,-1.52,3.32,8.48,.21,.37);
+        material(b,v.trim,-4.24,2.23,3.32,8.48,.25,.38);
+        // Deep curtain pleats read as a real covered shooting stage, not a
+        // floating UI frame or a miniature of the next screen.
+        for(int i=0;i<32;i++){
+            double x=-4.08+i*.255,z=3.53+(i%3)*.035;
+            int shade=i%3==0?0xff602d3b:i%3==1?0xff793748:0xff914455;
+            paint(b,Mat.RED_WOOL,x,-1.30,z,.262,3.54,.12,shade);
+            paint(b,Mat.RED_WOOL,x+.04,2.02,z-.08,.18,.22,.16,0xffac5661);
+        }
+        material(b,Mat.DARK_OAK,-.045,-1.30,3.42,.09,3.54,.14);
+        for(int side:new int[]{-1,1}){solid(b,Mat.GOLD,side*3.92,1.96,3.39,.12,.16,.16);prop(b,"lantern",side*3.93,1.74,3.20,.55);}
+        add(b,-3.90,2.47,3.30,7.80,.29,.12,v.sign);
+        textSign(b,v.title,0,2.49,3.28,Math.min(.032,7.5/(v.title.length()*6)),v.letters);
     }
     private static void screenBooth(List<Box> b,ToyManiaRules.Scene scene){
         Style v=style(scene);
@@ -759,11 +786,25 @@ public final class PartyToyMania {
                 centered(b,x,y,z-.14,s*.34,s*.34,.03,bright);
             }
             case ROCKET->{
-                int alien=t.points()>=500?0xfff5d962:0xff79d967;
-                centered(b,x,y,z,s*.82,s*.75,.21,alien);centered(b,x,y+s*.16,z,s,s*.43,.21,alien);
-                centered(b,x-s*.46,y+s*.33,z,s*.19,s*.20,.22,alien);centered(b,x+s*.46,y+s*.33,z,s*.19,s*.20,.22,alien);
-                for(int i=-1;i<=1;i++){centered(b,x+i*s*.23,y+s*.13,z-.13,s*.17,s*.20,.04,bright);centered(b,x+i*s*.23,y+s*.12,z-.16,s*.065,s*.09,.025,0xff39413f);}
-                centered(b,x,y-s*.17,z-.13,s*.38,s*.10,.035,c);
+                // Match the popular flat alien artwork with truly volumetric,
+                // rounded voxel slices, tapered ears, three round white eyes
+                // and a small mouth. Target id, center and hit extent stay exact.
+                int alien=t.points()>=500?0xffffd455:0xff86ce63;
+                for(int j=-3;j<=3;j++){
+                    double f=j/3.7,k=Math.sqrt(1-f*f);
+                    centered(b,x,y+j*s*.105,z,s*.94*k,s*.113,.23*k,alien);
+                }
+                for(int side:new int[]{-1,1})for(int j=0;j<3;j++)
+                    centered(b,x+side*s*(.44+j*.045),y+s*(.035+j*.065),z,s*(.19-j*.045),s*.080,.18-j*.025,alien);
+                for(int i=-1;i<=1;i++){
+                    double ex=x+i*s*.24;
+                    centered(b,ex,y+s*.11,z-.127,s*.18,s*.14,.041,0xfffff2dd);
+                    centered(b,ex,y+s*.11,z-.13,s*.13,s*.22,.039,0xfffff2dd);
+                    centered(b,ex,y+s*.11,z-.153,s*.077,s*.075,.025,0xff333b37);
+                    centered(b,ex,y+s*.11,z-.156,s*.051,s*.101,.021,0xff333b37);
+                }
+                centered(b,x,y-s*.19,z-.132,s*.36,s*.10,.031,c);
+                centered(b,x,y-s*.19,z-.148,s*.28,s*.045,.016,0xff4d6f43);
             }
             case CARNIVAL->{
                 // Western wood / brass bullseyes and bonus sheriff-star marks.
@@ -775,7 +816,6 @@ public final class PartyToyMania {
         if(aimed){for(int i:new int[]{-1,1}){centered(b,x+i*s*.6,y,z-.23,.055,s*.40,.035,bright);centered(b,x,y+i*s*.6,z-.23,s*.40,.055,.035,bright);}}
     }
     private static void host(List<Box> b,ToyManiaRules.Scene scene,long t){
-        if(screenMode())return;
         double x=hostX(scene,t),y=-1.35,z=2.90,bob=Math.sin(t*.014)*.035;
         solid(b,Mat.OAK,x,y-.035,z,.75,.10,.68);
         if(scene==ToyManiaRules.Scene.FARM){
@@ -812,7 +852,6 @@ public final class PartyToyMania {
         centered(b,x,y+1.08+bob,z-.25,.18,.035+.023*Math.abs(Math.sin(t*.02)),.026,0xff88534a);
     }
     private static void alienGuide(List<Box> b,long t){
-        if(screenMode())return;
         // Arrival mascot: reference shows the three-eyed Little Green Man sign
         // before Buzz appears. A recognizable mini figure takes that cue, not a
         // randomly assigned player skin.
@@ -822,14 +861,13 @@ public final class PartyToyMania {
         centered(b,x,y+.54,z,.54,.52,.35,0xff5b82cf);
         centered(b,x,y+.74,z-.183,.54,.13,.045,0xff7655b2);
         for(int side:new int[]{-1,1}){centered(b,x+side*.35,y+.53+side*bob,z,.17,.33,.22,0xff8ad452);}
-        centered(b,x,y+1.02+bob,z,.72,.46,.49,0xff91d854);
-        for(int side:new int[]{-1,1})centered(b,x+side*.40,y+1.10+bob,z,.21,.19,.21,0xffa8e56d);
+        for(int j=-3;j<=3;j++){double f=j/3.7,k=Math.sqrt(1-f*f);centered(b,x,y+1.02+bob+j*.071,z,.76*k,.079,.52*k,0xff86ce63);}
+        for(int side:new int[]{-1,1})for(int j=0;j<3;j++)centered(b,x+side*(.34+j*.045),y+1.07+bob+j*.065,z,.21-j*.05,.08,.22-j*.04,0xff86ce63);
         centered(b,x,y+1.36+bob,z,.09,.24,.09,0xff79be46);centered(b,x,y+1.49+bob,z,.16,.15,.15,0xffb6ed75);
-        for(int i=-1;i<=1;i++){centered(b,x+i*.19,y+1.10+bob,z-.252,.15,.15,.035,0xfffaf9d7);centered(b,x+i*.19,y+1.09+bob,z-.275,.064,.078,.022,0xff393c32);}
+        for(int i=-1;i<=1;i++){centered(b,x+i*.19,y+1.10+bob,z-.252,.17,.12,.035,0xfffff2dd);centered(b,x+i*.19,y+1.10+bob,z-.254,.12,.19,.035,0xfffff2dd);centered(b,x+i*.19,y+1.09+bob,z-.275,.064,.078,.022,0xff333b37);}
         centered(b,x,y+.89+bob,z-.26,.27,.05,.028,0xff437b38);
     }
     private static void jessie(List<Box> b,long t){
-        if(screenMode())return;
         // Cowgirl's red hat, braid, white/yellow shirt and blue jeans distinguish her even offline.
         double x=jessieX(t),y=-1.35,z=2.90,bob=Math.sin(t*.013)*.045;solid(b,Mat.OAK,x,y-.035,z,.75,.10,.68);
         for(double leg:new double[]{-.16,.16}){centered(b,x+leg,y+.23,z,.24,.44,.26,0xff3566a8);centered(b,x+leg,y+.045,z-.04,.28,.14,.34,0xff98512d);}
@@ -866,8 +904,9 @@ public final class PartyToyMania {
         Arena a=game!=null?arena:preview?previewArena():null;if(a==null)return;var mc=Minecraft.getInstance();if(mc.player==null||distance(a,mc.player.getEyePosition(1f))>196)return;
         long time=game==null?0:elapsed();var cue=game==null?new ToyManiaRules.Cue(ToyManiaRules.Scene.PRACTICE,0,0,0,false,0,false):game.cue(time);
         if(game!=null&&cue.done()){renderResults(ctx,stack,a,time,cue);return;}
-        List<Box> common=fixedRoom(cue.scene()),gallery=new ArrayList<>(fixedBooth(cue.scene()));
-        if(game==null){for(var t:new ToyManiaRules(view()).targets(ToyManiaRules.Scene.PRACTICE.transition+1000))target(gallery,cue.scene(),t,false);}
+        boolean screenLive=ToyManiaRules.screenVisible(view(),cue,game!=null&&time>=0);
+        List<Box> common=fixedRoom(cue.scene()),gallery=new ArrayList<>(fixedBooth(cue.scene(),screenLive));
+        if(game==null){if(!screenMode())for(var t:new ToyManiaRules(view()).targets(ToyManiaRules.Scene.PRACTICE.transition+1000))target(gallery,cue.scene(),t,false);}
         else if(!cue.transition()&&!cue.done()&&time>=0){
             Vec3 p=local(mc.player.getEyePosition(1f),a,true),d=local(mc.player.getViewVector(1f),a,false);var aim=game.aim(time,p.x,p.y,p.z,d.x,d.y,d.z);
             for(var t:game.targets(time))target(gallery,cue.scene(),t,aim!=null&&aim.id()==t.id());
@@ -882,8 +921,8 @@ public final class PartyToyMania {
         Transit motion=transit(cue);
         passage(ctx,stack,cue,motion);
         if(rearScene!=null&&rearScene!=cue.scene()){
-            List<Box> previous=new ArrayList<>(fixedBooth(rearScene));
-            for(var t:rearTargets)target(previous,rearScene,t,false);
+            List<Box> previous=new ArrayList<>(fixedBooth(rearScene,false));
+            if(!screenMode())for(var t:rearTargets)target(previous,rearScene,t,false);
             if(cue.transition())departGallery(ctx,stack,previous,motion);
         }
         if(cue.transition()){
@@ -892,10 +931,12 @@ public final class PartyToyMania {
                 if(remaining<=5500)alienGuide(gallery,5500-remaining);
             }else if(nativeHost(cue.scene()).isBlank()&&remaining<=3000)host(gallery,cue.scene(),3000-remaining);
             if(ToyManiaRules.travel(motion.progress,motion.side).arrivalVisible()){
-                // Display the destination's initial target layout during entry;
-                // no shooting/scoring until live, and the transform docks identically.
-                long liveAt=cue.scene().transition;for(int i=0;i<cue.index();i++)liveAt+=ToyManiaRules.SCENES.get(i).transition+ToyManiaRules.SCENES.get(i).duration;
-                for(var target:new ToyManiaRules().targets(liveAt))target(gallery,cue.scene(),target,false);
+                // 3D keeps its physical set dressing on approach. Screen mode
+                // keeps the curtain closed, including its targets, until docking.
+                if(!screenMode()){
+                    long liveAt=cue.scene().transition;for(int i=0;i<cue.index();i++)liveAt+=ToyManiaRules.SCENES.get(i).transition+ToyManiaRules.SCENES.get(i).duration;
+                    for(var target:new ToyManiaRules().targets(liveAt))target(gallery,cue.scene(),target,false);
+                }
                 arriveGallery(ctx,stack,gallery,motion);
             }
             travelDoor(ctx,stack,cue.scene().title,motion);
@@ -958,7 +999,7 @@ public final class PartyToyMania {
             double travelled=RESULT_TRAVEL_MS*.0024*smooth(age/(double)RESULT_TRAVEL_MS),remaining=RESULT_TRAVEL_MS*.0024-travelled;
             Transit motion=new Transit(base+travelled,remaining,1,Math.max(0,Math.min(1,age/(double)RESULT_TRAVEL_MS)));
             passage(ctx,stack,cue,motion);
-            List<Box> former=new ArrayList<>(fixedBooth(ToyManiaRules.Scene.CARNIVAL));for(var target:latestTargets)target(former,ToyManiaRules.Scene.CARNIVAL,target,false);
+            List<Box> former=new ArrayList<>(fixedBooth(ToyManiaRules.Scene.CARNIVAL,false));if(!screenMode())for(var target:latestTargets)target(former,ToyManiaRules.Scene.CARNIVAL,target,false);
             departGallery(ctx,stack,former,motion);
             if(ToyManiaRules.travel(motion.progress,motion.side).arrivalVisible())arriveGallery(ctx,stack,resultsSet(riders,false),motion);
             travelDoor(ctx,stack,"MIDWAY RESULTS",motion);

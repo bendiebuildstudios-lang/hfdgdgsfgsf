@@ -252,7 +252,7 @@ final class PartyParadeBoundary {
         }
         if(!RESPONSE.warning()||!PartyParade.active())return;
         var c=Minecraft.getInstance();int center=g.guiWidth()/2,y=Math.max(6,g.guiHeight()-71);
-        String text="CAST MEMBER: Please return to the sidewalk behind the red line."int half=c.font.width(text)/2+8;
+        String text="CAST MEMBER: Please return to the sidewalk behind the red line.";int half=c.font.width(text)/2+8;
         g.fill(center-half,y-3,center+half,y+12,0xd72a1820);
         g.centeredText(c.font,Component.literal(text),center,y,0xffff9898);
     }

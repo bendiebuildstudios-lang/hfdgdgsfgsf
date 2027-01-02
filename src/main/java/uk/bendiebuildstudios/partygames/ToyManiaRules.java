@@ -46,6 +46,12 @@ final class ToyManiaRules {
     ToyManiaRules(){this(ViewMode.THREE_D);}
     ToyManiaRules(ViewMode view){this.view=view==null?ViewMode.THREE_D:view;}
     ViewMode view(){return view;}
+    /** Screen art is only revealed on a live, physically docked gallery cue. */
+    static boolean screenVisible(ViewMode mode,Cue cue,boolean active){return mode==ViewMode.SCREEN&&active&&cue!=null&&!cue.transition()&&!cue.done();}
+    /** Dino and Army Men stop scoring before the original room exit; audio and travel remain untouched. */
+    static long shootingLeft(Cue c){return c.transition()||c.done()?0:Math.max(0,c.left()-switch(c.scene()){case VOLCANO->7000;case PLATES->4000;default->0;});}
+    static boolean shootingOpen(Cue c){return shootingLeft(c)>0;}
+    boolean canShoot(long ms){return ms>=0&&shootingOpen(cue(ms));}
     private final HashSet<Integer> destroyed=new HashSet<>();
     private int sceneIndex=-1,score,shots,hits,streak,bestStreak,lastPoints;
     long duration(){long total=0;for(Scene s:SCENES)total+=s.duration+s.transition;return total;}
@@ -65,7 +71,7 @@ final class ToyManiaRules {
     private static double wrap(double n,double length){return n-Math.floor(n/length)*length;}
     private static double clamp(double v,double a,double b){return Math.max(a,Math.min(b,v));}
     List<Target> targets(long ms){
-        Cue c=cue(ms);if(c.transition||c.done)return List.of();advance(ms);
+        Cue c=cue(ms);if(ms<0||!shootingOpen(c))return List.of();advance(ms);
         long t=c.elapsed;ArrayList<Target> result=new ArrayList<>();
         int slots=switch(c.scene){case PRACTICE->10;case FARM->9;case VOLCANO->10;case PLATES->12;case ROCKET->9;case CARNIVAL->15;};
         for(int slot=0;slot<slots;slot++){
@@ -103,7 +109,7 @@ final class ToyManiaRules {
         return best;
     }
     Hit fire(long ms,double ox,double oy,double oz,double dx,double dy,double dz){
-        Cue c=cue(ms);if(c.transition||c.done)return null;shots++;
+        Cue c=cue(ms);if(ms<0||!shootingOpen(c))return null;shots++;
         Target target=aim(ms,ox,oy,oz,dx,dy,dz);
         if(target==null){streak=0;lastPoints=0;return null;}
         if(!destroyed.add(target.id))return null;
