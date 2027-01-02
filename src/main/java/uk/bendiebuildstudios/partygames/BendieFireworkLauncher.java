@@ -18,6 +18,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
@@ -56,16 +57,37 @@ public final class BendieFireworkLauncher {
             .then(ClientCommands.literal("on").executes(c->set(c.getSource(),true)))
             .then(ClientCommands.literal("off").executes(c->set(c.getSource(),false)))
             .then(ClientCommands.literal("self").executes(c->{if(!equipped())return 0;resetPortrait();return 1;}))
-            .then(ClientCommands.literal("target").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->{
+            .then(ClientCommands.literal("heads").executes(c->{
+                if(!equipped()){c.getSource().sendFeedback(Component.literal("§eEquip the Bendie Launcher first."));return 0;}
+                Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new BendiePortraitPicker()));return 1;
+            }))
+            .then(ClientCommands.literal("saveall").executes(c->saveAllHeads()))
+            .then(ClientCommands.literal("forget").then(ClientCommands.argument("name",StringArgumentType.word())
+                .suggests((c,b)->SharedSuggestionProvider.suggest(BendieSavedHeads.names(),b)).executes(c->{
+                    boolean removed=BendieSavedHeads.forget(StringArgumentType.getString(c,"name"));
+                    c.getSource().sendFeedback(Component.literal(removed?"§aSaved head removed.":"§eHead not found or could not be removed."));return removed?1:0;
+                })))
+            .then(ClientCommands.literal("target").then(ClientCommands.argument("name",StringArgumentType.word())
+                .suggests((c,b)->SharedSuggestionProvider.suggest(BendieSavedHeads.names(),b)).executes(c->{
                 if(!equipped()){c.getSource().sendFeedback(Component.literal("§eEquip the Bendie Launcher first."));return 0;}
                 return chooseName(StringArgumentType.getString(c,"name"))?1:0;
             })));
+    }
+    static int saveAllHeads(){
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return 0;
+        var names=new LinkedHashSet<String>();
+        for(var player:mc.level.players())names.add(player.getGameProfile().name());
+        if(mc.getConnection()!=null)for(var info:mc.getConnection().getOnlinePlayers())names.add(info.getProfile().name());
+        int added=BendieSavedHeads.rememberAll(names);
+        if(added<0){notice("§cCould not save head collection.");return 0;}
+        notice("§bBendie Launcher: saved "+added+" new heads ("+BendieSavedHeads.names().size()+" total). Left-click empty space to select a saved head.");
+        return 1;
     }
     private static int set(FabricClientCommandSource src,boolean enable){
         var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null){src.sendFeedback(Component.literal("§cJoin a world first."));return 0;}
         resetWorld();if(enable&&conflict()){src.sendFeedback(Component.literal("§cFinish or leave the active game/show before equipping the launcher."));return 0;}
         equipped=enable;if(!enable)cancelCapture();
-        src.sendFeedback(Component.literal(enable?"§bBendie Launcher equipped. Aim at a player and left-click to capture their face; Shift-left-click resets yours. Right-click to celebrate!":"§eBendie Launcher put away."));
+        src.sendFeedback(Component.literal(enable?"§bBendie Launcher equipped. Aim at a player and left-click to capture their face; Shift-left-click resets yours. Left-click empty space for saved heads; right-click to celebrate!":"§eBendie Launcher put away."));
         return 1;
     }
     private static boolean conflict(){return SharedPartyGame.busy()||QuickDuelState.active()||PartyCheckersState.active()||PartyRhythmRide.active()||PartyMemoryFour.active()||PartyParade.active()||PartyNightShow.active()||PartyStageShow.active();}
@@ -94,6 +116,8 @@ public final class BendieFireworkLauncher {
         if(!validName(name)){selectionStatus="Enter a valid Minecraft username.";return false;}
         var p=Minecraft.getInstance().player;
         if(p!=null&&p.getGameProfile().name().equalsIgnoreCase(name)){resetPortrait();return true;}
+        Identifier saved=BendieSavedHeads.texture(name);
+        if(saved!=null){selectedName=name;selectedSkin=saved;cancelCapture();selectionStatus="Selected: "+name;return true;}
         beginCapture(name,null);return true;
     }
     private static void beginCapture(String name,Vec3 source){
@@ -204,7 +228,7 @@ public final class BendieFireworkLauncher {
         if(selecting()){
             var resolved=PartyLobbySkins.portrait(pendingName);long age=time-captureStart;
             if(captureSource!=null&&age>=CAPTURE_MS)captureSource=null;
-            if(resolved.ready()&&age>=CAPTURE_MS){selectedName=resolved.name();selectedSkin=resolved.skin().body().texturePath();cancelCapture();selectionStatus="Selected: "+selectedName;notice("§bBendie Launcher: selected "+selectedName+"!");}
+            if(resolved.ready()&&age>=CAPTURE_MS){selectedName=resolved.name();selectedSkin=resolved.skin().body().texturePath();boolean saved=BendieSavedHeads.remember(selectedName,selectedSkin);cancelCapture();selectionStatus="Selected: "+selectedName;notice("§bBendie Launcher: selected "+selectedName+(saved?" (saved)!":" (could not save)"));}
             else if("unavailable".equals(resolved.status())||age>LOOKUP_LIMIT_MS){String failed=pendingName;cancelCapture();selectionStatus="Could not resolve "+failed+". Previous face kept.";notice("§e"+selectionStatus);}
         }
         var copy=new ArrayList<Shot>();for(Shot shot:shots){
