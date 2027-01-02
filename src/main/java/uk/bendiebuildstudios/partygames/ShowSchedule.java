@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 /** Thirty-minute host announcement and local/party countdown. No public server chat is sent. */
 final class ShowSchedule {
     private static final long DELAY=30*60*1000L,HANDOFF=20_000L;
+    static final int DEFAULT_MINUTES=30,MAX_MINUTES=120;
     private static final Set<String> KINDS=Set.of("parade","tower","theatre");
     private static final Map<String,Job> JOBS=new LinkedHashMap<>();
     private static final Map<String,Remote> REMOTE=new LinkedHashMap<>();
@@ -30,16 +31,18 @@ final class ShowSchedule {
     private static boolean safeName(String name){return name!=null&&name.matches("[A-Za-z0-9_-]{1,80}");}
     private static boolean safeWarp(String warp){return warp!=null&&warp.matches("[A-Za-z0-9_-]{1,80}");}
     private static String title(String kind){return switch(kind){case "parade"->"Parade";case "tower"->"Tower of Terror";case "theatre"->"Disney Villains: Unfairly Ever After";default->"Show";};}
-    private static String announcement(String title,String name,String warp){return "§6"+title.toUpperCase(Locale.ROOT)+" §e starts in 30 minutes! §fGo to §b/warp "+warp+" §7("+name+").";}
-    static int schedule(String kind,String title,String name,String warp,FabricClientCommandSource src,Runnable start,Consumer<JsonObject> relay){
+    private static String announcement(String title,String name,String warp,int minutes){return "§6"+title.toUpperCase(Locale.ROOT)+" §e starts in "+minutes+" minute"+(minutes==1?"":"s")+"! §fGo to §b/warp "+warp+" §7("+name+").";}
+    static int schedule(String kind,String title,String name,String warp,FabricClientCommandSource src,Runnable start,Consumer<JsonObject> relay){return schedule(kind,title,name,warp,DEFAULT_MINUTES,src,start,relay);}
+    static int schedule(String kind,String title,String name,String warp,int minutes,FabricClientCommandSource src,Runnable start,Consumer<JsonObject> relay){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return say(src,"Join a world first.",false);
+        if(minutes<1||minutes>MAX_MINUTES)return say(src,"Countdown must be 1–"+MAX_MINUTES+" minutes.",false);
         if(!KINDS.contains(kind)||!safeName(name)||!safeWarp(warp)||start==null)return say(src,"Save a named show and its warp first.",false);
         if(!partyHost())return say(src,"Only the party host can announce or schedule a show.",false);
         if(JOBS.containsKey(kind))return say(src,"A "+title(kind)+" is already scheduled. Use cancelschedule or skiptimer.",false);
         // Do not schedule competing starts. One announced performance can be skipped or canceled.
         if(!JOBS.isEmpty()||!STARTING.isEmpty()||PartyParade.active()||PartyNightShow.active()||PartyStageShow.active())return say(src,"Finish or cancel the other show first.",false);
-        long due=System.currentTimeMillis()+DELAY;Job job=new Job(kind,title(kind),name,warp,UUID.randomUUID().toString(),due,mc.level,mc.player.connection,start,relay);
-        JOBS.put(kind,job);notice(announcement(job.title,job.name,job.warp));publish(job,"announce");
+        long due=System.currentTimeMillis()+minutes*60_000L;Job job=new Job(kind,title(kind),name,warp,UUID.randomUUID().toString(),due,mc.level,mc.player.connection,start,relay);
+        JOBS.put(kind,job);notice(announcement(job.title,job.name,job.warp,minutes));publish(job,"announce");
         return 1;
     }
     static int cancel(String kind,FabricClientCommandSource src){
@@ -60,9 +63,10 @@ final class ShowSchedule {
         try{job.start.run();}catch(RuntimeException e){clearCircle(job.kind);STARTING.remove(job.kind);notice("§cCould not start the scheduled "+job.title+".");}
     }
     private static void publish(Job job,String phase){
-        if(job.relay==null||!PartyGamesRelayClient.hasPartyMembership()||!PartyGamesRelayClient.isConnected()||!PartyGamesRelayClient.isHost())return;
+        if(job.relay==null)return;
+        if(!job.kind.equals("tower")&&(!PartyGamesRelayClient.hasPartyMembership()||!PartyGamesRelayClient.isConnected()||!PartyGamesRelayClient.isHost()))return;
         JsonObject payload=new JsonObject();payload.addProperty("showSchedule",phase);payload.addProperty("kind",job.kind);payload.addProperty("id",job.id);
-        payload.addProperty("name",job.name);payload.addProperty("warp",job.warp);
+        payload.addProperty("name",job.name);payload.addProperty("warp",job.warp);payload.addProperty("due",job.due);
         try{job.relay.accept(payload);}catch(RuntimeException ignored){}
     }
     static void circlePayload(JsonObject payload,double x,double y,double z,int radius){
@@ -88,8 +92,10 @@ final class ShowSchedule {
             if(phase.equals("announce")){
                 if(previous!=null&&previous.id.equals(id))return true;
                 if(now-LAST_REMOTE.getOrDefault(kind,0L)<10_000)return true;LAST_REMOTE.put(kind,now);
-                REMOTE.put(kind,new Remote(id,kind,actor,name,now+DELAY,mc.level,mc.player.connection));
-                notice(announcement(title(kind),name,warp));
+                long due=payload.has("due")?payload.get("due").getAsLong():now+DELAY;
+                if(due<now-5000||due>now+MAX_MINUTES*60_000L+5000)return true;
+                REMOTE.put(kind,new Remote(id,kind,actor,name,due,mc.level,mc.player.connection));
+                if(!kind.equals("tower")||TowerShowPreparation.markAnnouncement(id))notice(announcement(title(kind),name,warp,(int)Math.max(1,(due-now+59_999)/60_000)));
                 if("tower".equals(kind)&&payload.has("circleScope")&&scopeKey().equals(payload.get("circleScope").getAsString())&&payload.has("circleX")&&payload.has("circleY")&&payload.has("circleZ")&&payload.has("circleRadius"))
                     setCircle(kind,payload.get("circleX").getAsDouble(),payload.get("circleY").getAsDouble(),payload.get("circleZ").getAsDouble(),payload.get("circleRadius").getAsInt());
             }else if(previous!=null&&previous.id.equals(id)){
@@ -116,6 +122,7 @@ final class ShowSchedule {
     }
     /** Read-only current schedule identity for scoped preshow effects. */
     static String scheduledName(String kind){var mc=Minecraft.getInstance();var j=JOBS.get(kind);if(j!=null&&same(j.world,j.connection,mc))return j.name;var r=REMOTE.get(kind);return r!=null&&same(r.world,r.connection,mc)&&System.currentTimeMillis()<=r.due+HANDOFF?r.name:"";}
+    static String scheduledId(String kind){var j=JOBS.get(kind);if(j!=null)return j.id;var r=REMOTE.get(kind);return r==null?"":r.id;}
     static boolean scopedCircle(String kind){var c=CIRCLES.get(kind);var mc=Minecraft.getInstance();return c!=null&&same(c.world,c.connection,mc);}
     static boolean visible(){return CIRCLES.values().stream().anyMatch(c->c.world==Minecraft.getInstance().level);}
     static void render(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext ctx,com.mojang.blaze3d.vertex.PoseStack stack){

@@ -641,7 +641,7 @@ public final class PartyNightShowSetup {
         root.then(ClientCommands.literal("scanarea").requires(src->PartyGamesClient.authorizedDeveloper())
             .executes(c->TowerAreaSurvey.startArea(72,160,144,c.getSource())).then(surveyDistance));
         root.then(ClientCommands.literal("scancancel").requires(src->PartyGamesClient.authorizedDeveloper()).executes(c->TowerAreaSurvey.cancel(c.getSource())));
-        root.then(TowerSurveyEditor.commands("survey"));root.then(TowerSurveyOverlay.commands());
+        root.then(TowerSurveyEditor.commands("survey"));root.then(TowerSurveyOverlay.commands());root.then(TowerShowPreparation.commands());
         root.then(PartyNightShowHideArea.commands());
         root.then(projectionCommands());root.then(droneCommands());root.then(markerCommands());root.then(paintCommands());
         var pre=ClientCommands.literal("preshow").requires(src->PartyGamesClient.authorizedDeveloper());

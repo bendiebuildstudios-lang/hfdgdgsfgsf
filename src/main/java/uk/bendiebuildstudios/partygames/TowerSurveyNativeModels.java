@@ -11,7 +11,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 
 /** Native resource-pack block geometry for partial survey cells, not real blocks. */
 final class TowerSurveyNativeModels {
-    static final int MAX_MODELS=1024,MAX_KEYS=256;
+    static final int MAX_MODELS=2048,MAX_KEYS=256;
     private final LevelRenderContext ctx;
     private final PoseStack pose;
     private final BlockModelResolver resolver;

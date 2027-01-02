@@ -75,6 +75,7 @@ final class PartyExperienceRelay {
         var ws=socket;if(ws==null||ws.isOutputClosed())return;String payload=j.toString();
         tail=tail.handle((a,e)->(Void)null).thenCompose(a->socket==ws&&!ws.isOutputClosed()?ws.sendText(payload,true).thenApply(v->(Void)null):CompletableFuture.completedFuture(null));
     }
+    static void towerPublic(JsonObject message){if(!local.isBlank())send(message);}
     static void event(String event,String to,String field,String value){
         if(!directPeer(to)||to.equals(local)||local.isBlank())return;
         var j=new JsonObject();j.addProperty("type","event");j.addProperty("event",event);var d=new JsonObject();d.addProperty("to",to);d.addProperty(field,value);j.add("data",d);send(j);
@@ -89,6 +90,7 @@ final class PartyExperienceRelay {
                 direct=List.copyOf(pp);busy=Set.copyOf(bb);hgPublic=Collections.unmodifiableMap(hh);
             }
             if(type.startsWith("hg_room_")){HungerRelay.receive(j);return;}
+            if(type.equals("tower_schedule_public")){TowerShowPreparation.publicReceive(j);return;}
             if(!type.equals("event"))return;String actor=j.get("from").getAsString(),event=j.get("event").getAsString();var d=j.getAsJsonObject("data");
             if(!directPeer(actor)||actor.equals(local)||!d.get("to").getAsString().equals(local))return;
             var mc=Minecraft.getInstance();

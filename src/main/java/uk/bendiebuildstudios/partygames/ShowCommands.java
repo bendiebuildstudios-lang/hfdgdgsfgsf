@@ -128,7 +128,17 @@ final class ShowCommands {
         root.then(ClientCommands.literal("list").executes(c->list(c.getSource())));
         root.then(ClientCommands.literal("status").executes(c->status(c.getSource(),null)).then(nameArg(ShowCommands::visibleNames,ALL).executes(c->status(c.getSource(),name(c)))));
         root.then(ClientCommands.literal("stop").executes(c->stop(dispatcher,c.getSource(),null)).then(nameArg(ShowCommands::current,ALL).executes(c->stop(dispatcher,c.getSource(),name(c)))));
-        for(String operation:List.of("use","preview","test","start","schedule","announce"))root.then(named(dispatcher,operation,operation,ALL));
+        for(String operation:List.of("use","preview","test","start"))root.then(named(dispatcher,operation,operation,ALL));
+        for(String operation:List.of("schedule","announce")){
+            var schedule=named(dispatcher,operation,operation,ALL);
+            for(boolean explicit:new boolean[]{false,true}){
+                var duration=ClientCommands.argument("minutes",IntegerArgumentType.integer(1,ShowSchedule.MAX_MINUTES))
+                    .executes(c->local(dispatcher,c.getSource(),Type.TOWER.path+" "+operation+" minutes "+IntegerArgumentType.getInteger(c,"minutes")))
+                    .then(nameArg(ShowCommands::saved,TOWER).executes(c->{Ref ref=resolve(c.getSource(),saved(),TOWER,name(c));return ref==null?0:local(dispatcher,c.getSource(),Type.TOWER.path+" "+operation+" minutes "+IntegerArgumentType.getInteger(c,"minutes")+" "+ref.name());}));
+                if(explicit)schedule.then(ClientCommands.literal("minutes").then(duration));else schedule.then(duration);
+            }
+            root.then(schedule);
+        }
         for(String operation:List.of("cancelschedule","skiptimer"))root.then(ClientCommands.literal(operation).executes(c->timer(dispatcher,c.getSource(),null,operation)).then(nameArg(ShowCommands::scheduled,ALL).executes(c->timer(dispatcher,c.getSource(),name(c),operation))));
         var create=ClientCommands.literal("create").requires(s->PartyGamesClient.authorizedDeveloper());
         for(Type type:Type.values())create.then(ClientCommands.literal(type.id).then(ClientCommands.argument("showname",StringArgumentType.word()).executes(c->{String name=name(c);return ShowCommandRouting.valid(name)?local(dispatcher,c.getSource(),type.path+" create "+name):say(c.getSource(),"Use a valid show name.",false);})));
@@ -148,14 +158,14 @@ final class ShowCommands {
         root.then(ClientCommands.literal("duration").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("minutes",IntegerArgumentType.integer(3,20)).then(nameArg(ShowCommands::saved,PARADE).executes(c->{Ref ref=resolve(c.getSource(),saved(),PARADE,name(c));return ref==null?0:local(dispatcher,c.getSource(),ShowCommandRouting.namedPath(ref,"duration")+" "+IntegerArgumentType.getInteger(c,"minutes"));}))));
         // Full typed editors preserve the original handlers and their native Tab completion.
         root.then(alias("tower",tower,false));root.then(alias("parade",parade,false));root.then(alias("theatre",theatre,false));root.then(alias("villains",theatre,false));
-        addAliases(root,tower,false,"projection","drones","preshow","survey","hidearea","scan","scanvolume","scanarea","scancancel","surveyattach","surveybounds","resize","move","expand","center","watchradius","importstage","copyfrom","transferready","recover","export","listall");
+        addAliases(root,tower,false,"projection","drones","preshow","survey","surveyoverlay","prepareoverlay","hidearea","scan","scanvolume","scanarea","scancancel","surveyattach","surveybounds","resize","move","expand","center","watchradius","importstage","copyfrom","transferready","recover","export","listall");
         root.then(ClientCommands.literal("surveybounds").requires(source->PartyGamesClient.authorizedDeveloper())
             .then(ClientCommands.literal("crop").then(ClientCommands.argument("width",IntegerArgumentType.integer(1,256)).then(ClientCommands.argument("height",IntegerArgumentType.integer(1,256)).then(ClientCommands.argument("depth",IntegerArgumentType.integer(1,256)).then(nameArg(ShowCommands::saved,TOWER).executes(c->{Ref ref=resolve(c.getSource(),saved(),TOWER,name(c));return ref==null?0:local(dispatcher,c.getSource(),ShowCommandRouting.namedPath(ref,"surveybounds")+" crop "+IntegerArgumentType.getInteger(c,"width")+" "+IntegerArgumentType.getInteger(c,"height")+" "+IntegerArgumentType.getInteger(c,"depth"));})))))));
         addAliases(root,tower.getChild("projection"),true,"markers","detail","budget","paint","probe","faceenhance");
         addAliases(root,theatre,false,"stage","backdrop","upper","mirror","decor","reference");
         addAliases(root,parade,false,"record","exitrecord","exitadd","exitclear","boundary","clubhouse","skin","warppoint","add","join","leave");
         var editor=dispatcher.getRoot().getChild("toweredit");if(editor!=null)root.then(alias("toweredit",editor,false));
-        root.then(ClientCommands.literal("help").executes(c->{c.getSource().sendFeedback(Component.literal("§b/ashow list • preview/test/start/stop/status <showname> • frame <seconds> <towername> • create <type> <name>. For editing: /ashow tower, /ashow parade, /ashow theatre then Tab. Name last in common commands."));return 1;}));
+        root.then(ClientCommands.literal("help").executes(c->{c.getSource().sendFeedback(Component.literal("§b/ashow list • preview/test/start/stop/status <showname> • schedule/announce [minutes] <towername> • frame <seconds> <towername> • create <type> <name>. For editing: /ashow tower, /ashow parade, /ashow theatre then Tab. Name last in common commands."));return 1;}));
         dispatcher.register(root);
     }
 }

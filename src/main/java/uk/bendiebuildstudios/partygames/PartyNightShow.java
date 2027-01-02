@@ -4,6 +4,7 @@ import com.google.gson.*;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import java.io.*;
 import java.util.*;
@@ -137,31 +138,40 @@ public final class PartyNightShow {
         .requires(s->PartyGamesClient.authorizedDeveloper())
         .executes(c->request(c.getSource(),null,false))
         .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->request(c.getSource(),StringArgumentType.getString(c,"name"),false)));}
-    public static LiteralArgumentBuilder<FabricClientCommandSource> scheduleCommand(){return ClientCommands.literal("schedule")
-        .requires(s->PartyGamesClient.authorizedDeveloper())
-        .executes(c->schedule(c.getSource(),null))
-        .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->schedule(c.getSource(),StringArgumentType.getString(c,"name"))));}
-    public static LiteralArgumentBuilder<FabricClientCommandSource> announceCommand(){return ClientCommands.literal("announce")
-        .requires(s->PartyGamesClient.authorizedDeveloper())
-        .executes(c->schedule(c.getSource(),null))
-        .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->schedule(c.getSource(),StringArgumentType.getString(c,"name"))));}
+    public static LiteralArgumentBuilder<FabricClientCommandSource> scheduleCommand(){return scheduleRoot("schedule");}
+    public static LiteralArgumentBuilder<FabricClientCommandSource> announceCommand(){return scheduleRoot("announce");}
+    private static LiteralArgumentBuilder<FabricClientCommandSource> scheduleRoot(String command){
+        var root=ClientCommands.literal(command).requires(s->PartyGamesClient.authorizedDeveloper()).executes(c->schedule(c.getSource(),null,ShowSchedule.DEFAULT_MINUTES));
+        var duration=ClientCommands.argument("minutes",IntegerArgumentType.integer(1,ShowSchedule.MAX_MINUTES))
+            .executes(c->schedule(c.getSource(),null,IntegerArgumentType.getInteger(c,"minutes")))
+            .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->schedule(c.getSource(),StringArgumentType.getString(c,"name"),IntegerArgumentType.getInteger(c,"minutes"))));
+        root.then(duration);
+        root.then(ClientCommands.literal("minutes").then(ClientCommands.argument("minutes",IntegerArgumentType.integer(1,ShowSchedule.MAX_MINUTES))
+            .executes(c->schedule(c.getSource(),null,IntegerArgumentType.getInteger(c,"minutes")))
+            .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->schedule(c.getSource(),StringArgumentType.getString(c,"name"),IntegerArgumentType.getInteger(c,"minutes"))))));
+        root.then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->schedule(c.getSource(),StringArgumentType.getString(c,"name"),ShowSchedule.DEFAULT_MINUTES)));
+        return root;
+    }
     public static LiteralArgumentBuilder<FabricClientCommandSource> cancelScheduleCommand(){return ClientCommands.literal("cancelschedule")
         .requires(s->PartyGamesClient.authorizedDeveloper())
         .executes(c->ShowSchedule.cancel("tower",c.getSource()));}
     public static LiteralArgumentBuilder<FabricClientCommandSource> skipTimerCommand(){return ClientCommands.literal("skiptimer")
         .requires(s->PartyGamesClient.authorizedDeveloper())
         .executes(c->ShowSchedule.skip("tower",c.getSource()));}
-    private static int schedule(FabricClientCommandSource src,String name){
+    private static int schedule(FabricClientCommandSource src,String name,int minutes){
         var selected=name==null?PartyNightShowSetup.current():PartyNightShowSetup.named(name);
         if(!inWorld(selected))return feedback(src,"Select or create a show stage in this world first.",false);
         if(!hasProjection(selected))return feedback(src,"Map and scan the building facade before scheduling.",false);
         if(selected.warp().isBlank())return feedback(src,"Set the arrival warp with /amap show warp "+selected.name()+" <warp> first.",false);
         var viewer=selected.viewer();
         if(viewer==null)return feedback(src,"Set the audience circle center with /amap show viewer "+selected.name()+" first.",false);
-        int result=ShowSchedule.schedule("tower","Avengers: Power the Night",selected.name(),selected.warp(),src,()->{
+        var preparation=TowerShowPreparation.plan(selected);
+        int result=ShowSchedule.schedule("tower","Avengers: Power the Night",selected.name(),selected.warp(),minutes,src,()->{
             if(stage!=null||pending!=null||PartyStageShow.active()||PartyParade.active()){notice("The scheduled night show could not start because another show is running.");return;}
             request(src,selected.name(),false);
-        },payload->{ShowSchedule.circlePayload(payload,viewer.x(),viewer.y(),viewer.z(),selected.watchRadius());if(selected.preshow()&&"announce".equals(payload.get("showSchedule").getAsString())){var p=PartyNightShowSetup.encodeStage(selected);p.remove("projectionMarkers");p.remove("projectionMarkersRadius");p.remove("projectionMarkersOnly");payload.add("preshowStage",p);}PartyGamesRelayClient.sendNightShowEvent(payload);});
+        },payload->{String phase=payload.get("showSchedule").getAsString(),id=payload.get("id").getAsString();
+            if(phase.equals("announce")){TowerShowPreparation.attach(payload,preparation);TowerShowPreparation.announcement(id,selected.name(),preparation,payload.get("due").getAsLong(),null);}else if(phase.equals("starting"))TowerShowPreparation.starting(id);else if(phase.equals("cancel"))TowerShowPreparation.end(id);
+            ShowSchedule.circlePayload(payload,viewer.x(),viewer.y(),viewer.z(),selected.watchRadius());if(selected.preshow()&&"announce".equals(phase)){var p=PartyNightShowSetup.encodeStage(selected);p.remove("projectionMarkers");p.remove("projectionMarkersRadius");p.remove("projectionMarkersOnly");payload.add("preshowStage",p);}PartyGamesRelayClient.sendNightShowEvent(payload);TowerShowPreparation.publicSchedule(payload);});
         if(result>0)ShowSchedule.setCircle("tower",viewer.x(),viewer.y(),viewer.z(),selected.watchRadius());
         return result;
     }
@@ -170,8 +180,8 @@ public final class PartyNightShow {
         .executes(c->request(c.getSource(),null,true))
         .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyNightShowSetup.names(),b)).executes(c->request(c.getSource(),StringArgumentType.getString(c,"name"),true)));}
     public static LiteralArgumentBuilder<FabricClientCommandSource> stopCommand(){return ClientCommands.literal("stop")
-        .executes(c->{ShowSchedule.clearCircle("tower");if(pending==null&&stage==null){clearPreshowPreview();PartyNightShowHideArea.hidePreview();return feedback(c.getSource(),"No night show running; any hide preview restored.",true);}
-            if(stage!=null){if(shared&&!remote)publish(false);else if(remote)ignored=session;clear();}pending=null;
+        .executes(c->{ShowSchedule.clearCircle("tower");if(pending==null&&stage==null){if(!ShowSchedule.scheduledId("tower").isBlank())return ShowSchedule.cancel("tower",c.getSource());TowerShowPreparation.endPlayback();clearPreshowPreview();PartyNightShowHideArea.hidePreview();return feedback(c.getSource(),"No night show running; any hide preview restored.",true);}
+            if(stage!=null){if(shared&&!remote)publish(false);else if(remote)ignored=session;clear();}pending=null;TowerShowPreparation.endPlayback();
             return feedback(c.getSource(),"Night show stopped on this client.",true);});}
     public static LiteralArgumentBuilder<FabricClientCommandSource> statusCommand(){return ClientCommands.literal("status")
         .executes(c->feedback(c.getSource(),stage!=null?"Show "+stage.name()+" ("+Math.max(0,elapsed()/1000)+" / 583 s)":
@@ -186,6 +196,7 @@ public final class PartyNightShow {
         if(!practice&&PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost())
             return feedback(source,"The party host starts the shared show. Use /amap show test for a local rehearsal.",false);
         if(stage!=null){if(shared&&!remote)publish(false);clear();}
+        if(!practice&&!TowerShowPreparation.activeFor(selected.name()))TowerShowPreparation.announcement(UUID.randomUUID().toString(),selected.name(),TowerShowPreparation.plan(selected),System.currentTimeMillis(),null);
         clearPreshowPreview();hideProjectionPreview();PartyNightShowSetup.hideAlignmentOutline();pending=new Pending(selected,c.level,practice);ensureData();
         if(data!=null){beginPending();return feedback(source,"Night show starts in four seconds.",true);}
         return feedback(source,"Loading the installed night show reference.",true);
@@ -222,14 +233,21 @@ public final class PartyNightShow {
         publish(true);
     }
     private static void install(PartyNightShowSetup.Stage next,String id,long start,boolean guest,boolean party,String host){
-        clear();stage=next;session=id;startAt=start;remote=guest;shared=party;owner=host;
+        clear();stage=next;session=id;startAt=start;remote=guest;shared=party;owner=host;TowerShowPreparation.playback(next.name());
         world=Minecraft.getInstance().level;
         if(!guest)PartyNightShowSetup.rememberPlayed(next);
         var mc=Minecraft.getInstance();
         if(personalNightEnabled&&mc.player!=null){var prior=ShowSchedule.takeCircleConnection("tower");if(prior!=null&&prior.connection()==mc.player.connection){personalNightConnection=prior.connection();personalNightActive=prior.night();}}
-        PartyNightShowHideArea.start(next);audioAttempted=false;sequence=lastSequence=0;ticks=0;pairIndex=-1;
+        PartyNightShowHideArea.start(next);if(!guest)TowerShowPreparation.publicPlayback(next.name(),id,start);audioAttempted=false;sequence=lastSequence=0;ticks=0;pairIndex=-1;
         ensureData();if(data!=null)buildCells();
     }
+    private static boolean publicRemote;private static String publicScheduleId="";
+    static void receivePublicPlayback(String actor,String schedule,String id,String name,long start){
+        if(stage!=null||pending!=null||PartyStageShow.active()||PartyParade.active())return;
+        var next=PartyNightShowSetup.named(name);if(!inWorld(next)||!hasProjection(next))return;
+        install(next,id,start,true,false,actor);publicRemote=true;publicScheduleId=schedule;
+    }
+    static void endPublicPlayback(String actor,String schedule){if(publicRemote&&owner.equals(actor)&&publicScheduleId.equals(schedule))clear();}
     private static long elapsed(){return System.currentTimeMillis()-startAt;}
     public static boolean visible(){return stage!=null&&data!=null||projectionPreviewVisible()||preshowStage()!=null;}
     static String ashowRunningName(){return stage!=null?stage.name():pending!=null?pending.stage().name():"";}
@@ -246,21 +264,23 @@ public final class PartyNightShow {
     public static boolean active(){return stage!=null;}
     private static void retire(String id){if(id==null||id.isEmpty())return;RETIRED.add(id);while(RETIRED.size()>32)RETIRED.remove(RETIRED.iterator().next());}
     private static void clear(){
+        if(stage!=null){TowerShowPreparation.endPlayback();if(!remote)TowerShowPreparation.publicFinish();}
         if(!remote&&stage!=null)PartyNightShowSetup.preserveAfterPlayback(stage);
         PartyNightShowHideArea.stop();leaveWatchArea();retire(session);if(sound!=null){try{Minecraft.getInstance().getSoundManager().stop(sound);}catch(RuntimeException ignored){}sound=null;}
-        stage=null;world=null;session=owner="";shared=remote=false;pair=null;pairIndex=-1;cells=List.of();
+        stage=null;world=null;session=owner="";shared=remote=publicRemote=false;publicScheduleId="";pair=null;pairIndex=-1;cells=List.of();
     }
     private static void publish(boolean active){
         if(!shared||remote||stage==null||!PartyGamesRelayClient.isHost())return;
         var payload=new JsonObject();payload.addProperty("session",session);payload.addProperty("active",active);
         payload.addProperty("seq",++sequence);payload.addProperty("elapsed",elapsed());
-        if(active)payload.add("stage",PartyNightShowSetup.encodeStage(stage));
+        if(active){payload.add("stage",PartyNightShowSetup.encodeStage(stage));TowerShowPreparation.attach(payload,TowerShowPreparation.plan(stage));}
         PartyGamesRelayClient.sendNightShowEvent(payload);
     }
     private static boolean host(String actor){return PartyGamesRelayClient.players().stream().anyMatch(p->p.host()&&p.id().equals(actor));}
     public static void receive(String actor,JsonObject message){
         if(ShowSchedule.receive("tower",actor,message)){
             try{if(message!=null&&actor!=null&&!actor.equals(PartyGamesRelayClient.playerId())&&host(actor)){
+                TowerShowPreparation.receive(actor,message);
                 String phase=message.get("showSchedule").getAsString();if("announce".equals(phase)&&message.has("preshowStage")&&ShowSchedule.scopedCircle("tower")){
                     var next=PartyNightShowSetup.decodeStage(message.getAsJsonObject("preshowStage"));
                     if(next.preshow()&&next.name().equals(ShowSchedule.scheduledName("tower"))&&inWorld(next))remotePreshow=next;
@@ -270,7 +290,7 @@ public final class PartyNightShow {
         if(actor==null||actor.equals(PartyGamesRelayClient.playerId())||!PartyGamesRelayClient.isConnected()||!host(actor)||message==null)return;
         try{
             String id=message.get("session").getAsString();UUID.fromString(id);
-            if(RETIRED.contains(id)||ignored.equals(id))return;
+            if(RETIRED.contains(id)||ignored.equals(id)||publicRemote&&session.equals(id))return;
             long seq=message.get("seq").getAsLong();if(seq<=0||seq>1_000_000)return;
             boolean same=stage!=null&&remote&&session.equals(id)&&owner.equals(actor);
             if(same&&seq<=lastSequence)return;
@@ -280,6 +300,7 @@ public final class PartyNightShow {
             if(!same){
                 if(stage!=null&&!remote)return;var next=PartyNightShowSetup.decodeStage(message.getAsJsonObject("stage"));
                 if(!inWorld(next)||!hasProjection(next))return;
+                if(!TowerShowPreparation.activeFor(next.name())&&PartyGamesRelayClient.isVerifiedDeveloper(actor)&&message.has("preparation"))TowerShowPreparation.directPlayback(id,next.name(),message.getAsJsonObject("preparation"),actor);
                 pending=null;install(next,id,corrected,true,true,actor);
             }else startAt=corrected;
             lastSequence=seq;
@@ -301,22 +322,23 @@ public final class PartyNightShow {
         try{sound=new ShowSound();Minecraft.getInstance().getSoundManager().play(sound);}catch(RuntimeException ignored){}
     }
     public static void tick(){
-        var c=Minecraft.getInstance();
+        var c=Minecraft.getInstance();TowerShowPreparation.tick();
         if(projectionPreviewWorld!=c.level||stage!=null)hideProjectionPreview();
         if(preshowPreviewWorld!=c.level||stage!=null){preshowPreviewName="";preshowPreviewWorld=null;}if(remotePreshow!=null&&(!inWorld(remotePreshow)||!remotePreshow.name().equals(ShowSchedule.scheduledName("tower"))))remotePreshow=null;
         if(pending!=null&&pending.world()!=c.level)pending=null;
         if(loading!=null&&loading.isDone()){
             try{data=loading.join();}catch(RuntimeException e){
                 if(pending!=null||stage!=null||projectionPreviewMs>=0)notice("Night show reference could not be loaded.");
-                pending=null;ShowSchedule.clearCircle("tower");if(stage!=null){if(shared&&!remote)publish(false);clear();}
+                pending=null;ShowSchedule.clearCircle("tower");TowerShowPreparation.endPlayback();if(stage!=null){if(shared&&!remote)publish(false);clear();}
             }finally{loading=null;}
             if(data!=null){if(stage!=null)buildCells();if(pending!=null)beginPending();}
         }
-        if(stage==null){leaveWatchArea();return;}
+        if(stage==null){overlayGeometryDirty=false;leaveWatchArea();return;}
         if(c.level==null||world!=c.level||shared&&!PartyGamesRelayClient.isConnected()||
-            remote&&!host(owner)||shared&&!remote&&!PartyGamesRelayClient.isHost()){
+            remote&&(publicRemote?!PartyExperienceRelay.directPeer(owner):!host(owner))||shared&&!remote&&!PartyGamesRelayClient.isHost()){
             clear();return;
         }
+        if(overlayGeometryDirty){overlayGeometryDirty=false;if(data!=null)buildCells();}
         long ms=elapsed();
         if(ms>END){if(!remote)publish(false);clear();notice("Night show finished.");return;}
         watchArea();
@@ -342,11 +364,13 @@ public final class PartyNightShow {
         if(!inWorld(s)||(!dronesOnly&&!hasProjection(s)))return feedback(src,"Select a saved Tower stage and set its corners, then use projection align or scan.",false);
         PartyNightShowSetup.hideAlignmentOutline();projectionPreviewName=s.name();projectionPreviewWorld=Minecraft.getInstance().level;projectionPreviewMs=time;dronePreviewOnly=dronesOnly;previewCellsStage=null;
         if(time>=0)ensureData();
-        return feedback(src,dronesOnly?"Drone-only preview at "+time/1000+"s. No audio or show started.":time<0?"Static color calibration visible on the scanned façade. No audio or show started.":"Static reference frame at "+time/1000+"s selected. No audio or show started.",true);
+        return feedback(src,(dronesOnly?"Drone-only preview at "+time/1000+"s. No audio or show started.":time<0?"Static color calibration visible on the scanned façade. No audio or show started.":"Static reference frame at "+time/1000+"s selected. No audio or show started.")+(TowerSurveyOverlay.projectionSource(s)!=null?" Verified edited survey geometry active.":" Live terrain geometry (load the verified survey overlay for edited geometry)."),true);
     }
     private static Set<TowerPerspectiveProjection.Face> seaExcludedFaces; // client layout pass only
     private static final Set<Long> missingMarkerChunks=new HashSet<>();
     private static long markerChunkRefreshAt;
+    private static boolean overlayGeometryDirty;
+    static void overlayGeometryChanged(){protectedBaseline=null;invalidateProjectionGeometry();overlayGeometryDirty=true;}
     static void invalidateProjectionGeometry(){previewCellsStage=null;previewCoverageStage=null;detailStage=null;detailBucket=-1;fullBaselineTiles=-1;fullAddedTiles=fullSkippedFaces=0;}
     private static void noteMissingChunk(int x,int z){missingMarkerChunks.add(((long)(x>>4)<<32)|((z>>4)&0xffffffffL));}
     private static boolean loadedMarkerChunk(){var level=Minecraft.getInstance().level;if(level==null||missingMarkerChunks.isEmpty()||System.currentTimeMillis()<markerChunkRefreshAt)return false;markerChunkRefreshAt=System.currentTimeMillis()+1500;for(long key:missingMarkerChunks){int x=(int)(key>>32)<<4,z=(int)key<<4;if(level.hasChunkAt(new net.minecraft.core.BlockPos(x,0,z)))return true;}return false;}
@@ -392,7 +416,7 @@ public final class PartyNightShow {
     private static List<Cell> layoutOnce(PartyNightShowSetup.Stage current,int sourceW,int sourceH){
         missingMarkerChunks.clear();seaExcludedFaces=current!=null&&!current.markers().sea().isEmpty()?new HashSet<>():null;
         var result=layoutSurface(current,sourceW,sourceH);
-        if(current==null||(current.exclusions().isEmpty()&&current.markers().sea().isEmpty()))return result;
+        if(current==null||(current.exclusions().isEmpty()&&current.markers().sea().isEmpty()&&TowerSurveyOverlay.projectionSource(current)==null))return result;
         // Final safety check across all renderer modes. Earlier face checks also
         // prevent excluded surfaces from spending marker/side-view tile budget.
         var kept=result.stream().filter(tile->tile.face()==null||!excluded(current,tile.face())).toList();
@@ -400,6 +424,7 @@ public final class PartyNightShow {
         return kept;
     }
     private static boolean excluded(PartyNightShowSetup.Stage s,TowerPerspectiveProjection.Face f){
+        var edited=TowerSurveyOverlay.projectionSource(s);if(edited!=null){int sample=edited.surface(f.x(),f.y(),f.z());if(sample==TowerSurveyProjectionSource.AIR||sample==TowerSurveyProjectionSource.UNKNOWN)return true;}
         if(seaExcludedFaces!=null&&TowerProjectionMarkers.excludes(s.markers(),s.maxX()-s.minX()+1,s.height(),s.maxZ()-s.minZ()+1,f.x()-s.minX(),f.y()-s.minY(),f.z()-s.minZ())){seaExcludedFaces.add(f);return true;}
         return s.excluded(f.x(),f.y(),f.z(),f.nx(),f.ny(),f.nz());
     }
@@ -447,9 +472,10 @@ public final class PartyNightShow {
         var level=Minecraft.getInstance().level;var v=s.viewer();if(level==null||v==null)return List.of();
         var p=s.projection();var camera=TowerPerspectiveProjection.Camera.of(new TowerPerspectiveProjection.Vec(v.x(),v.y(),v.z()),p.perspective());
         var bounds=new TowerPerspectiveProjection.Bounds(s.minX(),s.minY(),s.minZ(),s.maxX(),s.maxY(),s.maxZ());
-        var survey=TowerSurveyEditor.surveyView();var block=new net.minecraft.core.BlockPos.MutableBlockPos();
+        var survey=TowerSurveyEditor.surveyView();var edited=TowerSurveyOverlay.projectionSource(s);var block=new net.minecraft.core.BlockPos.MutableBlockPos();
         var faces=TowerPerspectiveProjection.visible(camera,bounds,w,h,(x,y,z)->{
             if(survey!=null)return survey.surfaceSample(x,y,z);
+            if(edited!=null){int value=edited.surface(x,y,z);if(value!=TowerSurveyProjectionSource.LIVE)return value;}
             block.set(x,y,z);if(!level.hasChunkAt(block))return -1;var state=level.getBlockState(block);
             return !state.isAir()&&!state.is(net.minecraft.tags.BlockTags.LEAVES)&&state.getFluidState().isEmpty()?1:0;
         });
@@ -500,12 +526,14 @@ public final class PartyNightShow {
      * state properties, so they deliberately keep the old full-cube fallback. */
     private static final class PartialShapes{
         final net.minecraft.client.multiplayer.ClientLevel level;
+        final TowerSurveyProjectionSource edited;
         final Map<Long,List<TowerPartialGeometry.Box>> cache=new HashMap<>();
         final net.minecraft.core.BlockPos.MutableBlockPos pos=new net.minecraft.core.BlockPos.MutableBlockPos();
         boolean failed;
         private final Set<Long> temporaryGlow=new HashSet<>(),temporarySea=new HashSet<>();
-        PartialShapes(net.minecraft.client.multiplayer.ClientLevel level){this(level,null);}
-        PartialShapes(net.minecraft.client.multiplayer.ClientLevel level,PartyNightShowSetup.Stage stage){this.level=level;if(stage!=null){var original=verifiedOriginal(stage);if(original!=null){
+        PartialShapes(net.minecraft.client.multiplayer.ClientLevel level){this(level,null,null);}
+        PartialShapes(net.minecraft.client.multiplayer.ClientLevel level,PartyNightShowSetup.Stage stage){this(level,stage,TowerSurveyOverlay.projectionSource(stage));}
+        PartialShapes(net.minecraft.client.multiplayer.ClientLevel level,PartyNightShowSetup.Stage stage,TowerSurveyProjectionSource edited){this.level=level;this.edited=edited;if(stage!=null){var original=verifiedOriginal(stage);if(original!=null){
             for(var seed:stage.markers().glowSeeds()){int x=stage.minX()+seed.x(),y=stage.minY()+seed.y(),z=stage.minZ()+seed.z();if(original.sample(x,y,z)==0)temporaryGlow.add(new net.minecraft.core.BlockPos(x,y,z).asLong());}
             for(var seed:stage.markers().sea()){int x=stage.minX()+seed.x(),y=stage.minY()+seed.y(),z=stage.minZ()+seed.z();if(original.sample(x,y,z)==0)temporarySea.add(new net.minecraft.core.BlockPos(x,y,z).asLong());}
         }}}
@@ -517,13 +545,24 @@ public final class PartyNightShow {
         }
         boolean temporary(int x,int y,int z){pos.set(x,y,z);if(!level.hasChunkAt(pos))return false;var state=level.getBlockState(pos);long key=pos.asLong();return temporaryGlow.contains(key)&&state.is(net.minecraft.world.level.block.Blocks.GLOWSTONE)||temporarySea.contains(key)&&state.is(net.minecraft.world.level.block.Blocks.SEA_LANTERN);}
         
+        boolean awaitingChunk(int x,int y,int z){if(edited!=null&&edited.surface(x,y,z)!=TowerSurveyProjectionSource.LIVE)return false;return !level.hasChunkAt(pos.set(x,y,z));}
+        String material(int x,int y,int z){
+            if(edited!=null){int value=edited.surface(x,y,z);if(value==TowerSurveyProjectionSource.UNKNOWN||value==TowerSurveyProjectionSource.AIR)return "";if(value==TowerSurveyProjectionSource.SOLID)return TowerSurveyStateKey.base(edited.token(x,y,z));}
+            pos.set(x,y,z);return level.hasChunkAt(pos)?net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString():"";
+        }
         List<TowerPartialGeometry.Box> sample(int x,int y,int z){
-            pos.set(x,y,z);if(!level.hasChunkAt(pos))return null;
-            var state=level.getBlockState(pos);long markerKey=pos.asLong();
+            pos.set(x,y,z);long markerKey=pos.asLong();
+            int value=edited==null?TowerSurveyProjectionSource.LIVE:edited.surface(x,y,z);
+            if(value==TowerSurveyProjectionSource.UNKNOWN)return null;if(value==TowerSurveyProjectionSource.AIR)return TowerPartialGeometry.AIR;
+            net.minecraft.world.level.block.state.BlockState state;
+            if(value==TowerSurveyProjectionSource.SOLID){String token=edited.token(x,y,z);if(!TowerSurveyStateKey.partial(token))return TowerPartialGeometry.FULL;
+                state=null;if(!TowerSurveyStateKey.explicit(token)&&level.hasChunkAt(pos)){var live=level.getBlockState(pos);if(TowerSurveyStateKey.base(token).equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(live.getBlock()).toString()))state=live;}
+                if(state==null)state=TowerSurveyBlockStates.resolve(token);if(state==null)return TowerPartialGeometry.FULL;
+            }else{if(!level.hasChunkAt(pos))return null;state=level.getBlockState(pos);}
             // Ignore only the exact saved marker type on verified original AIR for layout geometry. The physical block stays untouched.
-            if(temporaryGlow.contains(markerKey)&&state.is(net.minecraft.world.level.block.Blocks.GLOWSTONE)||temporarySea.contains(markerKey)&&state.is(net.minecraft.world.level.block.Blocks.SEA_LANTERN))return TowerPartialGeometry.AIR;
+            if(value==TowerSurveyProjectionSource.LIVE&&(temporaryGlow.contains(markerKey)&&state.is(net.minecraft.world.level.block.Blocks.GLOWSTONE)||temporarySea.contains(markerKey)&&state.is(net.minecraft.world.level.block.Blocks.SEA_LANTERN)))return TowerPartialGeometry.AIR;
             if(state.isAir()||state.is(net.minecraft.tags.BlockTags.LEAVES)||!state.getFluidState().isEmpty())return TowerPartialGeometry.AIR;
-            if(!(state.getBlock() instanceof net.minecraft.world.level.block.SlabBlock)&&!(state.getBlock() instanceof net.minecraft.world.level.block.StairBlock))return TowerPartialGeometry.FULL;
+            if(value!=TowerSurveyProjectionSource.SOLID&&!(state.getBlock() instanceof net.minecraft.world.level.block.SlabBlock)&&!(state.getBlock() instanceof net.minecraft.world.level.block.StairBlock))return TowerPartialGeometry.FULL;
             long key=pos.asLong();var old=cache.get(key);if(old!=null)return old;
             List<TowerPartialGeometry.Box> result;
             try{
@@ -579,8 +618,8 @@ public final class PartyNightShow {
         if(candidates==null){notice("Marker radius exceeds 90,000 candidates; reduce it. Existing projection retained.");return new MarkerResult(baseline,0);}
         for(int code:candidates){
             int x=s.minX()+TowerProjectionMarkers.x(code),y=s.minY()+TowerProjectionMarkers.y(code),z=s.minZ()+TowerProjectionMarkers.z(code);
-            var boxes=shapes.sample(x,y,z);if(boxes==null){unknown++;noteMissingChunk(x,z);continue;}if(boxes.isEmpty()){air++;continue;}
-            var blockPos=new net.minecraft.core.BlockPos(x,y,z);var material=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(shapes.level.getBlockState(blockPos).getBlock()).toString();
+            var boxes=shapes.sample(x,y,z);if(boxes==null){unknown++;if(shapes.awaitingChunk(x,y,z))noteMissingChunk(x,z);continue;}if(boxes.isEmpty()){air++;continue;}
+            var material=shapes.material(x,y,z);
             if(!TowerHybridProjection.eligibleExtraMaterial(material)){air++;continue;}
             boolean exposed=false,hasCoverage=false;
             for(int[] n:dirs){
@@ -592,7 +631,7 @@ public final class PartyNightShow {
                 boolean sideMarked=sideDot>0&&TowerSideProjection.upperRegion(plane.pixel(f.center(),w,h),w,h);
                 boolean explicitlyFacing=TowerProjectionMarkers.pointsToward(explicitSeeds,x-s.minX(),y-s.minY(),z-s.minZ(),n[0],n[1],n[2]);
                 if(Math.max(dot,elevated)<=0&&!sideMarked&&!explicitlyFacing)continue;
-                var neighbor=shapes.sample(x+n[0],y+n[1],z+n[2]);if(neighbor==null)noteMissingChunk(x+n[0],z+n[2]);
+                var neighbor=shapes.sample(x+n[0],y+n[1],z+n[2]);if(neighbor==null&&shapes.awaitingChunk(x+n[0],y+n[1],z+n[2]))noteMissingChunk(x+n[0],z+n[2]);
                 for(var raw:TowerPartialGeometry.patches(boxes,f))for(var patch:TowerPartialGeometry.exposed(raw,f,neighbor)){
                     exposed=true;if(known.contains(f)){hasCoverage=true;continue;}
                     if(plane.pixel(patch.center(f),w,h)<0){outside++;continue;}
@@ -637,7 +676,7 @@ public final class PartyNightShow {
         var groups=new ArrayList<List<MarkerPatch>>();int already=0,east=0,filtered=0;var block=new net.minecraft.core.BlockPos.MutableBlockPos();
         for(var face:visible){if(excluded(s,face)||!TowerSideProjection.upperRegion(plane.pixel(face.center(),w,h),w,h))continue;
             if(known.contains(face)){already++;continue;}
-            block.set(face.x(),face.y(),face.z());if(!shapes.level.hasChunkAt(block)||!TowerSideProjection.material(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(shapes.level.getBlockState(block).getBlock()).toString())){filtered++;continue;}
+            if(!TowerSideProjection.material(shapes.material(face.x(),face.y(),face.z()))){filtered++;continue;}
             var boxes=shapes.sample(face.x(),face.y(),face.z());if(boxes==null||boxes.isEmpty()){filtered++;continue;}
             var neighbor=shapes.sample(face.x()+face.nx(),face.y()+face.ny(),face.z()+face.nz());
             var patches=new ArrayList<MarkerPatch>();for(var raw:TowerPartialGeometry.patches(boxes,face))for(var patch:TowerPartialGeometry.exposed(raw,face,neighbor)){
@@ -695,13 +734,14 @@ public final class PartyNightShow {
         var baseline=conformingLayout(s,w,h);var settings=s.projection().hybrid();
         int remaining=fullCoverage?Integer.MAX_VALUE:TowerHybridProjection.remaining(baseline.size(),MAX_SURFACE_CELLS,settings);
         var level=Minecraft.getInstance().level;if(baseline.isEmpty()||level==null)return baseline;
-        var survey=TowerSurveyEditor.surveyView();var shapes=settings.partialShapes()&&survey==null?new PartialShapes(level):null;var plane=hybridPlane(s);
+        var survey=TowerSurveyEditor.surveyView();var edited=TowerSurveyOverlay.projectionSource(s);var shapes=settings.partialShapes()&&survey==null?new PartialShapes(level,null,edited):null;var plane=hybridPlane(s);
         if(settings.partialShapes()&&survey!=null)notice("Survey-ID-only preview cannot know slab/stair state shapes. Hide the hologram in a real materialized world to use partial-shape correction.");
         if(remaining<=0)return adaptPartialCells(baseline,shapes,s,plane,w,h);
         var occupied=new HashSet<TowerPerspectiveProjection.Face>();for(var tile:baseline)if(tile.face()!=null)occupied.add(tile.face());
         var bounds=new TowerPerspectiveProjection.Bounds(s.minX(),s.minY(),s.minZ(),s.maxX(),s.maxY(),s.maxZ());var block=new net.minecraft.core.BlockPos.MutableBlockPos();
         TowerPerspectiveProjection.Sampler sampler=(x,y,z)->{
             if(survey!=null)return survey.surfaceSample(x,y,z);
+            if(edited!=null){int value=edited.surface(x,y,z);if(value!=TowerSurveyProjectionSource.LIVE)return value;}
             block.set(x,y,z);if(!level.hasChunkAt(block))return -1;var state=level.getBlockState(block);
             return !state.isAir()&&!state.is(net.minecraft.tags.BlockTags.LEAVES)&&state.getFluidState().isEmpty()?1:0;
         };
@@ -712,6 +752,7 @@ public final class PartyNightShow {
         java.util.function.Predicate<TowerPerspectiveProjection.Face> eligible=f->{
             if(excluded(s,f))return false;
             if(survey!=null){var model=survey.model();int material=model.get(f.x()-survey.ox(),f.y()-survey.oy(),f.z()-survey.oz());return TowerHybridProjection.eligibleExtraMaterial(TowerSurveyStateKey.base(model.palette.get(material)));}
+            if(edited!=null){int value=edited.surface(f.x(),f.y(),f.z());if(value!=TowerSurveyProjectionSource.LIVE)return value==TowerSurveyProjectionSource.SOLID&&TowerHybridProjection.eligibleExtraMaterial(TowerSurveyStateKey.base(edited.token(f.x(),f.y(),f.z())));}
             block.set(f.x(),f.y(),f.z());return level.hasChunkAt(block)&&TowerHybridProjection.eligibleExtraMaterial(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(block).getBlock()).toString());
         };
         a=a.stream().filter(eligible).toList();b=b.stream().filter(eligible).toList();
@@ -738,7 +779,7 @@ public final class PartyNightShow {
      * Image tiles follow the first solid block on each ray without changing terrain. */
     private static List<Cell> angledLayout(PartyNightShowSetup.Stage s,int w,int h){
         var level=Minecraft.getInstance().level;if(level==null)return List.of();
-        var survey=TowerSurveyEditor.surveyView();
+        var survey=TowerSurveyEditor.surveyView();var edited=TowerSurveyOverlay.projectionSource(s);
         int raySteps=Math.min(520,s.maxX()-s.minX()+s.maxZ()-s.minZ()+8);
         var c=s.center();var p=s.projection();double nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
         double u0=Double.POSITIVE_INFINITY,u1=Double.NEGATIVE_INFINITY,d0=Double.POSITIVE_INFINITY,d1=Double.NEGATIVE_INFINITY;
@@ -767,7 +808,7 @@ public final class PartyNightShow {
             for(int steps=0;steps<raySteps&&travel<=extent;steps++){
                 if(ix>=s.minX()&&ix<=s.maxX()&&iz>=s.minZ()&&iz<=s.maxZ()&&iy>=s.minY()&&iy<=s.maxY()){
                     block.set(ix,iy,iz);
-                    int sample=survey!=null?survey.sample(ix,iy,iz):!level.hasChunkAt(block)?-1:level.getBlockState(block).isAir()?0:1;
+                    int sample=survey!=null?survey.sample(ix,iy,iz):edited==null?TowerSurveyProjectionSource.LIVE:edited.surface(ix,iy,iz);if(sample==TowerSurveyProjectionSource.LIVE)sample=!level.hasChunkAt(block)?-1:level.getBlockState(block).isAir()?0:1;
                     if(sample<0)break;
                     if(sample>0){
                         if(fnx==0&&fnz==0){if(Math.abs(nx)>=Math.abs(nz))fnx=nx>=0?1:-1;else fnz=nz>=0?1:-1;}
@@ -794,7 +835,7 @@ public final class PartyNightShow {
     /** Explicit bounded silhouette fit from the same audience-facing solid sample rule used for wrap. */
     private static FacadeMask facadeMask(PartyNightShowSetup.Stage s,double angle,int minY,int rows){
         var level=Minecraft.getInstance().level;if(level==null)throw new IllegalArgumentException("No loaded Tower world.");
-        var survey=TowerSurveyEditor.surveyView();var c=s.center();
+        var survey=TowerSurveyEditor.surveyView();var edited=TowerSurveyOverlay.projectionSource(s);var c=s.center();
         if(c==null||s.height()<2)throw new IllegalArgumentException("Set the stage bounds first.");
         double nx=Math.sin(Math.toRadians(angle)),nz=-Math.cos(Math.toRadians(angle)),rx=nz,rz=-nx;
         double u0=Double.POSITIVE_INFINITY,u1=Double.NEGATIVE_INFINITY,d0=Double.POSITIVE_INFINITY,d1=Double.NEGATIVE_INFINITY;
@@ -814,8 +855,7 @@ public final class PartyNightShow {
                     block.set(ix,iy,iz);
                     int sample;
                     if(survey!=null)sample=survey.surfaceSample(ix,iy,iz);
-                    else if(!level.hasChunkAt(block))sample=-1;
-                    else {var state=level.getBlockState(block);sample=!state.isAir()&&!state.is(net.minecraft.tags.BlockTags.LEAVES)&&state.getFluidState().isEmpty()?1:0;}
+                    else {sample=edited==null?TowerSurveyProjectionSource.LIVE:edited.surface(ix,iy,iz);if(sample==TowerSurveyProjectionSource.LIVE){if(!level.hasChunkAt(block))sample=-1;else {var state=level.getBlockState(block);sample=!state.isAir()&&!state.is(net.minecraft.tags.BlockTags.LEAVES)&&state.getFluidState().isEmpty()?1:0;}}}
                     if(sample<0){unknown[row*cols+col]=true;break;}
                     if(sample>0){occupancy[row*cols+col]=true;depths[row*cols+col]=front-travel+.08;break;}
                 }
@@ -869,7 +909,7 @@ public final class PartyNightShow {
     /** Project original pixels orthographically onto true exposed block faces, not a floating screen. */
     private static List<Cell> conformingLayout(PartyNightShowSetup.Stage s,int w,int h){
         var level=Minecraft.getInstance().level;if(level==null)return List.of();
-        var survey=TowerSurveyEditor.surveyView();
+        var survey=TowerSurveyEditor.surveyView();var edited=TowerSurveyOverlay.projectionSource(s);
         int raySteps=Math.min(520,s.maxX()-s.minX()+s.maxZ()-s.minZ()+8);
         var c=s.center();var p=s.projection();double nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
         double u0=Double.POSITIVE_INFINITY,u1=Double.NEGATIVE_INFINITY,d0=Double.POSITIVE_INFINITY,d1=Double.NEGATIVE_INFINITY;
@@ -897,8 +937,7 @@ public final class PartyNightShow {
                     block.set(ix,iy,iz);
                     int sample;
                     if(survey!=null)sample=survey.surfaceSample(ix,iy,iz);
-                    else if(!level.hasChunkAt(block))sample=-1;
-                    else {var state=level.getBlockState(block);sample=!state.isAir()&&!state.is(net.minecraft.tags.BlockTags.LEAVES)&&state.getFluidState().isEmpty()?1:0;}
+                    else {sample=edited==null?TowerSurveyProjectionSource.LIVE:edited.surface(ix,iy,iz);if(sample==TowerSurveyProjectionSource.LIVE){if(!level.hasChunkAt(block))sample=-1;else {var state=level.getBlockState(block);sample=!state.isAir()&&!state.is(net.minecraft.tags.BlockTags.LEAVES)&&state.getFluidState().isEmpty()?1:0;}}}
                     if(sample<0)break;
                     if(sample>0){
                         if(fnx==0&&fnz==0){if(Math.abs(nx)>=Math.abs(nz))fnx=nx>=0?1:-1;else fnz=nz>=0?1:-1;}
@@ -1034,7 +1073,7 @@ public final class PartyNightShow {
     private static float medianSurface(PartyNightShowSetup.Stage current){
         var perspective=current.projection().perspective();if(perspective!=null&&perspective.dronePlane()!=null)return perspective.dronePlane().floatValue();var hybrid=current.projection().hybrid();if(hybrid!=null&&hybrid.dronePlane()!=null)return hybrid.dronePlane().floatValue();
         var c=current.center();float nx=normalX(current),nz=normalZ(current);
-        if(current.projection().angle()!=null&&perspective==null){var mapped=stage==current?cells:previewCellsStage==current?previewCells:List.<Cell>of();if(!mapped.isEmpty()){double[] ds=mapped.stream().filter(t->!t.extra()).mapToDouble(t->t.x()*nx+t.z()*nz).sorted().toArray();return (float)(ds[ds.length/2]-current.projection().depth());}}
+        if(current.projection().angle()!=null&&perspective==null){var mapped=stage==current?cells:previewCellsStage==current?previewCells:List.<Cell>of();if(!mapped.isEmpty()){double[] ds=mapped.stream().filter(t->!t.extra()).mapToDouble(t->t.x()*nx+t.z()*nz).sorted().toArray();if(ds.length>0)return (float)(ds[ds.length/2]-current.projection().depth());}}
         if(current.facade().isEmpty())return (float)((current.frontX()-c.x())*nx+(current.frontZ()-c.z())*nz);
         double[] levels=current.facade().stream().mapToDouble(f->(f.x()+.5-c.x())*nx+(f.z()+.5-c.z())*nz+.5).sorted().toArray();
         int mid=levels.length/2;return(float)(levels.length%2==0?(levels[mid-1]+levels[mid])*.5:levels[mid]);

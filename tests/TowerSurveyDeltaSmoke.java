@@ -81,6 +81,23 @@ public final class TowerSurveyDeltaSmoke{
     ck(delta.changed()==1&&delta.added()==1&&delta.removed()==0,"flatland grass skipped, grass-to-chair and green carpet retained");
     ck(delta.removals().count()==0&&TowerSurveyDelta.scopedRemovals(a,b,"a".repeat(64),"minecraft:world",2,0,0,8).count()==0,"baseline grass not hidden by global or scoped removal");
  }
+ public static void projectionSourceSmoke()throws Exception{
+    var ctor=TowerSurveyModel.class.getDeclaredConstructors()[0];ctor.setAccessible(true);
+    var source=new TowerSurveyModel.Source("a".repeat(64),"minecraft:world");
+    var palette=List.of("minecraft:air","minecraft:stone","minecraft:grass_block","minecraft:oak_stairs[facing=north;half=bottom;shape=straight;waterlogged=false]","minecraft:oak_leaves");
+    int[] old={1,0,1,2,1,1,0,0},now={0,3,2,0,0,4,0,0};var unknown=new BitSet();unknown.set(4);
+    var a=(TowerSurveyModel)ctor.newInstance(-4,10,20,8,1,1,null,source,palette,old,new BitSet());
+    var b=(TowerSurveyModel)ctor.newInstance(-4,10,20,8,1,1,null,source,palette,now,unknown);
+    var edit=TowerSurveyProjectionSource.create(a,b);
+    ck(edit.matches("a".repeat(64),"minecraft:world",-4,10,20,3,10,20)&&!edit.matches("b".repeat(64),"minecraft:world",-4,10,20,3,10,20)&&!edit.matches("a".repeat(64),"minecraft:world",-5,10,20,3,10,20),"only matching source and original contained bounds bind");
+    ck(edit.surface(-4,10,20)==TowerSurveyProjectionSource.AIR&&edit.surface(-3,10,20)==TowerSurveyProjectionSource.SOLID,"removed foreground becomes air and added surface becomes next ray hit");
+    ck(edit.token(-3,10,20).equals(palette.get(3)),"exact edited stair state retained");
+    ck(edit.surface(-2,10,20)==TowerSurveyProjectionSource.LIVE&&edit.surface(-1,10,20)==TowerSurveyProjectionSource.LIVE,"ignored grass edits remain live geometry");
+    ck(edit.surface(0,10,20)==TowerSurveyProjectionSource.UNKNOWN&&edit.surface(1,10,20)==TowerSurveyProjectionSource.AIR,"unknown column is not air or solid; leaves never projected");
+    ck(edit.surface(4,10,20)==TowerSurveyProjectionSource.LIVE,"outside survey remains live");
+    int hit=Integer.MIN_VALUE;for(int x=-4;x<=3;x++){int q=edit.surface(x,10,20);if(q==TowerSurveyProjectionSource.UNKNOWN)break;if(q==TowerSurveyProjectionSource.SOLID){hit=x;break;}}
+    ck(hit==-3,"conforming ray walks past removed former first hit to new edit");
+ }
  public static void main(String[]args)throws Exception{
     Path dir=Files.createTempDirectory("tower-delta-smoke");
     try{
@@ -113,7 +130,7 @@ public final class TowerSurveyDeltaSmoke{
      ck(stateFile.palette.contains("minecraft:oak_stairs[facing=north;half=bottom;shape=straight;waterlogged=false]"),"v2 state row canonicalized");
      Path stateRoundtrip=dir.resolve("state-roundtrip.csv.gz");TowerSurveyModel.write(stateFile.snapshot(),stateRoundtrip);
      ck(TowerSurveyModel.read(stateRoundtrip).palette.equals(stateFile.palette),"v2 state export/read round trip");
-     removalMaskSmoke();orderSmoke();scopedSmoke();stateSmoke();grassSmoke();
+     removalMaskSmoke();orderSmoke();scopedSmoke();stateSmoke();grassSmoke();projectionSourceSmoke();
      System.out.println("Tower changed-solid and verified sparse removal source/bounds/legacy/unknown/matching/range policy smoke passed");
     }finally{try(var paths=Files.walk(dir)){paths.sorted(Comparator.reverseOrder()).forEach(p->{try{Files.deleteIfExists(p);}catch(IOException e){throw new RuntimeException(e);}});}}
  }

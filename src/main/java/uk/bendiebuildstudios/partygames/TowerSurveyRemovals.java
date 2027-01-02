@@ -22,6 +22,7 @@ public final class TowerSurveyRemovals {
     private TowerSurveyRemovals(){}
     public static void sodiumHookReady(ClientLevel level){if(SODIUM&&level!=null&&Minecraft.getInstance().level==level)sodiumReadyWorld=level;}
     static boolean supported(ClientLevel level){return level!=null&&PartyNightShowHideArea.corridorMaskSupported()&&(!SODIUM||sodiumReadyWorld==level);}
+    static TowerSurveyRemovalMask currentMask(){var a=active;return a!=null&&a.level()==Minecraft.getInstance().level?a.mask():null;}
     static boolean enabled(){var a=active;return a!=null&&a.level()==Minecraft.getInstance().level;}
     static boolean refreshing(){return !refreshRanges.isEmpty();}
     static boolean enable(ClientLevel level,TowerSurveyRemovalMask mask){
@@ -31,6 +32,7 @@ public final class TowerSurveyRemovals {
         if(old!=null&&old.level()==level)ranges.addAll(old.mask().ranges());
         queue(level,ranges);return true;
     }
+    static boolean refresh(){var a=active;if(a==null||a.level()!=Minecraft.getInstance().level)return false;queue(a.level(),a.mask().ranges());return true;}
     static void disable(){
         var old=active;active=null;
         if(old!=null&&Minecraft.getInstance().level==old.level())queue(old.level(),old.mask().ranges());

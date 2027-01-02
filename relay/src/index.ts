@@ -628,6 +628,10 @@ export class BingoLobby {
         session.uuid=uuid;session.name=name;session.authenticated=true;session.busy=false;
         this.saveSession(socket);
         socket.send(JSON.stringify({type:"connected",playerId:session.id,players:this.directRoster()}));
+        const tower=await this.state.storage.get<Record<string,{owner:string;expires:number;actor:string}&Record<string,unknown>>>("towerPublicSchedules")??{};
+        for(const entry of Object.values(tower))if(entry.expires>Date.now()&&[...this.sessions.values()].some(p=>p.direct&&p.authenticated&&p.id===entry.actor)){
+          const {owner,expires,...safe}=entry;try{socket.send(JSON.stringify({type:"tower_schedule_public",...safe}));}catch{}
+        }
         this.broadcastDirectRoster();return;
       }
       const msg=message as unknown as Record<string,unknown>;
@@ -637,6 +641,38 @@ export class BingoLobby {
       }
       if(msg.type==="availability"&&typeof msg.busy==="boolean"){
         if(session.busy!==msg.busy){session.busy=msg.busy;this.saveSession(socket);this.broadcastDirectRoster();}return;
+      }
+      // Dedicated authenticated developer-only global Tower lifecycle.
+      // No stage geometry, file names, paths, commands or other user data are relayed.
+      if(msg.type==="tower_schedule_public"){
+        if(!this.env||!await isVerifiedRole(this.env,session.uuid))return;
+        const phase=String(msg.phase),id=String(msg.id),scope=String(msg.scope),name=String(msg.name),warp=String(msg.warp);
+        if(!["announce","starting","playback","cancel","finish"].includes(phase)||!validUuid(id)||!/^[0-9a-f]{64}$/.test(scope)||!/^[A-Za-z0-9_-]{1,80}$/.test(name)||!/^[A-Za-z0-9_-]{1,80}$/.test(warp))return;
+        const now=Date.now(),due=Number(msg.due);
+        if(phase==="announce"&&(!Number.isInteger(due)||due<now-5000||due>now+120*60_000+5000))return;
+        const started=Number(msg.started),showSession=String(msg.showSession??"");
+        if(phase==="playback"&&(!Number.isInteger(started)||started<now-10_000||started>now+20_000||!validUuid(showSession)))return;
+        if(this.sessions.get(socket)!==session)return;
+        type PublicTower={id:string;scope:string;name:string;warp:string;due:number;phase:string;owner:string;actor:string;expires:number;started?:number;showSession?:string};
+        const packet=await this.state.storage.transaction(async txn=>{
+          const records=await txn.get<Record<string,PublicTower>>("towerPublicSchedules")??{};
+          for(const [k,r] of Object.entries(records))if(r.expires<=now||![...this.sessions.values()].some(p=>p.authenticated&&p.direct&&p.id===r.actor))delete records[k];
+          const old=records[scope];
+          if(phase==="announce"){
+            if(old||Object.keys(records).length>=8)return null;
+            const fresh:PublicTower={id,scope,name,warp,due,phase,owner:session.uuid,actor:session.id,expires:due+30_000};
+            records[scope]=fresh;await txn.put("towerPublicSchedules",records);return fresh;
+          }
+          if(!old||old.id!==id||old.owner!==session.uuid||old.actor!==session.id||old.name!==name||old.warp!==warp)return null;
+          if(phase==="cancel"||phase==="finish"){delete records[scope];await txn.put("towerPublicSchedules",records);return {...old,phase};}
+          if(phase==="starting"&&old.phase!=="announce"||phase==="playback"&&!["announce","starting"].includes(old.phase))return null;
+          const next:PublicTower={...old,phase,expires:now+12*60_000,...(phase==="playback"?{started,showSession}:{})};
+          records[scope]=next;await txn.put("towerPublicSchedules",records);return next;
+        });
+        if(packet)for(const [other,p] of this.sessions)if(other!==socket&&p.direct&&p.authenticated)try{
+          const {owner,expires,...safe}=packet;other.send(JSON.stringify({type:"tower_schedule_public",...safe}));
+        }catch{}
+        return;
       }
       if(message.type!=="event"||!message.data||typeof message.data!=="object"||Array.isArray(message.data))return;
       const event=message.event,d=message.data as Record<string,unknown>;

@@ -16,6 +16,21 @@ final class ToyManiaRules {
         Scene(String title,String host,String skin,String caption,long transition,long duration,int frame,int back,int accent){this.transition=transition;this.title=title;this.host=host;this.skin=skin;this.caption=caption;this.duration=duration;this.frame=frame;this.back=back;this.accent=accent;}
     }
     static final long TRANSITION=3000;
+    /** Render-only route in the fixed 10-block ride room. All coordinates are
+     * local and match the live targets at docking. Door leaves hinge outward. */
+    static final double DOOR_HINGE_X=3.67,DOOR_LEAF_WIDTH=3.67;
+    record TravelFrame(double departX,double arrivalZ,double doorZ,double doorAngle,boolean doorVisible,boolean arrivalVisible){}
+    static double ease(double p){p=Math.max(0,Math.min(1,p));return p*p*(3-2*p);}
+    static TravelFrame travel(double progress,int side){
+        double p=Math.max(0,Math.min(1,progress));
+        double departure=side*9.6*ease(p/.20),arrival=.25*(1-ease((p-.20)/.80));
+        double opening=90*ease((p-.20)/.22);
+        double door=2.87-6.70*ease((p-.42)/.48);
+        return new TravelFrame(departure,arrival,door,opening,p>=.20&&p<.97,p>=.20);
+    }
+    /** Inner edge of either hinged leaf: at ninety degrees both leaves sit
+     * beside their jamb and the complete 7.34-wide doorway clears the cart. */
+    static double doorInnerEdge(double angle){return DOOR_HINGE_X-DOOR_LEAF_WIDTH*Math.cos(Math.toRadians(angle));}
     static final double SPACE_BUZZ_X=-1.78,SPACE_ALIEN_X=1.78;
     static double audienceStrokeX(double center,int chars,double pixel,int start,double width){return center+(chars*6-1)*pixel/2-start*pixel-width;}
     static final List<Scene> SCENES=List.of(Scene.values());
@@ -25,6 +40,12 @@ final class ToyManiaRules {
     }
     record Hit(Target target,int score,int streak) {}
     private static final int[] COLORS={0xffff5168,0xff44c8ff,0xffffd14a,0xff83ed70,0xffdc81ff,0xffff9860};
+    enum ViewMode { THREE_D,SCREEN; static ViewMode parse(String value){return "screen".equalsIgnoreCase(value)?SCREEN:THREE_D;} }
+    static final double SCREEN_TARGET_Z=3.62,SCREEN_FACE_Z=SCREEN_TARGET_Z-.14;
+    private final ViewMode view;
+    ToyManiaRules(){this(ViewMode.THREE_D);}
+    ToyManiaRules(ViewMode view){this.view=view==null?ViewMode.THREE_D:view;}
+    ViewMode view(){return view;}
     private final HashSet<Integer> destroyed=new HashSet<>();
     private int sceneIndex=-1,score,shots,hits,streak,bestStreak,lastPoints;
     long duration(){long total=0;for(Scene s:SCENES)total+=s.duration+s.transition;return total;}
@@ -51,7 +72,7 @@ final class ToyManiaRules {
             long life=switch(c.scene){case PRACTICE->4500;case FARM->6500;case VOLCANO->5300;case PLATES->4000;case ROCKET->5000;case CARNIVAL->3600;};
             long shift=slot*673L;int wave=(int)((t+shift)/life);double p=(double)((t+shift)%life)/life;
             int id=1000*slot+wave;if(destroyed.contains(id))continue;
-            double x,y,z=3.45+((slot%3)*.13),size;int points;
+            double x,y,z=view==ViewMode.SCREEN?SCREEN_TARGET_Z:3.45+((slot%3)*.13),size;int points;
             switch(c.scene){
                 case PRACTICE->{x=(slot%5-2)*1.18;y=-.54+(slot/5)*1.13+.07*Math.sin(t*.004+slot);size=.76;points=100;}
                 case FARM->{int row=slot%3;double q=wrap(p+(slot/3)/3d,1);x=(row%2==0?1:-1)*(q*6.1-3.05);y=-.73+row*.77+.09*Math.sin(t*.008+slot);size=.62;points=row==2?300:100+row*100;}
