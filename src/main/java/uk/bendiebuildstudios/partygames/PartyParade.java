@@ -51,6 +51,8 @@ public final class PartyParade {
     private static String selected="",recording="",preview="",session="",owner="",ignored="";
     private static Object recordWorld,previewWorld,playingWorld,modelWorld;
     private static Route show;
+    private static boolean storyMode;
+    private static StoryParadeTimeline storyTimeline;
     private static ParadeTimeline.Path timeline;
     private static long startAt,seq,lastSequence,recordStarted;
     private static boolean shared,remote,soundStarted,recordingExit,viewerOptedIn;
@@ -306,26 +308,30 @@ public final class PartyParade {
                 ()->start(route.name(),false,s),PartyGamesRelayClient::sendParadeEvent);
         }catch(RuntimeException e){return say(s,e.getMessage(),false);}
     }
-    private static int start(String name,boolean practice,FabricClientCommandSource s){
+    private static int start(String name,boolean practice,FabricClientCommandSource s){return start(name,practice,false,s);}
+    private static int start(String name,boolean practice,boolean story,FabricClientCommandSource s){
         var r=named(name);if(!sameWorld(r)||busy()||r.points().size()<2)return say(s,"Select a saved route with at least two waypoints, in this world.",false);
         if(!practice&&PartyGamesRelayClient.isConnected()&&!PartyGamesRelayClient.isHost())return say(s,"Only your party host can start a shared parade. /amap parade test is local.",false);
         try{
             var path=new ParadeTimeline.Path(combined(r));
             var main=new ParadeTimeline.Path(mainPoints(r));
             if(main.length()<12)return say(s,"Add a longer Main Street route (at least 12 blocks).",false);
+            if(story&&PartyParadeFinale.exportCenter(r.name(),r.dimension()).isBlank())return say(s,"Select the original route with its saved clubhouse location first. No route or clubhouse will be replaced.",false);
             viewerOptedIn=true;
-            play(r,path,UUID.randomUUID().toString(),false,!practice&&PartyGamesRelayClient.isConnected(),System.currentTimeMillis()+ParadeTimeline.COUNTDOWN_MS);
+            play(r,path,UUID.randomUUID().toString(),false,!practice&&PartyGamesRelayClient.isConnected(),System.currentTimeMillis()+ParadeTimeline.COUNTDOWN_MS,story);
             select(r);seq=0;publishTicks=0;publish(true);
             if(main.length()<50)notice("Short route: the procession will travel more slowly to fit the choreography.");
             if(r.exit().isEmpty())notice("Add exit waypoints behind the viewing area to let the procession leave naturally.");
-            return say(s,"Parade "+r.name()+" starts in 2.5 seconds ("+Math.round(path.length())+" blocks).",true);
+            return say(s,(story?"Story parade ":"Parade ")+r.name()+" starts in 2.5 seconds ("+Math.round(path.length())+" blocks).",true);
         }catch(RuntimeException e){return say(s,e.getMessage(),false);}
     }
-    private static void play(Route r,ParadeTimeline.Path p,String id,boolean guest,boolean party,long time){
+    private static void play(Route r,ParadeTimeline.Path p,String id,boolean guest,boolean party,long time,boolean story){
         PartyParadeFinale.hidePreview();stopAudio();PLAYED_CUES.clear();nextNemoAttempt=0;resetGreetings();audioTicks=0;buzzMusicAvailable=cuePresent(BUZZ_MUSIC);woodyMusicAvailable=cuePresent(WOODY_MUSIC);show=r;timeline=p;mainPath=new ParadeTimeline.Path(mainPoints(r));mainLength=mainPath.length();showSpeed=mainPath.speed();spacingExtra=r.loop()?0:ParadeTimeline.extraSpacing(mainLength,p.length(),showSpeed,r.durationSeconds()*1000L);drainMs=-1;session=id;remote=guest;shared=party;playingWorld=Minecraft.getInstance().level;
+        storyMode=story;storyTimeline=story?new StoryParadeTimeline(mainPath,p,r.durationSeconds(),StoryParadeFinale.DURATION_MS):null;
         owner=party?PartyGamesRelayClient.playerId():"";startAt=time;soundStarted=false;preview="";previewWorld=null;MODELS.clear();
     }
     private static void stopAudio(){
+        StoryParadeAudio.stop();
         var manager=Minecraft.getInstance().getSoundManager();
         for(var cue:CUES.values())try{manager.stop(cue);}catch(RuntimeException ignored){}
         CUES.clear();floatMix=ParadeAudioMix.mix(new double[0],1,false);
@@ -493,19 +499,19 @@ public final class PartyParade {
     }
     private static void clearShow(){
         PartyParadeBoundary.clearRuntime();PartyParadeVehicleMask.stopPreview();
-        retire(session);stopAudio();resetGreetings();warpGraceUntil=0;viewerOptedIn=false;show=null;timeline=null;mainPath=null;drainMs=-1;session="";owner="";shared=remote=false;playingWorld=null;MODELS.clear();soundStarted=false;
+        retire(session);stopAudio();storyMode=false;storyTimeline=null;resetGreetings();warpGraceUntil=0;viewerOptedIn=false;show=null;timeline=null;mainPath=null;drainMs=-1;session="";owner="";shared=remote=false;playingWorld=null;MODELS.clear();soundStarted=false;
     }
     private static int stop(FabricClientCommandSource s){
         if(editing()){recordFinish();return say(s,"Recording stopped and route saved.",true);}
         if(show==null){preview="";previewWorld=null;PartyParadeVehicleMask.stopPreview();return say(s,"Parade preview hidden.",true);}
         if(remote)ignored=session;
-        else if(show.loop()&&!show.exit().isEmpty()&&drainMs<0){drainMs=Math.max(0,elapsed());publish(true);return say(s,"Ending the loop gracefully via the recorded exit route.",true);}
+        else if(!storyMode&&show.loop()&&!show.exit().isEmpty()&&drainMs<0){drainMs=Math.max(0,elapsed());publish(true);return say(s,"Ending the loop gracefully via the recorded exit route.",true);}
         else publish(false);
         clearShow();return say(s,"Parade stopped. No server blocks or entities were placed.",true);
     }
     private static void publish(boolean running){
         if(!shared||remote||!PartyGamesRelayClient.isConnected()||!PartyGamesRelayClient.isHost()||session.isBlank())return;
-        JsonObject data=new JsonObject();data.addProperty("id",session);data.addProperty("seq",++seq);data.addProperty("running",running);
+        JsonObject data=new JsonObject();data.addProperty("id",session);data.addProperty("seq",++seq);data.addProperty("running",running);data.addProperty("story",storyMode);
         if(running){data.add("route",json(show));data.addProperty("elapsed",System.currentTimeMillis()-startAt);data.addProperty("drain",drainMs);data.addProperty("clubhouse",PartyParadeFinale.exportCenter(show.name(),show.dimension()));data.addProperty("finaleArrival",PartyParadeFinale.exportArrival(show.name(),show.dimension()));data.add("boundary",PartyParadeBoundary.export(show.name(),show.dimension()));}
         PartyGamesRelayClient.sendParadeEvent(data);
     }
@@ -522,11 +528,14 @@ public final class PartyParade {
             if(!running){if(!fresh&&remote)clearShow();else retire(id);return;}
             if(show!=null&&!remote)return;
             Route r=route(data.getAsJsonObject("route"));if(!sameWorld(r))return;
+            boolean story=data.has("story")&&data.get("story").getAsBoolean();
+            if(!fresh&&story!=storyMode)return;
+            if(story&&(!data.has("clubhouse")||data.get("clubhouse").getAsString().isBlank()))return;
             var p=new ParadeTimeline.Path(combined(r));var main=new ParadeTimeline.Path(mainPoints(r));long now=System.currentTimeMillis(),elapsed=data.get("elapsed").getAsLong();
             long drain=data.has("drain")?data.get("drain").getAsLong():-1;
             if(main.length()<12||elapsed>3_600_000||drain< -1||drain>Math.max(0,elapsed))return;
             long corrected=ParadeTimeline.reconcileStart(startAt,now,elapsed,fresh);
-            if(fresh){if(show!=null)clearShow();viewerOptedIn=true;play(r,p,id,true,true,corrected);owner=actor;notice(r.name()+" parade is starting. Follow the dancing procession!");}
+            if(fresh){if(show!=null)clearShow();viewerOptedIn=true;play(r,p,id,true,true,corrected,story);owner=actor;notice(r.name()+" parade is starting. Follow the dancing procession!");}
             else startAt=corrected;
             drainMs=drain;lastSequence=next;
             PartyParadeFinale.applyCenter(r.name(),r.dimension(),data.has("clubhouse")?data.get("clubhouse").getAsString():"",data.has("finaleArrival")?data.get("finaleArrival").getAsString():"");
@@ -570,6 +579,12 @@ public final class PartyParade {
             WARPED_SESSIONS.add(session);while(WARPED_SESSIONS.size()>32)WARPED_SESSIONS.remove(WARPED_SESSIONS.iterator().next());
             warpGraceUntil=System.currentTimeMillis()+25_000;
             c.player.connection.sendCommand("warp "+warp);notice("Heading to the finale viewing area."); 
+        }
+        if(storyMode){
+            if(viewerOptedIn&&show.audio()&&elapsed>=0&&elapsed<storyTimeline.end())StoryParadeAudio.tick(storyTimeline,elapsed,storyCenter());else StoryParadeAudio.stop();
+            if(elapsed>=storyTimeline.end()){if(!remote)publish(false);clearShow();notice("The parade has finished.");return;}
+            if(!remote&&++publishTicks>=80){publishTicks=0;publish(true);}
+            return;
         }
         if(!remote&&show.loop()&&drainMs<0&&elapsed>show.durationSeconds()*1000L){drainMs=elapsed;publish(true);}
         long travel=(long)Math.ceil((timeline.length()+ParadeTimeline.entranceDistance(ParadeTimeline.TAIL_OFFSET,spacingExtra)+ParadeTimeline.CLEARANCE)/showSpeed*1000d)+500;
@@ -619,6 +634,10 @@ public final class PartyParade {
                 .then(ClientCommands.literal("on").executes(c->loop(StringArgumentType.getString(c,"name"),true,c.getSource())))
                 .then(ClientCommands.literal("off").executes(c->loop(StringArgumentType.getString(c,"name"),false,c.getSource())))))
             .then(routeCommand("start",false,(n,s)->start(n,false,s))).then(routeCommand("test",false,(n,s)->start(n,true,s)))
+            .then(ClientCommands.literal("story")
+                .then(routeCommand("start",false,(n,s)->start(n,false,true,s)))
+                .then(routeCommand("test",false,(n,s)->start(n,true,true,s)))
+                .then(ClientCommands.literal("stop").executes(c->storyMode?stop(c.getSource()):say(c.getSource(),"No story parade is running.",false))))
             .then(routeCommand("schedule",false,PartyParade::schedule)).then(routeCommand("announce",false,PartyParade::schedule))
             .then(ClientCommands.literal("cancelschedule").executes(c->ShowSchedule.cancel("parade",c.getSource())))
             .then(ClientCommands.literal("skiptimer").executes(c->ShowSchedule.skip("parade",c.getSource())))
@@ -671,7 +690,12 @@ public final class PartyParade {
     static double speed(){return showSpeed;}
     static double mysteryOffset(){return MYSTERY_OFFSET;}
     static long fireworksStartMs(){return showSpeed>0?(long)Math.ceil(Math.max(ParadeTimeline.entranceDistance(FINALE_OFFSET,spacingExtra)+mainLength*.975,ParadeTimeline.entranceDistance(MYSTERY_OFFSET,spacingExtra)+mainLength*.50)/showSpeed*1000):Long.MAX_VALUE/4;}
-    static long clubhouseStartMs(){return fireworksStartMs()+8000;}
+    static long clubhouseStartMs(){return storyMode&&storyTimeline!=null?storyTimeline.clubhouseStart():fireworksStartMs()+8000;}
+    static void storyHud(net.minecraft.client.gui.GuiGraphicsExtractor g){
+        if(!storyMode||!viewerOptedIn||storyTimeline==null||!near(storyCenter()))return;
+        long age=storyTimeline.finaleAge(elapsed());if(age>=0)StoryParadeFinale.hud(g,age);
+    }
+    private static ParadeTimeline.Pose storyCenter(){var v=PartyParadeFinale.audioCenter();var end=endPose();return v==null?null:new ParadeTimeline.Pose(v.x,v.y,v.z,end==null?0:end.yaw());}
     static ParadeTimeline.Pose endPose(){return mainPath==null?null:mainPath.sample(mainLength);}
     static ParadeTimeline.Pose pairAnchor(){return mainPath==null?null:mainPath.sample(Math.max(0,Math.min(mainLength,travelDistance(clubhouseStartMs(),PAIR_OFFSET))));}
     private static double travelDistance(long ms,double offset){return ParadeTimeline.routeDistance(ms,ParadeTimeline.entranceDistance(offset,spacingExtra),mainLength,showSpeed,show.loop(),drainMs);}
@@ -877,24 +901,28 @@ public final class PartyParade {
         if(c.level!=modelWorld){MODELS.clear();modelWorld=c.level;}
         if(c.level==null||show==null||!viewerOptedIn){MODELS.clear();return;}
         LIVE_ACTORS.clear();ParadeGuestWave.beginFrame();
-        for(var actor:actors(elapsed()))renderActor(state,actor.key(),actor.role(),actor.pose(),actor.bodyYaw(),actor.pitch(),actor.swing(),actor.hat());
-        PartyParadeExtraFloats.extract(state);
+        if(storyMode)StoryParade.extract(state,storyTimeline,elapsed(),storyCenter());
+        else {for(var actor:actors(elapsed()))renderActor(state,actor.key(),actor.role(),actor.pose(),actor.bodyYaw(),actor.pitch(),actor.swing(),actor.hat());
+        PartyParadeExtraFloats.extract(state);}
         PartyParadeBoundary.extract(state);
         MODELS.keySet().retainAll(LIVE_ACTORS);
     }
     private static final Set<String> LIVE_ACTORS=new HashSet<>();
-    static void renderActor(LevelRenderState state,String key,String role,ParadeTimeline.Pose p,float bodyYaw,float pitch,float swing,String hat){
+    static void renderActor(LevelRenderState state,String key,String role,ParadeTimeline.Pose p,float bodyYaw,float pitch,float swing,String hat){renderActor(state,key,role,p,bodyYaw,pitch,swing,hat,1f);}
+    static void renderActor(LevelRenderState state,String key,String role,ParadeTimeline.Pose p,float bodyYaw,float pitch,float swing,String hat,float scale){
         var c=Minecraft.getInstance();if(c.level==null||!near(p))return;LIVE_ACTORS.add(key);
         try{
             PartySkinPlayer npc=MODELS.computeIfAbsent(key,id->{
                 PartySkinPlayer created=new ParadeAvatar(c.level,id,role);
                 created.setId(-160000-Math.floorMod(id.hashCode(),20_000));return created;
             });
+
             npc.setPos(p.x(),p.y(),p.z());npc.setYRot(bodyYaw);npc.yBodyRot=bodyYaw;
             var guest=guestPoses.get(key);
             npc.setYHeadRot(bodyYaw+(guest!=null?guest.headYaw():key.startsWith("boundary_cast_")?0:(float)Math.sin(elapsed()*.009)*10));npc.setXRot(pitch);npc.attackAnim=swing;
             PartyPetHats.setHat(npc,hat,"parade");
             var render=c.getEntityRenderDispatcher().extractEntity(npc,1f);
+            if(render instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState sizeState)sizeState.scale=Math.max(.20f,Math.min(4f,Float.isFinite(scale)?scale:1f));
             render.x=p.x();render.y=p.y();render.z=p.z();render.lightCoords=FULL_BRIGHT;render.nameTag=null;
             if(guest!=null&&render instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState avatar){avatar.bodyRot=bodyYaw;avatar.yRot=guest.headYaw();avatar.xRot=pitch;ParadeGuestWave.mark(avatar,guest);}
             state.entityRenderStates.add(render);
@@ -1006,6 +1034,7 @@ public final class PartyParade {
         if(!preview.isBlank())drawPreview(ctx,stack);
         if(PartyParadeFinale.arrivalPreview())PartyParadeFinale.render(ctx,stack);
         if(!viewerOptedIn||show==null||timeline==null)return;long ms=elapsed();if(ms<0)return;
+        if(storyMode){StoryParade.render(ctx,stack,storyTimeline,ms,storyCenter());return;}
         var vessel=poseAt(ms,SHIP_OFFSET);if(vessel!=null)draw(ctx,stack,vessel.local(0,.08*Math.sin(ms*.0042),0),ship(ms));
         var pad=poseAt(ms,FINALE_OFFSET);
         if(pad!=null&&near(pad)){

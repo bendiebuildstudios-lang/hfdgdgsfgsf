@@ -8760,72 +8760,299 @@
     ]
   },
   "events/toy_mania_full_ride": {
-    "sounds": [{"name": "partygames:events/toy_mania_full_ride", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/toy_mania_full_ride",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_load": {
-    "sounds": [{"name": "partygames:events/small_world_load", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_load",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_dispatch": {
-    "sounds": [{"name": "partygames:events/small_world_dispatch", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_dispatch",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_greeting": {
-    "sounds": [{"name": "partygames:events/small_world_greeting", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_greeting",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_north": {
-    "sounds": [{"name": "partygames:events/small_world_north", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_north",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_europe": {
-    "sounds": [{"name": "partygames:events/small_world_europe", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_europe",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_drop_a": {
-    "sounds": [{"name": "partygames:events/small_world_drop_a", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_drop_a",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_palace": {
-    "sounds": [{"name": "partygames:events/small_world_palace", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_palace",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_drop_b": {
-    "sounds": [{"name": "partygames:events/small_world_drop_b", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_drop_b",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_asia": {
-    "sounds": [{"name": "partygames:events/small_world_asia", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_asia",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_india": {
-    "sounds": [{"name": "partygames:events/small_world_india", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_india",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_egypt": {
-    "sounds": [{"name": "partygames:events/small_world_egypt", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_egypt",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_africa": {
-    "sounds": [{"name": "partygames:events/small_world_africa", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_africa",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_oceania": {
-    "sounds": [{"name": "partygames:events/small_world_oceania", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_oceania",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_tropical": {
-    "sounds": [{"name": "partygames:events/small_world_tropical", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_tropical",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_latin": {
-    "sounds": [{"name": "partygames:events/small_world_latin", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_latin",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_north_am": {
-    "sounds": [{"name": "partygames:events/small_world_north_am", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_north_am",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_finale": {
-    "sounds": [{"name": "partygames:events/small_world_finale", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_finale",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_lift": {
-    "sounds": [{"name": "partygames:events/small_world_lift", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_lift",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_return": {
-    "sounds": [{"name": "partygames:events/small_world_return", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_return",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_exit": {
-    "sounds": [{"name": "partygames:events/small_world_exit", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_exit",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_release_full": {
-    "sounds": [{"name": "partygames:events/small_world_release_full", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_release_full",
+        "stream": true
+      }
+    ]
   },
   "events/small_world_classic_full": {
-    "sounds": [{"name": "partygames:events/small_world_classic_full", "stream": true}]
+    "sounds": [
+      {
+        "name": "partygames:events/small_world_classic_full",
+        "stream": true
+      }
+    ]
+  },
+  "events/story_finale_magic": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_magic",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_drone": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_drone",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_arrival": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_arrival",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_beam": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_beam",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_shield": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_shield",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_button": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_button",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_ruin": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_ruin",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_rain": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_rain",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_rift": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_rift",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_rocket": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_rocket",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_bubble": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_bubble",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_grow": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_grow",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_rewind": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_rewind",
+        "stream": false
+      }
+    ]
+  },
+  "events/story_finale_snap": {
+    "sounds": [
+      {
+        "name": "partygames:events/story_finale_snap",
+        "stream": false
+      }
+    ]
   }
 }

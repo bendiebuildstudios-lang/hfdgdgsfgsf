@@ -178,6 +178,14 @@ jobs:
           javac -d /tmp/parade-boundary src/main/java/uk/bendiebuildstudios/partygames/{ParadeTimeline,ParadeBoundaryGeometry,ParadeBoundaryResponse}.java tests/ParadeBoundaryResponseSmoke.java
           java -cp /tmp/parade-boundary uk.bendiebuildstudios.partygames.ParadeBoundaryResponseSmoke
           bash tests/parade-greeting-smoke.sh
+          bash tests/story-parade-runtime-smoke.sh
+          javac -d /tmp/story-parade-opening tests/StoryParadeOpeningSmoke.java
+          java -cp /tmp/story-parade-opening uk.bendiebuildstudios.partygames.StoryParadeOpeningSmoke
+          bash tests/story-parade-middle-a-smoke.sh
+          bash scripts/story-parade-late-smoke.sh
+          javac -d /tmp/story-parade-finale src/main/java/uk/bendiebuildstudios/partygames/StoryParadeFinaleTiming.java tests/StoryParadeFinaleSmoke.java
+          java -cp /tmp/story-parade-finale uk.bendiebuildstudios.partygames.StoryParadeFinaleSmoke
+          bash tests/story-parade-audio-smoke.sh
           javac -d /tmp/parade-guests src/main/java/uk/bendiebuildstudios/partygames/ParadeGuestInteraction.java tests/ParadeGuestInteractionSmoke.java
           java -cp /tmp/parade-guests uk.bendiebuildstudios.partygames.ParadeGuestInteractionSmoke
           javac -d /tmp/parade-nemo src/main/java/uk/bendiebuildstudios/partygames/ParadeNemoCuePolicy.java tests/ParadeNemoCueSmoke.java

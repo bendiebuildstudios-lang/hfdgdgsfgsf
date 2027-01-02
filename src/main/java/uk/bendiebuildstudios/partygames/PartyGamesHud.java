@@ -71,6 +71,7 @@ public final class PartyGamesHud implements HudElement {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft walletClient = Minecraft.getInstance();
+        PartyParade.storyHud(graphics);
         if (walletClient.player != null) {
             boolean compact=PartyBingoPopout.enabled()&&PartyGamesGameState.active;
             int right=compact?graphics.guiWidth()-81:graphics.guiWidth()-6;
