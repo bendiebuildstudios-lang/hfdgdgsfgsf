@@ -217,10 +217,10 @@ public final class PartyMapEditor {
   Minecraft client=Minecraft.getInstance();
   if(!(client.hitResult instanceof BlockHitResult hit)||hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK){source.sendFeedback(Component.literal("§cLook directly at a block first."));return 0;}
   BlockPos b=hit.getBlockPos();Point p=new Point(b.getX(),b.getY(),b.getZ());
-  var stack=client.player.getMainHandItem();
+  var stack=ModelClipboard.source();
   TaskModel captured=TaskModel.NONE;
   if(!stack.isEmpty()){
-   String snapshot=HeldModel.encode(stack);
+   String snapshot=ModelClipboard.encodeSource();
    if(snapshot.isBlank()){source.sendFeedback(Component.literal("§cCould not capture the held task model."));return 0;}
    var face=hit.getDirection();
    float yaw=switch(face){case NORTH->180f;case SOUTH->0f;case WEST->90f;case EAST->-90f;default->Math.round(client.player.getYRot()/90f)*90f;};

@@ -46,6 +46,7 @@ public abstract class HungerHandMixin {
         if(actual==null)actual=uk.bendiebuildstudios.partygames.PartyToyMania.heldStack();
         if(actual==null)actual=PartyMinigameState.hungerHeldStack();
         if(actual==null)actual=uk.bendiebuildstudios.partygames.PartyAlbum.heldStack();
+        if(actual==null)actual=uk.bendiebuildstudios.partygames.ModelClipboard.heldPreview();
         if(actual!=null){partyGames$originalMain=mainHandItem;partyGames$replaceMain=true;mainHandItem=actual;}
         if(uk.bendiebuildstudios.partygames.BuildBattle.controlsActive()||PartyMinigameState.mysteryRoomActive()||uk.bendiebuildstudios.partygames.PartyToyMania.blasterEquipped()){
             partyGames$originalOff=offHandItem;partyGames$replaceOff=true;offHandItem=ItemStack.EMPTY;

@@ -183,6 +183,8 @@ jobs:
           bash tests/mystery-bow-smoke.sh
           bash tests/album-catalog-smoke.sh
           bash tests/toymania-smoke.sh
+          javac -d /tmp/model-clipboard tests/GetModelClipboardSmoke.java
+          java -cp /tmp/model-clipboard uk.bendiebuildstudios.partygames.GetModelClipboardSmoke
           mkdir -p /tmp/night-projection-smoke
           javac -d /tmp/night-projection-smoke src/main/java/uk/bendiebuildstudios/partygames/NightShowProjectionLayout.java src/main/java/uk/bendiebuildstudios/partygames/NightShowFrames.java src/main/java/uk/bendiebuildstudios/partygames/NightShowSilhouette.java src/main/java/uk/bendiebuildstudios/partygames/TowerProjectionFit.java tests/NightShowProjectionSmoke.java
           java -cp /tmp/night-projection-smoke uk.bendiebuildstudios.partygames.NightShowProjectionSmoke src/main/resources/assets/partygames/nightshow

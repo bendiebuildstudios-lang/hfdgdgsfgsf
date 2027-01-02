@@ -223,8 +223,8 @@ public final class PartyStageShow {
             if(stage!=null||pending!=null)return say(src,"Finish the current stage show before changing its mirror.",false);
             Stage s=require(name);var player=Minecraft.getInstance().player;
             if(player==null)return say(src,"Join the world and hold the server item first.",false);
-            ItemStack held=player.getMainHandItem();if(held.isEmpty())return say(src,"Hold the mirror model in your main hand first.",false);
-            String snapshot=HeldModel.encode(held);
+            ItemStack held=ModelClipboard.source();if(held.isEmpty())return say(src,"Hold the mirror model in your main hand first.",false);
+            String snapshot=ModelClipboard.encodeSource();
             if(snapshot.isBlank()||snapshot.length()>48_000)return say(src,"The held item metadata is missing or too large to save safely.",false);
             MirrorModel old=mirror(s);float size=old!=null?old.size:(float)Math.max(1,Math.min(8,s.upper==null?2:s.upper.height()*.7));
             saveMirror(s,new MirrorModel(snapshot,BuiltInRegistries.ITEM.getKey(held.getItem()).toString(),size,old==null?0:old.yaw,old==null?0:old.pitch,old==null?0:old.roll));

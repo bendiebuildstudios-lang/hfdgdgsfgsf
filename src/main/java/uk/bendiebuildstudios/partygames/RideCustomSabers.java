@@ -36,7 +36,7 @@ final class RideCustomSabers {
         if(PartyRhythmRide.active())return feedback(src,"Finish the ride before registering a saber.",false);
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return feedback(src,"Join the world and hold your actual custom item first.",false);
         try{name=RideCustomSaberData.cleanName(name);}catch(IllegalArgumentException e){return feedback(src,e.getMessage(),false);}
-        var snap=RideCosmeticSnapshot.capture(mc.player.getMainHandItem());if(!snap.ok())return feedback(src,snap.error(),false);
+        var snap=RideCosmeticSnapshot.capture(ModelClipboard.source());if(!snap.ok())return feedback(src,snap.error(),false);
         Map<String,RideCustomSaberData.Pair> next;
         try{next=RideCustomSaberData.update(models,name,side,snap.model());}catch(IllegalArgumentException e){return feedback(src,e.getMessage(),false);}
         try{RideCustomSaberData.save(FILE,next);}catch(Exception e){return feedback(src,"Could not save the new saber. Previous models were kept.",false);}

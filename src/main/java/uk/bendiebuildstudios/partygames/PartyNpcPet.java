@@ -26,9 +26,12 @@ public final class PartyNpcPet extends PartySkinPlayer {
     private static final Set<String> PENDING=ConcurrentHashMap.newKeySet();
     private static final Map<String,Long> RETRY_AT=new ConcurrentHashMap<>();
     private final String pet;
-    public PartyNpcPet(ClientLevel level,String pet){
+    /** Optional attraction-specific asset; the configured wardrobe URL still wins. */
+    private final Identifier rideDefault;
+    public PartyNpcPet(ClientLevel level,String pet){this(level,pet,null);}
+    PartyNpcPet(ClientLevel level,String pet,Identifier rideDefault){
         super(level,new GameProfile(UUID.nameUUIDFromBytes(("party-pet:"+pet).getBytes(java.nio.charset.StandardCharsets.UTF_8)),pet.length()>16?pet.substring(0,16):pet));
-        this.pet=pet;
+        this.pet=pet;this.rideDefault=rideDefault;
     }
     private String callerHatModel=null;
     /** Only these untracked display entities are equipped; never touch a real player inventory. */
@@ -43,6 +46,7 @@ public final class PartyNpcPet extends PartySkinPlayer {
     /** Ride display must never substitute an arbitrary default player while a wardrobe skin loads. */
     boolean hasResolvedRideSkin(){
         if(pet==null||!pet.startsWith("wardrobe_parade_"))return false;
+        if(rideDefault!=null&&Minecraft.getInstance().getResourceManager().getResource(rideDefault).isPresent())return true;
         String role=pet.substring("wardrobe_parade_".length());
         if(!role.matches("[a-z0-9_]{1,64}"))return false;
         var texture=Identifier.fromNamespaceAndPath("partygames","textures/entity/parade/"+role+".png");
@@ -90,6 +94,9 @@ public final class PartyNpcPet extends PartySkinPlayer {
     private static final PlayerSkin OLAF_SKIN=PlayerSkin.insecure(new ClientAsset.Texture(){public Identifier id(){return OLAF_TEXTURE;} public Identifier texturePath(){return OLAF_TEXTURE;}},null,null,PlayerModelType.WIDE);
     private PlayerSkin fallbackSkin(){
         if("snowwoman_olaf".equals(pet))return OLAF_SKIN;
+        if(rideDefault!=null&&Minecraft.getInstance().getResourceManager().getResource(rideDefault).isPresent()){
+            Identifier texture=rideDefault;return PlayerSkin.insecure(new ClientAsset.Texture(){public Identifier id(){return texture;}public Identifier texturePath(){return texture;}},null,null,PlayerModelType.WIDE);
+        }
         String role=pet.startsWith("wardrobe_preview_")?pet.substring("wardrobe_preview_".length()):pet.startsWith("wardrobe_")?pet.substring("wardrobe_".length()):"";
         if(role.equals("bingo_snowwoman_olaf"))return OLAF_SKIN;
         if(role.equals("pet_deadpool_pet"))return DEADPOOL_SKIN;

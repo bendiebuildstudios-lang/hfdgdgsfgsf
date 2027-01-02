@@ -226,9 +226,9 @@ public final class HungerGamesMapManager {
     public static int rareChest(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().rareChests.add(p);recordChestYaw(p);save();return ok(s,"Registered rare chest #"+current().rareChests.size()+" at "+fmt(p));}
     public static int setChestItem(boolean rare,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         if(!PartyGamesClient.authorizedDeveloper())return fail(s,"Developer access required.");
-        Minecraft c=Minecraft.getInstance();if(c.player==null||c.player.getMainHandItem().isEmpty())return fail(s,"Hold the item you want displayed for this chest, then run this command.");
-        String id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(c.player.getMainHandItem().getItem()).toString();
-        String model=HeldModel.encode(c.player.getMainHandItem());
+        Minecraft c=Minecraft.getInstance();if(c.player==null||ModelClipboard.source().isEmpty())return fail(s,"Hold the item you want displayed for this chest, then run this command.");
+        String id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(ModelClipboard.source().getItem()).toString();
+        String model=ModelClipboard.encodeSource();
         if(model.isBlank())return fail(s,"Could not save held item components.");
         if(rare){current().rareChestItemId=id;current().rareChestModel=model;}
         else {current().chestItemId=id;current().chestModel=model;}save();

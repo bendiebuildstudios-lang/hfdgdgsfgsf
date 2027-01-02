@@ -79,15 +79,15 @@ public final class HungerArsenal {
     public static synchronized List<Model> models(){load();return List.copyOf(CATALOG.values());}
     public static synchronized int capture(String name,Type type,FabricClientCommandSource source){
         if(!PartyGamesClient.authorizedDeveloper()){source.sendFeedback(Component.literal("§cDeveloper access is restricted."));return 0;}
-        var c=Minecraft.getInstance();if(c.player==null||c.player.getMainHandItem().isEmpty()){
+        var c=Minecraft.getInstance();if(c.player==null||ModelClipboard.source().isEmpty()){
             source.sendFeedback(Component.literal("§cHold the item with the model and damage value first."));return 0;
         }
         name=name.trim();if(name.isEmpty()||name.length()>64)return 0;
-        String serialized=HeldModel.encode(c.player.getMainHandItem());
+        String serialized=ModelClipboard.encodeSource();
         if(serialized.isBlank()){source.sendFeedback(Component.literal("§cCould not capture the held stack."));return 0;}
         load();
         String id="hg_"+java.util.UUID.randomUUID().toString().replace("-","");
-        String item=BuiltInRegistries.ITEM.getKey(c.player.getMainHandItem().getItem()).toString();
+        String item=BuiltInRegistries.ITEM.getKey(ModelClipboard.source().getItem()).toString();
         Model model=new Model(id,name,item,serialized,type,Rarity.COMMON,
             type==Type.GRENADE?12:type==Type.FOOD||type==Type.SHIELD||Model.powerup(type)?0:5,type==Type.FOOD?8:0,type==Type.SHIELD?10:type==Type.MUSHROOM?1:0);
         CATALOG.put(id,model);

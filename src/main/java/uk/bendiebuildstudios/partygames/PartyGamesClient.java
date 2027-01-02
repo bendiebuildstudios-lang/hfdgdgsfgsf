@@ -47,7 +47,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     }
     private static int setCrateModel(String type,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
         var player=Minecraft.getInstance().player;
-        if(player==null||!CosmeticProfile.setCrateModel(type.toLowerCase(java.util.Locale.ROOT).replace("crate_",""),HeldModel.encode(player.getMainHandItem()))){
+        if(player==null||!CosmeticProfile.setCrateModel(type.toLowerCase(java.util.Locale.ROOT).replace("crate_",""),ModelClipboard.encodeSource())){
             source.sendFeedback(Component.literal("§cHold an item and choose all, companion, rare or mythic."));return 0;
         }
         source.sendFeedback(Component.literal("§aSaved crate model: "+type));return 1;
@@ -85,13 +85,13 @@ public final class PartyGamesClient implements ClientModInitializer {
         String model="";
         if(!reset){
             var player=Minecraft.getInstance().player;
-            if(player==null||player.getMainHandItem().isEmpty()){
+            if(player==null||ModelClipboard.source().isEmpty()){
                 source.sendFeedback(Component.literal("§cHold the desired icon item in your main hand first."));return 0;
             }
             try{
-                var held=player.getMainHandItem().copyWithCount(1);
-                model=HeldModel.encode(held);
-                if(model.isBlank()||!net.minecraft.world.item.ItemStack.isSameItemSameComponents(held,HeldModel.decode(model,"minecraft:air"))){
+                var held=ModelClipboard.source();
+                model=ModelClipboard.encodeSource();
+                if(model.isBlank()||!ModelClipboard.armed()&&!net.minecraft.world.item.ItemStack.isSameItemSameComponents(held,HeldModel.decode(model,"minecraft:air"))){
                     source.sendFeedback(Component.literal("§cCould not preserve the item model. The previous icon was not changed."));return 0;
                 }
             }catch(RuntimeException ex){source.sendFeedback(Component.literal("§cCould not read the held item's components."));return 0;}
@@ -643,16 +643,16 @@ public final class PartyGamesClient implements ClientModInitializer {
             return 0;
         }
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.player.getMainHandItem().isEmpty()) {
+        if (client.player == null || ModelClipboard.source().isEmpty()) {
             source.sendFeedback(Component.literal("§cHold the hat item, then run /bmap addhat <name> <shop|battlepass> <price|tier>."));
             return 0;
         }
-        String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(client.player.getMainHandItem().getItem()).toString();
+        String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(ModelClipboard.source().getItem()).toString();
         String model;
         try {
-            var held = client.player.getMainHandItem().copyWithCount(1);
-            model = HeldModel.encode(held);
-            if (model.isBlank() || !net.minecraft.world.item.ItemStack.isSameItemSameComponents(held, HeldModel.decode(model,itemId))) {
+            var held = ModelClipboard.source();
+            model = ModelClipboard.encodeSource();
+            if (model.isBlank() || !ModelClipboard.armed()&&!net.minecraft.world.item.ItemStack.isSameItemSameComponents(held, HeldModel.decode(model,itemId))) {
                 source.sendFeedback(Component.literal("§cHat data did not survive saving. The existing hat was left unchanged."));
                 return 0;
             }
@@ -730,6 +730,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
+            dispatcher.register(ModelClipboard.commands());
             java.util.function.Consumer<String> registerCharacterLookup = command -> dispatcher.register(
                 ClientCommands.literal(command).executes(context -> {
                     Minecraft client = Minecraft.getInstance();
@@ -927,7 +928,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     java.util.Map.entry("createminimushroom",HungerArsenal.Type.MINI_MUSHROOM),
                     java.util.Map.entry("createjetpack",HungerArsenal.Type.JETPACK));
                 for(var entry:types.entrySet())branch.then(ClientCommands.literal(entry.getKey()).requires(src->authorizedDeveloper())
-                    .executes(c->HungerArsenal.capture(Minecraft.getInstance().player==null?"Model":Minecraft.getInstance().player.getMainHandItem().getHoverName().getString(),entry.getValue(),c.getSource()))
+                    .executes(c->HungerArsenal.capture(ModelClipboard.sourceName(),entry.getValue(),c.getSource()))
                     .then(ClientCommands.argument("name",StringArgumentType.greedyString()).executes(c->HungerArsenal.capture(StringArgumentType.getString(c,"name"),entry.getValue(),c.getSource()))));
                 dispatcher.register(branch);
             };

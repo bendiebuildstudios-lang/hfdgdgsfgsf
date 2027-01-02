@@ -40,7 +40,7 @@ public final class PartyRhythmRideCosmetics {
         load();if(loadFailed)return feedback(src,"Cosmetic config is invalid or too large; original saved items were kept.",false);
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return feedback(src,"Join the world first.",false);
         // The real selected stack is read, copied and serialized; it is never equipped, consumed or changed.
-        ItemStack stack=mc.player.getMainHandItem();if(stack.isEmpty())return feedback(src,"Hold the actual custom ride cosmetic item first.",false);
+        ItemStack stack=ModelClipboard.source();if(stack.isEmpty())return feedback(src,"Hold the actual custom ride cosmetic item first.",false);
         var snapshot=RideCosmeticSnapshot.capture(stack);if(!snapshot.ok())return feedback(src,snapshot.error(),false);
         String model=snapshot.model();if(model.length()>RideSaberConfig.MAX_MODEL)return feedback(src,"The complete item snapshot exceeds the cosmetic size limit.",false);
         String name=stack.getHoverName().getString();if(name.length()>256)name=name.substring(0,256);

@@ -81,19 +81,19 @@ final class HungerBulletCosmetic {
     }
     static int capture(String gunName,FabricClientCommandSource src){
         if(!PartyGamesClient.authorizedDeveloper())return feedback(src,"Developer access required.",false);
-        var c=Minecraft.getInstance();if(c.player==null||c.level==null||c.player.getMainHandItem().isEmpty())return feedback(src,"Hold the item you want to use as the visual bullet.",false);
+        var c=Minecraft.getInstance();if(c.player==null||c.level==null||ModelClipboard.source().isEmpty())return feedback(src,"Hold the item you want to use as the visual bullet.",false);
         var gun=gunName.isBlank()?null:gun(gunName);
         if(!gunName.isBlank()&&gun==null)return feedback(src,"Choose a uniquely named gun in /hgmap models.",false);
-        var model=RideCosmeticSnapshot.capture(c.player.getMainHandItem());
+        var model=RideCosmeticSnapshot.capture(ModelClipboard.source());
         if(!model.ok())return feedback(src,model.error(),false);
         if(!valid(model.model()))return feedback(src,"The exact bullet cosmetic is too large to share in a game.",false);
         load();var next=new LinkedHashMap<>(savedGuns);var labels=new LinkedHashMap<>(savedNames);String base=saved,baseName=savedName;
-        String display=c.player.getMainHandItem().getHoverName().getString();if(!validName(display))display="";
+        String display=ModelClipboard.source().getHoverName().getString();if(!validName(display))display="";
         if(gun==null){base=model.model();baseName=display;}else{next.put(gun.id(),model.model());labels.put(gun.id(),display);}
         if(!save(base,next,baseName,labels))return feedback(src,"Could not save the bullet cosmetic (size limit or save failure); previous selection unchanged.",false);
         boolean training=PartyMinigameState.hungerTraining();
         if(training){beginRound();decodedLevel=c.level;decoded.put(model.model(),new Cached(model.live(),Long.MAX_VALUE));}
-        return feedback(src,"Saved "+c.player.getMainHandItem().getHoverName().getString()+" as "+(gun==null?"the default HG/BR bullet":"the bullet for "+gun.name())+". "+(training?"Active in training now.":"Active from the next round."),true);
+        return feedback(src,"Saved "+ModelClipboard.source().getHoverName().getString()+" as "+(gun==null?"the default HG/BR bullet":"the bullet for "+gun.name())+". "+(training?"Active in training now.":"Active from the next round."),true);
     }
     static int reset(String gunName,FabricClientCommandSource src){
         if(!PartyGamesClient.authorizedDeveloper())return feedback(src,"Developer access required.",false);

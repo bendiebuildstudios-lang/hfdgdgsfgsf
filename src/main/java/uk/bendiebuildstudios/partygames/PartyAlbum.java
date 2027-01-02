@@ -209,8 +209,8 @@ public final class PartyAlbum {
             }))))
             .then(ClientCommands.literal("bind").then(ClientCommands.argument("id",StringArgumentType.word()).executes(c->{
                 var a=find(StringArgumentType.getString(c,"id"));var p=Minecraft.getInstance().player;
-                if(a==null||p==null||p.getMainHandItem().isEmpty())return say(c.getSource(),"Hold the item appearance to capture and specify an album ID.",false);
-                String model=HeldModel.encode(p.getMainHandItem());
+                if(a==null||p==null||ModelClipboard.source().isEmpty())return say(c.getSource(),"Hold the item appearance to capture and specify an album ID.",false);
+                String model=ModelClipboard.encodeSource();
                 if(model.isBlank()||model.length()>32768)return say(c.getSource(),"Could not safely capture this item.",false);
                 return say(c.getSource(),"Saved held-item appearance for the virtual album; server item unchanged.",update(a.model(model)));
             })))

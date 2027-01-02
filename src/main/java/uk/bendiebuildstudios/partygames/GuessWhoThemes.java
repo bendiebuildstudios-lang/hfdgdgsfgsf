@@ -59,8 +59,8 @@ final class GuessWhoThemes {
         load();theme=key(theme);String name=clean(raw);
         if(!validKey(theme)||name.isBlank()||name.length()>30)return "Use a short theme ID and head name.";
         if(!THEMES.containsKey(theme)&&THEMES.size()>=32)return "Too many themes.";
-        var p=Minecraft.getInstance().player;if(p==null||!isHead(p.getMainHandItem()))return "Hold a custom player head or skull in your main hand.";
-        String stack=HeldModel.encode(p.getMainHandItem());return saveModel(theme,index,name,stack);
+        var p=Minecraft.getInstance().player;if(p==null||!isHead(ModelClipboard.source()))return "Hold a custom player head or skull in your main hand.";
+        String stack=ModelClipboard.encodeSource();return saveModel(theme,index,name,stack);
     }
     static boolean acceptsTransfer(ItemStack stack){return isHead(stack);}
     static String transfer(String theme,int index,String name,String snapshot){

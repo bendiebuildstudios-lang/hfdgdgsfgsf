@@ -230,14 +230,14 @@ public final class PartyBingoNpc {
     public static synchronized int setHat(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
         if(!requireHall(source))return 0;load();
         var player=Minecraft.getInstance().player;
-        if(player==null||player.getMainHandItem().isEmpty()){
+        if(player==null||ModelClipboard.source().isEmpty()){
             source.sendFeedback(Component.literal("§cHold the desired NPC hat, then use /bmap npc hat [hall]."));return 0;
         }
         String model;
         try{
-            var held=player.getMainHandItem().copyWithCount(1);
-            model=HeldModel.encode(held);
-            if(model.isBlank()||!net.minecraft.world.item.ItemStack.isSameItemSameComponents(held,HeldModel.decode(model,""))){
+            var held=ModelClipboard.source();
+            model=ModelClipboard.encodeSource();
+            if(model.isBlank()||!ModelClipboard.armed()&&!net.minecraft.world.item.ItemStack.isSameItemSameComponents(held,HeldModel.decode(model,""))){
                 source.sendFeedback(Component.literal("§cHat data could not round-trip. The previous NPC hat is unchanged."));return 0;
             }
         }catch(RuntimeException ex){source.sendFeedback(Component.literal("§cCould not read the NPC hat components."));return 0;}

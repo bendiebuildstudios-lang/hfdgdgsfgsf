@@ -71,7 +71,8 @@ final class PartyCosmeticTransferScreen extends Screen {
             Game tab=id.equals("hungergames")?Game.HG:id.equals("ride")?Game.RIDE:MenuIcons.BINGO.contains(id)||MenuIcons.PAGES.contains(id)?Game.BINGO:Game.OTHER;
             if(group==tab)add(out,group,"icon:"+id,"","Menu icon • "+id,CosmeticProfile.menuIconModel(id),null,null);
         }
-        out.sort(Comparator.comparing(Entry::name,String.CASE_INSENSITIVE_ORDER).thenComparing(Entry::id));return List.copyOf(out);
+        String copied=ModelClipboard.exactModel();if(!copied.isBlank())add(out,group,"clipboard",ModelClipboard.sourceName(),"Model clipboard • Send To",copied,null,null);
+        out.sort(Comparator.comparingInt((Entry e)->e.id().equals("clipboard")?0:1).thenComparing(Entry::name,String.CASE_INSENSITIVE_ORDER).thenComparing(Entry::id));return List.copyOf(out);
     }
     private static String roleName(HungerArsenal.Type type){return switch(type){case SWING->"Sword / melee";case THROW->"Returning throw";case GRENADE->"Grenade";case FOOD->"Food";case SHIELD->"Shield drink";case GUN->"Gun";case THROWABLE_SHIELD->"Throwable shield";case THROWABLE->"Throwable";case MUSHROOM->"Big mushroom";case MINI_MUSHROOM->"Mini mushroom";case JETPACK->"Jetpack";};}
     private String exactModel(){

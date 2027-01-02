@@ -251,8 +251,8 @@ public final class PartyToyMania {
     private static int guide(FabricClientCommandSource s){return say(s,"Build an empty 10×10 interior at least 5 blocks high. Stand in its center facing the screen and use /amap toystory create <name>. /amap toystory preview toggles layout; /toystory screen starts the flat shooting screen; /toystory 3d starts the original gallery; /toystory starts your selected view. Host /toystory party and guests /toystory join. Hold a custom blaster and /amap toystory blaster to register it. Aim and left/right click the virtual targets.",true);}
     private static int registerBlaster(FabricClientCommandSource s){
         load();if(active())return say(s,"Stop the ride before registering a blaster.",false);
-        var p=Minecraft.getInstance().player;if(p==null||p.getMainHandItem().isEmpty())return say(s,"Hold your custom blaster in your main hand first.",false);
-        ItemStack held=p.getMainHandItem();String encoded=HeldModel.encode(held);
+        var p=Minecraft.getInstance().player;if(p==null||ModelClipboard.source().isEmpty())return say(s,"Hold a custom blaster or capture one with /getmodel first.",false);
+        ItemStack held=ModelClipboard.source();String encoded=ModelClipboard.encodeSource();
         if(encoded.isBlank()||encoded.length()>65536||!ItemStack.isSameItemSameComponents(held,HeldModel.decode(encoded,"minecraft:air")))return say(s,"Could not preserve this item's complete model.",false);
         String previous=blasterModel;blasterModel=encoded;
         try{save();}catch(IOException e){blasterModel=previous;return say(s,"Could not save the blaster.",false);}
@@ -262,8 +262,8 @@ public final class PartyToyMania {
         load();role=role.toLowerCase(Locale.ROOT);
         if(!List.of("woody","jessie","buzz").contains(role))return say(s,"Choose woody, jessie or buzz.",false);
         if(active())return say(s,"Stop the ride before registering a mannequin hat.",false);
-        var p=Minecraft.getInstance().player;if(p==null||p.getMainHandItem().isEmpty())return say(s,"Hold the custom hat item in your main hand first.",false);
-        ItemStack held=p.getMainHandItem();String encoded=HeldModel.encode(held);
+        var p=Minecraft.getInstance().player;if(p==null||ModelClipboard.source().isEmpty())return say(s,"Hold the custom hat item or capture one with /getmodel first.",false);
+        ItemStack held=ModelClipboard.source();String encoded=ModelClipboard.encodeSource();
         if(encoded.isBlank()||encoded.length()>65536||!ItemStack.isSameItemSameComponents(held,HeldModel.decode(encoded,"minecraft:air")))return say(s,"Could not preserve the hat's complete item components.",false);
         String before=HATS.put(role,encoded);try{save();}catch(IOException ex){if(before==null)HATS.remove(role);else HATS.put(role,before);return say(s,"Could not save the mannequin hat.",false);}
         return say(s,"Registered "+held.getHoverName().getString()+" for "+role+"'s mannequin.",true);
@@ -414,9 +414,14 @@ public final class PartyToyMania {
     }
     private static double hostX(ToyManiaRules.Scene scene,long time){if(scene==ToyManiaRules.Scene.ROCKET)return ToyManiaRules.SPACE_BUZZ_X;double start=scene==ToyManiaRules.Scene.CARNIVAL?-1.57:-2.00;double p=smooth((time-7500)/4500d);return start+(-3.72-start)*p;}
     private static double jessieX(long time){return 1.42+(3.72-1.42)*smooth((time-9000)/4500d);}
+    private static Identifier rideCharacterTexture(String role){
+        if(!role.equals("woody")&&!role.equals("jessie"))return null;
+        ItemStack customHat=rideHats.get(role);String variant=customHat!=null&&!customHat.isEmpty()?"_hatless":"";
+        return Identifier.fromNamespaceAndPath("partygames","textures/entity/toystory/"+role+variant+".png");
+    }
     private static boolean hasSkin(String role){
         var mc=Minecraft.getInstance();
-        try{String skin=CharacterWardrobe.skin("parade_"+role);return skin!=null&&!skin.isBlank()||mc.getResourceManager().getResource(Identifier.fromNamespaceAndPath("partygames","textures/entity/parade/"+role+".png")).isPresent();}
+        try{String skin=CharacterWardrobe.skin("parade_"+role);Identifier ride=rideCharacterTexture(role);return skin!=null&&!skin.isBlank()||ride!=null&&mc.getResourceManager().getResource(ride).isPresent()||mc.getResourceManager().getResource(Identifier.fromNamespaceAndPath("partygames","textures/entity/parade/"+role+".png")).isPresent();}
         catch(RuntimeException ignored){return false;}
     }
     private static void dress(PartyNpcPet pet,String role){
@@ -469,7 +474,7 @@ public final class PartyToyMania {
         String[] roles={"woody","jessie","buzz"};
         for(int i=0;i<roles.length;i++)try{
             String role=roles[i];if(rideActors.containsKey(role)||!hasSkin(role))continue;
-            PartyNpcPet pet=new PartyNpcPet(mc.level,"wardrobe_parade_"+role);pet.setId(-398201-i);dress(pet,role);
+            PartyNpcPet pet=new PartyNpcPet(mc.level,"wardrobe_parade_"+role,rideCharacterTexture(role));pet.setId(-398201-i);dress(pet,role);
             pet.getSkin();rideActors.put(role,pet); // Begin cached/remote skin resolution before any visible scene.
         }catch(RuntimeException ignored){}
     }

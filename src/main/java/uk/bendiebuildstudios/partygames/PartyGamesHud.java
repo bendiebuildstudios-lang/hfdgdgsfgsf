@@ -77,6 +77,7 @@ public final class PartyGamesHud implements HudElement {
             drawWallet(graphics,right,5);
         }
         renderNowPlaying(graphics);
+        ModelClipboard.hud(graphics);
         TowerSurveyEditor.hud(graphics);
         PartyRideRecorder.hud(graphics);
         PartyPlunderHud.render(graphics);

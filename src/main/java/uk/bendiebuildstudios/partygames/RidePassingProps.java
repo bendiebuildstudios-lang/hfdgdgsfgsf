@@ -81,8 +81,8 @@ final class RidePassingProps {
         load();if(loadFailed)return feedback(src,"Saved passing prop file could not be read; previous props were kept.",false);
         if(PartyRhythmRide.active())return feedback(src,"Finish the ride before changing scenery props.",false);
         SongRef target=resolve(song);if(target==null)return feedback(src,"Unknown or ambiguous song; use the tab-completed song ID.",false);
-        var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null||mc.player.getMainHandItem().isEmpty())return feedback(src,"Hold your actual custom item in a loaded world.",false);
-        var snap=RideCosmeticSnapshot.capture(mc.player.getMainHandItem());if(!snap.ok())return feedback(src,snap.error(),false);
+        var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null||ModelClipboard.source().isEmpty())return feedback(src,"Hold your actual custom item in a loaded world.",false);
+        var snap=RideCosmeticSnapshot.capture(ModelClipboard.source());if(!snap.ok())return feedback(src,snap.error(),false);
         try{
             if(!save(RidePassingPropData.add(models,target.id(),target.group(),target.title(),name,snap.model())))return feedback(src,"Could not save the passing prop. Nothing changed.",false);
             decoded.put(snap.model(),snap.live().copyWithCount(1));
