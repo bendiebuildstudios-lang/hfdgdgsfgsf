@@ -47,12 +47,12 @@ public final class RideCoverMotionSmoke {
         }finally{Files.deleteIfExists(f);Files.deleteIfExists(dir);}
         String path="src/main/java/uk/bendiebuildstudios/partygames/";
         String src=Files.readString(Path.of(path+"PartyRhythmRideScreen.java"));
-        check(src.contains("private void coverHover(")&&src.contains("hoverCoverSince>=200_000_000L")&&src.contains("if(!stackMode&&!anim")&&src.contains("else coverHover(null)"),"cover-flow hover uses intentional dwell, never Stack/list hover");
+        check(src.contains("var focus=listFocus(list);autoPreview(focus);")&&src.contains("autoPreview(focus);")&&src.contains("offerPreview(actual.id(),actual.audible(),false)")&&src.contains("previewGate.focus(id,System.nanoTime(),immediate)"),"list and both cover layouts preview focused selection without hover, with debounced playback");
         String swipe=src.substring(src.indexOf("private void swipe("),src.indexOf("private void clickSong("));
-        check(swipe.contains("stopPreview()")&&swipe.contains("if(page==Page.STACK)")&&swipe.contains("previewSelection(next.id()"),"Stack navigation previews automatically; list remains explicit click, cover hover separately bounded");
+        check(swipe.contains("stopPreview()")&&swipe.contains("PartyRhythmRide.chooseSong")&&src.contains("private void moveListFocus("),"cover navigation stops previous preview and list keyboard focus is independent");
         check(src.contains("if(!stackMode)carouselArt(g,list.get(Math.floorMod(i-1,list.size())),center-step"),"Stack hides the left neighboring cover");
         String request=src.substring(src.indexOf("private void clickSong("),src.indexOf("private void tickPreview("));
-        check(request.contains("previewSelection(actual.id()")&&request.contains("previewTarget=id")&&request.contains("tickPreview()"),"explicit song click starts preview request");
+        check(request.contains("previewSelection(actual.id()")&&request.contains("previewGate.focus(id,System.nanoTime(),immediate)")&&request.contains("tickPreview()"),"explicit song click starts preview request");
         check(src.contains("()->clickSong(song)")&&src.contains("()->clickSong(focus)"),"actual list and cover click handlers");
         check(src.contains("returnAfterDifficulty||lockedFilm(id)?Page.READY:Page.THEMES")&&src.contains("returnAfterDifficulty=true"),"change difficulty returns to ready");
         check(src.contains("PartyRhythmRide.watchVariant(variant.id(),compareDifficulty)")&&src.contains("PartyRhythmRide.chooseSong(id)"),"watch and play exact original source");

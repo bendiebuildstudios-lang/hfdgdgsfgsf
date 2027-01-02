@@ -84,7 +84,10 @@ final class RideDeadpoolRoute {
         block(p,-.95f,1.28f,.44f,.38f,.44f,.34f,0xffb8b5ae);
     }
     private static void truck(Shape p){
-        block(p,0,.36f,0,2.1f,1.77f,3.65f,WHITE);block(p,0,.36f,-.95f,2.1f,.80f,1.75f,RED);
+        // Non-overlapping body panels: avoid equal-depth red and cream faces.
+        block(p,0,1.16f,0,2.1f,.97f,3.65f,WHITE);
+        block(p,0,.36f,-.95f,2.1f,.80f,1.75f,RED);
+        block(p,0,.36f,.875f,2.1f,.80f,1.90f,WHITE);
         block(p,0,1.18f,-1.53f,1.85f,.71f,.12f,GLASS);block(p,0,2.12f,0,2.15f,.14f,3.75f,RED);
         block(p,0,1.31f,1.25f,1.76f,.65f,.13f,SHADOW);
         block(p,0,.98f,1.31f,1.90f,.12f,.28f,GOLD);
@@ -184,6 +187,13 @@ final class RideDeadpoolRoute {
     private static void character(Shape p,Station st,long t){
         float cx=st.side*2.73f,z=st.z-1.25f,y=GROUND;
         float wave=(float)Math.sin((t+st.index*73)/210.0);
+        // Gentle inward turn as the rider approaches, with a steady stance.
+        float proximity=Math.max(0f,Math.min(1f,(15f-Math.abs(z))/12f));
+        float angle=st.side*(.12f+.12f*proximity+.025f*wave);
+        float cs=(float)Math.cos(angle),sn=(float)Math.sin(angle);
+        Shape original=p;
+        p=(x0,y0,z0,w0,h0,d0,c0)->{float dx=x0+w0/2-cx,dz=z0+d0/2-z;
+            original.box(cx+dx*cs+dz*sn-w0/2,y0,z-dx*sn+dz*cs-d0/2,w0,h0,d0,c0);};
         // Stylized red/black mask, white eyes, chest harness, utility belt,
         // boots and crossed decorative hilts. A playful one-handed wave.
         for(int side:new int[]{-1,1}){
