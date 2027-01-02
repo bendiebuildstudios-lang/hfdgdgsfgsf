@@ -20,15 +20,6 @@ final class BendiePortraitPicker extends Screen{
     private int pages(){return Math.max(1,(heads().size()+rows-1)/rows);}
     private void pick(String name){
         saved=name;submitted=BendieFireworkLauncher.chooseName(name);
-        // Fetch only the displayed page of public skins, through the existing bounded resolver.
-        var listed=heads();
-        for(int i=page*rows;i<Math.min((page+1)*rows,listed.size());i++){
-            String name=listed.get(i);
-            if(BendieSavedHeads.texture(name)==null){
-                var resolved=PartyLobbySkins.portrait(name);
-                if(resolved.ready())BendieSavedHeads.cache(name,resolved.skin().body().texturePath());
-            }
-        }
         if(submitted&&!BendieFireworkLauncher.selecting())Minecraft.getInstance().gui.setScreen(null);
     }
     private void rebuild(){if(input!=null)saved=input.getValue();clearWidgets();init();}
@@ -60,6 +51,17 @@ final class BendiePortraitPicker extends Screen{
         super.tick();if(!BendieFireworkLauncher.equipped()){Minecraft.getInstance().gui.setScreen(null);return;}
         if(input!=null)saved=input.getValue();
         if(choose!=null)choose.active=!BendieFireworkLauncher.selecting()&&BendieFireworkLauncher.validName(saved.trim());
+        // Fetch only the displayed page of public skins, through the existing bounded resolver.
+        if(!BendieFireworkLauncher.selecting()){
+        var listed=heads();
+        for(int i=page*rows;i<Math.min((page+1)*rows,listed.size());i++){
+            String name=listed.get(i);
+            if(BendieSavedHeads.texture(name)==null){
+                var resolved=PartyLobbySkins.portrait(name);
+                if(resolved.ready())BendieSavedHeads.cache(name,resolved.skin().body().texturePath());
+            }
+        }
+        }
         if(submitted&&!BendieFireworkLauncher.selecting()&&BendieFireworkLauncher.selectionStatus().startsWith("Selected:"))Minecraft.getInstance().gui.setScreen(null);
     }
     @Override public void onClose(){BendieFireworkLauncher.cancelSelection();Minecraft.getInstance().gui.setScreen(null);}
