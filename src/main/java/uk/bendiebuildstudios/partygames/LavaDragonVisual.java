@@ -3,6 +3,8 @@ package uk.bendiebuildstudios.partygames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import java.lang.reflect.*;
 
@@ -60,7 +62,10 @@ final class LavaDragonVisual {
         try{
             double targetYaw=LavaDragonMotion.yaw(playerX-x,playerZ-z);
             if(dragon==null||run!=identity){
-                clear();run=identity;dragon=new EnderDragon(EntityType.ENDER_DRAGON,mc.level);dragon.setId(-398501);
+                clear();run=identity;
+                var holder=BuiltInRegistries.ENTITY_TYPE.get(Identifier.fromNamespaceAndPath("minecraft","ender_dragon")).orElseThrow().value();
+                @SuppressWarnings("unchecked") var type=(EntityType<? extends EnderDragon>)(EntityType<?>)holder;
+                dragon=new EnderDragon(type,mc.level);dragon.setId(-398501);
                 sx=x;sy=y;sz=z;yaw=targetYaw;last=now;historyAt=now;
                 prepareHistory(dragon);
                 for(int i=0;i<64;i++)history(sy,(float)yaw);
