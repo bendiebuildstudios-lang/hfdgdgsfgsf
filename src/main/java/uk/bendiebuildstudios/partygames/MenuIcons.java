@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** One saved held-item snapshot per menu target, with a per-screen render cache. */
 final class MenuIcons {
-    static final List<String> GAMES=List.of("hungergames","amongus","hidenseek","hotpotato","rockpaperscissors","checkers","murdermystery","memorybuilders","connectfour","tictactoe","memorymatch","drawguess","garticphone","hangman","partycards","buildguess","buildbattle","rhythm","ride","memoryfour","lava");
+    static final List<String> GAMES=List.of("hungergames","amongus","hidenseek","hotpotato","rockpaperscissors","checkers","murdermystery","memorybuilders","connectfour","tictactoe","memorymatch","drawguess","garticphone","npat","hangman","partycards","buildguess","buildbattle","rhythm","ride","memoryfour","lava");
     static final List<String> BINGO=List.of("british","american","arcade","image");
     static final List<String> PAGES=List.of("home","party","comingsoon","inventory","shop","redeem","battlepass","crates","playbingo","minigames","coin","emerald","mic");
     static final List<String> ALL;
@@ -20,6 +20,7 @@ final class MenuIcons {
     static String canonical(String input){
         String key=input.toLowerCase(Locale.ROOT).replace("_","").replace("-","");
         return switch(key){
+            case "categories" -> "npat";
             case "hg","br","battleroyale" -> "hungergames";
             case "hideandseek" -> "hidenseek";
             case "rps" -> "rockpaperscissors";
@@ -65,6 +66,7 @@ final class MenuIcons {
                 case "drawguess"->net.minecraft.world.item.Items.BRUSH;
                 case "garticphone"->net.minecraft.world.item.Items.WRITABLE_BOOK;
                 case "hangman"->net.minecraft.world.item.Items.NAME_TAG;
+                case "npat"->net.minecraft.world.item.Items.WRITABLE_BOOK;
                 case "partycards"->net.minecraft.world.item.Items.PAPER;
                 case "buildguess"->net.minecraft.world.item.Items.OAK_PLANKS;
                 case "buildbattle"->net.minecraft.world.item.Items.BRICKS;

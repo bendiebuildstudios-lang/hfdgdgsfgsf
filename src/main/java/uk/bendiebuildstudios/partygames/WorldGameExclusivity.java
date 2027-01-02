@@ -43,6 +43,7 @@ final class WorldGameExclusivity {
         if(QuickDuelState.hasMatch())QuickDuelState.stop();
         if(PartyCheckersState.hasMatch())PartyCheckersState.stop();
         if(PartyMemoryFour.active())PartyMemoryFour.leaveForWorld();
+        if(PartyNpat.hasSession())PartyNpat.stop();
         if(PartyDrawingGames.hasSession())PartyDrawingGames.end();
         if(PartyHangman.hasMatch())PartyHangman.stop();
         if(PartyFamilyCards.active())PartyFamilyCards.stop();

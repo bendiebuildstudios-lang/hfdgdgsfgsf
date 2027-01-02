@@ -1673,6 +1673,7 @@ public final class PartyGamesMenuScreen extends Screen {
                         case "memorymatch"->QuickDuelScreen.open(QuickDuelState.Game.MEMORY_MATCH);
                         case "drawguess"->PartyDrawingGames.open(PartyDrawingGames.Game.DRAW_GUESS);
                         case "garticphone"->PartyDrawingGames.open(PartyDrawingGames.Game.GARTIC_PHONE);
+                        case "npat"->PartyNpat.open();
                         case "hangman"->PartyHangman.open();
                         case "partycards"->PartyFamilyCards.open();
                         case "buildguess"->BuildGuess.open();

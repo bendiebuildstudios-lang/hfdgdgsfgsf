@@ -423,6 +423,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     private static boolean isGameSheet(net.minecraft.client.gui.screens.Screen screen){return !screenKind(screen).isEmpty();}
     private static String screenKind(net.minecraft.client.gui.screens.Screen screen){
         if(screen instanceof QuickDuelScreen)return "quickduel";
+        if(screen instanceof PartyNpatScreen)return "npat";
         if(screen instanceof PartyDrawingScreen)return "drawing";
         if(PartyHangman.isScreen(screen))return "hangman";
         if(screen instanceof PartyFamilyCardScreen)return "partycards";
@@ -448,6 +449,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             case "checkers"->PartyCheckersState.hasMatch();
             case "minigame"->PartyMinigameState.active()||PartyMinigameState.resultVisible();
             case "memorybuilders"->MemoryBuilders.active();
+            case "npat"->PartyNpat.hasSession();
             case "drawing"->PartyDrawingGames.hasSession();
             case "hangman"->PartyHangman.hasMatch();
             case "partycards"->PartyFamilyCards.active();
@@ -465,6 +467,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         if(MemoryBuilders.active())return "memorybuilders";
         if(BuildGuess.active())return "buildguess";
         if(BuildBattle.active())return "buildbattle";
+        if(PartyNpat.hasSession())return "npat";
         if(PartyDrawingGames.hasSession())return "drawing";
         if(PartyHangman.hasMatch())return "hangman";
         if(PartyFamilyCards.active())return "partycards";
@@ -510,6 +513,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         minimizedGameSheet="";
         switch(kind){
             case "quickduel" -> QuickDuelScreen.open();
+            case "npat" -> PartyNpat.open();
             case "drawing" -> PartyDrawingGames.open(PartyDrawingGames.game());
             case "hangman" -> PartyHangman.open();
             case "partycards" -> PartyFamilyCards.open();
@@ -1395,6 +1399,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("end").executes(ctx->{if(!PartyDrawingGames.solo()&&!PartyDrawingGames.isHost())return PartyGameLeave.hostOnly(ctx.getSource());PartyDrawingGames.end();return 1;}))
                 .then(ClientCommands.literal("leave").executes(ctx->{PartyDrawingGames.end();return 1;})));
             dispatcher.register(PartyHangman.commands());
+            for(String alias:List.of("npat","categories"))dispatcher.register(ClientCommands.literal(alias).executes(ctx->{Minecraft.getInstance().execute(PartyNpat::open);return 1;}).then(ClientCommands.literal("leave").executes(ctx->{PartyNpat.stop();return 1;})));
             dispatcher.register(PracticeBots.commands());
             for(String alias:List.of("partycards","familycards"))dispatcher.register(ClientCommands.literal(alias).executes(ctx->{Minecraft.getInstance().execute(PartyFamilyCards::open);return 1;})
                 .then(ClientCommands.literal("end").executes(ctx->{if(PartyGamesRelayClient.isConnected()&&!PartyFamilyCards.localHost())return PartyGameLeave.hostOnly(ctx.getSource());PartyFamilyCards.stop();return 1;}))
@@ -1547,6 +1552,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             BuildGuess.tick();
             BuildBattle.tick();
             PartyDrawingGames.tick();
+            PartyNpat.tick();
             PartyHangman.tick();
             PartyHangmanDisplay.tick();
             PartyParade.tick();

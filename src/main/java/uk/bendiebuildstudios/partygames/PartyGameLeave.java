@@ -8,11 +8,11 @@ final class PartyGameLeave {
     static boolean anyGame(){
         return PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()||BuildBattle.active()||PartyRhythmRide.active()||PartyToyMania.active()||PartyFloorLava.active()||
             PartyRhythm.active()||PartyGamesGameState.active||PartyCheckersState.active()||QuickDuelState.active()||
-            PartyMemoryFour.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active();
+            PartyMemoryFour.active()||PartyNpat.active()||PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active();
     }
     static int hostOnly(FabricClientCommandSource source){source.sendFeedback(Component.literal("§cOnly the host can end the game. Use /leavegame to leave it yourself."));return 0;}
     static int leave(FabricClientCommandSource source){
-        boolean changed=anyGame()||QuickDuelState.hasMatch()||PartyCheckersState.hasMatch()||PartyHangman.hasMatch()||PartyDrawingGames.hasSession()||PartyMinigameState.resultVisible();
+        boolean changed=anyGame()||QuickDuelState.hasMatch()||PartyCheckersState.hasMatch()||PartyHangman.hasMatch()||PartyDrawingGames.hasSession()||PartyNpat.hasSession()||PartyMinigameState.resultVisible();
         if(PartyMinigameState.active())PartyMinigameState.leaveGame();
         PartyMinigameState.dismissResult();
         if(MemoryBuilders.active())MemoryBuilders.stop();
@@ -25,6 +25,7 @@ final class PartyGameLeave {
         if(PartyCheckersState.hasMatch())PartyCheckersState.stop();
         if(QuickDuelState.hasMatch())QuickDuelState.stop();
         if(PartyMemoryFour.active())PartyMemoryFour.leaveForWorld();
+        if(PartyNpat.hasSession())PartyNpat.stop();
         if(PartyDrawingGames.hasSession())PartyDrawingGames.end();
         if(PartyHangman.hasMatch())PartyHangman.stop();
         if(PartyFamilyCards.active())PartyFamilyCards.stop();

@@ -1,0 +1,66 @@
+package uk.bendiebuildstudios.partygames;
+
+import java.util.*;
+import java.text.Normalizer;
+
+/** Offline, intentionally strict dictionary and deterministic scoring. */
+final class NpatRules {
+    static final int ROUNDS=5, ROUND_SECONDS=120, REVEAL_SECONDS=5;
+    static final List<String> CORE=List.of("Name","Place","Animal","Thing");
+    static final List<String> EXTRA=List.of("Food","Job","Sport","Country");
+    record Round(char letter,List<String> categories){}
+    record Answer(String text,int points,boolean valid){}
+    private static final Map<String,Map<String,String>> WORDS=new LinkedHashMap<>();
+    static {
+        add("Name","Aaron|Abigail|Adam|Adrian|Aidan|Alan|Albert|Alex|Alice|Alicia|Amanda|Amelia|Amy|Andrew|Angela|Anna|Anthony|Archie|Arthur|Ashley|Ava|Benjamin|Bella|Beth|Bethany|Billy|Blake|Bob|Bonnie|Bradley|Brandon|Brian|Brittany|Brooke|Caleb|Callum|Cameron|Carla|Carmen|Carol|Catherine|Charles|Charlie|Charlotte|Chloe|Chris|Clara|Connor|Craig|Daisy|Daniel|Danielle|David|Deborah|Derek|Diana|Dylan|Edward|Eleanor|Elizabeth|Ella|Elliot|Emily|Emma|Eric|Ethan|Eva|Evelyn| Faye|Felix|Fiona|Florence|Frank|Freddie|Gabriel|Gary|George|Georgia|Grace|Graham|Hannah|Harriet|Harry|Hazel|Heidi|Helen|Henry|Holly|Hugo|Ian|Imogen|Isaac|Isabel|Isabella|Jack|Jacob|Jade|James|Jamie|Jane|Jasmine|Jason|Jennifer|Jessica|Joe|John|Joseph|Joshua|Julia|Justin|Karen|Kate|Katie|Kayla|Keith|Kelly|Kevin|Kim|Kyle|Laura|Lauren|Leo|Leon|Lewis|Liam|Lily|Lisa|Logan|Louis|Lucy|Luke|Mabel|Maddie|Maisie|Marcus|Maria|Martin|Mary|Matthew|Megan|Michael|Mia|Molly|Nathan|Neil|Nicholas|Nicole|Noah|Nora|Oliver|Olivia|Oscar|Owen|Patrick|Paul|Penelope|Peter|Philip|Poppy|Rachel|Rebecca|Richard|Robert|Rose|Ruby|Ryan|Samantha|Samuel|Sarah|Scott|Sophie|Stanley|Stephen|Susan|Taylor|Thomas|Tilly|Timothy|Toby|Tom|Tracy|Tyler|Victoria|Violet|William|Willow|Wendy|Zachary|Zoe");
+        add("Place","Aberdeen|Abu Dhabi|Accra|Adelaide|Afghanistan|Alabama|Alaska|Albania|Algeria|Amsterdam|Andorra|Angola|Argentina|Arizona|Athens|Atlanta|Australia|Austria|Bahrain|Bangkok|Barcelona|Bath|Beijing|Belgium|Belfast|Belgrade|Berlin|Birmingham|Bolivia|Boston|Brazil|Brighton|Bristol|Brussels|Budapest|Buenos Aires|Cairo|California|Cambridge|Canada|Cape Town|Cardiff|Chile|China|Colombia|Copenhagen|Cornwall|Croatia|Cuba|Cyprus|Dallas|Delhi|Denmark|Detroit|Devon|Dubai|Dublin|Durham|Ecuador|Edinburgh|Egypt|England|Estonia|Ethiopia|Exeter|Fiji|Finland|Florence|Florida|France|Frankfurt|Galway|Geneva|Germany|Ghana|Glasgow|Greece|Guatemala|Hamburg|Hawaii|Helsinki|Hong Kong|Hungary|Iceland|India|Indonesia|Iran|Iraq|Ireland|Israel|Italy|Jamaica|Japan|Jerusalem|Jordan|Kansas|Kenya|Kingston|Kuwait|Kyoto|Las Vegas|Leeds|Leicester|Lisbon|Liverpool|London|Los Angeles|Luxembourg|Madrid|Malaysia|Manchester|Melbourne|Mexico|Miami|Milan|Monaco|Morocco|Mumbai|Munich|Nairobi|Nepal|Netherlands|New York|New Zealand|Newcastle|Nigeria|Norway|Nottingham|Oman|Orlando|Oslo|Oxford|Pakistan|Paris|Perth|Peru|Philippines|Poland|Portugal|Prague|Qatar|Reading|Rio de Janeiro|Rome|Romania|Russia|San Diego|San Francisco|Saudi Arabia|Scotland|Seattle|Singapore|South Africa|South Korea|Spain|Stockholm|Sweden|Switzerland|Sydney|Taiwan|Thailand|Tokyo|Toronto|Tunisia|Turkey|Ukraine|Uruguay|Vancouver|Venice|Vietnam|Wales|Warsaw|Washington|Wellington|York|Zambia|Zimbabwe");
+        add("Animal","Aardvark|Albatross|Alligator|Alpaca|Anaconda|Ant|Anteater|Antelope|Ape|Armadillo|Baboon|Badger|Bat|Bear|Beaver|Bee|Beetle|Bison|Blue whale|Bobcat|Buffalo|Butterfly|Camel|Capybara|Cat|Caterpillar|Cheetah|Chimpanzee|Chicken|Clam|Cobra|Cod|Cougar|Cow|Coyote|Crab|Crocodile|Crow|Deer|Dingo|Dog|Dolphin|Donkey|Dove|Dragonfly|Duck|Eagle|Echidna|Eel|Elephant|Emu|Falcon|Ferret|Finch|Flamingo|Fly|Fox|Frog|Gazelle|Gecko|Gerbil|Giraffe|Goat|Goose|Gorilla|Grasshopper|Guinea pig|Hamster|Hare|Hawk|Hedgehog|Heron|Hippo|Hippopotamus|Horse|Hyena|Ibis|Iguana|Impala|Jackal|Jaguar|Jellyfish|Kangaroo|Kingfisher|Kiwi|Koala|Komodo dragon|Ladybird|Ladybug|Lemur|Leopard|Lion|Lizard|Llama|Lobster|Lynx|Macaw|Magpie|Manatee|Meerkat|Mole|Monkey|Moose|Mosquito|Moth|Mouse|Mule|Narwhal|Newt|Nightingale|Octopus|Opossum|Orangutan|Orca|Ostrich|Otter|Owl|Ox|Panda|Panther|Parrot|Peacock|Pelican|Penguin|Pig|Pigeon|Platypus|Polar bear|Porcupine|Puffin|Rabbit|Raccoon|Rat|Raven|Reindeer|Rhinoceros|Rhino|Robin|Salmon|Scorpion|Seahorse|Seal|Shark|Sheep|Shrimp|Skunk|Sloth|Snail|Snake|Sparrow|Spider|Squid|Squirrel|Starfish|Swan|Tapir|Tiger|Toad|Toucan|Tortoise|Trout|Turkey|Turtle|Vulture|Walrus|Wasp|Weasel|Whale|Wolf|Wombat|Woodpecker|Yak|Zebra");
+        add("Thing","Air conditioner|Alarm clock|Airplane|Aeroplane|Anchor|Apron|Armchair|Axe|Backpack|Bag|Ball|Balloon|Basket|Bed|Bell|Belt|Bench|Bicycle|Bin|Blanket|Board|Book|Bottle|Bowl|Box|Bracelet|Broom|Brush|Bucket|Button|Cabinet|Calculator|Calendar|Camera|Candle|Car|Card|Carpet|Chair|Chalk|Clock|Coat|Comb|Computer|Couch|Cup|Curtain|Cushion|Desk|Diary|Dish|Door|Drawer|Drill|Drum|Dustbin|Envelope|Eraser|Fan|Fence|File|Flag|Flashlight|Flute|Fork|Fridge|Frying pan|Funnel|Game console|Garden hose|Glass|Globe|Gloves|Glue|Guitar|Hammer|Handbag|Hat|Headphones|Helicopter|Helmet|Hose|Iron|Jacket|Jar|Jug|Kettle|Key|Keyboard|Kite|Knife|Ladder|Lamp|Laptop|Light bulb|Lock|Lunchbox|Map|Mask|Mat|Microphone|Microwave|Mirror|Mobile phone|Mop|Motorcycle|Mouse|Mug|Nail|Necklace|Needle|Notebook|Oven|Paintbrush|Pan|Paper|Pen|Pencil|Phone|Piano|Picture|Pillow|Plate|Plug|Poster|Printer|Puzzle|Radio|Rake|Ring|Rope|Ruler|Rucksack|Scarf|Scissors|Screwdriver|Shirt|Shoe|Shovel|Sink|Skateboard|Soap|Socks|Sofa|Speaker|Spoon|Stapler|Suitcase|Table|Tablet|Tape|Telephone|Television|Tent|Tie|Tissue|Toaster|Toothbrush|Torch|Towel|Train|Tray|Trophy|Umbrella|Vacuum cleaner|Vase|Violin|Wallet|Washing machine|Watch|Water bottle|Wheel|Whistle|Window|Wrench|Zip|Zipper");
+        add("Food","Apple|Apricot|Artichoke|Asparagus|Avocado|Bagel|Banana|Beans|Beef|Beetroot|Biscuit|Blueberry|Bread|Broccoli|Burger|Butter|Cabbage|Cake|Carrot|Cauliflower|Celery|Cheese|Cherry|Chicken|Chips|Chocolate|Cinnamon|Coconut|Cookie|Corn|Crab|Cucumber|Curry|Dates|Doughnut|Duck|Dumpling|Egg|Eggplant|Eclair|Falafel|Fig|Fish|Focaccia|French fries|Garlic|Ginger|Grapes|Grapefruit|Guava|Ham|Honey|Hot dog|Hummus|Ice cream|Icing|Jackfruit|Jam|Jelly|Kale|Kebab|Kiwi|Lamb|Lasagna|Leek|Lemon|Lettuce|Lime|Lobster|Mango|Marshmallow|Melon|Muffin|Mushroom|Mustard|Nectarine|Noodles|Nachos|Oats|Olives|Onion|Orange|Oyster|Pancake|Papaya|Pasta|Peach|Peanut|Pear|Peas|Pepper|Pineapple|Pizza|Plum|Popcorn|Pork|Potato|Pretzel|Pumpkin|Quiche|Radish|Raspberry|Rice|Roast beef|Salad|Salmon|Salsa|Sandwich|Sausage|Soup|Spaghetti|Spinach|Steak|Strawberry|Sushi|Sweet potato|Taco|Toast|Tomato|Tuna|Turkey|Vanilla|Waffle|Watermelon|Yam|Yogurt|Zucchini");
+        add("Job","Accountant|Actor|Actress|Architect|Artist|Astronaut|Baker|Barber|Bartender|Builder|Bus driver|Butcher|Carpenter|Cashier|Chef|Cleaner|Coach|Composer|Cook|Dentist|Designer|Detective|Doctor|Driver|Electrician|Engineer|Farmer|Firefighter|Fisherman|Florist|Gardener|Graphic designer|Hairdresser|Historian|Illustrator|Instructor|Janitor|Journalist|Judge|Lawyer|Lecturer|Librarian|Mechanic|Midwife|Musician|Nurse|Nutritionist|Optician|Painter|Paramedic|Pharmacist|Photographer|Pilot|Plumber|Police officer|Postal worker|Professor|Programmer|Receptionist|Reporter|Researcher|Scientist|Security guard|Singer|Social worker|Surgeon|Tailor|Teacher|Technician|Translator|Travel agent|Veterinarian|Vet|Waiter|Waitress|Writer|Zookeeper");
+        add("Sport","Archery|Athletics|American football|Badminton|Baseball|Basketball|Bowling|Boxing|Canoeing|Cricket|Cycling|Darts|Diving|Equestrian|Fencing|Football|Figure skating|Golf|Gymnastics|Handball|Hockey|Horse racing|Ice hockey|Ice skating|Judo|Karate|Kayaking|Kickboxing|Lacrosse|Long jump|Marathon|Motocross|Netball|Paddleboarding|Parkour|Polo|Rowing|Rugby|Running|Sailing|Skateboarding|Skiing|Snowboarding|Soccer|Softball|Squash|Surfing|Swimming|Table tennis|Taekwondo|Tennis|Track and field|Triathlon|Volleyball|Weightlifting|Wrestling");
+        add("Country","Afghanistan|Albania|Algeria|Andorra|Angola|Argentina|Armenia|Australia|Austria|Azerbaijan|Bahamas|Bahrain|Bangladesh|Barbados|Belgium|Belize|Benin|Bhutan|Bolivia|Botswana|Brazil|Brunei|Bulgaria|Burundi|Cambodia|Cameroon|Canada|Chad|Chile|China|Colombia|Comoros|Costa Rica|Croatia|Cuba|Cyprus|Czechia|Denmark|Djibouti|Dominica|Dominican Republic|Ecuador|Egypt|El Salvador|Estonia|Eswatini|Ethiopia|Fiji|Finland|France|Gabon|Gambia|Georgia|Germany|Ghana|Greece|Grenada|Guatemala|Guinea|Guyana|Haiti|Honduras|Hungary|Iceland|India|Indonesia|Iran|Iraq|Ireland|Israel|Italy|Jamaica|Japan|Jordan|Kazakhstan|Kenya|Kiribati|Kuwait|Kyrgyzstan|Laos|Latvia|Lebanon|Lesotho|Liberia|Libya|Liechtenstein|Lithuania|Luxembourg|Madagascar|Malawi|Malaysia|Maldives|Mali|Malta|Mauritania|Mauritius|Mexico|Moldova|Monaco|Mongolia|Montenegro|Morocco|Mozambique|Myanmar|Namibia|Nauru|Nepal|Netherlands|New Zealand|Nicaragua|Niger|Nigeria|North Macedonia|Norway|Oman|Pakistan|Palau|Panama|Papua New Guinea|Paraguay|Peru|Philippines|Poland|Portugal|Qatar|Romania|Russia|Rwanda|Samoa|San Marino|Saudi Arabia|Senegal|Serbia|Seychelles|Singapore|Slovakia|Slovenia|Somalia|South Africa|South Korea|South Sudan|Spain|Sri Lanka|Sudan|Suriname|Sweden|Switzerland|Syria|Tajikistan|Tanzania|Thailand|Timor Leste|Togo|Tonga|Trinidad and Tobago|Tunisia|Turkey|Turkmenistan|Tuvalu|Uganda|Ukraine|United Arab Emirates|United Kingdom|United States|Uruguay|Uzbekistan|Vanuatu|Vatican City|Venezuela|Vietnam|Yemen|Zambia|Zimbabwe");
+        alias("Animal","hippo","hippopotamus");alias("Animal","rhino","rhinoceros");alias("Animal","ladybug","ladybird");
+        alias("Thing","airplane","aeroplane");alias("Thing","zipper","zip");alias("Job","vet","veterinarian");
+        alias("Food","doughnut","doughnut");alias("Food","donut","doughnut");alias("Food","yoghurt","yogurt");alias("Food","lasagne","lasagna");
+        alias("Country","usa","United States");alias("Country","uk","United Kingdom");alias("Place","nyc","New York");
+    }
+    static String clean(String s){if(s==null)return "";s=s.replaceAll("[\\p{Cntrl}§]"," ").strip();return s.length()>64?s.substring(0,64):s;}
+    static String key(String s){return Normalizer.normalize(clean(s),Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
+    private static void add(String category,String words){
+        var map=new LinkedHashMap<String,String>();for(String word:words.split("\\|")){word=word.strip();map.put(key(word),word);}WORDS.put(category,map);
+    }
+    private static void alias(String category,String alias,String canonical){WORDS.get(category).put(key(alias),canonical);}
+    static String canonical(String category,String text,char letter){
+        String k=key(text);if(k.isEmpty()||k.charAt(0)!=Character.toLowerCase(letter))return "";
+        return WORDS.getOrDefault(category,Map.of()).getOrDefault(k,"");
+    }
+    static List<String> options(String category,char letter){
+        return WORDS.getOrDefault(category,Map.of()).entrySet().stream().filter(e->!e.getKey().isEmpty()&&e.getKey().charAt(0)==Character.toLowerCase(letter)).map(Map.Entry::getValue).distinct().toList();
+    }
+    static List<Round> rounds(Random random){
+        var possible=new ArrayList<Character>();
+        for(char c='A';c<='Z';c++){final char l=c;if(CORE.stream().allMatch(cat->options(cat,l).size()>=3)&&EXTRA.stream().anyMatch(cat->options(cat,l).size()>=3))possible.add(c);}
+        Collections.shuffle(possible,random);
+        var rounds=new ArrayList<Round>();String last="";
+        for(int i=0;i<ROUNDS;i++){char l=possible.get(i);var extras=new ArrayList<String>();for(String cat:EXTRA)if(options(cat,l).size()>=3)extras.add(cat);
+            if(extras.size()>1)extras.remove(last);String next=extras.get(random.nextInt(extras.size()));last=next;
+            var cats=new ArrayList<>(CORE);cats.add(next);rounds.add(new Round(l,List.copyOf(cats)));}
+        return List.copyOf(rounds);
+    }
+    static Map<String,List<Answer>> score(Round round,Map<String,List<String>> submissions){
+        var result=new LinkedHashMap<String,List<Answer>>();
+        var normalized=new LinkedHashMap<String,List<String>>();
+        for(var entry:submissions.entrySet()){
+            var values=new ArrayList<String>();for(int i=0;i<round.categories.size();i++){String text=i<entry.getValue().size()?entry.getValue().get(i):"";values.add(key(canonical(round.categories.get(i),text,round.letter)));}normalized.put(entry.getKey(),values);
+        }
+        for(var entry:submissions.entrySet()){
+            var answers=new ArrayList<Answer>();for(int i=0;i<round.categories.size();i++){
+                String raw=i<entry.getValue().size()?clean(entry.getValue().get(i)):"";String k=normalized.get(entry.getKey()).get(i);
+                int count=0;if(!k.isEmpty())for(var values:normalized.values())if(k.equals(values.get(i)))count++;
+                answers.add(new Answer(raw,k.isEmpty()?0:count==1?10:5,!k.isEmpty()));
+            }result.put(entry.getKey(),List.copyOf(answers));
+        }return result;
+    }
+    static int dictionarySize(){return WORDS.values().stream().mapToInt(Map::size).sum();}
+}
