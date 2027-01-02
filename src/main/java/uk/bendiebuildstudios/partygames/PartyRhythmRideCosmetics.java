@@ -99,6 +99,8 @@ public final class PartyRhythmRideCosmetics {
         // A missing/invalid Deadpool snapshot falls back to the synthetic katana, not a global saber.
         return decodeSlot(deadpool,side);
     }
+    /** Keep configured resource-pack items and shop weapon choices in every hit style. */
+    static boolean hasPresentationModel(int side){return !stack(side).isEmpty()||RideShop.customSaber();}
     public static boolean overrideHands(){return PartyRhythmRide.controlsActive();}
     private static boolean mainIsLeft(LocalPlayer p){return p.getMainArm()==HumanoidArm.LEFT;}
     public static ItemStack mainHand(LocalPlayer p){return stack(mainIsLeft(p)?0:1);}
@@ -137,7 +139,7 @@ public final class PartyRhythmRideCosmetics {
         if(!PartyRhythmRide.controlsActive())return;var mc=Minecraft.getInstance();boolean overlay=tunnel||!mc.options.getCameraType().isFirstPerson();
         int w=g.guiWidth(),h=g.guiHeight(),size=Math.max(32,Math.min(64,h/4));
         for(int side=0;side<2;side++){
-            ItemStack stack=stack(side);if(!overlay&&!stack.isEmpty())continue;
+            ItemStack stack=stack(side);if(PartyRhythmRide.alternateHitPresentation()&&stack.isEmpty()&&!RideShop.customSaber())continue;if(!overlay&&!stack.isEmpty())continue;
             float swing=swingProgress(side);float whip=(float)Math.sin(swing*Math.PI);
             float x=side==0?w*.16f:w*.84f;float y=h-size*.34f-whip*size*.75f;
             var pose=g.pose();pose.pushMatrix();pose.translate(x,y);pose.rotate((side==0?-1:1)*(.28f+whip*.88f));

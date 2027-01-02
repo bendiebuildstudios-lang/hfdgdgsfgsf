@@ -81,6 +81,10 @@ jobs:
           bash tests/ride-authored-lights-smoke.sh
           bash tests/ride-escape-smoke.sh
           bash tests/ride-pitch-smoke.sh
+          bash tests/ride-hit-presentation-smoke.sh
+          mkdir -p /tmp/ride-hit-style-ui
+          javac -d /tmp/ride-hit-style-ui tests/RideHitStyleUiSmoke.java
+          java -cp /tmp/ride-hit-style-ui uk.bendiebuildstudios.partygames.RideHitStyleUiSmoke
           mkdir -p /tmp/ride-browser-origin
           javac -d /tmp/ride-browser-origin src/main/java/uk/bendiebuildstudios/partygames/RideBrowserOrigin.java tests/RideBrowserOriginSmoke.java
           java -cp /tmp/ride-browser-origin uk.bendiebuildstudios.partygames.RideBrowserOriginSmoke
