@@ -3,7 +3,7 @@ public final class HungerPowerupSmoke {
     public static void main(String[] args){
         var p=new HungerPowerupTimers();p.big(600,1);
         int shield=0;for(int i=0;i<20;i++)shield=p.tick(shield,true,true);
-        if(shield!=1||p.scale()!=1.5f||p.ticks()!=580)throw new AssertionError("big effect first passive shield pulse");
+        if(shield!=1||p.scale()!=.75f||p.ticks()!=580)throw new AssertionError("big effect first passive shield pulse");
         for(int i=0;i<580;i++)shield=p.tick(shield,true,true);
         if(shield!=20||p.scale()!=1f||p.ticks()!=0)throw new AssertionError("shield capped and big expires");
         p.big(300,1);p.mini();p.jetpack(20);

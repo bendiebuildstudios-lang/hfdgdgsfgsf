@@ -30,6 +30,13 @@ final class HungerRules {
         return !participantPads.isEmpty() && participantPads.stream().noneMatch(java.util.Objects::isNull)
             && registered.containsAll(participantPads) && new HashSet<>(participantPads).size()==participantPads.size();
     }
+    static boolean potionLoot(String itemId,String name,boolean shieldDrink){
+        if(shieldDrink)return true;
+        String item=itemId==null?"":itemId.toLowerCase(java.util.Locale.ROOT);
+        String title=name==null?"":name.toLowerCase(java.util.Locale.ROOT);
+        return item.equals("minecraft:potion")||item.equals("minecraft:splash_potion")||item.equals("minecraft:lingering_potion")||item.equals("minecraft:glass_bottle")||title.contains("potion");
+    }
+    static boolean allowPotionDrop(boolean rare,Random random){return random.nextInt(100)<(rare?15:8);}
     static int chooseRarity(boolean rare,boolean[] available,Random random){
         int[] weights=rare?new int[]{10,20,32,24,10,4}:new int[]{55,28,12,4,1,1};
         int total=0;for(int r=0;r<weights.length;r++)if(available[r])total+=weights[r];

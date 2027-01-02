@@ -61,19 +61,13 @@ final class ScopedMapCommands {
         for(var child:original.getChildren())root.then(child);
         return root;
     }
-    private static void botAliases(CommandNode<FabricClientCommandSource> target,CommandNode<FabricClientCommandSource> bots){
+    private static void botAliases(CommandNode<FabricClientCommandSource> target,Scope scope){
         if(target==null)return;
-        target.addChild(alias("addbot",bots.getChild("invite")).build());
-        target.addChild(alias("removebot",bots.getChild("remove")).build());
-        target.addChild(alias("listbots",bots.getChild("list")).build());
-        target.addChild(alias("bots",bots.getChild("list")).build());
-    }
-    private static RequiredArgumentBuilder<FabricClientCommandSource,String> botName(CommandNode<FabricClientCommandSource> botSpawn,Scope scope){
-        // Reuse the registry autocomplete; placement registers and saves in one operation.
-        var original=(ArgumentCommandNode<FabricClientCommandSource,?>)botSpawn.getChild("name");
-        var result=ClientCommands.argument("name",StringArgumentType.word());
-        if(original.getCustomSuggestions()!=null)result.suggests(original.getCustomSuggestions());
-        return result.executes(c->active(scope,c.getSource())?PracticeBots.placeNamed(c.getSource(),arg(c,"name")):0);
+        target.addChild(ArenaPracticeBots.placeCommand("addbot",scope.game()).build());
+        target.addChild(ArenaPracticeBots.placeCommand("placebot",scope.game()).build());
+        target.addChild(ClientCommands.literal("removebot").then(ClientCommands.argument("name",StringArgumentType.greedyString()).suggests((c,b)->SharedSuggestionProvider.suggest(ArenaPracticeBots.choices(scope.game()),b)).executes(c->ArenaPracticeBots.disable(scope.game(),c.getSource(),arg(c,"name")))).build());
+        target.addChild(ClientCommands.literal("listbots").executes(c->ArenaPracticeBots.list(scope.game(),c.getSource())).build());
+        target.addChild(ArenaPracticeBots.commands(scope.game()).build());
     }
     private static int test(Scope scope,CommandContext<FabricClientCommandSource> c,String name){
         var s=c.getSource();
@@ -124,7 +118,7 @@ final class ScopedMapCommands {
         for(String label:List.of("warp","setwarp"))root.then(ClientCommands.literal(label).then(ClientCommands.argument("command",StringArgumentType.greedyString()).executes(c->active(scope,c.getSource())?PartyMapEditor.setWarp("",arg(c,"command"),c.getSource()):0)));
         root.then(ClientCommands.literal("setwarpmap").then(mapArg(scope).then(ClientCommands.argument("command",StringArgumentType.greedyString()).executes(c->named(scope,arg(c,"name"),c.getSource())?PartyMapEditor.setWarp(arg(c,"name"),arg(c,"command"),c.getSource()):0))));
         if(scope.game()!=PartyMinigameState.Game.HOT_POTATO){
-            root.then(ClientCommands.literal("placebot").executes(c->active(scope,c.getSource())?PracticeBots.placeNamed(c.getSource(),null):0).then(botName(bots.getChild("spawn"),scope)));
+            root.then(ArenaPracticeBots.placeCommand("placebot",scope.game()));root.then(ArenaPracticeBots.placeCommand("addbot",scope.game()));root.then(ArenaPracticeBots.commands(scope.game()));
             root.then(ClientCommands.literal("setbot").then(ClientCommands.argument("id",StringArgumentType.word()).executes(c->active(scope,c.getSource())?PartyMapEditor.setBotSpawn(arg(c,"id"),c.getSource()):0)));
             root.then(guarded(scope,"removebot",s->PartyMapEditor.removeBot(scope.mode(),s)));
         }
@@ -150,7 +144,7 @@ final class ScopedMapCommands {
     }
     static void register(CommandDispatcher<FabricClientCommandSource> dispatcher){
         var root=dispatcher.getRoot();var bots=PracticeBots.commands().build();
-        for(var scope:SCOPES){dispatcher.register(map(scope,bots));if(scope.game()!=PartyMinigameState.Game.HOT_POTATO)botAliases(root.getChild(scope.mode()),bots);}
+        for(var scope:SCOPES){dispatcher.register(map(scope,bots));if(scope.game()!=PartyMinigameState.Game.HOT_POTATO)botAliases(root.getChild(scope.mode()),scope);}
         // Independent setup managers already scope their own maps and permissions.
         var amap=root.getChild("amap");
         if(amap!=null)for(String mode:List.of("ride","toystory","lava","memoryfour","memorybuilders","buildguess","hangmandisplay")){

@@ -411,10 +411,13 @@ public final class PartyGamesWorldRenderer {
         var c=Minecraft.getInstance();
         if(c.level==null)return;
         if(HungerGamesMapManager.previewPracticeBots()){
-            for(var bot:PracticeBots.roster()){
+            for(var bot:ArenaPracticeBots.roster(PartyMinigameState.Game.HUNGER_GAMES)){
                 var pos=HungerGamesMapManager.botSpawn(bot.slot());if(pos==null)continue;
+                var bodySkin=PartyLobbySkins.skin(new PartyServerLobby.Member(bot.name(),null,false,false));
                 var npc=new PartySkinPlayer(c.level,new com.mojang.authlib.GameProfile(
-                    java.util.UUID.nameUUIDFromBytes(("hg-preview:"+bot.slot()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),bot.name()));
+                    java.util.UUID.nameUUIDFromBytes(("hg-preview:"+bot.slot()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),bot.name())){
+                    @Override public net.minecraft.world.entity.player.PlayerSkin getSkin(){return bodySkin;}
+                };
                 npc.setPos(pos.getX()+.5,pos.getY(),pos.getZ()+.5);npc.setId(-78200-bot.slot());
                 var render=c.getEntityRenderDispatcher().extractEntity(npc,1f);
                 render.x=pos.getX()+.5;render.y=pos.getY();render.z=pos.getZ()+.5;render.lightCoords=FULL_BRIGHT;
@@ -423,11 +426,16 @@ public final class PartyGamesWorldRenderer {
             return;
         }
         if(!PartyMinigameState.active()||PartyMinigameState.game()!=PartyMinigameState.Game.HUNGER_GAMES||PartyMinigameState.hungerTraining())return;
+        var hungerRoster=PartyMinigameState.hungerLobbyMembers();
         for(var p:PartyMinigameState.players())if(p.alive&&(p.botPositionSet||p.hungerKnocked)){
             var entity=PartyMinigameState.matchEntity(p);
             if(!p.botPositionSet&&entity==null)continue;
             var profile=entity==null?new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes(p.id.getBytes(java.nio.charset.StandardCharsets.UTF_8)),p.name.replace(" ","_")):entity.getGameProfile();
-            var npc=new PartySkinPlayer(c.level,profile);
+            var skinMember=hungerRoster.stream().filter(m->m.name().equalsIgnoreCase(p.name)).findFirst().orElse(new PartyServerLobby.Member(p.name,null,false,false));
+            var bodySkin=PartyLobbySkins.skin(skinMember);
+            var npc=new PartySkinPlayer(c.level,profile){
+                @Override public net.minecraft.world.entity.player.PlayerSkin getSkin(){return bodySkin;}
+            };
             double x=p.botPositionSet?p.botX:entity.getX(),y=p.botPositionSet?p.botY:entity.getY(),z=p.botPositionSet?p.botZ:entity.getZ();
             if(entity!=null){npc.setYRot(entity.getYRot());npc.setYHeadRot(entity.getYRot());npc.yBodyRot=entity.getYRot();}
             npc.setPos(x,y,z);npc.setId(-78000-Math.abs(p.id.hashCode()%1000));
@@ -458,7 +466,7 @@ public final class PartyGamesWorldRenderer {
             if(mc.level!=null&&model!=null&&model.type()==HungerArsenal.Type.GUN){
                 var state=new ItemStackRenderState();
                 mc.getItemModelResolver().updateForTopItem(state,model.preview(),ItemDisplayContext.FIXED,mc.level,null,0);
-                poseStack.pushPose();poseStack.translate(.39,1.19,-.15);poseStack.scale(.65f,.65f,.65f);
+                poseStack.pushPose();poseStack.translate(.39,1.19,-.15);HungerModelFits.applyGun(poseStack,model.id());poseStack.scale(.65f,.65f,.65f);
                 state.submit(poseStack,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);poseStack.popPose();
             }
             poseStack.popPose();
@@ -556,7 +564,7 @@ public final class PartyGamesWorldRenderer {
             var item=new ItemStackRenderState();
             c.getItemModelResolver().updateForTopItem(item,displayed,ItemDisplayContext.FIXED,c.level,null,0);
             pose.pushPose();pose.translate(shot.pos().x,shot.pos().y,shot.pos().z);
-            pose.mulPose(Axis.YP.rotationDegrees(shot.age()*24));float scale=bullet?.24f:.5f;pose.scale(scale,scale,scale);
+            pose.mulPose(Axis.YP.rotationDegrees(shot.age()*24));if(bullet)HungerModelFits.applyBullet(pose,model.id());float scale=bullet?.24f:.5f;pose.scale(scale,scale,scale);
             item.submit(pose,context.submitNodeCollector(),FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0);pose.popPose();
         }
     }

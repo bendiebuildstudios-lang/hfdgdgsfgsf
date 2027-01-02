@@ -12,7 +12,7 @@ public final class HungerPowerupTimers {
     public int shieldClock(){return shieldClock;}
     public int jetpackTicks(){return jetpackTicks;}
     public int miniTicks(){return mode==MINI?ticks:0;}
-    public float scale(){return mode==BIG?1.5f:mode==MINI?.5f:1f;}
+    public float scale(){return mode==BIG?.75f:mode==MINI?.5f:1f;}
     public void big(int duration,int gain){mode=BIG;ticks=clamp(duration,1,MAX_TICKS);shieldPerSecond=clamp(gain,0,20);shieldClock=0;}
     public void mini(){mode=MINI;ticks=MINI_TICKS;shieldClock=0;shieldPerSecond=0;}
     public void jetpack(int duration){jetpackTicks=clamp(duration,1,MAX_TICKS);}

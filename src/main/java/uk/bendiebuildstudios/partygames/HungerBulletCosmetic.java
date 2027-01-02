@@ -104,6 +104,11 @@ final class HungerBulletCosmetic {
         String value=valid(model)?model:"";Map<String,String> next=decodeOverrides(guns,value);
         if(!round.equals(value)||!roundGuns.equals(next)){round=value;roundGuns=next;decoded.clear();decodedLevel=null;}
     }
+    static ItemStack savedPreview(String gunId){
+        load();String model=savedGuns.getOrDefault(gunId,saved);
+        var stack=model.isEmpty()?ItemStack.EMPTY:RideCosmeticSnapshot.decode(model);
+        return stack.isEmpty()?new ItemStack(Items.IRON_NUGGET):stack;
+    }
     static ItemStack preview(String gunId){
         String model=roundGuns.getOrDefault(gunId,round);
         if(model.isEmpty())return new ItemStack(Items.IRON_NUGGET);

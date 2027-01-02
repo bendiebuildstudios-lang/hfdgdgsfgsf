@@ -149,7 +149,9 @@ public final class HungerArsenal {
     public static synchronized Model loot(boolean rare,Random random){
         if(ROUND.isEmpty())return null;
         var groups=new java.util.EnumMap<Rarity,List<Model>>(Rarity.class);
-        for(Model m:ROUND.values())groups.computeIfAbsent(m.rarity(),r->new ArrayList<>()).add(m);
+        boolean allowPotions=HungerRules.allowPotionDrop(rare,random);
+        for(Model m:ROUND.values())if(allowPotions||!HungerRules.potionLoot(m.itemId(),m.name(),m.type()==Type.SHIELD))groups.computeIfAbsent(m.rarity(),r->new ArrayList<>()).add(m);
+        if(groups.isEmpty())for(Model m:ROUND.values())groups.computeIfAbsent(m.rarity(),r->new ArrayList<>()).add(m);
         boolean[] available=new boolean[Rarity.values().length];
         for(Rarity r:groups.keySet())available[r.ordinal()]=true;
         int choice=HungerRules.chooseRarity(rare,available,random);

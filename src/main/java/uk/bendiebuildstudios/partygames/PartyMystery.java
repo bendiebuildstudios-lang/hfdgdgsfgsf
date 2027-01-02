@@ -27,6 +27,7 @@ final class PartyMystery {
     }
     static void begin(List<PlayerState> roster,List<PartyMapEditor.Point> floor,boolean solo){
         cursor=age=0;resetBow();drops.clear();floors.clear();floors.addAll(floor);Collections.shuffle(floors);
+        if(solo&&roster.size()==1){var only=roster.get(0);only.role="killer".equals(practiceRole)?"KILLER":"INNOCENT";only.score=0;return;}
         int local=roster.indexOf(PartyMinigameState.player(PartyMinigameState.localPlayerId()));
         var killer=roster.get(PartyMysteryRules.killerIndex(roster.size(),local,solo,practiceRole,new Random()));
         for(var p:roster){

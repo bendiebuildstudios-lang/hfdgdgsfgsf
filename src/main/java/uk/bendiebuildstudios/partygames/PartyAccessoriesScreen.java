@@ -20,20 +20,30 @@ final class PartyAccessoriesScreen extends Screen {
     private final Map<Pair,HatFit> drafts=new LinkedHashMap<>();
     // PartyPetHats only uses this override during extraction of the studio preview.
     static HatFit preview;
+    private final boolean hunger;
     private int pet,item;
     private String status="";
     private int x,y,panelW,panelH,previewW,controlsX,controlsW,rowY,step,buttonH,footerY;
 
-    PartyAccessoriesScreen(){
-        super(Component.literal("Accessory fitting studio"));
-        for(String id:CosmeticProfile.npcPets())if(!pets.contains(id))pets.add(id);
-        for(String id:CosmeticProfile.customHatIds())if(!items.contains(id))items.add(id);
-        pet=Math.max(0,pets.indexOf(CosmeticProfile.equipped()));
-        item=Math.max(0,items.indexOf(CosmeticProfile.equippedAccessory()));
+    PartyAccessoriesScreen(){this(false);}
+    PartyAccessoriesScreen(boolean hunger){
+        super(Component.literal(hunger?"HG / BR fitting studio":"Accessory fitting studio"));
+        this.hunger=hunger;
+        if(hunger){
+            pets.clear();pets.add("default");
+            HungerArsenal.models().stream().filter(m->m.type()==HungerArsenal.Type.GUN).forEach(m->pets.add(m.id()));
+            items.clear();items.add("bullet");items.add("gun");
+        }else{
+            for(String id:CosmeticProfile.npcPets())if(!pets.contains(id))pets.add(id);
+            for(String id:CosmeticProfile.customHatIds())if(!items.contains(id))items.add(id);
+            pet=Math.max(0,pets.indexOf(CosmeticProfile.equipped()));
+            item=Math.max(0,items.indexOf(CosmeticProfile.equippedAccessory()));
+        }
     }
     private Pair pair(){return new Pair(pets.get(pet),items.get(item));}
-    private static HatFit defaultFit(Pair p){return PartyPetHats.defaultFit(p.pet(),p.item());}
-    private static HatFit savedFit(Pair p){
+    private HatFit defaultFit(Pair p){return hunger?HungerModelFits.DEFAULT:PartyPetHats.defaultFit(p.pet(),p.item());}
+    private HatFit savedFit(Pair p){
+        if(hunger)return HungerModelFits.saved(p.pet(),p.item());
         HatFit saved=CosmeticProfile.adjustment(p.pet(),p.item());
         return saved==null?defaultFit(p):saved;
     }
@@ -46,6 +56,7 @@ final class PartyAccessoriesScreen extends Screen {
     private void select(boolean selectPet,int dir){
         if(selectPet)pet=Math.floorMod(pet+dir,pets.size());
         else item=Math.floorMod(item+dir,items.size());
+        if(hunger&&pet==0)item=0;
         status="";
     }
     private void adjust(int axis,int direction){
@@ -61,7 +72,7 @@ final class PartyAccessoriesScreen extends Screen {
         for(var entry:new ArrayList<>(drafts.entrySet())){
             Pair p=entry.getKey();
             HatFit fit=entry.getValue();
-            if(CosmeticProfile.saveAdjustment(p.pet(),p.item(),fit.equals(defaultFit(p))?null:fit))drafts.remove(p);
+            if(hunger?HungerModelFits.save(p.pet(),p.item(),fit):CosmeticProfile.saveAdjustment(p.pet(),p.item(),fit.equals(defaultFit(p))?null:fit))drafts.remove(p);
             else failed=true;
         }
         if(failed){status="Some fits could not be saved";return;}
@@ -108,7 +119,7 @@ final class PartyAccessoriesScreen extends Screen {
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
         g.fill(x,y,x+panelW,y+panelH,0xf0122034);
         g.fill(x,y,x+panelW,y+2,0xff54dfc7);
-        g.centeredText(font,Component.literal("ACCESSORY FITTING STUDIO"),width/2,y+7,0xff75efda);
+        g.centeredText(font,Component.literal(hunger?"HG / BR MODEL FITTING":"ACCESSORY FITTING STUDIO"),width/2,y+7,0xff75efda);
         int px=x+7,py=rowY,pw=previewW,ph=footerY-py-5;
         g.fill(px,py,px+pw,py+ph,0xff223852);
         g.centeredText(font,Component.literal("LIVE PREVIEW"),px+pw/2,py+4,0xff9fdfd9);
@@ -119,19 +130,30 @@ final class PartyAccessoriesScreen extends Screen {
         Pair p=pair();
         // Use a stable facing whilst clicking the movement controls, but allow inspection
         // from other angles by moving the pointer inside the preview.
-        preview=fit;
-        try{PartyGamesGameScreen.drawPetPreviewAt(g,font,left,top,look?mx:px+pw/2,look?my:py+ph/2,scale,p.pet(),p.item(),"",false);}
-        finally{preview=null;}
+        if(hunger){
+            var model=HungerArsenal.resolve(HungerArsenal.models(),p.pet());
+            var stack=p.item().equals("bullet")?HungerBulletCosmetic.savedPreview(p.pet()):model==null?net.minecraft.world.item.ItemStack.EMPTY:model.preview();
+            int cx=px+pw/2,cy=py+(ph-26)/2;g.fill(cx-1,py+18,cx+1,py+ph-35,0x6068a9b9);g.fill(px+8,cy,px+pw-8,cy+1,0x6068a9b9);
+            float size=Math.max(1,Math.min(pw,ph-46)*.52f)*(float)fit.scale()/(float)Math.max(.5,1+fit.z()*.2);
+            var pose=g.pose();pose.pushMatrix();
+            try{pose.translate(cx+(float)fit.x()*23,cy-(float)fit.height()*23);pose.rotate((float)Math.toRadians(-fit.rotation()));pose.scale(size/16f,size/16f);g.item(stack,-8,-8);}
+            finally{pose.popMatrix();}
+        }else{
+            preview=fit;
+            try{PartyGamesGameScreen.drawPetPreviewAt(g,font,left,top,look?mx:px+pw/2,look?my:py+ph/2,scale,p.pet(),p.item(),"",false);}
+            finally{preview=null;}
+        }
         String draftLabel=status.isBlank()?(drafts.isEmpty()?"All fits saved":drafts.size()+" unsaved fit"+(drafts.size()==1?"":"s")):status;
         g.centeredText(font,Component.literal(font.plainSubstrByWidth(draftLabel,Math.max(1,pw-6))),px+pw/2,py+ph-12,0xffffd668);
         if(ph>=140){
             g.centeredText(font,Component.literal(String.format(java.util.Locale.ROOT,"X %.2f  Y %.2f",fit.x(),fit.height())),px+pw/2,py+ph-33,0xffc8d8ea);
-            g.centeredText(font,Component.literal(String.format(java.util.Locale.ROOT,"Size %.2f",fit.scale())),px+pw/2,py+ph-23,0xffc8d8ea);
+            g.centeredText(font,Component.literal(String.format(java.util.Locale.ROOT,hunger?"Size %.2f / Z %.2f":"Size %.2f",fit.scale(),fit.z())),px+pw/2,py+ph-23,0xffc8d8ea);
         }
         var custom=CosmeticProfile.isCustomHat(p.item())?CosmeticProfile.customHat(p.item()):null;
         String label=custom==null?p.item().replace("accessory_","").replace('_',' '):custom.name();
         int center=controlsX+controlsW/2,nameW=Math.max(1,controlsW-50);
-        String petLabel=(pet+1)+"/"+pets.size()+" "+p.pet().replace('_',' ');
+        var gun=hunger?HungerArsenal.resolve(HungerArsenal.models(),p.pet()):null;
+        String petLabel=(pet+1)+"/"+pets.size()+" "+(hunger?(gun==null?"Default bullet":gun.name()):p.pet().replace('_',' '));
         String hatLabel=(item+1)+"/"+items.size()+" "+label;
         g.centeredText(font,Component.literal(font.plainSubstrByWidth(petLabel,nameW)),center,row(0)+(buttonH-8)/2,0xffffffff);
         g.centeredText(font,Component.literal(font.plainSubstrByWidth(hatLabel,nameW)),center,row(1)+(buttonH-8)/2,0xffffd668);

@@ -837,7 +837,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("use").then(ClientCommands.argument("name", StringArgumentType.word())
                     .suggests((c,b)->SharedSuggestionProvider.suggest(HungerGamesMapManager.mapNames(),b))
                     .executes(c -> HungerGamesMapManager.use(StringArgumentType.getString(c,"name"),c.getSource()))))
-                .then(ClientCommands.literal("placebot").executes(c->PracticeBots.placeHunger(c.getSource(),null)).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PracticeBots.choices(),b)).executes(c->PracticeBots.placeHunger(c.getSource(),StringArgumentType.getString(c,"name")))))
+                .then(ArenaPracticeBots.placeCommand("placebot",PartyMinigameState.Game.HUNGER_GAMES))
+                .then(ArenaPracticeBots.commands(PartyMinigameState.Game.HUNGER_GAMES))
                 .then(ClientCommands.literal("mannequin").requires(src->authorizedDeveloper())
                     .executes(c->PartyMinigameState.placeHungerMannequin(c.getSource()))
                     .then(ClientCommands.literal("remove").executes(c->PartyMinigameState.removeHungerMannequin(c.getSource())))
@@ -887,6 +888,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 branch.then(ClientCommands.literal("resetbullet").requires(src->authorizedDeveloper()).executes(c->HungerBulletCosmetic.reset("",c.getSource()))
                     .then(ClientCommands.argument("gun",StringArgumentType.greedyString()).suggests((c,b)->SharedSuggestionProvider.suggest(HungerArsenal.models().stream().filter(m->m.type()==HungerArsenal.Type.GUN).map(HungerArsenal.Model::name).toList(),b))
                         .executes(c->HungerBulletCosmetic.reset(StringArgumentType.getString(c,"gun"),c.getSource()))));
+                branch.then(ClientCommands.literal("accessories").requires(src->authorizedDeveloper()).executes(c->deferCommandScreen(()->Minecraft.getInstance().gui.setScreen(new PartyAccessoriesScreen(true)))));
                 branch.then(hungerGrantCommand());
                 branch.then(ClientCommands.literal("models").requires(src->authorizedDeveloper()).executes(c->{
                     Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new HungerArsenalScreen()));return 1;
@@ -1199,7 +1201,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 "particle_hearts","particle_sparkles","particle_stars","particle_notes","particle_fireflies",
                 "sound_default","sound_wolf","sound_dragon","sound_party","sound_robot");
             dispatcher.register(ClientCommands.literal("bcosmetics").requires(source->authorizedDeveloper())
-                .then(ClientCommands.literal("accessories").executes(c->deferCommandScreen(()->Minecraft.getInstance().gui.setScreen(new PartyAccessoriesScreen()))))
+                .then(ClientCommands.literal("accessories").executes(c->deferCommandScreen(()->Minecraft.getInstance().gui.setScreen(new PartyAccessoriesScreen()))).then(ClientCommands.literal("hg").executes(c->deferCommandScreen(()->Minecraft.getInstance().gui.setScreen(new PartyAccessoriesScreen(true))))))
                 .executes(context -> {
                     context.getSource().sendFeedback(Component.literal("§b[Accessories • fit to pet]").withStyle(Style.EMPTY.withClickEvent(new ClickEvent.RunCommand("/bcosmetics accessories"))));
                     context.getSource().sendFeedback(Component.literal("§e/bmap cosmetics setcoin • setmic • seticon <id> • setpassicon <tier> [slot] • setpassreward <tier> <id> • reclaimpass <tier> [slot] [id]"));
@@ -1330,12 +1332,14 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .executes(context -> openCommandDestination(MenuCommandRouting.Destination.HUNGER_GAMES))
                 .then(ClientCommands.literal("models").requires(src->authorizedDeveloper()).executes(c->{Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new HungerArsenalScreen()));return 1;}))
                 .then(ClientCommands.literal("cosmetics").requires(src->authorizedDeveloper()).executes(c->{Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new HungerArsenalScreen()));return 1;}))
+                .then(ClientCommands.literal("accessories").requires(src->authorizedDeveloper()).executes(c->deferCommandScreen(()->Minecraft.getInstance().gui.setScreen(new PartyAccessoriesScreen(true)))))
                 .then(ClientCommands.literal("lobby").executes(ctx->{if(PartyMinigameState.hungerLobbyActive())Minecraft.getInstance().gui.setScreen(new PartyServerLobbyScreen(true));else HungerPublicLobby.openScreen();return 1;}))
                 .then(ClientCommands.literal("solos").executes(ctx->PartyMinigameState.setHungerDuos(false)?1:0))
                 .then(ClientCommands.literal("duos").executes(ctx->PartyMinigameState.setHungerDuos(true)?1:0))
                 .then(mapTest(PartyMinigameState.Game.HUNGER_GAMES))
-                .then(ClientCommands.literal("addbot").executes(c->PracticeBots.placeHunger(c.getSource(),null)).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PracticeBots.choices(),b)).executes(c->PracticeBots.placeHunger(c.getSource(),StringArgumentType.getString(c,"name")))))
-                .then(ClientCommands.literal("placebot").executes(c->PracticeBots.placeHunger(c.getSource(),null)).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PracticeBots.choices(),b)).executes(c->PracticeBots.placeHunger(c.getSource(),StringArgumentType.getString(c,"name")))))
+                .then(ArenaPracticeBots.placeCommand("addbot",PartyMinigameState.Game.HUNGER_GAMES))
+                .then(ArenaPracticeBots.placeCommand("placebot",PartyMinigameState.Game.HUNGER_GAMES))
+                .then(ArenaPracticeBots.commands(PartyMinigameState.Game.HUNGER_GAMES))
                 .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(serverTabPlayerNames(), builder))
                     .executes(context -> PartyMinigameState.addHungerGamesPlayer(StringArgumentType.getString(context, "player"), context.getSource()))))

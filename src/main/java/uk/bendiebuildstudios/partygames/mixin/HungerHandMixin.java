@@ -29,6 +29,7 @@ public abstract class HungerHandMixin {
     @Unique private ItemStack partyGames$originalOff;
     @Unique private boolean partyGames$replaceMain;
     @Unique private boolean partyGames$replaceOff;
+    @Unique private boolean partyGames$gunFit;
     @Inject(method="submitHandsWithItems",at=@At("HEAD"),cancellable=true)
     private void partyGames$heldModel(float partial,PoseStack pose,SubmitNodeCollector collector,LocalPlayer player,int light,CallbackInfo ci){
         HungerBowVisual.end();
@@ -68,13 +69,20 @@ public abstract class HungerHandMixin {
             // Hide the real held visuals only while the virtual celebration prop is equipped.
             ci.cancel();return;
         }
-        if(!PartyRhythmRideCosmetics.overrideHands())return;
+        if(!PartyRhythmRideCosmetics.overrideHands()){
+            if(hand==InteractionHand.MAIN_HAND&&!item.isEmpty())partyGames$gunFit=uk.bendiebuildstudios.partygames.HungerModelFits.pushHeldGun(pose);
+            return;
+        }
         HumanoidArm main=player.getMainArm(),arm=hand==InteractionHand.MAIN_HAND?main:(main==HumanoidArm.LEFT?HumanoidArm.RIGHT:HumanoidArm.LEFT);
         pose.pushPose();
         renderPlayerArm(pose,collector,light,equip,swing,arm);
         pose.popPose();
         // The normal main-hand empty path would draw that arm a second time.
         if(item.isEmpty())ci.cancel();
+    }
+    @Inject(method="submitArmWithItem",at=@At("RETURN"))
+    private void partyGames$restoreGunFit(AbstractClientPlayer player,float partial,float pitch,InteractionHand hand,float swing,ItemStack item,float equip,PoseStack pose,SubmitNodeCollector collector,int light,CallbackInfo ci){
+        if(partyGames$gunFit){pose.popPose();partyGames$gunFit=false;}
     }
     /** A bow/map in the real inventory must not suppress the virtual second hand. */
     @Inject(method="evaluateWhichHandsToRender",at=@At("RETURN"),cancellable=true)

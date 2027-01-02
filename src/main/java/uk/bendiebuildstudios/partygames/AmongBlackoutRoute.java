@@ -7,8 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.chat.Component;
 
-/** World-space elevated path rendered in camera perspective above an opaque blackout.
- * The opaque layer ensures real terrain, particles, players and fog cannot peek through.
+/** World-space elevated path rendered in camera perspective over vanilla Blindness fog.
  * All geometry is local; no server effects or block changes. */
 final class AmongBlackoutRoute {
     private AmongBlackoutRoute(){}
@@ -92,7 +91,6 @@ final class AmongBlackoutRoute {
     static void hud(GuiGraphicsExtractor g,Minecraft mc,PartyMapEditor.Point panel){
         if(!PartyMinigameState.localLightsBlindness())return;
         int w=g.guiWidth(),h=g.guiHeight();
-        g.fill(0,0,w,h,0xFF000000);
         if(mc.player==null||panel==null)return;
         Camera camera=camera(mc,w,h);
         List<Vec3> points=route(mc,panel);boolean visible=false;

@@ -128,7 +128,24 @@ public final class PartyMinigameHud implements HudElement {
                 if(player!=null&&!player.alive){g.fill(x,py,x+18,py+18,0x99111111);g.centeredText(mc.font,Component.literal("×"),x+9,py+4,0xffff6666);}
                 else if(player!=null&&player.hungerKnocked){g.fill(x,py,x+18,py+18,0x99bf5d18);g.centeredText(mc.font,Component.literal("↓"),x+9,py+4,0xffffdf89);}
             }
-            if(roster.size()>shown)g.text(mc.font,Component.literal("+"+(roster.size()-shown)),g.guiWidth()-28,74,0xffffffff);
+            var roundPlayers=PartyMinigameState.players();
+            long alive=roundPlayers.stream().filter(p->p.alive).count();
+            int feedY=30+((shown+per-1)/per)*22;
+            String count=alive+" / "+roundPlayers.size()+" PLAYERS ALIVE"+(roster.size()>shown?"  +"+(roster.size()-shown)+" heads":"");
+            int wCount=mc.font.width(count);
+            g.fill(g.guiWidth()-wCount-12,feedY,g.guiWidth()-4,feedY+14,0xd9121b29);
+            g.text(mc.font,Component.literal(count),g.guiWidth()-wCount-8,feedY+3,0xffeeeeee);
+            feedY+=18;
+            long now=System.currentTimeMillis();
+            var recent=roundPlayers.stream().filter(p->!p.alive&&p.deathTime>0&&now-p.deathTime<15000).sorted(java.util.Comparator.comparingLong((PartyMinigameState.PlayerState p)->p.deathTime).reversed()).limit(4).toList();
+            for(var fallen:recent){
+                String line=fallen.hungerEliminatedBy.isBlank()?fallen.name+" was eliminated":fallen.hungerEliminatedBy+" eliminated "+fallen.name;
+                line=mc.font.plainSubstrByWidth(line,Math.max(60,Math.min(190,g.guiWidth()/2-12)));
+                int width=mc.font.width(line);
+                g.fill(g.guiWidth()-width-12,feedY,g.guiWidth()-4,feedY+14,0xc9121b29);
+                g.text(mc.font,Component.literal(line),g.guiWidth()-width-8,feedY+3,0xffff9c9c);
+                feedY+=16;
+            }
         }
     }
     private static void hungerReviveHud(GuiGraphicsExtractor g,Minecraft mc){
@@ -193,6 +210,7 @@ public final class PartyMinigameHud implements HudElement {
         if (!PartyMinigameState.active()) {
             int centre=graphics.guiWidth()/2;
             if (PartyMinigameState.showingHungerWinner()) {
+                hungerTeamHud(graphics,client);
                 String result = PartyMinigameState.winnerDetails();
                 int half = Math.max(72,client.font.width(result)/2+10);
                 graphics.fill(centre-half,28,centre+half,59,0xEA151125);
