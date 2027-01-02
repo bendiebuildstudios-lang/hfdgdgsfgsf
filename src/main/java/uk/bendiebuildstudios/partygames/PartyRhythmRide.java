@@ -674,12 +674,11 @@ public final class PartyRhythmRide {
         }
         return 30.9f;
     }
-    private static Integer previousRideFov;
     private static void restoreRideFov(Minecraft mc){
-        if(previousRideFov!=null){mc.options.fov().set(previousRideFov);previousRideFov=null;}
+        GameViewOverrides.release("ride",mc);
     }
     private static void install(Song s,Difficulty d,Arena a,String id,String host,long wall){
-        var mc=Minecraft.getInstance();loadHitSound();restoreRideFov(mc);previousRideFov=mc.options.fov().get();mc.options.fov().set(90);arena=alignStartedSeat(a);game=new RhythmEngine(s.charts().get(d),d==Difficulty.EASY?390:d==Difficulty.NORMAL?320:230,d==Difficulty.EASY?180:d==Difficulty.NORMAL?145:100,d==Difficulty.EASY?265:d==Difficulty.NORMAL?220:165);tuning=tuneFor(s.id());loadLyricOffsets();lyrics=lyricsFor(s.id());calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=s.lighting();endGlowZ=visibleGlowEnd(arena);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
+        var mc=Minecraft.getInstance();loadHitSound();restoreRideFov(mc);GameViewOverrides.acquire("ride",mc);arena=alignStartedSeat(a);game=new RhythmEngine(s.charts().get(d),d==Difficulty.EASY?390:d==Difficulty.NORMAL?320:230,d==Difficulty.EASY?180:d==Difficulty.NORMAL?145:100,d==Difficulty.EASY?265:d==Difficulty.NORMAL?220:165);tuning=tuneFor(s.id());loadLyricOffsets();lyrics=lyricsFor(s.id());calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=s.lighting();endGlowZ=visibleGlowEnd(arena);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
     }
     static void stop(boolean announce){
         RideLyricCueAudio.stop();RideLocalAudio.stop();RideHitSound.stopPlaying();
@@ -755,7 +754,7 @@ public final class PartyRhythmRide {
         if(mc.level!=world||mc.player==null||(!lyricOnly()&&!inSeat(arena))||!session.isBlank()&&(!PartyGamesRelayClient.isConnected()||!host(sessionHost))){stop(false);notice("Ride ended because you left the seat or party.");return;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){stop(false);return;}
         if(calibrating||recording||lyricMarkers!=null){calibrationInput(mc);if(game==null)return;}
-        if(!lyricOnly()&&finishedAt==0&&mc.options.fov().get()!=90)mc.options.fov().set(90);
+        if(!lyricOnly()&&finishedAt==0)GameViewOverrides.acquire("ride",mc);
         pollMouse();long t=elapsed();
         if(t>=-3000){int cue=t<0?(int)((-t+999)/1000):0;if(cue!=countdownCue&&countdownCue!=0){countdownCue=cue;mc.player.playSound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING.value(),.85f,cue==0?1.8f:1.1f);}}
         if(t>=0&&!audioStarted){audioStarted=true;Song song=SONGS.get(game.chart().id());if(song!=null&&!song.audio().isBlank()){

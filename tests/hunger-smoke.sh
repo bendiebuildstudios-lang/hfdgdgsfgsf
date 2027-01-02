@@ -45,3 +45,6 @@ public class HungerRulesSmoke {
 TEST
 javac -d "$tmp/classes" "$tmp/"*.java
 java -cp "$tmp/classes" uk.bendiebuildstudios.partygames.HungerRulesSmoke
+
+javac -d "$tmp/classes" src/main/java/uk/bendiebuildstudios/partygames/GameFovLease.java src/main/java/uk/bendiebuildstudios/partygames/GameMovementPolicy.java tests/GameViewSmoke.java
+java -cp "$tmp/classes" uk.bendiebuildstudios.partygames.GameViewSmoke

@@ -70,16 +70,13 @@ public final class PartyToyMania {
     private static final Map<String,PartySkinPlayer> podiumActors=new HashMap<>();
     private static final Set<String> nativePodium=new HashSet<>();
     private static int mouseDown,consumed,lastScore;
-    private static Integer previousFov;
     private static Shot lastShot;
-    private static PartyNpcPet actor,jessieActor;
-    private static boolean jessieNative;
+    private static final Map<String,PartyNpcPet> rideActors=new HashMap<>();
+    private static Object rideActorLevel;
     private static String blasterModel="";
     private static final Map<String,String> HATS=new HashMap<>();
     private static final Map<String,ItemStack> rideHats=new HashMap<>();
     private static ItemStack rideBlaster=ItemStack.EMPTY;
-    private static ToyManiaRules.Scene actorScene;
-    private static boolean nativeActor;
     private record Invite(String id,String host,String lobby,long at,Arena room){}
     private record Racer(String name,int score,int hits,int shots,boolean done){}
     private static Invite invite;
@@ -241,23 +238,23 @@ public final class PartyToyMania {
         return say(s,"Joined! Same galleries, same countdown, your own score.",true);
     }
     private static void begin(Arena a,long when,String share,String host,String lobby){
-        var mc=Minecraft.getInstance();stopAudio();rideAudioStarted=false;
-        arena=a;world=mc.level;preview=false;game=new ToyManiaRules();rideBlaster=HeldModel.decode(blasterModel,"minecraft:air");rideHats.clear();HATS.forEach((role,model)->{ItemStack hat=HeldModel.decode(model,"minecraft:air");if(!hat.isEmpty())rideHats.put(role,hat);});SPARKS.clear();lastShot=null;lastScore=0;lastFire=finished=feedbackAt=resultCelebrated=0;podiumActors.clear();nativePodium.clear();actor=null;jessieActor=null;jessieNative=false;actorScene=null;nativeActor=false;
+        var mc=Minecraft.getInstance();restoreFov();stopAudio();rideAudioStarted=false;
+        arena=a;world=mc.level;preview=false;game=new ToyManiaRules();rideBlaster=HeldModel.decode(blasterModel,"minecraft:air");rideHats.clear();HATS.forEach((role,model)->{ItemStack hat=HeldModel.decode(model,"minecraft:air");if(!hat.isEmpty())rideHats.put(role,hat);});SPARKS.clear();lastShot=null;lastScore=0;lastFire=finished=feedbackAt=resultCelebrated=0;podiumActors.clear();nativePodium.clear();rideActors.clear();rideActorLevel=null;prepareRideActors();
         latestScene=rearScene=null;latestTargets=rearTargets=List.of();session=share;partyHost=host;partyLobby=lobby;racers.clear();lastReport=0;invite=null;
         if(shared())racers.put(own(),new Racer(name(own()),0,0,0,false));
         started=System.nanoTime()+Math.max(0,when-System.currentTimeMillis())*1_000_000L;mouseDown=mouseMask();consumed=mouseDown;
-        previousFov=mc.options.fov().get();mc.options.fov().set(90);mc.gui.setScreen(null);
+        GameViewOverrides.acquire("toy",mc);mc.gui.setScreen(null);
     }
     public static boolean active(){return game!=null;}
     public static boolean visible(){return active()||preview&&current()!=null;}
     public static boolean controlsActive(){return active();}
     private static long elapsed(){return game==null?0:(System.nanoTime()-started)/1_000_000;}
     private static long resultAge(long t){return game==null?0:Math.max(0,t-game.duration());}
-    private static void restoreFov(){if(previousFov!=null){Minecraft.getInstance().options.fov().set(previousFov);previousFov=null;}}
+    private static void restoreFov(){GameViewOverrides.release("toy",Minecraft.getInstance());}
     public static void stop(){if(shared()&&PartyGamesRelayClient.isConnected()&&partyLobby.equals(PartyGamesRelayClient.lobbyCode())){boolean host=partyHost.equals(own())&&PartyGamesRelayClient.isHost();send(packet(host?"stop":"leave"),host);}stopLocal();}
     private static void stopAudio(){if(rideAudio!=null){try{Minecraft.getInstance().getSoundManager().stop(rideAudio);}catch(RuntimeException ignored){}rideAudio=null;}}
     private static void syncAudio(long t){if(t<0||rideAudioStarted)return;rideAudioStarted=true;try{rideAudio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames","events/toy_mania_full_ride")),1f,.9f);Minecraft.getInstance().getSoundManager().play(rideAudio);}catch(RuntimeException ignored){rideAudio=null;}}
-    private static void stopLocal(){stopAudio();rideAudioStarted=false;restoreFov();game=null;arena=null;world=null;preview=false;actor=null;jessieActor=null;jessieNative=false;actorScene=null;nativeActor=false;rideBlaster=ItemStack.EMPTY;rideHats.clear();SPARKS.clear();lastShot=null;finished=resultCelebrated=0;podiumActors.clear();nativePodium.clear();mouseDown=consumed=0;session=partyHost=partyLobby="";racers.clear();latestScene=rearScene=null;latestTargets=rearTargets=List.of();}
+    private static void stopLocal(){stopAudio();rideAudioStarted=false;restoreFov();game=null;arena=null;world=null;preview=false;rideActors.clear();rideActorLevel=null;rideBlaster=ItemStack.EMPTY;rideHats.clear();SPARKS.clear();lastShot=null;finished=resultCelebrated=0;podiumActors.clear();nativePodium.clear();mouseDown=consumed=0;session=partyHost=partyLobby="";racers.clear();latestScene=rearScene=null;latestTargets=rearTargets=List.of();}
     private static int mouseMask(){long h=GLFW.glfwGetCurrentContext();if(h==0||GLFW.glfwGetWindowAttrib(h,GLFW.GLFW_FOCUSED)==0)return 0;return (GLFW.glfwGetMouseButton(h,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS?1:0)|(GLFW.glfwGetMouseButton(h,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS?2:0);}
     public static boolean intercept(int button){
         if(!controlsActive())return false;int bit=1<<button;
@@ -297,7 +294,7 @@ public final class PartyToyMania {
         game.advance(t);SPARKS.removeIf(s->t-s.at>600);
         if(!cue.transition()&&!cue.done()){latestScene=cue.scene();latestTargets=game.targets(t);}
         if(shared()&&finished==0&&System.currentTimeMillis()-lastReport>=900)report(false);
-        if(game.cue(t).done()&&finished==0){finished=System.currentTimeMillis();if(shared())report(true);notice("Final score: "+game.score()+" — "+game.accuracy()+"% accuracy.");}
+        if(game.cue(t).done()&&finished==0){finished=System.currentTimeMillis();restoreFov();if(shared())report(true);notice("Final score: "+game.score()+" — "+game.accuracy()+"% accuracy.");}
         if(finished>0&&resultAge(t)>=RESULT_TRAVEL_MS&&resultCelebrated==0){resultCelebrated=System.currentTimeMillis();RhythmCelebration.start();}
         // Continuous captured audio lasts through the results/exit cue. Every
         // synchronized rider independently exits at the same playhead, without
@@ -337,7 +334,7 @@ public final class PartyToyMania {
             g.centeredText(mc.font,Component.literal("AIM + LEFT OR RIGHT CLICK • /toystory stop"),cx,h-10,0xfff0e5ff);
         }
     }
-    private static double hostX(ToyManiaRules.Scene scene,long time){double start=scene==ToyManiaRules.Scene.CARNIVAL?-1.57:-2.00;double p=smooth((time-7500)/4500d);return start+(-3.72-start)*p;}
+    private static double hostX(ToyManiaRules.Scene scene,long time){if(scene==ToyManiaRules.Scene.ROCKET)return ToyManiaRules.SPACE_BUZZ_X;double start=scene==ToyManiaRules.Scene.CARNIVAL?-1.57:-2.00;double p=smooth((time-7500)/4500d);return start+(-3.72-start)*p;}
     private static double jessieX(long time){return 1.42+(3.72-1.42)*smooth((time-9000)/4500d);}
     private static boolean hasSkin(String role){
         var mc=Minecraft.getInstance();
@@ -387,28 +384,46 @@ public final class PartyToyMania {
             if(extracted instanceof AvatarRenderState avatar){avatar.x=pos.x;avatar.y=pos.y;avatar.z=pos.z;avatar.nameTag=null;avatar.lightCoords=LIGHT;avatar.scale=1.04f;avatar.bodyRot=yaw;avatar.yRot=0;avatar.walkAnimationSpeed=0;avatar.walkAnimationPos=0;state.entityRenderStates.add(avatar);nativePodium.add(rider.key());}
         }catch(RuntimeException ignored){}
     }
-    /** Native miniatures where available; offline stylized scenery actors otherwise. */
-    public static void extract(LevelRenderState state){
-        nativeActor=false;jessieNative=false;nativePodium.clear();if(game==null||arena==null)return;long t=elapsed();if(t<0)return;var cue=game.cue(t);
-        if(cue.done()){if(resultAge(t)>=RESULT_TRAVEL_MS)extractPodium(state);return;}
-        if(cue.transition())return;
-        var mc=Minecraft.getInstance();if(mc.level==null||mc.level!=world)return;
-        String role=switch(cue.scene()){case PRACTICE,CARNIVAL->"woody";case ROCKET->"buzz";default->"";};
-        if(!role.isEmpty()&&hasSkin(role))try{
-            if(actor==null||actorScene!=cue.scene()){actor=new PartyNpcPet(mc.level,"wardrobe_parade_"+role);actor.setId(-398201);actorScene=cue.scene();dress(actor,role);}
-            nativeActor=actor.hasResolvedRideSkin()&&extractMiniature(state,actor,hostX(cue.scene(),cue.elapsed()),2.90,cue.elapsed());
-        }catch(RuntimeException ignored){}
-        if(cue.scene()==ToyManiaRules.Scene.CARNIVAL&&hasSkin("jessie"))try{
-            if(jessieActor==null){jessieActor=new PartyNpcPet(mc.level,"wardrobe_parade_jessie");jessieActor.setId(-398202);dress(jessieActor,"jessie");}
-            jessieNative=jessieActor.hasResolvedRideSkin()&&extractMiniature(state,jessieActor,jessieX(cue.elapsed()),2.90,cue.elapsed());
+    private static String nativeHost(ToyManiaRules.Scene scene){return switch(scene){case PRACTICE,CARNIVAL->"woody";case ROCKET->"buzz";default->"";};}
+    private static void prepareRideActors(){
+        var mc=Minecraft.getInstance();if(mc.level==null)return;
+        if(rideActorLevel!=mc.level){rideActors.clear();rideActorLevel=mc.level;}
+        String[] roles={"woody","jessie","buzz"};
+        for(int i=0;i<roles.length;i++)try{
+            String role=roles[i];if(rideActors.containsKey(role)||!hasSkin(role))continue;
+            PartyNpcPet pet=new PartyNpcPet(mc.level,"wardrobe_parade_"+role);pet.setId(-398201-i);dress(pet,role);
+            pet.getSkin();rideActors.put(role,pet); // Begin cached/remote skin resolution before any visible scene.
         }catch(RuntimeException ignored){}
     }
-    private static boolean extractMiniature(LevelRenderState state,PartyNpcPet pet,double x,double z,long time){
-        var mc=Minecraft.getInstance();Vec3 p=worldPoint(arena,x,-1.38,z);float yaw=arena.yaw+180;
-        pet.setPos(p.x,p.y,p.z);pet.setPose(Pose.STANDING);pet.setYRot(yaw);pet.yBodyRot=yaw;pet.setYHeadRot(yaw);pet.setXRot((float)(Math.sin(time*.012)*8));
-        var extracted=mc.getEntityRenderDispatcher().extractEntity(pet,1f);
-        if(extracted instanceof AvatarRenderState avatar){avatar.x=p.x;avatar.y=p.y;avatar.z=p.z;avatar.nameTag=null;avatar.lightCoords=LIGHT;avatar.scale=.81f;avatar.bodyRot=yaw;avatar.yRot=(float)(Math.sin(time*.007)*12);avatar.walkAnimationSpeed=0;avatar.walkAnimationPos=0;state.entityRenderStates.add(avatar);return true;}
-        return false;
+    /** Native miniatures throughout arrival and live galleries, never a temporary block mannequin. */
+    public static void extract(LevelRenderState state){
+        nativePodium.clear();Arena a=game!=null?arena:preview?current():null;if(a==null)return;
+        var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null||game!=null&&mc.level!=world||distance(a,mc.player.getEyePosition(1f))>196)return;
+        long t=game==null?0:elapsed();if(t<0)return;
+        var cue=game==null?new ToyManiaRules.Cue(ToyManiaRules.Scene.PRACTICE,0,0,0,false,0,false):game.cue(t);
+        if(cue.done()){if(resultAge(t)>=RESULT_TRAVEL_MS)extractPodium(state);return;}
+        prepareRideActors();Transit motion=cue.transition()?transit(cue):null;
+        if(motion!=null&&!(motion.depart>.23||cue.index()==0))return;
+        long remaining=cue.scene().transition-cue.elapsed();long time=cue.transition()?0:cue.elapsed();
+        String role=nativeHost(cue.scene());
+        if(!role.isBlank()&&(!cue.transition()||remaining<=(cue.scene()==ToyManiaRules.Scene.ROCKET?5500:3000)))extractRideActor(state,a,role,hostX(cue.scene(),time),2.90,time,motion);
+        if(cue.scene()==ToyManiaRules.Scene.CARNIVAL&&(!cue.transition()||remaining<=5000))extractRideActor(state,a,"jessie",jessieX(time),2.90,time,motion);
+    }
+    private static void extractRideActor(LevelRenderState state,Arena a,String role,double x,double z,long time,Transit motion){
+        try{
+            PartyNpcPet pet=rideActors.get(role);if(pet==null||!pet.hasResolvedRideSkin())return;
+            var mc=Minecraft.getInstance();double y=-1.38;float yaw=a.yaw+180,scale=.81f;
+            if(motion!=null){
+                double p=motion.arrive,bend=smooth(p),angle=motion.side*(1-bend)*82,rad=4.05,r=Math.toRadians(angle);
+                double centreX=motion.side*Math.sin(r)*(1-p)*2.65,centreZ=rad+.37*(1-p);
+                float heightScale=(float)(.22+.78*p),fit=(float)(heightScale*Math.min(1,1/(Math.abs(Math.cos(r))+Math.abs(Math.sin(r)))));
+                double lx=x*fit,lz=(z-rad)*fit; x=centreX+Math.cos(r)*lx+Math.sin(r)*lz;z=centreZ-Math.sin(r)*lx+Math.cos(r)*lz;y*=heightScale;yaw-=(float)angle;scale*=fit;
+            }
+            Vec3 p=worldPoint(a,x,y,z);
+            pet.setPos(p.x,p.y,p.z);pet.setPose(Pose.STANDING);pet.setYRot(yaw);pet.yBodyRot=yaw;pet.setYHeadRot(yaw);pet.setXRot((float)(Math.sin(time*.012)*8));
+            var extracted=mc.getEntityRenderDispatcher().extractEntity(pet,1f);
+            if(extracted instanceof AvatarRenderState avatar){avatar.x=p.x;avatar.y=p.y;avatar.z=p.z;avatar.nameTag=null;avatar.lightCoords=LIGHT;avatar.scale=scale;avatar.bodyRot=yaw;avatar.yRot=(float)(Math.sin(time*.007)*12);avatar.walkAnimationSpeed=0;avatar.walkAnimationPos=0;state.entityRenderStates.add(avatar);}
+        }catch(RuntimeException ignored){}
     }
     private static void add(List<Box> b,double x,double y,double z,double w,double h,double d,int c){paint(b,Mat.PAINT,x,y,z,w,h,d,c);}
     private static void paint(List<Box> b,Mat m,double x,double y,double z,double w,double h,double d,int c){if(w>0&&h>0&&d>0)b.add(new Box((float)x,(float)y,(float)z,(float)w,(float)h,(float)d,c,m,null));}
@@ -455,9 +470,9 @@ public final class PartyToyMania {
         Map.entry('0',"0E11131519110E"),Map.entry('1',"040C040404040E"),Map.entry('2',"0E11010204081F"),Map.entry('3',"1E01010601011E"),Map.entry('4',"02060A121F0202"),
         Map.entry('5',"1F10101E01011E"),Map.entry('6',"0E10101E11110E"),Map.entry('7',"1F010204080808"),Map.entry('8',"0E11110E11110E"),Map.entry('9',"0E11110F01010E"),Map.entry('-',"0000001F000000"),Map.entry('_',"0000000000001F"));
     private static void textSign(List<Box> b,String text,double center,double y,double z,double px,int color){
-        double left=center-(text.length()*6-1)*px/2;
+        
         // Runs of adjacent lettering pixels are merged into a single stroke.
-        for(int i=0;i<text.length();i++){String glyph=FONT.getOrDefault(text.charAt(i),FONT.get(' '));for(int row=0;row<7;row++){int bits=Integer.parseInt(glyph.substring(row*2,row*2+2),16);int col=0;while(col<5){if((bits&(1<<(4-col)))==0){col++;continue;}int start=col;while(col<5&&(bits&(1<<(4-col)))!=0)col++;add(b,left+(i*6+start)*px,y+(6-row)*px,z,(col-start)*px*.97,px*.91,.018,color);}}}
+        for(int i=0;i<text.length();i++){String glyph=FONT.getOrDefault(text.charAt(i),FONT.get(' '));for(int row=0;row<7;row++){int bits=Integer.parseInt(glyph.substring(row*2,row*2+2),16);int col=0;while(col<5){if((bits&(1<<(4-col)))==0){col++;continue;}int start=col;while(col<5&&(bits&(1<<(4-col)))!=0)col++;double stroke=(col-start)*px*.97;add(b,ToyManiaRules.audienceStrokeX(center,text.length(),px,i*6+start,stroke),y+(6-row)*px,z,stroke,px*.91,.018,color);}}}
     }
     private static void column(List<Box> b,Style v,double x,double z){
         material(b,Mat.DARK_OAK,x-.36,-1.58,z-.27,.72,.23,.66);material(b,v.trim,x-.32,-1.35,z-.23,.64,.12,.58);
@@ -617,7 +632,7 @@ public final class PartyToyMania {
         // Arrival mascot: reference shows the three-eyed Little Green Man sign
         // before Buzz appears. A recognizable mini figure takes that cue, not a
         // randomly assigned player skin.
-        double x=0,y=-1.35,z=2.91,bob=Math.sin(t*.012)*.045;
+        double x=ToyManiaRules.SPACE_ALIEN_X,y=-1.35,z=2.91,bob=Math.sin(t*.012)*.045;
         solid(b,Mat.OX_COPPER,x,y-.035,z,.75,.10,.68);
         for(double leg:new double[]{-.14,.14})centered(b,x+leg,y+.14,z,.22,.29,.25,0xff4869bd);
         centered(b,x,y+.54,z,.54,.52,.35,0xff5b82cf);
@@ -667,12 +682,12 @@ public final class PartyToyMania {
         long time=game==null?0:elapsed();var cue=game==null?new ToyManiaRules.Cue(ToyManiaRules.Scene.PRACTICE,0,0,0,false,0,false):game.cue(time);
         if(game!=null&&cue.done()){renderResults(ctx,stack,a,time,cue);return;}
         List<Box> common=fixedRoom(cue.scene()),gallery=new ArrayList<>(fixedBooth(cue.scene()));
-        if(game==null){for(var t:new ToyManiaRules().targets(ToyManiaRules.Scene.PRACTICE.transition+1000))target(gallery,cue.scene(),t,false);host(gallery,cue.scene(),time);}
+        if(game==null){for(var t:new ToyManiaRules().targets(ToyManiaRules.Scene.PRACTICE.transition+1000))target(gallery,cue.scene(),t,false);}
         else if(!cue.transition()&&!cue.done()&&time>=0){
             Vec3 p=local(mc.player.getEyePosition(1f),a,true),d=local(mc.player.getViewVector(1f),a,false);var aim=game.aim(time,p.x,p.y,p.z,d.x,d.y,d.z);
             for(var t:game.targets(time))target(gallery,cue.scene(),t,aim!=null&&aim.id()==t.id());
-            if(!nativeActor)host(gallery,cue.scene(),cue.elapsed());
-            if(cue.scene()==ToyManiaRules.Scene.CARNIVAL&&!jessieNative)jessie(gallery,cue.elapsed());
+            if(nativeHost(cue.scene()).isBlank())host(gallery,cue.scene(),cue.elapsed());
+            if(cue.scene()==ToyManiaRules.Scene.ROCKET)alienGuide(gallery,cue.elapsed());
             particles(gallery,time);
         }
         stack.pushPose();stack.translate(a.x,a.y,a.z);stack.mulPose(Axis.YP.rotationDegrees(-a.yaw));
@@ -688,11 +703,9 @@ public final class PartyToyMania {
         }
         if(cue.transition()){
             long remaining=cue.scene().transition-cue.elapsed();
-            if(remaining<=5000&&cue.scene()==ToyManiaRules.Scene.CARNIVAL)jessie(gallery,5000-remaining);
             if(cue.scene()==ToyManiaRules.Scene.ROCKET){
-                if(remaining<=5500&&remaining>1500)alienGuide(gallery,5500-remaining);
-                else if(remaining<=1500)host(gallery,cue.scene(),1500-remaining);
-            }else if(remaining<=3000)host(gallery,cue.scene(),3000-remaining);
+                if(remaining<=5500)alienGuide(gallery,5500-remaining);
+            }else if(nativeHost(cue.scene()).isBlank()&&remaining<=3000)host(gallery,cue.scene(),3000-remaining);
             if(motion.depart>.23||cue.index()==0){
                 // Display the destination's initial target layout during entry;
                 // no shooting/scoring until live, and the transform docks identically.

@@ -16,6 +16,8 @@ final class ToyManiaRules {
         Scene(String title,String host,String skin,String caption,long transition,long duration,int frame,int back,int accent){this.transition=transition;this.title=title;this.host=host;this.skin=skin;this.caption=caption;this.duration=duration;this.frame=frame;this.back=back;this.accent=accent;}
     }
     static final long TRANSITION=3000;
+    static final double SPACE_BUZZ_X=-1.78,SPACE_ALIEN_X=1.78;
+    static double audienceStrokeX(double center,int chars,double pixel,int start,double width){return center+(chars*6-1)*pixel/2-start*pixel-width;}
     static final List<Scene> SCENES=List.of(Scene.values());
     record Cue(Scene scene,int index,long elapsed,long left,boolean transition,double spin,boolean done) {}
     record Target(int id,double x,double y,double z,double size,int points,int color) {

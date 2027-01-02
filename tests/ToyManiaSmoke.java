@@ -3,6 +3,9 @@ public final class ToyManiaSmoke {
     static void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
     public static void main(String[] args){
         var game=new ToyManiaRules();long begin=0,total=0;
+        check(ToyManiaRules.SPACE_ALIEN_X>0&&ToyManiaRules.SPACE_BUZZ_X<0,"audience left alien/right Buzz");
+        check(ToyManiaRules.audienceStrokeX(0,2,1,0,1)>ToyManiaRules.audienceStrokeX(0,2,1,6,1),"letter order follows audience left-to-right");
+        check(ToyManiaRules.audienceStrokeX(0,2,1,0,1)>ToyManiaRules.audienceStrokeX(0,2,1,4,1),"glyph orientation follows audience left-to-right");
         for(var scene:ToyManiaRules.SCENES){
             check(game.cue(begin).transition(),"stage transition");long live=begin+scene.transition+1000;
             check(game.cue(live).scene()==scene&&!game.cue(live).transition(),"scene order");
