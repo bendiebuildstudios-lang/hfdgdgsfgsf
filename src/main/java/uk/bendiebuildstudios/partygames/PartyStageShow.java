@@ -336,7 +336,7 @@ public final class PartyStageShow {
         root.then(namedCommand("viewer",(src,name)->update(src,name,s->s.view(feet()))).requires(s->PartyGamesClient.authorizedDeveloper()));
         root.then(namedCommand("use",(src,name)->update(src,name,s->s)).requires(s->PartyGamesClient.authorizedDeveloper()));
         root.then(namedCommand("preview",(src,name)->{try{Stage s=require(name);preview=s.name;previewWorld=Minecraft.getInstance().level;return say(src,"Stage (green), backdrop (cyan), upper (magenta), viewer (gold) visible. Hide with /amap stageshow hide.",true);}catch(Exception e){return say(src,e.getMessage(),false);}}).requires(s->PartyGamesClient.authorizedDeveloper()));
-        root.then(decorCommands());
+        root.then(decorCommands());root.then(StageActorOverrides.commands());
         root.then(ClientCommands.literal("warp").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("value",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->saveWarp(c.getSource(),"",StringArgumentType.getString(c,"value"))).then(ClientCommands.argument("warp",StringArgumentType.word()).executes(c->saveWarp(c.getSource(),StringArgumentType.getString(c,"value"),StringArgumentType.getString(c,"warp"))))));
         root.then(namedCommand("schedule",PartyStageShow::schedule).requires(s->PartyGamesClient.authorizedDeveloper()));
         root.then(namedCommand("announce",PartyStageShow::schedule).requires(s->PartyGamesClient.authorizedDeveloper()));
@@ -404,7 +404,7 @@ public final class PartyStageShow {
     }
     private static void install(Stage next,String ref,String id,long start,boolean guest,boolean party,String host,long duration){
         clear(true);hideDecorPreview();stage=next;variant=ref;session=id;startAt=start;remote=guest;shared=party;owner=host;expectedDuration=duration;world=Minecraft.getInstance().level;
-        audioAttempted=false;sequence=lastSequence=0;ticks=0;data=CACHE.get(ref);ensureData(ref);
+        audioAttempted=false;sequence=lastSequence=0;ticks=0;data=CACHE.get(ref);if(data!=null)StageActorOverrides.prepare(ref,data);ensureData(ref);
     }
     private static long elapsed(){return System.currentTimeMillis()-startAt;}
     public static boolean active(){return stage!=null;}
@@ -462,7 +462,7 @@ public final class PartyStageShow {
         if(pending!=null)beginPending();
         if(stage==null)return;
         if(world!=c.level||c.level==null||shared&&!PartyGamesRelayClient.isConnected()||remote&&!host(owner)||shared&&!remote&&!PartyGamesRelayClient.isHost()){clear(true);return;}
-        if(data==null){data=CACHE.get(variant);ensureData(variant);if(data!=null&&data.durationMs()!=expectedDuration){clear(true);notice("Stage show data differs from the host. Update your mod.");return;}}
+        if(data==null){data=CACHE.get(variant);ensureData(variant);if(data!=null&&data.durationMs()!=expectedDuration){clear(true);notice("Stage show data differs from the host. Update your mod.");return;}if(data!=null)StageActorOverrides.prepare(variant,data);}
         long ms=elapsed();if(ms>=expectedDuration){if(!remote)publish(false);clear(true);notice("Stage performance finished.");return;}
         audio(ms);if(!remote&&++ticks>=80){ticks=0;publish(true);}
     }
@@ -505,7 +505,8 @@ public final class PartyStageShow {
         if(ms<0||ms>=ref.durationMs()||mc.player.distanceToSqr(origin.x,origin.y,origin.z)>384*384){ACTORS.clear();return;}
         StageShowFrames.Pair pair=ref.pair(ms);Set<String> keep=new HashSet<>(),rendered=new HashSet<>();
         for(StageShowFrames.Actor previous:pair.a().actors()){
-            StageShowFrames.Actor a=StageShowFrames.actorAt(previous,pair.b().actors(),pair.fraction());
+            StageActorMotion.Sample motion=StageActorMotion.sample(ref,previous,ms,s.floor.width(s.facing),s.floor.depth(s.facing));
+            StageShowFrames.Actor a=motion.actor();
             keep.add(a.id());
             try{
                 String role=wardrobeKey(a.role()); StageAvatar cached=ACTORS.get(a.id());
@@ -517,26 +518,17 @@ public final class PartyStageShow {
                 PartyNpcPet npc=cached.npc;Point pos=actorPosition(s,a);
                 float yaw=actorYaw(s.facing,a.yaw()),size=(float)(a.height()/1.8);
                 npc.setPos(pos.x,pos.y,pos.z);npc.setPose(Pose.STANDING);
-                npc.setYRot(yaw);npc.yBodyRot=yaw;npc.setYHeadRot(yaw);
-                float speaking=pair.a().actors().size()==1?ref.speechAt(ms):0f;
-                double speechPhase=ms*.016+a.id().hashCode()*.01;
-                npc.setXRot((float)(Math.sin(speechPhase)*10*speaking));npc.attackAnim=0;
+                npc.setYRot(yaw);npc.yBodyRot=yaw;npc.setYHeadRot(yaw+motion.headYaw());
+                npc.setXRot(motion.pitch());npc.attackAnim=0;
                 var extracted=mc.getEntityRenderDispatcher().extractEntity(npc,1f);
                 if(!(extracted instanceof AvatarRenderState avatar))continue;
                 avatar.x=pos.x;avatar.y=pos.y;avatar.z=pos.z;avatar.lightCoords=FULL_BRIGHT;avatar.nameTag=null;
-                avatar.scale=size;avatar.bodyRot=yaw;avatar.yRot=(float)(Math.sin(speechPhase*.73)*9*speaking);
-                // Cue arms-up means both empty arms raised. No real equipment or actions are sent.
-                if(a.armsUp()){
-                    avatar.leftArmPose=HumanoidModel.ArmPose.THROW_TRIDENT;
-                    avatar.rightArmPose=HumanoidModel.ArmPose.THROW_TRIDENT;avatar.attackTime=0;
-                }
-                StageShowFrames.Actor next=pair.b().actors().stream().filter(v->v.id().equals(a.id())).findFirst().orElse(previous);
-                Point before=actorPosition(s,previous),after=actorPosition(s,next);
-                double distance=Math.hypot(after.x-before.x,after.z-before.z),seconds=Math.max(.05,(pair.b().t()-pair.a().t())/1000d);
-                double speed=distance/seconds;
-                float stride=distance<.025?0:(float)Math.max(.52,Math.min(1.1,speed*.72+.35));
-                float phase=(float)(ms*.012);avatar.walkAnimationSpeed=stride;avatar.walkAnimationPos=phase;
-                if(stride>0)avatar.y+=Math.abs(Math.sin(phase*.6662f))*stride*.055*size;
+                avatar.scale=size;avatar.bodyRot=yaw;avatar.yRot=motion.headYaw();avatar.xRot=motion.pitch();
+                // Independent authored gestures; otherwise retain the supplied arms-up cue.
+                avatar.leftArmPose=motion.leftUp()?HumanoidModel.ArmPose.THROW_TRIDENT:HumanoidModel.ArmPose.EMPTY;
+                avatar.rightArmPose=motion.rightUp()?HumanoidModel.ArmPose.THROW_TRIDENT:HumanoidModel.ArmPose.EMPTY;
+                avatar.attackTime=0;avatar.walkAnimationSpeed=motion.stride();avatar.walkAnimationPos=motion.walkPhase();
+                if(motion.stride()>0)avatar.y+=Math.abs(Math.sin(motion.walkPhase()*.6662f))*motion.stride()*.045*size;
                 state.entityRenderStates.add(avatar);rendered.add(a.id());
             }catch(RuntimeException modelFailure){/* The procedural actor remains visible if native extraction fails. */}
         }
@@ -557,9 +549,9 @@ public final class PartyStageShow {
         float nx=s.facing.dx(),nz=s.facing.dz(),rx=nz,rz=-nx;
         stack.pushPose();stack.translate(origin.x,origin.y,origin.z);
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(p,out)->{
-            projection(out,p,s.backdrop,s.facing,origin,pair.a().backdrop(),pair.b().backdrop(),pair.fraction(),rx,rz,nx,nz,low);
-            projection(out,p,s.upper,s.facing,origin,pair.a().upper(),pair.b().upper(),pair.fraction(),rx,rz,nx,nz,low);
-            for(StageShowFrames.Actor a:pair.a().actors())if(!nativeIds.contains(a.id()))actor(out,p,s,origin,StageShowFrames.actorAt(a,pair.b().actors(),pair.fraction()),ms,rx,rz,nx,nz);
+            projection(out,p,s.backdrop,s.facing,origin,pair.a().backdrop(),pair.b().backdrop(),pair.fraction(),rx,rz,nx,nz,low,false);
+            projection(out,p,s.upper,s.facing,origin,pair.a().upper(),pair.b().upper(),pair.fraction(),rx,rz,nx,nz,low,true);
+            for(StageShowFrames.Actor a:pair.a().actors())if(!nativeIds.contains(a.id()))actor(out,p,s,origin,StageActorMotion.sample(ref,a,ms,s.floor.width(s.facing),s.floor.depth(s.facing)),ms,rx,rz,nx,nz);
         });
         stack.popPose();
     }
@@ -596,64 +588,37 @@ public final class PartyStageShow {
             return true;
         }catch(RuntimeException malformedModel){return false;}
     }
+    private static VillainsTheatreScenic.Layout theatreLayout;
+    private static List<VillainsTheatreScenic.Quad> theatreQuads=List.of();
+    private static VillainsTheatreScenic.Section scenicSection(Bounds area,PartyNightShowSetup.Facing facing,Point origin,float rx,float rz,float nx,float nz,boolean floor){
+        Point p=area.at(facing,.5,area.minY()+(floor?1:0),0);
+        double x=p.x-origin.x,z=p.z-origin.z;
+        return new VillainsTheatreScenic.Section(x*rx+z*rz,p.y-origin.y,x*nx+z*nz,Math.max(2,area.width(facing)),Math.max(2,floor?area.depth(facing):area.height()));
+    }
+    private static void scenicVertex(VertexConsumer out,PoseStack.Pose pose,VillainsTheatreScenic.V v,VillainsTheatreScenic.V n,float rx,float rz,float nx,float nz,float u,float w,int color){
+        vertex(out,pose,(float)(v.x()*rx+v.z()*nx),(float)v.y(),(float)(v.x()*rz+v.z()*nz),u,w,(float)(n.x()*rx+n.z()*nx),(float)n.y(),(float)(n.x()*rz+n.z()*nz),color);
+    }
     private static void renderDecor(LevelRenderContext ctx,PoseStack stack,Stage s,boolean running){
         Point origin=s.floor.center();var player=Minecraft.getInstance().player;
         if(player==null||player.distanceToSqr(origin.x,origin.y,origin.z)>384*384)return;
         float flip=decorFlipped(s)?-1f:1f;
         float nx=s.facing.dx()*flip,nz=s.facing.dz()*flip,rx=nz,rz=-nx;
         stack.pushPose();stack.translate(origin.x,origin.y,origin.z);
-        final boolean customMirror=renderMirror(ctx,stack,s,origin,running);
-        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(CANVAS),(p,out)->{
-            // Lower arch is outside the mapped panel edges. Upper portrait trim sits behind projection in a show.
-            double bw=s.backdrop.width(s.facing),bh=s.backdrop.height(),uw=s.upper.width(s.facing),uh=s.upper.height();
-            Point bc=s.backdrop.at(s.facing,.5,s.backdrop.minY(),0),uc=s.upper.at(s.facing,.5,s.upper.minY()+uh*.48,0);
-            float bx=(float)(bc.x-origin.x),by=(float)(bc.y-origin.y),bz=(float)(bc.z-origin.z);
-            float ux=(float)(uc.x-origin.x),uy=(float)(uc.y-origin.y),uz=(float)(uc.z-origin.z);
-            float trim=(float)Math.max(.07,Math.min(.34,Math.min(bw,bh)*.021));
-            float archW=(float)(bw*.51),archTop=(float)(bh*1.025),shoulder=(float)(bh*.81);
-            float archRise=archTop-shoulder;
-            for(int side:new int[]{-1,1}){
-                box(out,p,bx,by,bz,side*(archW+trim),shoulder*.5f,.02f,trim*2,shoulder*.5f,trim*.85f,rx,rz,nx,nz,0xff26182e);
-                box(out,p,bx,by,bz,side*archW,shoulder*.5f,.06f,trim*.50f,shoulder*.5f,trim*.48f,rx,rz,nx,nz,0xffae8350);
-                box(out,p,bx,by,bz,side*(archW+trim),trim*.85f,.12f,trim*3,trim*.85f,trim*1.25f,rx,rz,nx,nz,0xff493041);
-            }
-            for(int i=0;i<36;i++){
-                double a=Math.PI*i/36,b=Math.PI*(i+1)/36;
-                float x=(float)(archW*Math.cos(a)),y=shoulder+(float)(archRise*Math.sin(a)),X=(float)(archW*Math.cos(b)),Y=shoulder+(float)(archRise*Math.sin(b));
-                float d=(running?-.04f:.035f)*flip;
-                ribbon(out,p,bx,by,bz,x,y,X,Y,trim*2.2f,d,rx,rz,nx,nz,0xff291b34);
-                ribbon(out,p,bx,by,bz,x,y,X,Y,trim*.46f,d+.01f,rx,rz,nx,nz,i%3==0?0xffd9b46b:0xff9e7748);
-            }
-            float mw=(float)Math.max(.16,Math.min(uw*.115,uh*.38)),mh=(float)(uh*.43);
-            float gold=(float)Math.max(.045,Math.min(mw,mh)*.09),frameDepth=(running?-.045f:.075f)*flip;
-            // The oval opening remains clear for the existing upper projection.
-            if(!customMirror)for(int i=0;i<48;i++){
-                double a=i*Math.PI*2/48,b=(i+1)*Math.PI*2/48;
-                float x=mw*(float)Math.cos(a),y=mh*(float)Math.sin(a),X=mw*(float)Math.cos(b),Y=mh*(float)Math.sin(b);
-                if(!running){
-                    float d=frameDepth-.018f,cx=ux+d*nx,cz=uz+d*nz;
-                    int glass=shade(0xff293345,.75f+(float)(.22*Math.sin(a)));
-                    face(out,p,cx,uy,cz,cx+x*rx,uy+y,cz+x*rz,cx+X*rx,uy+Y,cz+X*rz,cx,uy,cz,nx,0,nz,glass);
+        try{
+            final boolean custom=renderMirror(ctx,stack,s,origin,running);
+            var next=new VillainsTheatreScenic.Layout(
+                scenicSection(s.floor,s.facing,origin,rx,rz,nx,nz,true),
+                scenicSection(s.backdrop,s.facing,origin,rx,rz,nx,nz,false),
+                scenicSection(s.upper,s.facing,origin,rx,rz,nx,nz,false),custom);
+            if(!next.equals(theatreLayout)){theatreQuads=VillainsTheatreScenic.build(next);theatreLayout=next;}
+            final var mesh=theatreQuads;
+            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(CANVAS),(p,out)->{
+                for(var q:mesh){var n=q.normal();int color=q.color();
+                    scenicVertex(out,p,q.a(),n,rx,rz,nx,nz,0,1,color);scenicVertex(out,p,q.b(),n,rx,rz,nx,nz,1,1,color);
+                    scenicVertex(out,p,q.c(),n,rx,rz,nx,nz,1,0,color);scenicVertex(out,p,q.d(),n,rx,rz,nx,nz,0,0,color);
                 }
-                ribbon(out,p,ux,uy,uz,x,y,X,Y,gold*2.1f,frameDepth,rx,rz,nx,nz,0xff35223d);
-                ribbon(out,p,ux,uy,uz,x,y,X,Y,gold*.82f,frameDepth+.004f,rx,rz,nx,nz,i%4==0?0xffd3a75c:0xff9d733d);
-                if(i%6==0)box(out,p,ux,uy,uz,x,y,frameDepth+.012f,gold*.72f,gold*.72f,gold*.42f,rx,rz,nx,nz,0xffc5a269);
-            }
-            // Curved portrait gallery surrounding the central mirror, matching the broad visual arrangement.
-            float portraitW=(float)Math.min(uw*.071,uh*.21),portraitH=(float)(uh*.20);
-            for(int side:new int[]{-1,1})for(int i=0;i<3;i++){
-                float px=side*(float)(uw*(.23+i*.108)),py=(float)(uh*(.07+(i%2)*.17));
-                portrait(out,p,ux,uy,uz,px,py,portraitW,portraitH,side*(12+i*8),gold*.58f,frameDepth,rx,rz,nx,nz,!running);
-            }
-            // Low, flanking theatre plinths stay clear of the main acting space.
-            float plinth=(float)Math.max(.08,Math.min(.45,s.floor.width(s.facing)*.035));
-            for(double u:new double[]{.035,.965}){
-                Point a=s.floor.at(s.facing,u,s.floor.minY()+1,.90);
-                box(out,p,(float)(a.x-origin.x),(float)(a.y-origin.y),(float)(a.z-origin.z),0,plinth*.6f,0,plinth,plinth*.6f,plinth,rx,rz,nx,nz,0xff281c36);
-                box(out,p,(float)(a.x-origin.x),(float)(a.y-origin.y),(float)(a.z-origin.z),0,plinth*1.25f,0,plinth*.72f,plinth*.12f,plinth*.72f,rx,rz,nx,nz,0xffb18b50);
-            }
-        });
-        stack.popPose();
+            });
+        }finally{stack.popPose();}
     }
     private static void portrait(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float cx,float cy,float w,float h,float degrees,float t,float d,float rx,float rz,float nx,float nz,boolean glass){
         double a=Math.toRadians(degrees);float c=(float)Math.cos(a),s=(float)Math.sin(a);
@@ -669,47 +634,53 @@ public final class PartyStageShow {
         float x3=x+(U+a)*rx+d*nx,z3=z+(U+a)*rz+d*nz,x4=x+(u+a)*rx+d*nx,z4=z+(u+a)*rz+d*nz;
         face(out,p,x1,y+v-b,z1,x2,y+V-b,z2,x3,y+V+b,z3,x4,y+v+b,z4,nx,0,nz,color);
     }
-    private static void projection(VertexConsumer out,PoseStack.Pose p,Bounds zone,PartyNightShowSetup.Facing f,Point origin,StageShowFrames.Panel a,StageShowFrames.Panel b,double fraction,float rx,float rz,float nx,float nz,boolean low){
+    private static void projection(VertexConsumer out,PoseStack.Pose p,Bounds zone,PartyNightShowSetup.Facing f,Point origin,StageShowFrames.Panel a,StageShowFrames.Panel b,double fraction,float rx,float rz,float nx,float nz,boolean low,boolean upper){
         if(zone==null||(a==null&&b==null))return;int w=Math.max(a==null?1:a.w(),b==null?1:b.w()),h=Math.max(a==null?1:a.h(),b==null?1:b.h());if(low){w=Math.max(1,w/2);h=Math.max(1,h/2);}double width=zone.width(f),height=zone.height();
         for(int v=0;v<h;v++)for(int u=0;u<w;u++){
             int color=StageShowFrames.panelCell(a,b,u,v,w,h,fraction);if((color&0xffffff)==0)continue;
-            Point c=zone.at(f,(u+.5)/w,zone.maxY()-(v+.5)*height/h,0);
-            float x=(float)(c.x-origin.x+.025*nx),y=(float)(c.y-origin.y),z=(float)(c.z-origin.z+.025*nz),hw=(float)(width/w*.502),hh=(float)(height/h*.502);
+            double U=(u+.5)/w,V=1-(v+.5)/h;
+            if(upper&&!VillainsTheatreScenic.oval(U,V))continue;
+            double mappedU=VillainsTheatreScenic.panelU(upper,U),mappedV=VillainsTheatreScenic.panelV(upper,V);
+            Point c=zone.at(f,mappedU,zone.minY()+mappedV*height,0);
+            float x=(float)(c.x-origin.x+.025*nx),y=(float)(c.y-origin.y),z=(float)(c.z-origin.z+.025*nz),hw=(float)(width/w*(upper?VillainsTheatreScenic.MIRROR_U:VillainsTheatreScenic.BACK_U)*1.004),hh=(float)(height/h*(upper?VillainsTheatreScenic.MIRROR_V:VillainsTheatreScenic.BACK_V)*1.004);
             face(out,p,x-rx*hw,y-hh,z-rz*hw,x+rx*hw,y-hh,z+rz*hw,x+rx*hw,y+hh,z+rz*hw,x-rx*hw,y+hh,z-rz*hw,nx,0,nz,0xe8000000|color);
         }
     }
-    private static void actor(VertexConsumer out,PoseStack.Pose p,Stage s,Point origin,StageShowFrames.Actor a,long ms,float rx,float rz,float nx,float nz){
-        Point pos=actorPosition(s,a);float x=(float)(pos.x-origin.x),y=(float)(pos.y-origin.y),z=(float)(pos.z-origin.z),scale=(float)(a.height()/1.9);
+    private static void actor(VertexConsumer out,PoseStack.Pose p,Stage s,Point origin,StageActorMotion.Sample motion,long ms,float rx,float rz,float nx,float nz){
+        StageShowFrames.Actor a=motion.actor();Point pos=actorPosition(s,a);float x=(float)(pos.x-origin.x),y=(float)(pos.y-origin.y),z=(float)(pos.z-origin.z),scale=(float)(a.height()/1.9);
         float sin=(float)Math.sin(Math.toRadians(a.yaw())),cos=(float)Math.cos(Math.toRadians(a.yaw()));
         float R=rx*cos+nx*sin,S=rz*cos+nz*sin,N=nx*cos-rx*sin,Z=nz*cos-rz*sin;
         int primary=0xff000000|a.color(),head=0xff000000|a.headColor(),dark=shade(primary,.55f),accent=shade(primary,1.23f);
-        float swing=.07f*(float)Math.sin(ms*.008+a.id().hashCode())*scale;String role=a.role().toLowerCase(Locale.ROOT);
+        float swing=.12f*(float)Math.sin(motion.walkPhase()*.6662f)*motion.stride()*scale;String role=a.role().toLowerCase(Locale.ROOT);
+        float nodDown=-Math.abs(motion.pitch())*.0035f*scale,nodForward=motion.pitch()*.004f*scale;
+        float headX=x+N*nodForward,headY=y+nodDown,headZ=z+Z*nodForward;
         box(out,p,x,y,z,0,.98f*scale,0,.36f*scale,.67f*scale,.22f*scale,R,S,N,Z,primary);
-        box(out,p,x,y,z,0,1.59f*scale,0,.245f*scale,.245f*scale,.245f*scale,R,S,N,Z,head);
+        box(out,p,headX,headY,headZ,0,1.59f*scale,0,.245f*scale,.245f*scale,.245f*scale,R,S,N,Z,head);
         for(int side:new int[]{-1,1}){
+            boolean raised=side<0?motion.leftUp():motion.rightUp();
             box(out,p,x,y,z,side*.18f*scale,.28f*scale,side*swing,.17f*scale,.28f*scale,.18f*scale,R,S,N,Z,dark);
-            box(out,p,x,y,z,side*.48f*scale,(a.armsUp()?1.34f:.96f)*scale,-side*swing,.115f*scale,.29f*scale,.115f*scale,R,S,N,Z,accent);
-            box(out,p,x,y,z,side*.48f*scale,(a.armsUp()?1.66f:.61f)*scale,-side*swing,.115f*scale,.10f*scale,.115f*scale,R,S,N,Z,head);
+            box(out,p,x,y,z,side*.48f*scale,(raised?1.34f:.96f)*scale,-side*swing,.115f*scale,.29f*scale,.115f*scale,R,S,N,Z,accent);
+            box(out,p,x,y,z,side*.48f*scale,(raised?1.66f:.61f)*scale,-side*swing,.115f*scale,.10f*scale,.115f*scale,R,S,N,Z,head);
             // Tiny contrasting eyes sit at the front of the stylised block head.
-            box(out,p,x,y,z,side*.09f*scale,1.66f*scale,.247f*scale,.032f*scale,.030f*scale,.008f*scale,R,S,N,Z,0xff392c39);
+            box(out,p,headX,headY,headZ,side*.09f*scale,1.66f*scale,.247f*scale,.032f*scale,.030f*scale,.008f*scale,R,S,N,Z,0xff392c39);
         }
         if(role.contains("cruella")){
-            box(out,p,x,y,z,-.13f*scale,1.81f*scale,0,.135f*scale,.09f*scale,.27f*scale,R,S,N,Z,0xfff1eeee);
-            box(out,p,x,y,z,.13f*scale,1.81f*scale,0,.135f*scale,.09f*scale,.27f*scale,R,S,N,Z,0xff201e28);
+            box(out,p,headX,headY,headZ,-.13f*scale,1.81f*scale,0,.135f*scale,.09f*scale,.27f*scale,R,S,N,Z,0xfff1eeee);
+            box(out,p,headX,headY,headZ,.13f*scale,1.81f*scale,0,.135f*scale,.09f*scale,.27f*scale,R,S,N,Z,0xff201e28);
             box(out,p,x,y,z,0,.94f*scale,-.20f*scale,.40f*scale,.63f*scale,.07f*scale,R,S,N,Z,0xfff0e9dd);
         }else if(role.contains("hook")){
-            box(out,p,x,y,z,0,1.80f*scale,0,.39f*scale,.06f*scale,.29f*scale,R,S,N,Z,0xff9c193d);
-            box(out,p,x,y,z,0,1.90f*scale,0,.22f*scale,.10f*scale,.20f*scale,R,S,N,Z,0xffba2444);
-            box(out,p,x,y,z,.27f*scale,1.99f*scale,0,.08f*scale,.24f*scale,.025f*scale,R,S,N,Z,0xffeddaff);
+            box(out,p,headX,headY,headZ,0,1.80f*scale,0,.39f*scale,.06f*scale,.29f*scale,R,S,N,Z,0xff9c193d);
+            box(out,p,headX,headY,headZ,0,1.90f*scale,0,.22f*scale,.10f*scale,.20f*scale,R,S,N,Z,0xffba2444);
+            box(out,p,headX,headY,headZ,.27f*scale,1.99f*scale,0,.08f*scale,.24f*scale,.025f*scale,R,S,N,Z,0xffeddaff);
             box(out,p,x,y,z,-.48f*scale,.48f*scale,0,.10f*scale,.10f*scale,.10f*scale,R,S,N,Z,0xffd7dce7);
         }else if(role.contains("maleficent")){
-            box(out,p,x,y,z,0,1.81f*scale,0,.25f*scale,.09f*scale,.25f*scale,R,S,N,Z,0xff201829);
-            for(int side:new int[]{-1,1}){box(out,p,x,y,z,side*.19f*scale,1.98f*scale,0,.085f*scale,.20f*scale,.085f*scale,R,S,N,Z,0xff21172f);box(out,p,x,y,z,side*.27f*scale,2.17f*scale,0,.055f*scale,.12f*scale,.06f*scale,R,S,N,Z,0xff241b30);}
+            box(out,p,headX,headY,headZ,0,1.81f*scale,0,.25f*scale,.09f*scale,.25f*scale,R,S,N,Z,0xff201829);
+            for(int side:new int[]{-1,1}){box(out,p,headX,headY,headZ,side*.19f*scale,1.98f*scale,0,.085f*scale,.20f*scale,.085f*scale,R,S,N,Z,0xff21172f);box(out,p,headX,headY,headZ,side*.27f*scale,2.17f*scale,0,.055f*scale,.12f*scale,.06f*scale,R,S,N,Z,0xff241b30);}
             box(out,p,x,y,z,0,.80f*scale,-.21f*scale,.39f*scale,.67f*scale,.07f*scale,R,S,N,Z,0xff271733);
         }else if(role.contains("queen")||role.contains("mirror")){
-            box(out,p,x,y,z,0,1.84f*scale,0,.25f*scale,.08f*scale,.21f*scale,R,S,N,Z,0xffddbb53);
-            for(int side:new int[]{-1,0,1})box(out,p,x,y,z,side*.17f*scale,1.96f*scale,0,.055f*scale,.09f*scale,.08f*scale,R,S,N,Z,0xffffd86d);
-        }else box(out,p,x,y,z,0,1.81f*scale,0,.25f*scale,.07f*scale,.25f*scale,R,S,N,Z,dark);
+            box(out,p,headX,headY,headZ,0,1.84f*scale,0,.25f*scale,.08f*scale,.21f*scale,R,S,N,Z,0xffddbb53);
+            for(int side:new int[]{-1,0,1})box(out,p,headX,headY,headZ,side*.17f*scale,1.96f*scale,0,.055f*scale,.09f*scale,.08f*scale,R,S,N,Z,0xffffd86d);
+        }else box(out,p,headX,headY,headZ,0,1.81f*scale,0,.25f*scale,.07f*scale,.25f*scale,R,S,N,Z,dark);
     }
     private static int shade(int c,float gain){
         int r=Math.min(255,Math.round((c>>16&255)*gain)),g=Math.min(255,Math.round((c>>8&255)*gain)),b=Math.min(255,Math.round((c&255)*gain));return (c&0xff000000)|(r<<16)|(g<<8)|b;

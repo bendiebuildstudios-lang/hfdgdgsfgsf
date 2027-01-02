@@ -233,7 +233,7 @@ public final class PartyMinigameState {
     static synchronized boolean hungerGhostVisible(PlayerState member){return member!=null&&HungerSpectatorPolicy.showGhost(hungerSpectating(),member.alive,member.hungerKnocked,member.id.equals(localPlayerId()),member.id.startsWith("practice-bot"));}
     public static synchronized boolean hungerMiniActive(){return hungerMiniTicks()>0;}
     public static synchronized int hungerMiniTicks(){var me=PLAYERS.get(localPlayerId());return active&&game==Game.HUNGER_GAMES&&me!=null&&me.alive?me.powerups.miniTicks():0;}
-    public static synchronized boolean hungerJetpackFlying(){var me=PLAYERS.get(localPlayerId());return active&&game==Game.HUNGER_GAMES&&me!=null&&me.alive&&me.powerups.jetpackTicks()>0&&HungerPowerups.permittedFlight();}
+    public static synchronized boolean hungerJetpackFlying(){var me=PLAYERS.get(localPlayerId());return active&&game==Game.HUNGER_GAMES&&me!=null&&me.alive&&!me.hungerKnocked&&me.powerups.jetpackTicks()>0&&HungerPowerups.permittedFlight();}
     public static synchronized boolean hungerTraining(){return hungerTraining&&active&&game==Game.HUNGER_GAMES;}
     static synchronized boolean hungerDuos(){return hungerDuos&&!hungerTraining;}
     static synchronized boolean hungerHudActive(){return active&&game==Game.HUNGER_GAMES&&hungerCountdownTicks==0&&PLAYERS.containsKey(localPlayerId());}
@@ -1035,12 +1035,12 @@ public final class PartyMinigameState {
                 if(p.weaponCooldown>0)p.weaponCooldown--;
                 if(p.trainingResetTicks>0&&--p.trainingResetTicks==0&&hungerTraining){p.health=20;p.shield=0;}
                 if(!soloTest&&!netHost()&&p.consumeRemaining>1)p.consumeRemaining--;
-                if(active&&hungerCountdownTicks==0)p.shield=p.powerups.tick(p.shield,p.alive,soloTest||netHost());
+                if(active&&hungerCountdownTicks==0)p.shield=p.powerups.tick(p.shield,p.alive&&!p.hungerKnocked,soloTest||netHost(),p.powerups.jetpackTicks()>0&&HungerPowerups.burnsFuel(p));
                 else if(!active)p.powerups.clear();
             }
             if(winnerCelebrationTicks>0){winnerCelebrationTicks--;celebrateHungerWinner();}
         }
-        HungerPowerups.tickFlight(Minecraft.getInstance(),hungerJetpackFlying()||amongGhost());
+        HungerPowerups.tickFlight(Minecraft.getInstance(),hungerJetpackFlying(),amongGhost());
         if(pendingHungerWarp){pendingHungerWarp=false;String warp=ArenaTravelPolicy.returnWarp(roundWarp);if(!warp.isBlank())requestArenaTravel(warp);}
         if(meetingFlashTicks>0)meetingFlashTicks--;
         if(meetingActive&&meetingTicks>0)meetingTicks--;
@@ -2930,8 +2930,8 @@ public final class PartyMinigameState {
                 p.consumeTotal=item.has("consumeTotal")?item.get("consumeTotal").getAsInt():0;
                 p.consumeSlot=item.has("consumeSlot")?item.get("consumeSlot").getAsInt():-1;
                 p.consumingModel=item.has("consumingModel")?item.get("consumingModel").getAsString():"";
-                if(game==Game.HUNGER_GAMES){HungerPowerups.read(p,item);p.hungerEliminatedBy=item.has("hungerEliminatedBy")?item.get("hungerEliminatedBy").getAsString():"";}
                 var previous=oldStates.get(p.id);
+                if(game==Game.HUNGER_GAMES){HungerPowerups.read(p,item,previous!=null&&p.id.equals(localPlayerId())?previous.powerups:null);p.hungerEliminatedBy=item.has("hungerEliminatedBy")?item.get("hungerEliminatedBy").getAsString():"";}
                 if(previous!=null&&p.hitSerial==previous.hitSerial)p.damageFlashTicks=Math.min(previous.damageFlashTicks,p.damageFlashTicks);
                 if(game==Game.HUNGER_GAMES&&active&&previous!=null&&p.hitSerial>previous.hitSerial&&!netHost())applyLocalKnockback(p);
                 p.botPositionSet=item.has("botPositionSet")&&item.get("botPositionSet").getAsBoolean();

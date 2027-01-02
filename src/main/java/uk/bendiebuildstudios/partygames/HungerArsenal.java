@@ -34,7 +34,7 @@ public final class HungerArsenal {
             this(id,name,itemId,stack,type,rarity,damage,health,shield,cooldownTicks,knockback,range,consumeTicks,stackSize,null);
         }
         public static boolean powerup(Type type){return type==Type.MUSHROOM||type==Type.MINI_MUSHROOM||type==Type.JETPACK;}
-        public static int defaultEffectTicks(Type type){return type==Type.MUSHROOM?600:type==Type.MINI_MUSHROOM||type==Type.JETPACK?400:0;}
+        public static int defaultEffectTicks(Type type){return type==Type.MUSHROOM?600:type==Type.MINI_MUSHROOM?400:type==Type.JETPACK?HungerPowerupTimers.JETPACK_TICKS:0;}
         public boolean consumable(){return type==Type.FOOD||type==Type.SHIELD||powerup(type);}
         public boolean expendable(){return consumable()||type==Type.THROW||type==Type.GRENADE||type==Type.THROWABLE_SHIELD||type==Type.THROWABLE;}
         public int maxStack(){return expendable()?stackSize:1;}
@@ -51,7 +51,7 @@ public final class HungerArsenal {
             range=range==null||!Double.isFinite(range)?defaultRange(type):Math.max(.5,Math.min(64,range));
             consumeTicks=consumeTicks==null?(type==Type.JETPACK?0:32):Math.max(0,Math.min(600,consumeTicks));
             stackSize=stackSize==null?1:Math.max(1,Math.min(64,stackSize));
-            effectTicks=type==Type.MINI_MUSHROOM?400:!powerup(type)?0:effectTicks==null?defaultEffectTicks(type):Math.max(20,Math.min(2400,effectTicks));
+            effectTicks=type==Type.MINI_MUSHROOM?400:!powerup(type)?0:effectTicks==null?defaultEffectTicks(type):Math.max(20,Math.min(type==Type.JETPACK?HungerPowerupTimers.JETPACK_TICKS:2400,effectTicks));
         }
     }
     private static final Gson GSON=new Gson();

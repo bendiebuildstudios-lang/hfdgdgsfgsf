@@ -38,6 +38,8 @@ jobs:
           javac -d /tmp/potato-carrier-feed src/main/java/uk/bendiebuildstudios/partygames/HotPotatoFeedTimeline.java tests/HotPotatoCarrierFeedSmoke.java
           java -cp /tmp/potato-carrier-feed uk.bendiebuildstudios.partygames.HotPotatoCarrierFeedSmoke
           bash tests/hunger-powerup-smoke.sh
+          javac -d /tmp/hg-fuel src/main/java/uk/bendiebuildstudios/partygames/HungerPowerupTimers.java tests/HungerJetpackFuelSmoke.java
+          java -cp /tmp/hg-fuel uk.bendiebuildstudios.partygames.HungerJetpackFuelSmoke
           mkdir -p /tmp/ride-tuning
           javac -d /tmp/ride-tuning src/main/java/uk/bendiebuildstudios/partygames/RideTuning.java src/main/java/uk/bendiebuildstudios/partygames/RideLyrics.java tests/RideTuningSmoke.java tests/RideLyricsSmoke.java
           java -cp /tmp/ride-tuning uk.bendiebuildstudios.partygames.RideTuningSmoke
@@ -211,6 +213,10 @@ jobs:
           bash tests/memory-four-smoke.sh
           bash tests/guide-smoke.sh
           bash tests/stageshow-smoke.sh
+          javac -d /tmp/villains-scenic src/main/java/uk/bendiebuildstudios/partygames/VillainsTheatreScenic.java tests/VillainsTheatreScenicSmoke.java
+          java -cp /tmp/villains-scenic uk.bendiebuildstudios.partygames.VillainsTheatreScenicSmoke
+          javac -d /tmp/stage-motion src/main/java/uk/bendiebuildstudios/partygames/StageActorMotionMath.java tests/StageActorMotionSmoke.java
+          java -cp /tmp/stage-motion uk.bendiebuildstudios.partygames.StageActorMotionSmoke
           mkdir -p /tmp/night-hide-smoke
           javac -d /tmp/night-hide-smoke src/main/java/uk/bendiebuildstudios/partygames/NightShowHideBounds.java tests/NightShowHideSmoke.java
           java -cp /tmp/night-hide-smoke NightShowHideSmoke
