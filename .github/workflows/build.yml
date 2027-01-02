@@ -256,6 +256,7 @@ jobs:
         run: |
           bash tests/ride-song-library-smoke.sh
           bash tests/ride-bundled-assets-smoke.sh
+          bash tests/ride-auto-import-smoke.sh
           gson=$(find "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/com.google.code.gson/gson" -name 'gson-*.jar' ! -name '*sources*' ! -name '*javadoc*' -print -quit)
           test -n "$gson"
           GSON_JAR="$gson" bash tests/ride-lighting-smoke.sh

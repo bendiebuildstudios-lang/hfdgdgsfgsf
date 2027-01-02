@@ -722,6 +722,21 @@ public final class PartyRhythmRide {
     }
     private static final Path IMPORT_DIR=CHART_DIR.resolve("imports");
     private static boolean importing,librarySyncing;
+    private static long nextAutoImportPoll;
+    private static String lastAutoImportProblem="";
+    private static void pollAutoImports(Minecraft mc){
+        if(game!=null||importing||librarySyncing||mc.level==null||mc.player==null||PartyGameLeave.anyGame()||ALL_RIDE_SONGS.isEmpty())return;
+        long now=System.currentTimeMillis();if(now<nextAutoImportPoll)return;nextAutoImportPoll=now+3000;
+        Set<String> reserved=new HashSet<>(ALL_RIDE_SONGS.keySet());Object level=mc.level;importing=true;
+        java.util.concurrent.CompletableFuture.supplyAsync(()->{try{return RideAutoImport.scan(CHART_DIR,IMPORT_DIR,reserved,now);}catch(Exception ex){throw new java.util.concurrent.CompletionException(ex);}}).whenComplete((report,error)->mc.execute(()->{
+            importing=false;
+            if(error!=null){Throwable cause=error.getCause()!=null?error.getCause():error;String detail=java.util.Objects.toString(cause.getMessage(),"Invalid import folder");if(!detail.equals(lastAutoImportProblem)&&mc.level==level)notice("Auto import: "+detail);lastAutoImportProblem=detail;return;}
+            lastAutoImportProblem="";if(report==null)return;
+            if(report.repaired()){if(mc.level==level)notice("Restored cover for "+report.title()+" from its supplied map.");return;}
+            if(report.imported()){if(game==null)reloadSongs();if(mc.level==level)notice("Auto-imported "+report.title()+" • supplied local audio included ("+report.id()+"). Find it in the Songs shop if locked.");}
+            else if(report.error()!=null&&mc.level==level)notice("Auto import skipped: "+report.error());
+        }));
+    }
     static boolean librarySyncing(){return librarySyncing;}
     static boolean syncLibrary(){
         if(active()||importing||librarySyncing){notice("Stop the ride or import before syncing songs.");return false;}
@@ -742,22 +757,13 @@ public final class PartyRhythmRide {
             Minecraft mc=Minecraft.getInstance();Object level=mc.level;
             java.util.concurrent.CompletableFuture.supplyAsync(()->{
                 try{
-                    var result=RideBeatSaberImport.convert(IMPORT_DIR,filename,reserved,withAudio);
-                    Path destination=CHART_DIR.resolve(result.id()+".json"),temp=Files.createTempFile(CHART_DIR,"ride-import-",".tmp");
-                    Path recording=CHART_DIR.resolve(result.id()+".ogg");boolean recordingCreated=false,success=false;
-                    try{if(result.suppliedAudio()!=null){Path a=Files.createTempFile(CHART_DIR,"ride-audio-",".tmp");try{Files.write(a,result.suppliedAudio());Files.move(a,recording);recordingCreated=true;}finally{Files.deleteIfExists(a);}}
-                        Files.writeString(temp,GSON.toJson(result.chart()),StandardCharsets.UTF_8);
-                        // Never replace a bundled or locally edited chart, including a concurrent import.
-                        Files.move(temp,destination);success=true;
-                        if(result.suppliedCover()!=null){Path art=CHART_DIR.resolve(result.id()+".cover");try{Files.write(art,result.suppliedCover(),StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE);}catch(IOException ignored){}}
-                    }finally{Files.deleteIfExists(temp);if(recordingCreated&&!success)Files.deleteIfExists(recording);}
-                    return result;
+                    return RideAutoImport.manual(CHART_DIR,IMPORT_DIR,filename,reserved,withAudio);
                 }catch(Exception ex){throw new java.util.concurrent.CompletionException(ex);}
             }).whenComplete((result,error)->mc.execute(()->{
                 importing=false;
                 if(error!=null){Throwable cause=error.getCause()!=null?error.getCause():error;if(mc.level==level)notice("Chart import failed: "+(cause.getMessage()==null?"Invalid map":cause.getMessage()));return;}
                 if(game==null){reloadSongs();if(SONGS.containsKey(result.id()))selectedSong=result.id();}
-                if(mc.level==level)notice("Imported "+result.title()+" as "+result.id()+" • "+result.difficulties()+" difficulties, "+result.notes()+" playable hits. "+(result.suppliedAudio()==null?"Chart only (silent); duration estimated from note data if not provided.":"Local supplied audio included.")+" /rhythm ride songs lists it.");
+                if(mc.level==level)notice("Imported "+result.title()+" as "+result.id()+" • "+result.difficulties()+" difficulties, "+result.notes()+" playable hits. "+(result.suppliedAudio()==null?"Chart only (silent); duration estimated from note data if not provided.":"Local supplied audio included.")+" Find it in the Songs shop if locked, or /rhythm ride songs once owned.");
             }));
             return message(src,withAudio?"Reading local chart and its supplied Ogg/Vorbis recording. Nothing is downloaded.":"Reading local Beat Saber charts only. No music is copied or downloaded.",true);
         }catch(Exception ex){importing=false;return message(src,"Could not prepare local import folder.",false);}
@@ -878,6 +884,15 @@ public final class PartyRhythmRide {
     private static Arena alignStartedSeat(Arena a){var player=Minecraft.getInstance().player;if(player==null||a==null)return a;var eye=player.getEyePosition(1f);return new Arena(a.name(),a.scope(),eye.x,eye.y,eye.z,a.yaw(),a.warp());}
     private static boolean inSeat(Arena a){var p=Minecraft.getInstance().player;if(p==null||a==null)return false;var e=p.getEyePosition(1f);double dx=e.x-a.x(),dy=e.y-a.y(),dz=e.z-a.z();return dx*dx+dy*dy+dz*dz<=16;}
     /** Local, unscored comparison playback of an exact already-installed chart variant. */
+    private static int watchSelected(FabricClientCommandSource source,String difficulty){
+        if(game!=null&&finishedAt==0)return message(source,"Stop the current ride first.",false);
+        if(game==null)reloadSongs();Song song=SONGS.get(selectedSong);
+        if(song==null)return message(source,"Choose an unlocked song first.",false);
+        Difficulty d=null;
+        try{if(difficulty!=null)d=Difficulty.parse(difficulty);else{for(Difficulty option:Difficulty.values())if(song.charts().containsKey(option)){d=option;break;}}}catch(IllegalArgumentException ex){return message(source,"Choose easy, normal, hard, expert or expertplus.",false);}
+        if(d==null||!song.charts().containsKey(d))return message(source,"That difficulty is not available on the selected song.",false);
+        return watchVariant(song.id(),d)?1:0;
+    }
     static boolean watchVariant(String songId,Difficulty d){
         if(game!=null&&finishedAt==0||lyricMarkers!=null||lyricPreview||recording||calibrating||importing||librarySyncing){
             notice("Stop the current game or recording before watching a chart.");return false;
@@ -1069,7 +1084,7 @@ public final class PartyRhythmRide {
         for(int side=0;side<2;side++){int bit=1<<side;if((fresh&bit)!=0&&(consumed&bit)==0){consumed|=bit;press(side);}}
     }
     private static void syncRideStage(Minecraft mc){if(game!=null&&arena!=null&&world==mc.level&&mc.level!=null&&!lyricOnly()&&!effectiveImmersive())RideStageIsolation.sync(mc.level,arena.x(),arena.y(),arena.z(),arena.yaw());else RideStageIsolation.stop();}
-    static void tick(Minecraft mc){try{tickRide(mc);}finally{syncRideStage(mc);RideStageIsolation.tick();RideMusicMute.sync();}}
+    static void tick(Minecraft mc){try{tickRide(mc);pollAutoImports(mc);}finally{syncRideStage(mc);RideStageIsolation.tick();RideMusicMute.sync();}}
     private static void tickRide(Minecraft mc){
         RideLyricCueAudio.tick(mc);
         if(game==null)return;
@@ -1166,7 +1181,7 @@ public final class PartyRhythmRide {
         root.then(ClientCommands.literal("lightssongs").executes(c->lightSongs(c.getSource())));
         root.then(ClientCommands.literal("lyricstatus").executes(c->{if(lyricMarkers!=null)return lyricRecordStatus(c.getSource());if(SONGS.isEmpty())reloadSongs();String id=game==null?selectedSong:game.chart().id();int n=lyricsFor(id).size();return message(c.getSource(),n>0?n+" timed lyric lines loaded for "+id:"No supplied timed lyrics yet. Add "+id+".lrc to config/partygames-ride.",n>0);}));
         root.then(ClientCommands.literal("savecalibration").executes(c->{if(!calibrating)return message(c.getSource(),"Start a calibration preview first.",false);saveCalibration();return 1;}));
-        root.then(ClientCommands.literal("import").executes(c->{try{Files.createDirectories(IMPORT_DIR);return pathMessage(c.getSource(),"Put one Beat Saber ZIP or extracted folder in ",IMPORT_DIR,". Click the folder to open it. Then /rhythm ride import <filename> (chart only) or /rhythm ride importaudio <filename> (include supplied local Ogg/Vorbis audio).",true);}catch(Exception ex){return message(c.getSource(),"Could not create import folder.",false);}})
+        root.then(ClientCommands.literal("import").executes(c->{try{Files.createDirectories(IMPORT_DIR);return pathMessage(c.getSource(),"Put one Beat Saber ZIP or extracted folder in ",IMPORT_DIR,". Click to open. Place a complete v2/v3 map ZIP or folder here, open Rhythm Ride and wait a few seconds. Compatible supplied audio and cover are automatic. /rhythm ride import <filename> is still chart-only.",true);}catch(Exception ex){return message(c.getSource(),"Could not create import folder.",false);}})
             .then(ClientCommands.argument("filename",StringArgumentType.greedyString())
                 .suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(RideBeatSaberImport.candidates(IMPORT_DIR),b))
                 .executes(ctx->importBeatSaber(StringArgumentType.getString(ctx,"filename"),false,ctx.getSource()))));
@@ -1177,6 +1192,7 @@ public final class PartyRhythmRide {
         root.then(ClientCommands.literal("locker").executes(c->PartyGamesClient.deferCommandScreen(RideShop::openLocker)));
         root.then(ClientCommands.literal("rescan").executes(c->{if(active()||importing||librarySyncing)return message(c.getSource(),"Stop the current ride or import first.",false);reloadSongs();return message(c.getSource(),"Rescanned "+SONGS.size()+" bundled, local and cached songs.",true);}));
         root.then(ClientCommands.literal("library").then(ClientCommands.literal("sync").executes(c->syncLibrary()?1:0)).then(ClientCommands.literal("folder").executes(c->pathMessage(c.getSource(),"Local charts: ",CHART_DIR,"",true))));
+        root.then(ClientCommands.literal("watch").requires(source->PartyGamesClient.authorizedDeveloper()).executes(ctx->watchSelected(ctx.getSource(),null)).then(ClientCommands.argument("difficulty",StringArgumentType.word()).suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(java.util.Arrays.stream(Difficulty.values()).map(d->d.name().toLowerCase(java.util.Locale.ROOT)).toList(),b)).executes(ctx->watchSelected(ctx.getSource(),StringArgumentType.getString(ctx,"difficulty")))));
         root.then(ClientCommands.literal("songs").executes(c->{reloadSongs();for(Song s:SONGS.values())c.getSource().sendFeedback(Component.literal("§e"+s.id()+" §7— "+s.title()+(s.audio().isBlank()?" (silent)":"")));return 1;}));
         root.then(ClientCommands.literal("hud").executes(c->{var hud=Minecraft.getInstance().gui.hud;if(hud.isHidden())hud.toggle();return message(c.getSource(),"Rhythm Ride HUD visible. F1 toggles the normal GUI.",true);}));
         root.then(ClientCommands.literal("maps").executes(c->{loadMaps();Arena selected=current();int count=0;for(Arena a:ARENAS.values())if(a.scope().equals(scope())){count++;c.getSource().sendFeedback(Component.literal((selected!=null&&selected.name().equalsIgnoreCase(a.name())?"§a✓ ":"§e")+a.name()));}return count==0?message(c.getSource(),"No saved ride arenas in this world.",false):1;}));

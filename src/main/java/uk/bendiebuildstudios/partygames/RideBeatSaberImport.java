@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.zip.*;
+import javax.imageio.ImageIO;
 
 /** Chart-only import of one user-provided Beat Saber map. Never extracts ZIP entries or reads audio. */
 final class RideBeatSaberImport {
@@ -144,6 +145,39 @@ final class RideBeatSaberImport {
             return events.isEmpty()?null:RhythmRideEffects.Timeline.authored(events);
         }catch(RuntimeException ignored){return null;}
     }
+    /** A cover is only accepted from the same supplied local map. Metadata
+     * wins; conventional cover filenames are a narrow, deterministic fallback. */
+    private static byte[] cover(Source src,String prefix,JsonObject info){
+        LinkedHashSet<String> candidates=new LinkedHashSet<>();
+        for(String key:List.of("_coverImageFilename","coverImageFilename"))try{
+            String name=string(info,key,"").strip();if(!name.isBlank())candidates.add(member(src,prefix,name));
+        }catch(IOException|RuntimeException ignored){}
+        for(String name:List.of("cover.png","cover.jpg","cover.jpeg"))try{candidates.add(member(src,prefix,name));}catch(IOException ignored){}
+        for(String name:candidates)try{byte[] art=src.read(name,2_000_000);if(validCover(art))return art;}catch(IOException|RuntimeException ignored){}
+        return null;
+    }
+    private static boolean validCover(byte[] art){
+        if(art==null||art.length<8||art.length>2_000_000)return false;
+        boolean png=art[0]==(byte)0x89&&art[1]==0x50&&art[2]==0x4e&&art[3]==0x47&&art[4]==0x0d&&art[5]==0x0a&&art[6]==0x1a&&art[7]==0x0a;
+        boolean jpeg=art[0]==(byte)0xff&&art[1]==(byte)0xd8&&art[2]==(byte)0xff;
+        if(!png&&!jpeg)return false;
+        try(var stream=ImageIO.createImageInputStream(new ByteArrayInputStream(art))){
+            if(stream==null)return false;var readers=ImageIO.getImageReaders(stream);if(!readers.hasNext())return false;
+            var reader=readers.next();try{reader.setInput(stream,true,true);int w=reader.getWidth(0),h=reader.getHeight(0);
+                if(w<1||h<1||w>4096||h>4096||(long)w*h>8_000_000)return false;
+                return reader.read(0)!=null;
+            }finally{reader.dispose();}
+        }catch(IOException|RuntimeException ignored){return false;}
+    }
+    static byte[] suppliedCover(Path inputFolder,String filename)throws IOException{
+        String name=safePath(filename.trim());if(name.contains("/"))throw new IOException("Choose a ZIP or folder directly inside imports");
+        Path path=inputFolder.resolve(name);if(Files.isSymbolicLink(inputFolder)||Files.isSymbolicLink(path)||!Files.exists(path,LinkOption.NOFOLLOW_LINKS))throw new IOException("Invalid import source");
+        try(Source src=Files.isDirectory(path,LinkOption.NOFOLLOW_LINKS)?directory(path):name.toLowerCase(Locale.ROOT).endsWith(".zip")&&Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)?zip(path):null){
+            if(src==null)return null;
+            var infos=src.names().stream().filter(n->n.substring(n.lastIndexOf('/')+1).equalsIgnoreCase("info.dat")).toList();if(infos.size()!=1)return null;
+            String infoName=infos.get(0),prefix=infoName.substring(0,infoName.lastIndexOf('/')+1);return cover(src,prefix,json(src,infoName));
+        }
+    }
     static Imported convert(Path inputFolder,String filename,Set<String> existing)throws IOException{return convert(inputFolder,filename,existing,false);}
     static Imported convert(Path inputFolder,String filename,Set<String> existing,boolean withAudio)throws IOException{
         String name=safePath(filename.trim());if(name.contains("/"))throw new IOException("Choose a ZIP or folder directly inside the imports folder");
@@ -179,7 +213,7 @@ final class RideBeatSaberImport {
             byte[] audio=null;if(withAudio){String audioName=member(src,prefix,string(info,"_songFilename",""));String ext=audioName.toLowerCase(Locale.ROOT);if(!ext.endsWith(".ogg")&&!ext.endsWith(".egg"))throw new IOException("Optional audio must be a local Ogg/Vorbis .ogg or .egg");audio=src.read(audioName,RideLocalAudio.MAX_BYTES);long actual=RideLocalAudio.duration(audio);if(actual<end)throw new IOException("Supplied audio ends before the last playable hit");duration=actual;}
             JsonObject output=new JsonObject();output.addProperty("id",id);output.addProperty("title",title);output.addProperty("artist",artist);output.addProperty("audio",withAudio?RideLocalAudio.PREFIX+id:"");output.addProperty("durationMs",duration);output.add("charts",charts);
             if(!lights.isEmpty()){output.add("lighting",lights);output.addProperty("lightingSource","beatsaber_basic_events");if(lightsTruncated)output.addProperty("lightingTruncated",true);}
-            byte[] cover=null;String coverName=string(info,"_coverImageFilename","");if(!coverName.isBlank())try{cover=src.read(member(src,prefix,coverName),2_000_000);}catch(IOException ignored){}
+            byte[] cover=cover(src,prefix,info);
             return new Imported(id,title,output,charts.size(),count,audio,cover);
         }catch(IllegalArgumentException|IllegalStateException ex){throw new IOException("Invalid map metadata or note data",ex);}
     }
