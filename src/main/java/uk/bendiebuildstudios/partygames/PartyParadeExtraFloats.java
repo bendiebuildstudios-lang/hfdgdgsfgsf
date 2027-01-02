@@ -82,7 +82,7 @@ final class PartyParadeExtraFloats {
         cub(a,1.37,1.12,-1.18,1.83,.36,1.60,0xff562838);
         cub(a,-1.40,1.12,1.22,1.65,.24,1.48,0xff423a5a);
         cub(a,1.38,1.12,1.29,1.68,.46,1.42,0xff2c4859);
-        hulk(a,-1.38,1.48,-1.13,ms);
+        hulk(a,-1.38,1.48,-1.13,ms,PartyParade.decorativeGuestWave("marvel_hulk",p.local(-1.38,1.48,-1.13),ms));
         iron(a,1.38,1.48,-1.14,ms);
         starlord(a,-1.38,1.36,1.18,ms);
         rocketRaccoon(a,1.38,1.58,1.28,ms);
@@ -90,7 +90,8 @@ final class PartyParadeExtraFloats {
         for(int j=-2;j<=2;j++)star(a,j*.92,.43,3.19,.42,blend(GOLD,WHITE,beat(ms,2200,j)*.52));
         PartyParade.draw(ctx,stack,p,a);
     }
-    private static void hulk(List<PartyParade.Box> a,double x,double y,double z,long t){
+    private static void hulk(List<PartyParade.Box> a,double x,double y,double z,long t){hulk(a,x,y,z,t,0);}
+    private static void hulk(List<PartyParade.Box> a,double x,double y,double z,long t,float greeting){
         int green=0xff59aa46,dark=0xff2b6e39,light=0xff8bc960,shorts=0xff5e387e;
         double lift=.065*beat(t,1800,0);
         y+=lift;
@@ -105,6 +106,7 @@ final class PartyParadeExtraFloats {
         cub(a,x,y+1.38,z+.36,1.46,.37,.68,green);
         for(int side:new int[]{-1,1}){
             double wave=beat(t,1300,side*1.7);
+            if(side>0&&greeting>0)wave=wave*(1-greeting)+greeting*(1.10+.34*Math.sin(t*.015));
             cub(a,x+side*.78,y+1.18,z,.48,.72,.62,green);
             cub(a,x+side*.98,y+.87+wave*.32,z+.12,.55,.62+.18*wave,.64,dark);
             cub(a,x+side*.98,y+.75+wave*.39,z+.22,.50,.36,.51,green);
@@ -224,7 +226,7 @@ final class PartyParadeExtraFloats {
         cub(a,0,1.31,.05,2.05,.20,2.48,0xfff1a54c);
         cub(a,0,1.51,.05,1.89,.08,2.35,0xffffe18b);
         cub(a,0,1.51,.05,.17,.09,2.24,0xff26afc5);
-        stitchFigure(a,0,1.60,.07,ms);
+        stitchFigure(a,0,1.60,.07,ms,PartyParade.decorativeGuestWave("stitch",p.local(0,1.60,.07),ms));
         for(int j=-2;j<=2;j++)flower(a,j*.76,1.30,2.58,j%2==0?PINK:0xffff755d);
         PartyParade.draw(ctx,stack,p,a);
     }
@@ -249,7 +251,7 @@ final class PartyParadeExtraFloats {
         cub(a,x,y+.18,z,.17,.12,.42,color);
         cub(a,x,y+.31,z,.15,.075,.15,0xffffd658);
     }
-    private static void stitchFigure(List<PartyParade.Box> a,double x,double y,double z,long t){
+    private static void stitchFigure(List<PartyParade.Box> a,double x,double y,double z,long t,float greeting){
         int blue=0xff287bc7,light=0xff70c8f1,dark=0xff194a91,pink=0xffdf93bb;
         y+=.075*beat(t,1600,0);
         for(int s:new int[]{-1,1}){
@@ -261,6 +263,7 @@ final class PartyParadeExtraFloats {
         cub(a,x,y+.51,z+.45,1.05,.63,.11,light);
         for(int s:new int[]{-1,1}){
             double wave=beat(t,1400,s*1.3);
+            if(s>0&&greeting>0)wave=wave*(1-greeting)+greeting*(1.55+.45*Math.sin(t*.015));
             cub(a,x+s*.83,y+.79,z,.38,.57,.52,blue);
             cub(a,x+s*.98,y+.66+wave*.22,z+.12,.43,.43,.47,light);
             for(int i=-1;i<=1;i++)cub(a,x+s*.98+i*.11,y+.71+wave*.22,z+.36,.05,.10,.05,CREAM);

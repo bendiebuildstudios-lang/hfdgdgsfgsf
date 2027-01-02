@@ -20,6 +20,7 @@
     "KeyboardWarriorLocalActionsMixin",
     "BuildBattleKeyboardMixin",
     "BuildBattleMouseMixin",
+    "ParadeGuestWaveMixin",
     "ParadeVehicleRendererMixin",
     "ParadeVehicleDispatcherMixin",
     "BuildBattleMovementMixin",

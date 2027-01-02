@@ -60,15 +60,16 @@ public final class PartyParade {
     private static long drainMs=-1;
     private static ParadeTimeline.Path mainPath;
     private static int recordTicks,publishTicks,audioTicks;
-    private static ParadeGreeting.Reaction greeting;
-    private static long greetingNextAt;
-    private static UUID greetingViewer,lastGreetingViewer;
-    private static final Set<String> GREETED=new HashSet<>();
-    private static void resetGreetings(){greeting=null;greetingViewer=lastGreetingViewer=null;greetingNextAt=0;GREETED.clear();}
+    private static final ParadeGuestInteraction GUESTS=new ParadeGuestInteraction();
+    private static Map<String,ParadeGuestInteraction.Pose> guestPoses=Map.of();
+    private static boolean guestUseHeld;
+    private static long guestClickUntil;
+    private static void resetGreetings(){GUESTS.reset();guestPoses=Map.of();guestUseHeld=false;guestClickUntil=0;ParadeGuestWave.clear();}
     private static final Map<String,MovingCue> CUES=new HashMap<>();
     private static final Map<String,OneShotCue> ONE_SHOTS=new HashMap<>();
     private static final Set<String> PLAYED_CUES=new HashSet<>();
-    private static final String BUZZ_MUSIC="events/parade_buzz_music",WOODY_MUSIC="events/parade_woody_music";
+    private static final String BUZZ_MUSIC="events/parade_buzz_music",WOODY_MUSIC="events/parade_woody_music",NEMO_MUSIC="events/parade_nemo";
+    private static long nextNemoAttempt;
     private static boolean buzzMusicAvailable,woodyMusicAvailable;
     private static volatile ParadeAudioMix.Mix floatMix=ParadeAudioMix.mix(new double[0],1,false);
     // Each moving group has a separately replaceable sound slot. When a
@@ -321,7 +322,7 @@ public final class PartyParade {
         }catch(RuntimeException e){return say(s,e.getMessage(),false);}
     }
     private static void play(Route r,ParadeTimeline.Path p,String id,boolean guest,boolean party,long time){
-        PartyParadeFinale.hidePreview();stopAudio();PLAYED_CUES.clear();resetGreetings();audioTicks=0;buzzMusicAvailable=cuePresent(BUZZ_MUSIC);woodyMusicAvailable=cuePresent(WOODY_MUSIC);show=r;timeline=p;mainPath=new ParadeTimeline.Path(mainPoints(r));mainLength=mainPath.length();showSpeed=mainPath.speed();spacingExtra=r.loop()?0:ParadeTimeline.extraSpacing(mainLength,p.length(),showSpeed,r.durationSeconds()*1000L);drainMs=-1;session=id;remote=guest;shared=party;playingWorld=Minecraft.getInstance().level;
+        PartyParadeFinale.hidePreview();stopAudio();PLAYED_CUES.clear();nextNemoAttempt=0;resetGreetings();audioTicks=0;buzzMusicAvailable=cuePresent(BUZZ_MUSIC);woodyMusicAvailable=cuePresent(WOODY_MUSIC);show=r;timeline=p;mainPath=new ParadeTimeline.Path(mainPoints(r));mainLength=mainPath.length();showSpeed=mainPath.speed();spacingExtra=r.loop()?0:ParadeTimeline.extraSpacing(mainLength,p.length(),showSpeed,r.durationSeconds()*1000L);drainMs=-1;session=id;remote=guest;shared=party;playingWorld=Minecraft.getInstance().level;
         owner=party?PartyGamesRelayClient.playerId():"";startAt=time;soundStarted=false;preview="";previewWorld=null;MODELS.clear();
     }
     private static void stopAudio(){
@@ -368,8 +369,8 @@ public final class PartyParade {
     private static void cue(String id,boolean global,double offset){cue(id,id,global,offset);}
     private static void cue(String slot,String id,boolean global,double offset){cue(slot,id,global,offset,0);}
     private static void cue(String slot,String id,boolean global,double offset,int blend){
-        if(CUES.containsKey(slot)||!cuePresent(id)||id.equals("events/parade_nemo")&&PLAYED_CUES.contains("nemo_once"))return;
-        try{var sound=new MovingCue(id,global,offset,blend);CUES.put(slot,sound);Minecraft.getInstance().getSoundManager().play(sound);if(id.equals("events/parade_nemo"))PLAYED_CUES.add("nemo_once");}catch(RuntimeException ignored){}
+        if(CUES.containsKey(slot)||!cuePresent(id)||id.equals(NEMO_MUSIC))return; // Nemo uses confirmed audible start below
+        try{var sound=new MovingCue(id,global,offset,blend);CUES.put(slot,sound);Minecraft.getInstance().getSoundManager().play(sound);}catch(RuntimeException ignored){}
     }
     /** An optional supplied clip is local, non-looping, and tied to this show. */
     private static final class OneShotCue extends AbstractTickableSoundInstance {
@@ -445,20 +446,44 @@ public final class PartyParade {
         boolean voice=ONE_SHOTS.entrySet().stream().anyMatch(e->(e.getKey().startsWith("events/parade_clubhouse_")||e.getKey().equals("events/parade_buzz_voice"))&&mc.getSoundManager().isActive(e.getValue()));
         floatMix=ParadeAudioMix.mix(distances,1,voice);
     }
+    private static void tickNemoAudio(long ms){
+        var mc=Minecraft.getInstance();var manager=mc.getSoundManager();
+        long now=System.nanoTime()/1_000_000L;
+        var pending=CUES.get(NEMO_MUSIC);
+        boolean spent=PLAYED_CUES.contains("nemo_once");
+        if(pending!=null){
+            long age=Math.max(0,(System.nanoTime()-pending.startedNano)/1_000_000L);
+            switch(ParadeNemoCuePolicy.pending(spent,manager.isActive(pending),age)){
+                case WAIT->{return;}
+                case CONFIRMED->{PLAYED_CUES.add("nemo_once");return;}
+                case FINISHED->{CUES.remove(NEMO_MUSIC);return;}
+                case RETRY->{try{manager.stop(pending);}catch(RuntimeException ignored){}CUES.remove(NEMO_MUSIC);nextNemoAttempt=now+ParadeNemoCuePolicy.RETRY_MS;return;}
+            }
+        }
+        if(spent||now<nextNemoAttempt||mc.player==null)return;
+        var p=poseAt(ms,CUE_OFFSETS[12]);if(p==null)return;
+        double distance=Math.sqrt(mc.player.distanceToSqr(p.x(),p.y()+2,p.z()));
+        if(!ParadeNemoCuePolicy.eligible(distance,floatMix.gain(12))||!cuePresent(NEMO_MUSIC))return;
+        try{
+            var sound=new MovingCue(NEMO_MUSIC,false,CUE_OFFSETS[12],0);
+            CUES.put(NEMO_MUSIC,sound);manager.play(sound);
+        }catch(RuntimeException ex){CUES.remove(NEMO_MUSIC);nextNemoAttempt=now+ParadeNemoCuePolicy.RETRY_MS;}
+    }
     private static void tickAudio(long ms){
         if(!show.audio()||ms<0)return;
         // No downloading or copying music: only installed, authorized pack resources.
         if(!soundStarted){soundStarted=true;cue("events/parade",true,0);}
-        tickOneShots(ms);updateFloatMix(ms);
+        tickOneShots(ms);updateFloatMix(ms);tickNemoAudio(ms);
         if(++audioTicks%20!=0)return;
         var manager=Minecraft.getInstance().getSoundManager();
-        for(var it=CUES.entrySet().iterator();it.hasNext();){var e=it.next();if(!manager.isActive(e.getValue()))it.remove();}
+        for(var it=CUES.entrySet().iterator();it.hasNext();){var e=it.next();if(!e.getKey().equals(NEMO_MUSIC)&&!manager.isActive(e.getValue()))it.remove();}
         cue("events/parade",true,0);
         for(int i=0;i<CUE_OFFSETS.length;i++){
+            if(i==12&&cuePresent(NEMO_MUSIC))continue; // dedicated nonlooping Nemo cue
             var p=poseAt(ms,CUE_OFFSETS[i]);
             if(near(p)){
-                String slot=i==12?"events/parade_nemo":i==13?"events/parade_up":i==14?"events/parade_heroes6":String.format(Locale.ROOT,"events/parade_float_%02d",i+1);
-                String id=i==10&&woodyMusicAvailable?WOODY_MUSIC:cuePresent(slot)?slot:CUE_FALLBACK[i];
+                String slot=i==12?"parade_nemo_fallback":i==13?"events/parade_up":i==14?"events/parade_heroes6":String.format(Locale.ROOT,"events/parade_float_%02d",i+1);
+                String id=i==10&&woodyMusicAvailable?WOODY_MUSIC:i!=12&&cuePresent(slot)?slot:CUE_FALLBACK[i];
                 cue(slot,id,false,CUE_OFFSETS[i],i==10?1:0);
                 // Start during the entrance, not at the visible flight; fade out as Woody arrives.
                 if(i==10&&buzzMusicAvailable&&ParadeAudioTiming.buzzMix(finaleProgress(ms),mainLength/showSpeed)>0)
@@ -511,6 +536,11 @@ public final class PartyParade {
     public static void tick(){
         PartyParadeBoundary.tick();PartyParadeVehicleMask.tick();
         var c=Minecraft.getInstance();
+        // Observe an ordinary use-key rising edge only: no call to useItem,
+        // attack, sendPacket, or cancellation of the player's vanilla input.
+        boolean guestUse=c.options.keyUse.isDown();
+        if(viewerOptedIn&&show!=null&&c.player!=null&&c.gui.screen()==null&&guestUse&&!guestUseHeld)guestClickUntil=System.currentTimeMillis()+600;
+        guestUseHeld=guestUse;
         if(editing()&&(!Objects.equals(recordWorld,c.level)||c.player==null||System.currentTimeMillis()-recordStarted>1_200_000)){
             recordFinish();preview="";previewWorld=null;
         }
@@ -790,40 +820,47 @@ public final class PartyParade {
         var player=Minecraft.getInstance().player;
         return target!=null&&player!=null&&target.uuid().equals(player.getUUID());
     }
+    private static boolean guestVisible(Minecraft mc,net.minecraft.world.phys.Vec3 eye,net.minecraft.world.phys.Vec3 point){
+        var hit=mc.level.clip(new net.minecraft.world.level.ClipContext(eye,point,net.minecraft.world.level.ClipContext.Block.OUTLINE,net.minecraft.world.level.ClipContext.Fluid.NONE,mc.player));
+        return hit.getType()==net.minecraft.world.phys.HitResult.Type.MISS||eye.distanceTo(hit.getLocation())+.12>=eye.distanceTo(point);
+    }
     private static List<Actor> greetSpectator(List<Actor> cast,long ms){
         var c=Minecraft.getInstance();
-        if(c.player==null||c.level==null)return cast;
-        if(greeting!=null&&(ms<greeting.start()||ms-greeting.start()>=ParadeGreeting.DURATION||
-            cast.stream().noneMatch(a->a.key().equals(greeting.actor())))){
-            greeting=null;greetingViewer=null;greetingNextAt=ms+ParadeGreeting.COOLDOWN;
+        if(c.player==null||c.level==null||PartyParadeBoundary.warning()){
+            GUESTS.reset();guestPoses=Map.of();return cast;
         }
-        if(greeting==null&&ms>=greetingNextAt){
-            Actor nearest=null;GreetingTarget target=null;double best=Double.POSITIVE_INFINITY;
-            long pass=greetingPass(ms);
-            for(var a:cast){
-                int side=greetingSide(a);
-                if(side==0||GREETED.contains(a.key()+":"+pass))continue;
-                var candidate=chooseGreeting(a.key(),a.pose(),side,ParadeGreeting.MAX_RADIUS,ms,lastGreetingViewer);
-                if(candidate!=null&&candidate.distance()<best){nearest=a;best=candidate.distance();target=candidate;}
-            }
-            if(nearest!=null&&target!=null){
-                GREETED.add(nearest.key()+":"+pass);greetingViewer=lastGreetingViewer=target.uuid();
-                greeting=ParadeGreeting.begin(nearest.key(),ms,nearest.pose(),greetingSide(nearest),target.x(),target.z());
-            }
+        var eye=c.player.getEyePosition(1f);var look=c.player.getLookAngle();
+        boolean click=guestClickUntil>System.currentTimeMillis()&&c.gui.screen()==null;
+        guestClickUntil=0;
+        var candidates=new ArrayList<ParadeGuestInteraction.Candidate>();
+        boolean clubhouse=PartyParadeFinale.clubhouseActive();
+        for(var a:cast){
+            if(!ParadeGuestInteraction.eligible(a.key(),clubhouse))continue;
+            double dx=eye.x-a.pose().x(),dz=eye.z-a.pose().z(),d=Math.hypot(dx,dz),dy=eye.y-(a.pose().y()+1.55);
+            if(d<1.4||d>8.5||Math.abs(dy)>3.5)continue;
+            var point=new net.minecraft.world.phys.Vec3(a.pose().x(),a.pose().y()+1.35,a.pose().z());
+            if(!guestVisible(c,eye,point))continue;
+            boolean aimed=click&&point.subtract(eye).normalize().dot(look)>.965;
+            float yaw=(float)Math.toDegrees(Math.atan2(-dx,dz)),pitch=(float)Math.toDegrees(Math.atan2(-dy,d));
+            candidates.add(new ParadeGuestInteraction.Candidate(a.key(),d,a.bodyYaw(),yaw,a.pitch(),pitch,ParadeGuestInteraction.deck(a.key()),aimed));
         }
-        if(greeting!=null){
-            for(int i=0;i<cast.size();i++){
-                var a=cast.get(i);
-                if(a.key().equals(greeting.actor())){
-                    double x=a.pose().x()+100,z=a.pose().z()+100;
-                    for(var viewer:c.level.players())if(viewer.getUUID().equals(greetingViewer)){x=viewer.getX();z=viewer.getZ();break;}
-                    var step=ParadeGreeting.step(greeting,a.pose(),ms,x,z,a.role(),a.bodyYaw(),a.pitch(),a.swing());
-                    cast.set(i,new Actor(a.key(),a.role(),step.pose(),step.facing(),step.pitch(),step.swing(),a.hat()));
-                    break;
-                }
-            }
+        guestPoses=GUESTS.update(candidates,ms,click);
+        for(int i=0;i<cast.size();i++){
+            var a=cast.get(i);var pose=guestPoses.get(a.key());if(pose==null)continue;
+            // Never shift the performer out of their authored lane/deck. Keep
+            // native walk and dance motion, blend only facing and waving.
+            float swing=a.swing()*(1-pose.wave())+(.45f+.35f*pose.wavePhase())*pose.wave();
+            cast.set(i,new Actor(a.key(),a.role(),a.pose(),pose.bodyYaw(),pose.pitch(),swing,a.hat()));
         }
         return cast;
+    }
+    static float decorativeGuestWave(String role,ParadeTimeline.Pose p,long ms){
+        var mc=Minecraft.getInstance();
+        if(p==null||mc.player==null||mc.level==null||PartyParadeBoundary.warning())return 0;
+        var eye=mc.player.getEyePosition(1f);var point=new net.minecraft.world.phys.Vec3(p.x(),p.y()+1.25,p.z());
+        double d=Math.hypot(eye.x-point.x,eye.z-point.z);
+        if(d<1.4||d>8.5||Math.abs(eye.y-point.y)>3.8||!guestVisible(mc,eye,point))return 0;
+        return ParadeGuestInteraction.decorativeWave(ms,role,d);
     }
     private static final class ParadeAvatar extends PartySkinPlayer{
         private final PlayerSkin costume;private final String role;
@@ -839,7 +876,7 @@ public final class PartyParade {
         var c=Minecraft.getInstance();
         if(c.level!=modelWorld){MODELS.clear();modelWorld=c.level;}
         if(c.level==null||show==null||!viewerOptedIn){MODELS.clear();return;}
-        LIVE_ACTORS.clear();
+        LIVE_ACTORS.clear();ParadeGuestWave.beginFrame();
         for(var actor:actors(elapsed()))renderActor(state,actor.key(),actor.role(),actor.pose(),actor.bodyYaw(),actor.pitch(),actor.swing(),actor.hat());
         PartyParadeExtraFloats.extract(state);
         PartyParadeBoundary.extract(state);
@@ -854,10 +891,13 @@ public final class PartyParade {
                 created.setId(-160000-Math.floorMod(id.hashCode(),20_000));return created;
             });
             npc.setPos(p.x(),p.y(),p.z());npc.setYRot(bodyYaw);npc.yBodyRot=bodyYaw;
-            npc.setYHeadRot(bodyYaw+(key.startsWith("boundary_cast_")?0:(float)Math.sin(elapsed()*.009)*10));npc.setXRot(pitch);npc.attackAnim=swing;
+            var guest=guestPoses.get(key);
+            npc.setYHeadRot(bodyYaw+(guest!=null?guest.headYaw():key.startsWith("boundary_cast_")?0:(float)Math.sin(elapsed()*.009)*10));npc.setXRot(pitch);npc.attackAnim=swing;
             PartyPetHats.setHat(npc,hat,"parade");
             var render=c.getEntityRenderDispatcher().extractEntity(npc,1f);
-            render.x=p.x();render.y=p.y();render.z=p.z();render.lightCoords=FULL_BRIGHT;render.nameTag=null;state.entityRenderStates.add(render);
+            render.x=p.x();render.y=p.y();render.z=p.z();render.lightCoords=FULL_BRIGHT;render.nameTag=null;
+            if(guest!=null&&render instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState avatar){avatar.bodyRot=bodyYaw;avatar.yRot=guest.headYaw();avatar.xRot=pitch;ParadeGuestWave.mark(avatar,guest);}
+            state.entityRenderStates.add(render);
         }catch(RuntimeException ignored){}
     }
 
