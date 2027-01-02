@@ -53,19 +53,88 @@ final class AmongGamePresentation {
         String reason=practice?"Ready for a real match":PartyMinigameState.winner().toLowerCase(java.util.Locale.ROOT).contains("task")?"All crew tasks completed":role.equals("CREWMATE")?"The impostors were stopped":"The impostors took control";
         g.centeredText(c.font,Component.literal(reason),cx,Math.min(h-12,y+13),0xffd0d7dc);
     }
+    private static void panelFill(GuiGraphicsExtractor g,AmongDeathSequence.Layout l,int x,int y,int x2,int y2,int col){
+        int left=Math.max(l.left(),x),top=Math.max(l.top(),y),right=Math.min(l.right(),x2),bottom=Math.min(l.bottom(),y2);
+        if(right>left&&bottom>top)g.fill(left,top,right,bottom,col);
+    }
+    private static void collapse(GuiGraphicsExtractor g,float x,float y,float scale,int color){
+        g.pose().pushMatrix();try{
+            g.pose().translate(x,y);g.pose().scale(scale,scale);
+            // Iconic stylized split suit silhouette; no blood or real injury.
+            g.fill(-8,1,8,7,0xff142030);g.fill(-7,2,7,6,color);
+            g.fill(-7,6,-2,9,color);g.fill(2,6,7,9,color);
+            g.fill(-4,2,4,3,0x55344859);g.fill(-1,-3,2,2,0xfff0e9dd);
+            g.fill(-3,-5,0,-2,0xfff0e9dd);g.fill(1,-5,4,-2,0xfff0e9dd);
+        }finally{g.pose().popMatrix();}
+    }
     static void death(GuiGraphicsExtractor g,Minecraft c){
-        var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());if(me==null)return;long now=System.currentTimeMillis();var victim=PartyMinigameState.players().stream().filter(p->p.deadBody&&now>=p.deathTime&&now-p.deathTime<=2200&&(p.id.equals(me.id)||"IMPOSTOR".equals(me.role))).max(Comparator.comparingLong(p->p.deathTime)).orElse(null);if(victim==null)return;
-        long ms=now-victim.deathTime;boolean local=victim.id.equals(me.id);float arrival=ease(ms/510f),impact=ease((ms-520)/310f),exit=ease((ms-1720)/480f);
-        int w=g.guiWidth(),h=g.guiHeight(),cx=w/2,cy=h/2,half=Math.max(29,Math.min(68,h/3));float scale=Math.max(1.4f,Math.min(4.4f,half/13f));
-        int fade=(int)(235*(1-exit));g.fill(0,0,w,h,alpha(0x030408,(int)(180*(1-exit))));g.fill(0,cy-half,w,cy+half,alpha(0x431421,fade));
-        glow(g,cx,cy,Math.max(20,w*40/100),half,0xffb51e3f);g.fill(0,cy-half,w,cy-half+2,alpha(0xffbe4254,fade));g.fill(0,cy+half-2,w,cy+half,alpha(0xffbe4254,fade));
-        for(int i=0;i<12;i++){int x=Math.floorMod(i*71-(int)(ms*.6),Math.max(1,w));int y=cy-half+6+i*Math.max(1,half*2-19)/12;g.fill(x,y,Math.min(w,x+13+i%3*7),y+1,alpha(0xf97870,65));}
-        float attackerX=cx-scale*30+(scale*24)*arrival-scale*10*impact,victimX=cx+scale*10+scale*7*impact;
-        suit(g,attackerX,cy-5,scale*.94f,0,local?0xff8d2543:colour(me.woolColour),false,false);
-        suit(g,victimX,cy-5+scale*4*impact,scale,impact*1.24f,colour(victim.woolColour),true,false);
-        if(ms>=465&&ms<=920){float phase=clamp((ms-465)/455f);for(int i=0;i<22;i++){int x=cx-(int)(scale*12)+(int)(phase*scale*25)+i, y=cy+10-i*2;int a=(int)(230*(1-phase));g.fill(x,y,x+Math.max(2,(int)(3*scale)),y+2,alpha(0xffead4,a));}
-            if(ms>=520&&ms<600)g.fill(0,cy-half,w,cy+half,alpha(0xffede0,(int)(100*(1-(ms-520)/80f))));}
-        if(ms>650&&ms<1420){float t=(ms-650)/770f;for(int i=0;i<13;i++){double a=i*Math.PI*2/13;int x=(int)(victimX+Math.cos(a)*scale*12*t),y=(int)(cy+Math.sin(a)*scale*9*t);g.fill(x,y,x+2,y+2,alpha(0xffc05e,(int)(200*(1-t))));}}
-        if(ms>720){int y=cy+half-22;g.centeredText(c.font,Component.literal(local?"YOU WERE ELIMINATED":victim.name+" eliminated"),cx,y,alpha(0xffffff,fade));g.centeredText(c.font,Component.literal(local&&"CREWMATE".equals(me.role)?"Continue your tasks as a ghost":local?"You are now a ghost":"ELIMINATION CONFIRMED"),cx,y+11,alpha(0xffbfc5,fade));}
+        var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());if(me==null)return;
+        long now=System.currentTimeMillis();
+        var victim=PartyMinigameState.players().stream()
+            .filter(p->AmongDeathSequence.visible(p.id,p.amongKillerId,me.id,p.deadBody,now-p.deathTime))
+            .max(Comparator.comparingLong(p->p.deathTime)).orElse(null);if(victim==null)return;
+        long ms=now-victim.deathTime;boolean local=victim.id.equals(me.id);
+        int kind=AmongDeathSequence.variant(victim.amongDeathVariant);var motion=AmongDeathSequence.motion(kind,ms);
+        var l=AmongDeathSequence.layout(g.guiWidth(),g.guiHeight());int cx=l.center(),cy=l.actorY();float scale=l.scale();
+        int fade=(int)(235*motion.fade()),victimColor=colour(victim.woolColour);
+        int killerColor=victim.amongKillerColour>=0?colour(victim.amongKillerColour):-1;
+        // No full-screen fill or giant central cutscene. The game remains
+        // visible above this compact bottom-center comic panel.
+        panelFill(g,l,l.left(),l.top(),l.right(),l.bottom(),alpha(0x151019,fade));
+        panelFill(g,l,l.left(),l.top(),l.right(),l.top()+2,alpha(victimColor,fade));
+        panelFill(g,l,l.left(),l.bottom()-2,l.right(),l.bottom(),alpha(victimColor,fade));
+        int streaks=9;
+        for(int i=0;i<streaks;i++){
+            int x=l.left()+Math.floorMod(i*37-(int)(ms*.32),Math.max(1,l.right()-l.left()));
+            int y=l.top()+4+i*Math.max(1,l.bottom()-l.top()-10)/streaks;
+            panelFill(g,l,x,y,x+8+i%3*5,y+1,alpha(0xf97870,(int)(55*motion.fade())));
+        }
+        float attackerX=cx+motion.attackerX()*scale,victimX=cx+motion.victimX()*scale;
+        if(killerColor!=-1&&motion.fade()>.05f)
+            suit(g,attackerX,cy,scale*.94f,0,killerColor,false,false);
+        if(motion.fade()>.05f){
+            if(ms>1050)collapse(g,victimX,cy+3*scale,scale,victimColor);
+            else suit(g,victimX,cy+motion.victimY()*scale,scale,motion.victimRotation(),victimColor,true,false);
+        }
+        if(killerColor!=-1&&ms>=500&&ms<=1000){
+            float phase=motion.effect();int strength=(int)(230*(1-phase)*motion.fade());
+            switch(kind){
+                case AmongDeathSequence.BLAST->{
+                    // Short exaggerated toy-like comic blaster pulse.
+                    int sx=Math.round(attackerX+6*scale),sy=Math.round(cy-2*scale),a=Math.max(1,Math.round(scale));
+                    panelFill(g,l,sx,sy,sx+4*a,sy+2*a,0xff67748e);
+                    panelFill(g,l,sx+a,sy+2*a,sx+3*a,sy+4*a,0xff33405d);
+                    int x=(int)(sx+(victimX-sx)*clamp(phase*2)),r=Math.max(2,(int)(scale*3*(1-phase)));
+                    panelFill(g,l,x-r,sy-r,x+r,sy+r,alpha(0xffffcf67,strength));
+                    panelFill(g,l,x-r/2,sy-r/2,x+r/2+1,sy+r/2+1,alpha(0xffffff,strength));
+                    panelFill(g,l,sx,sy-1,Math.max(sx+1,x),sy+1,alpha(0xffe9ce85,strength/2));
+                }
+                case AmongDeathSequence.TENDRIL->{
+                    // Distinct cartoon tongue strike, segmented and retracting.
+                    float reach=(float)Math.sin(Math.min(1,phase)*Math.PI);
+                    float sx=attackerX+7*scale,ex=sx+(victimX-4*scale-sx)*reach;
+                    for(int i=0;i<10;i++){float f=i/10f,f2=(i+1)/10f;
+                        int x=Math.round(sx+(ex-sx)*f),x2=Math.round(sx+(ex-sx)*f2),y=Math.round(cy-4*scale-(float)Math.sin(f*Math.PI)*scale*3);
+                        panelFill(g,l,x,y,Math.max(x+1,x2),y+Math.max(1,(int)(scale*1.45f)),alpha(0xffc64b76,Math.max(65,strength)));
+                        panelFill(g,l,x,y,Math.max(x+1,x2),y+1,alpha(0xffff9cae,Math.max(65,strength)));
+                    }
+                    int x=Math.round(ex),y=Math.round(cy-4*scale);
+                    panelFill(g,l,x,y-1,x+Math.max(1,(int)(scale*2)),y+Math.max(1,(int)scale),alpha(0xffffa3b4,strength));
+                }
+                default->{
+                    // Bright sweeping slash arc. Geometric pixels only.
+                    for(int i=0;i<17;i++){
+                        float f=i/16f;int x=Math.round(attackerX+8*scale+(victimX-attackerX-4*scale)*f),y=Math.round(cy+scale*(5-13*f));
+                        if(Math.abs(f-phase*1.25f)<.42f){
+                            panelFill(g,l,x-1,y-1,x+Math.max(1,(int)(scale*2)),y+2,alpha(0xffffe0a9,strength));
+                            panelFill(g,l,x,y,x+Math.max(1,(int)scale),y+1,alpha(0xffffffff,strength));
+                        }
+                    }
+                }
+            }
+            if(ms>=580&&ms<650)panelFill(g,l,Math.round(victimX-9*scale),Math.round(cy-8*scale),Math.round(victimX+9*scale),Math.round(cy+9*scale),alpha(0xffffff,(int)(90*(1-(ms-580)/70f))));
+        }
+        if(ms>710){int textY=l.bottom()-12;String msg=local?"YOU WERE ELIMINATED":victim.name+" eliminated";
+            g.centeredText(c.font,Component.literal(c.font.plainSubstrByWidth(msg,Math.max(1,l.right()-l.left()-8))),cx,textY,alpha(0xffffff,fade));}
     }
 }

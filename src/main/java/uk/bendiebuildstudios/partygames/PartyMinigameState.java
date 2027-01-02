@@ -36,6 +36,8 @@ public final class PartyMinigameState {
         public int blindTicks;
         public long shotTime,deathTime;
         int amongKillCooldown;
+        public String amongKillerId="";
+        public int amongKillerColour=-1,amongDeathVariant=-1;
         public double deadX, deadY, deadZ;
         public double botX, botY, botZ;
         public boolean botPositionSet;
@@ -399,7 +401,7 @@ public final class PartyMinigameState {
         long now=System.currentTimeMillis();
         for(PlayerState p:PLAYERS.values()){
             long age=now-p.deathTime;
-            if(p.deadBody&&age>=0&&age<=2200&&(p.id.equals(me.id)||"IMPOSTOR".equals(me.role)))return true;
+            if(AmongDeathSequence.visible(p.id,p.amongKillerId,me.id,p.deadBody,age))return true;
         }
         return false;
     }
@@ -1292,7 +1294,9 @@ public final class PartyMinigameState {
             var foot=amongFeet(target);if(foot==null)return;
             target.deadX=foot.x;target.deadY=foot.y;target.deadZ=foot.z;
             p.amongKillCooldown=12;
-            target.alive=false;target.deadBody=true;target.deathTime=System.currentTimeMillis();p.eliminations++;playAmongUsSplat(target);note(target.name+" was eliminated.");
+            target.alive=false;target.deadBody=true;target.deathTime=System.currentTimeMillis();
+            target.amongKillerId=p.id;target.amongKillerColour=Math.floorMod(p.woolColour,16);target.amongDeathVariant=AmongDeathSequence.choose(RANDOM);
+            p.eliminations++;playAmongUsSplat(target);note(target.name+" was eliminated.");
         } else if ("blind".equals(action) && "IMPOSTOR".equals(p.role) && !meetingActive && data.has("target")) {
             PlayerState target=PLAYERS.get(data.get("target").getAsString());
             if(target!=null&&target.alive&&"CREWMATE".equals(target.role)&&mapLightsSwitch!=null){
@@ -2738,6 +2742,7 @@ public final class PartyMinigameState {
             if(game==Game.HUNGER_GAMES){HungerPowerups.write(p,item);item.addProperty("hungerEliminatedBy",p.hungerEliminatedBy);}
             item.addProperty("botPositionSet",p.botPositionSet);item.addProperty("botX",p.botX);item.addProperty("botY",p.botY);item.addProperty("botZ",p.botZ); item.addProperty("item",p.item); item.addProperty("eliminations",p.eliminations);
             item.addProperty("blindTicks",p.blindTicks);item.addProperty("deadBody",p.deadBody);item.addProperty("votedOut",p.votedOut);
+            if(game==Game.AMONG_US&&p.deadBody){item.addProperty("amongKillerId",p.amongKillerId);item.addProperty("amongKillerColour",p.amongKillerColour);item.addProperty("amongDeathVariant",p.amongDeathVariant);}
             item.addProperty("deadX",p.deadX);item.addProperty("deadY",p.deadY);item.addProperty("deadZ",p.deadZ);
             item.addProperty("choice",p.choice); item.addProperty("score",p.score); item.addProperty("woolColour",p.woolColour);
             JsonArray completed=new JsonArray();for(Integer index:p.completedTasks)completed.add(index);item.add("completedTasks",completed);
@@ -2939,6 +2944,12 @@ public final class PartyMinigameState {
                 p.eliminations=item.get("eliminations").getAsInt();
                 p.blindTicks=item.has("blindTicks")?item.get("blindTicks").getAsInt():0;
                 p.deadBody=item.has("deadBody")&&item.get("deadBody").getAsBoolean();
+                if(game==Game.AMONG_US&&p.deadBody){
+                    p.amongKillerId=item.has("amongKillerId")?item.get("amongKillerId").getAsString():previous==null?"":previous.amongKillerId;
+                    p.amongKillerColour=item.has("amongKillerColour")?item.get("amongKillerColour").getAsInt():previous==null?-1:previous.amongKillerColour;
+                    if(p.amongKillerColour<0||p.amongKillerColour>=16)p.amongKillerColour=-1;
+                    p.amongDeathVariant=item.has("amongDeathVariant")?AmongDeathSequence.variant(item.get("amongDeathVariant").getAsInt()):previous==null?-1:previous.amongDeathVariant;
+                }
                 p.votedOut=item.has("votedOut")&&item.get("votedOut").getAsBoolean();
                 p.deadX=item.has("deadX")?item.get("deadX").getAsDouble():0;
                 p.deadY=item.has("deadY")?item.get("deadY").getAsDouble():0;

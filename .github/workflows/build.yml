@@ -75,6 +75,9 @@ jobs:
           javac -d /tmp/among-lights-test src/main/java/uk/bendiebuildstudios/partygames/AmongLightsCircuit.java tests/AmongLightsCircuitSmoke.java src/main/java/uk/bendiebuildstudios/partygames/AmongLightsPath.java tests/AmongLightsPathSmoke.java
           java -cp /tmp/among-lights-test uk.bendiebuildstudios.partygames.AmongLightsCircuitSmoke
           java -cp /tmp/among-lights-test uk.bendiebuildstudios.partygames.AmongLightsPathSmoke
+          javac -d /tmp/among-death src/main/java/uk/bendiebuildstudios/partygames/AmongDeathSequence.java tests/AmongDeathSequenceSmoke.java
+          java -cp /tmp/among-death uk.bendiebuildstudios.partygames.AmongDeathSequenceSmoke
+          bash tests/among-task-puzzles-smoke.sh
           javac -d /tmp/npat-rules src/main/java/uk/bendiebuildstudios/partygames/NpatRules.java tests/NpatRulesSmoke.java
           java -cp /tmp/npat-rules uk.bendiebuildstudios.partygames.NpatRulesSmoke
           bash tests/ride-scenery-smoke.sh
