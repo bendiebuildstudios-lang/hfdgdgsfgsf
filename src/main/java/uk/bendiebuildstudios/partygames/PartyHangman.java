@@ -51,9 +51,9 @@ public final class PartyHangman {
     public static long resultAge(){return resultAt==0?Long.MAX_VALUE:Math.max(0,System.currentTimeMillis()-resultAt);}
     public static boolean isAuthoritative(){return owned!=null&&(!party||PartyGamesRelayClient.isHost());}
     public static String matchId(){return round;}
-    public static boolean isScreen(Screen screen){return screen instanceof HangmanScreen;}
+    public static boolean isScreen(Screen screen){return screen instanceof HangmanScreen||PartyHangmanHud.isCursor(screen);}
     public static void open(){if(!WorldGameExclusivity.allowOther())return;SharedPartyGame.selectForOpen("hangman");Minecraft.getInstance().gui.setScreen(new HangmanScreen());}
-    public static void openWorld(){if(!WorldGameExclusivity.allowOther())return;SharedPartyGame.selectForOpen("hangman");Minecraft.getInstance().gui.setScreen(new HangmanScreen(false,true));}
+    public static void openWorld(){if(!WorldGameExclusivity.allowOther())return;SharedPartyGame.selectForOpen("hangman");if(PartyHangmanHud.openCursor())return;Minecraft.getInstance().gui.setScreen(new HangmanScreen(false,true));}
     private static void openCustom(){if(!WorldGameExclusivity.allowOther())return;SharedPartyGame.selectForOpen("hangman");Minecraft.getInstance().gui.setScreen(new HangmanScreen(true));}
     private static int commandFeedback(FabricClientCommandSource src,String message,boolean ok){src.sendFeedback(Component.literal((ok?"§a":"§c")+message));return ok?1:0;}
     /** Direct commands provide a reliable test/play path even when the small GUI is closed. */
@@ -284,6 +284,8 @@ public final class PartyHangman {
         }catch(RuntimeException ignored){} // Ignore malformed or stale relay messages.
     }
 
+    static String displayGuessed(){return letters;}
+    static boolean localCanGuess(){return canGuess(ownId())&&pendingGuess.isBlank();}
     private static boolean canGuess(String id){return HangmanSessionPolicy.canGuess(id,turnId,setterId,scores,active());}
     private static String spacedMask(){StringBuilder out=new StringBuilder();for(char ch:mask.toCharArray()){if(!out.isEmpty())out.append(' ');out.append(ch=='_'?'–':ch);}return out.toString();}
     private static String turnCaption(){if(!active())return phase==1?"SOLVED":phase==2?"ROUND OVER":"HANGMAN";if(turnId.isBlank())return "Waiting for guessers";return turnId.equals(ownId())?"YOUR TURN":playerName(turnId)+"'s turn";}

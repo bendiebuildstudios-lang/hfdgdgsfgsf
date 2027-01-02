@@ -69,7 +69,9 @@ final class SmallWorldDolls {
         try{
             Stand old=STANDS.get(key);
             if(old==null){
-                ArmorStand stand=new ArmorStand(EntityType.ARMOR_STAND,mc.level);
+                @SuppressWarnings("unchecked")
+                EntityType<ArmorStand> type=(EntityType<ArmorStand>)(EntityType<?>)net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft","armor_stand")).orElseThrow().value();
+                ArmorStand stand=new ArmorStand(type,mc.level);
                 stand.setId(-510000-Math.floorMod(key.hashCode(),100000));stand.setInvisible(true);stand.setNoGravity(true);
                 stand.setItemSlot(EquipmentSlot.CHEST,dye(new ItemStack(Items.LEATHER_CHESTPLATE),p.shirt));
                 stand.setItemSlot(EquipmentSlot.LEGS,dye(new ItemStack(Items.LEATHER_LEGGINGS),p.skirt));

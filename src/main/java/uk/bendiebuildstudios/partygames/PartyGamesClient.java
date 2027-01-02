@@ -1483,6 +1483,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"floor_lava_hud"),(g,d)->PartyFloorLava.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"memory_four_hud"),(g,d)->PartyMemoryFour.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"board_result_hud"),(g,d)->PartyBoardResults.hud(g));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"hangman_letters_hud"),(g,d)->PartyHangmanHud.render(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID,"parade_hud"),(g,d)->{PartyParadeFinale.renderHud(g);PartyParadeBoundary.hud(g);});
 
         ScreenEvents.BEFORE_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
@@ -1497,8 +1498,8 @@ public final class PartyGamesClient implements ClientModInitializer {
                 net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.allowKeyPress(screen).register((current,event)->{
                     if((QuickDuelPopout.enabled()||PartyCheckersPopout.enabled()||PartyFamilyCardPopout.enabled())&&TOGGLE_BOARD.matches(event)){screenToggleRequested=true;return false;}return true;
                 });
-                ScreenEvents.afterExtract(screen).register((currentScreen, graphics, mouseX, mouseY, tickProgress) -> {PartyBingoPopout.render(graphics);PartyCheckersPopout.render(graphics);QuickDuelPopout.render(graphics);PartyFamilyCardPopout.render(graphics);HungerInventoryOverlay.render(graphics,mouseX,mouseY);});
-                ScreenMouseEvents.allowMouseClick(screen).register((current,click)->!HungerInventoryOverlay.click(current,click)&&!PartyFamilyCardPopout.click(current,click)&&!QuickDuelPopout.click(current,click)&&!PartyCheckersPopout.click(current,click)&&!PartyBingoPopout.handleChatClick(current,click));
+                ScreenEvents.afterExtract(screen).register((currentScreen, graphics, mouseX, mouseY, tickProgress) -> {PartyBingoPopout.render(graphics);PartyCheckersPopout.render(graphics);QuickDuelPopout.render(graphics);PartyFamilyCardPopout.render(graphics);HungerInventoryOverlay.render(graphics,mouseX,mouseY);PartyHangmanHud.renderChat(graphics,mouseX,mouseY);});
+                ScreenMouseEvents.allowMouseClick(screen).register((current,click)->!PartyHangmanHud.clickChat(current,click)&&!HungerInventoryOverlay.click(current,click)&&!PartyFamilyCardPopout.click(current,click)&&!QuickDuelPopout.click(current,click)&&!PartyCheckersPopout.click(current,click)&&!PartyBingoPopout.handleChatClick(current,click));
                 ScreenMouseEvents.allowMouseDrag(screen).register((current,drag,dx,dy)->!HungerInventoryOverlay.drag(current,drag,dx,dy)&&!PartyFamilyCardPopout.drag(current,drag,dx,dy)&&!QuickDuelPopout.drag(current,drag,dx,dy)&&!PartyCheckersPopout.drag(current,drag,dx,dy)&&!PartyBingoPopout.handleChatDrag(current,drag,dx,dy));
                 ScreenMouseEvents.allowMouseRelease(screen).register((current,release)->!HungerInventoryOverlay.release(current,release)&&!PartyFamilyCardPopout.release(current,release)&&!QuickDuelPopout.release(current,release)&&!PartyCheckersPopout.release(current,release)&&!PartyBingoPopout.handleChatRelease(current,release));
             }

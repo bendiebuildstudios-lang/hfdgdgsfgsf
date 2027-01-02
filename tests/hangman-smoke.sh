@@ -4,7 +4,7 @@ DIR=$(mktemp -d)
 trap 'rm -rf "$DIR"' EXIT
 P="$DIR/uk/bendiebuildstudios/partygames"
 mkdir -p "$P"
-cp src/main/java/uk/bendiebuildstudios/partygames/HangmanRound.java "$P/"
+cp src/main/java/uk/bendiebuildstudios/partygames/{HangmanRound,HangmanSessionPolicy}.java "$P/"
 cat > "$P/HangmanSmoke.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
 
@@ -42,6 +42,15 @@ final class HangmanSmoke {
             check(!word.answer().equals(last)&&word.answer().matches("[A-Z]{3,16}")&&!word.category().isBlank(),"word bank");
             last=word.answer();
         }
+        var roster=new java.util.LinkedHashMap<String,Integer>();roster.put("host",0);roster.put("a",0);roster.put("b",0);
+        check(HangmanSessionPolicy.nextTurn(roster,"","").equals("host"),"party begins at host");
+        check(HangmanSessionPolicy.canGuess("host","host","",roster,true)&&!HangmanSessionPolicy.canGuess("a","host","",roster,true),"only the current player guesses");
+        check(HangmanSessionPolicy.nextTurn(roster,"","host").equals("a")&&HangmanSessionPolicy.nextTurn(roster,"","a").equals("b")&&HangmanSessionPolicy.nextTurn(roster,"","b").equals("host"),"turns rotate and wrap");
+        check(HangmanSessionPolicy.nextTurn(roster,"host","").equals("a")&&HangmanSessionPolicy.nextTurn(roster,"host","b").equals("a"),"custom word setter skipped");
+        check(HangmanSessionPolicy.reconcileScores(roster,java.util.List.of("host","b"),"host",java.util.Set.of()),"departed player removed");
+        check(!HangmanSessionPolicy.canGuess("a","a","host",roster,true)&&HangmanSessionPolicy.nextTurn(roster,"host","a").equals("b"),"recover missing turn");
+        var solo=new java.util.LinkedHashMap<String,Integer>();solo.put("solo",0);
+        check(HangmanSessionPolicy.nextTurn(solo,"","solo").equals("solo")&&HangmanSessionPolicy.canGuess("solo","solo","",solo,true),"solo does not wait for nonexistent opponent");
         System.out.println("Hangman smoke tests passed.");
     }
 }

@@ -14,7 +14,9 @@ final class PartyMystery {
     private static final List<PartyMapEditor.Point> floors=new ArrayList<>();
     private static final Set<PartyMapEditor.Point> drops=new LinkedHashSet<>();
     static String practiceRole="random";
-    private static int cursor,age;
+    private static int age;
+    private static final Random DROP_RANDOM=new Random();
+    private static final double DROP_SPACING_SQUARED=16.0;
     private static final MysteryBowDraw BOW_DRAW=new MysteryBowDraw();
     private static int shotAwaitTicks;
     static void resetBow(){BOW_DRAW.reset();shotAwaitTicks=0;}
@@ -26,7 +28,7 @@ final class PartyMystery {
         return e==null?null:e.position();
     }
     static void begin(List<PlayerState> roster,List<PartyMapEditor.Point> floor,boolean solo){
-        cursor=age=0;resetBow();drops.clear();floors.clear();floors.addAll(floor);Collections.shuffle(floors);
+        age=0;resetBow();drops.clear();floors.clear();floors.addAll(floor);Collections.shuffle(floors);
         if(solo&&roster.size()==1){var only=roster.get(0);only.role="killer".equals(practiceRole)?"KILLER":"INNOCENT";only.score=0;return;}
         int local=roster.indexOf(PartyMinigameState.player(PartyMinigameState.localPlayerId()));
         var killer=roster.get(PartyMysteryRules.killerIndex(roster.size(),local,solo,practiceRole,new Random()));
@@ -38,21 +40,27 @@ final class PartyMystery {
         }
         // First refill occurs after the mapped room is active, not before server travel.
     }
-    private static void refill(int count,int limit){
+    private static void refill(int count){
         var level=Minecraft.getInstance().level;if(level==null)return;
-        int goal=Math.min(40,Math.max(12,count*4)),tries=Math.min(256,floors.size());
-        while(tries-->0&&drops.size()<goal&&limit>0){
-            var f=floors.get(cursor++%floors.size());
-            BlockPos pos=new BlockPos(f.x(),f.y(),f.z());
-            if(level.getBlockState(pos).getCollisionShape(level,pos).isEmpty()||
-                !level.getBlockState(pos.above()).getCollisionShape(level,pos.above()).isEmpty()||
-                !level.getBlockState(pos.above(2)).getCollisionShape(level,pos.above(2)).isEmpty())continue;
-            if(drops.add(f))limit--;
+        var candidates=MurderRoomScope.spawnFloors();
+        int goal=Math.min(32,Math.max(4,count*3));
+        if(candidates.isEmpty()||drops.size()>=goal)return;
+        int tries=Math.min(192,candidates.size()),start=DROP_RANDOM.nextInt(candidates.size());
+        for(int attempt=0;attempt<tries;attempt++){
+            var f=candidates.get((start+attempt)%candidates.size());
+            if(drops.contains(f))continue;
+            boolean spaced=true;
+            for(var old:drops){
+                double dx=f.x()-old.x(),dy=f.y()-old.y(),dz=f.z()-old.z();
+                if(dx*dx+dy*dy+dz*dz<DROP_SPACING_SQUARED){spaced=false;break;}
+            }
+            if(!spaced||!MysteryRoomFloors.walkable(level,new BlockPos(f.x(),f.y(),f.z())))continue;
+            drops.add(f);
+            return; // exactly one new coin per interval, including initial population.
         }
     }
     static boolean tick(List<PlayerState> roster){
         age++;int before=drops.size();boolean changed=false;
-        if(age==1)refill(roster.size(),40);
         if(age%4!=0)return before!=drops.size();
         for(var p:roster){
             if(!p.alive||p.botPositionSet||p.score>=PartyMysteryRules.PRICE||!"INNOCENT".equals(p.role))continue;
@@ -66,7 +74,7 @@ final class PartyMystery {
                 }
             }
         }
-        if(age%40==0)refill(roster.size(),3);
+        if(age>=20&&(age-20)%40==0)refill(roster.size());
         return changed||before!=drops.size();
     }
     static void chime(int count){PartyGamesAudio.playMinecraftSound(count==10?"entity.player.levelup":"entity.experience_orb.pickup",1f);}

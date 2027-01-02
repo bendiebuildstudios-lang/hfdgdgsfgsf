@@ -10,6 +10,7 @@ final class MurderRoomScope {
     private static String current="",expected="";
     private static long settleUntil,travelAt;
     private static Set<PartyMapEditor.Point> floor=Set.of();
+    private static final MysteryRoomFloors discovered=new MysteryRoomFloors();
     static String key(String command){
         if(command==null)return "";
         String s=command.trim().replaceAll("\\s+"," ").toLowerCase(Locale.ROOT);
@@ -18,7 +19,7 @@ final class MurderRoomScope {
     }
     static void sync(){
         Object now=Minecraft.getInstance().getConnection();
-        if(now!=connection){connection=now;current="";expected="";settleUntil=travelAt=0;floor=Set.of();}
+        if(now!=connection){connection=now;current="";expected="";settleUntil=travelAt=0;floor=Set.of();discovered.reset(floor);}
     }
     static String currentDestination(){sync();return current;}
     static void observe(String command){
@@ -31,10 +32,13 @@ final class MurderRoomScope {
         if(s.contains("warp not found")||s.contains("unknown warp")||s.contains("cannot visit")||s.contains("can't visit")||s.contains("room not found")||s.contains("hotel room not found")||s.contains("visit failed")){current="";settleUntil=Long.MAX_VALUE;}
     }
     static void begin(String target,List<PartyMapEditor.Point> area){
-        sync();expected=key(target);if(expected.isEmpty())expected=current;setArea(area);
+        sync();expected=key(target);if(expected.isEmpty())expected=current;floor=Set.copyOf(area);discovered.reset(floor);
     }
-    static void setArea(List<PartyMapEditor.Point> area){floor=Set.copyOf(area);}
-    static void clearRound(){expected="";floor=Set.of();}
+    static void setArea(List<PartyMapEditor.Point> area){
+        Set<PartyMapEditor.Point> updated=Set.copyOf(area);
+        if(!floor.equals(updated)){floor=updated;discovered.reset(floor);}
+    }
+    static void clearRound(){expected="";floor=Set.of();discovered.reset(floor);}
     static boolean destinationMatches(String target,String observed){String a=key(target);return a.isEmpty()||a.equals(key(observed));}
     static boolean atArea(Set<PartyMapEditor.Point> cells,double x,double y,double z,int padding){
         int xx=(int)Math.floor(x),yy=(int)Math.floor(y)-1,zz=(int)Math.floor(z);
@@ -45,9 +49,18 @@ final class MurderRoomScope {
     static boolean visible(){
         sync();var c=Minecraft.getInstance();
         return c.player!=null&&c.level!=null&&System.currentTimeMillis()>=settleUntil&&destinationMatches(expected,current)&&!floor.isEmpty()
-            &&atArea(floor,c.player.getX(),c.player.getY(),c.player.getZ(),1);
+            &&roomContains(c.player.getX(),c.player.getY(),c.player.getZ(),1);
     }
-    static boolean validBot(double x,double y,double z){return !floor.isEmpty()&&atArea(floor,x,y,z,0);}
+    static boolean roomContains(double x,double y,double z,int padding){
+        return !floor.isEmpty()&&(atArea(floor,x,y,z,padding)||discovered.contains(x,y,z,padding));
+    }
+    static boolean validBot(double x,double y,double z){return roomContains(x,y,z,0);}
+    static void tickDiscovery(){
+        sync();var c=Minecraft.getInstance();
+        if(c.level!=null&&!floor.isEmpty()&&System.currentTimeMillis()>=settleUntil&&destinationMatches(expected,current))
+            discovered.tick(c.level);
+    }
+    static List<PartyMapEditor.Point> spawnFloors(){return discovered.floors();}
     /** Invalid old spawn coordinates are fit to the selected painted floor instead of another room. */
     static void fixBotSpawns(List<PartyMinigameState.PlayerState> roster,List<PartyMapEditor.Point> area){
         if(area.isEmpty())return;

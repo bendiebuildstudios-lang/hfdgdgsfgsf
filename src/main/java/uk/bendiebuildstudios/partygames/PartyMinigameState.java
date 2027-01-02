@@ -1016,6 +1016,7 @@ public final class PartyMinigameState {
 
     public static synchronized void tick() {
         MurderRoomScope.sync();
+        if(active&&game==Game.MURDER_MYSTERY)MurderRoomScope.tickDiscovery();
         if(!PartyMystery.playing())PartyMystery.resetBow();
         if(!active||game!=Game.HUNGER_GAMES||Minecraft.getInstance().level==null)HungerGroundLoot.clear();
         else if(!soloTest&&!netHost())HungerGroundLoot.tickGuest();
@@ -1884,6 +1885,7 @@ public final class PartyMinigameState {
         if(!observed.isBlank()&&!MurderRoomScope.destinationMatches(target,observed))return false;
         boolean inside;
         if(game==Game.HUNGER_GAMES){var map=HungerGamesMapManager.activeArena();inside=ArenaGuestVisibility.hungerContains(map.min(),map.max(),player.getX(),player.getY(),player.getZ());}
+        else if(game==Game.MURDER_MYSTERY)inside=MurderRoomScope.roomContains(player.getX(),player.getY(),player.getZ(),0);
         else inside=ArenaGuestVisibility.paintedContains(player.getX(),player.getY(),player.getZ());
         if(!inside)return false;
         for(var member:PLAYERS.values())if(matchEntity(member)==player)return false;

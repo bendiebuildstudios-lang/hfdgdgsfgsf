@@ -163,7 +163,7 @@ public final class PartyHangmanDisplay {
         return feedback(s,labels.isEmpty()?"No saved Hangman displays in this dimension.":"Hangman displays: "+String.join(", ",labels),true);
     }
     private static int help(FabricClientCommandSource s){
-        return feedback(s,"Look at front-centre floor: /amap hangmandisplay set <name> • use <name> • preview <name> [0-6] • preview stop • remove <name> • warp <name> <warp-name> • goto <name> • list. Virtual display only; right-click the display or use /hangman. The live word and hints appear above it.",true);
+        return feedback(s,"Look at front-centre floor: /amap hangmandisplay set <name> • use <name> • preview <name> [0-6] • preview stop • remove <name> • warp <name> <warp-name> • goto <name> • list. Virtual display only; right-click the display or use /hangman. During a round, press T or right-click the set to click the on-screen letters.",true);
     }
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         return ClientCommands.literal("hangmandisplay").executes(c->help(c.getSource()))
@@ -193,7 +193,14 @@ public final class PartyHangmanDisplay {
         return remote!=null&&remoteScope.equals(scope())&&System.currentTimeMillis()-remoteAt<=EXPIRE?remote:null;
     }
     public static synchronized boolean visible(){return activePlacement()!=null||victoryVisible();}
-    /** Right-click the actual virtual set piece to open its existing Hangman keyboard. */
+    /** Show a compact keyboard only around the active world display, not previews or ordinary solo menus. */
+    static synchronized boolean keyboardNearby(){
+        if(!PartyHangman.active()||previewing())return false;
+        var c=Minecraft.getInstance();if(c.player==null||c.level==null)return false;
+        var p=activePlacement();
+        return p!=null&&c.player.distanceToSqr(p.x()+.5,p.surface()+2,p.z()+.5)<=1024;
+    }
+    /** Right-click the actual virtual set piece to release the cursor for its keyboard. */
     public static synchronized boolean interact(){
         var c=Minecraft.getInstance();if(c.player==null||c.level==null||c.gui.screen()!=null||WorldGameExclusivity.active())return false;
         var p=activePlacement();if(p==null)return false;
