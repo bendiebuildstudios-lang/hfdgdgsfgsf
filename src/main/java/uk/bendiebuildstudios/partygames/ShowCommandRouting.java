@@ -16,7 +16,7 @@ final class ShowCommandRouting {
     static List<Ref> matches(Collection<Ref> known,String query,Set<Type> permitted){
         if(query==null||query.isBlank())return List.of();
         Type wanted=null;String name=query;int dot=query.indexOf('.');
-        if(dot>=0){String prefix=query.substring(0,dot);name=query.substring(dot+1);for(Type type:Type.values())if(type.id.equalsIgnoreCase(prefix))wanted=type;if(wanted==null)return List.of();}
+        if(dot>=0){String prefix=query.substring(0,dot);name=query.substring(dot+1);for(Type type:Type.values())if(type.id.equalsIgnoreCase(prefix))wanted=type;if(wanted==null&&prefix.equalsIgnoreCase("villains"))wanted=Type.THEATRE;if(wanted==null)return List.of();}
         if(!valid(name))return List.of();
         List<Ref> all=new ArrayList<>();for(Ref ref:known)if(permitted.contains(ref.type())&&(wanted==null||wanted==ref.type())&&ref.name().equalsIgnoreCase(name)&&!all.contains(ref))all.add(ref);
         // For historical case-sensitive parade names, exact spelling resolves ambiguity only within

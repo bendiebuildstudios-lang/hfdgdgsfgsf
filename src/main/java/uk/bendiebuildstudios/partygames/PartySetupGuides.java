@@ -107,25 +107,25 @@ final class PartySetupGuides {
         "Configure its arrival destination with /amap hangmandisplay warp <name> <warp-name>. Use /amap hangmandisplay goto <name> to travel.",
         "Play with /hangman. The chosen virtual Steve display reveals one part per wrong guess; the usual GUI letter buttons are still available.");
     static final List<String> NIGHT_SHOW=List.of(
-        "Create a named nighttime show with /amap show create <name>. Look at opposite corners of the target facade and set /amap show pos1 <name> and pos2 <name>.",
-        "Use /amap show facing north|east|south|west <name> for its front direction. Move the outline with /amap show move forward|backward|left|right|up|down <blocks> <name> and resize with /amap show expand width|height|depth <blocks> <name>.",
-        "Use /amap show preview <name> to check the hologram, /amap show center <name> to set the looked-at center, and /amap show viewer <name> while standing at the intended viewing location.",
-        "Set the watch radius around your viewer marker with /amap show watchradius <blocks> <name> (default 32). During a synced show, each participating client sets personal night on entry and requests a reset on exit. A player can use /amap show autonight off to opt out.",
-        "Load the chunks containing the facade and run /amap show scan <name>. Use /amap show export <name> to save its coordinates. No server blocks are changed.",
-        "Optional: mark the obstructing cuboid with /amap show hidearea pos1 <name> and pos2 <name>; preview toggles the visual mask, clear removes it. Vanilla rendering only; Sodium disables it. Collision remains unchanged. Use /amap show done or finish to hide the setup guides.",
-        "When the placement is ready, /amap show test <name> rehearses locally. /amap show start <name> begins a synchronized party performance. /amap show stop ends it. All visual effects are virtual."
+        "Create a named nighttime show with /ashow create tower <name>. Look at opposite corners of the target facade and set /ashow pos1 <name> and pos2 <name>.",
+        "Use /ashow facing north|east|south|west <name> for its front direction. Move the outline with /ashow move forward|backward|left|right|up|down <blocks> <name> and resize with /ashow expand width|height|depth <blocks> <name>.",
+        "Use /ashow preview <name> to check the hologram, /ashow center <name> to set the looked-at center, and /ashow viewer <name> while standing at the intended viewing location.",
+        "Set the watch radius around your viewer marker with /ashow watchradius <blocks> <name> (default 32). During a synced show, each participating client sets personal night on entry and requests a reset on exit. A player can use /ashow tower autonight off to opt out.",
+        "Load the chunks containing the facade and run /ashow scan <name>. Use /ashow export <name> to save its coordinates. No server blocks are changed.",
+        "Optional: mark the obstructing cuboid with /ashow hidearea pos1 <name> and pos2 <name>; preview toggles the visual mask, clear removes it. Vanilla rendering only; Sodium disables it. Collision remains unchanged. Use /ashow tower done or finish to hide the setup guides.",
+        "When the placement is ready, /ashow test <name> rehearses locally. /ashow start <name> begins a synchronized party performance. /ashow stop ends it. All visual effects are virtual."
     );
     static final List<String> PARADE=List.of(
-        "Create a named parade with /amap parade create <name>. Use /amap parade use <name> to select it later.",
-        "Stand at the beginning of your street. Use /amap parade record <name>, walk the whole route, then /amap parade stop to save the walk.",
-        "For a straight street, use /amap parade pos1 <name> and pos2 <name>. Use add <name> to insert an ordered waypoint if needed.",
-        "To record the offstage exit, use /amap parade exitrecord <name>, walk to the exit and stop. For a closed route, /amap parade loop <name> on; off disables looping.",
-        "Preview the saved route with /amap parade preview <name>. Save the server arrival warp using /amap parade setwarp <name> <warp-name>. Use /amap parade warp <name> to travel.",
-        "To mark the spectator boundary, /amap parade boundary record left <name> or right <name>, walk the edge, then /amap parade boundary stop. Preview with /amap parade boundary preview <name>; clear a side with boundary clear left, right or all. The warning is visual only; step back to dismiss it.",
-        "At the castle warp arrival spot, face the clubhouse direction and use /parade clubhouse arrival. The centre is eight blocks ahead; /parade clubhouse distance <4-64> adjusts it. Set /parade clubhouse warp <name> (default castle). Toggle /parade clubhouse preview to check the marker. Legacy /amap parade clubhouse or clubhouse here still sets a direct centre without a finale warp.",
-        "Only opted-in players see the shared event. Use /parade join to view and opt into the configured finale warp, or /parade leave to opt out. The host and solo test automatically opt in.",
-        "Duration defaults to ten minutes. Use /amap parade duration <name> <minutes> (3–20) to change it. /amap parade test <name> rehearses locally, start <name> starts the synchronized party parade, and stop ends it.",
-        "Use /amap parade audio <name> on or off. Original music is included; optional replacement audio you are permitted to use goes in the named OGG sound slots in the mod resources."
+        "Create a named parade with /ashow create parade <name>. Use /ashow use <name> to select it later.",
+        "Stand at the beginning of your street. Use /ashow record <name>, walk the whole route, then /ashow stop to save the walk.",
+        "For a straight street, use /ashow pos1 <name> and pos2 <name>. Use add <name> to insert an ordered waypoint if needed.",
+        "To record the offstage exit, use /ashow exitrecord <name>, walk to the exit and stop. For a closed route, /ashow loop on <name>; off disables looping.",
+        "Preview the saved route with /ashow preview <name>. Save the server arrival warp using /ashow warp <warp-name> <name>. Use /ashow goto <name> to travel.",
+        "To mark the spectator boundary, /ashow boundary record left <name> or right <name>, walk the edge, then /ashow boundary stop. Preview with /ashow boundary preview <name>; clear a side with boundary clear left, right or all. The warning is visual only; step back to dismiss it.",
+        "At the castle warp arrival spot, face the clubhouse direction and use /ashow clubhouse arrival. The centre is eight blocks ahead; /ashow clubhouse distance <4-64> adjusts it. Set /ashow clubhouse warp <name> (default castle). Toggle /ashow clubhouse preview to check the marker. Legacy /ashow clubhouse or clubhouse here still sets a direct centre without a finale warp.",
+        "Only opted-in players see the shared event. Use /ashow join to view and opt into the configured finale warp, or /ashow leave to opt out. The host and solo test automatically opt in.",
+        "Duration defaults to ten minutes. Use /ashow duration <minutes> <name> (3–20) to change it. /ashow test <name> rehearses locally, start <name> starts the synchronized party parade, and stop ends it.",
+        "Use /ashow audio on <name> or off <name>. Original music is included; optional replacement audio you are permitted to use goes in the named OGG sound slots in the mod resources."
     );
     static final List<String> MURDER_MYSTERY=List.of(
         "Create /amap create <name> murdermystery. Paint the floor or mark /amap boundary pos1 and pos2, then /amap boundary fillinside.",
@@ -211,14 +211,14 @@ final class PartySetupGuides {
         "Use /memoryfour rematch after a result or /memoryfour stop to end. This is a separate virtual game from standard Connect Four."
     );
     static final List<String> STAGE_SHOW=List.of(
-        "Create a new stage using /amap stageshow create <name>. Use a unique name for each venue.",
-        "Stand at opposite 3D corners of the performance area and use /amap stageshow stage pos1 and /amap stageshow stage pos2.",
-        "Mark opposite corners of the back wall with /amap stageshow backdrop pos1 and /amap stageshow backdrop pos2.",
-        "Mark the upper effect region using /amap stageshow upper pos1 and /amap stageshow upper pos2. These are virtual setup regions; no blocks change.",
-        "Set the front with /amap stageshow facing north|east|south|west. Stand at the audience viewpoint and use /amap stageshow viewer.",
-        "Use /amap stageshow preview to check the three regions and viewer marker, then /amap stageshow hide before playback. /amap stageshow use <name> selects a saved venue.",
-        "Run /amap stageshow test <name> to rehearse locally, or /amap stageshow start <name> for a synchronized performance. The optional variant argument is for testing; the default random ending avoids repeats.",
-        "Audience members use /amap stageshow watch on before the host starts. Watch off opts out. /amap stageshow stop ends the performance. Visual surprises are not described in this guide."
+        "Create a new stage using /ashow create theatre <name>. Use a unique name for each venue.",
+        "Stand at opposite 3D corners of the performance area and use /ashow stage pos1 <name> and /ashow stage pos2 <name>.",
+        "Mark opposite corners of the back wall with /ashow backdrop pos1 <name> and /ashow backdrop pos2 <name>.",
+        "Mark the upper effect region using /ashow upper pos1 <name> and /ashow upper pos2 <name>. These are virtual setup regions; no blocks change.",
+        "Set the front with /ashow facing north|east|south|west <name>. Stand at the audience viewpoint and use /ashow viewer <name>.",
+        "Use /ashow preview <name> to check the three regions and viewer marker, then /ashow stop <name> before playback. /ashow use <name> selects a saved venue.",
+        "Run /ashow test <name> to rehearse locally, or /ashow start <name> for a synchronized performance. For a forced test variant use /ashow theatre test <name> <variant>; the default random ending avoids repeats.",
+        "Audience members use /ashow theatre watch on before the host starts. Watch off opts out. /ashow stop ends the performance. Visual surprises are not described in this guide."
     );
     static final List<String> BRITISH_BINGO=List.of(
         "No hall is required for GUI play. /bingo opens the main menu; use the game selector to choose British Bingo.",

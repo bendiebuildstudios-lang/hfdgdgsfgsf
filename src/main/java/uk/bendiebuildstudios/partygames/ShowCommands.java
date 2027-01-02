@@ -132,6 +132,7 @@ final class ShowCommands {
         for(String operation:List.of("cancelschedule","skiptimer"))root.then(ClientCommands.literal(operation).executes(c->timer(dispatcher,c.getSource(),null,operation)).then(nameArg(ShowCommands::scheduled,ALL).executes(c->timer(dispatcher,c.getSource(),name(c),operation))));
         var create=ClientCommands.literal("create").requires(s->PartyGamesClient.authorizedDeveloper());
         for(Type type:Type.values())create.then(ClientCommands.literal(type.id).then(ClientCommands.argument("showname",StringArgumentType.word()).executes(c->{String name=name(c);return ShowCommandRouting.valid(name)?local(dispatcher,c.getSource(),type.path+" create "+name):say(c.getSource(),"Use a valid show name.",false);})));
+        create.then(ClientCommands.literal("villains").then(ClientCommands.argument("showname",StringArgumentType.word()).executes(c->{String name=name(c);return ShowCommandRouting.valid(name)?local(dispatcher,c.getSource(),Type.THEATRE.path+" create "+name):say(c.getSource(),"Use a valid show name.",false);})));
         root.then(create);
         root.then(ClientCommands.literal("frame").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("seconds",IntegerArgumentType.integer(0,582)).then(nameArg(ShowCommands::saved,TOWER).executes(c->{Ref ref=resolve(c.getSource(),saved(),TOWER,name(c));return ref==null?0:local(dispatcher,c.getSource(),ref.type().path+" projection frame "+IntegerArgumentType.getInteger(c,"seconds")+" "+ref.name());}))));
         for(String corner:List.of("pos1","pos2"))root.then(named(dispatcher,corner,corner,EnumSet.of(Type.TOWER,Type.PARADE)));
@@ -150,7 +151,7 @@ final class ShowCommands {
         addAliases(root,tower,false,"projection","drones","preshow","survey","hidearea","scan","scanvolume","scanarea","scancancel","surveyattach","surveybounds","resize","move","expand","center","watchradius","importstage","copyfrom","transferready","recover","export","listall");
         root.then(ClientCommands.literal("surveybounds").requires(source->PartyGamesClient.authorizedDeveloper())
             .then(ClientCommands.literal("crop").then(ClientCommands.argument("width",IntegerArgumentType.integer(1,256)).then(ClientCommands.argument("height",IntegerArgumentType.integer(1,256)).then(ClientCommands.argument("depth",IntegerArgumentType.integer(1,256)).then(nameArg(ShowCommands::saved,TOWER).executes(c->{Ref ref=resolve(c.getSource(),saved(),TOWER,name(c));return ref==null?0:local(dispatcher,c.getSource(),ShowCommandRouting.namedPath(ref,"surveybounds")+" crop "+IntegerArgumentType.getInteger(c,"width")+" "+IntegerArgumentType.getInteger(c,"height")+" "+IntegerArgumentType.getInteger(c,"depth"));})))))));
-        addAliases(root,tower.getChild("projection"),true,"markers");
+        addAliases(root,tower.getChild("projection"),true,"markers","detail");
         addAliases(root,theatre,false,"stage","backdrop","upper","mirror","decor","reference");
         addAliases(root,parade,false,"record","exitrecord","exitadd","exitclear","boundary","clubhouse","skin","warppoint","add","join","leave");
         var editor=dispatcher.getRoot().getChild("toweredit");if(editor!=null)root.then(alias("toweredit",editor,false));
