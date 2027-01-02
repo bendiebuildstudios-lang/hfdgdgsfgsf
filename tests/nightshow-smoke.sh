@@ -48,5 +48,7 @@ class NightShowSmoke {
  }
 }
 JAVA
-javac -d "$D" src/main/java/uk/bendiebuildstudios/partygames/NightShowFrames.java "$D/NightShowSmoke.java"
+javac -d "$D" src/main/java/uk/bendiebuildstudios/partygames/{NightShowFrames,TowerHulkFinale}.java "$D/NightShowSmoke.java" tests/TowerHulkFinaleSmoke.java
 java -cp "$D" uk.bendiebuildstudios.partygames.NightShowSmoke
+
+java -cp "$D" uk.bendiebuildstudios.partygames.TowerHulkFinaleSmoke

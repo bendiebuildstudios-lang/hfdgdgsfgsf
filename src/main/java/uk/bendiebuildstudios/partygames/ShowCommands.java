@@ -149,6 +149,7 @@ final class ShowCommands {
         for(Type type:Type.values())create.then(ClientCommands.literal(type.id).then(ClientCommands.argument("showname",StringArgumentType.word()).executes(c->{String name=name(c);return ShowCommandRouting.valid(name)?local(dispatcher,c.getSource(),type.path+" create "+name):say(c.getSource(),"Use a valid show name.",false);})));
         create.then(ClientCommands.literal("villains").then(ClientCommands.argument("showname",StringArgumentType.word()).executes(c->{String name=name(c);return ShowCommandRouting.valid(name)?local(dispatcher,c.getSource(),Type.THEATRE.path+" create "+name):say(c.getSource(),"Use a valid show name.",false);})));
         root.then(create);
+        root.then(PartyNightShow.fireworksCommand());
         root.then(ClientCommands.literal("frame").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("seconds",IntegerArgumentType.integer(0,582)).then(nameArg(ShowCommands::saved,TOWER).executes(c->{Ref ref=resolve(c.getSource(),saved(),TOWER,name(c));return ref==null?0:local(dispatcher,c.getSource(),ref.type().path+" projection frame "+IntegerArgumentType.getInteger(c,"seconds")+" "+ref.name());}))));
         for(String corner:List.of("pos1","pos2"))root.then(named(dispatcher,corner,corner,EnumSet.of(Type.TOWER,Type.PARADE)));
         root.then(named(dispatcher,"viewer","viewer",EnumSet.of(Type.TOWER,Type.THEATRE)));

@@ -153,6 +153,8 @@ jobs:
           javac -d /tmp/tower-detail-atlas src/main/java/uk/bendiebuildstudios/partygames/TowerDetailAtlas.java tests/TowerDetailAtlasSmoke.java
           java -cp /tmp/tower-detail-atlas uk.bendiebuildstudios.partygames.TowerDetailAtlasSmoke
           bash tests/nightshow-smoke.sh
+          javac -d /tmp/night-fireworks src/main/java/uk/bendiebuildstudios/partygames/{NightShowFrames,NightShowFireworks}.java tests/NightShowFireworksSmoke.java
+          java -cp /tmp/night-fireworks uk.bendiebuildstudios.partygames.NightShowFireworksSmoke
           bash tests/tower-direct-face-regression.sh
           bash tests/tower-full-coverage-smoke.sh
           mkdir -p /tmp/tower-journal

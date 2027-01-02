@@ -74,7 +74,7 @@ final class NightShowFrames {
         return n;
     }
     static long reconcileStart(long localStart,long now,long elapsed,boolean fresh){
-        if(elapsed<-9000||elapsed>END_MS+4000)throw new IllegalArgumentException("Invalid show time");
+        if(elapsed<-9000||elapsed>END_MS+15_000)throw new IllegalArgumentException("Invalid show time");
         long desired=now-elapsed;if(fresh)return desired;
         long delta=desired-localStart;
         if(Math.abs(delta)>1800)return desired;

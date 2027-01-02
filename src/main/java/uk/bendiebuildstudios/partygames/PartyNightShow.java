@@ -75,7 +75,9 @@ public final class PartyNightShow {
     private static final Identifier CANVAS=Identifier.fromNamespaceAndPath("partygames","textures/misc/nightshow_white.png");
     private static final Set<String> RETIRED=new LinkedHashSet<>();
     private static NightShowFrames.Data data;
-    private static CompletableFuture<NightShowFrames.Data> loading;
+    private static NightShowFrames.Data rawReference;
+    private static NightShowFireworks.Track fireworkTrack=NightShowFireworks.Track.EMPTY;
+    private static CompletableFuture<NightShowFireworks.Loaded> loading;
     private static PartyNightShowSetup.Stage stage;
     private static Pending pending;
     private static Object world;
@@ -188,7 +190,7 @@ public final class PartyNightShow {
             if(stage!=null){if(shared&&!remote)publish(false);else if(remote)ignored=session;clear();}pending=null;TowerShowPreparation.endPlayback();
             return feedback(c.getSource(),"Night show stopped on this client.",true);});}
     public static LiteralArgumentBuilder<FabricClientCommandSource> statusCommand(){return ClientCommands.literal("status")
-        .executes(c->feedback(c.getSource(),stage!=null?"Show "+stage.name()+" ("+Math.max(0,elapsed()/1000)+" / 583 s)":
+        .executes(c->feedback(c.getSource(),stage!=null?"Show "+stage.name()+" ("+Math.max(0,elapsed()/1000)+" / "+(END+TowerHulkFinale.DURATION_MS)/1000+" s)":
             pending!=null?"Reference data loading.":"Night show idle.",true));}
     public static LiteralArgumentBuilder<FabricClientCommandSource> effectsCommand(){return ClientCommands.literal("effects")
         .then(ClientCommands.literal("low").executes(c->{reduced=true;return feedback(c.getSource(),"Reduced night show effects.",true);}))
@@ -204,6 +206,30 @@ public final class PartyNightShow {
         clearPreshowPreview();hideProjectionPreview();PartyNightShowSetup.hideAlignmentOutline();pending=new Pending(selected,c.level,practice);ensureData();
         if(data!=null){beginPending();return feedback(source,"Night show starts in four seconds.",true);}
         return feedback(source,"Loading the installed night show reference.",true);
+    }
+    private static java.nio.file.Path fireworksPath(){return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("partygames-nightshow-fireworks.tsv");}
+    static LiteralArgumentBuilder<FabricClientCommandSource> fireworksCommand(){
+        var root=ClientCommands.literal("fireworks").requires(s->PartyGamesClient.authorizedDeveloper());
+        root.executes(c->feedback(c.getSource(),java.nio.file.Files.isRegularFile(fireworksPath())?"Local firework cue file present. Use /ashow fireworks reload after edits.":"No verified firework cues installed. Original reference points are retained; artificial bursts disabled.",true));
+        root.then(ClientCommands.literal("reload").executes(c->{
+            if(stage!=null||pending!=null||loading!=null)return feedback(c.getSource(),"Stop the show and wait for reference loading first.",false);
+            hideProjectionPreview();data=null;rawReference=null;fireworkTrack=NightShowFireworks.Track.EMPTY;ensureData();return feedback(c.getSource(),"Reloading reference and local firework cue sheet.",true);
+        }));
+        root.then(ClientCommands.literal("template").executes(c->{
+            try{var path=fireworksPath();if(java.nio.file.Files.exists(path))return feedback(c.getSource(),"Cue sheet already exists; not overwritten.",false);
+                java.nio.file.Files.writeString(path,"NIGHTSHOW_FIREWORKS_V1\n# point,frame,index\n# region,first-ms,last-ms,min-x,min-y,max-x,max-y\n# burst,start-ms,duration-ms,x,y,radius,count,RRGGBB,SPHERE|FAN|COMETS\n",java.nio.file.StandardOpenOption.CREATE_NEW);
+                return feedback(c.getSource(),"Created config/partygames-nightshow-fireworks.tsv. Only add visually verified cues.",true);
+            }catch(IOException e){return feedback(c.getSource(),"Could not create cue template.",false);}
+        }));
+        root.then(ClientCommands.literal("diagnostic").then(ClientCommands.argument("seconds",IntegerArgumentType.integer(0,582)).executes(c->{
+            if(rawReference==null){ensureData();return feedback(c.getSource(),"Loading reference; repeat diagnostic once loaded.",false);}
+            int seconds=IntegerArgumentType.getInteger(c,"seconds");
+            try{var path=fireworksPath().resolveSibling("partygames-nightshow-frame-"+seconds+"-"+System.currentTimeMillis()+".csv");
+                java.nio.file.Files.writeString(path,NightShowFireworks.diagnostic(rawReference,seconds*1000L),java.nio.file.StandardOpenOption.CREATE_NEW);
+                return feedback(c.getSource(),"Saved raw point indices and coordinates to config/"+path.getFileName(),true);
+            }catch(IOException e){return feedback(c.getSource(),"Could not save raw point diagnostic.",false);}
+        })));
+        return root;
     }
     private static void ensureData(){
         if(data!=null||loading!=null)return;
@@ -224,7 +250,11 @@ public final class PartyNightShow {
                 var result=NightShowFrames.read(inputs);
                 if((long)result.frames().size()*result.period()<END-250||((long)result.frames().size()-1)*result.period()>END+1000)
                     throw new IOException("Incomplete night show reference");
-                return result;
+                var cuePath=fireworksPath();
+                if(java.nio.file.Files.isRegularFile(cuePath))try(var cueInput=java.nio.file.Files.newInputStream(cuePath)){
+                    return NightShowFireworks.apply(result,NightShowFireworks.read(cueInput));
+                }catch(IOException|RuntimeException error){Minecraft.getInstance().execute(()->notice("Firework cues invalid; original drone data retained. Check the cue file."));}
+                return NightShowFireworks.unclassified(result);
             }catch(IOException e){throw new java.util.concurrent.CompletionException(e);}
             finally{for(var in:inputs)try{in.close();}catch(IOException ignored){}}
         });
@@ -268,6 +298,7 @@ public final class PartyNightShow {
     public static boolean active(){return stage!=null;}
     private static void retire(String id){if(id==null||id.isEmpty())return;RETIRED.add(id);while(RETIRED.size()>32)RETIRED.remove(RETIRED.iterator().next());}
     private static void clear(){
+        TowerHulkFinaleRenderer.clear();
         if(stage!=null){TowerShowPreparation.endPlayback();if(!remote)TowerShowPreparation.publicFinish();}
         if(!remote&&stage!=null)PartyNightShowSetup.preserveAfterPlayback(stage);
         PartyNightShowHideArea.stop();leaveWatchArea();retire(session);if(sound!=null){try{Minecraft.getInstance().getSoundManager().stop(sound);}catch(RuntimeException ignored){}sound=null;}
@@ -331,7 +362,7 @@ public final class PartyNightShow {
         if(preshowPreviewWorld!=c.level||stage!=null){preshowPreviewName="";preshowPreviewWorld=null;}if(remotePreshow!=null&&(!inWorld(remotePreshow)||!remotePreshow.name().equals(ShowSchedule.scheduledName("tower"))))remotePreshow=null;
         if(pending!=null&&pending.world()!=c.level)pending=null;
         if(loading!=null&&loading.isDone()){
-            try{data=loading.join();}catch(RuntimeException e){
+            try{var loaded=loading.join();rawReference=loaded.raw();data=loaded.drones();fireworkTrack=loaded.track();}catch(RuntimeException e){
                 if(pending!=null||stage!=null||projectionPreviewMs>=0)notice("Night show reference could not be loaded.");
                 pending=null;ShowSchedule.clearCircle("tower");TowerShowPreparation.endPlayback();if(stage!=null){if(shared&&!remote)publish(false);clear();}
             }finally{loading=null;}
@@ -344,8 +375,9 @@ public final class PartyNightShow {
         }
         if(overlayGeometryDirty){overlayGeometryDirty=false;if(data!=null)buildCells();}
         long ms=elapsed();
-        if(ms>END){if(!remote)publish(false);clear();notice("Night show finished.");return;}
+        if(ms>=END+TowerHulkFinale.DURATION_MS){if(!remote)publish(false);clear();notice("Night show finished.");return;}
         watchArea();
+        if(ms>=END){TowerHulkFinaleRenderer.tick(session,ms-END,near(stage));if(!remote&&++ticks>=80){ticks=0;publish(true);}return;}
         // Clock/audio remain tied to the supplied soundtrack even if the graphics file is loading.
         audio(ms);
         if(data!=null&&ms>=0){
@@ -979,10 +1011,11 @@ public final class PartyNightShow {
         }
         return List.copyOf(out);
     }
-    // A padded 2x2 sample atlas: one unchanged world quad per existing mapped tile.
+    // A padded 4x4 sample atlas: one unchanged world quad per existing mapped tile.
     private static final Identifier DETAIL_TEXTURE=Identifier.fromNamespaceAndPath("partygames","dynamic/tower_detail_atlas");
     private static final java.nio.file.Path DETAIL_PREF=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("partygames-tower-detail.txt");
-    private static boolean detailEnabled=readDetailPreference(),detailFailed;
+    private static int detailResolution=readDetailPreference();
+    private static boolean detailFailed;
     private static com.mojang.blaze3d.platform.NativeImage detailImage;
     private static net.minecraft.client.renderer.texture.DynamicTexture detailTexture;
     private static List<Cell> detailCells=List.of();
@@ -991,13 +1024,14 @@ public final class PartyNightShow {
     private static int[] detailSamples=new int[0],detailColors=new int[0];
     private static boolean[] detailVisible=new boolean[0];
     private static NightShowFrames.Frame detailA,detailB;
-    private static boolean readDetailPreference(){try{return !java.nio.file.Files.exists(DETAIL_PREF)||!java.nio.file.Files.readString(DETAIL_PREF).trim().equals("1");}catch(Exception e){return true;}}
+    private static int readDetailPreference(){try{if(java.nio.file.Files.exists(DETAIL_PREF)){String raw=java.nio.file.Files.readString(DETAIL_PREF).trim();if(raw.equals("1")||raw.equals("v2:1"))return 1;if(raw.equals("v2:2"))return 2;}}catch(Exception ignored){}return 4;}
     static int detailMode(int mode,FabricClientCommandSource src){
-        if(mode==1||mode==2){boolean next=mode==2;try{java.nio.file.Files.writeString(DETAIL_PREF,Integer.toString(mode));detailEnabled=next;detailFailed=false;detailStage=null;detailBucket=-1;}catch(Exception ex){return feedback(src,"Couldn't save detail setting; previous setting kept.",false);}}
-        return feedback(src,"Tower projection detail: "+(detailEnabled?"2 x 2 color samples per tile (same geometry)":"1 color sample per tile")+(detailFailed?" • texture unavailable, flat fallback.":""),true);
+        if(mode==1||mode==2||mode==4){try{java.nio.file.Files.writeString(DETAIL_PREF,"v2:"+mode);detailResolution=mode;detailFailed=false;detailStage=null;detailBucket=-1;}catch(Exception ex){return feedback(src,"Couldn't save detail setting; previous setting kept.",false);}}
+        else if(mode!=0)return feedback(src,"Choose detail 1, 2 or 4.",false);
+        return feedback(src,"Tower projection detail: "+(detailResolution>1?detailResolution+" x "+detailResolution+" color samples per calibrated tile (same geometry; source resolution unchanged)":"1 color sample per tile")+(detailFailed?" • texture unavailable, flat fallback.":""),true);
     }
     private static void mapDetail(List<Cell> surface,PartyNightShowSetup.Stage s,int w,int h){
-        detailCells=surface;detailStage=s;detailW=w;detailH=h;detailSamples=new int[surface.size()*4];detailColors=new int[surface.size()*4];detailVisible=new boolean[surface.size()];detailA=detailB=null;detailBucket=-1;
+        detailCells=surface;detailStage=s;detailW=w;detailH=h;detailSamples=new int[surface.size()*detailResolution*detailResolution];detailColors=new int[detailSamples.length];detailVisible=new boolean[surface.size()];detailA=detailB=null;detailBucket=-1;
         var p=s.projection();var c=s.center();float nx=normalX(s),nz=normalZ(s);
         var plane=p.angle()!=null&&(p.perspective()==null||p.hybrid()!=null)?hybridPlane(s):null;
         TowerPerspectiveProjection.Camera camera=null;
@@ -1007,13 +1041,14 @@ public final class PartyNightShow {
             double bx=tile.x()+c.x()-fx*p.depth(),by=tile.y()+c.y()-tile.ny()*p.depth(),bz=tile.z()+c.z()-fz*p.depth();
             if(tile.ny()!=0){bx=tile.x()+c.x();bz=tile.z()+c.z();}
             int center=sampleDetail(plane,camera,bx,by,bz,w,h);
-            for(int q=0;q<4;q++){
-                double u=(q%2==0?-.5:.5)*tile.halfW(),up=(q<2?.5:-.5)*tile.halfH();
+            int resolution=detailResolution,samples=resolution*resolution;
+            for(int q=0;q<samples;q++){
+                double u=TowerDetailAtlas.offset(q%resolution,resolution)*tile.halfW(),up=-TowerDetailAtlas.offset(q/resolution,resolution)*tile.halfH();
                 double dx=tile.ny()!=0?u:fz*u,dy=tile.ny()!=0?0:up,dz=tile.ny()!=0?-up*tile.ny():-fx*u;
                 int pixel;
                 if(plane!=null||camera!=null){int raw=sampleDetail(plane,camera,bx+dx,by+dy,bz+dz,w,h);pixel=TowerDetailAtlas.reanchor(tile.pixel(),center,raw,w,h);}
                 else {double px=tile.pixel()%w+.5+u*w/Math.max(.001,s.width()*p.scale()),py=tile.pixel()/w+.5-up*h/Math.max(.001,s.height()*p.scale());pixel=TowerDetailAtlas.clampPixel(px,py,w,h);}
-                detailSamples[i*4+q]=sourcePixel(pixel,w,h,s);
+                detailSamples[i*samples+q]=sourcePixel(pixel,w,h,s);
             }
         }
     }
@@ -1024,11 +1059,11 @@ public final class PartyNightShow {
     }
     /** At most one texture upload per 100 ms of show time. Colors are calculated once per source pixel, not per quad. */
     private static boolean prepareDetail(List<Cell> surface,PartyNightShowSetup.Stage s,int w,int h,NightShowFrames.Frame a,NightShowFrames.Frame b,double fraction,int period){
-        if(!detailEnabled||detailFailed||surface.isEmpty()||surface.size()>TowerDetailAtlas.CAPACITY||a==null||b==null)return false;
+        if(detailResolution==1||detailFailed||surface.isEmpty()||surface.size()>TowerDetailAtlas.CAPACITY||a==null||b==null)return false;
         try{
             if(detailTexture==null){
                 detailImage=new com.mojang.blaze3d.platform.NativeImage(TowerDetailAtlas.WIDTH,TowerDetailAtlas.HEIGHT,true);
-                detailTexture=new net.minecraft.client.renderer.texture.DynamicTexture(()->"Tower 2x2 detail",detailImage);
+                detailTexture=new net.minecraft.client.renderer.texture.DynamicTexture(()->"Tower high-resolution detail",detailImage);
                 Minecraft.getInstance().getTextureManager().register(DETAIL_TEXTURE,detailTexture);
             }
             if(detailStage!=s||detailCells!=surface||detailW!=w||detailH!=h)mapDetail(surface,s,w,h);
@@ -1044,19 +1079,20 @@ public final class PartyNightShow {
                 base[j]=TowerProjectionLight.color(rgb,align.opacity(),align.lowerLight(),row,s.darkFill(),faceEnhance);
                 extra[j]=gain==1?base[j]:TowerProjectionLight.color(rgb,align.opacity()*gain,align.lowerLight(),row,s.darkFill(),faceEnhance);
             }
-            boolean changed=first;
+            boolean changed=first;int resolution=detailResolution,samples=resolution*resolution;
             for(int i=0;i<surface.size();i++){
                 boolean lit=false;var palette=surface.get(i).extra()?extra:base;
-                for(int q=0;q<4;q++){
-                    int k=i*4+q,color=palette[detailSamples[k]];lit|=(color>>>24)!=0;
+                for(int q=0;q<samples;q++){
+                    int k=i*samples+q,color=palette[detailSamples[k]];lit|=(color>>>24)!=0;
                     if(first||detailColors[k]!=color){
-                        detailColors[k]=color;changed=true;int x=TowerDetailAtlas.tileX(i)+(q%2)*2,y=TowerDetailAtlas.tileY(i)+(q/2)*2;
-                        detailImage.setPixel(x,y,color);detailImage.setPixel(x+1,y,color);detailImage.setPixel(x,y+1,color);detailImage.setPixel(x+1,y+1,color);
+                        detailColors[k]=color;changed=true;int x=TowerDetailAtlas.tileX(i),y=TowerDetailAtlas.tileY(i),cx=q%resolution,cy=q/resolution;
+                        for(int yy=TowerDetailAtlas.start(cy,resolution);yy<TowerDetailAtlas.end(cy,resolution);yy++)
+                            for(int xx=TowerDetailAtlas.start(cx,resolution);xx<TowerDetailAtlas.end(cx,resolution);xx++)detailImage.setPixel(x+xx,y+yy,color);
                     }
                 }detailVisible[i]=lit;
             }
             if(changed)detailTexture.upload();return true;
-        }catch(RuntimeException ex){detailFailed=true;try{if(detailTexture!=null)detailTexture.close();else if(detailImage!=null)detailImage.close();}catch(RuntimeException ignored){}detailTexture=null;detailImage=null;detailStage=null;notice("Tower 2x2 texture unavailable; using flat color. /amap show projection detail 2 retries.");return false;}
+        }catch(RuntimeException ex){detailFailed=true;try{if(detailTexture!=null)detailTexture.close();else if(detailImage!=null)detailImage.close();}catch(RuntimeException ignored){}detailTexture=null;detailImage=null;detailStage=null;notice("Tower detail texture unavailable; using flat color. /amap show projection detail 4 retries.");return false;}
     }
     private static void detailQuad(VertexConsumer out,PoseStack.Pose pose,Cell tile,float nx,float nz,int index){
         if(!detailVisible[index])return;
@@ -1165,6 +1201,7 @@ public final class PartyNightShow {
         });
         if(frame!=null)ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
             for(int i=0;i<frame.count();i++)point(out,pose,frame.x()[i]*scale*drone.spread()+drone.shiftX(),frame.y()[i]*scale*drone.spread()+drone.shiftY(),frame.color()[i],255,scale,rx,rz,nx,nz,drone.plane(),low,drone.size());
+            if(!dronePreviewOnly)drawFireworks(out,pose,projectionPreviewMs,scale,rx,rz,nx,nz,drone.plane(),drone.shiftX(),drone.shiftY(),drone.spread());
         });
         stack.popPose();
     }
@@ -1225,9 +1262,10 @@ public final class PartyNightShow {
     public static void render(LevelRenderContext ctx,PoseStack stack){
         var current=stage;var framePair=pair;var activeData=data;
         if(current==null){renderPreshow(ctx,stack,preshowStage());renderProjectionPreview(ctx,stack);return;}
-        if(elapsed()<0){renderPreshow(ctx,stack,preshowStage());return;}
+        long ms=elapsed();
+        if(ms<0){renderPreshow(ctx,stack,preshowStage());return;}
+        if(ms>=END){if(near(current))TowerHulkFinaleRenderer.render(ctx,stack,current,ms-END);return;}
         if(framePair==null||activeData==null||!near(current))return;
-        long ms=elapsed();if(ms<0||ms>END)return;
         double fraction=activeData.index(ms)==pairIndex?activeData.fraction(ms):1;
         var center=current.center();List<Cell> surface=cells;var alignment=current.projection();
         float nx=normalX(current),nz=normalZ(current),rx=nz,rz=-nx;
@@ -1246,10 +1284,19 @@ public final class PartyNightShow {
         });
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
             drawPoints(out,pose,framePair,fraction,scale,rx,rz,nx,nz,drone.plane(),drone.shiftX(),drone.shiftY(),low,drone.size(),drone.spread());
+            drawFireworks(out,pose,ms,scale,rx,rz,nx,nz,drone.plane(),drone.shiftX(),drone.shiftY(),drone.spread());
         });
         if(!low)ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(pose,out)->
             drawAmbience(out,pose,framePair,fraction,ms,width,height,rx,rz,nx,nz,plane));
         stack.popPose();
+    }
+    private static void drawFireworks(VertexConsumer out,PoseStack.Pose pose,long ms,float scale,float rx,float rz,float nx,float nz,float plane,float sx,float sy,float spread){
+        for(var spark:fireworkTrack.sample(ms)){
+            float x=spark.x()*scale*spread+sx,y=spark.y()*scale*spread+sy,tx=spark.tailX()*scale*spread+sx,ty=spark.tailY()*scale*spread+sy;
+            float radius=Math.max(.045f,Math.min(.18f,scale*spark.radius()));
+            for(int i=1;i<=4;i++){float f=i/5f,xx=tx+(x-tx)*f,yy=ty+(y-ty)*f;quad(out,pose,xx*rx+nx*(plane+.14f),yy,xx*rz+nz*(plane+.14f),radius*.55f,radius*.55f,rx,rz,nx,nz,((int)(spark.alpha()*f*.60f)<<24)|spark.color());}
+            quad(out,pose,x*rx+nx*(plane+.16f),y,x*rz+nz*(plane+.16f),radius,radius,rx,rz,nx,nz,(spark.alpha()<<24)|spark.color());
+        }
     }
     private static void drawPoints(VertexConsumer out,PoseStack.Pose pose,NightShowFrames.Pair pair,double f,float scale,float rx,float rz,float nx,float nz,float plane,float shiftX,float shiftY,boolean low,float droneSize,float droneSpread){
         var a=pair.a();var b=pair.b();
@@ -1288,14 +1335,7 @@ public final class PartyNightShow {
             float y=height*(.7f+.16f*(float)Math.sin(ms*.0011+i));
             beam(out,pose,base,dest,y,((alpha/3)<<24)|color,rx,rz,nx,nz,plane,.48f,1.7f);beam(out,pose,base,dest,y,(Math.min(235,alpha+25)<<24)|color,rx,rz,nx,nz,plane+.01f,.15f,.55f);
         }
-        if(power>150){
-            double beat=(ms%900)/900d;float radius=(float)(height*.05+height*.13*beat);
-            for(int i=0;i<14;i++){
-                double angle=i*Math.PI*2/14+ms*.001;
-                float side=(float)Math.cos(angle)*radius,y=height*1.08f+(float)Math.sin(angle)*radius;
-                quad(out,pose,side*rx+nx*(plane+.12f),y,side*rz+nz*(plane+.12f),.15f,.15f,rx,rz,nx,nz,((int)(alpha*(1-beat))<<24)|color);
-            }
-        }
+
     }
     private static void beam(VertexConsumer out,PoseStack.Pose p,float base,float dest,float y,int color,float rx,float rz,float nx,float nz,float plane,float root,float end){
         float off=plane+.09f;float x1=(base-root)*rx+nx*off,z1=(base-root)*rz+nz*off;
