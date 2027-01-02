@@ -4,7 +4,7 @@ DIR=$(mktemp -d)
 trap 'rm -rf "$DIR"' EXIT
 P="$DIR/uk/bendiebuildstudios/partygames"
 mkdir -p "$P"
-cp src/main/java/uk/bendiebuildstudios/partygames/PartyCheckersState.java "$P/"
+cp src/main/java/uk/bendiebuildstudios/partygames/{PartyCheckersState,CheckerCatalog}.java "$P/"
 cp tests/PartyExperienceRelayTestStub.java "$P/"
 cat > "$P/PartyGamesRelayClient.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
@@ -41,6 +41,9 @@ final class CheckersSmoke {
   static void ensure(boolean value,String message){if(!value)throw new AssertionError(message);}
   static char[] empty(){char[] board=new char[64];Arrays.fill(board,'.');return board;}
   public static void main(String[] args)throws Exception{
+    ensure(CheckerCatalog.BOARDS.size()==13&&CheckerCatalog.PIECES.size()==16&&CheckerCatalog.PACKS.size()==6,"ten new boards, ten new pieces, five new packs");
+    for(var pack:CheckerCatalog.PACKS){int total=pack.contents().stream().map(CheckerCatalog::offer).mapToInt(CheckerCatalog.Offer::price).sum();ensure(total>pack.offer().price(),"bundle discount");}
+    for(var piece:CheckerCatalog.PIECES)if(piece.art()>=0)ensure(CheckerCatalog.u0(piece.art())>=0&&CheckerCatalog.u1(piece.art())<=1&&CheckerCatalog.v1(piece.art(),false)<=1,"atlas coordinates");
     PartyCheckersState.startSolo();set("redTurn",true);
     char[] b=empty();b[42]='r';b[46]='r';b[33]='b';
     set("board",b);

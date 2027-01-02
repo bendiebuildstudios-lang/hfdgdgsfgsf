@@ -652,13 +652,11 @@ public final class CosmeticProfile {
             DATA.remove("equippedAccessory");
         }
         else if (id.startsWith("sound_")) DATA.setProperty("equippedSoundPack", id);
-        else if (id.equals("checker_pack_candy")) {
-            grantOwnership("checker_piece_gummy");
-            grantOwnership("checker_piece_lollipop");
-            grantOwnership("checker_piece_jellybean");
-            grantOwnership("checker_board_candy");
-            DATA.setProperty("checkerPiece", "checker_piece_gummy");
-            DATA.setProperty("checkerBoard", "checker_board_candy");
+        else if (CheckerCatalog.pack(id)!=null) {
+            var pack=CheckerCatalog.pack(id);
+            for(String included:pack.contents())grantOwnership(included);
+            DATA.setProperty("checkerPiece",pack.pieces().getFirst());
+            DATA.setProperty("checkerBoard",pack.boards().getFirst());
         } else if (id.startsWith("checker_piece_")) DATA.setProperty("checkerPiece", id);
         else if (id.startsWith("checker_board_")) DATA.setProperty("checkerBoard", id);
         else if (id.equals("pet_pack_starter")) {

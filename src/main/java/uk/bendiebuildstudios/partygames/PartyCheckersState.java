@@ -100,8 +100,8 @@ public final class PartyCheckersState {
         return true;
     }
     private static final Set<String> retiredMatches=new LinkedHashSet<>();
-    private static final Set<String> BOARDS=Set.of("checker_board_classic","checker_board_candy","checker_board_royal");
-    private static final Set<String> PIECES=Set.of("checker_piece_classic","checker_piece_gummy","checker_piece_lollipop","checker_piece_jellybean","checker_piece_star","checker_piece_heart");
+    private static final Set<String> BOARDS=CheckerCatalog.BOARDS.stream().map(b->b.offer().id()).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    private static final Set<String> PIECES=CheckerCatalog.PIECES.stream().map(p->p.offer().id()).collect(java.util.stream.Collectors.toUnmodifiableSet());
     private static String boardStyle(String style){return style!=null&&BOARDS.contains(style)?style:"checker_board_classic";}
     private static String pieceStyleId(String style){return style!=null&&PIECES.contains(style)?style:"checker_piece_classic";}
     public static synchronized boolean hasMatch(){return hasMatch;}

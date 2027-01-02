@@ -16,9 +16,8 @@ public final class PartyCheckersScreen extends Screen {
     private Category shopCategory=Category.PIECES;
     private Category inventoryCategory=Category.PIECES;
     private String shopMessage="";
-    private int shopPage,shopMouseX,shopMouseY;
+    private int shopPage,shopMouseX,shopMouseY,packVariant;
     private boolean shopConfirm;
-    private record ShopOffer(String id,String name,int price){}
     private record ShopAction(int x,int y,int w,int h,Runnable action){}
     private final java.util.ArrayList<ShopAction> shopActions=new java.util.ArrayList<>();
     private record StoneButton(String label,int x,int y,int w,int h){}
@@ -44,8 +43,8 @@ public final class PartyCheckersScreen extends Screen {
         stoneButtons.clear();piecePreviews.clear();shopActions.clear();restartButton=null;
         PartyCheckersState.setLocalStyles(CosmeticProfile.equippedCheckerBoard(),CosmeticProfile.equippedCheckerPiece());
         int cx=width/2;
-        if(!boardAtInit&&!inventoryOpen){
-            if(shopOpen)return; // custom catalogue uses its own drawn buttons and hit zones
+        if(shopOpen||inventoryOpen)return; // preview catalogue has its own hit zones
+        if(!boardAtInit){
             int menuW=Math.min(220,width-24),footW=Math.min(133,(width-24)/2);
             add("SINGLEPLAYER",cx-menuW/2,height/2-48,menuW,28,()->{
                 PartyCheckersState.startSolo();
@@ -54,27 +53,11 @@ public final class PartyCheckersScreen extends Screen {
             add("PARTY 1V1 • INVITE PLAYER",cx-menuW/2,height/2-12,menuW,28,PartyCheckersScreen::openInvitations);
             add("BACK TO PARTY GAMES",cx-menuW/2,height/2+24,menuW,24,PartyGamesMenuScreen::openTabletopGames);
             add("CHECKERS SHOP",cx-footW-4,height-44,footW,24,()->{shopOpen=true;shopPage=0;selectedPreviewId="";shopConfirm=false;shopMessage="";clearWidgets();init();});
-            add("INVENTORY",cx+4,height-44,footW,24,()->{inventoryOpen=true;clearWidgets();init();});
-        }else if(inventoryOpen){
-            add("BACK",cx-48,24,96,24,()->{inventoryOpen=false;clearWidgets();init();});
-            add("PIECES",cx-100,60,96,22,()->{inventoryCategory=Category.PIECES;clearWidgets();init();});
-            add("BOARDS",cx+4,60,96,22,()->{inventoryCategory=Category.BOARDS;clearWidgets();init();});
-            if(inventoryCategory==Category.PIECES){
-                addPiecePreview("checker_piece_classic","CLASSIC",0);
-                addPiecePreview("checker_piece_gummy","GUMMY",1);
-                addPiecePreview("checker_piece_lollipop","LOLLIPOP",2);
-                addPiecePreview("checker_piece_jellybean","JELLYBEAN",3);
-                addPiecePreview("checker_piece_star","STAR",4);
-                addPiecePreview("checker_piece_heart","HEART",5);
-            }else{
-                addOwned("checker_board_classic","CLASSIC BOARD",cx-145,100);
-                addOwned("checker_board_candy","CANDY BOARD",cx+5,100);
-                addOwned("checker_board_royal","ROYAL BOARD",cx-145,132);
-            }
+            add("INVENTORY",cx+4,height-44,footW,24,()->{inventoryOpen=true;shopPage=0;selectedPreviewId="";shopConfirm=false;shopMessage="";clearWidgets();init();});
         }else{
             int buttonW=Math.max(30,Math.min(105,(width-26)/4)),left=cx-(4*buttonW+12)/2;
             restartButton=add("RESTART",left,height-42,buttonW,24,()->{PartyCheckersState.restart();selected=-1;});
-            add("INVENTORY",left+buttonW+4,height-42,buttonW,24,()->{inventoryOpen=true;clearWidgets();init();});
+            add("INVENTORY",left+buttonW+4,height-42,buttonW,24,()->{inventoryOpen=true;shopPage=0;selectedPreviewId="";shopConfirm=false;shopMessage="";clearWidgets();init();});
             add("POPOUT",left+2*(buttonW+4),height-42,buttonW,24,()->PartyCheckersPopout.open(selected));
             add("CLOSE",left+3*(buttonW+4),height-42,buttonW,24,()->{PartyCheckersState.stop();Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());});
         }
@@ -113,7 +96,7 @@ public final class PartyCheckersScreen extends Screen {
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
-        if(shopOpen&&!PartyCheckersState.hasMatch()){
+        if(shopOpen||inventoryOpen){
             if(e.button()!=0)return false;
             for(int i=shopActions.size()-1;i>=0;i--){var a=shopActions.get(i);if(e.x()>=a.x()&&e.x()<a.x()+a.w()&&e.y()>=a.y()&&e.y()<a.y()+a.h()){shopActions.clear();a.action().run();return true;}}
             return true;
@@ -133,6 +116,7 @@ public final class PartyCheckersScreen extends Screen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
+        if(shopOpen||inventoryOpen){drawCheckersShop(g,mx,my);return;}
         int cx=width/2;
         checkerBackdrop(g);
         g.fill(0,0,width,34,0xff101521);g.fill(0,33,width,35,0xffd8b073);
@@ -158,8 +142,8 @@ public final class PartyCheckersScreen extends Screen {
                 int sq=PartyCheckersState.localRed()?row*8+col:63-row*8-col,x=left+col*cell,y=top+row*cell;
                 // The board is oriented so the local player always has the bottom half.
                 String boardStyle=row>=4?PartyCheckersState.localBoard():PartyCheckersState.opponentBoard();
-                int light=boardStyle.equals("checker_board_candy")?0xFFFFC6E6:boardStyle.equals("checker_board_royal")?0xFFE8D18C:0xFFECE9E2;
-                int dark=boardStyle.equals("checker_board_candy")?0xFF4A6BD9:boardStyle.equals("checker_board_royal")?0xFF263C72:0xFF28282B;
+                int light=CheckerCatalog.boardColor(boardStyle,true);
+                int dark=CheckerCatalog.boardColor(boardStyle,false);
                 int color=((row+col)&1)==0?light:dark;
                 if(PartyCheckersState.recentOpponent(sq))color=0xffb48b62;
                 if(selected==sq||PartyCheckersState.chain()==sq)color=0xffefbf55;
@@ -222,12 +206,15 @@ public final class PartyCheckersScreen extends Screen {
         }
     }
 
-    private java.util.List<ShopOffer> shopOffers(){
-        return switch(shopCategory){
-            case PIECES->java.util.List.of(new ShopOffer("checker_piece_gummy","GUMMY PIECES",80),new ShopOffer("checker_piece_lollipop","LOLLIPOP PIECES",80),new ShopOffer("checker_piece_jellybean","JELLYBEAN PIECES",80),new ShopOffer("checker_piece_star","STAR PIECES",100),new ShopOffer("checker_piece_heart","HEART PIECES",100));
-            case BOARDS->java.util.List.of(new ShopOffer("checker_board_candy","CANDY BOARD",150),new ShopOffer("checker_board_royal","ROYAL BOARD",150));
-            case PACKS->java.util.List.of(new ShopOffer("checker_pack_candy","CANDY PACK",250));
-        };
+    private java.util.List<CheckerCatalog.Offer> catalogueOffers(){
+        Category category=inventoryOpen?inventoryCategory:shopCategory;
+        var kind=CheckerCatalog.Kind.valueOf(category.name());
+        return CheckerCatalog.offers(kind).stream().filter(offer->{
+            if(inventoryOpen)return CosmeticProfile.isOwned(offer.id());
+            if(offer.price()==0||CosmeticProfile.isOwned(offer.id()))return false;
+            var pack=CheckerCatalog.pack(offer.id());
+            return pack==null||pack.contents().stream().anyMatch(id->!CosmeticProfile.isOwned(id));
+        }).toList();
     }
     private static final int SHOP_GOLD=0xffffcf58,SHOP_INK=0xff19162e,SHOP_WHITE=0xffffffff;
     private void shopPad(GuiGraphicsExtractor g,int x,int y,int w,int h,int colour){
@@ -260,98 +247,159 @@ public final class PartyCheckersScreen extends Screen {
         }
         shopText(g,font.plainSubstrByWidth(text,Math.max(1,w-6)),x+w/2,y+(h-8)/2,SHOP_WHITE);
     }
-    private int shopCost(ShopOffer offer){return CosmeticProfile.plunderSecondsRemaining()>0?0:CosmeticProfile.shopPrice(offer.id(),offer.price());}
-    private void shopArt(GuiGraphicsExtractor g,String id,int cx,int cy,int size){
+    private int remainingValue(CheckerCatalog.Pack pack){
+        int cost=0;
+        for(String id:pack.contents())if(!CosmeticProfile.isOwned(id)){
+            var item=CheckerCatalog.offer(id);cost+=CosmeticProfile.shopPrice(id,item.price());
+        }
+        return cost;
+    }
+    private int shopCost(CheckerCatalog.Offer offer){
+        if(CosmeticProfile.plunderSecondsRemaining()>0)return 0;
+        int price=CosmeticProfile.shopPrice(offer.id(),offer.price());
+        var pack=CheckerCatalog.pack(offer.id());
+        return pack==null?price:Math.min(price,(remainingValue(pack)*84+99)/100);
+    }
+    private void selectPreview(String id){selectedPreviewId=id;packVariant=0;shopConfirm=false;shopMessage="";}
+    private String previewBoard(CheckerCatalog.Offer offer){
+        var pack=CheckerCatalog.pack(offer.id());
+        if(pack!=null)return pack.boards().get(packVariant%pack.boards().size());
+        return offer.kind()==CheckerCatalog.Kind.BOARDS?offer.id():CosmeticProfile.equippedCheckerBoard();
+    }
+    private String previewPiece(CheckerCatalog.Offer offer){
+        var pack=CheckerCatalog.pack(offer.id());
+        if(pack!=null)return pack.pieces().get(packVariant%pack.pieces().size());
+        return offer.kind()==CheckerCatalog.Kind.PIECES?offer.id():CosmeticProfile.equippedCheckerPiece();
+    }
+    private void shopArt(GuiGraphicsExtractor g,CheckerCatalog.Offer item,int cx,int cy,int size){
         size=Math.max(10,size);
-        if(id.startsWith("checker_board_")){
-            int cell=Math.max(2,size/4);drawBoardSwatch(g,cx-cell*2,cy-cell*2,cell,id);
-        }else if(id.equals("checker_pack_candy")){
-            int cell=Math.max(10,size/3);
-            drawCheckerPiece(g,cx-cell*3/2,cy-cell/2,cell,true,false,"checker_piece_gummy");
-            drawCheckerPiece(g,cx-cell/2,cy-cell/2,cell,false,false,"checker_piece_lollipop");
-            drawCheckerPiece(g,cx+cell/2,cy-cell/2,cell,true,false,"checker_piece_jellybean");
+        var pack=CheckerCatalog.pack(item.id());
+        if(item.kind()==CheckerCatalog.Kind.BOARDS){
+            int cell=Math.max(2,size/4);drawBoardSwatch(g,cx-cell*2,cy-cell*2,cell,item.id());
+        }else if(pack!=null){
+            int boardCell=Math.max(2,size/5),side=boardCell*4;
+            drawBoardSwatch(g,cx-side/2,cy-side/2,boardCell,pack.boards().getFirst());
+            drawCheckerPiece(g,cx-boardCell*2,cy-boardCell,boardCell*2,true,false,pack.pieces().getFirst());
+            drawCheckerPiece(g,cx,cy-boardCell,boardCell*2,false,true,pack.pieces().getFirst());
         }else{
-            int cell=Math.max(10,size/2);
-            drawCheckerPiece(g,cx-cell,cy-cell/2,cell,true,false,id);
-            drawCheckerPiece(g,cx,cy-cell/2,cell,false,true,id);
+            int cell=Math.max(8,size/2);
+            drawCheckerPiece(g,cx-cell,cy-cell/2,cell,true,false,item.id());
+            drawCheckerPiece(g,cx,cy-cell/2,cell,false,true,item.id());
+        }
+    }
+    /** Full actual 8x8 game preview. Both team variants plus kings use the match renderer. */
+    private void previewMatch(GuiGraphicsExtractor g,int cx,int cy,int limit,String board,String piece){
+        int cell=Math.max(2,limit/8),size=cell*8,left=cx-size/2,top=cy-size/2;
+        g.fill(left-3,top-3,left+size+3,top+size+3,0xffd3ac67);
+        g.fill(left-1,top-1,left+size+1,top+size+1,0xff25212c);
+        for(int row=0;row<8;row++)for(int col=0;col<8;col++){
+            int x=left+col*cell,y=top+row*cell;
+            g.fill(x,y,x+cell,y+cell,CheckerCatalog.boardColor(board,((row+col)&1)==0));
+            if(((row+col)&1)==1&&(row==1||row==6||row==2&&col==1||row==5&&col==2))
+                drawCheckerPiece(g,x,y,cell,row>=4,(row==1&&col==2)||(row==6&&col==5),piece);
         }
     }
     private void drawCheckersShop(GuiGraphicsExtractor g,int mx,int my){
-        shopActions.clear();shopMouseX=mx;shopMouseY=my;
+        shopActions.clear();shopMouseX=mx;shopMouseY=my;checkerBackdrop(g);
         int accent=PassArt.palette[CosmeticProfile.tint(false)];
-        checkerBackdrop(g);
         g.fill(0,0,width,35,0xff16132b);g.fill(0,34,width,36,accent);
-        shopKey(g,"BACK",7,6,58,21,false,()->{shopOpen=false;selectedPreviewId="";shopConfirm=false;shopActions.clear();clearWidgets();init();});
-        shopText(g,"CHECKERS SHOP",width/2,13,SHOP_WHITE);
+        shopKey(g,"BACK",7,6,50,21,false,()->{shopOpen=false;inventoryOpen=false;selectPreview("");clearWidgets();init();});
+        shopText(g,inventoryOpen?"CHECKERS LOCKER":"CHECKERS SHOP",width/2,13,SHOP_WHITE);
         shopText(g,"◆ "+CosmeticProfile.bingold(),width-43,13,SHOP_GOLD);
-        int tw=Math.max(10,(width-16)/3);
-        for(Category cat:Category.values())shopKey(g,cat.name(),8+cat.ordinal()*tw,43,tw-3,20,shopCategory==cat,()->{shopCategory=cat;shopPage=0;selectedPreviewId="";shopConfirm=false;shopMessage="";});
-        var stock=shopOffers().stream().filter(offer->!CosmeticProfile.isOwned(offer.id())).toList();
-        var chosen=stock.stream().filter(offer->offer.id().equals(selectedPreviewId)).findFirst().orElse(null);
-        if(chosen==null){
-            int cols=width>=480?4:3,rows=height>=265?2:1;
-            int per=cols*rows,pages=Math.max(1,(stock.size()+per-1)/per),cw=Math.max(12,(width-18)/cols),ch=Math.max(36,(height-105)/rows);
-            shopPage=Math.min(shopPage,pages-1);
-            for(int i=0;i<per&&shopPage*per+i<stock.size();i++){
-                var item=stock.get(shopPage*per+i);
-                int x=8+i%cols*cw,y=73+i/cols*ch,cardW=cw-4,cardH=ch-5;
-                shopPad(g,x,y,cardW,cardH,item.id().startsWith("checker_pack")?0xff9e55ab:item.id().startsWith("checker_board")?0xff3e639b:0xff66539d);
-                g.fill(x+3,y+3,x+cardW-3,y+5,0x66ffffff);
-                shopArt(g,item.id(),x+cardW/2,y+Math.max(12,(cardH-24)/2),Math.max(10,Math.min(cardW-12,cardH-28)));
-                g.fill(x+2,y+cardH-24,x+cardW-2,y+cardH-3,0xdb16132b);
-                shopText(g,font.plainSubstrByWidth(item.name(),Math.max(1,cardW-6)),x+cardW/2,y+cardH-22,SHOP_WHITE);
-                shopText(g,"◆ "+shopCost(item),x+cardW/2,y+cardH-12,SHOP_GOLD);
-                shopActions.add(new ShopAction(x,y,cardW,cardH,()->{selectedPreviewId=item.id();shopConfirm=false;shopMessage="";}));
-            }
-            if(stock.isEmpty())shopText(g,"No new items in this category",width/2,height/2,SHOP_WHITE);
-            if(pages>1){shopKey(g,"◀",8,height-25,38,20,false,()->shopPage=Math.max(0,shopPage-1));shopText(g,(shopPage+1)+" / "+pages,width/2,height-19,SHOP_WHITE);shopKey(g,"▶",width-46,height-25,38,20,false,()->shopPage=Math.min(pages-1,shopPage+1));}
-            if(!shopMessage.isBlank())shopText(g,shopMessage,width/2,height-35,SHOP_GOLD);
-            return;
+        int tabs=inventoryOpen?2:3,tw=Math.max(10,(width-16)/tabs);
+        for(int i=0;i<tabs;i++){
+            Category cat=Category.values()[i];boolean active=(inventoryOpen?inventoryCategory:shopCategory)==cat;
+            shopKey(g,cat.name(),8+i*tw,41,tw-3,20,active,()->{if(inventoryOpen)inventoryCategory=cat;else shopCategory=cat;shopPage=0;selectPreview("");});
         }
-        int price=shopCost(chosen),cx=width/2,art=Math.max(18,Math.min(116,height-154));
-        shopText(g,chosen.name(),cx,74,SHOP_WHITE);
-        if(shopConfirm){
-            shopText(g,"BUY "+chosen.name()+"?",cx,96,SHOP_GOLD);
-            shopText(g,"◆ "+price+"  •  Balance after purchase "+(CosmeticProfile.bingold()-price),cx,114,SHOP_WHITE);
-            shopKey(g,"CONFIRM",cx-103,height-31,100,23,true,()->{
-                boolean ok=CosmeticProfile.buyOrEquip(chosen.id(),price);shopMessage=ok?"Purchased "+chosen.name():"Purchase failed";
-                shopConfirm=false;selectedPreviewId="";});
-            shopKey(g,"CANCEL",cx+3,height-31,100,23,false,()->shopConfirm=false);
-            return;
+        var stock=catalogueOffers();
+        int top=67,bottom=height-31,previewW=Math.max(96,(width-24)*44/100),previewX=width-previewW-8;
+        int gridX=8,gridW=previewX-gridX-6,gridH=Math.max(38,bottom-top);
+        int cols=Math.max(1,Math.min(3,gridW/77)),rows=Math.max(1,Math.min(3,gridH/58)),per=cols*rows;
+        int pages=Math.max(1,(stock.size()+per-1)/per);shopPage=Math.clamp(shopPage,0,pages-1);
+        var chosen=stock.stream().filter(o->o.id().equals(selectedPreviewId)).findFirst().orElse(null);
+        if(chosen==null&&!stock.isEmpty()){chosen=stock.get(shopPage*per);selectedPreviewId=chosen.id();packVariant=0;shopConfirm=false;}
+        int cardW=Math.max(4,gridW/cols-4),cardH=Math.max(26,gridH/rows-4);
+        for(int i=0;i<per&&shopPage*per+i<stock.size();i++){
+            var item=stock.get(shopPage*per+i);int cx=gridX+i%cols*(gridW/cols),cy=top+i/cols*(gridH/rows);
+            boolean selected=item.id().equals(selectedPreviewId),equipped=inventoryOpen&&CosmeticProfile.isEquipped(item.id());
+            shopPad(g,cx,cy,cardW,cardH,selected?SHOP_GOLD:0xff5c5d72);
+            shopPad(g,cx+2,cy+2,cardW-4,cardH-4,item.kind()==CheckerCatalog.Kind.PACKS?0xff51365f:0xff29283f);
+            shopArt(g,item,cx+cardW/2,cy+Math.max(8,(cardH-23)/2),Math.max(10,Math.min(cardW-12,cardH-24)));
+            g.fill(cx+3,cy+cardH-21,cx+cardW-3,cy+cardH-3,0xea161327);
+            shopText(g,font.plainSubstrByWidth(item.name().replace(" Pieces","").replace(" Board","").replace(" Pack",""),Math.max(1,cardW-8)),cx+cardW/2,cy+cardH-20,SHOP_WHITE);
+            shopText(g,inventoryOpen?(equipped?"EQUIPPED":"OWNED"):"◆ "+shopCost(item),cx+cardW/2,cy+cardH-11,SHOP_GOLD);
+            shopActions.add(new ShopAction(cx,cy,cardW,cardH,()->selectPreview(item.id())));
         }
-        shopArt(g,chosen.id(),cx,92+art/2,art);
-        shopText(g,chosen.id().equals("checker_pack_candy")?"3 piece styles + bonus candy board":chosen.id().startsWith("checker_board")?"A new board style":"A new look for your checkers",cx,Math.min(height-47,96+art),SHOP_WHITE);
-        shopKey(g,"BACK",8,height-31,Math.max(48,width/3),23,false,()->{selectedPreviewId="";shopConfirm=false;});
-        shopKey(g,price>CosmeticProfile.bingold()?"NEED ◆ "+price:"BUY ◆ "+price,width/3+13,height-31,width-width/3-21,23,true,()->{if(price<=CosmeticProfile.bingold())shopConfirm=true;});
+        if(stock.isEmpty())shopText(g,inventoryOpen?"Nothing owned yet":"All collected!",gridX+gridW/2,top+gridH/2,SHOP_WHITE);
+        if(pages>1){
+            shopKey(g,"◀",gridX,height-25,23,20,false,()->{shopPage=Math.max(0,shopPage-1);selectPreview("");});
+            shopText(g,(shopPage+1)+"/"+pages,gridX+gridW/2,height-19,SHOP_WHITE);
+            shopKey(g,"▶",gridX+gridW-23,height-25,23,20,false,()->{shopPage=Math.min(pages-1,shopPage+1);selectPreview("");});
+        }
+        int px=previewX,pw=previewW,center=px+pw/2;
+        shopPad(g,px,top,pw,Math.max(36,height-top-6),0xff7f779b);
+        shopPad(g,px+2,top+2,pw-4,Math.max(32,height-top-10),0xff171628);
+        if(chosen==null){shopText(g,"SELECT AN ITEM",center,top+10,SHOP_GOLD);return;}
+        final CheckerCatalog.Offer item=chosen;
+        var pack=CheckerCatalog.pack(item.id());
+        shopText(g,font.plainSubstrByWidth(item.name().toUpperCase(java.util.Locale.ROOT),pw-12),center,top+8,SHOP_GOLD);
+        int buttonY=height-29,detailsY=buttonY-15;
+        int artTop=top+22,artBottom=pack==null?detailsY-7:detailsY-35;
+        int art=Math.max(32,Math.min(pw-20,artBottom-artTop));
+        previewMatch(g,center,artTop+(artBottom-artTop)/2,art,previewBoard(item),previewPiece(item));
+        if(pack!=null){
+            int styles=Math.max(pack.boards().size(),pack.pieces().size());
+            String content=pack.boards().size()+" boards + "+pack.pieces().size()+" sets";
+            if(pack.boards().size()==1)content="1 board + "+pack.pieces().size()+" sets";
+            shopText(g,font.plainSubstrByWidth(content,pw-8),center,detailsY-13,SHOP_WHITE);
+            if(styles>1)shopKey(g,"STYLE "+(packVariant%styles+1)+"/"+styles+" ▶",px+6,detailsY-31,pw-12,16,false,()->packVariant=(packVariant+1)%styles);
+        }
+        int price=inventoryOpen?0:shopCost(item);
+        if(shopConfirm&&!inventoryOpen){
+            shopText(g,"Confirm • ◆ "+price,center,detailsY,SHOP_GOLD);
+            int hw=(pw-13)/2;
+            shopKey(g,"BUY",px+5,buttonY,hw,21,true,()->{
+                int current=shopCost(item);
+                if(current>CosmeticProfile.bingold()){shopMessage="Not enough Bingold";shopConfirm=false;return;}
+                boolean ok=CosmeticProfile.buyOrEquip(item.id(),current);
+                if(ok){PartyCheckersState.setLocalStyles(CosmeticProfile.equippedCheckerBoard(),CosmeticProfile.equippedCheckerPiece());selectPreview("");shopMessage="Purchased "+item.name();}
+                else{shopConfirm=false;shopMessage="Purchase failed";}
+            });
+            shopKey(g,"CANCEL",px+8+hw,buttonY,pw-13-hw,21,false,()->shopConfirm=false);
+        }else{
+            String description=inventoryOpen?(CosmeticProfile.isEquipped(item.id())?"Currently equipped":"Preview before equipping")
+                :pack!=null&&remainingValue(pack)>price?"SAVE ◆ "+(remainingValue(pack)-price):"Preview before buying";
+            if(!shopMessage.isBlank())description=shopMessage;
+            shopText(g,font.plainSubstrByWidth(description,pw-10),center,detailsY,SHOP_WHITE);
+            boolean equipped=inventoryOpen&&CosmeticProfile.isEquipped(item.id());
+            shopKey(g,inventoryOpen?(equipped?"EQUIPPED":"EQUIP"):price>CosmeticProfile.bingold()?"NEED ◆ "+price:"BUY ◆ "+price,
+                px+5,buttonY,pw-10,21,!equipped,()->{
+                    if(inventoryOpen){if(CosmeticProfile.isOwned(item.id())&&CosmeticProfile.buyOrEquip(item.id(),0))PartyCheckersState.setLocalStyles(CosmeticProfile.equippedCheckerBoard(),CosmeticProfile.equippedCheckerPiece());}
+                    else if(price<=CosmeticProfile.bingold())shopConfirm=true;
+                    else shopMessage="Not enough Bingold";
+                });
+        }
     }
     private void drawBoardSwatch(GuiGraphicsExtractor g,int left,int top,int cell,String style){
-        boolean candy=style.equals("checker_board_candy"),royal=style.equals("checker_board_royal");
-        int light=candy?0xFFFFC6E6:royal?0xFFE8D18C:0xFFECE9E2;
-        int dark=candy?0xFF4A6BD9:royal?0xFF263C72:0xFF28282B;
+        int light=CheckerCatalog.boardColor(style,true),dark=CheckerCatalog.boardColor(style,false);
         for(int row=0;row<4;row++)for(int col=0;col<4;col++)
             g.fill(left+col*cell,top+row*cell,left+(col+1)*cell,top+(row+1)*cell,((row+col)&1)==0?light:dark);
     }
 
     private static final net.minecraft.resources.Identifier PIECE_ART=net.minecraft.resources.Identifier.fromNamespaceAndPath("partygames","textures/gui/checkers/pieces.png");
+    private static final net.minecraft.resources.Identifier NEW_PIECE_ART=net.minecraft.resources.Identifier.fromNamespaceAndPath("partygames","textures/gui/checkers/new-pieces.png");
     static void drawCheckerPiece(GuiGraphicsExtractor g,int x,int y,int cell,boolean red,boolean king,String style){
-        int icon=switch(style){
-            case "checker_piece_gummy"->0;
-            case "checker_piece_lollipop"->1;
-            case "checker_piece_jellybean"->2;
-            case "checker_piece_star"->3;
-            case "checker_piece_heart"->4;
-            default->-1;
-        };
+        if(cell<4)return;
+        int icon=CheckerCatalog.art(style);
         if(icon>=0){
             int inset=Math.max(1,cell/12),size=Math.max(1,cell-2*inset);
             int left=x+(cell-size)/2,top=y+(cell-size)/2;
             int team=red?0:1;
             // Atlas contains two colour variants of five transparent illustrated emojis.
             // Sample slightly inside each tile to avoid adjacent icon bleed.
-            g.blit(PIECE_ART,left,top,left+size,top+size,
-                (icon*96+.5f)/480f,((icon+1)*96-.5f)/480f,
-                (team*96+.5f)/192f,((team+1)*96-.5f)/192f);
-            if(king){
+            g.blit(CheckerCatalog.newArt(icon)?NEW_PIECE_ART:PIECE_ART,left,top,left+size,top+size,
+                CheckerCatalog.u0(icon),CheckerCatalog.u1(icon),CheckerCatalog.v0(icon,red),CheckerCatalog.v1(icon,red));
+            if(king&&cell>=8){
                 int w=Math.max(5,cell/3),h=Math.max(4,w*2/3),bx=x+cell-w-1,by=y+cell-h-1;
                 g.fill(bx-1,by-1,bx+w+1,by+h+1,0xff281d2b);
                 int gold=0xffffd84d;
@@ -362,7 +410,7 @@ public final class PartyCheckersScreen extends Screen {
             }
             return;
         }
-        int cx=x+cell/2,cy=y+cell/2+1,r=Math.max(5,cell/2-4);
+        int cx=x+cell/2,cy=y+cell/2+1,r=Math.max(1,cell/2-3);
         int edge=0xFF171717;
         int base=style.equals("checker_piece_gummy")?(red?0xFFFF6B9B:0xFF5CD6E8)
             :style.equals("checker_piece_lollipop")?(red?0xFFFFB347:0xFF7B8CFF)
@@ -372,7 +420,7 @@ public final class PartyCheckersScreen extends Screen {
             :(red?0xFFC83D45:0xFF20242B);
         int light=style.equals("checker_piece_gummy")?0xFFFFFFFF:style.equals("checker_piece_lollipop")?0xFFFFF0A8:(red?0xFFFF8585:0xFF858C98);
         for(int dy=-r;dy<=r;dy++){int half=(int)Math.sqrt(r*r-dy*dy);g.fill(cx-half,cy+dy,cx+half+1,cy+dy+1,edge);}
-        int inner=r-2;
+        int inner=Math.max(0,r-2);
         for(int dy=-inner;dy<=inner;dy++){int half=(int)Math.sqrt(inner*inner-dy*dy);g.fill(cx-half,cy+dy,cx+half+1,cy+dy+1,base);}
         for(int dy=-inner+2;dy<=-inner/2;dy++){int half=(int)Math.sqrt(Math.max(0,inner*inner-dy*dy));g.fill(cx-half+2,cy+dy,cx+half-1,cy+dy+1,light);}
         if(style.equals("checker_piece_lollipop"))g.fill(cx-1,cy+3,cx+2,cy+r+3,0xFFE7D8B1);

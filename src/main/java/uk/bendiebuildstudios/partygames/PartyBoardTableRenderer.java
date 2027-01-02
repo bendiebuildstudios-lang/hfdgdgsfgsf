@@ -15,6 +15,7 @@ final class PartyBoardTableRenderer {
     private static final int LIGHT=15728880;
     private static final Identifier WHITE=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_concrete.png");
     private static final Identifier PIECES=Identifier.fromNamespaceAndPath("partygames","textures/gui/checkers/pieces.png");
+    private static final Identifier NEW_PIECES=Identifier.fromNamespaceAndPath("partygames","textures/gui/checkers/new-pieces.png");
     private PartyBoardTableRenderer(){}
     static void render(LevelRenderContext ctx){
         var c=Minecraft.getInstance();if(c.level==null||c.player==null)return;
@@ -52,12 +53,8 @@ final class PartyBoardTableRenderer {
         for(int i=0;i<steps;i++){double lo=-radius+i*dz,hi=lo+dz,m=(lo+hi)/2,dx=Math.sqrt(Math.max(0,radius*radius-m*m));rect(out,pose,x-dx,y,z+lo,x+dx,z+hi,color);}
     }
     private static int side(int value){return value==1?0xffe25255:0xffffcf47;}
-    private static int boardColor(String style,boolean light){
-        return style.equals("checker_board_candy")?(light?0xffffc6e6:0xff4a6bd9):style.equals("checker_board_royal")?(light?0xffe8d18c:0xff263c72):(light?0xffece9e2:0xff28282b);
-    }
-    private static int art(String style){return switch(style){
-        case "checker_piece_gummy"->0;case "checker_piece_lollipop"->1;case "checker_piece_jellybean"->2;case "checker_piece_star"->3;case "checker_piece_heart"->4;default->-1;
-    };}
+    private static int boardColor(String style,boolean light){return CheckerCatalog.boardColor(style,light);}
+    private static int art(String style){return CheckerCatalog.art(style);}
     private static boolean red(char p){return p=='r'||p=='R';}
     private static String style(PartyBoardTables.View v,char p){return red(p)?v.redPiece():v.blackPiece();}
     private static void checkerClassic(VertexConsumer out,PoseStack.Pose pose,PartyBoardTables.View v,char p,double cx,double cz,double cell){
@@ -65,10 +62,10 @@ final class PartyBoardTableRenderer {
         double r=cell*.37;int color=red(p)?0xffd44a52:0xff353a48;
         circle(out,pose,cx,.005,cz,r+.003,0xff171921);circle(out,pose,cx,.006,cz,r,color);circle(out,pose,cx,.007,cz,r*.68,red(p)?0xfff07578:0xff616b83);
     }
-    private static void checkerIcon(VertexConsumer out,PoseStack.Pose pose,PartyBoardTables.View v,char p,double cx,double cz,double cell,int seat){
-        if(p=='.')return;int icon=art(style(v,p));if(icon<0)return;
-        double r=cell*.43;int team=red(p)?0:1;
-        imageUv(out,pose,cx-r,.009,cz-r,cx+r,cz+r,(icon*96+.5f)/480f,((icon+1)*96-.5f)/480f,(team*96+.5f)/192f,((team+1)*96-.5f)/192f,0xffffffff,seat);
+    private static void checkerIcon(VertexConsumer out,PoseStack.Pose pose,PartyBoardTables.View v,char p,double cx,double cz,double cell,int seat,boolean expanded){
+        if(p=='.')return;int icon=art(style(v,p));if(icon<0||CheckerCatalog.newArt(icon)!=expanded)return;
+        double r=cell*.43;boolean team=red(p);
+        imageUv(out,pose,cx-r,.009,cz-r,cx+r,cz+r,CheckerCatalog.u0(icon),CheckerCatalog.u1(icon),CheckerCatalog.v0(icon,team),CheckerCatalog.v1(icon,team),0xffffffff,seat);
     }
     private static void crown(VertexConsumer out,PoseStack.Pose pose,char p,double cx,double cz,double cell,int seat){
         if(!Character.isUpperCase(p))return;
@@ -126,7 +123,8 @@ final class PartyBoardTableRenderer {
             if(winSegment!=null){flatWinLine(out,pose,winSegment,cell*.065,.013,0xff14362e);flatWinLine(out,pose,winSegment,cell*.041,.015,0xffe8ffdf);}
         });
         if(game==PartyBoardTables.Game.CHECKERS){
-            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(PIECES),(pose,out)->eachPiece(v,left,top,cell,(p,cx,cz)->checkerIcon(out,pose,v,p,cx,cz,cell,seat)));
+            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(PIECES),(pose,out)->eachPiece(v,left,top,cell,(p,cx,cz)->checkerIcon(out,pose,v,p,cx,cz,cell,seat,false)));
+            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(NEW_PIECES),(pose,out)->eachPiece(v,left,top,cell,(p,cx,cz)->checkerIcon(out,pose,v,p,cx,cz,cell,seat,true)));
             ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(WHITE),(pose,out)->eachPiece(v,left,top,cell,(p,cx,cz)->crown(out,pose,p,cx,cz,cell,seat)));
         }
         if(game==PartyBoardTables.Game.MEMORY_MATCH)for(int i=0;i<v.cells().length;i++){

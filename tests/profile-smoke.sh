@@ -5,7 +5,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 p="$tmp/src/uk/bendiebuildstudios/partygames"
 mkdir -p "$p" "$tmp/src/net/fabricmc/loader/api" "$tmp/src/net/minecraft/world/item" "$tmp/config"
-cp src/main/java/uk/bendiebuildstudios/partygames/{CosmeticProfile,CrateAnimationPlan}.java "$p/"
+cp src/main/java/uk/bendiebuildstudios/partygames/{CosmeticProfile,CrateAnimationPlan,CheckerCatalog}.java "$p/"
 cat > "$tmp/src/net/fabricmc/loader/api/FabricLoader.java" <<'STUB'
 package net.fabricmc.loader.api;
 public final class FabricLoader {
@@ -175,6 +175,10 @@ public final class ProfileSmoke {
     check(CosmeticProfile.applySharedCatalog(2,fresh),"global update");
     check(CosmeticProfile.shopPrice("wolf",0)==321&&CosmeticProfile.bingold()==previous+40,"global price without changing wallet");
     check(!CosmeticProfile.claimBattlePass(1,0),"catalog refresh cannot reset claim");
+    var expandedPack=CheckerCatalog.pack("checker_pack_cosmic");
+    check(expandedPack!=null&&CosmeticProfile.buyOrEquip(expandedPack.offer().id(),0),"new checker pack purchase");
+    check(expandedPack.contents().stream().allMatch(CosmeticProfile::isOwned),"pack grants all boards and pieces");
+    check(CosmeticProfile.equippedCheckerBoard().equals("checker_board_nebula")&&CosmeticProfile.equippedCheckerPiece().equals("checker_piece_moon"),"pack equips matching styles");
     System.out.println("PASS: shared catalogue, revised claims, legacy saves, wallet, Plunder, reusable keys, multi-hat catalogue, per-pet fits, crate rollback, reveal plans, gift receipts, inbox and menu icons");
   }
 }
@@ -218,7 +222,7 @@ class CheckersTest {
     }
 }
 TEST
-javac -d "$p" "$p/PartyCheckersState.java" "$p/PartyExperienceRelayTestStub.java" "$p/CheckersTest.java"
+javac -d "$p" "$p/PartyCheckersState.java" "$p/CheckerCatalog.java" "$p/PartyExperienceRelayTestStub.java" "$p/CheckersTest.java"
 java -cp "$p" uk.bendiebuildstudios.partygames.CheckersTest
 
 cp src/main/java/uk/bendiebuildstudios/partygames/PartyMysteryRules.java "$p/"

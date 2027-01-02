@@ -98,8 +98,8 @@ public final class PartyCheckersPopout {
         for(int row=0;row<8;row++)for(int col=0;col<8;col++){
             int sq=boardSquare(row,col,redView),px=x+col*cell,py=y+row*cell;
             String style=row>=4?PartyCheckersState.localBoard():PartyCheckersState.opponentBoard();
-            int light=style.equals("checker_board_candy")?0xffffc6e6:style.equals("checker_board_royal")?0xffe8d18c:0xffece9e2;
-            int dark=style.equals("checker_board_candy")?0xff4a6bd9:style.equals("checker_board_royal")?0xff263c72:0xff28282b;
+            int light=CheckerCatalog.boardColor(style,true);
+            int dark=CheckerCatalog.boardColor(style,false);
             int color=((row+col)&1)==0?light:dark;
             if(PartyCheckersState.recentOpponent(sq))color=0xffb48b62;
             if(selected==sq||PartyCheckersState.chain()==sq)color=0xffefbf55;
