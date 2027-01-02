@@ -22,9 +22,34 @@ public final class PartyRhythmRideScreen extends Screen {
     private List<PartyRhythmRide.SongOption> rawCache=List.of();
     private static final RideSongGroups.Preferences VARIANTS=new RideSongGroups.Preferences(FabricLoader.getInstance().getConfigDir().resolve("partygames-ride-variants.properties"));
     private static PartyRhythmRideScreen comparisonReturn;
+    private static RideBrowserOrigin pendingOrigin,activeOrigin,lastOrigin;
+    private Page browserPage=Page.SONGS;private int browserScroll;
     private PartyRhythmRide.SongOption compareSong;
     private PartyRhythmRide.Difficulty compareDifficulty;
     static void reopenComparison(){var screen=comparisonReturn;comparisonReturn=null;if(screen!=null){screen.switchPage(Page.COMPARE);Minecraft.getInstance().gui.setScreen(screen);}}
+    static void noteRideInstall(String id){
+        // A canceled invitation must not attach its old browser to a later command-launched ride.
+        if(pendingOrigin!=null&&pendingOrigin.shared()&&PartyRideInvites.offeredSong()==null)pendingOrigin=null;
+        activeOrigin=RideBrowserOrigin.bind(pendingOrigin,id,Minecraft.getInstance().level);pendingOrigin=null;lastOrigin=null;
+    }
+    static void noteRideExit(){lastOrigin=activeOrigin;activeOrigin=null;}
+    static void openLastBrowse(){
+        var mc=Minecraft.getInstance();boolean active=PartyRhythmRide.active();RideBrowserOrigin origin=active?activeOrigin:lastOrigin;
+        if(origin!=null&&!origin.validIn(mc.level))origin=null;if(!active){lastOrigin=null;pendingOrigin=null;}
+        var screen=new PartyRhythmRideScreen();if(origin!=null)screen.restoreBrowser(origin,active);mc.gui.setScreen(screen);
+    }
+    private static boolean browser(Page p){return p==Page.SONGS||p==Page.COVERS||p==Page.STACK;}
+    private RideBrowserOrigin.Layout layout(){return switch(browserPage){case COVERS->RideBrowserOrigin.Layout.COVERS;case STACK->RideBrowserOrigin.Layout.STACK;default->RideBrowserOrigin.Layout.LIST;};}
+    private void restoreBrowser(RideBrowserOrigin origin,boolean active){
+        browserPage=switch(origin.layout()){case COVERS->Page.COVERS;case STACK->Page.STACK;default->Page.SONGS;};page=browserPage;disneyOnly=origin.disney();query=origin.query();scroll=browserScroll=origin.scroll();sharedChoice=origin.shared();
+        if(!active&&!origin.songId().isBlank())PartyRhythmRide.chooseSong(origin.songId());
+    }
+    private void launchWithOrigin(){
+        var previous=pendingOrigin;pendingOrigin=RideBrowserOrigin.pending(layout(),disneyOnly,PartyRhythmRide.selectedSongId(),query,browserScroll,sharedChoice);
+        if(!PartyRhythmRide.launch(difficulty,sharedChoice))pendingOrigin=previous;
+    }
+    private void stopToBrowser(){PartyRhythmRide.stop(true);if(lastOrigin!=null)openLastBrowse();else{disneyOnly=false;backToBrowser();}}
+    private void backToBrowser(){int old=browserScroll;switchPage(browserPage);scroll=old;}
     private String notice="",query="",previewTarget="",previewRequested="",slideFromId="";
     private boolean previewEnabled=true;
     private long slideStart;
@@ -45,9 +70,9 @@ public final class PartyRhythmRideScreen extends Screen {
         if(PartyRhythmRide.active())return;var screen=new PartyRhythmRideScreen();screen.disneyOnly=true;screen.page=Page.SONGS;
         if(songId!=null&&!songId.isBlank())PartyRhythmRide.chooseSong(songId);Minecraft.getInstance().gui.setScreen(screen);
     }
-    private void toggleDisney(){stopPreview();disneyOnly=!disneyOnly;query="";switchPage(page);}
+    private void toggleDisney(){stopPreview();disneyOnly=!disneyOnly;query="";browserScroll=0;switchPage(page);}
     private boolean lockedFilm(String id){return id!=null&&PartyRhythmRide.disneyTheme(id)!=null;}
-    private void switchPage(Page p){if(p==Page.MODE||p==Page.SETTINGS||p==Page.RECORD)stopPreview();if(p==Page.MODE||p==Page.SONGS||p==Page.COVERS||p==Page.STACK)returnAfterDifficulty=false;if(p==Page.THEMES){renderDimension=PartyRhythmRide.currentDimension();pendingControls=null;}page=p;scroll=0;slideDirection=0;slideFromId="";clearWidgets();init();}
+    private void switchPage(Page p){if(browser(page)&&!browser(p))browserScroll=scroll;if(browser(p))browserPage=p;if(p==Page.MODE||p==Page.SETTINGS||p==Page.RECORD)stopPreview();if(p==Page.MODE||p==Page.SONGS||p==Page.COVERS||p==Page.STACK)returnAfterDifficulty=false;if(p==Page.THEMES){renderDimension=PartyRhythmRide.currentDimension();pendingControls=null;}page=p;scroll=0;slideDirection=0;slideFromId="";clearWidgets();init();}
     @Override protected void init(){
         search=null;
         if(page==Page.SONGS&&!PartyRhythmRide.active()){
@@ -295,7 +320,7 @@ public final class PartyRhythmRideScreen extends Screen {
             if(fixed){text(g,difficulty.name()+"  •  "+PartyRhythmRide.currentDimension().title,cx,87,BLUE,tw);text(g,"LOCKED VIEW: "+PartyRhythmRide.disneyFilm(s.id()),cx,100,0xffffcf70,tw);}
             else text(g,difficulty.name()+"  •  "+PartyRhythmRide.currentTheme().title+" "+PartyRhythmRide.currentDimension().title,cx,87,BLUE,tw);}
         int half=(w-4)/2;int y=height-74;
-        button(g,sharedChoice?"START PARTY RIDE":"START SOLO RIDE",x,y,w,23,true,true,mx,my,()->PartyRhythmRide.launch(difficulty,sharedChoice));
+        button(g,sharedChoice?"START PARTY RIDE":"START SOLO RIDE",x,y,w,23,true,true,mx,my,this::launchWithOrigin);
         button(g,"CHANGE DIFFICULTY",x,height-48,half,19,false,true,mx,my,()->{returnAfterDifficulty=true;switchPage(Page.DIFFICULTY);});if(fixed){boolean twoD=PartyRhythmRide.currentDimension()==RideScenery.Dimension.TWO_D,canAim=!twoD&&difficulty==PartyRhythmRide.Difficulty.EASY;button(g,!canAim?(twoD?"CLASSIC (2D)":"CLASSIC (AIM EASY ONLY)"):"CONTROLS • "+PartyRhythmRide.currentControlMode().title,x+half+4,height-48,half,19,false,canAim,mx,my,()->PartyRhythmRide.selectControlMode(PartyRhythmRide.currentControlMode()==PartyRhythmRide.ControlMode.CLASSIC?PartyRhythmRide.ControlMode.AIM_PUNCH:PartyRhythmRide.ControlMode.CLASSIC));int q=(w-9)/4,yy=height-97;var dims=new RideScenery.Dimension[]{RideScenery.Dimension.THREE_D,RideScenery.Dimension.TWO_D,RideScenery.Dimension.SCENIC_3D,RideScenery.Dimension.EXTREME_3D};String[] titles={"3D","2D","SCENIC","EXTREME"};for(int i=0;i<4;i++){var mode=dims[i];button(g,titles[i],x+i*(q+3),yy,i==3?w-3*(q+3):q,17,mode==PartyRhythmRide.currentDimension(),true,mx,my,()->PartyRhythmRide.selectDimension(mode));}}else button(g,"CHANGE ENVIRONMENT",x+half+4,height-48,half,19,false,true,mx,my,()->switchPage(Page.THEMES));
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
@@ -314,12 +339,12 @@ public final class PartyRhythmRideScreen extends Screen {
                 int shopX=x+w-gear-shopW;button(g,previewEnabled?"♫ ON":"♫ OFF",shopX-audioW-3,16,audioW,17,previewEnabled,true,mx,my,()->{previewEnabled=!previewEnabled;stopPreview();});
                 button(g,shopW>=48?"SHOP ›":"SHOP",shopX,14,shopW,20,true,true,mx,my,()->{stopPreview();RideShop.openFrom(this,null);});g.fill(shopX+4,31,shopX+shopW-4,33,RED);
                 if(admin)button(g,"⚙",x+w-19,16,19,17,false,true,mx,my,()->{if(page!=Page.SETTINGS)returnPage=page;switchPage(Page.SETTINGS);});
-            }else {if(page!=Page.MODE)button(g,"‹ SONGS",x,8,54,20,false,true,mx,my,()->switchPage(Page.SONGS));
+            }else {if(page!=Page.MODE)button(g,"‹ SONGS",x,8,54,20,false,true,mx,my,this::backToBrowser);
                 if(admin)button(g,"⚙",x+w-20,8,20,20,false,true,mx,my,()->{if(page!=Page.SETTINGS)returnPage=page;switchPage(Page.SETTINGS);});}
         }
-        if(active){stopPreview();text(g,"RIDE IN PROGRESS",width/2,52,BLUE,w);button(g,"RETURN TO RIDE",x,72,w,23,true,true,mx,my,()->Minecraft.getInstance().gui.setScreen(null));button(g,"STOP RIDE",x,100,w,23,false,true,mx,my,()->{PartyRhythmRide.stop(true);switchPage(Page.SONGS);});}
+        if(active){stopPreview();text(g,"RIDE IN PROGRESS",width/2,52,BLUE,w);button(g,"RETURN TO RIDE",x,72,w,23,true,true,mx,my,()->Minecraft.getInstance().gui.setScreen(null));button(g,"STOP RIDE",x,100,w,23,false,true,mx,my,this::stopToBrowser);}
         else switch(page){
-            case MODE->{text(g,"HOW DO YOU WANT TO PLAY?",width/2,49,BLUE,w);int gap=7,half=(w-gap)/2,y=67,cardH=Math.max(48,Math.min(92,height-y-46));box(g,x,y,half,cardH,PANEL);box(g,x+half+gap,y,half,cardH,PANEL);text(g,"SOLO",x+half/2,y+12,BLUE,half-8);text(g,"Play at your own pace",x+half/2,y+26,MUTED,half-10);text(g,"PARTY",x+half+gap+half/2,y+12,RED,half-8);text(g,"Invite others to the ride",x+half+gap+half/2,y+26,MUTED,half-10);button(g,"PLAY SOLO",x+5,y+cardH-25,half-10,20,true,true,mx,my,()->{PartyRideInvites.clearDraft();sharedChoice=false;switchPage(Page.SONGS);});button(g,"PLAY WITH PARTY",x+half+gap+5,y+cardH-25,half-10,20,true,true,mx,my,()->PartyRideInvites.pickRecipients(()->{sharedChoice=true;Minecraft.getInstance().gui.setScreen(this);switchPage(Page.SONGS);}));if(PartyRhythmRide.inviteAvailable())button(g,"ACCEPT RIDE INVITATION",x,height-48,w,19,true,true,mx,my,PartyRhythmRide::join);}
+            case MODE->{text(g,"HOW DO YOU WANT TO PLAY?",width/2,49,BLUE,w);int gap=7,half=(w-gap)/2,y=67,cardH=Math.max(48,Math.min(92,height-y-46));box(g,x,y,half,cardH,PANEL);box(g,x+half+gap,y,half,cardH,PANEL);text(g,"SOLO",x+half/2,y+12,BLUE,half-8);text(g,"Play at your own pace",x+half/2,y+26,MUTED,half-10);text(g,"PARTY",x+half+gap+half/2,y+12,RED,half-8);text(g,"Invite others to the ride",x+half+gap+half/2,y+26,MUTED,half-10);button(g,"PLAY SOLO",x+5,y+cardH-25,half-10,20,true,true,mx,my,()->{PartyRideInvites.clearDraft();sharedChoice=false;backToBrowser();});button(g,"PLAY WITH PARTY",x+half+gap+5,y+cardH-25,half-10,20,true,true,mx,my,()->PartyRideInvites.pickRecipients(()->{sharedChoice=true;Minecraft.getInstance().gui.setScreen(this);backToBrowser();}));if(PartyRhythmRide.inviteAvailable())button(g,"ACCEPT RIDE INVITATION",x,height-48,w,19,true,true,mx,my,PartyRhythmRide::join);}
             case SONGS->songBrowser(g,x,w,mx,my);
             case COVERS->coverBrowser(g,x,w,mx,my,false);
             case STACK->coverBrowser(g,x,w,mx,my,true);
@@ -330,7 +355,7 @@ public final class PartyRhythmRideScreen extends Screen {
             case SETTINGS->{if(admin){g.centeredText(font,Component.literal("ADMIN ONLY").withStyle(net.minecraft.ChatFormatting.BOLD),width/2,45,RED);text(g,"Recording and calibration tools",width/2,59,MUTED,w);button(g,"RECORD CHART",x,75,w,23,false,true,mx,my,()->switchPage(Page.RECORD));button(g,"CALIBRATE SELECTED DIFFICULTY",x,103,w,23,false,true,mx,my,()->PartyRhythmRide.calibrate(PartyRhythmRide.availableDifficulty(difficulty)));button(g,"BACK",x,height-48,w,19,false,true,mx,my,()->switchPage(returnPage));}else switchPage(Page.SONGS);}
             case RECORD->{if(admin){text(g,"ADMIN ONLY  /  RECORD A MISSING DIFFICULTY",width/2,44,RED,w);int row=Math.max(10,Math.min(21,(height-82)/5-2));for(int i=0;i<5;i++){var d=PartyRhythmRide.Difficulty.values()[i];boolean missing=!PartyRhythmRide.hasDifficulty(d);button(g,d.name()+(missing?"  •  RECORD":"  •  EXISTS"),x,58+i*(row+2),w,row,false,missing,mx,my,()->{if(PartyRhythmRide.recordChart(d))switchPage(Page.SONGS);});}}else switchPage(Page.SONGS);}
         }
-        if(!active&&(page==Page.SONGS||page==Page.COVERS||page==Page.STACK)){int bw=Math.min(100,Math.max(22,w/3-4)),dw=Math.min(125,Math.max(22,w/3-4));button(g,sharedChoice?"PARTY MODE":"SOLO MODE",x,height-23,bw,19,false,true,mx,my,()->switchPage(Page.MODE));button(g,disneyOnly?"ALL SONGS":"DISNEY SONGS",x+bw+4,height-23,dw,19,disneyOnly,true,mx,my,this::toggleDisney);button(g,"BACK TO PARTY GAMES",x+bw+dw+8,height-23,w-bw-dw-8,19,false,true,mx,my,()->{stopPreview();Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());});}else button(g,"BACK TO PARTY GAMES",x,height-23,w,19,false,true,mx,my,()->{stopPreview();Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());});
+        if(!active&&(page==Page.SONGS||page==Page.COVERS||page==Page.STACK)){int bw=Math.min(100,Math.max(22,w/3-4)),dw=Math.min(125,Math.max(22,w/3-4));button(g,"BACK",x,height-23,bw,19,false,true,mx,my,()->switchPage(Page.MODE));button(g,disneyOnly?"ALL SONGS":"DISNEY SONGS",x+bw+4,height-23,dw,19,disneyOnly,true,mx,my,this::toggleDisney);button(g,"BACK TO PARTY GAMES",x+bw+dw+8,height-23,w-bw-dw-8,19,false,true,mx,my,()->{stopPreview();Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());});}else button(g,"BACK TO PARTY GAMES",x,height-23,w,19,false,true,mx,my,()->{stopPreview();Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());});
         super.extractRenderState(g,mx,my,delta);
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubleClick){

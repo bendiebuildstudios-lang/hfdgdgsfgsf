@@ -95,6 +95,42 @@ public final class HungerArsenal {
         source.sendFeedback(Component.literal("§aSaved "+name+" including all held item components. Edit with /hgmap models."));
         return 1;
     }
+    /** Developer cross-game model registration. Existing round snapshots remain unchanged. */
+    static synchronized List<Model> transferTargets(){
+        load();var list=new ArrayList<>(CATALOG.isEmpty()?defaults():CATALOG.values());
+        for(Model m:powerupDefaults())if(list.stream().noneMatch(v->v.type()==m.type()))list.add(m);
+        return List.copyOf(list);
+    }
+    private static boolean transferName(String name){return name!=null&&!name.isBlank()&&name.length()<=64&&name.chars().noneMatch(c->c<32||c==127||c==167);}
+    private static ItemStack exactTransfer(String serialized){
+        return serialized!=null&&serialized.startsWith("nbt64:")&&serialized.length()<=131072?RideCosmeticSnapshot.decode(serialized):ItemStack.EMPTY;
+    }
+    private static void materializeDefaultCatalog(){if(CATALOG.isEmpty())defaults().forEach(m->CATALOG.put(m.id(),m));}
+    static synchronized String transferNew(String name,String serialized,Type type){
+        if(!PartyGamesClient.authorizedDeveloper()||!transferName(name)||type==null)return "";
+        ItemStack itemStack=exactTransfer(serialized);if(itemStack.isEmpty())return "";
+        load();if(transferTargets().stream().anyMatch(m->m.name().equalsIgnoreCase(name)))return "";
+        var previous=new LinkedHashMap<>(CATALOG);
+        materializeDefaultCatalog();
+        String id="hg_"+java.util.UUID.randomUUID().toString().replace("-","");
+        String item=BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString();
+        Model model=new Model(id,name,item,serialized,type,Rarity.COMMON,
+            type==Type.GRENADE?12:type==Type.FOOD||type==Type.SHIELD||Model.powerup(type)?0:5,type==Type.FOOD?8:0,type==Type.SHIELD?10:type==Type.MUSHROOM?1:0);
+        CATALOG.put(id,model);if(save())return id;CATALOG.clear();CATALOG.putAll(previous);return "";
+    }
+    static synchronized boolean transferExisting(Model expected,String name,String serialized){
+        if(!PartyGamesClient.authorizedDeveloper()||expected==null||!transferName(name))return false;
+        ItemStack itemStack=exactTransfer(serialized);if(itemStack.isEmpty())return false;
+        load();var choices=transferTargets();Model original=resolve(choices,expected.id());
+        if(!expected.equals(original)||choices.stream().anyMatch(m->!m.id().equals(expected.id())&&m.name().equalsIgnoreCase(name)))return false;
+        var previous=new LinkedHashMap<>(CATALOG);materializeDefaultCatalog();
+        // All gameplay configuration (including rarity, damage, timing and stack limits) remains
+        // exactly that of the chosen existing role; only name and held-model components change.
+        String item=BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString();
+        var copied=new Model(original.id(),name,item,serialized,original.type(),original.rarity(),original.damage(),original.health(),original.shield(),
+            original.cooldownTicks(),original.knockback(),original.range(),original.consumeTicks(),original.stackSize(),original.effectTicks());
+        CATALOG.put(copied.id(),copied);if(save())return true;CATALOG.clear();CATALOG.putAll(previous);return false;
+    }
     public static synchronized boolean update(Model model){
         if(!PartyGamesClient.authorizedDeveloper())return false;
         load();Model previous=CATALOG.get(model.id());if(previous==null)return false;

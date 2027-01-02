@@ -60,7 +60,18 @@ final class GuessWhoThemes {
         if(!validKey(theme)||name.isBlank()||name.length()>30)return "Use a short theme ID and head name.";
         if(!THEMES.containsKey(theme)&&THEMES.size()>=32)return "Too many themes.";
         var p=Minecraft.getInstance().player;if(p==null||!isHead(p.getMainHandItem()))return "Hold a custom player head or skull in your main hand.";
-        String stack=HeldModel.encode(p.getMainHandItem());if(stack.isBlank()||stack.length()>1600)return "Head data is too large or could not be saved.";
+        String stack=HeldModel.encode(p.getMainHandItem());return saveModel(theme,index,name,stack);
+    }
+    static boolean acceptsTransfer(ItemStack stack){return isHead(stack);}
+    static String transfer(String theme,int index,String name,String snapshot){
+        if(!PartyGamesClient.authorizedDeveloper()||snapshot==null||!snapshot.startsWith("nbt64:")||!isHead(HeldModel.decode(snapshot,"")))return "A complete saved player head/skull and developer access are required.";
+        return saveModel(theme,index,name,snapshot);
+    }
+    private static String saveModel(String theme,int index,String raw,String stack){
+        load();theme=key(theme);String name=clean(raw);
+        if(!validKey(theme)||name.isBlank()||name.length()>30)return "Use a short theme ID and head name.";
+        if(!THEMES.containsKey(theme)&&THEMES.size()>=32)return "Too many themes.";
+        if(stack.isBlank()||stack.length()>1600)return "Head data is too large to share in Guess Who; no head was changed.";
         var next=new ArrayList<>(get(theme));if(index<0)index=next.size();if(index<0||index>=24||index>next.size())return "Select an existing slot 1–24, or append the next slot.";
         for(int i=0;i<next.size();i++)if(i!=index&&next.get(i).name().equalsIgnoreCase(name))return "Use a unique candidate name.";
         var h=new Head(name,COLORS[index%COLORS.length],COLORS[(index+5)%COLORS.length],index,stack);

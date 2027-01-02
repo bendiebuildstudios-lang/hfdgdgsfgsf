@@ -18,6 +18,7 @@ public final class HeldModel {
         return ItemStack.CODEC.encodeStart(ops,stack.copyWithCount(1)).result().map(Object::toString).orElse("");
     }
     public static ItemStack decode(String serialized,String legacyId) {
+        if(serialized!=null&&serialized.startsWith("nbt64:"))return RideCosmeticSnapshot.decode(serialized);
         var level=Minecraft.getInstance().level;
         if(level!=null && serialized!=null && !serialized.isBlank()){
             try {

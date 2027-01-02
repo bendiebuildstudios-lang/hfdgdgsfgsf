@@ -26,7 +26,8 @@ final class PartyAccessoriesScreen extends Screen {
     private int x,y,panelW,panelH,previewW,controlsX,controlsW,rowY,step,buttonH,footerY;
 
     PartyAccessoriesScreen(){this(false);}
-    PartyAccessoriesScreen(boolean hunger){
+    PartyAccessoriesScreen(boolean hunger){this(hunger,null,null);}
+    PartyAccessoriesScreen(boolean hunger,String preferredPet,String preferredItem){
         super(Component.literal(hunger?"HG / BR fitting studio":"Accessory fitting studio"));
         this.hunger=hunger;
         if(hunger){
@@ -39,6 +40,9 @@ final class PartyAccessoriesScreen extends Screen {
             pet=Math.max(0,pets.indexOf(CosmeticProfile.equipped()));
             item=Math.max(0,items.indexOf(CosmeticProfile.equippedAccessory()));
         }
+        if(preferredPet!=null&&pets.contains(preferredPet))pet=pets.indexOf(preferredPet);
+        if(preferredItem!=null&&items.contains(preferredItem))item=items.indexOf(preferredItem);
+        if(hunger&&pet==0)item=0;
     }
     private Pair pair(){return new Pair(pets.get(pet),items.get(item));}
     private HatFit defaultFit(Pair p){return hunger?HungerModelFits.DEFAULT:PartyPetHats.defaultFit(p.pet(),p.item());}

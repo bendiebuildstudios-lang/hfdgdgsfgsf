@@ -261,7 +261,9 @@ public enum RideScenery {
         }
     }
     private static int quarter(int s){return Math.max(1,s/4);}
-    void draw(Paint target,int w,int h,long t,double pulse){
+    void draw(Paint target,int w,int h,long t,double pulse){draw(target,w,h,t,pulse,180000L);}
+    void draw(Paint target,int w,int h,long t,double pulse,long duration){
+        if(RideFilmRoute.supports(this)){RideFilmRoute.draw2D(this,target,w,h,t,duration,pulse);return;}
         if(w<12||h<12)return;
         Paint p=(x,y,bw,bh,c)->{int left=Math.max(0,x),top=Math.max(0,y),right=Math.min(w,x+bw),bottom=Math.min(h,y+bh);if(right>left&&bottom>top)target.rect(left,top,right-left,bottom-top,c);};
         int cx=w/2,hy=h*35/100,nearY=h*78/100,scale=Math.max(1,Math.min(w,h)/30);

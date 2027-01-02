@@ -24,7 +24,9 @@ final class RideScenery3D {
         for(int i=-2;i<=2;i++){float k=(float)Math.sqrt(1-(i/2.8f)*(i/2.8f));float d=2*r*k;
             b(p,x-d/2,y+i*r*.38f,z-d/2,d,r*.4f,d,shade(c,.78f+.055f*(i+2)));}
     }
-    static void draw(RideScenery theme,Boxes p,long t,double pulse){
+    static void draw(RideScenery theme,Boxes p,long t,double pulse){draw(theme,p,t,pulse,180000L);}
+    static void draw(RideScenery theme,Boxes p,long t,double pulse,long duration){
+        if(RideFilmRoute.supports(theme)){RideFilmRoute.draw3D(theme,p,t,duration,false,pulse);return;}
         Geometry geometry=CACHE.computeIfAbsent(theme,RideScenery3D::build);
         for(Box box:geometry.fixed())box.emit(p,0);
         for(Station station:geometry.stations()){
@@ -36,7 +38,9 @@ final class RideScenery3D {
     }
     /** Separate detailed visual mode. The normal 3D geometry and all note coordinates
      * are untouched. Expanded enclosure, cached scene stations, long visible sightline. */
-    static void drawExtreme(RideScenery theme,Boxes p,long t,double pulse){
+    static void drawExtreme(RideScenery theme,Boxes p,long t,double pulse){drawExtreme(theme,p,t,pulse,180000L);}
+    static void drawExtreme(RideScenery theme,Boxes p,long t,double pulse,long duration){
+        if(RideFilmRoute.supports(theme)){RideFilmRoute.draw3D(theme,p,t,duration,true,pulse);return;}
         if(theme==RideScenery.WORLD){classicBlueSky(p,t);return;}
         if(theme==RideScenery.IMMERSIVE){draw(theme,p,t,pulse);return;}
         if(theme==RideScenery.MEGAPARTY){

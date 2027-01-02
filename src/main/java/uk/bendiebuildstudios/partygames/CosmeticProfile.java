@@ -408,6 +408,7 @@ public final class CosmeticProfile {
     public static synchronized void resetCrateModels(){
         load();readCatalog();for(String id:List.of("companion","rare","mythic"))CATALOG.remove("crateModel."+id);saveCatalog();
     }
+    static synchronized String crateModelSnapshot(String id){load();readCatalog();return CATALOG.getProperty("crateModel."+id.replace("crate_",""),"");}
     public static synchronized net.minecraft.world.item.ItemStack crateModel(String id){
         load();readCatalog();String type=id.replace("crate_","");
         return HeldModel.decode(CATALOG.getProperty("crateModel."+type,""),"minecraft:air");

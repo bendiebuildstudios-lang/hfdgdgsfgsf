@@ -42,7 +42,7 @@ final class PartyRideShopScreen extends Screen {
     private String tabName(RideShop.Category c){return switch(c){case SABER->"SABERS";case BLOCK->"BLOCKS";case ENVIRONMENT->"SCENERY";case SONG->"SONGS";};}
     private boolean owned(RideShop.Product p){return RideShop.owned(p);}
     private boolean filmSong(RideShop.Product p){return p.category()==RideShop.Category.SONG&&PartyRhythmRide.disneyTheme(p.song())!=null;}
-    private String status(RideShop.Product p){if(owned(p))return filmSong(p)?"AVAILABLE":p.category()!=RideShop.Category.SONG&&p.id().equals(RideShop.equipped(p.category()))?"EQUIPPED":"OWNED";return RideShop.price(p)+" B";}
+    private String status(RideShop.Product p){if(RideShop.registeredDeadpool(p))return "REGISTERED";if(owned(p))return filmSong(p)?"AVAILABLE":p.category()!=RideShop.Category.SONG&&p.id().equals(RideShop.equipped(p.category()))?"EQUIPPED":"OWNED";return RideShop.price(p)+" B";}
     private void selectCategory(RideShop.Category c,boolean disney){category=c;disneySection=disney;selected=null;page=0;notice="";}
     private void preview(GuiGraphicsExtractor g,RideShop.Product p,int x,int y,int w,int h,long t){
         if(w<8||h<8)return;fill(g,x,y,w,h,0xff0a1328);
@@ -56,6 +56,14 @@ final class PartyRideShopScreen extends Screen {
             fill(g,x+w/4,y+3,w/2,h-6,0xff642439);frame(g,x+w/4,y+3,w/2,h-6,RED);label(g,"MYSTERY RIDE",x+w/2,y+h/2-4,WHITE,w-6);
         }else if(p.baseTheme()!=null){
             p.baseTheme().draw((a,b,d,e,c)->fill(g,x+a,y+b,d,e,c),w,h,t,.35);
+        }else if(RideShop.registeredDeadpool(p)){
+            int size=Math.max(4,Math.min(h-6,w/2-5));
+            for(int side=0;side<2;side++){
+                int xx=x+w*(side==0?1:3)/4,yy=y+h/2;var stack=PartyRhythmRideCosmetics.deadpoolPreview(side);
+                if(!stack.isEmpty()){
+                    var pose=g.pose();pose.pushMatrix();try{pose.translate(xx-size/2f,yy-size/2f);pose.scale(size/16f,size/16f);g.item(stack,0,0);}finally{pose.popMatrix();}
+                }else{int blade=Math.max(5,h-12);fill(g,xx-1,y+3,3,blade,0xffb8cad8);fill(g,xx-4,y+blade+3,9,2,side==0?RED:CYAN);fill(g,xx-1,y+blade+5,3,Math.max(1,h-blade-7),0xff424350);}
+            }
         }else if(p.category()==RideShop.Category.SABER){
             int blade=Math.max(5,h-11),half=Math.max(2,Math.min(6,h/9));for(int side=0;side<2;side++){int xx=x+w*(side==0?1:3)/4,c=side==0?p.red():p.blue();
                 fill(g,xx-half-2,y+2,2*half+4,blade,0x40000000|(c&0x00ffffff));fill(g,xx-half,y+3,2*half,blade-1,c);fill(g,xx-1,y+3,2,blade-1,WHITE);fill(g,xx-half,y+blade+2,2*half,Math.max(3,h-blade-4),0xffa5aebc);
@@ -96,11 +104,12 @@ final class PartyRideShopScreen extends Screen {
         }
         boolean can=isOwned?(isFilm||p.category()!=RideShop.Category.SONG):CosmeticProfile.bingold()>=RideShop.price(p)||CosmeticProfile.plunderSecondsRemaining()>0;
         String action=isOwned?(isFilm?"OPEN COLLECTION":p.category()==RideShop.Category.SONG?"UNLOCKED":p.id().equals(RideShop.equipped(p.category()))?"EQUIPPED":"EQUIP"):"BUY • "+RideShop.price(p)+" B";
+        if(RideShop.registeredDeadpool(p)){can=RideShop.canUseTheme(RideScenery.DEADPOOL);action=can?"USE IN DEADPOOL":"REGISTERED";}
         int bw=split?w-14:(w-18)/2,xx=split?x+7:x+w-bw-6,yy=y+h-27;
         if(!split)button(g,"BACK",x+6,yy,bw,20,false,true,mx,my,()->{selected=null;notice="";});
         button(g,action,xx,yy,bw,20,true,can,mx,my,()->{
             if(isOwned&&isFilm){PartyRhythmRideScreen.openDisneyCollection(p.song());return;}
-            if(RideShop.activate(p))notice=p.category()==RideShop.Category.SONG?"Chart unlocked.":"Equipped "+p.name();else notice="Could not complete purchase/equip.";
+            if(RideShop.activate(p))notice=RideShop.registeredDeadpool(p)?"Registered katanas ready in Deadpool.":p.category()==RideShop.Category.SONG?"Chart unlocked.":"Equipped "+p.name();else notice="Could not complete purchase/equip.";
         });
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){

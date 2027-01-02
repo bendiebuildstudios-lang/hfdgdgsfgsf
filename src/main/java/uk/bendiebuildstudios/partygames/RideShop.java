@@ -29,7 +29,20 @@ final class RideShop {
     private static List<Product> songs=List.of();
     private RideShop(){}
     static String key(Category c){return c.name().toLowerCase(Locale.ROOT);}
-    static List<Product> products(Category c){return c==Category.SONG?songs:ITEMS.stream().filter(p->p.category()==c).toList();}
+    private static final String DEADPOOL_SNAPSHOT="ride_saber_deadpool_snapshot";
+    static boolean registeredDeadpool(Product p){return p!=null&&p.id().equals(DEADPOOL_SNAPSHOT);}
+    private static Product deadpoolSnapshot(){
+        if(!PartyRhythmRideCosmetics.hasDeadpoolSnapshot())return null;
+        String red=PartyRhythmRideCosmetics.deadpoolName(0),blue=PartyRhythmRideCosmetics.deadpoolName(1);
+        String description=red.equals(blue)&&!red.isBlank()?red+" • both hands":(red.isBlank()?"Default":red)+" / "+(blue.isBlank()?"Default":blue);
+        return new Product(DEADPOOL_SNAPSHOT,Category.SABER,"Deadpool • Custom Katanas",description+" • registered held-item model, Deadpool only",0,0xffff355b,0xff31b8ff,null,"");
+    }
+    static List<Product> products(Category c){
+        if(c==Category.SONG)return songs;
+        List<Product> result=new ArrayList<>(ITEMS.stream().filter(p->p.category()==c).toList());
+        if(c==Category.SABER){Product custom=deadpoolSnapshot();if(custom!=null)result.add(custom);}
+        return List.copyOf(result);
+    }
     /** Disney catalogue mirrors supplied/owned charts at zero cost, plus any pre-existing explicitly priced chart product. */
     static List<Product> disneyProducts(){
         var result=new LinkedHashMap<String,Product>();var installed=PartyRhythmRide.songOptions();var seen=new HashSet<String>();
@@ -41,7 +54,7 @@ final class RideShop {
             result.putIfAbsent(product.id(),new Product(product.id(),Category.SONG,product.name(),PartyRhythmRide.disneyFilm(product.song())+" • "+product.description(),product.price(),product.red(),product.blue(),film,product.song()));}
         return result.values().stream().sorted(Comparator.comparing(Product::name,String.CASE_INSENSITIVE_ORDER).thenComparing(Product::id)).toList();
     }
-    static Product product(String id){return ITEMS.stream().filter(p->p.id().equals(id)).findFirst().orElseGet(()->songs.stream().filter(p->p.id().equals(id)).findFirst().orElse(null));}
+    static Product product(String id){if(DEADPOOL_SNAPSHOT.equals(id))return deadpoolSnapshot();return ITEMS.stream().filter(p->p.id().equals(id)).findFirst().orElseGet(()->songs.stream().filter(p->p.id().equals(id)).findFirst().orElse(null));}
     static void updateSongs(List<Product> entries){songs=List.copyOf(entries);}
     static Product song(String id,String title,int price){
         if(!id.matches("[a-z0-9_-]{1,40}")||price<=0||price>100000)return null;
@@ -59,6 +72,9 @@ final class RideShop {
     static int blockColor(int side){if(PartyRhythmRide.currentTheme().premium())return side==0?0xffff355b:0xff31b8ff;Product p=product(equipped(Category.BLOCK));return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
     static boolean activate(Product p){
         if(p==null||PartyRhythmRide.active())return false;
+        // Registered held snapshots are free and already active whenever Deadpool is the actual scenery.
+        // Never write the general saber equipment or charge Bingold for this local item.
+        if(registeredDeadpool(p))return PartyRhythmRideCosmetics.hasDeadpoolSnapshot()&&canUseTheme(RideScenery.DEADPOOL)&&PartyRhythmRide.selectTheme(RideScenery.DEADPOOL,RideScenery.Dimension.SCENIC_3D);
         if(p.category()==Category.SONG&&owned(p))return true;
         // Buy or equip atomically in the same shared wallet, without changing pet equipment.
         if(!CosmeticProfile.buyRideItem(p.id(),key(p.category()),price(p)))return false;

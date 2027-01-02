@@ -1,8 +1,7 @@
 package uk.bendiebuildstudios.partygames;
 
-import com.google.gson.*;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import java.nio.file.*;
+import java.nio.file.Path;
 import java.util.List;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -21,53 +20,84 @@ import net.minecraft.world.item.ItemStack;
 public final class PartyRhythmRideCosmetics {
     private PartyRhythmRideCosmetics(){}
     private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride-cosmetics.json");
-    private static final int MAX_MODEL=131072;
     private static final String[] SIDES={"red","blue"};
-    private static final int[] COLOR={0xffff355b,0xff31b8ff};
-    private static final String[] models={"",""};
-    private static final String[] names={"",""};
-    private static final ItemStack[] decoded={ItemStack.EMPTY,ItemStack.EMPTY};
-    private static final long[] retryAt={0,0};
+    private static RideSaberConfig.State config=RideSaberConfig.EMPTY;
+    // General and Deadpool models have separate decode caches and retry windows.
+    private static final ItemStack[][] decoded={{ItemStack.EMPTY,ItemStack.EMPTY},{ItemStack.EMPTY,ItemStack.EMPTY}};
+    private static final long[][] retryAt={{0,0},{0,0}};
     private static final long[] swingAt={Long.MIN_VALUE,Long.MIN_VALUE};
     private static Object decodedWorld;
-    private static boolean loaded,filtersRegistered;
+    private static boolean loaded,loadFailed,filtersRegistered;
     private static void load(){
         if(loaded)return;loaded=true;
-        try{if(!Files.isRegularFile(FILE)||Files.size(FILE)>MAX_MODEL*4L)return;JsonObject root=JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();
-            for(int i=0;i<2;i++)if(root.has(SIDES[i])){JsonObject o=root.getAsJsonObject(SIDES[i]);String model=o.get("model").getAsString(),name=o.get("name").getAsString();if(model.length()<=MAX_MODEL&&name.length()<=256){models[i]=model;names[i]=name;}}
-        }catch(Exception ignored){}
-    }
-    private static void save()throws Exception{
-        JsonObject root=new JsonObject();for(int i=0;i<2;i++){JsonObject o=new JsonObject();o.addProperty("model",models[i]);o.addProperty("name",names[i]);root.add(SIDES[i],o);}
-        Files.createDirectories(FILE.getParent());Path temp=FILE.resolveSibling(FILE.getFileName()+".tmp");Files.writeString(temp,root.toString());
-        try{Files.move(temp,FILE,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException ex){Files.move(temp,FILE,StandardCopyOption.REPLACE_EXISTING);}
+        try{config=RideSaberConfig.load(FILE);}catch(Exception ex){loadFailed=true;}
     }
     private static int feedback(FabricClientCommandSource src,String text,boolean ok){src.sendFeedback(Component.literal((ok?"§a":"§c")+text));return ok?1:0;}
-    public static int capture(int side,FabricClientCommandSource src){
-        if(!PartyGamesClient.authorizedDeveloper()||side<0||side>1)return feedback(src,"Developer access required.",false);
+    public static int capture(int side,FabricClientCommandSource src){return captureSlot(false,side,src);}
+    private static int captureSlot(boolean deadpool,int side,FabricClientCommandSource src){
+        if(!PartyGamesClient.authorizedDeveloper()||side<-1||side>1||side==-1&&!deadpool)return feedback(src,"Developer access required.",false);
+        load();if(loadFailed)return feedback(src,"Cosmetic config is invalid or too large; original saved items were kept.",false);
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return feedback(src,"Join the world first.",false);
+        // The real selected stack is read, copied and serialized; it is never equipped, consumed or changed.
         ItemStack stack=mc.player.getMainHandItem();if(stack.isEmpty())return feedback(src,"Hold the actual custom ride cosmetic item first.",false);
         var snapshot=RideCosmeticSnapshot.capture(stack);if(!snapshot.ok())return feedback(src,snapshot.error(),false);
-        String model=snapshot.model();if(model.length()>MAX_MODEL)return feedback(src,"The complete item snapshot exceeds the cosmetic size limit.",false);
-        load();String before=models[side],beforeName=names[side];String name=stack.getHoverName().getString();if(name.length()>256)name=name.substring(0,256);
-        models[side]=model;names[side]=name;
-        try{save();}catch(Exception ex){models[side]=before;names[side]=beforeName;return feedback(src,"Could not save the cosmetic.",false);}
-        refreshWorld(mc);decoded[side]=snapshot.live();retryAt[side]=0;
-        return feedback(src,"Saved "+SIDES[side]+" ride cosmetic: "+name+". Its full resource-pack item model will render during Rhythm Ride.",true);
+        String model=snapshot.model();if(model.length()>RideSaberConfig.MAX_MODEL)return feedback(src,"The complete item snapshot exceeds the cosmetic size limit.",false);
+        String name=stack.getHoverName().getString();if(name.length()>256)name=name.substring(0,256);
+        RideSaberConfig.State next=config.set(deadpool,side,new RideSaberConfig.Slot(model,name));
+        try{RideSaberConfig.save(FILE,next);}catch(Exception ex){return feedback(src,"Could not save the cosmetic; previous items kept.",false);}
+        config=next;refreshWorld(mc);int group=deadpool?1:0;
+        for(int i=0;i<2;i++)if(side==-1||side==i){decoded[group][i]=snapshot.live().copyWithCount(1);retryAt[group][i]=0;}
+        String hands=side==-1?"both hands":SIDES[side]+" hand";
+        return feedback(src,deadpool?"Saved Deadpool "+hands+": "+name+" • applies only in Deadpool and appears in the Saber shop.":"Saved "+SIDES[side]+" ride cosmetic: "+name+" • complete model retained.",true);
+    }
+    private static int clearDeadpool(FabricClientCommandSource src){
+        if(!PartyGamesClient.authorizedDeveloper())return feedback(src,"Developer access required.",false);
+        load();if(loadFailed)return feedback(src,"Cosmetic config is invalid or too large; original saved items were kept.",false);
+        RideSaberConfig.State next=config.set(true,-1,RideSaberConfig.EMPTY_SLOT);
+        try{RideSaberConfig.save(FILE,next);}catch(Exception ex){return feedback(src,"Could not clear Deadpool cosmetic; previous items kept.",false);}
+        config=next;for(int i=0;i<2;i++){decoded[1][i]=ItemStack.EMPTY;retryAt[1][i]=0;}
+        return feedback(src,"Deadpool custom katanas cleared. Default virtual blades restored; other saber cosmetics unchanged.",true);
     }
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(){return commands("setcosmetic");}
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(String literal){
         var root=ClientCommands.literal(literal);
         for(int i=0;i<2;i++){final int side=i;root.then(ClientCommands.literal(SIDES[i]).executes(c->capture(side,c.getSource())));}
+        var deadpool=ClientCommands.literal("deadpool").executes(c->captureSlot(true,-1,c.getSource()));
+        for(int i=0;i<2;i++){final int side=i;deadpool.then(ClientCommands.literal(SIDES[i]).executes(c->captureSlot(true,side,c.getSource())));}
+        deadpool.then(ClientCommands.literal("clear").executes(c->clearDeadpool(c.getSource())));root.then(deadpool);
         return root;
     }
     private static void refreshWorld(Minecraft mc){
-        if(decodedWorld!=mc.level){decodedWorld=mc.level;for(int i=0;i<2;i++){decoded[i]=ItemStack.EMPTY;retryAt[i]=0;swingAt[i]=Long.MIN_VALUE;}}
+        if(decodedWorld!=mc.level){decodedWorld=mc.level;for(int i=0;i<2;i++){for(int group=0;group<2;group++){decoded[group][i]=ItemStack.EMPTY;retryAt[group][i]=0;}swingAt[i]=Long.MIN_VALUE;}}
     }
+    private static ItemStack decodeSlot(boolean deadpool,int side){
+        load();var mc=Minecraft.getInstance();refreshWorld(mc);if(mc.level==null||side<0||side>1)return ItemStack.EMPTY;
+        RideSaberConfig.Slot slot=config.slot(deadpool,side);if(slot.model().isBlank())return ItemStack.EMPTY;
+        int group=deadpool?1:0;long now=System.currentTimeMillis();
+        if(decoded[group][side].isEmpty()&&now>=retryAt[group][side]){retryAt[group][side]=now+2500;decoded[group][side]=RideCosmeticSnapshot.decode(slot.model());}
+        return decoded[group][side];
+    }
+    static String savedModel(int side){load();return side<0||side>1?"":config.slot(false,side).model();}
+    static String savedName(int side){load();return side<0||side>1?"":config.slot(false,side).name();}
+    /** Global editor import of an exact already-captured typed snapshot, not a reconstructed item ID. */
+    static boolean transfer(int side,String name,String model){
+        if(!PartyGamesClient.authorizedDeveloper()||side<0||side>1||name==null||model==null||!model.startsWith("nbt64:")||model.length()>RideSaberConfig.MAX_MODEL)return false;
+        load();if(loadFailed)return false;var mc=Minecraft.getInstance();if(mc.level==null)return false;
+        ItemStack item=RideCosmeticSnapshot.decode(model);if(item.isEmpty())return false;String bounded=name.length()>256?name.substring(0,256):name;
+        RideSaberConfig.State next=config.set(false,side,new RideSaberConfig.Slot(model,bounded));
+        try{RideSaberConfig.save(FILE,next);}catch(Exception ex){return false;}
+        config=next;refreshWorld(mc);decoded[0][side]=item.copyWithCount(1);retryAt[0][side]=0;return true;
+    }
+    static boolean hasDeadpoolSnapshot(){load();return !config.deadpoolRed().model().isBlank()||!config.deadpoolBlue().model().isBlank();}
+    static String deadpoolName(int side){load();return side<0||side>1?"":config.slot(true,side).name();}
+    static String deadpoolModel(int side){load();return side<0||side>1?"":config.slot(true,side).model();}
+    /** Preview only: returns an independent copy, never a live inventory stack. */
+    static ItemStack deadpoolPreview(int side){ItemStack item=decodeSlot(true,side);return item.isEmpty()?ItemStack.EMPTY:item.copyWithCount(1);}
     private static ItemStack stack(int side){
-        load();var mc=Minecraft.getInstance();refreshWorld(mc);if(RideShop.customSaber()||mc.level==null||models[side].isBlank())return ItemStack.EMPTY;
-        long now=System.currentTimeMillis();if(decoded[side].isEmpty()&&now>=retryAt[side]){retryAt[side]=now+2500;decoded[side]=RideCosmeticSnapshot.decode(models[side]);}
-        return decoded[side];
+        boolean deadpool=PartyRhythmRide.currentTheme()==RideScenery.DEADPOOL;
+        if(!deadpool&&RideShop.customSaber())return ItemStack.EMPTY;
+        // A missing/invalid Deadpool snapshot falls back to the synthetic katana, not a global saber.
+        return decodeSlot(deadpool,side);
     }
     public static boolean overrideHands(){return PartyRhythmRide.controlsActive();}
     private static boolean mainIsLeft(LocalPlayer p){return p.getMainArm()==HumanoidArm.LEFT;}

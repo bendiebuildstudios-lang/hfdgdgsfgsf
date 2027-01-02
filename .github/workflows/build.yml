@@ -78,6 +78,12 @@ jobs:
           java -cp /tmp/ride-cover-motion uk.bendiebuildstudios.partygames.RideCoverMotionSmoke
           bash tests/ride-watch-smoke.sh
           bash tests/ride-music-mute-smoke.sh
+          bash tests/ride-authored-lights-smoke.sh
+          bash tests/ride-escape-smoke.sh
+          bash tests/ride-pitch-smoke.sh
+          mkdir -p /tmp/ride-browser-origin
+          javac -d /tmp/ride-browser-origin src/main/java/uk/bendiebuildstudios/partygames/RideBrowserOrigin.java tests/RideBrowserOriginSmoke.java
+          java -cp /tmp/ride-browser-origin uk.bendiebuildstudios.partygames.RideBrowserOriginSmoke
           mkdir -p /tmp/ride-chart-adaptation
           javac -d /tmp/ride-chart-adaptation src/main/java/uk/bendiebuildstudios/partygames/{RhythmEngine,RideChartAdaptation}.java tests/RideChartAdaptationSmoke.java
           java -cp /tmp/ride-chart-adaptation uk.bendiebuildstudios.partygames.RideChartAdaptationSmoke
@@ -195,6 +201,7 @@ jobs:
           gson=$(find "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/com.google.code.gson/gson" -name 'gson-*.jar' ! -name '*sources*' ! -name '*javadoc*' -print -quit)
           test -n "$gson"
           GSON_JAR="$gson" bash tests/ride-lighting-smoke.sh
+          GSON_JAR="$gson" bash tests/ride-saber-config-smoke.sh
           javac -cp "$gson" -d /tmp/tower-exclusions src/main/java/uk/bendiebuildstudios/partygames/TowerProjectionExclusions.java tests/TowerExclusionsSmoke.java
           java -cp "/tmp/tower-exclusions:$gson" uk.bendiebuildstudios.partygames.TowerExclusionsSmoke
           javac -d /tmp/ride-hit-gain src/main/java/uk/bendiebuildstudios/partygames/RideHitGain.java tests/RideHitGainSmoke.java

@@ -23,7 +23,9 @@
     "ParadeVehicleRendererMixin",
     "ParadeVehicleDispatcherMixin",
     "BuildBattleMovementMixin",
-    "RideMusicVolumeMixin"
+    "RideMusicVolumeMixin",
+    "RideEscapeMenuMixin",
+    "RidePitchLimitMixin"
   ],
   "injectors": {
     "defaultRequire": 1

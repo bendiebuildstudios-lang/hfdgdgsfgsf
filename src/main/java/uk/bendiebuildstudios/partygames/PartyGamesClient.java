@@ -1193,7 +1193,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("playwalk").executes(context -> PartyBingoNpc.playWalk(context.getSource())))
                 .then(ClientCommands.literal("preview").executes(context -> PartyBingoNpc.preview(context.getSource()))));
 
-            dispatcher.register(ClientCommands.literal("partycosmetics").executes(context -> {
+            dispatcher.register(ClientCommands.literal("partycosmetics").requires(source->authorizedDeveloper()).executes(c->deferCommandScreen(PartyCosmeticTransferScreen::open)).then(ClientCommands.literal("help").executes(context -> {
                 var source=context.getSource();
                 source.sendFeedback(Component.literal("§6§lPARTY COSMETICS — HELD ITEM SETUP"));
                 source.sendFeedback(Component.literal("§e/bcosmetics sethat <name> <shop|battlepass> <price|tier> §7— Save a separate named held model (addhat/createhat aliases)."));
@@ -1204,7 +1204,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 source.sendFeedback(Component.literal("§e/bcosmetics §7— Edit cosmetic catalog."));
                 source.sendFeedback(Component.literal("§e/amap hungergames arsenal models §7— Separate HG/BR arsenal editor."));
                 return 1;
-            }));
+            })));
             List<String> cosmeticIds = List.of(
                 "wolf","toy_duck","mini_bee","villager","enderman","ender_dragon","slime","fox","axolotl","panda","turtle","parrot",
                 "pet_pack_starter","pet_pack_mythic","accessory_hat","accessory_scarf","accessory_wings","accessory_crown",
@@ -1226,7 +1226,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     }
                     return 1;
                 })
-                .then(ClientCommands.literal("edit").executes(c->deferCommandScreen(()->Minecraft.getInstance().gui.setScreen(new PartyAccessoriesScreen()))).then(ClientCommands.argument("id", StringArgumentType.word())
+                .then(ClientCommands.literal("edit").executes(c->deferCommandScreen(PartyCosmeticTransferScreen::open)).then(ClientCommands.argument("id", StringArgumentType.word())
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(cosmeticIdsWithHats(cosmeticIds), builder))
                     .executes(context -> {
                         String id = StringArgumentType.getString(context, "id");
