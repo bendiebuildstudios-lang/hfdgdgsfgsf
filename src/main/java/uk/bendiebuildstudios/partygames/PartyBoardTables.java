@@ -178,6 +178,11 @@ public final class PartyBoardTables {
                 .executes(c->warp(Game.parse(StringArgumentType.getString(c,"game")),StringArgumentType.getString(c,"name"),StringArgumentType.getString(c,"warp"),c.getSource()))))));
         root.then(ClientCommands.literal("goto").then(ClientCommands.argument("game",StringArgumentType.word())
             .then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->go(StringArgumentType.getString(c,"game"),StringArgumentType.getString(c,"name"),c.getSource())))));
+        root.then(ClientCommands.literal("place").then(ClientCommands.argument("game",StringArgumentType.word())
+            .suggests((ctx,b)->SharedSuggestionProvider.suggest(List.of("checkers","connectfour","memorymatch","tictactoe"),b))
+            .then(ClientCommands.argument("name",StringArgumentType.word())
+                .suggests((ctx,b)->SharedSuggestionProvider.suggest(tables().stream().map(Table::name).distinct().toList(),b))
+                .executes(ctx->placeNamed(Game.parse(StringArgumentType.getString(ctx,"game")),StringArgumentType.getString(ctx,"name"),ctx.getSource())))));
         root.then(ClientCommands.literal("stop").executes(c->{preview=null;for(Game game:Game.values())clear(game,true);return feedback(c.getSource(),"Table display hidden; game state unchanged.",true);}));
         return root;
     }
@@ -191,6 +196,30 @@ public final class PartyBoardTables {
                     Placement offer=offers.get(game);if(offer!=null&&isCurrent(game,offer)&&!offer.table().warp().isBlank())names.add(offer.table().name());
                     return SharedSuggestionProvider.suggest(names,b);
                 }).executes(c->go(StringArgumentType.getString(c,"game"),StringArgumentType.getString(c,"name"),c.getSource())))));
+    }
+    private static int placeNamed(Game g,String name,FabricClientCommandSource src){
+        if(g==null)return feedback(src,"Choose checkers, connectfour, memorymatch or tictactoe.",false);
+        if(!running(g))return feedback(src,"Start an active "+g.id+" match first.",false);
+        Table t=named(g,name);if(t==null)return feedback(src,"No saved table named "+name+" in this world.",false);
+        var mc=Minecraft.getInstance();
+        if(mc.level==null||!closeTo(t,6)||mc.level.getBlockState(t.block()).isAir())return feedback(src,"Stand within six blocks of the saved table.",false);
+        if(occupied(t))return feedback(src,"That table already has another active game.",false);
+        Placement current=placements.get(g);
+        if(current!=null&&isCurrent(g,current)&&current.table().block().equals(t.block())){
+            muted.remove(g);return feedback(src,g.id+" board is visible on "+name+".",true);
+        }
+        requestPlacement(t);
+        return 1;
+    }
+    private static void requestPlacement(Table t){
+        Game g=t.game();
+        if(!multiplayer(g)||authority(g)){
+            place(t,true);
+            Placement active=placements.get(g);
+            if(active!=null&&isCurrent(g,active)&&active.table().block().equals(t.block()))
+                notice("§a"+g.id+" board placed. Right-click its cells to play.");
+            else if(pendingClaims.containsKey(g))notice("§eReserving "+t.name()+" for the active match…");
+        }else{send(g,"request",t);notice("§eRequested this table from your opponent.");}
     }
     private static boolean match(Game game){
         if(game==Game.CHECKERS)return PartyCheckersState.hasMatch();
@@ -355,9 +384,9 @@ public final class PartyBoardTables {
         Game g=t.game();long now=System.currentTimeMillis(),since=now-lastUse;lastUse=now;if(since<160)return true;
         Placement p=placements.get(g);boolean here=p!=null&&isCurrent(g,p)&&p.table().block().equals(t.block());
         if(!here){
-            if(hit.getDirection()!=Direction.UP)return true;
-            if(!multiplayer(g)||authority(g)){place(t,true);if(!PartyGamesRelayClient.isConnected()&&!occupied(t))notice("§a"+g.id+" board placed. Right-click its cells to play.");}
-            else{send(g,"request",t);c.player.sendSystemMessage(Component.literal("§eRequested this table from your opponent."));}
+            // The top surface was recorded at setup. A click on any face of the
+            // saved block can attach the board; only actual cell input requires the top.
+            requestPlacement(t);
             return true;
         }
         if(p.match().equals(muted.get(g))){muted.remove(g);return true;}
