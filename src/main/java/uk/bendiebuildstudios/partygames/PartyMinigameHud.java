@@ -42,6 +42,7 @@ public final class PartyMinigameHud implements HudElement {
             0xFF777777,0xFF9A6846,0xFF292929,0xFFF2F2F2};
         return colours[Math.floorMod(index,colours.length)];
     }
+    static boolean amongResultActive(){return AmongGamePresentation.resultActive();}
     private static void crewOverlay(GuiGraphicsExtractor g,Minecraft c){
         int w=g.guiWidth(),h=g.guiHeight(),cx=w/2,cy=h/2;
         var panel=PartyMinigameState.darkPanel();
@@ -53,7 +54,7 @@ public final class PartyMinigameHud implements HudElement {
         }
         if(PartyMinigameState.meetingActive()){
             if(!PartyMinigameState.meetingResolved()&&!(c.gui.screen() instanceof PartyMeetingScreen))
-                g.centeredText(c.font,Component.literal("F8 • VOTE   "+PartyMinigameState.meetingSeconds()+"s"),w-70,h-48,0xffd8edff);
+                g.centeredText(c.font,Component.literal("MEETING   "+PartyMinigameState.meetingSeconds()+"s"),w-70,h-48,0xffd8edff);
             if(!PartyMinigameState.meetingResolved())return;
             var e=PartyMinigameState.player(PartyMinigameState.ejected());
             if(e==null)return;
@@ -70,28 +71,7 @@ public final class PartyMinigameHud implements HudElement {
                 PartyMeetingScreen.suit(g,0,0,suitColour(e.woolColour));
             }finally{g.pose().popMatrix();}
             g.centeredText(c.font,Component.literal(PartyMinigameState.meetingResult()),cx,76,0xffffffff);
-        }else if(PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US){
-            for(var p:PartyMinigameState.players()){
-                long elapsed=System.currentTimeMillis()-p.deathTime;
-                if(!p.deadBody||elapsed<0||elapsed>1450)continue;
-                boolean victim=p.id.equals(PartyMinigameState.localPlayerId());
-                var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());
-                if(!victim&&(me==null||!"IMPOSTOR".equals(me.role)))continue;
-                float t=Math.min(1,elapsed/550f);
-                g.fill(0,cy-43,w,cy+43,0xe4551021);
-                g.pose().pushMatrix();
-                try{
-                    g.pose().translate(cx,cy-7);g.pose().rotate(t*1.57f);g.pose().scale(2f,2f);
-                    PartyMeetingScreen.suit(g,0,0,suitColour(p.woolColour));
-                }finally{g.pose().popMatrix();}
-                for(int j=-35;j<35;j++){
-                    int x=cx+(int)(t*200)-100+j;
-                    g.fill(x,cy-j/2-4,x+5,cy-j/2,0xffffcd99);
-                }
-                g.centeredText(c.font,Component.literal(victim?"YOU WERE ELIMINATED":p.name+" eliminated"),cx,cy+27,0xffffffff);
-                break;
-            }
-        }
+        }else if(PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US){AmongGamePresentation.death(g,c);}
     }
 
     private static void hungerBar(GuiGraphicsExtractor g,int x,int y,int w,int h,int points,int color){
@@ -177,9 +157,10 @@ public final class PartyMinigameHud implements HudElement {
     public void extractRenderState(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
+        if(amongResultActive()&&!PartyMinigameState.amongEliminationPresentation()){AmongGamePresentation.result(graphics,client);return;}
         if(PartyMapEditor.lightsTest()||PartyMinigameState.game()==PartyMinigameState.Game.AMONG_US){
             crewOverlay(graphics,client);
-            if(PartyMinigameState.localLightsBlindness()||PartyMinigameState.darkPanel()!=null||PartyMinigameState.meetingActive())return;
+            if(PartyMinigameState.localLightsBlindness()||PartyMinigameState.darkPanel()!=null||PartyMinigameState.meetingActive()||PartyMinigameState.amongEliminationPresentation())return;
         }
         if(PartyMinigameState.active()&&PartyMinigameState.game()==PartyMinigameState.Game.ROCK_PAPER_SCISSORS){
             if(!(client.gui.screen() instanceof PartyMinigameScreen)){int cx=graphics.guiWidth()/2;graphics.fill(cx-95,8,cx+95,34,0xdd17142b);graphics.centeredText(client.font,Component.literal("ROCK PAPER SCISSORS • "+((PartyMinigameState.timer()+19)/20)+"s"),cx,12,0xffffcf58);graphics.centeredText(client.font,Component.literal("F8 to choose • /rps end"),cx,24,0xffffffff);}return;
@@ -408,15 +389,12 @@ public final class PartyMinigameHud implements HudElement {
         graphics.fill(8, 8, 166, 56, 0xDD101A25);
         graphics.fill(8, 8, 166, 11, "IMPOSTOR".equals(me.role) ? 0xFFE34B59 : 0xFF55E58B);
         graphics.centeredText(client.font, Component.literal("AMONG US"), 87, 15, 0xFFFFFFFF);
-        graphics.centeredText(client.font, Component.literal("ROLE: " + me.role), 87, 28,
+        boolean impostor="IMPOSTOR".equals(me.role);int localDone=impostor?me.completedTasks.size():me.tasksDone;
+        graphics.centeredText(client.font, Component.literal((me.alive?"ROLE: ":"GHOST: ") + me.role), 87, 28,
             "IMPOSTOR".equals(me.role) ? 0xFFFF7777 : 0xFF9BFFBD);
-        graphics.centeredText(client.font, Component.literal("TASKS: " + me.tasksDone + "/" + PartyMinigameState.taskCount()),
+        graphics.centeredText(client.font, Component.literal((impostor?"FAKE TASKS: ":"TASKS: ") + localDone + "/" + PartyMinigameState.taskCount()),
             87, 41, 0xFFE8F0F7);
-        if (!"CREWMATE".equals(me.role) && !PartyMinigameState.soloTest()) {
-            graphics.centeredText(client.font, Component.literal("Find and stop the impostor."),
-                graphics.guiWidth() / 2, 64, 0xFFFF7777);
-            return;
-        }
+        if(impostor&&!me.alive)return;
         if (PartyMinigameState.taskCount() == 0) {
             graphics.centeredText(client.font, Component.literal("NO MAP TASKS REGISTERED — SET TASKS WITH /AMAP SETTASK"),
                 graphics.guiWidth() / 2, 64, 0xFFFFD45A);
@@ -448,15 +426,15 @@ public final class PartyMinigameHud implements HudElement {
         while (relative > 180) relative -= 360;
         String[] arrows = {"↑","↗","→","↘","↓","↙","←","↖"};
         int sector = Math.floorMod((int)Math.round(relative / 45.0), 8);
-        int remaining = PartyMinigameState.taskCount() - me.tasksDone;
+        int remaining = PartyMinigameState.taskCount() - localDone;
         int distance = (int)Math.round(Math.sqrt(nearestDistance));
         int centre = graphics.guiWidth() / 2;
         graphics.fill(centre - 104, 8, centre + 104, 45, 0xAA07130D);
         String room=PartyMinigameState.taskRoomLabel(nearest);
         graphics.centeredText(client.font, Component.literal(arrows[sector] + "  TASK " + (nearest + 1)
             + (room.isBlank()?"":" • "+room.toUpperCase(java.util.Locale.ROOT)) + "  •  " + distance + "m  •  " + remaining + " LEFT"), centre, 14, 0xFFFFFFFF);
-        graphics.centeredText(client.font, Component.literal("Open the task and finish its activity"),centre,29,0xFFB8F3CE);
-        int total=PartyMinigameState.taskCount(),done=Math.min(total,me.tasksDone);
+        graphics.centeredText(client.font, Component.literal(impostor?"Stand near the task for 3 seconds":"Open the task and finish its activity"),centre,29,0xFFB8F3CE);
+        int total=PartyMinigameState.taskCount(),done=Math.min(total,localDone);
         graphics.fill(centre-104,48,centre+104,55,0xFF17251D);
         if(total>0)graphics.fill(centre-104,48,centre-104+(int)(208.0*done/total),55,0xFF55E58B);
         graphics.fill(8,64,158,Math.min(graphics.guiHeight()-8,74+Math.min(8,total)*15),0xAA07130D);

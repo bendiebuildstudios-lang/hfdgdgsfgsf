@@ -217,7 +217,7 @@ public final class PartyMinigameScreen extends Screen {
                 graphics.centeredText(font, Component.literal("MEETING • "+PartyMinigameState.meetingSeconds()+"s LEFT • VOTE OR SKIP"), cx, 132, 0xFFFF7777);
             else if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && PartyMinigameState.lightsSabotaged())
                 graphics.centeredText(font, Component.literal("LIGHTS SABOTAGED • CREWMATES: REPAIR LIGHTS"), cx, 132, 0xFFFF5555);
-            graphics.centeredText(font, Component.literal("TIME LEFT: " + (PartyMinigameState.timer() / 20) + "s"), cx, 90, 0xFFB8C8FF);
+            if(PartyMinigameState.game()!=PartyMinigameState.Game.AMONG_US)graphics.centeredText(font, Component.literal("TIME LEFT: " + (PartyMinigameState.timer() / 20) + "s"), cx, 90, 0xFFB8C8FF);
             PartyMinigameState.PlayerState me = PartyMinigameState.player(PartyMinigameState.localPlayerId());
             if (me != null) {
                 String privateInfo = PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US
@@ -227,7 +227,7 @@ public final class PartyMinigameScreen extends Screen {
                         : "HEALTH: " + me.health + " • ITEM: " + me.item;
                 graphics.centeredText(font, Component.literal(privateInfo), cx, 112, 0xFFFFE45C);
                 if (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US && !PartyMinigameState.meetingActive() && PartyMinigameState.taskCount() > 0)
-                    graphics.centeredText(font, Component.literal("MAP TASKS: punch each glowing white block • use the arrow at the top to navigate"),
+                    graphics.centeredText(font, Component.literal("IMPOSTOR".equals(me.role)?"FAKE TASKS: stand beside a task for 3 seconds":"MAP TASKS: punch each glowing white block • use the arrow at the top to navigate"),
                         cx, 132, 0xFFB8F3CE);
             }
             int y = 150;
@@ -239,7 +239,7 @@ public final class PartyMinigameScreen extends Screen {
                     ? p.name + "  •  SCORE " + p.score + "  •  " + (p.choice.isEmpty() ? "CHOOSING" : "LOCKED IN")
                     : (p.alive ? "● " : "✕ ") + p.name + suit + "  " + (p.alive ? "ALIVE" : "OUT")
                         + "  HP " + p.health
-                        + (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US ? "  TASKS " + p.tasksDone : "")
+                        + (PartyMinigameState.game() == PartyMinigameState.Game.AMONG_US&&p.id.equals(PartyMinigameState.localPlayerId()) ? "  TASKS " + ("IMPOSTOR".equals(p.role)?p.completedTasks.size():p.tasksDone) : "")
                         + "  " + p.item;
                 graphics.centeredText(font, Component.literal(line), cx, y, p.alive ? 0xFFFFFFFF : 0xFF888888);
                 y += 16;

@@ -483,7 +483,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         return !minimizedGameSheet.isEmpty()&&!"quickduel".equals(minimizedGameSheet)&&sheetAvailable(minimizedGameSheet);
     }
     private static void toggleGameSheet(Minecraft client){
-        if(PartyMinigameState.ejectionPresentation()||PartyMinigameState.amongEliminationPresentation())return;
+        if(PartyMinigameState.meetingActive()||PartyMinigameState.ejectionPresentation()||PartyMinigameState.amongEliminationPresentation()||PartyMinigameHud.amongResultActive())return;
         if(WorldGameExclusivity.active()&&WorldGameExclusivity.sheet().equals("ride"))return;
         if(!WorldGameExclusivity.active()&&PartyRhythm.toggleVisibility())return;
         if(client.level==null||client.player==null)return;
@@ -583,7 +583,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     private static void restrictMinigameFlight(Minecraft client){
         if(client.player==null||!client.player.getAbilities().flying)return;
         boolean other=PartyDrawingGames.active()||PartyHangman.active()||PartyFamilyCards.active();
-        if(HungerSpectatorPolicy.suppressFlight(PartyMinigameState.active(),other,PartyMinigameState.hungerSpectating(),client.player.getAbilities().mayfly,PartyMinigameState.hungerJetpackFlying()))
+        if(HungerSpectatorPolicy.suppressFlight(PartyMinigameState.active(),other,(PartyMinigameState.hungerSpectating()||PartyMinigameState.amongGhost()),client.player.getAbilities().mayfly,PartyMinigameState.hungerJetpackFlying()))
             client.player.getAbilities().flying=false;
     }
 
@@ -1566,13 +1566,14 @@ public final class PartyGamesClient implements ClientModInitializer {
             WorldGameExclusivity.tick();closeConflictingWorldSheet(client);
             HungerMovementLock.tick(client);
             boolean meetingNow=PartyMinigameState.meetingActive()&&client.level!=null;
-            boolean amongPresentation=PartyMinigameState.ejectionPresentation()||PartyMinigameState.amongEliminationPresentation();
+            boolean amongPresentation=PartyMinigameState.ejectionPresentation()||PartyMinigameState.amongEliminationPresentation()||PartyMinigameHud.amongResultActive();
             // An "empty" open Screen is still blurred by the game renderer. Play the
             // HUD animation on the actual world instead, with no voting/task UI behind it.
             if(amongPresentation&&(client.gui.screen() instanceof PartyMeetingScreen||client.gui.screen() instanceof PartyMinigameScreen||client.gui.screen() instanceof PartyTaskScreen))
                 client.gui.setScreen(null);
-            else if(meetingNow&&!amongPresentation&&!gameScreenMinimized()&&(!meetingWasOpen||client.gui.screen() instanceof PartyMinigameScreen))
-                client.gui.setScreen(new PartyMeetingScreen());
+            else if(meetingNow&&!amongPresentation&&!(client.gui.screen() instanceof PartyMeetingScreen)&&(!meetingWasOpen||!(client.gui.screen() instanceof ChatScreen))){
+                minimizedGameSheet="";client.gui.setScreen(new PartyMeetingScreen());
+            }
             else if(!meetingNow&&client.gui.screen() instanceof PartyMeetingScreen)client.gui.setScreen(null);
             meetingWasOpen=meetingNow;
             if(PartyGameLeave.anyGame())PartyMapEditor.finishEditingForGame();

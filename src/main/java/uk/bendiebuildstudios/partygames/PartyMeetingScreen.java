@@ -21,7 +21,7 @@ public final class PartyMeetingScreen extends Screen {
     private boolean canVote(){
         var self=PartyMinigameState.player(PartyMinigameState.localPlayerId());
         return self!=null&&self.alive&&!PartyMinigameState.hasVoted(self.id)&&!PartyMinigameState.meetingResolved()
-            &&PartyMinigameState.meetingSeconds()>0&&pendingTicks==0;
+            &&PartyMinigameState.meetingSeconds()>0&&!PartyMinigameState.meetingTravelPending()&&pendingTicks==0;
     }
 
     private String signature(){
@@ -81,11 +81,11 @@ public final class PartyMeetingScreen extends Screen {
             button("§c✘",left+18+segment*2,footer,segment,()->{selected="";init();},voting);
         }
         boolean host=PartyGamesRelayClient.isHost()||PartyMinigameState.soloTest();
-        button("Close",left+10,height-24,segment,()->onClose(),true);
+        button("Meeting",left+10,height-24,segment,()->{},false);
         button(host?"End voting":"Leave game",left+14+segment,height-24,segment,()->{
             if(host)PartyMinigameState.requestAction("endmeeting",null);
             else{PartyMinigameState.leaveGame();onClose();}
-        },!host||!resolved);
+        },!host||!resolved&&!PartyMinigameState.meetingTravelPending());
         if(host)button("End game",left+18+segment*2,height-24,segment,()->{PartyMinigameState.endByHost();onClose();},true);
     }
 
@@ -158,11 +158,12 @@ public final class PartyMeetingScreen extends Screen {
         if(pages>1)graphics.centeredText(font,Component.literal((page+1)+"/"+pages),left+panelWidth/2,footer-17,0xff203753);
         String status=resolved?"Results close in "+PartyMinigameState.meetingSeconds()+"s":
             PartyMinigameState.hasVoted(PartyMinigameState.localPlayerId())?"Vote locked • waiting for others":
-            pendingTicks>0?"Submitting vote…":!canVote()?"Spectating":selected.isEmpty()?"Select a player or skip":"Confirm "+("SKIP".equals(selected)?"skip":PartyMinigameState.player(selected)==null?"vote":PartyMinigameState.player(selected).name);
+            PartyMinigameState.meetingTravelPending()?"Gathering players…":pendingTicks>0?"Submitting vote…":!canVote()?"Spectating":selected.isEmpty()?"Select a player or skip":"Confirm "+("SKIP".equals(selected)?"skip":PartyMinigameState.player(selected)==null?"vote":PartyMinigameState.player(selected).name);
         graphics.centeredText(font,Component.literal(status),left+panelWidth/2,height-50,0xff223957);
         graphics.centeredText(font,Component.literal(resolved?"":PartyMinigameState.meetingVoteCount()+" votes • Voting ends in "+PartyMinigameState.meetingSeconds()+"s"),
             left+panelWidth/2,height-38,0xff276395);
         super.extractRenderState(graphics,mouseX,mouseY,delta);
     }
+    @Override public boolean shouldCloseOnEsc(){return false;}
     @Override public boolean isPauseScreen(){return false;}
 }

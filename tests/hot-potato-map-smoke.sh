@@ -7,3 +7,6 @@ javac -d "$tmp" src/main/java/uk/bendiebuildstudios/partygames/HotPotatoMapPolic
 java -cp "$tmp" HotPotatoMapSmoke
 
 java -cp "$tmp" uk.bendiebuildstudios.partygames.ArenaTravelPolicySmoke
+
+javac -d "$tmp" src/main/java/uk/bendiebuildstudios/partygames/AmongRoundRules.java tests/AmongRoundRulesSmoke.java
+java -cp "$tmp" uk.bendiebuildstudios.partygames.AmongRoundRulesSmoke

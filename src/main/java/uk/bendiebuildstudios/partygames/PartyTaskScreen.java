@@ -30,7 +30,7 @@ public final class PartyTaskScreen extends Screen {
     @Override public boolean isPauseScreen(){return false;}
     @Override public void tick(){
         var me=PartyMinigameState.player(PartyMinigameState.localPlayerId());
-        if(!PartyMinigameState.active()||me==null||!me.alive||PartyMinigameState.meetingActive()){
+        if(!PartyMinigameState.canDoAmongTasks()){
             if(Minecraft.getInstance().gui.screen()==this)onClose();
             return;
         }
