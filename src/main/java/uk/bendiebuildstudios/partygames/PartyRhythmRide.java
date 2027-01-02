@@ -818,7 +818,7 @@ public final class PartyRhythmRide {
     }
     static boolean invitedStart(PartyRideInvites.SongSpec spec,String id,String host,long wall){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null||lyricMarkers!=null||lyricPreview||SharedPartyGame.busy()||!partyChartAvailable(spec)){notice("Finish the current game and load the same invited song chart first.");return false;}
-        Song s=SONGS.get(spec.id());Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat before starting.");return false;}
+        Song s=SONGS.get(spec.id());Arena a=current();if(a==null||!inSeat(a))a=capture("practice","");
         stop(false);selectedSong=s.id();install(s,spec.difficulty(),a,id,host,wall);activeControl=forDifficulty(spec.difficulty(),spec.controls());return true;
     }
     static void invitedScore(String actor,int score,double accuracy,int combo){if(game!=null&&SCORES.size()<65)SCORES.put(actor,new Result(score,accuracy,combo));}
@@ -846,7 +846,7 @@ public final class PartyRhythmRide {
                 notice("The supplied local song audio is missing for this variant.");return false;
             }
         }
-        Arena a=current();if(a==null)a=capture("watch-preview","");else if(!inSeat(a)){notice("Return to the ride seat first.");return false;}
+        Arena a=current();if(a==null||!inSeat(a))a=capture("watch-preview","");
         stop(false);selectedSong=song.id();
         try{install(song,d,a,"","",System.currentTimeMillis()+COUNTDOWN_MS);watching=true;watchIndex=0;notice("WATCH PREVIEW • "+song.title()+" ["+song.id()+"] • Auto-hits, no score or rewards.");return true;}
         catch(RuntimeException ex){stop(false);notice("Could not start this chart preview.");return false;}
@@ -858,7 +858,7 @@ public final class PartyRhythmRide {
         Song s=SONGS.get(selectedSong);if(s==null||!RideShop.songUnlocked(s.id())||!s.charts().containsKey(d)){notice("Choose an unlocked song and supported difficulty.");return false;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){notice("Leave the other minigame first.");return false;}
         if(shared&&(!PartyGamesRelayClient.isConnected()||!host(PartyGamesRelayClient.playerId()))){notice("Only the connected party host may start.");return false;}
-        Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat first.");return false;}
+        Arena a=current();if(a==null||!inSeat(a))a=capture("practice","");
         stop(true);long start=System.currentTimeMillis()+(shared?15000:COUNTDOWN_MS);String id=shared?UUID.randomUUID().toString():"",h=shared?PartyGamesRelayClient.playerId():"";
         install(s,d,a,id,h,start);
         if(shared){JsonObject j=new JsonObject();j.addProperty("kind","start");j.addProperty("session",id);j.addProperty("song",s.id());j.addProperty("difficulty",d.name());j.addProperty("start",start);j.addProperty("signature",signature(s.charts().get(d)));j.addProperty("controls",activeControl.name());PartyGamesRelayClient.sendRideEvent(j,true);notice("Invite sent. Riders have 15 seconds to /ride join.");}
@@ -867,7 +867,7 @@ public final class PartyRhythmRide {
     static boolean join(){if(PartyRideInvites.incomingAvailable())return PartyRideInvites.accept();if(lyricMarkers!=null||lyricPreview&&finishedAt==0){notice("Save or stop the lyric timing/preview first.");return false;}if(!inviteAvailable()){notice("No active ride invitation.");return false;}
         Invite i=invitation;if(game==null)reloadSongs();Song s=SONGS.get(i.id());if(s==null||!RideShop.songUnlocked(s.id())||!s.charts().containsKey(i.difficulty())||signature(s.charts().get(i.difficulty()))!=i.signature()){notice("You need the same song pack and chart version as the host.");return false;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){notice("Leave the other minigame first.");return false;}
-        Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat first.");return false;}
+        Arena a=current();if(a==null||!inSeat(a))a=capture("practice","");
         stop(true);install(s,i.difficulty(),a,i.session(),i.host(),i.wall());activeControl=forDifficulty(i.difficulty(),i.controls());invitation=null;return true;
     }
     /** Place the luminous portal just in front of the real end wall, not behind it.
@@ -888,9 +888,10 @@ public final class PartyRhythmRide {
         lockedDisneyTheme=RideDisneyCollection.theme(s.id(),s.title(),s.artist());
         boolean filmRide=lockedDisneyTheme!=null;if(filmRide&&filmPartyLights(s.id()))lockedDisneyTheme=RideScenery.MEGAPARTY;else if(filmRide)lockedDisneyTheme=filmView(s.id());
         watching=false;watchIndex=0;if(filmRide&&dimension!=RideScenery.Dimension.TWO_D){dimension=RideScenery.Dimension.THREE_D;immersive=false;}if(lockedDisneyTheme==null&&!theme.supportsDimension(dimension)){dimension=theme.supportsDimension(RideScenery.Dimension.THREE_D)?RideScenery.Dimension.THREE_D:theme.legacyDimension();immersive=dimension==RideScenery.Dimension.TWO_D;}activeControl=forDifficulty(d,currentControlMode());
-        var mc=Minecraft.getInstance();loadHitSound();restoreRideFov(mc);GameViewOverrides.acquire("ride",mc);arena=alignStartedSeat(a);game=new RhythmEngine(s.charts().get(d),d==Difficulty.EASY?390:d==Difficulty.NORMAL?320:230,d==Difficulty.EASY?180:d==Difficulty.NORMAL?145:100,d==Difficulty.EASY?265:d==Difficulty.NORMAL?220:165);tuning=tuneFor(s.id());loadLyricOffsets();lyrics=lyricsFor(s.id());calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=AUTHORED_LIGHTING.getOrDefault(s.id(),Map.of()).getOrDefault(d,s.lighting());endGlowZ=visibleGlowEnd(arena);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;PartyRhythmRideScreen.noteRideInstall(s.id());mc.gui.setScreen(null);RideMusicMute.sync();
+        var mc=Minecraft.getInstance();loadHitSound();restoreRideFov(mc);GameViewOverrides.acquire("ride",mc);arena=alignStartedSeat(a);game=new RhythmEngine(s.charts().get(d),d==Difficulty.EASY?390:d==Difficulty.NORMAL?320:230,d==Difficulty.EASY?180:d==Difficulty.NORMAL?145:100,d==Difficulty.EASY?265:d==Difficulty.NORMAL?220:165);tuning=tuneFor(s.id());loadLyricOffsets();lyrics=lyricsFor(s.id());calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=AUTHORED_LIGHTING.getOrDefault(s.id(),Map.of()).getOrDefault(d,s.lighting());endGlowZ=30.9f;world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;PartyRhythmRideScreen.noteRideInstall(s.id());mc.gui.setScreen(null);RideMusicMute.sync();
     }
     static void stop(boolean announce){
+        RideStageIsolation.stop();
         if(game!=null)PartyRhythmRideScreen.noteRideExit();
         boolean wasWatch=watching;
         if(announce&&!wasWatch&&session.isBlank())PartyRideInvites.cancelLobby();
@@ -995,7 +996,8 @@ public final class PartyRhythmRide {
         if(!controlsActive()){consumed|=mask;return;}
         for(int side=0;side<2;side++){int bit=1<<side;if((fresh&bit)!=0&&(consumed&bit)==0){consumed|=bit;press(side);}}
     }
-    static void tick(Minecraft mc){try{tickRide(mc);}finally{RideMusicMute.sync();}}
+    private static void syncRideStage(Minecraft mc){if(game!=null&&arena!=null&&world==mc.level&&mc.level!=null&&!lyricOnly()&&!effectiveImmersive())RideStageIsolation.sync(mc.level,arena.x(),arena.y(),arena.z(),arena.yaw());else RideStageIsolation.stop();}
+    static void tick(Minecraft mc){try{tickRide(mc);}finally{syncRideStage(mc);RideStageIsolation.tick();RideMusicMute.sync();}}
     private static void tickRide(Minecraft mc){
         RideLyricCueAudio.tick(mc);
         if(game==null)return;
@@ -1148,9 +1150,10 @@ public final class PartyRhythmRide {
             int width=Math.max(1,(int)(1+2*k)),length=Math.max(1,(int)(2+9*k));
             rect(g,xx,yy,width,length,s.color());
         }
-        if(!film)for(int layer=0;layer<3;layer++){
-            int radius=Math.max(2,(int)((9-layer*3)*(1+.14*light)));int y=hy-7;
-            rect(g,cx-radius,y-radius,radius*2,radius*2,(renderLights.authored()?RhythmRideEffects.farLight(light,layer,renderLights.tint(t)):RhythmRideEffects.farLight(light,layer)));
+        double endPulse=film?lightTimeline.pulse(t):light;
+        for(int layer=0;layer<3;layer++){
+            int radius=Math.max(2,(int)((9-layer*3)*(1+.14*endPulse)));int y=hy-7;
+            rect(g,cx-radius,y-radius,radius*2,radius*2,(renderLights.authored()?RhythmRideEffects.farLight(endPulse,layer,renderLights.tint(t)):RhythmRideEffects.farLight(endPulse,layer)));
         }
         if(!boat)for(int i=17;i>=0;i--){double z=(i-(Math.max(0,t)%155)/155.0)/18.0;double p=1-z;int y=hy+(int)((nearY-hy)*p*p),width=(int)(max*(.04+.96*p*p));int thick=Math.max(1,(int)(5*p));rect(g,cx-width,y,width*2,thick,0xff252a36);for(int side=-1;side<=1;side+=2)rect(g,cx+side*width/2-2,y,4,thick+4,0xff777a8e);}
         // rails and neon lane lines via perspective strips
@@ -1429,13 +1432,13 @@ public final class PartyRhythmRide {
                 if(sparksDrawn++>=sparkBudget)break;
                 if((s.color()>>>24)>0)effects.add(new RenderBox(s.x()-s.size()*.5f,s.y(),s.z(),s.size(),s.size(),s.length(),s.color()));
             }
-            if(!film&&scenery!=RideScenery.MEGAPARTY){float glowSize=Math.max(.50f,Math.min(1.35f,endGlowZ*.085f));
+            if(scenery!=RideScenery.MEGAPARTY){double endPulse=film?lightTimeline.pulse(t):pulse;float glowSize=Math.max(.50f,Math.min(1.35f,endGlowZ*.085f));
             for(int layer=0;layer<3;layer++){
-                float radius=(float)(glowSize*(1.55-layer*.43)*(1+.18*pulse)),cy=.58f;
-                effects.add(new RenderBox(-radius,cy-radius,endGlowZ-layer*.035f,radius*2,radius*2,.018f,(renderLights.authored()?RhythmRideEffects.farLight(pulse,layer,renderLights.tint(t)):RhythmRideEffects.farLight(pulse,layer))));
+                float radius=(float)(glowSize*(1.55-layer*.43)*(1+.18*endPulse)),cy=.58f;
+                effects.add(new RenderBox(-radius,cy-radius,endGlowZ-layer*.035f,radius*2,radius*2,.018f,(renderLights.authored()?RhythmRideEffects.farLight(endPulse,layer,renderLights.tint(t)):RhythmRideEffects.farLight(endPulse,layer))));
             }
-            float core=(float)(glowSize*(.31+.10*pulse));
-            int bright=(int)(210+45*pulse);
+            float core=(float)(glowSize*(.31+.10*endPulse));
+            int bright=(int)(210+45*endPulse);
             boxes.add(new RenderBox(-core,.58f-core,endGlowZ-.115f,core*2,core*2,.025f,0xff000000|bright<<16|0x00ffff));}
         }
         // Classic's distant rail and visual note positions share the same

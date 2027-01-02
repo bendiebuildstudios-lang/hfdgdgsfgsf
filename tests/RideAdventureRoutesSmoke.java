@@ -7,6 +7,7 @@ import java.util.ArrayList;
 public final class RideAdventureRoutesSmoke {
     private record B(float x,float y,float z,float w,float h,float d,int c){}
     private record V(String id,float x,float y,float z){}
+    private record Frame(java.util.List<B> boxes,java.util.List<V> blocks){}
     private static final long[] TIMES={0,300,2500,8000,16050,32000,64000,128000};
     private static final String[] THEMES={"ROOMS","HILLS","CORNERS","MINESHAFT","NETHER"};
     private static void require(boolean condition,String reason){if(!condition)throw new AssertionError(reason);}
@@ -14,7 +15,7 @@ public final class RideAdventureRoutesSmoke {
         Set<String> all=new HashSet<>();
         for(String theme:THEMES){
             require(RideAdventureRoutes.supports(theme),theme);
-            Set<Integer> frameSignatures=new HashSet<>();
+            Set<Frame> frameSignatures=new HashSet<>();
             Set<String> ids=new HashSet<>();
             for(long t:TIMES){
                 ArrayList<B> boxes=new ArrayList<>();ArrayList<V> blocks=new ArrayList<>();
@@ -30,7 +31,9 @@ public final class RideAdventureRoutesSmoke {
                     require(v.x+1<=-1.5f||v.x>=1.5f||v.y+1<=-1.7f||v.y>=3.6f,"block in lane "+theme+" "+v);
                     ids.add(v.id.contains("[")?v.id.substring(0,v.id.indexOf("[")).toString():v.id);
                 }
-                frameSignatures.add(31*boxes.hashCode()+blocks.hashCode());
+                // Compare complete geometry instead of compressed int hashes, which can collide
+                // when many records share a translated depth coordinate.
+                frameSignatures.add(new Frame(java.util.List.copyOf(boxes),java.util.List.copyOf(blocks)));
                 final int[] count={0};
                 RideAdventureRoutes.draw2D(theme,(x,y,w,h,c)->{require(x>=0&&y>=0&&w>0&&h>0&&x+w<=320&&y+h<=180,"2D clipping");count[0]++;},320,180,t,180000);
                 require(count[0]>2&&count[0]<200,"2D budget");
