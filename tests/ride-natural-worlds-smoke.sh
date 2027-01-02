@@ -40,10 +40,14 @@ public class NaturalWorldsTest {
       ok(Float.isFinite(x)&&Float.isFinite(y)&&Float.isFinite(z)&&Float.isFinite(w)&&w>0&&h>0&&d>0);
       ok(y>=RideNaturalWorlds.GROUND-.141);
       if(w>=28&&d<.10f&&z>=50&&((c>>16)&255)>25&&((c>>8)&255)>25&&(c&255)>25)colored[0]=true;
-      if(z<28&&w<1.5f&&d<3.0f){
+      // Small visible objects are not all close verge props: elevated saucers,
+      // far reefs/rocks, and lava river banks intentionally sit farther out.
+      // Validate real note corridor clearance for ALL small geometry at note
+      // height, and count only genuine roadside objects inside the verge.
+      if(z<28&&w<4.0f&&d<4.0f){
        float min=x>=0?x:-(x+w),maxX=x>=0?x+w:-x;
-       if(min<RideNaturalWorlds.NEAR_MIN-.001||maxX>RideNaturalWorlds.NEAR_MAX+.001)throw new AssertionError("Near prop outside lane-safe corridor "+theme+" "+x+" width="+w+" z="+z);
-       nearProps[0]++;
+       if(y+h>-.85f&&y<1.15f&&min<1.75f-.001)throw new AssertionError("Object intersects note corridor "+theme+" "+x+" width="+w+" z="+z+" y="+y);
+       if(y<3.0f&&min>=2.35f&&maxX<=3.85f&&w<1.5f&&d<3.0f)nearProps[0]++;
       }
       count[0]++;hash[0]=hash[0]*31+Float.floatToIntBits(x);hash[0]=hash[0]*31+Float.floatToIntBits(z);hash[0]=hash[0]*31+c;
     },t,duration,extreme,0);
