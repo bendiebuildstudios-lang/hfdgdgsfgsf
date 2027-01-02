@@ -1727,45 +1727,34 @@ public final class PartyGamesMenuScreen extends Screen {
     private void lobby(GuiGraphicsExtractor g){
         int cx=width/2;
         centered(g,PartyGamesRelayClient.status()+"   "+PartyGamesRelayClient.lobbyCode(),cx,43,WHITE);
-        pad(g,cx-80,60,160,48,0xff882653);
-        pet(g,"villager","party_host",cx,80,.67f);
-        g.fill(cx-90,105,cx+90,109,GOLD);
-        var mc=Minecraft.getInstance();
-        // No synthetic local member: only the relay-confirmed party roster occupies seats.
+        // Keep the host decoration only when it won't squeeze the occupied seats.
         var list=PartyGamesRelayClient.hasPartyMembership()?PartyGamesRelayClient.players():java.util.List.<PartyGamesRelayClient.Player>of();
-        int rows=Math.max(3,(list.size()+3)/4),rh=Math.max(1,(height-176)/rows);
+        int requiredRows=Math.max(1,(list.size()+3)/4);
+        int top=height-176>=requiredRows*38?111:62;
+        if(top==111){
+            pad(g,cx-80,60,160,48,0xff882653);
+            pet(g,"villager","party_host",cx,80,.67f);
+            g.fill(cx-90,105,cx+90,109,GOLD);
+        }
+        int available=Math.max(1,height-65-top);
+        int rows=Math.max(requiredRows,Math.min(3,Math.max(1,available/38)));
+        int rh=Math.max(1,available/rows);
+        int spacing=Math.min(53,width/9);
         for(int i=0;i<rows*4;i++){
-            int x=cx+(i%4*2-3)*Math.min(53,width/9),y=111+i/4*rh;
-            int size=Math.max(6,Math.min(24,rh-10));
+            int x=cx+(i%4*2-3)*spacing,y=top+i/4*rh;
+            int size=Math.max(4,Math.min(24,Math.min(spacing-5,(rh-3)*5/11)));
             boolean occupied=i<list.size(),host=occupied&&list.get(i).host();
-            // The chair back is drawn below the avatar; no head-level border or panel.
+            int chairWidth=Math.max(10,Math.min(38,spacing*2-4)),chairX=x-chairWidth/2;
+            int chairTop=y+size,chairBottom=Math.min(y+rh-1,y+size*2+3);
+            // Draw the chair first: it must never paint over an occupied seat.
+            if(chairBottom-chairTop>=4){
+                pad(g,chairX,chairTop,chairWidth,chairBottom-chairTop,host?GOLD:0xff903258);
+                g.fill(chairX+3,chairTop+1,chairX+chairWidth-3,chairTop+3,0xffdb7093);
+            }
             if(occupied){
                 var person=list.get(i);
-                zones.add(new Area(x-21,y,42,Math.max(10,rh-2),()->PartyProfiles.open(person)));
-                try{
-                    PlayerSkin skin;
-                    if(mc.player!=null&&(mc.player.getUUID().toString().equalsIgnoreCase(person.uuid())||mc.player.getGameProfile().name().equalsIgnoreCase(person.name())))skin=mc.player.getSkin();
-                    else{
-                        UUID uuid=UUID.fromString(person.uuid());skin=PARTY_SKINS.get(person.uuid());
-                        if(skin==null){drawPlayerHead(g,person,-60,-60);skin=DefaultPlayerSkin.get(uuid);}
-                    }
-                    var texture=skin.body().texturePath();
-                    int left=x-size/2,headY=y+1,shoulderY=headY+size;
-                    int arm=Math.max(2,size/2),torsoEnd=Math.min(y+rh-2,shoulderY+Math.max(3,size*3/4));
-                    if(torsoEnd>shoulderY){
-                        g.blit(texture,left,shoulderY,left+size,torsoEnd,32/64f,40/64f,20/64f,32/64f);
-                        g.blit(texture,left,shoulderY,left+size,torsoEnd,32/64f,40/64f,36/64f,48/64f);
-                        g.blit(texture,left-arm,shoulderY,left,torsoEnd,52/64f,56/64f,20/64f,32/64f);
-                        g.blit(texture,left+size,shoulderY,left+size+arm,torsoEnd,44/64f,48/64f,52/64f,1f);
-                    }
-                    g.blit(texture,left,headY,left+size,headY+size,24/64f,32/64f,8/64f,16/64f);
-                    g.blit(texture,left,headY,left+size,headY+size,56/64f,1f,8/64f,16/64f);
-                }catch(RuntimeException ignored){}
-            }
-            int chairY=y+Math.max(4,Math.min(size+3,rh-8));
-            if(chairY<y+rh-1){
-                pad(g,x-19,chairY,38,Math.max(3,y+rh-chairY-1),host?GOLD:0xff903258);
-                g.fill(x-16,chairY+1,x+16,chairY+3,0xffdb7093);
+                zones.add(new Area(chairX,y,chairWidth,Math.max(1,rh-1),()->PartyProfiles.open(person)));
+                drawSeatedMember(g,person,x,y,size);
             }
         }
         boolean joined=PartyGamesRelayClient.isConnected();int w=width/4;
@@ -1775,6 +1764,56 @@ public final class PartyGamesMenuScreen extends Screen {
         key(g,"JOIN",w+3,height-31,w-6,22,false,()->show(Page.CODE));
         if(joined)key(g,"COPY CODE",2*w+3,height-31,w-6,22,false,()->Minecraft.getInstance().keyboardHandler.setClipboard(PartyGamesRelayClient.lobbyCode()));
         if(PartyGamesClient.authorizedDeveloper())key(g,"SEND GIFT",3*w+3,height-31,w-6,22,false,()->Minecraft.getInstance().gui.setScreen(new PartyGiftScreen(this)));
+    }
+    /** A seated preview is always drawn for every confirmed roster entry, even while skins load. */
+    private void drawSeatedMember(GuiGraphicsExtractor g,PartyGamesRelayClient.Player person,int x,int y,int size){
+        var mc=Minecraft.getInstance();
+        PlayerSkin skin=null;
+        boolean local=person.id().equals(PartyGamesRelayClient.playerId());
+        UUID uuid;
+        try{uuid=UUID.fromString(person.uuid());}
+        catch(RuntimeException ignored){uuid=UUID.nameUUIDFromBytes(("party-seat:"+person.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+        try{
+            if(mc.player!=null&&(local||mc.player.getUUID().equals(uuid)))skin=mc.player.getSkin();
+            else{
+                // Prefer the already loaded account skin; never hide the member if the UUID is absent.
+                var info=mc.getConnection()==null?null:mc.getConnection().getPlayerInfo(uuid);
+                if(info!=null)skin=info.getSkin();
+                if(skin==null){
+                    skin=PARTY_SKINS.get(person.uuid());
+                    if(skin==null&&person.uuid()!=null&&!person.uuid().isBlank()){
+                        String id=person.uuid();
+                        if(PENDING_SKINS.add(id))mc.getSkinManager().get(new GameProfile(uuid,person.name()))
+                            .whenComplete((result,error)->{if(result!=null)result.ifPresent(value->PARTY_SKINS.put(id,value));PENDING_SKINS.remove(id);});
+                    }
+                }
+            }
+        }catch(RuntimeException ignored){}
+        if(skin==null)skin=DefaultPlayerSkin.get(uuid);
+        int left=x-size/2, right=left+size, headY=y+1,bodyY=headY+size;
+        int bodyBottom=bodyY+Math.max(2,size*3/4),arm=Math.max(1,size/2);
+        int kneeBottom=bodyBottom+Math.max(1,size/4),mid=left+size/2;
+        try{
+            var texture=skin.body().texturePath();
+            // Front-facing body, sleeves and bent legs, using the 64x64 skin atlas.
+            seatSkin(g,texture,left,bodyY,right,bodyBottom,20,28,20,32);
+            seatSkin(g,texture,left,bodyY,right,bodyBottom,20,28,36,48);
+            seatSkin(g,texture,left-arm,bodyY,left,bodyBottom,44,48,20,32);
+            seatSkin(g,texture,left-arm,bodyY,left,bodyBottom,44,48,36,48);
+            seatSkin(g,texture,right,bodyY,right+arm,bodyBottom,36,40,52,64);
+            seatSkin(g,texture,right,bodyY,right+arm,bodyBottom,52,56,52,64);
+            seatSkin(g,texture,left,bodyBottom,mid,kneeBottom,4,8,20,32);
+            seatSkin(g,texture,mid,bodyBottom,right,kneeBottom,20,24,52,64);
+            PlayerFaceExtractor.extractRenderState(g,skin,left,headY,size);
+        }catch(RuntimeException error){
+            // Never leave an occupied seat blank because the texture renderer failed.
+            g.fill(left-arm,bodyY,right+arm,bodyBottom,0xff48719a);
+            g.fill(left,bodyBottom,right,kneeBottom,0xff263e61);
+            g.fill(left,headY,right,bodyY,0xffd4a47b);
+        }
+    }
+    private static void seatSkin(GuiGraphicsExtractor g,Identifier texture,int x1,int y1,int x2,int y2,int u1,int u2,int v1,int v2){
+        if(x2>x1&&y2>y1)g.blit(texture,x1,y1,x2,y2,u1/64f,u2/64f,v1/64f,v2/64f);
     }
     private String[][] stock(){
         ShopCategory category=new ShopCategory[]{ShopCategory.PETS,ShopCategory.ACCESSORIES,ShopCategory.PET_SOUND_PACKS,ShopCategory.STAMP_COLOURS,ShopCategory.CARD_COLOURS,ShopCategory.PARTICLE_EFFECTS,ShopCategory.CRATE_ANIMATIONS,ShopCategory.CRATES}[section];
