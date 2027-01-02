@@ -766,6 +766,95 @@ public final class PartyNightShow {
         }
         return List.copyOf(out);
     }
+    // A padded 2x2 sample atlas: one unchanged world quad per existing mapped tile.
+    private static final Identifier DETAIL_TEXTURE=Identifier.fromNamespaceAndPath("partygames","dynamic/tower_detail_atlas");
+    private static final java.nio.file.Path DETAIL_PREF=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("partygames-tower-detail.txt");
+    private static boolean detailEnabled=readDetailPreference(),detailFailed;
+    private static com.mojang.blaze3d.platform.NativeImage detailImage;
+    private static net.minecraft.client.renderer.texture.DynamicTexture detailTexture;
+    private static List<Cell> detailCells=List.of();
+    private static PartyNightShowSetup.Stage detailStage;
+    private static int detailW,detailH,detailBucket=-1;
+    private static int[] detailSamples=new int[0],detailColors=new int[0];
+    private static boolean[] detailVisible=new boolean[0];
+    private static NightShowFrames.Frame detailA,detailB;
+    private static boolean readDetailPreference(){try{return !java.nio.file.Files.exists(DETAIL_PREF)||!java.nio.file.Files.readString(DETAIL_PREF).trim().equals("1");}catch(Exception e){return true;}}
+    static int detailMode(int mode,FabricClientCommandSource src){
+        if(mode==1||mode==2){boolean next=mode==2;try{java.nio.file.Files.writeString(DETAIL_PREF,Integer.toString(mode));detailEnabled=next;detailFailed=false;detailStage=null;detailBucket=-1;}catch(Exception ex){return feedback(src,"Couldn't save detail setting; previous setting kept.",false);}}
+        return feedback(src,"Tower projection detail: "+(detailEnabled?"2 x 2 color samples per tile (same geometry)":"1 color sample per tile")+(detailFailed?" • texture unavailable, flat fallback.":""),true);
+    }
+    private static void mapDetail(List<Cell> surface,PartyNightShowSetup.Stage s,int w,int h){
+        detailCells=surface;detailStage=s;detailW=w;detailH=h;detailSamples=new int[surface.size()*4];detailColors=new int[surface.size()*4];detailVisible=new boolean[surface.size()];detailA=detailB=null;detailBucket=-1;
+        var p=s.projection();var c=s.center();float nx=normalX(s),nz=normalZ(s);
+        var plane=p.angle()!=null&&(p.perspective()==null||p.hybrid()!=null)?hybridPlane(s):null;
+        TowerPerspectiveProjection.Camera camera=null;
+        if(plane==null&&p.perspective()!=null&&s.viewer()!=null){var viewer=s.viewer();camera=TowerPerspectiveProjection.Camera.of(new TowerPerspectiveProjection.Vec(viewer.x(),viewer.y(),viewer.z()),p.perspective());}
+        for(int i=0;i<surface.size();i++){
+            var tile=surface.get(i);float fx=Float.isNaN(tile.nx())?nx:tile.nx(),fz=Float.isNaN(tile.nz())?nz:tile.nz();
+            double bx=tile.x()+c.x()-fx*p.depth(),by=tile.y()+c.y()-tile.ny()*p.depth(),bz=tile.z()+c.z()-fz*p.depth();
+            if(tile.ny()!=0){bx=tile.x()+c.x();bz=tile.z()+c.z();}
+            int center=sampleDetail(plane,camera,bx,by,bz,w,h);
+            for(int q=0;q<4;q++){
+                double u=(q%2==0?-.5:.5)*tile.halfW(),up=(q<2?.5:-.5)*tile.halfH();
+                double dx=tile.ny()!=0?u:fz*u,dy=tile.ny()!=0?0:up,dz=tile.ny()!=0?-up*tile.ny():-fx*u;
+                int pixel;
+                if(plane!=null||camera!=null){int raw=sampleDetail(plane,camera,bx+dx,by+dy,bz+dz,w,h);pixel=TowerDetailAtlas.reanchor(tile.pixel(),center,raw,w,h);}
+                else {double px=tile.pixel()%w+.5+u*w/Math.max(.001,s.width()*p.scale()),py=tile.pixel()/w+.5-up*h/Math.max(.001,s.height()*p.scale());pixel=TowerDetailAtlas.clampPixel(px,py,w,h);}
+                detailSamples[i*4+q]=sourcePixel(pixel,w,h,s);
+            }
+        }
+    }
+    private static int sampleDetail(TowerHybridProjection.Plane plane,TowerPerspectiveProjection.Camera camera,double x,double y,double z,int w,int h){
+        if(plane==null&&camera==null)return -1;
+        var at=new TowerPerspectiveProjection.Vec(x,y,z);
+        return plane!=null?plane.pixel(at,w,h):camera.pixel(at,w,h);
+    }
+    /** At most one texture upload per 100 ms of show time. Colors are calculated once per source pixel, not per quad. */
+    private static boolean prepareDetail(List<Cell> surface,PartyNightShowSetup.Stage s,int w,int h,NightShowFrames.Frame a,NightShowFrames.Frame b,double fraction,int period){
+        if(!detailEnabled||detailFailed||surface.isEmpty()||surface.size()>TowerDetailAtlas.CAPACITY||a==null||b==null)return false;
+        try{
+            if(detailTexture==null){
+                detailImage=new com.mojang.blaze3d.platform.NativeImage(TowerDetailAtlas.WIDTH,TowerDetailAtlas.HEIGHT,true);
+                detailTexture=new net.minecraft.client.renderer.texture.DynamicTexture(()->"Tower 2x2 detail",detailImage);
+                Minecraft.getInstance().getTextureManager().register(DETAIL_TEXTURE,detailTexture);
+            }
+            if(detailStage!=s||detailCells!=surface||detailW!=w||detailH!=h)mapDetail(surface,s,w,h);
+            int steps=Math.max(1,(period+99)/100),bucket=Math.min(steps,(int)Math.floor(Math.max(0,Math.min(1,fraction))*steps));
+            boolean first=detailA==null;
+            if(!first&&detailA==a&&detailB==b&&detailBucket==bucket)return true;
+            detailA=a;detailB=b;detailBucket=bucket;
+            double f=bucket/(double)steps;var align=s.projection();
+            int[] base=new int[w*h],extra=new int[w*h];double gain=align.hybrid()==null?1:align.hybrid().fillGain();
+            for(int j=0;j<base.length;j++){
+                int rgb=NightShowFrames.blend(NightShowFrames.pixel(a,j),NightShowFrames.pixel(b,j),f);
+                double row=(j/w)/(double)Math.max(1,h-1);
+                base[j]=TowerProjectionLight.color(rgb,align.opacity(),align.lowerLight(),row,s.darkFill());
+                extra[j]=gain==1?base[j]:TowerProjectionLight.color(rgb,align.opacity()*gain,align.lowerLight(),row,s.darkFill());
+            }
+            boolean changed=first;
+            for(int i=0;i<surface.size();i++){
+                boolean lit=false;var palette=surface.get(i).extra()?extra:base;
+                for(int q=0;q<4;q++){
+                    int k=i*4+q,color=palette[detailSamples[k]];lit|=(color>>>24)!=0;
+                    if(first||detailColors[k]!=color){
+                        detailColors[k]=color;changed=true;int x=TowerDetailAtlas.tileX(i)+(q%2)*2,y=TowerDetailAtlas.tileY(i)+(q/2)*2;
+                        detailImage.setPixel(x,y,color);detailImage.setPixel(x+1,y,color);detailImage.setPixel(x,y+1,color);detailImage.setPixel(x+1,y+1,color);
+                    }
+                }detailVisible[i]=lit;
+            }
+            if(changed)detailTexture.upload();return true;
+        }catch(RuntimeException ex){detailFailed=true;try{if(detailTexture!=null)detailTexture.close();else if(detailImage!=null)detailImage.close();}catch(RuntimeException ignored){}detailTexture=null;detailImage=null;detailStage=null;notice("Tower 2x2 texture unavailable; using flat color. /amap show projection detail 2 retries.");return false;}
+    }
+    private static void detailQuad(VertexConsumer out,PoseStack.Pose pose,Cell tile,float nx,float nz,int index){
+        if(!detailVisible[index])return;
+        float u0=TowerDetailAtlas.u0(index),u1=TowerDetailAtlas.u1(index),v0=TowerDetailAtlas.v0(index),v1=TowerDetailAtlas.v1(index);
+        float x=tile.x(),y=tile.y(),z=tile.z(),w=tile.halfW(),h=tile.halfH();int white=0xffffffff;
+        if(tile.ny()!=0){
+            h*=tile.ny();vertex3(out,pose,x-w,y,z+h,u0,v1,0,tile.ny(),0,white);vertex3(out,pose,x+w,y,z+h,u1,v1,0,tile.ny(),0,white);vertex3(out,pose,x+w,y,z-h,u1,v0,0,tile.ny(),0,white);vertex3(out,pose,x-w,y,z-h,u0,v0,0,tile.ny(),0,white);return;
+        }
+        float fx=Float.isNaN(tile.nx())?nx:tile.nx(),fz=Float.isNaN(tile.nz())?nz:tile.nz(),dx=fz*w,dz=-fx*w;
+        vertex(out,pose,x-dx,y-h,z-dz,u0,v1,fx,fz,white);vertex(out,pose,x+dx,y-h,z+dz,u1,v1,fx,fz,white);vertex(out,pose,x+dx,y+h,z+dz,u1,v0,fx,fz,white);vertex(out,pose,x-dx,y+h,z-dz,u0,v0,fx,fz,white);
+    }
     private static void surfaceQuad(VertexConsumer out,PoseStack.Pose pose,Cell tile,float nx,float nz,int color){
         if(tile.ny()!=0){float x=tile.x(),y=tile.y(),z=tile.z(),w=tile.halfW(),h=tile.halfH()*tile.ny();
             vertex3(out,pose,x-w,y,z+h,0,1,0,tile.ny(),0,color);vertex3(out,pose,x+w,y,z+h,1,1,0,tile.ny(),0,color);vertex3(out,pose,x+w,y,z-h,1,0,0,tile.ny(),0,color);vertex3(out,pose,x-w,y,z-h,0,0,0,tile.ny(),0,color);return;}
@@ -820,7 +909,9 @@ public final class PartyNightShow {
         var c=s.center();float nx=normalX(s),nz=normalZ(s),rx=nz,rz=-nx;
         var a=s.projection();float scale=(float)(s.height()/1000d*a.droneProjectionScale());var drone=dronePlacement(s,(float)(previewPlane+a.depth()));boolean low=reduced;
         stack.pushPose();stack.translate(c.x(),c.y(),c.z());
-        if(!dronePreviewOnly)ctx.submitNodeCollector().submitCustomGeometry(stack,frame==null?RenderTypes.entitySolid(CANVAS):RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
+        boolean detailed=frame!=null&&!dronePreviewOnly&&prepareDetail(surface,s,w,h,frame,frame,0,ref.period());
+        if(detailed)ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(DETAIL_TEXTURE),(pose,out)->{for(int i=0;i<surface.size();i++)detailQuad(out,pose,surface.get(i),nx,nz,i);});
+        else if(!dronePreviewOnly)ctx.submitNodeCollector().submitCustomGeometry(stack,frame==null?RenderTypes.entitySolid(CANVAS):RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
             for(var tile:surface){
                 int pixel=sourcePixel(tile.pixel(),w,h,s);int color=frame==null?calibrationColor(pixel,w,h):TowerProjectionLight.color(NightShowFrames.pixel(frame,pixel),a.opacity()*(tile.extra()&&a.hybrid()!=null?a.hybrid().fillGain():1),a.lowerLight(),(pixel/w)/(double)Math.max(1,h-1),s.darkFill());
                 if((color>>>24)==0)continue;
@@ -899,7 +990,9 @@ public final class PartyNightShow {
         final var drone=dronePlacement(current,plane);
         final boolean low=reduced;final int height=current.height(),width=current.width();
         stack.pushPose();stack.translate(center.x(),center.y(),center.z());
-        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
+        boolean detailed=prepareDetail(surface,current,activeData.width(),activeData.height(),framePair.a(),framePair.b(),fraction,activeData.period());
+        if(detailed)ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(DETAIL_TEXTURE),(pose,out)->{for(int i=0;i<surface.size();i++)detailQuad(out,pose,surface.get(i),nx,nz,i);});
+        else ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(CANVAS),(pose,out)->{
             for(var cell:surface){
                 int pixel=sourcePixel(cell.pixel(),activeData.width(),activeData.height(),current);int color=TowerProjectionLight.color(NightShowFrames.blend(NightShowFrames.pixel(framePair.a(),pixel),NightShowFrames.pixel(framePair.b(),pixel),fraction),alignment.opacity()*(cell.extra()&&alignment.hybrid()!=null?alignment.hybrid().fillGain():1),alignment.lowerLight(),(pixel/activeData.width())/(double)Math.max(1,activeData.height()-1),current.darkFill());
                 if((color>>>24)==0)continue;
