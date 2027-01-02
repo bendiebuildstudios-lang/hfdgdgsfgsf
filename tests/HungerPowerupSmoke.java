@@ -17,7 +17,7 @@ public final class HungerPowerupSmoke {
         p.tick(1,false,true);
         if(p.scale()!=1f||p.jetpackTicks()!=0)throw new AssertionError("eliminated clears effects");
         p.load(HungerPowerupTimers.MINI,Integer.MAX_VALUE,20,90,999999);
-        if(p.miniTicks()!=400||p.shieldPerSecond()!=0||p.jetpackTicks()!=2400)throw new AssertionError("snapshot clamps");
+        if(p.miniTicks()!=400||p.shieldPerSecond()!=0||p.jetpackTicks()!=HungerPowerupTimers.JETPACK_TICKS)throw new AssertionError("snapshot clamps");
         System.out.println("HungerPowerupSmoke passed");
     }
 }
