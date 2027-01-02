@@ -27,6 +27,7 @@ final class TowerAreaSurvey {
         final int minX,minY,minZ,maxX,maxY,maxZ,columns,depth;
         final BufferedWriter writer;final Path target,temp;
         int cursor,skipped,runs;long blocks;
+        final java.util.Map<net.minecraft.world.level.block.state.BlockState,String> stateKeys=new java.util.IdentityHashMap<>();
         Job(ClientLevel level,int x,int y,int z,int X,int Y,int Z,BufferedWriter writer,Path target,Path temp){
             this.level=level;minX=x;minY=y;minZ=z;maxX=X;maxY=Y;maxZ=Z;depth=Z-z+1;columns=(X-x+1)*depth;this.writer=writer;this.target=target;this.temp=temp;
         }
@@ -54,7 +55,7 @@ final class TowerAreaSurvey {
         try{
             Files.createDirectories(EXPORT);target=EXPORT.resolve("area-survey-"+System.currentTimeMillis()+".csv.gz");temp=target.resolveSibling(target.getFileName()+".tmp");
             writer=new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(temp,StandardOpenOption.CREATE_NEW)),StandardCharsets.UTF_8));
-            writer.write("#TowerBlockSurvey,1\n#bounds,"+x+","+y+","+z+","+X+","+Y+","+Z+"\n");
+            writer.write("#TowerBlockSurvey,2\n#bounds,"+x+","+y+","+z+","+X+","+Y+","+Z+"\n");
             String dimension=PartyNightShowSetup.dimension();String hash=TowerSurveyModel.hashScope(PartyNightShowSetup.scope());
             writer.write("#source,"+hash+","+java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(dimension.getBytes(StandardCharsets.UTF_8))+"\n");
             writer.write(String.format(Locale.ROOT,"#observer,%.3f,%.3f,%.3f,%.3f,%.3f%n",mc.player.getX(),mc.player.getY(),mc.player.getZ(),mc.player.getYRot(),mc.player.getXRot()));
@@ -82,7 +83,7 @@ final class TowerAreaSurvey {
                 int start=a.minY;String last=null;
                 for(int y=a.minY;y<=a.maxY;y++){
                     pos.set(x,y,z);var state=a.level.getBlockState(pos);
-                    String key=state.isAir()?null:BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+                    String key=state.isAir()?null:a.stateKeys.computeIfAbsent(state,TowerSurveyBlockStates::key);
                     if(!java.util.Objects.equals(last,key)){writeRun(a,x,z,start,y-start,last);last=key;start=y;}
                 }
                 writeRun(a,x,z,start,a.maxY+1-start,last);

@@ -29,7 +29,7 @@ final class TowerSurveyMaterializer {
     private record Plan(Context context,TowerSurveyModel.Snapshot survey,TowerMaterializePolicy.Region region,long until,long candidates){}
     private static final class Job{
         final Context context;final Mode mode;final TowerSurveyModel.Snapshot survey;final TowerMaterializePolicy.Region region;final Path target;
-        final int[] capture;final BitSet unknown;final List<String> palette=new ArrayList<>();final Map<String,Integer> ids=new HashMap<>();
+        final int[] capture;final BitSet unknown;final List<String> palette=new ArrayList<>();final Map<String,Integer> ids=new HashMap<>();final Map<BlockState,String> stateKeys=new IdentityHashMap<>();
         BlockState[] states;int captureLow=-1,captureHigh=-1;volatile int cursor,found,occupied,unsupported,unloaded,unsafe,placed,retainedOutside;volatile boolean cancelled;
         boolean inFlight;long lastNotice;
         Job(Context context,Mode mode,TowerSurveyModel.Snapshot survey,TowerMaterializePolicy.Region region,Path target){
@@ -94,10 +94,10 @@ final class TowerSurveyMaterializer {
         });
     }
     private static BlockState defaultState(String id){
-        if(!TowerMaterializePolicy.safeId(id))return null;
-        try{int colon=id.indexOf(':');Identifier key=Identifier.fromNamespaceAndPath(id.substring(0,colon),id.substring(colon+1));
-            var block=BuiltInRegistries.BLOCK.getValue(key);if(block==null||!key.equals(BuiltInRegistries.BLOCK.getKey(block))||block instanceof FallingBlock)return null;
-            BlockState state=block.defaultBlockState();return state.isAir()||state.hasBlockEntity()||!state.getFluidState().isEmpty()?null:state;
+        if(!TowerMaterializePolicy.safeId(TowerSurveyStateKey.base(id)))return null;
+        try{
+            BlockState state=TowerSurveyBlockStates.resolve(id);if(state==null||state.getBlock() instanceof FallingBlock)return null;
+            return state.isAir()||state.hasBlockEntity()||!state.getFluidState().isEmpty()?null:state;
         }catch(RuntimeException ex){return null;}
     }
     private static boolean validLoaded(ServerLevel level,BlockPos p){return !level.isOutsideBuildHeight(p)&&level.getWorldBorder().isWithinBounds(p)&&level.hasChunkAt(p);}
@@ -141,7 +141,7 @@ final class TowerSurveyMaterializer {
             if(j.captureHigh<s.height()-1){int high=j.captureHigh+1,n=s.height()-high;System.arraycopy(s.blocks(),base+high,j.capture,base+high,n);j.retainedOutside+=n;}
             for(int y=j.captureLow;y<=j.captureHigh;y++){
                 pos.set(view.ox()+x,view.oy()+y,view.oz()+z);var block=level.getBlockState(pos);if(block.isAir())continue;
-                String key=BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString();Integer id=j.ids.get(key);
+                String key=j.stateKeys.computeIfAbsent(block,TowerSurveyBlockStates::key);Integer id=j.ids.get(key);
                 if(id==null){if(j.palette.size()>=4096)throw new IllegalStateException("Capture has too many block kinds.");id=j.palette.size();j.ids.put(key,id);j.palette.add(key);}
                 j.capture[base+y]=id;j.found++;
             }

@@ -52,6 +52,35 @@ public final class TowerSurveyDeltaSmoke{
     ck(mask.expected(-9,0,-10)==null,"outside fixed cube never hidden");
     try{TowerSurveyDelta.scopedRemovals(a,b,"b".repeat(64),"minecraft:world",-18,0,-18,8);throw new AssertionError("wrong server accepted");}catch(IllegalArgumentException good){}
  }
+ public static void stateSmoke()throws Exception{
+    String stair="minecraft:oak_stairs[facing=north;half=bottom;shape=straight;waterlogged=false]";
+    String turned="minecraft:oak_stairs[facing=south;half=bottom;shape=straight;waterlogged=false]";
+    ck(TowerSurveyStateKey.normalize("minecraft:oak_stairs[shape=straight;facing=north;waterlogged=false;half=bottom]").equals(stair),"canonical stable state properties");
+    ck(TowerSurveyStateKey.normalize("minecraft:oak_stairs[facing=north,facing=south]")==null&&TowerSurveyStateKey.normalize("minecraft:oak_stairs[facing=north;facing=south]")==null,"reject CSV delimiter and duplicate property");
+    ck(TowerSurveyStateKey.sameForComparison("minecraft:oak_stairs",stair)&&!TowerSurveyStateKey.sameForComparison(stair,turned),"old IDs unknown, exact states compare");
+    ck(TowerSurveyStateKey.partial("minecraft:red_carpet")&&TowerSurveyStateKey.partial("minecraft:oak_trapdoor")&&!TowerSurveyStateKey.partial("minecraft:stone"),"native partial selection");
+    var ctor=TowerSurveyModel.class.getDeclaredConstructors()[0];ctor.setAccessible(true);
+    var source=new TowerSurveyModel.Source("a".repeat(64),"minecraft:world");var palette=List.of("minecraft:air","minecraft:oak_stairs",stair,turned,"minecraft:red_carpet","minecraft:stone");
+    int[] old=new int[27],now=new int[27];Arrays.fill(now,5);
+    old[0]=1;now[0]=2;old[1]=2;now[1]=3;now[13]=4;
+    var a=(TowerSurveyModel)ctor.newInstance(0,0,0,3,3,3,null,source,palette,old,new BitSet());
+    var b=(TowerSurveyModel)ctor.newInstance(0,0,0,3,3,3,null,source,palette,now,new BitSet());
+    var delta=TowerSurveyDelta.compare(a,b,"a".repeat(64),"minecraft:world",false);
+    ck(delta.changed()==1&&delta.added()==25,"ID-only same block not false changed, exact state difference retained");
+    ck(delta.chunks().stream().flatMap(c->c.cells().stream()).anyMatch(c->c.material()==4&&c.mask()==63),"fully surrounded carpet retained as native shape");
+    ck(delta.chunks().stream().flatMap(c->c.cells().stream()).anyMatch(c->c.material()==5&&c.x()==1&&c.y()==0&&c.z()==1&&(c.mask()&8)!=0),"neighbor full cube has exposed top beside partial");
+ }
+ public static void grassSmoke()throws Exception{
+    var ctor=TowerSurveyModel.class.getDeclaredConstructors()[0];ctor.setAccessible(true);
+    var source=new TowerSurveyModel.Source("a".repeat(64),"minecraft:world");
+    var palette=List.of("minecraft:air","minecraft:stone","minecraft:grass_block","minecraft:oak_stairs","minecraft:green_carpet");
+    int[] old={1,2,2,0,0},now={2,0,3,2,4};
+    var a=(TowerSurveyModel)ctor.newInstance(0,0,0,5,1,1,null,source,palette,old,new BitSet());
+    var b=(TowerSurveyModel)ctor.newInstance(0,0,0,5,1,1,null,source,palette,now,new BitSet());
+    var delta=TowerSurveyDelta.compare(a,b,"a".repeat(64),"minecraft:world",false);
+    ck(delta.changed()==1&&delta.added()==1&&delta.removed()==0,"flatland grass skipped, grass-to-chair and green carpet retained");
+    ck(delta.removals().count()==0&&TowerSurveyDelta.scopedRemovals(a,b,"a".repeat(64),"minecraft:world",2,0,0,8).count()==0,"baseline grass not hidden by global or scoped removal");
+ }
  public static void main(String[]args)throws Exception{
     Path dir=Files.createTempDirectory("tower-delta-smoke");
     try{
@@ -80,7 +109,11 @@ public final class TowerSurveyDeltaSmoke{
      ck(oldLegacy.legacy()&&oldLegacy.removals()==null&&oldLegacy.removed()==1,"legacy may show changed solids but cannot hide removals");
      var mismatch=fixture(dir,"mismatch.csv.gz",header.replace("103,52,203","104,52,203"),newer);
      try{TowerSurveyDelta.compare(baseline,mismatch,hash,dim,true);throw new AssertionError("bounds mismatch accepted");}catch(IllegalArgumentException good){}
-     removalMaskSmoke();orderSmoke();scopedSmoke();
+     var stateFile=fixture(dir,"state.csv.gz",header.replace("#TowerBlockSurvey,1","#TowerBlockSurvey,2"),"B,100,50,200,1,minecraft:oak_stairs[shape=straight;facing=north;half=bottom;waterlogged=false]\n");
+     ck(stateFile.palette.contains("minecraft:oak_stairs[facing=north;half=bottom;shape=straight;waterlogged=false]"),"v2 state row canonicalized");
+     Path stateRoundtrip=dir.resolve("state-roundtrip.csv.gz");TowerSurveyModel.write(stateFile.snapshot(),stateRoundtrip);
+     ck(TowerSurveyModel.read(stateRoundtrip).palette.equals(stateFile.palette),"v2 state export/read round trip");
+     removalMaskSmoke();orderSmoke();scopedSmoke();stateSmoke();grassSmoke();
      System.out.println("Tower changed-solid and verified sparse removal source/bounds/legacy/unknown/matching/range policy smoke passed");
     }finally{try(var paths=Files.walk(dir)){paths.sorted(Comparator.reverseOrder()).forEach(p->{try{Files.deleteIfExists(p);}catch(IOException e){throw new RuntimeException(e);}});}}
  }

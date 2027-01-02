@@ -711,7 +711,7 @@ public final class PartyNightShow {
         // Keep decorative foreground objects as occluders, not newly lit extras.
         java.util.function.Predicate<TowerPerspectiveProjection.Face> eligible=f->{
             if(excluded(s,f))return false;
-            if(survey!=null){var model=survey.model();int material=model.get(f.x()-survey.ox(),f.y()-survey.oy(),f.z()-survey.oz());return TowerHybridProjection.eligibleExtraMaterial(model.palette.get(material));}
+            if(survey!=null){var model=survey.model();int material=model.get(f.x()-survey.ox(),f.y()-survey.oy(),f.z()-survey.oz());return TowerHybridProjection.eligibleExtraMaterial(TowerSurveyStateKey.base(model.palette.get(material)));}
             block.set(f.x(),f.y(),f.z());return level.hasChunkAt(block)&&TowerHybridProjection.eligibleExtraMaterial(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(block).getBlock()).toString());
         };
         a=a.stream().filter(eligible).toList();b=b.stream().filter(eligible).toList();

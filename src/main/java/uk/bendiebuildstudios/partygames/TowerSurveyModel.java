@@ -79,7 +79,7 @@ final class TowerSurveyModel {
         int sample(int x,int y,int z){return model.sample(x-ox,y-oy,z-oz);}
         int surfaceSample(int x,int y,int z){
             int q=sample(x,y,z);if(q<=0)return q;
-            String id=model.palette.get(model.get(x-ox,y-oy,z-oz));
+            String id=TowerSurveyStateKey.base(model.palette.get(model.get(x-ox,y-oy,z-oz)));
             return id.endsWith("_leaves")||id.equals("minecraft:water")||id.equals("minecraft:lava")||id.equals("minecraft:kelp")||id.equals("minecraft:kelp_plant")||id.equals("minecraft:seagrass")||id.equals("minecraft:tall_seagrass")?0:1;
         }
         Bounds retainedBounds(){var b=model.retainedBounds();return b==null?null:new Bounds(world(b.min),world(b.max));}
@@ -239,7 +239,7 @@ final class TowerSurveyModel {
     static TowerSurveyModel read(Path file)throws IOException{
         if(Files.size(file)>256_000_000L)throw invalid("compressed input exceeds 256 MB");
         try(var in=new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(file)),StandardCharsets.UTF_8),32768)){
-            if(!"#TowerBlockSurvey,1".equals(boundedLine(in)))throw invalid("only survey version 1 is supported");
+            String version=boundedLine(in);boolean stateVersion="#TowerBlockSurvey,2".equals(version);if(!stateVersion&&!"#TowerBlockSurvey,1".equals(version))throw invalid("only survey versions 1 and 2 are supported");
             String header=boundedLine(in);if(header==null)throw invalid("missing bounds");
             String[] b=header.split(",",-1);if(b.length!=7||!b[0].equals("#bounds"))throw invalid("missing bounds");
             int x=number(b[1]),y=number(b[2]),z=number(b[3]),X=number(b[4]),Y=number(b[5]),Z=number(b[6]);
@@ -266,8 +266,9 @@ final class TowerSurveyModel {
                     if(yy!=y||length!=height||unknown.get(col)||!f[5].equals("unloaded"))throw invalid("invalid unloaded column");
                     for(int i=base;i<base+length;i++)if(blocks[i]!=0)throw invalid("overlapping unloaded column");unknown.set(col);continue;
                 }
-                if(unknown.get(col)||f[5].length()>160||!f[5].matches("[a-z0-9_.-]+:[a-z0-9_./-]+")||f[5].equals("minecraft:air"))throw invalid("invalid block key");
-                Integer material=ids.get(f[5]);if(material==null){if(materials.size()>=4096)throw invalid("too many block kinds");material=materials.size();ids.put(f[5],material);materials.add(f[5]);}
+                String token=TowerSurveyStateKey.normalize(f[5]);
+                if(unknown.get(col)||token==null||!stateVersion&&TowerSurveyStateKey.explicit(token)||TowerSurveyStateKey.base(token).equals("minecraft:air"))throw invalid("invalid block key");
+                Integer material=ids.get(token);if(material==null){if(materials.size()>=4096)throw invalid("too many block kinds");material=materials.size();ids.put(token,material);materials.add(token);}
                 for(int i=base;i<base+length;i++){if(blocks[i]!=0)throw invalid("overlapping block runs");blocks[i]=material;}
             }
             return new TowerSurveyModel(x,y,z,width,height,depth,obs,source,materials,blocks,unknown);
@@ -279,7 +280,7 @@ final class TowerSurveyModel {
         try{
             try(var out=new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(temp)),StandardCharsets.UTF_8),32768)){
                 int X=s.minX+s.width-1,Y=s.minY+s.height-1,Z=s.minZ+s.depth-1;
-                out.write("#TowerBlockSurvey,1\n#bounds,"+s.minX+","+s.minY+","+s.minZ+","+X+","+Y+","+Z+"\n");
+                out.write((s.palette.stream().anyMatch(TowerSurveyStateKey::explicit)?"#TowerBlockSurvey,2":"#TowerBlockSurvey,1")+"\n#bounds,"+s.minX+","+s.minY+","+s.minZ+","+X+","+Y+","+Z+"\n");
                 if(s.source!=null)out.write("#source,"+s.source.scopeHash()+","+Base64.getUrlEncoder().withoutPadding().encodeToString(s.source.dimension().getBytes(StandardCharsets.UTF_8))+"\n");
                 if(s.observer!=null){var o=s.observer;out.write(String.format(Locale.ROOT,"#observer,%.3f,%.3f,%.3f,%.3f,%.3f%n",o.x,o.y,o.z,o.yaw,o.pitch));}
                 out.write("kind,x,y,z,length,block\n");long blocks=0;int runs=0;

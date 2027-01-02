@@ -155,13 +155,13 @@ jobs:
           mkdir -p /tmp/tower-journal
           javac -d /tmp/tower-journal src/main/java/uk/bendiebuildstudios/partygames/TowerMarkerCleanupJournal.java src/test/java/uk/bendiebuildstudios/partygames/TowerMarkerCleanupJournalSmoke.java
           java -cp /tmp/tower-journal uk.bendiebuildstudios.partygames.TowerMarkerCleanupJournalSmoke
-          javac -d /tmp/tower-survey src/main/java/uk/bendiebuildstudios/partygames/TowerSurveyModel.java tests/TowerSurveyModelSmoke.java
+          javac -d /tmp/tower-survey src/main/java/uk/bendiebuildstudios/partygames/{TowerSurveyModel,TowerSurveyStateKey}.java tests/TowerSurveyModelSmoke.java
           java -cp /tmp/tower-survey uk.bendiebuildstudios.partygames.TowerSurveyModelSmoke
           javac -d /tmp/tower-placement src/main/java/uk/bendiebuildstudios/partygames/TowerPlacementStore.java tests/TowerPlacementStoreSmoke.java
           java -cp /tmp/tower-placement uk.bendiebuildstudios.partygames.TowerPlacementStoreSmoke
-          javac -d /tmp/tower-materialize src/main/java/uk/bendiebuildstudios/partygames/{TowerSurveyModel,TowerMaterializePolicy}.java tests/TowerMaterializePolicySmoke.java
+          javac -d /tmp/tower-materialize src/main/java/uk/bendiebuildstudios/partygames/{TowerSurveyModel,TowerSurveyStateKey,TowerMaterializePolicy}.java tests/TowerMaterializePolicySmoke.java
           java -cp /tmp/tower-materialize uk.bendiebuildstudios.partygames.TowerMaterializePolicySmoke
-          javac -d /tmp/tower-delta src/main/java/uk/bendiebuildstudios/partygames/{TowerSurveyModel,TowerSurveyDelta,TowerSurveyRemovalMask,TowerSurveyOverlayOrder}.java tests/TowerSurveyDeltaSmoke.java
+          javac -d /tmp/tower-delta src/main/java/uk/bendiebuildstudios/partygames/{TowerSurveyModel,TowerSurveyStateKey,TowerSurveyDelta,TowerSurveyRemovalMask,TowerSurveyOverlayOrder}.java tests/TowerSurveyDeltaSmoke.java
           java -cp /tmp/tower-delta uk.bendiebuildstudios.partygames.TowerSurveyDeltaSmoke
           javac -d /tmp/tower-light src/main/java/uk/bendiebuildstudios/partygames/TowerProjectionLight.java tests/TowerProjectionLightSmoke.java
           java -cp /tmp/tower-light uk.bendiebuildstudios.partygames.TowerProjectionLightSmoke

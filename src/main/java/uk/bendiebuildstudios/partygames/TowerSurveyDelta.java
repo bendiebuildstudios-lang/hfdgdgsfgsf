@@ -10,27 +10,37 @@ final class TowerSurveyDelta {
     static Delta compare(TowerSurveyModel baseline,TowerSurveyModel captured,String scopeHash,String dimension,boolean allowLegacy){
         boolean legacy=validate(baseline,captured,scopeHash,dimension,allowLegacy);
         int w=baseline.width,h=baseline.height,d=baseline.depth;
-        BitSet marked=new BitSet(w*h*d);int added=0,changed=0,removed=0,unknown=0;
+        BitSet marked=new BitSet(w*h*d),opaqueMarked=new BitSet(w*h*d);int added=0,changed=0,removed=0,unknown=0;
         var removedMask=legacy?null:new TowerSurveyRemovalMask.Builder();
-        // Remap baseline palette once: no string comparison per voxel.
-        Map<String,Integer> ids=new HashMap<>();for(int i=0;i<captured.palette.size();i++)ids.put(captured.palette.get(i),i);
-        int[] baselineId=new int[baseline.palette.size()];for(int i=0;i<baselineId.length;i++)baselineId[i]=ids.getOrDefault(baseline.palette.get(i),-1);
+        // Intern base IDs once. Old ID-only rows cannot prove same-block state changes.
+        Map<String,Integer> ids=new HashMap<>();
+        int[] baselineId=new int[baseline.palette.size()],capturedId=new int[captured.palette.size()];
+        for(int i=0;i<baselineId.length;i++)baselineId[i]=ids.computeIfAbsent(TowerSurveyStateKey.base(baseline.palette.get(i)),k->ids.size());
+        for(int i=0;i<capturedId.length;i++)capturedId[i]=ids.computeIfAbsent(TowerSurveyStateKey.base(captured.palette.get(i)),k->ids.size());
+        boolean[] baselineExplicit=new boolean[baselineId.length],capturedExplicit=new boolean[capturedId.length],partial=new boolean[capturedId.length],baselineGrass=new boolean[baselineId.length],capturedGrass=new boolean[capturedId.length];
+        for(int i=0;i<baselineId.length;i++){baselineExplicit[i]=TowerSurveyStateKey.explicit(baseline.palette.get(i));baselineGrass[i]=TowerSurveyStateKey.base(baseline.palette.get(i)).equals("minecraft:grass_block");}
+        for(int i=0;i<capturedId.length;i++){capturedExplicit[i]=TowerSurveyStateKey.explicit(captured.palette.get(i));partial[i]=TowerSurveyStateKey.partial(captured.palette.get(i));capturedGrass[i]=TowerSurveyStateKey.base(captured.palette.get(i)).equals("minecraft:grass_block");}
         for(int x=0;x<w;x++)for(int z=0;z<d;z++){
             if(baseline.sample(x,0,z)<0||captured.sample(x,0,z)<0){unknown++;continue;}
             for(int y=0;y<h;y++){int old=baseline.get(x,y,z),now=captured.get(x,y,z);
-                if(now==0){if(old!=0){removed++;if(removedMask!=null)removedMask.add(baseline.minX+x,baseline.minY+y,baseline.minZ+z,old);}continue;}
-                if(old==0)added++;else if(baselineId[old]!=now)changed++;else continue;
+                if(capturedGrass[now])continue;
+                if(now==0){if(old!=0&&!baselineGrass[old]){removed++;if(removedMask!=null)removedMask.add(baseline.minX+x,baseline.minY+y,baseline.minZ+z,old);}continue;}
+                if(old==0)added++;else if(baselineId[old]!=capturedId[now]||baselineExplicit[old]&&capturedExplicit[now]&&!baseline.palette.get(old).equals(captured.palette.get(now)))changed++;else continue;
                 if(added+changed>MAX_CHANGED)throw new IllegalArgumentException("More than "+MAX_CHANGED+" new/changed solid blocks; use a smaller captured survey region.");
-                marked.set((x*d+z)*h+y);
+                int cell=(x*d+z)*h+y;marked.set(cell);if(!partial[now])opaqueMarked.set(cell);
             }
         }
         Map<Integer,List<Cell>> chunks=new LinkedHashMap<>();int cd=(d+15)/16,ch=(h+15)/16;
         for(int i=marked.nextSetBit(0);i>=0;i=marked.nextSetBit(i+1)){
             int x=i/h/d,y=i%h,z=i/h%d,mask=0;
-            if(x==0||!marked.get(i-d*h))mask|=1;if(x+1==w||!marked.get(i+d*h))mask|=2;
-            if(y==0||!marked.get(i-1))mask|=4;if(y+1==h||!marked.get(i+1))mask|=8;
-            if(z==0||!marked.get(i-h))mask|=16;if(z+1==d||!marked.get(i+h))mask|=32;
-            if(mask==0)continue;int key=((x/16)*cd+z/16)*ch+y/16;
+            if(x==0||!opaqueMarked.get(i-d*h))mask|=1;if(x+1==w||!opaqueMarked.get(i+d*h))mask|=2;
+            if(y==0||!opaqueMarked.get(i-1))mask|=4;if(y+1==h||!opaqueMarked.get(i+1))mask|=8;
+            if(z==0||!opaqueMarked.get(i-h))mask|=16;if(z+1==d||!opaqueMarked.get(i+h))mask|=32;
+            int material=captured.get(x,y,z);
+            // Thin and multipart models must survive even when all neighboring
+            // cells changed: their genuine top/side surfaces are not full cubes.
+            if(mask==0&&!partial[material])continue;if(partial[material])mask=63;
+            int key=((x/16)*cd+z/16)*ch+y/16;
             chunks.computeIfAbsent(key,k->new ArrayList<>()).add(new Cell(x,y,z,captured.get(x,y,z),mask));
         }
         var result=new ArrayList<Chunk>();for(var entry:chunks.entrySet()){int k=entry.getKey();result.add(new Chunk(k/ch/cd,k%ch,k/ch%cd,List.copyOf(entry.getValue())));}
@@ -56,7 +66,7 @@ final class TowerSurveyDelta {
         for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++){
             if(baseline.sample(x,0,z)<0||captured.sample(x,0,z)<0)continue;
             for(int y=y0;y<=y1;y++){int old=baseline.get(x,y,z);
-                if(old!=0&&captured.get(x,y,z)==0)mask.add(baseline.minX+x,baseline.minY+y,baseline.minZ+z,old);
+                if(old!=0&&!TowerSurveyStateKey.base(baseline.palette.get(old)).equals("minecraft:grass_block")&&captured.get(x,y,z)==0)mask.add(baseline.minX+x,baseline.minY+y,baseline.minZ+z,old);
             }
         }
         return mask.build(baseline.palette);

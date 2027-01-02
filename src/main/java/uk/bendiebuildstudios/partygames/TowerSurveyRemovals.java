@@ -84,6 +84,8 @@ public final class TowerSurveyRemovals {
     public static boolean hidden(ClientLevel level,int x,int y,int z,BlockState state){
         var a=active;if(a==null||a.level()!=level||state==null||state.isAir())return false;
         String expected=a.mask().expected(x,y,z);if(expected==null)return false;
-        return expected.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+        String live=BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        if(!TowerSurveyStateKey.base(expected).equals(live))return false;
+        return !TowerSurveyStateKey.explicit(expected)||expected.equals(TowerSurveyBlockStates.key(state));
     }
 }
