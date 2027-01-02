@@ -57,6 +57,7 @@ public final class PartyRhythmRide {
     private static List<RideLyrics.Cue> lyrics=List.of();
     private static boolean subtitles=true;
     private static final Map<String,List<RideLyrics.Cue>> EMBEDDED_LYRICS=new HashMap<>();
+    private static final Map<String,Boolean> LYRIC_AVAILABILITY=new HashMap<>();
     private static final Map<String,RideTuning> TUNINGS=new LinkedHashMap<>();
     private static final Map<String,Integer> LYRIC_OFFSETS=new LinkedHashMap<>();
     private static boolean lyricOffsetsLoaded;
@@ -729,7 +730,7 @@ public final class PartyRhythmRide {
     private static void reloadSongs(){
         if(game!=null&&finishedAt==0)return;
         Map<String,Integer> explicitPrices=new HashMap<>();
-        SONGS.clear();ALL_RIDE_SONGS.clear();EMBEDDED_LYRICS.clear();AUTHORED_LIGHTING.clear();
+        SONGS.clear();ALL_RIDE_SONGS.clear();EMBEDDED_LYRICS.clear();LYRIC_AVAILABILITY.clear();AUTHORED_LIGHTING.clear();
         try{var r=Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath(MOD,"ride/catalog.json"));
             if(r.isPresent())try(var reader=new InputStreamReader(r.get().open(),StandardCharsets.UTF_8)){JsonElement root=JsonParser.parseReader(reader);JsonArray ids=root.isJsonArray()?root.getAsJsonArray():root.getAsJsonObject().getAsJsonArray("songs");
                 for(JsonElement e:ids){if(e.isJsonPrimitive())loadResource(e.getAsString());else loadResource(e.getAsJsonObject().get("id").getAsString());}}
@@ -794,6 +795,7 @@ public final class PartyRhythmRide {
     static boolean chooseSong(String id){ensureRideOwnershipView();if(active()||!SONGS.containsKey(id))return false;selectedSong=id;return true;}
     static String selectedTitle(){ensureRideOwnershipView();Song s=SONGS.get(selectedSong);if(s==null)return "No song";return s.title()+(s.audio().isBlank()?" [silent]":"")+(SONGS.values().stream().filter(v->v.title().equals(s.title())).count()>1?" • "+s.id():"");}
     static String selectedArtist(){ensureRideOwnershipView();Song s=SONGS.get(selectedSong);return s==null?"":s.artist();}
+    static boolean hasLyrics(String id){if(id==null||id.isBlank())return false;if(game!=null&&id.equals(game.chart().id()))return !lyrics.isEmpty();return LYRIC_AVAILABILITY.computeIfAbsent(id,key->!lyricsFor(key).isEmpty());}
     private static List<RideLyrics.Cue> lyricsFor(String id){
         try{Path file=CHART_DIR.resolve(id+".lrc");if(Files.isRegularFile(file)&&Files.size(file)<=65536)return RideLyrics.parse(Files.readString(file));}catch(Exception ignored){}
         String bundled=RideBundledAssets.lyrics(id);if(bundled!=null)return RideLyrics.parse(bundled);

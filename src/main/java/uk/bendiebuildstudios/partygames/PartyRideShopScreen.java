@@ -47,12 +47,18 @@ final class PartyRideShopScreen extends Screen {
     private String tabName(RideShop.Category c){return switch(c){case SABER->"SABERS";case BLOCK->"BLOCKS";case ENVIRONMENT->"SCENERY";case SONG->"SONGS";};}
     private boolean owned(RideShop.Product p){return RideShop.owned(p);}
     private boolean filmSong(RideShop.Product p){return p.category()==RideShop.Category.SONG&&PartyRhythmRide.disneyTheme(p.song())!=null;}
-    private String status(RideShop.Product p){if(CosmeticProfile.rideTestMasked(p.id()))return CosmeticProfile.plunderSecondsRemaining()>0?"PLUNDER • FREE":"PLUNDER ONLY";if(RideShop.registeredDeadpool(p))return "REGISTERED";if(owned(p))return filmSong(p)?"AVAILABLE":p.category()!=RideShop.Category.SONG&&p.id().equals(RideShop.equipped(p.category()))?"EQUIPPED":"OWNED";return RideShop.price(p)+" B";}
+    private String status(RideShop.Product p){if(RideShop.masked(p))return CosmeticProfile.plunderSecondsRemaining()>0?"PLUNDER • FREE":"PLUNDER ONLY";if(RideShop.registeredDeadpool(p))return "REGISTERED";if(owned(p))return filmSong(p)?"AVAILABLE":p.category()!=RideShop.Category.SONG&&p.id().equals(RideShop.equipped(p.category()))?"EQUIPPED":"OWNED";return RideShop.price(p)+" B";}
     private void selectCategory(RideShop.Category c){stopSongPreview();category=c;selected=null;page=0;notice="";}
     private void preview(GuiGraphicsExtractor g,RideShop.Product p,int x,int y,int w,int h,long t){
         if(w<8||h<8)return;fill(g,x,y,w,h,0xff0a1328);
         // Miniature item previews are identical in the card and the larger selected-item pane.
-        if(p.category()==RideShop.Category.SONG){
+        if(RideShop.isPack(p)){
+            var members=RideShop.members(p);int n=members.size(),sz=Math.max(3,Math.min(h-4,(w-6-(n-1)*2)/Math.max(1,n))),start=x+(w-(sz*n+Math.max(0,n-1)*2))/2,yy=y+(h-sz)/2;
+            for(int i=0;i<n;i++){var member=members.get(i);int xx=start+i*(sz+2);var art=RideCoverArt.get(member.song());
+                if(art!=null)g.blit(art,xx,yy,xx+sz,yy+sz,0f,1f,0f,1f);else{fill(g,xx,yy,sz,sz,0xff415d83);label(g,"♫",xx+sz/2,yy+sz/2-4,WHITE,sz-2);}
+                frame(g,xx,yy,sz,sz,owned(member)?CYAN:GOLD);
+            }
+        }else if(p.category()==RideShop.Category.SONG){
             var art=RideCoverArt.get(p.song());int sz=Math.max(4,Math.min(w-6,h-4)),xx=x+(w-sz)/2,yy=y+(h-sz)/2;
             if(art!=null){g.blit(art,xx,yy,xx+sz,yy+sz,0f,1f,0f,1f);frame(g,xx,yy,sz,sz,CYAN);}
             else if(p.baseTheme()!=null&&p.baseTheme()!=RideScenery.DEADPOOL)p.baseTheme().draw((a,b,d,e,c)->fill(g,x+a,y+b,d,e,c),w,h,t,.35);
@@ -100,11 +106,20 @@ final class PartyRideShopScreen extends Screen {
     private void detail(GuiGraphicsExtractor g,RideShop.Product p,int x,int y,int w,int h,boolean split,int mx,int my){
         fill(g,x,y,w,h,PANEL);frame(g,x,y,w,h,EDGE);fill(g,x+1,y+1,w/2,2,RED);fill(g,x+w/2,y+1,w-w/2-1,2,CYAN);
         if(p==null){label(g,"SELECT A PRODUCT",x+w/2,y+h/2-10,CYAN,w-10);label(g,"Preview before you buy",x+w/2,y+h/2+3,MUTED,w-10);return;}
-        boolean view3D=RideShop3DPreviewScreen.available(p),audio=p.category()==RideShop.Category.SONG&&!p.song().isBlank();
-        boolean extra=view3D||audio,compact=h<70,masked=CosmeticProfile.rideTestMasked(p.id()),token=CosmeticProfile.plunderSecondsRemaining()>0;
+        boolean pack=RideShop.isPack(p),view3D=!pack&&RideShop3DPreviewScreen.available(p),audio=!pack&&p.category()==RideShop.Category.SONG&&!p.song().isBlank();
+        boolean extra=view3D||audio,compact=h<70,masked=RideShop.masked(p),token=CosmeticProfile.plunderSecondsRemaining()>0;
         int reserve=extra&&!compact?22:0,cx=x+w/2;label(g,p.name(),cx,y+(compact?4:9),WHITE,w-12);
         boolean isOwned=owned(p),isFilm=filmSong(p);
-        if(h>=106+reserve){int artH=Math.max(12,Math.min(140,h-88-reserve));preview(g,p,x+8,y+22,w-16,artH,System.nanoTime()/1_000_000L);
+        if(pack){
+            var members=RideShop.members(p);int count=members.size();
+            label(g,count+" SONGS • 20% OFF",cx,y+18,CYAN,w-10);
+            int available=Math.max(0,h-27-29),rowH=Math.max(8,Math.min(12,available/Math.max(1,count)));
+            for(int i=0;i<count;i++){
+                int yy=y+29+i*rowH;if(yy+8>y+h-27)break;
+                var m=members.get(i);boolean unlocked=owned(m);
+                label(g,(unlocked?"✓ ":"")+m.name(),cx,yy,unlocked?CYAN:WHITE,w-12);
+            }
+        }else if(h>=106+reserve){int artH=Math.max(12,Math.min(140,h-88-reserve));preview(g,p,x+8,y+22,w-16,artH,System.nanoTime()/1_000_000L);
             int textY=y+26+artH;multiline(g,p.description(),cx,textY,w-13,MUTED,2);label(g,status(p),cx,y+h-43-reserve,isOwned?CYAN:GOLD,w-12);
         }else if(h>=60+reserve){int artW=Math.max(22,w/3),artH=Math.max(10,h-46-reserve);preview(g,p,x+6,y+18,artW,artH,System.nanoTime()/1_000_000L);
             int tx=x+artW+10,tw=w-artW-15;if(h>=83+reserve)multiline(g,p.description(),tx+tw/2,y+19,tw,MUTED,1);label(g,status(p),tx+tw/2,y+h-38-reserve,isOwned?CYAN:GOLD,tw);
@@ -113,9 +128,12 @@ final class PartyRideShopScreen extends Screen {
         String action=isOwned?(isFilm?"OPEN COLLECTION":p.category()==RideShop.Category.SONG?"UNLOCKED":p.id().equals(RideShop.equipped(p.category()))?"EQUIPPED":"EQUIP"):"BUY • "+RideShop.price(p)+" B";
         if(RideShop.registeredDeadpool(p)){can=RideShop.canUseTheme(RideScenery.DEADPOOL);action=can?"USE IN DEADPOOL":"REGISTERED";}
         if(masked){can=token;action=token?"BUY • 0 B":"PLUNDER ONLY";}
+        final int displayedPackCost=token?0:RideShop.price(p);
+        if(pack){can=!isOwned&&(!masked||token)&&(token||CosmeticProfile.bingold()>=displayedPackCost);action=isOwned?"PACK OWNED":masked&&!token?"PLUNDER ONLY":"BUY PACK • "+displayedPackCost+" B";}
         final boolean ownedNow=isOwned;
         Runnable buy=()->{
             stopSongPreview();
+            if(pack){if(RideShop.activatePack(p,displayedPackCost))notice="Pack unlocked • "+RideShop.members(p).size()+" songs.";else notice="Pack price or availability changed. Review again.";return;}
             if(ownedNow&&isFilm){PartyRhythmRideScreen.openDisneyCollection(p.song());return;}
             if(RideShop.activate(p))notice=RideShop.registeredDeadpool(p)?"Registered katanas ready in Deadpool.":p.category()==RideShop.Category.SONG?"Chart unlocked.":"Equipped "+p.name();else notice="Could not complete purchase/equip.";
         };

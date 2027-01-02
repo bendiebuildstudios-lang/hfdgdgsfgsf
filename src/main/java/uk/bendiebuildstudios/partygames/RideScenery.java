@@ -13,7 +13,7 @@ public enum RideScenery {
     WINTER("Winter Wonderland"), SUNSET("Sunset Speedway"), RETRO("Retro Arcade"),
     HAUNTED("Haunted Mansion"), DEADPOOL("Deadpool"), FRUITNINJA("Fruit Ninja"),
     DISNEY_STITCH("Lilo & Stitch"), DISNEY_BIGHERO("Big Hero 6"), DISNEY_CARS("Cars"),
-    DISNEY_PIRATES("Pirates of the Caribbean"), DISNEY_AVENGERS("The Avengers"), DISNEY_UP("Up"), DISNEY_TOYSTORY("Toy Story");
+    DISNEY_PIRATES("Pirates of the Caribbean"), DISNEY_AVENGERS("The Avengers"), DISNEY_UP("Up"), DISNEY_TOYSTORY("Toy Story"), DISNEY_TANGLED("Tangled");
     enum Dimension { TWO_D("2D"), THREE_D("3D"), SCENIC_3D("Scenic3D"), EXTREME_3D("3D EXTREME"); final String title; Dimension(String title){this.title=title;} static Dimension parse(String value){return switch(value.trim().toLowerCase(Locale.ROOT).replace(" ","").replace("_","").replace("-","")){case "2d"->TWO_D;case "3d"->THREE_D;case "scenic","scenic3d","curved3d"->SCENIC_3D;case "extreme","3dextreme","extreme3d"->EXTREME_3D;default->throw new IllegalArgumentException("Expected 2D, 3D, Scenic3D or 3D EXTREME.");};} }
     Dimension legacyDimension(){return this==WORLD?Dimension.THREE_D:premium()?Dimension.THREE_D:Dimension.TWO_D;}
     boolean supportsDimension(Dimension mode){return mode!=null&&mode!=Dimension.SCENIC_3D&&((this!=WORLD&&this!=IMMERSIVE&&this!=UFO)||mode!=Dimension.EXTREME_3D)&&((!collectionOnly()&&this!=DEADPOOL)||mode==Dimension.TWO_D||mode==Dimension.THREE_D);}
@@ -216,7 +216,7 @@ public enum RideScenery {
             }
             case DEADPOOL->deadpoolMotif(p,x,y,s,side,variant);
             case FRUITNINJA->fruitMotif(p,x,y,s,side,variant);
-            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY->RideDisneyScenery.motif2D(this,p,x,y,s,variant);
+            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY,DISNEY_TANGLED->RideDisneyScenery.motif2D(this,p,x,y,s,variant);
             case MEGAPARTY->{}
         }
     }
@@ -284,7 +284,7 @@ public enum RideScenery {
             case HAUNTED->{top=0xff090e22;bottom=0xff303c52;ground=0xff222033;}
             case DEADPOOL->{top=0xff130c16;bottom=0xff65323f;ground=0xff292630;}
             case FRUITNINJA->{top=0xff46768c;bottom=0xffedb876;ground=0xff546841;}
-            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY->{int[] c=RideDisneyScenery.palette(this);top=c[0];bottom=c[1];ground=c[2];}
+            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY,DISNEY_TANGLED->{int[] c=RideDisneyScenery.palette(this);top=c[0];bottom=c[1];ground=c[2];}
             default->{}
         }
         sky(p,w,h,top,bottom);box(p,0,hy,w,h-hy,ground);
@@ -325,7 +325,7 @@ public enum RideScenery {
             case FRUITNINJA->{disc(p,cx,hy/3,Math.max(5,h/16),Math.max(5,h/16),0xfff9d79e);
                 for(int side:SIDES)for(int j=0;j<5;j++){int xx=cx+side*(w/8+j*w/12),bh=h*(7+(j*7)%18)/100;for(int k=0;k<4;k++){int y=hy-bh+k*bh/4,bw=Math.max(4,(k+1)*w/55);box(p,xx-bw/2,y,bw,Math.max(1,bh/4),0xff5f8c6b);}}
             }
-            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY->{for(int j=0;j<10;j++){int x=(j%5+1)*w/11+(j<5?0:w/2),size=Math.max(2,h/26+(j%3)*h/80);RideDisneyScenery.motif2D(this,p,x,hy,size,(j*7+4)%12);}}
+            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY,DISNEY_TANGLED->{for(int j=0;j<10;j++){int x=(j%5+1)*w/11+(j<5?0:w/2),size=Math.max(2,h/26+(j%3)*h/80);RideDisneyScenery.motif2D(this,p,x,hy,size,(j*7+4)%12);}}
             case CANDYLAND->{for(int j=0;j<6;j++){int x=(j*w/5+scale*2)%w,y=hy/3+(j%2)*scale;disc(p,x,y,scale*3,scale,CANDY[j%CANDY.length]);}}
             default->{}
         }

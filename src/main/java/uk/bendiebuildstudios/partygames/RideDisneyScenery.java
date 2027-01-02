@@ -12,6 +12,7 @@ final class RideDisneyScenery {
         case DISNEY_AVENGERS->new int[]{0xff101e43,0xff486d9d,0xff293b5b,0xff57cce9,0xff9caabb};
         case DISNEY_TOYSTORY->new int[]{0xff79b9df,0xfff6de9a,0xffa88c64,0xffd94b45,0xff406ba6};
         case DISNEY_UP->new int[]{0xff78b9d7,0xfff6d6a1,0xff6c9d62,0xffed7474,0xffb48b5e};
+        case DISNEY_TANGLED->new int[]{0xff8fafd0,0xffe8cdad,0xff5a925a,0xffffd176,0xff8b5d9d};
         default->throw new IllegalArgumentException("Not a collection film");
     };}
     private static final int WHITE=0xffe9e7dc,INK=0xff242c35,LEAF=0xff44794f;
@@ -71,6 +72,12 @@ final class RideDisneyScenery {
                 case 7->{p.b(-.85f,0,-.6f,1.7f,.26f,1.2f,b);p.b(-.56f,.26f,-.43f,1.12f,.65f,.86f,0xffa1c847);orb(p,0,1.26f,0,.54f,0xff91b43d);p.b(-.31f,1.30f,-.51f,.62f,.12f,.08f,WHITE);for(int j=-1;j<=1;j++)p.b(j*.22f-.04f,1.30f,-.54f,.08f,.12f,.06f,INK);}
                 case 9->{post(p,0,2.22f,b);orb(p,0,2.2f,0,.73f,0xffe7d2a4);p.b(-.73f,2.5f,-.2f,1.46f,.19f,.4f,a);p.b(-.40f,2.68f,-.24f,.8f,.25f,.48f,a);}
                 default->{p.b(-1.05f,0,-.56f,2.1f,.84f,1.12f,0xffb87a4b);for(int j=-1;j<=1;j++)orb(p,j*.55f,.98f,0,.30f,BALLOONS[(j+7)%5]);}
+            }}
+            case DISNEY_TANGLED->{switch(n%4){
+                case 0->house(p,0xffe7c48c,0xff78598c,0xffffd176,1.12f+n*.05f);
+                case 1->tower(p,0xffb5a28a,0xff81618e,n);
+                case 2->{arch(p,0xffa8845b,0xffffd176);orb(p,.25f,2.1f+n*.035f,0,.22f,0xfff6b951);}
+                default->{post(p,0,1.8f+n*.04f,0xff956740);orb(p,0,1.7f+n*.04f,0,.53f,0xff66975d);orb(p,.55f,1.45f,0,.24f,0xffffd176);}
             }}
             default->{}
         }

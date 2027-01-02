@@ -684,6 +684,48 @@ public final class CosmeticProfile {
         DATA.clear();DATA.putAll(before);PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(priorOwned);return false;
     }
 
+    private static boolean validRidePack(Map<String,Integer> prices){
+        if(prices==null||prices.size()<2||prices.size()>4)return false;
+        for(var e:prices.entrySet())if(!RideOwnershipMask.rideId(e.getKey())||!e.getKey().startsWith("ride_song_")||e.getValue()==null||e.getValue()<0||e.getValue()>1000000)return false;
+        return true;
+    }
+    private static boolean ownedRidePackEntry(String id){
+        return RideOwnershipMask.masked(DATA,id)?PLUNDER_OWNED.contains(id):developerUnlocks||PLUNDER_OWNED.contains(id)||permanentOwned(id);
+    }
+    /** Normal remaining bundle price, ignoring the temporary token for display. */
+    static synchronized int rideSongPackPrice(Map<String,Integer> prices){
+        load();expirePlunderTokenIfNeeded();migrateLegacyPass();if(!validRidePack(prices))return -1;
+        long subtotal=0;
+        for(var e:prices.entrySet())if(!ownedRidePackEntry(e.getKey())){
+            int p=shopPrice(e.getKey(),e.getValue());if(p<0||p>1000000)return -1;subtotal+=p;
+        }
+        return RideArtistPacks.discountedTotal(subtotal);
+    }
+    /** Single atomic transaction for selected paid chart-group entitlements.
+     * The supplied expected cost is the amount the user saw before clicking. */
+    static synchronized boolean buyRideSongPack(Map<String,Integer> prices,int expectedCost){
+        load();expirePlunderTokenIfNeeded();migrateLegacyPass();if(!validRidePack(prices)||expectedCost<0)return false;
+        boolean temporary=plunderActive();var missing=new java.util.TreeSet<String>();long subtotal=0;
+        for(var e:prices.entrySet()){
+            String id=e.getKey();if(ownedRidePackEntry(id))continue;
+            if(RideOwnershipMask.masked(DATA,id)&&!temporary)return false;
+            int p=shopPrice(id,e.getValue());if(p<0||p>1000000)return false;
+            subtotal+=p;missing.add(id);
+        }
+        int cost=temporary?0:RideArtistPacks.discountedTotal(subtotal);
+        if(cost!=expectedCost||cost>bingold())return false;
+        if(missing.isEmpty())return true;
+        Properties before=new Properties();before.putAll(DATA);Set<String> oldTemporary=new HashSet<>(PLUNDER_OWNED);
+        if(temporary){
+            PLUNDER_OWNED.addAll(missing);DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));
+        }else{
+            DATA.setProperty("bingold",Integer.toString(bingold()-cost));
+            for(String id:missing)DATA.setProperty("owned."+id,"true");
+        }
+        if(save()){rideOwnershipEpoch++;return true;}
+        DATA.clear();DATA.putAll(before);PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(oldTemporary);return false;
+    }
+
     public static synchronized boolean buyOrEquip(String id, int price) {
         load();if(RideOwnershipMask.masked(DATA,id))return false;
         if(id==null||id.isBlank()||price<0)return false;

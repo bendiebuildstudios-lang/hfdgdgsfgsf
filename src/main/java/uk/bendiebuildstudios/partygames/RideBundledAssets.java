@@ -28,7 +28,18 @@ final class RideBundledAssets {
         Map.entry("bs_6307",new Audio(10734380,"67c325f42b900bee83ec106f23623fb7d8f2801d6e44a36c0f6dcd94717572fd",1048576)),
         Map.entry("bs_865",new Audio(3941615,"123bcd963f9bde37eaa71f9bbba95f100f49d9e7e0c3a9629c75b6beefd36f5a",1048576)),
         Map.entry("bs_1b51",new Audio(1960158,"adae469749dce44306114e3727c82fd9287b9d22a0102ee389902a2b41039c7a",1048576)),
-        Map.entry("bs_525b",new Audio(2251226,"d21e8f2c00f2bc3c924646647c0861db9f5fe4daf642b57af2cb31670fa91620",1048576)));
+        Map.entry("bs_525b",new Audio(2251226,"d21e8f2c00f2bc3c924646647c0861db9f5fe4daf642b57af2cb31670fa91620",1048576)),
+        Map.entry("bs_139b",new Audio(3516316,"fd1b20df4094be68cbba38b00c551bbe7719906f7edd30b7a31fdeee58fb7e99",1048576)),
+        Map.entry("bs_ed6c",new Audio(9283260,"cb522092530ce440ab664e722010a6707b1af8f5ee06dc73648de9eecee368bc",1048576)),
+        Map.entry("bs_456",new Audio(2928918,"ea3268d10ac6575ed14956e1903c800e50f600745692459266b5c272080a29d3",1048576)),
+        Map.entry("bs_c384",new Audio(2271123,"1e133c5ec26dae6ce9cfd209cadc8617a20b3eaa5c65153afd1a97ea5d3b38ae",1048576)),
+        Map.entry("bs_366dd",new Audio(3404579,"00b9b3a6537ee6371bdda7ff4dddeba603a196f4821a7fd4c851053c80bd4f42",1048576)),
+        Map.entry("bs_2bb7",new Audio(4344007,"50ae3b2792a08127f77f471727a7bc9aebf8c4f7b05ab145b3587cba5b79e9c4",1048576)),
+        Map.entry("bs_42277",new Audio(9633488,"ba3db2c0974f7025976b4feb01d2cd1439d93d2352ef7ccef279baa4a09b9997",1048576)),
+        Map.entry("bs_53abb",new Audio(5230379,"05eb87b41c2f89ae58761af108d9160d664a1391ec15632d08742ef4660d8b45",1048576)),
+        Map.entry("bs_45322",new Audio(8537409,"ee8702c427e3f4c9bc8915c4d3bc7815fb023e81f601c50c4577c473e71ac13a",1048576)),
+        Map.entry("bs_53397_native",new Audio(9024058,"5deea76a2160b6bdb8203dad6b3f9df37dda84bd599d05e96b9cfb42afa08c47",1048576)),
+        Map.entry("bs_4ddff",new Audio(2106313,"a371a5111e09fa42a113c6f5f6998afd2a3682b3c1a4472d8d06ffc6bf477783",1048576)));
     private static final Map<String,String> ALIASES=Map.ofEntries(
         Map.entry("bs_487aa","import_empty_out_your_pockets"),Map.entry("bs_d91b","import_sunflower"),Map.entry("bs_770","import_sorry"),
         Map.entry("bs_4324c","import_lucid_dreams"),Map.entry("bs_167ec","import_robbery"),Map.entry("bs_3742e","import_what_just_happened"),

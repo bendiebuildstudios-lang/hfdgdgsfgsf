@@ -5,7 +5,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 p="$tmp/src/uk/bendiebuildstudios/partygames"
 mkdir -p "$p" "$tmp/src/net/fabricmc/loader/api" "$tmp/src/net/minecraft/world/item" "$tmp/config"
-cp src/main/java/uk/bendiebuildstudios/partygames/{CosmeticProfile,CrateAnimationPlan,CheckerCatalog,TntTagCatalog,BuildBattleWallCatalog}.java "$p/"
+cp src/main/java/uk/bendiebuildstudios/partygames/{CosmeticProfile,CrateAnimationPlan,CheckerCatalog,TntTagCatalog,BuildBattleWallCatalog,RideOwnershipMask,RideArtistPacks,RideSongEntitlements,RideSongGroups}.java "$p/"
 cat > "$tmp/src/net/fabricmc/loader/api/FabricLoader.java" <<'STUB'
 package net.fabricmc.loader.api;
 public final class FabricLoader {

@@ -26,6 +26,25 @@ public class TowerFullCoverageSmoke {
         var broad=List.of(List.of("radius face one"),List.of("radius face two"));
         var selection=TowerSideProjection.choosePrioritized(direct,broad,TowerCoverageBudget.slots(36864,3,36864,true));
         check(selection.selected().size()==3&&selection.missedFaces()==0,"full marker allocation");
+        // Standard preview must be an exact ordered prefix even if FULL discovers
+        // an alternate coarse representation of the same already visible face.
+        record Tile(String face,int sample,int priority){}
+        var standard=new ArrayList<Tile>();
+        for(int i=0;i<36864;i++)standard.add(new Tile("base"+(i/16),i,2));
+        var discoveries=new ArrayList<Tile>();
+        discoveries.add(new Tile("base0",999999,0)); // never replace a known tile or UV
+        for(int i=0;i<16;i++)discoveries.add(new Tile("upper-right",i,0));
+        for(int i=0;i<13000;i++)discoveries.add(new Tile("missing"+(i/2),i,1));
+        var additive=TowerCoverageBudget.augment(standard,discoveries,Tile::face,Comparator.comparingInt(group->group.getFirst().priority()),49152);
+        check(additive.tiles().subList(0,standard.size()).equals(standard),"all 36,864 original tiles and UVs preserved exactly");
+        check(additive.tiles().size()<=49152&&additive.extraTiles()<=12288,"never disable detail globally");
+        check(additive.tiles().stream().filter(x->x.face().equals("upper-right")).count()==16,"upper-right group receives complete priority");
+        check(additive.tiles().stream().noneMatch(x->x.sample()==999999),"alternate coarse replacement ignored");
+        check(additive.skippedFaces()>0,"actual bounded diagnostic omission reported");
+        var capped=TowerCoverageBudget.augment(standard,discoveries,Tile::face,Comparator.comparingInt(group->group.getFirst().priority()),36864);
+        check(capped.tiles().equals(standard)&&capped.extraTiles()==0,"no spare means unchanged standard");
+        check(TowerCoverageBudget.standardPreference("36000")==36000&&TowerCoverageBudget.standardPreference("48000")==48000,"explicit numeric local choices");
+        check(TowerCoverageBudget.standardPreference("full")==36000&&TowerCoverageBudget.standardPreference("unlimited")==36000&&TowerCoverageBudget.standardPreference("49152")==36000,"unsafe diagnostic or invalid preference resets to known good");
         // A marker directly below a slab must light the actual underside, not a fake full cube.
         var underside=new TowerPerspectiveProjection.Face(-126,3,10,0,-1,0);
         var seed=new TowerProjectionMarkers.Seed(44,62,22);
@@ -45,7 +64,7 @@ public class TowerFullCoverageSmoke {
         check(TowerProjectionLight.color(dark,1.65,null,.2,false,true)==0,"black stays unlit");
         check(TowerProjectionLight.color(dark,1.65,null,.2,true,true)==TowerProjectionLight.color(dark,1.65,null,.2,true),"dark mask unchanged");
         check(TowerProjectionLight.color(dim,1.65,null,.2,false,false)==original,"off preserves baseline");
-        System.out.println("Tower full coverage, atlas fallback, lower slabs, and source-light regression passed");
+        System.out.println("Tower coverage discovery, exact standard preservation, bounded detail atlas, lower slabs and source-light regression passed");
     }
 }
 JAVA

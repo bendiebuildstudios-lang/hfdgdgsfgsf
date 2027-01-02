@@ -27,7 +27,8 @@ final class RideShop {
         new Product("ride_environment_fruitninja",Category.ENVIRONMENT,"Fruit Ninja","Premium fruit-slicing ride • knives and varied fruit",2200,0xffea6c42,0xff68b64e,RideScenery.FRUITNINJA,"")
     );
     static final int DEFAULT_SONG_PRICE=100;
-    private static List<Product> songs=List.of();
+    private static List<Product> songs=List.of(),artistPacks=List.of();
+    private static Map<String,List<Product>> packMembers=Map.of();
     private static Map<String,String> entitlementByChart=Map.of();
     private RideShop(){}
     static String key(Category c){return c.name().toLowerCase(Locale.ROOT);}
@@ -40,14 +41,14 @@ final class RideShop {
         return new Product(DEADPOOL_SNAPSHOT,Category.SABER,"Deadpool • Custom Katanas",description+" • registered held-item model, Deadpool only",0,0xffff355b,0xff31b8ff,null,"");
     }
     static List<Product> products(Category c){
-        if(c==Category.SONG)return songs;
+        if(c==Category.SONG){var rows=new ArrayList<Product>(artistPacks);rows.addAll(songs);return List.copyOf(rows);}
         List<Product> result=new ArrayList<>(ITEMS.stream().filter(p->p.category()==c).toList());
         if(c==Category.SABER){result.removeIf(p->!p.id().equals("ride_saber_classic")&&!CosmeticProfile.isOwned(p.id())&&!p.id().equals(equipped(Category.SABER)));result.addAll(RideCustomSabers.products());Product custom=deadpoolSnapshot();if(custom!=null)result.add(custom);}
         return List.copyOf(result);
     }
     /** The Disney collection is free and belongs in the play browser, never the shop. */
     static List<Product> disneyProducts(){return List.of();}
-    static Product product(String id){if(DEADPOOL_SNAPSHOT.equals(id))return deadpoolSnapshot();Product personal=RideCustomSabers.product(id);if(personal!=null)return personal;return ITEMS.stream().filter(p->p.id().equals(id)).findFirst().orElseGet(()->songs.stream().filter(p->p.id().equals(id)).findFirst().orElse(null));}
+    static Product product(String id){if(DEADPOOL_SNAPSHOT.equals(id))return deadpoolSnapshot();var pack=artistPacks.stream().filter(p->p.id().equals(id)).findFirst().orElse(null);if(pack!=null)return pack;Product personal=RideCustomSabers.product(id);if(personal!=null)return personal;return ITEMS.stream().filter(p->p.id().equals(id)).findFirst().orElseGet(()->songs.stream().filter(p->p.id().equals(id)).findFirst().orElse(null));}
     static void updateSongs(List<Product> entries){songs=entries.stream().filter(Objects::nonNull).filter(p->p.category()!=Category.SONG||PartyRhythmRide.disneyTheme(p.song())==null).sorted(Comparator.comparing(Product::name,String.CASE_INSENSITIVE_ORDER).thenComparing(Product::id)).toList();}
     static void updateSongCatalog(RideSongEntitlements.Catalog catalogue){
         var rows=new ArrayList<Product>();
@@ -59,6 +60,17 @@ final class RideShop {
         }
         entitlementByChart=catalogue.entitlementByChart();
         updateSongs(rows);
+        var packs=new ArrayList<Product>();var members=new LinkedHashMap<String,List<Product>>();
+        for(var pack:RideArtistPacks.curate(catalogue.offers())){
+            var included=new ArrayList<Product>();
+            for(var offer:pack.songs())songs.stream().filter(s->s.id().equals(offer.entitlement())).findFirst().ifPresent(included::add);
+            if(included.size()<2)continue;
+            var names=included.stream().map(Product::name).toList();
+            int price=RideArtistPacks.discountedTotal(included.stream().mapToLong(Product::price).sum());
+            packs.add(new Product(pack.id(),Category.SONG,pack.artist()+" Pack",included.size()+" songs: "+String.join(" / ",names)+" • 20% off remaining titles",price,0xff9874d2,0xff72d9e6,null,""));
+            members.put(pack.id(),List.copyOf(included));
+        }
+        artistPacks=List.copyOf(packs);packMembers=Map.copyOf(members);
     }
     static Product song(String id,String title,int price){return song(id,title,"",price,null);}
     static Product song(String id,String title,String artist,int price,RideScenery film){
@@ -66,9 +78,13 @@ final class RideShop {
         String description=(artist==null||artist.isBlank()?"Authorized supplied chart":artist)+" • chart unlock • local supplied audio if installed";
         return new Product("ride_song_"+id,Category.SONG,title,description,price,0xff5596c8,0xff6ecda2,film,id);
     }
-    static boolean owned(Product p){return p.price()==0||CosmeticProfile.isOwned(p.id());}
+    static boolean isPack(Product p){return p!=null&&packMembers.containsKey(p.id());}
+    static List<Product> members(Product p){return p==null?List.of():packMembers.getOrDefault(p.id(),List.of());}
+    private static Map<String,Integer> packPrices(Product p){var prices=new LinkedHashMap<String,Integer>();for(var m:members(p))prices.put(m.id(),m.price());return Map.copyOf(prices);}
+    static boolean masked(Product p){return isPack(p)?members(p).stream().anyMatch(m->!owned(m)&&CosmeticProfile.rideTestMasked(m.id())):CosmeticProfile.rideTestMasked(p.id());}
+    static boolean owned(Product p){return isPack(p)?members(p).stream().allMatch(RideShop::owned):p.price()==0||CosmeticProfile.isOwned(p.id());}
     static boolean songUnlocked(String id){return "practice".equals(id)||id!=null&&(PartyRhythmRide.disneyTheme(id)!=null||CosmeticProfile.isOwned(entitlementByChart.getOrDefault(id,"ride_song_"+id)));}
-    static int price(Product p){return p.price()==0?0:CosmeticProfile.shopPrice(p.id(),p.price());}
+    static int price(Product p){if(isPack(p)){int price=CosmeticProfile.rideSongPackPrice(packPrices(p));return price<0?Integer.MAX_VALUE:price;}return p.price()==0?0:CosmeticProfile.shopPrice(p.id(),p.price());}
     static String equipped(Category c){return CosmeticProfile.rideEquipment(key(c),"ride_"+key(c)+"_classic");}
     static Product premiumTheme(RideScenery theme){return theme==RideScenery.DEADPOOL?product("ride_environment_deadpool"):theme==RideScenery.FRUITNINJA?product("ride_environment_fruitninja"):null;}
     static boolean canUseTheme(RideScenery theme){if(theme!=null&&theme.collectionOnly())return false;var p=premiumTheme(theme);return p==null||owned(p);}
@@ -76,8 +92,14 @@ final class RideShop {
     static boolean customSaber(){return !weaponStyle().equals("ride_saber_classic");}
     static int saberColor(int side){if(PartyRhythmRide.currentTheme().premium())return side==0?0xffff355b:0xff31b8ff;Product p=product(equipped(Category.SABER));return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
     static int blockColor(int side){if(PartyRhythmRide.currentTheme().premium())return side==0?0xffff355b:0xff31b8ff;Product p=product(equipped(Category.BLOCK));return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
+    static boolean activatePack(Product p,int displayedCost){
+        if(!isPack(p)||PartyRhythmRide.active()||!p.equals(product(p.id())))return false;
+        if(!CosmeticProfile.buyRideSongPack(packPrices(p),displayedCost))return false;
+        PartyRhythmRide.refreshSongLibrary();return true;
+    }
     static boolean activate(Product p){
         if(p==null||PartyRhythmRide.active())return false;
+        if(isPack(p))return activatePack(p,CosmeticProfile.plunderSecondsRemaining()>0?0:price(p));
         // Registered held snapshots are free and already active whenever Deadpool is the actual scenery.
         // Never write the general saber equipment or charge Bingold for this local item.
         if(registeredDeadpool(p))return PartyRhythmRideCosmetics.hasDeadpoolSnapshot()&&canUseTheme(RideScenery.DEADPOOL)&&PartyRhythmRide.selectTheme(RideScenery.DEADPOOL,RideScenery.Dimension.THREE_D);

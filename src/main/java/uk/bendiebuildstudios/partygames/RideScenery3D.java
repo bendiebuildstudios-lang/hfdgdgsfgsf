@@ -136,7 +136,7 @@ final class RideScenery3D {
         case HAUNTED->new int[]{0xff222940,0xff343144,0xff252536,0xffb7c6cf};
         case DEADPOOL->new int[]{0xff3a192b,0xff28232a,0xff32232e,0xffca5364};
         case FRUITNINJA->new int[]{0xffc9bb83,0xff576944,0xff657e59,0xfff0cf78};
-        case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY->{int[] c=RideDisneyScenery.palette(theme);yield new int[]{c[1],c[2],c[0],c[3]};}
+        case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY,DISNEY_TANGLED->{int[] c=RideDisneyScenery.palette(theme);yield new int[]{c[1],c[2],c[0],c[3]};}
         default->new int[]{0xff000000,0xff000000,0xff000000,0xff000000};
     };}
     private static Geometry buildExtreme(RideScenery theme){
@@ -223,7 +223,7 @@ final class RideScenery3D {
             case HAUNTED->{sky=0xff222940;floor=0xff343144;wall=0xff252536;}
             case DEADPOOL->{sky=0xff3a192b;floor=0xff28232a;wall=0xff32232e;}
             case FRUITNINJA->{sky=0xffc9bb83;floor=0xff576944;wall=0xff657e59;}
-            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY->{int[] c=RideDisneyScenery.palette(theme);sky=c[1];floor=c[2];wall=c[0];}
+            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY,DISNEY_TANGLED->{int[] c=RideDisneyScenery.palette(theme);sky=c[1];floor=c[2];wall=c[0];}
         }
         // Enclosed virtual scenery prevents real hotel walls/sky from leaking through the backdrop.
         b(p,-10f,-1.82f,-4f,20f,.12f,47f,floor);
@@ -385,7 +385,7 @@ final class RideScenery3D {
             }
             case DEADPOOL->deadpoolMotif(p,x,z,side,variant);
             case FRUITNINJA->fruitMotif(p,x,z,side,variant);
-            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY->RideDisneyScenery.motif3D(theme,p,x,z,variant);
+            case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY,DISNEY_TANGLED->RideDisneyScenery.motif3D(theme,p,x,z,variant);
             case MEGAPARTY->{}
         }
     }

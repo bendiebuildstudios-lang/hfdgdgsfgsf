@@ -81,6 +81,13 @@ final class RideFilmRoute {
             scene(0x6f9ba5,0x7c9d72,0xb2c2a5,0x728b76,0x536c59,0xdad7a2,Kind.MOUNTAIN,Kind.CAMP),
             scene(0x80abbd,0x729a77,0xb0ccbe,0x698a7c,0x8cc4ca,0xc4f0ed,Kind.WATERFALL,Kind.MOUNTAIN),
             scene(0xe5b188,0x91ac73,0xe7d9a9,0xba9867,0xa27663,0xf7d68d,Kind.CAMP,Kind.HOUSE)));
+        ROUTES.put(RideScenery.DISNEY_TANGLED,List.of(
+            scene(0x86bcd5,0x76a467,0xb6d3a2,0xa68764,0x846194,0xffd47a,Kind.HOUSE,Kind.FLOWERS),
+            scene(0xabc5b8,0x789963,0xd5c7ac,0x9d795b,0xa36b59,0xf9d48d,Kind.TAVERN,Kind.CAMP),
+            scene(0x739eb2,0x557f56,0x9fbba9,0x9b8c7e,0x6e5284,0xffcd77,Kind.HOUSE,Kind.MOUNTAIN),
+            scene(0xd1b293,0x9f956d,0xf3d6af,0xd1b084,0x825b90,0xf6c56d,Kind.HOUSE,Kind.GATE),
+            scene(0x77618c,0x635c79,0xc58a95,0xb49166,0x9870a8,0xffd37e,Kind.DOCK,Kind.BALLOONS),
+            scene(0x35345d,0x515069,0x705b80,0x8e7194,0xa481ac,0xffca58,Kind.BALLOONS,Kind.HOUSE)));
         ROUTES.put(RideScenery.DEADPOOL,List.of(
             scene(0x4b3447,0x3e3740,0x745160,0x5d414c,0xaa3f4f,0xe3a293,Kind.ALLEY,Kind.MERC),
             scene(0x62444c,0x514046,0x88636a,0x765c5d,0xbd4a55,0xf0b08b,Kind.WAREHOUSE,Kind.VAULT),
@@ -267,6 +274,7 @@ final class RideFilmRoute {
         if(theme==RideScenery.DEADPOOL){RideDeadpoolRoute.draw3D(p,time,duration,true,pulse);return;}
         if(theme==RideScenery.DISNEY_CARS){RideCarsRoute.draw3D(p,time,duration,true,pulse);return;}
         if(theme==RideScenery.DISNEY_STITCH){RideStitchRoute.draw3D(p,time,duration,true,pulse);return;}
+        if(theme==RideScenery.DISNEY_TANGLED){RideTangledRoute.draw3D(p,time,duration,true,pulse);return;}
         if(theme==RideScenery.DISNEY_TOYSTORY){ToyStoryRideRoute.draw3D(p,time,duration,true,pulse);return;}
         int sky=sceneColor(theme,time,duration,0),floor=sceneColor(theme,time,duration,1),horizon=sceneColor(theme,time,duration,2);
         float width=extreme?14:12,ceiling=extreme?15:12;
@@ -287,6 +295,7 @@ final class RideFilmRoute {
         if(theme==RideScenery.DISNEY_PIRATES){PiratesRideRoute.draw2D(target,w,h,time,duration,pulse);return;}
         if(theme==RideScenery.DEADPOOL){RideDeadpoolRoute.draw2D(target,w,h,time,duration,pulse);return;}
         if(theme==RideScenery.DISNEY_STITCH){RideStitchRoute.draw2D(target,w,h,time,duration,pulse);return;}
+        if(theme==RideScenery.DISNEY_TANGLED){RideTangledRoute.draw2D(target,w,h,time,duration,pulse);return;}
         if(theme==RideScenery.DISNEY_TOYSTORY){ToyStoryRideRoute.draw2D(target,w,h,time,duration,pulse);return;}
         if(w<12||h<12)return;
         RideScenery.Paint p=(x,y,bw,bh,c)->{int x0=Math.max(0,x),y0=Math.max(0,y),x1=Math.min(w,x+bw),y1=Math.min(h,y+bh);if(x1>x0&&y1>y0)target.rect(x0,y0,x1-x0,y1-y0,c);};

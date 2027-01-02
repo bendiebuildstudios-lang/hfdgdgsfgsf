@@ -27,14 +27,48 @@ import net.minecraft.util.RandomSource;
 public final class PartyNightShow {
     private static final long COUNTDOWN=4000,END=NightShowFrames.END_MS;
     private static final int FULL_BRIGHT=15728880,MAX_CELLS=4096,MAX_HD_CELLS=16384,MAX_SURFACE_CELLS=36000;
-    private static int surfaceTileBudget=MAX_SURFACE_CELLS;
+    private static final java.nio.file.Path BUDGET_PREF=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("partygames-tower-budget.txt");
+    private static int surfaceTileBudget=readBudgetPreference();
+    private static boolean coverageDiscovery;
+    private static int fullBaselineTiles=-1,fullAddedTiles,fullSkippedFaces;
+    private record ProtectedBaseline(PartyNightShowSetup.Stage stage,Object world,TowerSurveyModel.WorldView survey,int width,int height,int budget,List<Cell> tiles,Set<Long> missing){}
+    private static ProtectedBaseline protectedBaseline;
     private static boolean fullCoverage=false,faceEnhance=true;
-    private static String budgetLabel(){return fullCoverage?"FULL (coverage first)":Integer.toString(surfaceTileBudget);}
+    private static String budgetLabel(){return fullCoverage?"FULL (safe additive; base "+surfaceTileBudget+(fullBaselineTiles<0?"":", retained "+fullBaselineTiles+", added "+fullAddedTiles+", omitted faces "+fullSkippedFaces)+")":Integer.toString(surfaceTileBudget);}
+    private static int readBudgetPreference(){
+        try{return TowerCoverageBudget.standardPreference(java.nio.file.Files.isRegularFile(BUDGET_PREF)?java.nio.file.Files.readString(BUDGET_PREF):null);}
+        catch(Exception e){return MAX_SURFACE_CELLS;}
+    }
+    private static boolean saveBudgetPreference(int value){
+        java.nio.file.Path tmp=null;
+        try{
+            java.nio.file.Files.createDirectories(BUDGET_PREF.getParent());
+            tmp=java.nio.file.Files.createTempFile(BUDGET_PREF.getParent(),"tower-budget-",".tmp");
+            java.nio.file.Files.writeString(tmp,Integer.toString(value));
+            try{java.nio.file.Files.move(tmp,BUDGET_PREF,java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+            catch(java.nio.file.AtomicMoveNotSupportedException e){java.nio.file.Files.move(tmp,BUDGET_PREF,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+            return true;
+        }catch(Exception e){return false;}
+        finally{if(tmp!=null)try{java.nio.file.Files.deleteIfExists(tmp);}catch(Exception ignored){}}
+    }
     private static int[] surfaceCounts(int[] desired,int slots,int existing){return fullCoverage?TowerCoverageBudget.refinement(desired,existing,TowerDetailAtlas.CAPACITY):TowerPerspectiveProjection.budget(desired,slots);}
     static int faceEnhance(int requested,FabricClientCommandSource src){if(requested!=0){faceEnhance=requested==2;detailStage=null;detailBucket=-1;}return feedback(src,"Tower character color enhancement: "+(faceEnhance?"ON":"OFF")+". Original dark regions and calibration retained.",true);}
     static int tileBudget(int requested,FabricClientCommandSource src){
-        if(requested!=0){if(stage!=null||pending!=null)return feedback(src,"Stop the show before changing the tile budget.",false);fullCoverage=requested<0;if(!fullCoverage)surfaceTileBudget=Math.max(MAX_SURFACE_CELLS,Math.min(48000,requested));invalidateProjectionGeometry();}
-        return feedback(src,fullCoverage?"Tower budget FULL: every discovered eligible face/patch retained; finer coloring is reduced before geometry is dropped, flat fallback if detail atlas is exceeded. Existing masks and world unchanged. Reset with /ashow budget 36000. Session-only.":"Tower tile budget: "+surfaceTileBudget+" (plus up to "+TowerSideProjection.SIDE_RESERVE+" supplemental side tiles). Use /ashow budget full for coverage-first diagnostic. Session-only; re-preview to compare.",true);
+        if(requested!=0){
+            if(stage!=null||pending!=null)return feedback(src,"Stop the show before changing the tile budget.",false);
+            if(requested<0){
+                if(!fullCoverage&&previewCellsStage!=null&&!previewCells.isEmpty()&&projectionPreviewWorld==Minecraft.getInstance().level)
+                    protectedBaseline=new ProtectedBaseline(previewCellsStage,projectionPreviewWorld,previewSurveyView,previewGridW,previewGridH,surfaceTileBudget,previewCells,Set.copyOf(missingMarkerChunks));
+                fullCoverage=true;
+            }
+            else{
+                int value=Math.max(MAX_SURFACE_CELLS,Math.min(48000,requested));
+                if(!saveBudgetPreference(value))return feedback(src,"Could not save local budget preference; previous mode retained.",false);
+                surfaceTileBudget=value;fullCoverage=false;protectedBaseline=null;
+            }
+            invalidateProjectionGeometry();
+        }
+        return feedback(src,fullCoverage?"Tower budget FULL (safe additive diagnostic): exact "+surfaceTileBudget+" standard geometry retained, then missing faces prioritized within the detail atlas. Full is session-only; /ashow budget 36000 restores and saves the known-good standard budget. No calibration, masks or world changes.":"Tower tile budget: "+surfaceTileBudget+" (plus up to "+TowerSideProjection.SIDE_RESERVE+" supplemental side tiles). Explicit numeric choices are saved locally; FULL is session-only. Re-preview to compare.",true);
     }
     private static final String TRACK="events/nightshow_avengers";
     private static final Identifier CANVAS=Identifier.fromNamespaceAndPath("partygames","textures/misc/nightshow_white.png");
@@ -92,6 +126,7 @@ public final class PartyNightShow {
         src.sendFeedback(Component.literal((ok?"§a":"§c")+message));return ok?1:0;
     }
     private static void notice(String message){
+        if(coverageDiscovery)return;
         var c=Minecraft.getInstance();if(c.player!=null)c.player.sendSystemMessage(Component.literal("§b"+message));
     }
     private static boolean hasProjection(PartyNightShowSetup.Stage s){return s!=null&&s.width()>=2&&s.height()>=2&&(s.projection().perspective()!=null||s.projection().angle()!=null||!s.facade().isEmpty());}
@@ -297,7 +332,7 @@ public final class PartyNightShow {
         if(!remote&&++ticks>=80){ticks=0;publish(true);}
     }
 
-    public static void hideProjectionPreview(){projectionPreviewName="";projectionPreviewWorld=null;projectionPreviewMs=-1;dronePreviewOnly=false;previewCellsStage=null;previewCoverageStage=null;previewCoverageMs=Long.MIN_VALUE;previewSurveyView=null;previewCells=List.of();}
+    public static void hideProjectionPreview(){protectedBaseline=null;projectionPreviewName="";projectionPreviewWorld=null;projectionPreviewMs=-1;dronePreviewOnly=false;previewCellsStage=null;previewCoverageStage=null;previewCoverageMs=Long.MIN_VALUE;previewSurveyView=null;previewCells=List.of();}
     private static boolean projectionPreviewVisible(){return !projectionPreviewName.isBlank()&&projectionPreviewWorld==Minecraft.getInstance().level;}
     static int projectionPreview(String name,FabricClientCommandSource src,long time){return startPreview(name,src,time,false);}
     static int dronePreview(String name,FabricClientCommandSource src,long time){return startPreview(name,src,time,true);}
@@ -312,10 +347,49 @@ public final class PartyNightShow {
     private static Set<TowerPerspectiveProjection.Face> seaExcludedFaces; // client layout pass only
     private static final Set<Long> missingMarkerChunks=new HashSet<>();
     private static long markerChunkRefreshAt;
-    static void invalidateProjectionGeometry(){previewCellsStage=null;previewCoverageStage=null;detailStage=null;detailBucket=-1;}
+    static void invalidateProjectionGeometry(){previewCellsStage=null;previewCoverageStage=null;detailStage=null;detailBucket=-1;fullBaselineTiles=-1;fullAddedTiles=fullSkippedFaces=0;}
     private static void noteMissingChunk(int x,int z){missingMarkerChunks.add(((long)(x>>4)<<32)|((z>>4)&0xffffffffL));}
     private static boolean loadedMarkerChunk(){var level=Minecraft.getInstance().level;if(level==null||missingMarkerChunks.isEmpty()||System.currentTimeMillis()<markerChunkRefreshAt)return false;markerChunkRefreshAt=System.currentTimeMillis()+1500;for(long key:missingMarkerChunks){int x=(int)(key>>32)<<4,z=(int)key<<4;if(level.hasChunkAt(new net.minecraft.core.BlockPos(x,0,z)))return true;}return false;}
     private static List<Cell> layout(PartyNightShowSetup.Stage current,int sourceW,int sourceH){
+        if(!fullCoverage)return layoutOnce(current,sourceW,sourceH);
+        // FULL used to reconstruct the entire tower differently, then disable all
+        // two-by-two detail when the atlas overflowed. The standard map is now an
+        // immutable prefix; candidates can only append previously absent faces.
+        List<Cell> baseline;
+        var saved=protectedBaseline;
+        if(saved!=null&&saved.stage()==current&&saved.world()==Minecraft.getInstance().level&&saved.width()==sourceW&&saved.height()==sourceH&&saved.budget()==surfaceTileBudget&&java.util.Objects.equals(saved.survey(),TowerSurveyEditor.surveyView())){
+            baseline=saved.tiles();missingMarkerChunks.clear();missingMarkerChunks.addAll(saved.missing());
+        }else{
+            fullCoverage=false;
+            try{baseline=layoutOnce(current,sourceW,sourceH);}finally{fullCoverage=true;}
+        }
+        fullBaselineTiles=baseline.size();fullAddedTiles=fullSkippedFaces=0;
+        if(current==null||baseline.size()>=TowerDetailAtlas.CAPACITY){
+            notice("FULL: standard geometry retained; no spare detail atlas slots.");
+            return baseline;
+        }
+        var pendingChunks=new HashSet<>(missingMarkerChunks);
+        List<Cell> candidate;
+        coverageDiscovery=true;
+        try{candidate=layoutOnce(current,sourceW,sourceH);}
+        catch(RuntimeException ex){coverageDiscovery=false;notice("FULL discovery could not complete; exact standard geometry retained.");return baseline;}
+        finally{coverageDiscovery=false;missingMarkerChunks.addAll(pendingChunks);seaExcludedFaces=null;}
+        // Direct saved marker-facing patches first, then calibrated upper source
+        // rows. Entire face groups are appended without replacing known geometry.
+        var seeds=new HashSet<>(current.markers().glowSeeds());
+        java.util.function.ToIntFunction<List<Cell>> rank=group->{
+            var f=group.getFirst().face();
+            boolean direct=f!=null&&TowerProjectionMarkers.pointsToward(seeds,f.x()-current.minX(),f.y()-current.minY(),f.z()-current.minZ(),f.nx(),f.ny(),f.nz());
+            boolean upper=group.stream().anyMatch(tile->tile.pixel()/sourceW<(int)Math.ceil(sourceH*.42));
+            return direct?0:upper?1:2;
+        };
+        var priority=Comparator.<List<Cell>>comparingInt(rank).thenComparingInt(group->-group.getFirst().face().y());
+        var added=TowerCoverageBudget.augment(baseline,candidate,Cell::face,priority,TowerDetailAtlas.CAPACITY);
+        fullAddedTiles=added.extraTiles();fullSkippedFaces=added.skippedFaces();
+        notice("FULL additive: "+baseline.size()+" exact standard tiles retained; "+added.extraTiles()+" tiles on "+added.addedFaces()+" new faces, "+added.skippedFaces()+" faces omitted at the detail atlas limit. Existing colors, masks and calibration unchanged.");
+        return added.tiles();
+    }
+    private static List<Cell> layoutOnce(PartyNightShowSetup.Stage current,int sourceW,int sourceH){
         missingMarkerChunks.clear();seaExcludedFaces=current!=null&&!current.markers().sea().isEmpty()?new HashSet<>():null;
         var result=layoutSurface(current,sourceW,sourceH);
         if(current==null||(current.exclusions().isEmpty()&&current.markers().sea().isEmpty()))return result;

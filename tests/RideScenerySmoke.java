@@ -12,7 +12,7 @@ public final class RideScenerySmoke {
         return new Frame(hash[0],count[0]);
     }
     public static void main(String[] args){
-        if(RideScenery.values().length!=21||RideScenery.parse("mega_party")!=RideScenery.MEGAPARTY)throw new AssertionError("Theme entry points");
+        if(RideScenery.values().length!=22||RideScenery.parse("mega_party")!=RideScenery.MEGAPARTY)throw new AssertionError("Theme entry points");
         Set<Long> distinct=new HashSet<>();Set<Integer> volumes=new HashSet<>();
         for(RideScenery s:RideScenery.values()){
             if(RideScenery.parse(s.id())!=s)throw new AssertionError("Round-trip "+s);
@@ -94,6 +94,6 @@ public final class RideScenerySmoke {
         for(var film:RideScenery.values())if(film.collectionOnly()||film==RideScenery.DEADPOOL){if(!film.supportsDimension(RideScenery.Dimension.TWO_D)||!film.supportsDimension(RideScenery.Dimension.THREE_D)||film.supportsDimension(RideScenery.Dimension.SCENIC_3D)||film.supportsDimension(RideScenery.Dimension.EXTREME_3D))throw new AssertionError("Film options: one 2D and 3D "+film);}
         RideDisneySmoke.main(new String[0]);
         RideFilmRouteSmoke.main(new String[0]);
-        System.out.println("21 themes: continuous motion, horizon, scenic route, premium fruit bounds and stationary club passed.");
+        System.out.println("22 themes: continuous motion, horizon, scenic route, premium fruit bounds and stationary club passed.");
     }
 }

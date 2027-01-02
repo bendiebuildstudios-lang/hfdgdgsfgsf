@@ -24,8 +24,8 @@ public final class RideFilmRouteSmoke {
             }
             need(sky.size()==6&&spatial.size()==6&&flat.size()==6,"Every film must progress through six distinctive scenes "+theme);
         }
-        need(films==8,"Expected seven Disney plus premium film route");
+        need(films==9,"Expected eight Disney plus premium film route");
         RideCarsRouteSmoke.main(new String[0]);
-        System.out.println("Film progression: 8 cinematic six-chapter routes passed.");
+        System.out.println("Film progression: 9 cinematic six-chapter routes passed.");
     }
 }

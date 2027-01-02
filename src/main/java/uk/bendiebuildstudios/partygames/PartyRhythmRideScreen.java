@@ -116,6 +116,7 @@ public final class PartyRhythmRideScreen extends Screen {
         if(song==null)return "";return VARIANTS.preferred(group(song),d.name(),variants.stream().map(PartyRhythmRide.VariantInfo::id).toList());
     }
     private boolean preferredLights(PartyRhythmRide.SongOption song,PartyRhythmRide.Difficulty d,List<PartyRhythmRide.VariantInfo> variants){return PartyRhythmRide.hasAuthoredLights(preferred(song,d,variants),d);}
+    private String lyricsBadge(PartyRhythmRide.SongOption song){var group=members(song);long available=group.stream().filter(a->PartyRhythmRide.hasLyrics(a.id())).count();return available==0?"":available==group.size()?" • HAS LYRICS":" • SOME LYRICS";}
     private boolean overlaps(PartyRhythmRide.SongOption song){for(var d:PartyRhythmRide.Difficulty.values())if(chartVariants(song,d).size()>1)return true;return false;}
     private PartyRhythmRide.Difficulty available(PartyRhythmRide.SongOption song,PartyRhythmRide.Difficulty wanted){
         if(!chartVariants(song,wanted).isEmpty())return wanted;
@@ -198,7 +199,7 @@ public final class PartyRhythmRideScreen extends Screen {
         if(split){int px=x+listW+8,pw=w-listW-8;box(g,px,sy,pw,Math.max(32,height-sy-29),PANEL);
             int sz=Math.max(16,Math.min(pw-16,height-sy-82)),cx=px+pw/2;
             cover(g,focus,cx-sz/2,sy+7,sz,true);
-            if(focus!=null){text(g,focus.title(),cx,sy+sz+12,WHITE,pw-8);text(g,focus.artist(),cx,sy+sz+23,MUTED,pw-8);
+            if(focus!=null){text(g,focus.title(),cx,sy+sz+12,WHITE,pw-8);text(g,focus.artist()+lyricsBadge(focus),cx,sy+sz+23,MUTED,pw-8);
                 buttons.add(new Button(cx-sz/2,sy+7,sz,sz,true,()->clickSong(focus)));
             }else text(g,"Click a song to preview",cx,sy+12,MUTED,pw-8);
             difficultyStrip(g,px+5,height-49,pw-10,focus,true,mx,my);
@@ -209,7 +210,7 @@ public final class PartyRhythmRideScreen extends Screen {
             box(g,x,yy,listW,27,selected?0xff24476a:hov?0xff1b304b:PANEL);
             if(selected)g.fill(x,yy+2,x+3,yy+25,BLUE);
             int badge=Math.max(4,Math.min(7,(listW-80)/12)),gap=2,badgeSpace=5*(badge+gap)+5;
-            cover(g,song,x+5,yy+2,23,false);left(g,song.title(),x+34,yy+4,WHITE,Math.max(8,listW-40-badgeSpace));left(g,song.artist(),x+34,yy+15,song.audible()?MUTED:0xffdcae7a,Math.max(8,listW-40-badgeSpace));
+            cover(g,song,x+5,yy+2,23,false);left(g,song.title(),x+34,yy+4,WHITE,Math.max(8,listW-40-badgeSpace));left(g,song.artist()+lyricsBadge(song),x+34,yy+15,song.audible()?MUTED:0xffdcae7a,Math.max(8,listW-40-badgeSpace));
             for(int k=0;k<5;k++){boolean has=!chartVariants(song,PartyRhythmRide.Difficulty.values()[k]).isEmpty();int xx=x+listW-badgeSpace+k*(badge+gap),cy=yy+13-badge/2;g.fill(xx,cy,xx+badge,cy+badge,has?CHART_COLORS[k]:0xff344252);}
             buttons.add(new Button(x,yy,listW,27,true,()->clickSong(song)));
         }
@@ -271,7 +272,7 @@ public final class PartyRhythmRideScreen extends Screen {
         }
         if(!stackMode&&!anim&&mx>=lo&&mx<=hi){var hover=hit(mx,my,center-sz/2,cy-sz/2,sz,sz)?focus:list.size()>1&&hit(mx,my,center-step-side/2,cy-side/2,side,side)?list.get(Math.floorMod(i-1,list.size())):list.size()>1&&hit(mx,my,center+step-side/2,cy-side/2,side,side)?list.get(Math.floorMod(i+1,list.size())):null;coverHover(hover);}else coverHover(null);
         int yy=cy+sz/2+9,arrowY=yy+24;int aw=Math.min(54,Math.max(23,w/5));
-        text(g,focus.title(),center,yy,WHITE,w-16);text(g,focus.artist()+"  •  "+(i+1)+"/"+list.size(),center,yy+11,MUTED,w-16);
+        text(g,focus.title(),center,yy,WHITE,w-16);text(g,focus.artist()+lyricsBadge(focus)+"  •  "+(i+1)+"/"+list.size(),center,yy+11,MUTED,w-16);
         button(g,"◀",center-aw-14,arrowY,aw,20,false,list.size()>1&&!anim,mx,my,()->swipe(-1));
         button(g,"▶",center+14,arrowY,aw,20,false,list.size()>1&&!anim,mx,my,()->swipe(1));
         difficultyStrip(g,x,height-48,w,focus,!anim,mx,my);
@@ -375,7 +376,7 @@ public final class PartyRhythmRideScreen extends Screen {
         int cx=showCover?x+(w+size)/2:width/2,tw=showCover?w-size-10:w-8;
         if(s!=null&&summaryH>=8){
             text(g,s.title(),cx,56,WHITE,tw);
-            if(summaryH>=23)text(g,s.artist(),cx,69,MUTED,tw);
+            if(summaryH>=23)text(g,s.artist()+(PartyRhythmRide.hasLyrics(s.id())?" • HAS LYRICS":""),cx,69,MUTED,tw);
             if(summaryH>=36)text(g,difficulty.name()+(PartyRhythmRide.hasAuthoredLights(PartyRhythmRide.selectedSongId(),difficulty)?" ★":"")+"  •  "+(fixed?PartyRhythmRide.filmView(s.id()).title:PartyRhythmRide.currentTheme().title)+"  •  "+PartyRhythmRide.currentDimension().title,cx,82,BLUE,tw);
             if(fixed&&summaryH>=50)text(g,PartyRhythmRide.filmPartyLights(s.id())?"Mega Party • chart lighting":"Film or standard scenery",cx,95,0xffffcf70,tw);
         }
