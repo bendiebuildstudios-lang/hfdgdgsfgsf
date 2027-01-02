@@ -1,6 +1,7 @@
 package uk.bendiebuildstudios.partygames;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.nio.file.Path;
 import java.util.List;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -65,7 +66,7 @@ public final class PartyRhythmRideCosmetics {
         var deadpool=ClientCommands.literal("deadpool").executes(c->captureSlot(true,-1,c.getSource()));
         for(int i=0;i<2;i++){final int side=i;deadpool.then(ClientCommands.literal(SIDES[i]).executes(c->captureSlot(true,side,c.getSource())));}
         deadpool.then(ClientCommands.literal("clear").executes(c->clearDeadpool(c.getSource())));root.then(deadpool);
-        return root;
+        root.then(RideSaberFits.commands());return root;
     }
     private static void refreshWorld(Minecraft mc){
         if(decodedWorld!=mc.level){decodedWorld=mc.level;for(int i=0;i<2;i++){for(int group=0;group<2;group++){decoded[group][i]=ItemStack.EMPTY;retryAt[group][i]=0;}swingAt[i]=Long.MIN_VALUE;}}
@@ -93,15 +94,24 @@ public final class PartyRhythmRideCosmetics {
     static String deadpoolModel(int side){load();return side<0||side>1?"":config.slot(true,side).model();}
     /** Preview only: returns an independent copy, never a live inventory stack. */
     static ItemStack deadpoolPreview(int side){ItemStack item=decodeSlot(true,side);return item.isEmpty()?ItemStack.EMPTY:item.copyWithCount(1);}
+    private static String presentationStyle(){
+        if(RideSaberFits.previewActive()){
+            if(RideSaberFits.currentDeadpool())return "katana";
+            if(PartyRhythmRide.currentTheme()==RideScenery.DEADPOOL)return RideShop.equipped(RideShop.Category.SABER);
+        }
+        return RideShop.weaponStyle();
+    }
     private static ItemStack stack(int side){
-        boolean deadpool=PartyRhythmRide.currentTheme()==RideScenery.DEADPOOL;
-        if(!deadpool&&RideShop.customSaber())return ItemStack.EMPTY;
+        boolean deadpool=RideSaberFits.currentDeadpool();
+        if(!deadpool&&!presentationStyle().equals("ride_saber_classic"))return ItemStack.EMPTY;
         // A missing/invalid Deadpool snapshot falls back to the synthetic katana, not a global saber.
         return decodeSlot(deadpool,side);
     }
     /** Keep configured resource-pack items and shop weapon choices in every hit style. */
     static boolean hasPresentationModel(int side){return !stack(side).isEmpty()||RideShop.customSaber();}
-    public static boolean overrideHands(){return PartyRhythmRide.controlsActive();}
+    public static boolean overrideHands(){return PartyRhythmRide.controlsActive()||RideSaberFits.previewActive();}
+    /** Called after vanilla skin arm has been submitted; transform only the held item. */
+    public static boolean pushHeldFit(PoseStack pose,HumanoidArm arm){return RideSaberFits.push(pose,arm==HumanoidArm.LEFT?0:1);}
     private static boolean mainIsLeft(LocalPlayer p){return p.getMainArm()==HumanoidArm.LEFT;}
     public static ItemStack mainHand(LocalPlayer p){return stack(mainIsLeft(p)?0:1);}
     public static ItemStack offHand(LocalPlayer p){return stack(mainIsLeft(p)?1:0);}
@@ -136,18 +146,25 @@ public final class PartyRhythmRideCosmetics {
     }
     /** Opaque tunnel and third-person modes would obscure rendered hands. Use the exact GUI model as a fallback. */
     public static void hud(GuiGraphicsExtractor g,boolean tunnel){
-        if(!PartyRhythmRide.controlsActive())return;var mc=Minecraft.getInstance();boolean overlay=tunnel||!mc.options.getCameraType().isFirstPerson();
+        if(!PartyRhythmRide.controlsActive())return;renderHud(g,tunnel,false);
+    }
+    static void previewHud(GuiGraphicsExtractor g){if(RideSaberFits.previewActive())renderHud(g,false,true);}
+    private static void renderHud(GuiGraphicsExtractor g,boolean tunnel,boolean preview){
+        var mc=Minecraft.getInstance();boolean overlay=tunnel||!mc.options.getCameraType().isFirstPerson();
         int w=g.guiWidth(),h=g.guiHeight(),size=Math.max(32,Math.min(64,h/4));
         for(int side=0;side<2;side++){
-            ItemStack stack=stack(side);if(PartyRhythmRide.alternateHitPresentation()&&stack.isEmpty()&&!RideShop.customSaber())continue;if(!overlay&&!stack.isEmpty())continue;
+            ItemStack stack=stack(side);if(!preview&&PartyRhythmRide.alternateHitPresentation()&&stack.isEmpty()&&!RideShop.customSaber())continue;if(!overlay&&!stack.isEmpty())continue;
             float swing=swingProgress(side);float whip=(float)Math.sin(swing*Math.PI);
-            float x=side==0?w*.16f:w*.84f;float y=h-size*.34f-whip*size*.75f;
-            var pose=g.pose();pose.pushMatrix();pose.translate(x,y);pose.rotate((side==0?-1:1)*(.28f+whip*.88f));
+            RideSaberFitData.Fit fit=RideSaberFits.get(RideSaberFits.currentDeadpool(),side);
+            float x=(side==0?w*.16f:w*.84f)+(float)(fit.x()*size*1.5);
+            float y=h-size*.34f-whip*size*.75f-(float)(fit.y()*size*1.5);
+            var pose=g.pose();pose.pushMatrix();pose.translate(x,y);pose.rotate((side==0?-1:1)*(.28f+whip*.88f)-(float)Math.toRadians(fit.roll()));
+            float fitScale=(float)(fit.scale()*fit.hudDepth());pose.scale(fitScale*(float)fit.hudYaw(),fitScale*(float)fit.hudPitch());
             if(!stack.isEmpty()){
                 pose.scale(size/16f,size/16f);g.item(stack,-8,-15);
             }else{
                 int blade=Math.max(26,size),half=Math.max(2,size/10),color=RideShop.saberColor(side);
-                String style=RideShop.weaponStyle();
+                String style=presentationStyle();
                 if(style.equals("katana")){
                     // Slender curved steel blade, wrapped grip, lane-marked guard.
                     int bw=Math.max(2,size/18),height=Math.max(32,size+10);

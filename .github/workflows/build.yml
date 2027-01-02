@@ -82,6 +82,7 @@ jobs:
           bash tests/ride-escape-smoke.sh
           bash tests/ride-pitch-smoke.sh
           bash tests/ride-hit-presentation-smoke.sh
+          bash tests/ride-saber-fit-smoke.sh
           mkdir -p /tmp/ride-hit-style-ui
           javac -d /tmp/ride-hit-style-ui tests/RideHitStyleUiSmoke.java
           java -cp /tmp/ride-hit-style-ui uk.bendiebuildstudios.partygames.RideHitStyleUiSmoke

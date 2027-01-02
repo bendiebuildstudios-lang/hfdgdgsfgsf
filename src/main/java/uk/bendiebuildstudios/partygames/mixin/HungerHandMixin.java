@@ -30,6 +30,7 @@ public abstract class HungerHandMixin {
     @Unique private boolean partyGames$replaceMain;
     @Unique private boolean partyGames$replaceOff;
     @Unique private boolean partyGames$gunFit;
+    @Unique private boolean partyGames$rideFit;
     @Inject(method="submitHandsWithItems",at=@At("HEAD"),cancellable=true)
     private void partyGames$heldModel(float partial,PoseStack pose,SubmitNodeCollector collector,LocalPlayer player,int light,CallbackInfo ci){
         HungerBowVisual.end();
@@ -80,10 +81,12 @@ public abstract class HungerHandMixin {
         renderPlayerArm(pose,collector,light,equip,swing,arm);
         pose.popPose();
         // The normal main-hand empty path would draw that arm a second time.
-        if(item.isEmpty())ci.cancel();
+        if(item.isEmpty()){ci.cancel();return;}
+        partyGames$rideFit=PartyRhythmRideCosmetics.pushHeldFit(pose,arm);
     }
     @Inject(method="submitArmWithItem",at=@At("RETURN"))
     private void partyGames$restoreGunFit(AbstractClientPlayer player,float partial,float pitch,InteractionHand hand,float swing,ItemStack item,float equip,PoseStack pose,SubmitNodeCollector collector,int light,CallbackInfo ci){
+        if(partyGames$rideFit){pose.popPose();partyGames$rideFit=false;}
         if(partyGames$gunFit){pose.popPose();partyGames$gunFit=false;}
     }
     /** A bow/map in the real inventory must not suppress the virtual second hand. */
