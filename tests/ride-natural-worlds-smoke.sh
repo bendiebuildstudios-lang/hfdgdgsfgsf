@@ -6,8 +6,11 @@ P="$TMP/uk/bendiebuildstudios/partygames";mkdir -p "$P"
 cp "$ROOT/src/main/java/uk/bendiebuildstudios/partygames/RideNaturalWorlds.java" "$P/"
 cat > "$P/RideScenery.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
-enum RideScenery { UFO,UNDERWATER,VOLCANO,WORLD; interface Paint{void rect(int x,int y,int w,int h,int color);} }
+enum RideScenery { UFO,UNDERWATER,VOLCANO,WORLD; interface Paint{void rect(int x,int y,int w,int h,int color);}
 JAVA
+# Extract the real pure helper so the standalone stub exercises production ordering.
+sed -n '/^    static int scenicVariant(/,/^    }$/p' "$ROOT/src/main/java/uk/bendiebuildstudios/partygames/RideScenery.java" >> "$P/RideScenery.java"
+printf '}\n' >> "$P/RideScenery.java"
 cat > "$P/RideScenery3D.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
 final class RideScenery3D {interface Boxes{void add(float x,float y,float z,float w,float h,float d,int color);default void floor(float x,float y,float z,float w,float h,float d,int color){add(x,y,z,w,h,d,color);}}}

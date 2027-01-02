@@ -25,6 +25,11 @@ public final class RideFilmRouteSmoke {
             need(sky.size()==6&&spatial.size()==6&&flat.size()==6,"Every film must progress through six distinctive scenes "+theme);
         }
         need(films==9,"Expected eight Disney plus premium film route");
+        int balloons=0;for(long row=0;row<Math.round(180000*.0064/13.6);row++){
+            need(!RideFilmRoute.upFlatKindName(row,180000,-1).equals(RideFilmRoute.upFlatKindName(row,180000,1)),"UP opposite sides repeat");
+            int visible=0;for(long q=row;q<row+4;q++)for(int side:new int[]{-1,1})if(RideFilmRoute.upFlatKindName(q,180000,side).equals("BALLOONS"))visible++;
+            need(visible<=1,"UP floating house duplicated");balloons+=visible;
+        }need(balloons>0,"UP flying house retained");
         for(long t=-3000;t<180_000;t+=1371)for(boolean detailed:new boolean[]{false,true}){
             boolean[] sand={false,false};
             RideStitchRoute.draw3D((x,y,z,w,h,d,c)->{

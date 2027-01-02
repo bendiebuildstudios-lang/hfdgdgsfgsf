@@ -291,15 +291,20 @@ final class RideFilmRoute {
             for(int side:new int[]{-1,1})for(Box b:station(theme,n,duration,side,extreme))if(b.z()+z<47f)p.add(b.x(),b.y(),b.z()+z,b.w(),b.h(),b.d(),b.c());
         }
     }
-    private static List<Box> upFlatStation(long n,long duration,int side){
-        int chapter=stationChapter(n,duration),variant=Math.floorMod((int)n,4);
-        Scene scene=chapterScene(RideScenery.DISNEY_UP,chapter);
+    private static Kind upFlatKind(long n,long duration,int side){
+        int chapter=stationChapter(n,duration);
         Kind[][] pairs={{Kind.HOUSE,Kind.CAMP},{Kind.BALLOONS,Kind.CLOUD},{Kind.BALLOONS,Kind.FLOWERS},{Kind.MOUNTAIN,Kind.CAMP},{Kind.WATERFALL,Kind.PALM},{Kind.CAMP,Kind.HOUSE}};
         boolean primary=(side<0)==((n&1)==0);Kind type=pairs[chapter][primary?0:1];
         // The iconic flying house is a single landmark, not two identical houses
         // mirrored on both sides or repeated in every visible row. 4*SPACE
         // exceeds the visible -1..46 station interval (including model depth).
         if(type==Kind.BALLOONS&&Math.floorMod(n,4)!=0)type=Kind.MOUNTAIN;
+        return type;
+    }
+    static String upFlatKindName(long n,long duration,int side){return upFlatKind(n,duration,side).name();}
+    private static List<Box> upFlatStation(long n,long duration,int side){
+        int chapter=stationChapter(n,duration),variant=Math.floorMod((int)n,4);
+        Scene scene=chapterScene(RideScenery.DISNEY_UP,chapter);boolean primary=(side<0)==((n&1)==0);Kind type=upFlatKind(n,duration,side);
         var out=new ArrayList<Box>();
         float x=side*5.05f,scale=primary?1f:.88f;
         Shape p=(a,b,c,w,h,d,col)->out.add(new Box(x+a*scale,-1.64f+b*scale,c+(side>0?2.1f:0),w*scale,h*scale,d,col));
