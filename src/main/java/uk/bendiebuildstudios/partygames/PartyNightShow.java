@@ -1332,12 +1332,13 @@ public final class PartyNightShow {
     }
     private static void point(VertexConsumer out,PoseStack.Pose pose,float side,float y,int color,int alpha,float scale,float rx,float rz,float nx,float nz,float plane,boolean low,float droneSize){
         if(alpha<=12||NightShowFrames.intensity(color)<3)return;
-        float size=Math.max(.19f,Math.min(.72f,scale*6f))*droneSize*(float)Math.sqrt(alpha/255d);
-        float x=side*rx+nx*(plane+.05f),z=side*rz+nz*(plane+.05f);
+        float radius=TowerDroneVolume.radius(scale,droneSize,alpha);
+        // Same mapped center, source-corrected colour and configured size. Full-bright
+        // outward-facing cube faces give each individual drone depth from every viewpoint.
+        float x=side*rx+nx*(plane+.056f),z=side*rz+nz*(plane+.056f);
         int rgb=TowerVerifiedCueCorrections.displayColor(color);
-        // One solid tinted LED tile. No overlapping translucent halo or white core.
-        float core=TowerDroneColor.coreSize(size);
-        quad(out,pose,x+nx*.006f,y,z+nz*.006f,core,core,rx,rz,nx,nz,(alpha<<24)|rgb);
+        TowerDroneVolume.draw(x,y,z,radius,rx,rz,nx,nz,rgb,alpha,
+            (vx,vy,vz,u,v,fx,fy,fz,argb)->vertex3(out,pose,vx,vy,vz,u,v,fx,fy,fz,argb));
     }
     private static void horizontal(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float s,float rx,float rz,float nx,float nz,int direction,int color){
         float[] xx={x-rx*s-nx*s,x+rx*s-nx*s,x+rx*s+nx*s,x-rx*s+nx*s};

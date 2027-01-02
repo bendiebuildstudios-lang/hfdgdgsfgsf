@@ -140,6 +140,8 @@ jobs:
           java -cp /tmp/ride-chart-adaptation uk.bendiebuildstudios.partygames.RideChartAdaptationSmoke
           javac -d /tmp/tower-drone-color src/main/java/uk/bendiebuildstudios/partygames/TowerDroneColor.java tests/TowerDroneColorSmoke.java
           java -cp /tmp/tower-drone-color uk.bendiebuildstudios.partygames.TowerDroneColorSmoke
+          javac -d /tmp/tower-drone-volume src/main/java/uk/bendiebuildstudios/partygames/TowerDroneVolume.java tests/TowerDroneVolumeSmoke.java
+          java -cp /tmp/tower-drone-volume uk.bendiebuildstudios.partygames.TowerDroneVolumeSmoke
           bash tests/fortnite-adventure-smoke.sh
           bash tests/fortnite-puzzle-action-smoke.sh
           bash tests/fortnite-mario-smoke.sh
