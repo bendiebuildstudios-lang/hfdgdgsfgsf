@@ -6,20 +6,21 @@ public final class PiratesRideRouteSmoke {
     private static void need(boolean ok,String why){if(!ok)throw new AssertionError(why);}
     private record Frame(long signature,int count,boolean water,boolean mermaid){}
     private static Frame frame(long t,long duration,boolean rich,double pulse){
-        long[] sig={1};int[] count={0},sides={0,0};boolean[] water={false},mermaid={false};
+        long[] sig={1};int[] count={0},sides={0,0,0};boolean[] water={false},mermaid={false};
         PiratesRideRoute.draw3D((x,y,z,w,h,d,c)->{
             need(Float.isFinite(x+y+z+w+h+d)&&w>0&&h>0&&d>0,"invalid geometry");
             count[0]++;sig[0]=31*sig[0]+Objects.hash(x,y,z,w,h,d,c);
-            if(x==-32&&w==64&&y+h<=-1.69f){water[0]=true;need(z<=-5&&z+d>=69&&((c&255)>((c>>16)&255)),"continuous blue ocean under boat and both sides");}
-            if(w<.11f&&d>=74f&&h>4f&&Math.abs(x)>31.9f){sides[x<0?0:1]++;need(z<=-5&&z+d>=69,"sky side depth gap");need(((c>>16)&255)>50&&((c>>8)&255)>60&&(c&255)>60,"dark ocean wall");}
+            if(x==-32&&w==64&&y+h<=-1.69f){water[0]=true;need(z<=-19&&z+d>=69&&((c&255)>((c>>16)&255)),"continuous blue ocean under boat and both sides");}
+            if(w<.11f&&d>=74f&&h>4f&&Math.abs(x)>31.9f){sides[x<0?0:1]++;need(z<=-19&&z+d>=69,"sky side depth gap");need(((c>>16)&255)>50&&((c>>8)&255)>60&&(c&255)>60,"dark ocean wall");}
+            if(z<=-19&&d<.11f&&x==-32&&w==64&&h>4f)sides[2]++;
             if(c==0xff5da798&&z>=0&&z<=3.5f)mermaid[0]=true;
             if(c==0xff5da798||c==0xff8bc7aa||c==0xffa95e59){need(x>1.9f,"mermaid must stay outside right boat lane");}
             if(z>=-4.1f&&z<54.9f&&y<3.4f&&y+h>-1.665f+.001f)
                 need(x+w<=-1.899f||x>=1.899f,"scenery intruding on boat/game lane");
-            if(z<55&&x< -1.9f&&x+w>1.9f&&y>2.8f)
+            if(z>=-5&&z<55&&x< -1.9f&&x+w>1.9f&&y>2.8f)
                 throw new AssertionError("unexpected close ceiling/room panel");
         },t,duration,rich,pulse);
-        need(count[0]>=30&&count[0]<650,"geometry budget "+count[0]);need(water[0],"wide water surface required");need(sides[0]==6&&sides[1]==6,"both side horizons must exist");
+        need(count[0]>=30&&count[0]<650,"geometry budget "+count[0]);need(water[0],"wide water surface required");need(sides[0]==6&&sides[1]==6&&sides[2]==6,"side and rear horizons must exist");
         return new Frame(sig[0],count[0],water[0],mermaid[0]);
     }
     private static long flat(long t,long duration,int w,int h,double pulse){

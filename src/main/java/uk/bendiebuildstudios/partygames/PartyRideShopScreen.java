@@ -44,7 +44,7 @@ final class PartyRideShopScreen extends Screen {
         fill(g,0,0,width,37,0xff111b30);fill(g,0,35,width/2,2,RED);fill(g,width/2,35,width-width/2,2,CYAN);
         fill(g,0,0,3,height,0xff8f2449);fill(g,width-3,0,3,height,0xff1e7da7);
     }
-    private String tabName(RideShop.Category c){return switch(c){case SABER->"SABERS";case BLOCK->"BLOCKS";case ENVIRONMENT->"SCENERY";case SONG->"SONGS";};}
+    private String tabName(RideShop.Category c){return switch(c){case SABER->"SABERS";case BLOCK->"BLOCKS";case ENVIRONMENT->"SCENERY";case SOUND->"HIT SOUNDS";case SONG->"SONGS";};}
     private boolean owned(RideShop.Product p){return RideShop.owned(p);}
     private boolean filmSong(RideShop.Product p){return p.category()==RideShop.Category.SONG&&PartyRhythmRide.disneyTheme(p.song())!=null;}
     private String status(RideShop.Product p){if(RideShop.masked(p))return CosmeticProfile.plunderSecondsRemaining()>0?"PLUNDER • FREE":"PLUNDER ONLY";if(RideShop.registeredDeadpool(p))return "REGISTERED";if(owned(p))return filmSong(p)?"AVAILABLE":p.category()!=RideShop.Category.SONG&&p.id().equals(RideShop.equipped(p.category()))?"EQUIPPED":"OWNED";return RideShop.price(p)+" B";}
@@ -79,6 +79,9 @@ final class PartyRideShopScreen extends Screen {
                     label(g,"NO MODEL",xx,yy-4,MUTED,w/2-6);
                 }
             }
+        }else if(p.category()==RideShop.Category.SOUND){
+            int cx=x+w/2,cy=y+h/2,bw=Math.max(1,w/20),gap=Math.max(1,bw/2),start=cx-(9*(bw+gap)-gap)/2;
+            for(int i=0;i<9;i++){int wave=1+Math.floorMod(p.id().hashCode()+i*11,5);int bh=Math.max(2,(h-8)*wave/6);fill(g,start+i*(bw+gap),cy-bh/2,bw,bh,i%2==0?p.red():p.blue());}
         }else if(p.category()==RideShop.Category.BLOCK){
             RideShop3DPreviewScreen.blocks(g,p,x,y,w,h,t);
         }else{
@@ -106,7 +109,7 @@ final class PartyRideShopScreen extends Screen {
     private void detail(GuiGraphicsExtractor g,RideShop.Product p,int x,int y,int w,int h,boolean split,int mx,int my){
         fill(g,x,y,w,h,PANEL);frame(g,x,y,w,h,EDGE);fill(g,x+1,y+1,w/2,2,RED);fill(g,x+w/2,y+1,w-w/2-1,2,CYAN);
         if(p==null){label(g,"SELECT A PRODUCT",x+w/2,y+h/2-10,CYAN,w-10);label(g,"Preview before you buy",x+w/2,y+h/2+3,MUTED,w-10);return;}
-        boolean pack=RideShop.isPack(p),view3D=!pack&&RideShop3DPreviewScreen.available(p),audio=!pack&&p.category()==RideShop.Category.SONG&&!p.song().isBlank();
+        boolean pack=RideShop.isPack(p),view3D=!pack&&RideShop3DPreviewScreen.available(p),hitSound=p.category()==RideShop.Category.SOUND,audio=hitSound||!pack&&p.category()==RideShop.Category.SONG&&!p.song().isBlank();
         boolean extra=view3D||audio,compact=h<70,masked=RideShop.masked(p),token=CosmeticProfile.plunderSecondsRemaining()>0;
         int reserve=extra&&!compact?22:0,cx=x+w/2;label(g,p.name(),cx,y+(compact?4:9),WHITE,w-12);
         boolean isOwned=owned(p),isFilm=filmSong(p);
@@ -139,18 +142,20 @@ final class PartyRideShopScreen extends Screen {
         };
         Runnable back=()->{stopSongPreview();selected=null;notice="";};
         Runnable visual=()->{stopSongPreview();RideShop3DPreviewScreen.open(this,p);};
-        String listen=p.song().equals(previewSong)&&audio?"STOP PREVIEW":"PLAY PREVIEW";
+        boolean songPlaying=!hitSound&&audio&&p.song().equals(previewSong);
+        String listen=songPlaying?"STOP PREVIEW":"PLAY PREVIEW";
+        Runnable listenAction=()->{if(hitSound){stopSongPreview();notice=PartyRhythmRide.previewShopHitSound(p)?"Hit sound preview.":"Hit sound muted or unavailable.";}else previewSong(p);};
         if(extra&&!compact){
             int n=view3D&&audio?2:1,bw=(w-14-(n-1)*4)/n,px=x+7,py=y+h-49;
             if(view3D){button(g,"PREVIEW 3D",px,py,bw,19,false,true,mx,my,visual);px+=bw+4;}
-            if(audio)button(g,listen,px,py,bw,19,p.song().equals(previewSong),true,mx,my,()->previewSong(p));
+            if(audio)button(g,listen,px,py,bw,19,songPlaying,true,mx,my,listenAction);
         }
         int yy=y+h-27;
         if(extra&&compact){
             int n=(split?1:2)+(view3D?1:0)+(audio?1:0),bw=(w-12-(n-1)*3)/n,xx=x+6;
             if(!split){button(g,"BACK",xx,yy,bw,20,false,true,mx,my,back);xx+=bw+3;}
             if(view3D){button(g,"3D",xx,yy,bw,20,false,true,mx,my,visual);xx+=bw+3;}
-            if(audio){button(g,p.song().equals(previewSong)?"STOP":"PLAY",xx,yy,bw,20,false,true,mx,my,()->previewSong(p));xx+=bw+3;}
+            if(audio){button(g,songPlaying?"STOP":"PLAY",xx,yy,bw,20,false,true,mx,my,listenAction);xx+=bw+3;}
             button(g,action,xx,yy,bw,20,true,can,mx,my,buy);
         }else{
             int bw=split?w-14:(w-18)/2,xx=split?x+7:x+w-bw-6;

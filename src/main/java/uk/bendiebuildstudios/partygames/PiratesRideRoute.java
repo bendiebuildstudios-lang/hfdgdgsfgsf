@@ -272,8 +272,8 @@ final class PiratesRideRoute {
         int sea=mix(palette(time,duration,2),0xff367fb7,.40),deep=mix(palette(time,duration,3),0xff285f9b,.43),sky=palette(time,duration,0),haze=palette(time,duration,1);
         // Wide open blue ocean to both lateral sky horizons. No nearby wall,
         // dark room or low ceiling; these side horizons sit 32 blocks away.
-        target.floor(-32f,WATER-.16f,-5f,64f,.16f,74f,sea);
-        for(int side:SIDES){float x=side<0?-32f:7f;target.floor(x,WATER-.025f,-5f,25f,.015f,74f,deep);}
+        target.floor(-32f,WATER-.16f,-19f,64f,.16f,88f,sea);
+        for(int side:SIDES){float x=side<0?-32f:7f;target.floor(x,WATER-.025f,-19f,25f,.015f,88f,deep);}
         // Join the lateral ocean surface exactly at its ends, behind every
         // foreground ship and island. The narrow haze line blends into sky
         // bands rather than an artificial dark wall, including when looking
@@ -281,9 +281,10 @@ final class PiratesRideRoute {
         for(int band=0;band<6;band++){
             float y=WATER-.05f+band*4.17f,h=4.18f;
             int c=mix(haze,sky,Math.min(1,(band+.30)/4.7));
-            target.add(-32.10f,y,-5f,.10f,h,74.10f,c);
-            target.add(32f,y,-5f,.10f,h,74.10f,c);
+            target.add(-32.10f,y,-19f,.10f,h,88.10f,c);
+            target.add(32f,y,-19f,.10f,h,88.10f,c);
             target.add(-32f,y,69f,64f,h,.10f,c);
+            target.add(-32f,y,-19.10f,64f,h,.10f,c);
         }
         // Long horizon silhouettes beyond the normal near-prop range.
         int f=family(room(time,duration),rooms(duration));Palette a=PALETTES[f];

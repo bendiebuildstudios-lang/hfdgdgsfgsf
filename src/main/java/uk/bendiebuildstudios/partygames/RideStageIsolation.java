@@ -16,7 +16,7 @@ public final class RideStageIsolation {
         boolean contains(double px,double py,double pz,double margin){
             double dx=px-x,dz=pz-z,dy=py-y;
             double side=dx*cos+dz*sin,forward=-dx*sin+dz*cos;
-            return Math.abs(side)<=34+margin&&dy>=-5-margin&&dy<=20+margin&&forward>=-7-margin&&forward<=68+margin;
+            return RideStageGeometry.contains(side,dy,forward,margin,margin,margin);
         }
     }
     private static volatile Stage stage,mask;
@@ -28,18 +28,7 @@ public final class RideStageIsolation {
     private RideStageIsolation(){}
     private static Stage make(ClientLevel world,double x,double y,double z,float yaw){
         double angle=Math.toRadians(yaw),sin=Math.sin(angle),cos=Math.cos(angle);
-        // Wide ocean and island routes use ±32. Split height into two bounded
-        // dirty ranges so even a diagonal seat stays under the existing per-range cap.
-        double minX=x,maxX=x,minZ=z,maxZ=z;
-        for(double side:new double[]{-35,35})for(double forward:new double[]{-8,69}){
-            double X=x+side*cos-forward*sin,Z=z+side*sin+forward*cos;
-            minX=Math.min(minX,X);maxX=Math.max(maxX,X);minZ=Math.min(minZ,Z);maxZ=Math.max(maxZ,Z);
-        }
-        int loX=(int)Math.floor(minX),hiX=(int)Math.floor(maxX),loZ=(int)Math.floor(minZ),hiZ=(int)Math.floor(maxZ);
-        int split=(int)Math.floor(y+7);
-        var low=new NightShowHideBounds(loX,(int)Math.floor(y-6),loZ,hiX,split,hiZ);
-        var high=new NightShowHideBounds(loX,split+1,loZ,hiX,(int)Math.ceil(y+21),hiZ);
-        return new Stage(world,x,y,z,yaw,sin,cos,List.of(low,high));
+        return new Stage(world,x,y,z,yaw,sin,cos,RideStageGeometry.dirtyRanges(x,y,z,sin,cos));
     }
     static void sync(ClientLevel world,double x,double y,double z,float yaw){
         Stage old=stage;
@@ -119,7 +108,7 @@ public final class RideStageIsolation {
         double side=dx*s.cos()+dz*s.sin(),forward=-dx*s.sin()+dz*s.cos();
         double sideRadius=Math.abs(s.cos())*rx+Math.abs(s.sin())*rz;
         double forwardRadius=Math.abs(s.sin())*rx+Math.abs(s.cos())*rz;
-        return Math.abs(side)<=34+sideRadius&&dy>=-5-ry&&dy<=20+ry&&forward>=-7-forwardRadius&&forward<=68+forwardRadius;
+        return RideStageGeometry.contains(side,dy,forward,sideRadius,ry,forwardRadius);
     }
     public static boolean hidesPlayer(Player player){return hidesEntity(player);}
     public static void rememberRenderState(Entity entity,EntityRenderState state){if(state!=null){if(hidesEntity(entity))hiddenStates.add(state);else hiddenStates.remove(state);}}

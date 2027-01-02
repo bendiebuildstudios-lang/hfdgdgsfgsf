@@ -8,7 +8,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Rhythm Ride shop. Supplied chart unlocks are local; maps, source files and free views are never sold or deleted. */
 final class RideShop {
-    enum Category { SABER, BLOCK, ENVIRONMENT, SONG }
+    enum Category { SABER, BLOCK, ENVIRONMENT, SOUND, SONG }
     record Product(String id,Category category,String name,String description,int price,int red,int blue,RideScenery baseTheme,String song){}
     private static final List<Product> ITEMS=List.of(
         new Product("ride_saber_classic",Category.SABER,"Classic / Custom","Your original saber model",0,0xffff355b,0xff31b8ff,null,""),
@@ -41,6 +41,7 @@ final class RideShop {
         return new Product(DEADPOOL_SNAPSHOT,Category.SABER,"Deadpool • Custom Katanas",description+" • registered held-item model, Deadpool only",0,0xffff355b,0xff31b8ff,null,"");
     }
     static List<Product> products(Category c){
+        if(c==Category.SOUND)return RideHitSoundShop.products();
         if(c==Category.SONG){var rows=new ArrayList<Product>(artistPacks);rows.addAll(songs);return List.copyOf(rows);}
         List<Product> result=new ArrayList<>(ITEMS.stream().filter(p->p.category()==c).toList());
         if(c==Category.SABER){result.removeIf(p->!p.id().equals("ride_saber_classic")&&!CosmeticProfile.isOwned(p.id())&&!p.id().equals(equipped(Category.SABER)));result.addAll(RideCustomSabers.products());Product custom=deadpoolSnapshot();if(custom!=null)result.add(custom);}
@@ -48,7 +49,7 @@ final class RideShop {
     }
     /** The Disney collection is free and belongs in the play browser, never the shop. */
     static List<Product> disneyProducts(){return List.of();}
-    static Product product(String id){if(DEADPOOL_SNAPSHOT.equals(id))return deadpoolSnapshot();var pack=artistPacks.stream().filter(p->p.id().equals(id)).findFirst().orElse(null);if(pack!=null)return pack;Product personal=RideCustomSabers.product(id);if(personal!=null)return personal;return ITEMS.stream().filter(p->p.id().equals(id)).findFirst().orElseGet(()->songs.stream().filter(p->p.id().equals(id)).findFirst().orElse(null));}
+    static Product product(String id){if(DEADPOOL_SNAPSHOT.equals(id))return deadpoolSnapshot();var pack=artistPacks.stream().filter(p->p.id().equals(id)).findFirst().orElse(null);if(pack!=null)return pack;Product personal=RideCustomSabers.product(id);if(personal!=null)return personal;Product sound=RideHitSoundShop.product(id);if(sound!=null)return sound;return ITEMS.stream().filter(p->p.id().equals(id)).findFirst().orElseGet(()->songs.stream().filter(p->p.id().equals(id)).findFirst().orElse(null));}
     static void updateSongs(List<Product> entries){songs=entries.stream().filter(Objects::nonNull).filter(p->p.category()!=Category.SONG||PartyRhythmRide.disneyTheme(p.song())==null).sorted(Comparator.comparing(Product::name,String.CASE_INSENSITIVE_ORDER).thenComparing(Product::id)).toList();}
     static void updateSongCatalog(RideSongEntitlements.Catalog catalogue){
         var rows=new ArrayList<Product>();

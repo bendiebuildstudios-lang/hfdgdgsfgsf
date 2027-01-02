@@ -664,13 +664,13 @@ public final class CosmeticProfile {
     }
     /** Ride categories use the same wallet, but never overwrite a pet or another game. */
     public static synchronized String rideEquipment(String category,String fallback){
-        load();if(!List.of("saber","block","environment").contains(category))return fallback;
+        load();if(!List.of("saber","block","environment","sound").contains(category))return fallback;
         String id=DATA.getProperty("rideEquip."+category,fallback);
         return id.equals(fallback)||id.startsWith("ride_"+category+"_")&&isOwned(id)?id:fallback;
     }
     public static synchronized boolean buyRideItem(String id,String category,int price){
         load();
-        if(!List.of("saber","block","environment","song").contains(category)||id==null||!id.matches("[a-z0-9_-]{1,64}")||!id.startsWith("ride_"+category+"_")||price<0||price>1000000)return false;
+        if(!List.of("saber","block","environment","song","sound").contains(category)||id==null||!id.matches("[a-z0-9_-]{1,64}")||!id.startsWith("ride_"+category+"_")||price<0||price>1000000)return false;
         boolean owned=isOwned(id),temporary=plunderActive(),masked=RideOwnershipMask.masked(DATA,id);int balance=bingold();
         if(masked&&!owned&&!temporary)return false; // never charge for temporarily hidden permanent ownership
         if(!owned&&!temporary&&balance<price)return false;

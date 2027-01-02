@@ -119,7 +119,7 @@ public final class PartyRhythmRideCosmetics {
     public static boolean hideNativeHands(){return PartyRhythmRide.alternateHitPresentation()&&PartyRhythmRide.currentHitPresentation()==PartyRhythmRide.HitPresentation.SABER_STRIKE;}
     private static boolean bareRideHands(){
         if(!PartyRhythmRide.alternateHitPresentation())return false;
-        return switch(PartyRhythmRide.currentHitPresentation()){case PUNCH_GLOVES,BEAT_SABER,DRUM_HANDS->true;default->false;};
+        return switch(PartyRhythmRide.currentHitPresentation()){case PUNCH_GLOVES,BEAT_SABER->true;default->false;};
     }
     private static boolean hideHeldVisuals(){return hideNativeHands()||bareRideHands();}
     /** Configured snapshots remain saved; unarmed styles never substitute a real held item. */

@@ -99,6 +99,9 @@ jobs:
           bash tests/ride-pause-smoke.sh
           bash tests/ride-pitch-smoke.sh
           bash tests/ride-hit-presentation-smoke.sh
+          bash tests/ride-hit-sound-smoke.sh
+          javac -d /tmp/ride-track src/main/java/uk/bendiebuildstudios/partygames/{RideTrackGeometry,RideStageGeometry,NightShowHideBounds}.java tests/RideTrackGeometrySmoke.java
+          java -cp /tmp/ride-track uk.bendiebuildstudios.partygames.RideTrackGeometrySmoke
           bash tests/ride-saber-fit-smoke.sh
           bash tests/ride-custom-saber-smoke.sh
           mkdir -p /tmp/ride-passing-props
