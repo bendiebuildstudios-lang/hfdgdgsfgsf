@@ -595,7 +595,8 @@ public final class PartyRhythmRide {
             Files.createDirectories(THEME_FILE.getParent());tmp=Files.createTempFile(THEME_FILE.getParent(),"ride-theme-",".tmp");
             Files.writeString(tmp,value.id()+" "+mode.title);
             try{Files.move(tmp,THEME_FILE,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,THEME_FILE,StandardCopyOption.REPLACE_EXISTING);}
-            theme=value;dimension=mode;immersive=mode==RideScenery.Dimension.TWO_D;return true;
+            theme=value;dimension=mode;immersive=mode==RideScenery.Dimension.TWO_D;
+            if(mode==RideScenery.Dimension.SCENIC_3D&&(aimPunch()||value==RideScenery.MEGAPARTY))notice("Scenic bends are for Classic rides outside the stationary Mega Party club. This mode keeps the track straight.");return true;
         }catch(Exception ignored){return false;}finally{if(tmp!=null)try{Files.deleteIfExists(tmp);}catch(IOException ignored){}}
     }
     static void toggleView(){loadTheme();if(!selectTheme(theme,dimension==RideScenery.Dimension.TWO_D?RideScenery.Dimension.THREE_D:RideScenery.Dimension.TWO_D))notice("Could not save ride theme; previous theme kept.");}
@@ -603,6 +604,7 @@ public final class PartyRhythmRide {
         var command=ClientCommands.literal(name).executes(c->message(c.getSource(),"View: "+currentTheme().title+". Available: "+String.join(", ",RideScenery.names()),true));
         for(RideScenery.Dimension mode:RideScenery.Dimension.values())command.then(ClientCommands.literal(mode.title.toLowerCase(Locale.ROOT)).executes(c->selectTheme(currentTheme(),mode)?message(c.getSource(),"Ride environment: "+currentTheme().title+" • "+mode.title,true):message(c.getSource(),"Could not save ride environment.",false)));
         for(RideScenery value:RideScenery.values())command.then(ClientCommands.literal(value.id()).executes(c->selectTheme(value)?message(c.getSource(),"Ride theme: "+value.title+". Song and timing unchanged.",true):message(c.getSource(),"Could not save ride theme; previous theme kept.",false)));
+        command.then(ClientCommands.literal("scenic").executes(c->selectTheme(currentTheme(),RideScenery.Dimension.SCENIC_3D)?message(c.getSource(),"Scenic 3D route: distant turns, rises and falls; hit timing unchanged.",true):message(c.getSource(),"Could not save scenic route.",false)));
         command.then(ClientCommands.literal("mega_party").executes(c->selectTheme(RideScenery.MEGAPARTY)?message(c.getSource(),"Ride theme: Mega Party.",true):message(c.getSource(),"Could not save ride theme.",false)));
         return command;
     }
@@ -1297,10 +1299,31 @@ public final class PartyRhythmRide {
             int bright=(int)(210+45*pulse);
             boxes.add(new RenderBox(-core,.58f-core,endGlowZ-.115f,core*2,core*2,.025f,0xff000000|bright<<16|0x00ffff));
         }
+        // Classic's distant rail and visual note positions share the same
+        // continuous bend. Near the hit plane both offsets are exactly zero.
+        // Aim Punch keeps all target geometry straight so hit rays stay exact.
+        boolean curved=dimension==RideScenery.Dimension.SCENIC_3D&&!aimPunch()&&scenery!=RideScenery.MEGAPARTY;
         stack.pushPose();stack.translate(a.x(),a.y(),a.z());stack.mulPose(Axis.YP.rotationDegrees(-a.yaw()));
-        context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{for(RenderBox b:boxes)box(out,pose,b);});
-        if(!effects.isEmpty())context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{for(RenderBox b:effects)box(out,pose,b);});
+        context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{for(RenderBox b:boxes)if(curved)routeBox(out,pose,b,t);else box(out,pose,b);});
+        if(!effects.isEmpty())context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{for(RenderBox b:effects)if(curved)routeBox(out,pose,b,t);else box(out,pose,b);});
         stack.popPose();
+    }
+    /** Bend each depth slice of long floor/wall/rail boxes; internal cross-section
+     * faces are omitted, keeping the number of submitted quads bounded. */
+    private static void routeBox(VertexConsumer out,PoseStack.Pose pose,RenderBox b,long t){
+        if(b.z()+b.d()<=RideRouteVisual.STRAIGHT_UNTIL){box(out,pose,b);return;}
+        int segments=RideRouteVisual.segments(b.d()),c=b.color();float width=b.w(),height=b.h();
+        for(int n=0;n<segments;n++){
+            float z=b.z()+b.d()*n/segments,Z=b.z()+b.d()*(n+1)/segments;
+            float x=b.x()+RideRouteVisual.x(z,t),y=b.y()+RideRouteVisual.y(z,t),X=x+width,Y=y+height;
+            float fx=b.x()+RideRouteVisual.x(Z,t),fy=b.y()+RideRouteVisual.y(Z,t),FX=fx+width,FY=fy+height;
+            if(n==segments-1)face(out,pose,fx,fy,Z,FX,fy,Z,FX,FY,Z,fx,FY,Z,0,0,1,c);
+            if(n==0)face(out,pose,X,y,z,x,y,z,x,Y,z,X,Y,z,0,0,-1,c);
+            face(out,pose,x,y,z,fx,fy,Z,fx,FY,Z,x,Y,z,-1,0,0,c);
+            face(out,pose,FX,fy,Z,X,y,z,X,Y,z,FX,FY,Z,1,0,0,c);
+            face(out,pose,fx,FY,Z,FX,FY,Z,X,Y,z,x,Y,z,0,1,0,c);
+            face(out,pose,x,y,z,X,y,z,FX,fy,Z,fx,fy,Z,0,-1,0,c);
+        }
     }
     private static void box(VertexConsumer out,PoseStack.Pose pose,RenderBox b){
         float x=b.x(),y=b.y(),z=b.z(),X=x+b.w(),Y=y+b.h(),Z=z+b.d();int c=b.color();

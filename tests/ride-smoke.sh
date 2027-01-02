@@ -17,12 +17,23 @@ for entry in ids:
     assert chart["id"]==id and 1000<=chart["durationMs"]<=600000
     assert chart["title"] and len(chart["title"])<=80
     if chart.get("audio"):
-        event=events[chart["audio"]]
-        for sound in event["sounds"]:
-            path=sound["name"] if isinstance(sound,dict) else sound
-            namespace,_,p=path.partition(":")
-            assert namespace=="partygames"
-            assert (base/"sounds"/(p+".ogg")).is_file(),path
+        audio=chart["audio"]
+        if audio.startswith("local_ride/"):
+            key=audio.removeprefix("local_ride/")
+            assert key==id, (id,audio)
+            folder=base/"ride"/"bundled"/"audio"/key
+            parts=sorted(folder.glob("*.part"),key=lambda p:int(p.stem))
+            assert parts and [int(p.stem) for p in parts]==list(range(len(parts))), (id,"missing bundled audio chunk")
+            assert parts[0].read_bytes().startswith(b"OggS"), (id,"not Ogg audio")
+            assert all(p.stat().st_size==524288 for p in parts[:-1]), (id,"bad bundled chunk size")
+            assert 0<parts[-1].stat().st_size<=524288, (id,"bad final bundled audio chunk")
+        else:
+            event=events[audio]
+            for sound in event["sounds"]:
+                path=sound["name"] if isinstance(sound,dict) else sound
+                namespace,_,p=path.partition(":")
+                assert namespace=="partygames"
+                assert (base/"sounds"/(p+".ogg")).is_file(),path
     assert set(chart["charts"]).issubset({"easy","normal","hard","expert","expertplus"})
     assert chart["charts"]
     for label,notes in chart["charts"].items():

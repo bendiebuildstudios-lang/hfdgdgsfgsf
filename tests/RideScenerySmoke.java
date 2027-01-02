@@ -49,6 +49,19 @@ public final class RideScenerySmoke {
         RideScenery3D.draw(RideScenery.MEGAPARTY,(x,y,z,w,h,d,c)->{if((c>>>24)==255)solidsA.add(x+":"+y+":"+z+":"+w+":"+h+":"+d+":"+c);},0,.15);
         RideScenery3D.draw(RideScenery.MEGAPARTY,(x,y,z,w,h,d,c)->{if((c>>>24)==255)solidsB.add(x+":"+y+":"+z+":"+w+":"+h+":"+d+":"+c);},731,.85);
         if(!solidsA.equals(solidsB))throw new AssertionError("Moving solid nightclub props returned");
-        System.out.println("12 matching 2D and 3D ride themes: clipping, bounds, budgets, continuous motion and stationary nightclub passed.");
+        for(RideScenery theme:RideScenery.values()){
+            boolean[] ground={false};int w=1893,h=927,hy=h*35/100;
+            theme.draw((x,y,bw,bh,c)->{if(x==0&&y==hy&&bw==w&&bh==h-hy)ground[0]=true;},w,h,1200,.35);
+            if(!ground[0])throw new AssertionError("Ground horizon does not meet track vanishing point: "+theme);
+        }
+        if(RideScenery.Dimension.parse("Scenic3D")!=RideScenery.Dimension.SCENIC_3D)throw new AssertionError("Scenic mode persistence");
+        for(long t:new long[]{-3000,0,1000,8000,60000,9000000}){
+            for(float z:new float[]{-4,0,2.65f,8})if(RideRouteVisual.x(z,t)!=0||RideRouteVisual.y(z,t)!=0)throw new AssertionError("Hit region must stay fixed");
+            if(Math.abs(RideRouteVisual.x(8.001f,t))>.001||Math.abs(RideRouteVisual.y(8.001f,t))>.001)throw new AssertionError("Discontinuous route start");
+            for(float z=9;z<=43;z+=.25f)if(!Float.isFinite(RideRouteVisual.x(z,t)+RideRouteVisual.y(z,t))||Math.abs(RideRouteVisual.x(z,t))>RideRouteVisual.MAX_X+.001||Math.abs(RideRouteVisual.y(z,t))>RideRouteVisual.MAX_Y+.001)throw new AssertionError("Route outside bound");
+        }
+        if(RideRouteVisual.segments(.5f)!=1||RideRouteVisual.segments(47f)>12)throw new AssertionError("Route geometry budget");
+        if(RideRouteVisual.x(28,0)==RideRouteVisual.x(28,1000))throw new AssertionError("Route must vary over time");
+        System.out.println("12 varying 2D and 3D ride themes: aligned horizons, continuous motion, bounded scenic route and stationary nightclub passed.");
     }
 }
