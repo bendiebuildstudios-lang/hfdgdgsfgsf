@@ -598,9 +598,11 @@ public final class PartyRhythmRide {
     }
     private static RideScenery theme=RideScenery.WORLD;
     private static RideScenery lockedDisneyTheme;
-    private static final Set<String> FILM_PARTY_LIGHTS=new HashSet<>();
-    static boolean filmPartyLights(String id){return id!=null&&FILM_PARTY_LIGHTS.contains(id);}
-    static boolean selectFilmPartyLights(String id,boolean party){if(game!=null||disneyTheme(id)==null)return false;if(party)FILM_PARTY_LIGHTS.add(id);else FILM_PARTY_LIGHTS.remove(id);return true;}
+    private static final Map<String,RideScenery> FILM_VIEWS=new HashMap<>();
+    static RideScenery filmView(String id){RideScenery film=disneyTheme(id);return film==null?null:FILM_VIEWS.getOrDefault(id,film);}
+    static boolean filmPartyLights(String id){return filmView(id)==RideScenery.MEGAPARTY;}
+    static boolean selectFilmView(String id,RideScenery view){RideScenery film=disneyTheme(id);if(game!=null||film==null||view==null||view!=film&&view!=RideScenery.IMMERSIVE&&view!=RideScenery.MEGAPARTY&&view!=RideScenery.WORLD)return false;if(view==film)FILM_VIEWS.remove(id);else FILM_VIEWS.put(id,view);return true;}
+    static boolean selectFilmPartyLights(String id,boolean party){return selectFilmView(id,party?RideScenery.MEGAPARTY:disneyTheme(id));}
     static RideScenery disneyTheme(String songId){if(songId==null)return null;Song s=SONGS.get(songId);return RideDisneyCollection.theme(songId,s==null?"":s.title(),s==null?"":s.artist());}
     static String disneyFilm(String songId){return RideDisneyCollection.film(disneyTheme(songId));}
     private static RideScenery.Dimension dimension=RideScenery.Dimension.THREE_D;
@@ -844,7 +846,7 @@ public final class PartyRhythmRide {
     }
     private static void install(Song s,Difficulty d,Arena a,String id,String host,long wall){
         lockedDisneyTheme=RideDisneyCollection.theme(s.id(),s.title(),s.artist());
-        boolean filmRide=lockedDisneyTheme!=null;if(filmRide&&filmPartyLights(s.id()))lockedDisneyTheme=RideScenery.MEGAPARTY;
+        boolean filmRide=lockedDisneyTheme!=null;if(filmRide&&filmPartyLights(s.id()))lockedDisneyTheme=RideScenery.MEGAPARTY;else if(filmRide)lockedDisneyTheme=filmView(s.id());
         watching=false;watchIndex=0;if(filmRide&&dimension!=RideScenery.Dimension.TWO_D){dimension=RideScenery.Dimension.THREE_D;immersive=false;}if(lockedDisneyTheme==null&&!theme.supportsDimension(dimension)){dimension=theme.supportsDimension(RideScenery.Dimension.THREE_D)?RideScenery.Dimension.THREE_D:theme.legacyDimension();immersive=dimension==RideScenery.Dimension.TWO_D;}activeControl=forDifficulty(d,currentControlMode());
         var mc=Minecraft.getInstance();loadHitSound();restoreRideFov(mc);GameViewOverrides.acquire("ride",mc);arena=alignStartedSeat(a);game=new RhythmEngine(s.charts().get(d),d==Difficulty.EASY?390:d==Difficulty.NORMAL?320:230,d==Difficulty.EASY?180:d==Difficulty.NORMAL?145:100,d==Difficulty.EASY?265:d==Difficulty.NORMAL?220:165);tuning=tuneFor(s.id());loadLyricOffsets();lyrics=lyricsFor(s.id());calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=AUTHORED_LIGHTING.getOrDefault(s.id(),Map.of()).getOrDefault(d,s.lighting());endGlowZ=visibleGlowEnd(arena);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;PartyRhythmRideScreen.noteRideInstall(s.id());mc.gui.setScreen(null);RideMusicMute.sync();
     }
@@ -1269,13 +1271,14 @@ public final class PartyRhythmRide {
         else if(t>=0)staticLyricPreviewCaption(g,t);
         g.centeredText(mc.font,Component.literal("/ride stop to leave preview"),cx,h-10,WHITE);
     }
+    private static String songClock(long ms){long seconds=Math.max(0,ms)/1000;return seconds/60+":"+(seconds%60<10?"0":"")+seconds%60;}
     static void hud(GuiGraphicsExtractor g){
         if(game==null)return;loadTheme();pollMouse();var mc=Minecraft.getInstance();long t=elapsed();int w=g.guiWidth(),h=g.guiHeight(),cx=w/2;
         if(lyricMarkers!=null){lyricRecordingHud(g,t);return;}
         if(lyricPreview){lyricPreviewHud(g,t);return;}
         if(effectiveImmersive()&&mc.gui.screen()==null)tunnel(g,w,h,t);else if(mc.gui.screen()==null)RideShop.overlay(g,w,h,t,currentTheme());
         PartyRhythmRideCosmetics.hud(g,effectiveImmersive());
-        g.fill(0,0,w,32,0xe3121320);g.centeredText(mc.font,Component.literal((watching?"WATCH PREVIEW • ":"RHYTHM RIDE • ")+game.chart().title()),cx,3,WHITE);
+        g.fill(0,0,w,32,0xe3121320);long duration=game.chart().durationMs();String clock=songClock(Math.min(duration,finishedAt>0?duration:Math.max(0,t)))+" / "+songClock(duration);int clockW=mc.font.width(clock)+8;String title=(watching?"WATCH PREVIEW • ":"RHYTHM RIDE • ")+game.chart().title();g.centeredText(mc.font,Component.literal(mc.font.plainSubstrByWidth(title,Math.max(8,w-2*(clockW+6)))),cx,3,WHITE);g.fill(w-clockW-3,1,w-3,13,0xff263950);g.text(mc.font,Component.literal(clock),w-clockW+1,3,WHITE);
         g.centeredText(mc.font,Component.literal(watching?"AUTO-PLAY • "+watchIndex+"/"+game.chart().notes().size()+" notes • UNRANKED":recording?"RECORDING "+recordingDifficulty+" • "+RECORDED.size()+" hits":calibrating?"CALIBRATION • "+tuning.label():"SCORE "+game.score()+"    COMBO "+game.combo()+"    "+String.format(Locale.ROOT,"%.1f%%",game.accuracy())+"    MISS "+game.misses()),cx,15,WHITE);
         int progress=(int)(w*Math.max(0,Math.min(1,(double)t/game.chart().durationMs())));rect(g,0,29,progress,3,BLUE);
         if(t< -3000)g.centeredText(mc.font,Component.literal("STARTING IN "+Math.max(1,(long)Math.ceil(-t/1000.0))),cx,h/2,0xffffd36b);

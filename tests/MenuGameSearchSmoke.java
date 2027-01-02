@@ -14,7 +14,7 @@ public final class MenuGameSearchSmoke {
         need(!MenuGameSearch.matches("amongus","AMONG US","minecraft bingo"),"No unrelated result");
         need(MenuGameSearch.matches("amongus","AMONG US",""),"Empty search unchanged");
         String ui=Files.readString(Path.of("src/main/java/uk/bendiebuildstudios/partygames/PartyGamesMenuScreen.java"));
-        for(String marker:new String[]{"minigameSearch.setResponder","minigamePage=0;wheelChange=null;zones.clear()","MenuGameSearch.matches(value,title,minigameQuery)","super.extractRenderState(graphics,mouseX,mouseY)","minigameSearch.getWidth()","MenuWheel.page(wheelIndex,wheelCount,sy)","searching||!tabletop.contains(value)"})need(ui.contains(marker),marker);
+        for(String marker:new String[]{"minigameSearch.setResponder","minigamePage=0;wheelChange=null;zones.clear()","MenuGameSearch.matches(value,title,minigameQuery)","super.extractRenderState(graphics,mouseX,mouseY,delta)","minigameSearch.getWidth()","MenuWheel.page(wheelIndex,wheelCount,sy)","searching||!tabletop.contains(value)"})need(ui.contains(marker),marker);
         System.out.println("Game search aliases and menu integration passed.");
     }
 }
