@@ -74,11 +74,11 @@ final class RideShop {
         if(p==null||PartyRhythmRide.active())return false;
         // Registered held snapshots are free and already active whenever Deadpool is the actual scenery.
         // Never write the general saber equipment or charge Bingold for this local item.
-        if(registeredDeadpool(p))return PartyRhythmRideCosmetics.hasDeadpoolSnapshot()&&canUseTheme(RideScenery.DEADPOOL)&&PartyRhythmRide.selectTheme(RideScenery.DEADPOOL,RideScenery.Dimension.SCENIC_3D);
+        if(registeredDeadpool(p))return PartyRhythmRideCosmetics.hasDeadpoolSnapshot()&&canUseTheme(RideScenery.DEADPOOL)&&PartyRhythmRide.selectTheme(RideScenery.DEADPOOL,RideScenery.Dimension.THREE_D);
         if(p.category()==Category.SONG&&owned(p))return true;
         // Buy or equip atomically in the same shared wallet, without changing pet equipment.
         if(!CosmeticProfile.buyRideItem(p.id(),key(p.category()),price(p)))return false;
-        if(p.category()!=Category.SONG&&p.baseTheme()!=null)PartyRhythmRide.selectTheme(p.baseTheme(),p.baseTheme().premium()?RideScenery.Dimension.SCENIC_3D:PartyRhythmRide.currentDimension());
+        if(p.category()!=Category.SONG&&p.baseTheme()!=null)PartyRhythmRide.selectTheme(p.baseTheme(),p.baseTheme()==RideScenery.DEADPOOL?RideScenery.Dimension.THREE_D:p.baseTheme().premium()?RideScenery.Dimension.SCENIC_3D:PartyRhythmRide.currentDimension());
         if(p.category()==Category.SONG)PartyRhythmRide.refreshSongLibrary();
         return true;
     }

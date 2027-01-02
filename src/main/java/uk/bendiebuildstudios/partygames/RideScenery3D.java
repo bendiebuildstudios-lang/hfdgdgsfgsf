@@ -27,6 +27,7 @@ final class RideScenery3D {
     static void draw(RideScenery theme,Boxes p,long t,double pulse){draw(theme,p,t,pulse,180000L);}
     static void draw(RideScenery theme,Boxes p,long t,double pulse,long duration){
         if(RideFilmRoute.supports(theme)){RideFilmRoute.draw3D(theme,p,t,duration,true,pulse);return;}
+        if(theme==RideScenery.MEGAPARTY){closePartyRoom(p);partyLights(p,t,pulse);return;}
         Geometry geometry=CACHE.computeIfAbsent(theme,RideScenery3D::build);
         for(Box box:geometry.fixed())box.emit(p,0);
         for(Station station:geometry.stations()){
@@ -46,9 +47,9 @@ final class RideScenery3D {
         if(theme==RideScenery.MEGAPARTY){
             draw(theme,p,t,pulse);
             for(int i=0;i<4;i++){float z=11f+i*7f;int c=smoothNeon(t+i*590L,1850);
-                for(int side:SIDES){float x=side*8.8f;
-                    b(p,x-.045f,6.4f,z,.09f,.18f,2.1f,tint(c,(int)(50+60*pulse)));
-                    b(p,x-.18f,6.4f,z+2f,.36f,.12f,.12f,tint(c,100));
+                for(int side:SIDES){float x=side*3.15f;
+                    b(p,x-.045f,1.9f,z,.09f,.18f,2.1f,tint(c,(int)(50+60*pulse)));
+                    b(p,x-.18f,1.9f,z+2f,.36f,.12f,.12f,tint(c,100));
                 }
             }
             return;
@@ -430,25 +431,32 @@ final class RideScenery3D {
     }
     private static int smoothNeon(long t,int period){int i=(int)Math.floorMod(Math.floorDiv(t,period),NEON.length);double f=Math.floorMod(t,(long)period)/(double)period;f=f*f*(3-2*f);int a=NEON[i],b=NEON[(i+1)%NEON.length];return 0xff000000|((int)(((a>>16)&255)*(1-f)+((b>>16)&255)*f)<<16)|((int)(((a>>8)&255)*(1-f)+((b>>8)&255)*f)<<8)|(int)((a&255)*(1-f)+(b&255)*f);}
     private static int tint(int rgb,int alpha){return (alpha<<24)|(rgb&0xffffff);}
+    private static void closePartyRoom(Boxes p){
+        b(p,-3.60f,-1.82f,-4f,7.20f,.12f,47f,0xff14131c);
+        b(p,-3.62f,-1.7f,-4f,.10f,5.0f,47f,0xff171528);b(p,3.52f,-1.7f,-4f,.10f,5.0f,47f,0xff171528);
+        b(p,-3.60f,-1.7f,43f,7.20f,5.0f,.10f,0xff171528);b(p,-3.60f,-1.7f,-4.1f,7.2f,5.0f,.10f,0xff171528);
+        b(p,-3.60f,3.3f,-4f,7.20f,.10f,47f,0xff100e1c);
+        b(p,-3.50f,-1.7f,-3f,1.75f,.06f,45f,0xff211d32);b(p,1.75f,-1.7f,-3f,1.75f,.06f,45f,0xff211d32);
+    }
     private static void partyLights(Boxes p,long t,double pulse){
         // Stationary fixtures; only light and low-opacity haze animate.
         double beat=.32+.68*pulse;
         for(int side:SIDES){
-            for(int band=0;band<4;band++){float x=side<0?-9.84f:9.79f,z=band*10f+1f;int c=smoothNeon(t+band*410L+side*820L,2100);b(p,x,-1.6f,z,.06f,7.5f,10f,tint(c,(int)(19+10*pulse)));}
-            for(int i=0;i<5;i++){float z=3+i*8f,x=side<0?-9.80f:9.68f;int c=smoothNeon(t+i*320L+side*960L,760);
-                int alpha=(int)(65+135*beat);b(p,x,.5f,z,.09f,.09f,2.6f,tint(c,alpha));b(p,x,2.8f,z+2.7f,.09f,1.65f,.09f,tint(c,alpha));
+            for(int band=0;band<4;band++){float x=side<0?-3.49f:3.43f,z=band*10f+1f;int c=smoothNeon(t+band*410L+side*820L,2100);b(p,x,-1.6f,z,.06f,4.7f,10f,tint(c,(int)(48+25*pulse)));}
+            for(int i=0;i<5;i++){float z=3+i*8f,x=side<0?-3.44f:3.36f;int c=smoothNeon(t+i*320L+side*960L,760);
+                int alpha=(int)(65+135*beat);b(p,x,.5f,z,.09f,.09f,2.6f,tint(c,alpha));b(p,x,1.2f,z+2.7f,.09f,1.2f,.09f,tint(c,alpha));
             }
             for(int fixture=0;fixture<2;fixture++){
-                float bx=side*6.1f,bz=6+fixture*17f;double phase=t/1400.0+side*.7+fixture;
-                float tx=side*(2.75f+(float)Math.sin(phase)*.75f),tz=bz-2+(float)Math.cos(phase)*3.0f;
+                float bx=side*3.20f,bz=6+fixture*17f;double phase=t/1400.0+side*.7+fixture;
+                float tx=side*(2.35f+(float)Math.sin(phase)*.30f),tz=bz-2+(float)Math.cos(phase)*3.0f;
                 int c=smoothNeon(t+fixture*600L+side*820L,920);
                 for(int k=0;k<10;k++){float f=k/10f,x=bx+(tx-bx)*f,y=.10f+f*(1.2f+(float)Math.sin(phase)*.38f),z=bz+(tz-bz)*f;
                     b(p,x-.18f,y-.09f,z-.25f,.36f,.18f,.50f,tint(c,(int)((85+85*beat)*(1-f*.35f))));
                     b(p,x-.06f,y-.027f,z-.19f,.12f,.054f,.38f,tint(c,(int)((130+95*beat)*(1-f*.25f))));
                 }
                 // Haze rises at fixed wall-side emitters, away from the play lanes.
-                for(int k=0;k<5;k++){double f=Math.floorMod(t+k*540L+fixture*500,2700L)/2700.0;float r=(float)(.24+1.02*f);
-                    int alpha=(int)(61*Math.sin(Math.PI*f));if(alpha>0)b(p,bx-r-side*(float)(f*.8),-1.52f+(float)(f*1.7),bz-r,r*2,.28f+(.17f*(float)f),r*2,tint(0xb1c8dc,alpha));
+                for(int k=0;k<5;k++){double f=Math.floorMod(t+k*540L+fixture*500,2700L)/2700.0;float r=(float)(.23+.40*f);
+                    int alpha=(int)(61*Math.sin(Math.PI*f));if(alpha>0)b(p,bx-r-side*(float)(f*.35),-1.52f+(float)(f*1.7),bz-r,r*2,.28f+(.17f*(float)f),r*2,tint(0xb1c8dc,alpha));
                 }
             }
         }

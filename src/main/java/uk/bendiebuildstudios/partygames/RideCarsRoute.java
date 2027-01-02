@@ -173,7 +173,10 @@ final class RideCarsRoute {
         p.add(-5.1f,FLOOR-.025f,NEAR,10.2f,.055f,FAR-NEAR+1,ASPHALT);
         p.add(-width-.1f,FLOOR,NEAR,.1f,16,FAR-NEAR+1,sky);
         p.add(width,FLOOR,NEAR,.1f,16,FAR-NEAR+1,sky);
-        // Sky-colored far plane, not a black enclosure; soft horizon band and distant terrain silhouette.\n        p.add(-width,FLOOR,FAR,width*2,16,.12f,sky);\n        p.add(-width,FLOOR,FAR-.10f,width*2,5.5f,.09f,horizon);\n        for(int side:SIDES){for(int k=0;k<4;k++){float ww=2.7f+k*.43f,hh=2.1f+(k%3)*.9f;float xx=side*(8.4f+k*2f);p.add(xx-ww*.5f,FLOOR,FAR-2.1f-k*.25f,ww,hh,1.3f,shade(land,.87+k*.035));}}
+        // Sky-colored far plane, not a black enclosure; soft horizon band and distant terrain silhouette.
+        p.add(-width,FLOOR,FAR,width*2,16,.12f,sky);
+        p.add(-width,FLOOR,FAR-.10f,width*2,5.5f,.09f,horizon);
+        for(int side:SIDES){for(int k=0;k<4;k++){float ww=2.7f+k*.43f,hh=2.1f+(k%3)*.9f;float xx=side*(8.4f+k*2f);p.add(xx-ww*.5f,FLOOR,FAR-2.1f-k*.25f,ww,hh,1.3f,shade(land,.87+k*.035));}}
         p.add(-width,FLOOR,NEAR-.12f,width*2,16,.12f,sky);
         p.add(-width,FLOOR+16,NEAR,width*2,.1f,FAR-NEAR+1,sky);
         for(int s:SIDES){
@@ -202,7 +205,8 @@ final class RideCarsRoute {
             for(long n=n0;n<=n0+3;n++){
                 float z=trafficZ(n,s,time,duration);if(z<NEAR-1.7f||z>FAR-2)continue;
                 int v=Math.floorMod((int)n+(s>0?1:3),PAINT.length);
-                Vehicle kind=Vehicle.values()[Math.floorMod((int)n+(s>0?2:0),Vehicle.values().length)];\n                car(p,s*3.05f,z,s>0?1:-1,PAINT[v],kind);
+                Vehicle kind=Vehicle.values()[Math.floorMod((int)n+(s>0?2:0),Vehicle.values().length)];
+                car(p,s*3.05f,z,s>0?1:-1,PAINT[v],kind);
             }
         }
     }
