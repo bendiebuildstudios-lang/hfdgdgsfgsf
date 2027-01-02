@@ -1237,7 +1237,7 @@ public final class PartyRhythmRide {
         rideHudW=w;rideHudH=h;
         g.fill(0,0,w,h,0xff020309);
         RideScenery scenery=currentTheme();var renderLights=lightTimeline.forParty(scenery==RideScenery.MEGAPARTY);double light=renderLights.pulse(t);
-        double gold=RideMineGoldCue.strength(game.chart().id(),scenery.name(),t);
+        double gold=goldRoomStrength(scenery,t);
         double surfaceDistance=scenery==RideScenery.DISNEY_CARS?RideCarsRoute.distance(t,game.chart().durationMs()):scenery==RideScenery.HILLS?RideRouteVisual.hillDistance(t):RideTrackGeometry.distance(t);
         RideScenery.Paint movingSurface=RideSurfaceFlow.decorate2D(scenery,(x,y,bw,bh,c)->rect(g,x,y,bw,bh,RideMineGoldCue.tint(c,gold)),w,h,surfaceDistance);
         if(scenery==RideScenery.DISNEY_AVENGERS&&game.chart().id().equals("bs_592"))RideInfinityWarRoute.draw2D(movingSurface,w,h,t,game.chart().durationMs(),light);
@@ -1297,6 +1297,7 @@ public final class PartyRhythmRide {
         }
     }
     /** The distant target stays visible and follows the supplied chart/authored cue pulse in every scenery. */
+    private static double goldRoomStrength(RideScenery scenery,long t){if(game==null||finishedAt>0)return 0;Song s=SONGS.get(game.chart().id());return s==null?0:RideMineGoldCue.strength(game.chart().id(),s.title(),s.artist(),scenery.name(),t,lightTimeline.pulse(t));}
     private static double endMarkerPulse(long t){
         Song song=game==null?null:SONGS.get(game.chart().id());
         double fallback=song==null?0:song.lighting().pulse(t);
@@ -1499,7 +1500,7 @@ public final class PartyRhythmRide {
         Arena a=game!=null&&!effectiveImmersive()?arena:preview?current():null;if(a==null)return;long t=game==null?0:elapsed();
         List<RenderBox> boxes=new ArrayList<>(256),effects=new ArrayList<>(96);List<NativeRideBlock> nativeBlocks=new ArrayList<>();
         RideScenery scenery=currentTheme();var renderLights=lightTimeline.forParty(scenery==RideScenery.MEGAPARTY);double pulse=renderLights.pulse(t);
-        double gold=RideMineGoldCue.strength(game==null?"":game.chart().id(),scenery.name(),t);
+        double gold=goldRoomStrength(scenery,t);
         long scenicDuration=game==null?180000L:game.chart().durationMs();
         double trackDistance=scenery==RideScenery.DISNEY_CARS?RideCarsRoute.distance(t,scenicDuration):scenery==RideScenery.HILLS?RideRouteVisual.hillDistance(t):RideTrackGeometry.distance(t);
         int[] centerGround={0xff454954};boolean[] centerSeen={false};
