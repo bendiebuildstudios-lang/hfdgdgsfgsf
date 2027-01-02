@@ -19,7 +19,7 @@ public final class RideScenerySmoke {
             Frame a=frame(s,320,180,0),b=frame(s,320,180,523);
             if(a.equals(b)||a.count()<(s==RideScenery.IMMERSIVE?19:40)||!distinct.add(a.hash()))throw new AssertionError("Static or duplicate theme "+s);
             if(!a.equals(frame(s,320,180,0)))throw new AssertionError("Non-deterministic");
-            int[] volumeHash={1},boxes={0};for(long time:new long[]{-3000L,0L,500L,8999L}){volumeHash[0]=1;boxes[0]=0;RideScenery3D.draw(s,(x,y,z,w,d,h,c)->{if(!Float.isFinite(x+y+z+w+d+h)||w<=0||d<=0||h<=0)throw new AssertionError("Invalid 3D box "+s);boxes[0]++;volumeHash[0]=31*volumeHash[0]+c;},time,.5);if(boxes[0]<(s==RideScenery.IMMERSIVE?8:12)||boxes[0]>((RideFilmRoute.supports(s)||RideNaturalWorlds.supports(s)||RideNatureScenery.supports(s)||RideClassicRoutes.supports(s))?650:300))throw new AssertionError("3D budget "+s+" "+boxes[0]);}if(!volumes.add(volumeHash[0]))throw new AssertionError("Duplicate 3D theme "+s);
+            int[] volumeHash={1},boxes={0};for(long time:new long[]{-3000L,0L,500L,8999L}){volumeHash[0]=1;boxes[0]=0;RideScenery3D.draw(s,(x,y,z,w,d,h,c)->{if(!Float.isFinite(x+y+z+w+d+h)||w<=0||d<=0||h<=0)throw new AssertionError("Invalid 3D box "+s);boxes[0]++;volumeHash[0]=31*volumeHash[0]+c;},time,.5);if(boxes[0]<(s==RideScenery.IMMERSIVE?8:12)||boxes[0]>650)throw new AssertionError("3D budget "+s+" "+boxes[0]);}if(!volumes.add(volumeHash[0]))throw new AssertionError("Duplicate 3D theme "+s);
             for(int[] dimension:new int[][]{{12,12},{120,84},{1920,1080}})for(long t:new long[]{-3000,0,12345,9000000}){
                 if(frame(s,dimension[0],dimension[1],t).count()>4000)throw new AssertionError("Unbounded effects");
             }
@@ -48,7 +48,17 @@ public final class RideScenerySmoke {
         List<String> solidsA=new ArrayList<>(),solidsB=new ArrayList<>();
         RideScenery3D.draw(RideScenery.MEGAPARTY,(x,y,z,w,h,d,c)->{if((c>>>24)==255)solidsA.add(x+":"+y+":"+z+":"+w+":"+h+":"+d+":"+c);},0,.15);
         RideScenery3D.draw(RideScenery.MEGAPARTY,(x,y,z,w,h,d,c)->{if((c>>>24)==255)solidsB.add(x+":"+y+":"+z+":"+w+":"+h+":"+d+":"+c);},731,.85);
-        if(!solidsA.equals(solidsB))throw new AssertionError("Moving solid nightclub props returned");
+        if(!solidsA.equals(solidsB)||solidsA.size()!=8)throw new AssertionError("Synced lights must keep eight fixed black surfaces");
+        for(String solid:solidsA)if(!solid.endsWith(":-16777216"))throw new AssertionError("Synced lights solid geometry not pitch black");
+        int[] zero={0},active={0};RideScenery3D.draw(RideScenery.MEGAPARTY,(x,y,z,w,h,d,c)->zero[0]++,0,0);
+        RideScenery3D.draw(RideScenery.MEGAPARTY,(x,y,z,w,h,d,c)->{if((c>>>24)<255)active[0]++;},0,.9);
+        if(zero[0]!=8||active[0]<10)throw new AssertionError("Synced lights pulse must switch translucent lights only");
+        for(RideScenery s:RideScenery.values()){
+            List<String> a=new ArrayList<>(),b=new ArrayList<>();
+            RideScenery3D.draw(s,(x,y,z,w,h,d,c)->a.add(x+":"+y+":"+z+":"+w+":"+h+":"+d+":"+c),523,.5);
+            RideScenery3D.drawExtreme(s,(x,y,z,w,h,d,c)->b.add(x+":"+y+":"+z+":"+w+":"+h+":"+d+":"+c),523,.5);
+            if(!a.equals(b))throw new AssertionError("Legacy detailed alias differs from standard: "+s);
+        }
         for(RideScenery theme:RideScenery.values()){
             boolean[] ground={false};int w=1893,h=927,hy=h*35/100;
             theme.draw((x,y,bw,bh,c)->{if(x==0&&y==hy&&bw==w&&bh==h-hy)ground[0]=true;},w,h,1200,.35);
@@ -90,7 +100,7 @@ public final class RideScenerySmoke {
         if(cloudsA.isEmpty()||cloudsA.equals(cloudsB)||grassA.isEmpty()||grassA.equals(grassB)||!exactWall[0]||!exactGrass[0])throw new AssertionError("Historical Blue Sky wall/grass/cloud geometry or motion missing");
         if(!RideScenery.WORLD.supportsDimension(RideScenery.Dimension.THREE_D)||!RideScenery.WORLD.supportsDimension(RideScenery.Dimension.TWO_D)||RideScenery.WORLD.supportsDimension(RideScenery.Dimension.SCENIC_3D)||RideScenery.WORLD.supportsDimension(RideScenery.Dimension.EXTREME_3D)||!RideScenery.UFO.supportsDimension(RideScenery.Dimension.THREE_D))throw new AssertionError("Blue Sky mode availability");
         for(var single:new RideScenery[]{RideScenery.WORLD,RideScenery.IMMERSIVE,RideScenery.UFO})if(single.supportsDimension(RideScenery.Dimension.EXTREME_3D)||!single.supportsDimension(RideScenery.Dimension.THREE_D))throw new AssertionError("Single detailed 3D "+single);
-        for(var any:RideScenery.values())if(any.supportsDimension(RideScenery.Dimension.SCENIC_3D))throw new AssertionError("Scenic mode retired");
+        for(var any:RideScenery.values())if(any.supportsDimension(RideScenery.Dimension.SCENIC_3D)||any.supportsDimension(RideScenery.Dimension.EXTREME_3D)||!any.supportsDimension(RideScenery.Dimension.TWO_D)||!any.supportsDimension(RideScenery.Dimension.THREE_D))throw new AssertionError("Only 2D and 3D available");
         for(var film:RideScenery.values())if(film.collectionOnly()||film==RideScenery.DEADPOOL){if(!film.supportsDimension(RideScenery.Dimension.TWO_D)||!film.supportsDimension(RideScenery.Dimension.THREE_D)||film.supportsDimension(RideScenery.Dimension.SCENIC_3D)||film.supportsDimension(RideScenery.Dimension.EXTREME_3D))throw new AssertionError("Film options: one 2D and 3D "+film);}
         RideDisneySmoke.main(new String[0]);
         RideFilmRouteSmoke.main(new String[0]);

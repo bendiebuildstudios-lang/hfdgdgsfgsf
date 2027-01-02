@@ -21,9 +21,9 @@ final class RideShop {
         new Product("ride_block_neon",Category.BLOCK,"Neon Blocks","Vivid illuminated targets",170,0xffff2359,0xff00d7ff,null,""),
         new Product("ride_environment_classic",Category.ENVIRONMENT,"Free Environments","All twelve original views stay free",0,0xff656883,0xff58c8dd,null,""),
         new Product("ride_environment_nebula",Category.ENVIRONMENT,"Nebula UFO","UFO view with a moving star field",180,0xffab72ed,0xff78efd5,RideScenery.UFO,""),
-        new Product("ride_environment_laser",Category.ENVIRONMENT,"Laser Festival","Mega Party with colored light bars",220,0xffff75ac,0xff53d7e9,RideScenery.MEGAPARTY,""),
+        new Product("ride_environment_laser",Category.ENVIRONMENT,"Laser Festival","Synced Lights with colored light bars",220,0xffff75ac,0xff53d7e9,RideScenery.MEGAPARTY,""),
         new Product("ride_environment_aurora",Category.ENVIRONMENT,"Aurora Snowland","Winter sky with an aurora curtain",180,0xff91eac6,0xff9d8cff,RideScenery.WINTER,""),
-        new Product("ride_environment_deadpool",Category.ENVIRONMENT,"Deadpool • Premium","Premium themed ride • includes virtual katanas",5000,0xffca3449,0xff26232e,RideScenery.DEADPOOL,""),
+        new Product("ride_environment_deadpool",Category.ENVIRONMENT,"Deadpool Pack","Includes Bye Bye Bye, Deadpool scenery and virtual katanas",5000,0xffca3449,0xff26232e,RideScenery.DEADPOOL,""),
         new Product("ride_environment_fruitninja",Category.ENVIRONMENT,"Fruit Ninja","Premium fruit-slicing ride • knives and varied fruit",2200,0xffea6c42,0xff68b64e,RideScenery.FRUITNINJA,"")
     );
     static final int DEFAULT_SONG_PRICE=100;
@@ -83,7 +83,7 @@ final class RideShop {
     private static Map<String,Integer> packPrices(Product p){var prices=new LinkedHashMap<String,Integer>();for(var m:members(p))prices.put(m.id(),m.price());return Map.copyOf(prices);}
     static boolean masked(Product p){return isPack(p)?members(p).stream().anyMatch(m->!owned(m)&&CosmeticProfile.rideTestMasked(m.id())):CosmeticProfile.rideTestMasked(p.id());}
     static boolean owned(Product p){return isPack(p)?members(p).stream().allMatch(RideShop::owned):p.price()==0||CosmeticProfile.isOwned(p.id());}
-    static boolean songUnlocked(String id){return "practice".equals(id)||id!=null&&(PartyRhythmRide.disneyTheme(id)!=null||CosmeticProfile.isOwned(entitlementByChart.getOrDefault(id,"ride_song_"+id)));}
+    static boolean songUnlocked(String id){if(id!=null&&PartyRhythmRide.disneyTheme(id)==RideScenery.DEADPOOL)return canUseTheme(RideScenery.DEADPOOL);return "practice".equals(id)||id!=null&&(PartyRhythmRide.disneyTheme(id)!=null||CosmeticProfile.isOwned(entitlementByChart.getOrDefault(id,"ride_song_"+id)));}
     static int price(Product p){if(isPack(p)){int price=CosmeticProfile.rideSongPackPrice(packPrices(p));return price<0?Integer.MAX_VALUE:price;}return p.price()==0?0:CosmeticProfile.shopPrice(p.id(),p.price());}
     static String equipped(Category c){return CosmeticProfile.rideEquipment(key(c),"ride_"+key(c)+"_classic");}
     static Product premiumTheme(RideScenery theme){return theme==RideScenery.DEADPOOL?product("ride_environment_deadpool"):theme==RideScenery.FRUITNINJA?product("ride_environment_fruitninja"):null;}
@@ -107,7 +107,7 @@ final class RideShop {
         // Buy or equip atomically in the same shared wallet, without changing pet equipment.
         if(!CosmeticProfile.buyRideItem(p.id(),key(p.category()),price(p)))return false;
         if(p.category()!=Category.SONG&&p.baseTheme()!=null)PartyRhythmRide.selectTheme(p.baseTheme(),p.baseTheme().premium()?RideScenery.Dimension.THREE_D:PartyRhythmRide.currentDimension());
-        if(p.category()==Category.SONG)PartyRhythmRide.refreshSongLibrary();
+        if(p.category()==Category.SONG||p.baseTheme()==RideScenery.DEADPOOL)PartyRhythmRide.refreshSongLibrary();
         return true;
     }
     static void open(){open(null);}

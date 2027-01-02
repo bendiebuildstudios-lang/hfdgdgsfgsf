@@ -8,7 +8,7 @@ import java.util.Locale;
  * Scenery is painted behind the existing ride rails, notes and judgement line. */
 public enum RideScenery {
     WORLD("Blue Sky / World"), IMMERSIVE("Black Tunnel"),
-    UFO("UFO Abduction"), MEGAPARTY("Mega Party"), UNDERWATER("Underwater"),
+    UFO("UFO Abduction"), MEGAPARTY("Synced Lights"), UNDERWATER("Underwater"),
     VOLCANO("Volcano"), CANDYLAND("Candyland"), JUNGLE("Jungle Temple"),
     WINTER("Winter Wonderland"), SUNSET("Sunset Speedway"), RETRO("Retro Arcade"),
     HAUNTED("Haunted Mansion"), DEADPOOL("Deadpool"), FRUITNINJA("Fruit Ninja"),
@@ -16,7 +16,7 @@ public enum RideScenery {
     DISNEY_PIRATES("Pirates of the Caribbean"), DISNEY_AVENGERS("The Avengers"), DISNEY_UP("Up"), DISNEY_TOYSTORY("Toy Story"), DISNEY_TANGLED("Tangled");
     enum Dimension { TWO_D("2D"), THREE_D("3D"), SCENIC_3D("Scenic3D"), EXTREME_3D("3D EXTREME"); final String title; Dimension(String title){this.title=title;} static Dimension parse(String value){return switch(value.trim().toLowerCase(Locale.ROOT).replace(" ","").replace("_","").replace("-","")){case "2d"->TWO_D;case "3d"->THREE_D;case "scenic","scenic3d","curved3d"->SCENIC_3D;case "extreme","3dextreme","extreme3d"->EXTREME_3D;default->throw new IllegalArgumentException("Expected 2D, 3D, Scenic3D or 3D EXTREME.");};} }
     Dimension legacyDimension(){return this==WORLD?Dimension.THREE_D:premium()?Dimension.THREE_D:Dimension.TWO_D;}
-    boolean supportsDimension(Dimension mode){return mode!=null&&mode!=Dimension.SCENIC_3D&&((this!=WORLD&&this!=IMMERSIVE&&this!=UFO)||mode!=Dimension.EXTREME_3D)&&((!collectionOnly()&&this!=DEADPOOL)||mode==Dimension.TWO_D||mode==Dimension.THREE_D);}
+    boolean supportsDimension(Dimension mode){return mode==Dimension.TWO_D||mode==Dimension.THREE_D;}
     boolean collectionOnly(){return ordinal()>=DISNEY_STITCH.ordinal();}
     boolean sparseProps(){return switch(this){case VOLCANO,CANDYLAND,JUNGLE,RETRO,HAUNTED,WINTER->true;default->false;};}
     boolean extendedStations(){return premium()||collectionOnly()||sparseProps();}
@@ -28,7 +28,7 @@ public enum RideScenery {
     static List<String> names(){return Arrays.stream(values()).filter(s->!s.collectionOnly()).map(RideScenery::id).toList();}
     static RideScenery parse(String value){
         String id=value.trim().toLowerCase(Locale.ROOT).replace("_","").replace("-","").replace(" ","");
-        return Arrays.stream(values()).filter(s->s.id().equals(id)).findFirst().orElseThrow(()->new IllegalArgumentException("Unknown theme."));
+        if(id.equals("syncedlights"))return MEGAPARTY;return Arrays.stream(values()).filter(s->s.id().equals(id)).findFirst().orElseThrow(()->new IllegalArgumentException("Unknown theme."));
     }
     @FunctionalInterface interface Paint {void rect(int x,int y,int w,int h,int color);}
     private static final int[] SIDES={-1,1};
@@ -122,7 +122,7 @@ public enum RideScenery {
         switch(this){
             case WORLD->{
                 switch(variant%3){
-                    case 0->{box(p,x-s/7,y-s,s/4+1,s,0xff805635);disc(p,x,y-2*s,s*2,s,0xff378450);disc(p,x,y-2*s-s/3,s,s,0xff61a956);}
+                    case 0->{box(p,x-s/7,y-2*s,s/4+1,2*s,0xff805635);disc(p,x,y-2*s-s/3,s*3/2,s,0xff378450);disc(p,x,y-3*s,s,s/2+1,0xff61a956);}
                     case 1->{box(p,x-s,y-q,s*2,q,0xff384d4e);box(p,x-s+q,y-t,s*2-2*q,t,0xff74c3d9);for(int j=-1;j<=1;j++){box(p,x+j*half,y-half,t,half,0xff518f46);box(p,x+j*half-t,y-half,t*2,t,j%2==0?0xffffdb5d:0xffee8b98);}}
                     default->{box(p,x-s,y-half,s*2,half,0xff6d8c7a);box(p,x-half,y-s,s,half,0xff8eaaa0);box(p,x+side*s,y-q,half,q,0xff83aa4a);}
                 }
@@ -141,9 +141,21 @@ public enum RideScenery {
             }
             case UNDERWATER->{
                 switch(variant%3){
-                    case 0->{box(p,x,y-2*s,q,2*s,0xff2b9d85);for(int j=0;j<3;j++)disc(p,x+side*half,y-j*half,Math.max(1,s/3),Math.max(1,s/5),j%2==0?0xff4bd6a9:0xffbf8af2);}
-                    case 1->{box(p,x-s,y-half,s*2,half,0xff465b65);box(p,x-half,y-s,s,half,0xff69818a);box(p,x-t,y-s-quarter(s),t*2,quarter(s),0xffc7adcc);}
-                    default->{for(int j=-1;j<=1;j++){box(p,x+j*half,y-s-Math.abs(j)*half,t,s+Math.abs(j)*half,0xff3a8875);box(p,x+j*half-t,y-s-Math.abs(j)*half,t*3,t,0xff7ec9a9);}}
+                    case 0->{ // branching pink and coral-red reef
+                        for(int j=-1;j<=1;j++){int xx=x+j*half,bh=s+Math.abs(j)*half,col=j%2==0?0xfff197a4:0xffe77488;
+                            box(p,xx-t/2,y-bh,t+1,bh,col);box(p,xx-half/2,y-bh*2/3,half,t+1,col);
+                            disc(p,xx,y-bh,Math.max(1,q),Math.max(1,t),0xfff8c4bd);}
+                    }
+                    case 1->{ // rounded stone reef with pale anemones
+                        disc(p,x,y-half,s,half,0xff82979b);disc(p,x-half,y-s,half,half,0xffa0adb0);disc(p,x+half,y-half,half,q,0xff647f92);
+                        for(int j=-1;j<=1;j++){box(p,x+j*half,y-s,t,half,0xff8e90d1);disc(p,x+j*half,y-s,Math.max(1,q),Math.max(1,t),0xffd8a7d3);}
+                    }
+                    default->{ // tall crooked kelp and leafy strands
+                        for(int j=-1;j<=1;j++){int xx=x+j*half,hh=s*2+(j%2==0?half:0);
+                            for(int seg=0;seg<5;seg++){int yy=y-(seg+1)*hh/5,x2=xx+(seg%2==0?t:-t);box(p,x2,yy,t+1,Math.max(1,hh/5+1),0xff248b6e);
+                                if(seg%2==0)box(p,x2-half/2,yy,half,t,0xff64cda1);}
+                        }
+                    }
                 }
             }
             case VOLCANO->{
@@ -274,7 +286,7 @@ public enum RideScenery {
             case IMMERSIVE->{top=0xff000000;bottom=0xff000000;ground=0xff000000;}
             case UFO->{top=0xff02091c;bottom=0xff18524b;ground=0xff0d252a;}
             case MEGAPARTY->{top=0xff020207;bottom=0xff08090f;ground=0xff0d0e14;}
-            case UNDERWATER->{top=0xff083a59;bottom=0xff082036;ground=0xff224a59;}
+            case UNDERWATER->{top=0xff2d9dca;bottom=0xff244e91;ground=0xffd3b983;}
             case VOLCANO->{top=0xff220c16;bottom=0xff962c17;ground=0xff3c1b1d;}
             case CANDYLAND->{top=0xff344877;bottom=0xff9d517d;ground=0xff633d6e;}
             case JUNGLE->{top=0xff102b24;bottom=0xff355c45;ground=0xff283b28;}
@@ -290,7 +302,24 @@ public enum RideScenery {
         sky(p,w,h,top,bottom);box(p,0,hy,w,h-hy,ground);
         // Stationary distant silhouettes, near features advance with track perspective.
         switch(this){
-            case WORLD->{for(int i=0;i<7;i++){int x=(int)Math.floorMod(i*101L+t/240,w),y=hy/4+(i%3)*hy/6;disc(p,x,y,scale*3,scale,0xffe8f7ff);disc(p,x+scale*2,y+scale/2,scale*2,scale,0xfff7fbff);} }
+            case WORLD->{
+                for(int i=0;i<7;i++){int x=(int)Math.floorMod(i*101L+t/240,w),y=hy/4+(i%3)*hy/6;disc(p,x,y,scale*3,scale,0xffe8f7ff);disc(p,x+scale*2,y+scale/2,scale*2,scale,0xfff7fbff);}
+                // A low grassy horizon with distant hedges; foreground turf
+                // follows the same ground row as the rail, not an aerial view.
+                for(int side:SIDES)for(int j=0;j<7;j++){
+                    int x=cx+side*(w/9+j*w/13),hh=Math.max(1,h/(30+j*3)),ww=Math.max(2,w/11);
+                    box(p,x-ww/2,hy-hh,ww,hh,0xff578b49);
+                    disc(p,x,hy-hh,ww/2,Math.max(1,hh/2),0xff76a85b);
+                }
+                for(int i=0;i<18;i++){
+                    double f=cycle(t+i*438L,8000),k=.025+.975*f*f;
+                    int row=hy+(int)((nearY-hy)*k),band=Math.max(1,(int)(h*.018*k)),edge=(int)(max*(.055+1.02*k))+3;
+                    for(int side:SIDES){
+                        int x=cx+side*(edge+(int)(max*.27*k)),bw=Math.max(1,(int)(max*.19*k));
+                        box(p,x-bw/2,row,bw,band,i%2==0?0xff6aa450:0xff467f3e);
+                    }
+                }
+            }
             case IMMERSIVE->{}
             case UFO->{
                 for(int i=0;i<48;i++)star(p,(i*97+17)%w,(i*37+5)%Math.max(1,hy),i%6==0?2:1,0xff85b9b5);
@@ -318,7 +347,31 @@ public enum RideScenery {
                 }
             }
             case RETRO->{for(int side:SIDES)for(int j=1;j<=5;j++){int x=cx+side*j*w/12;line(p,cx,hy,x,h,1,0xff5a3d80);}for(int j=0;j<9;j++)box(p,0,hy+(int)(h*.6*j*j/81),w,1,0xff5a3d80);}
-            case UNDERWATER->{for(int j=0;j<7;j++){int x=j*w/7+(int)(Math.sin(t/2500.0+j)*w/12);line(p,x,0,x+scale*4,hy+h/8,1,0xff23637a);}}
+            case UNDERWATER->{
+                // Soft surface light, distant reefs and yellow seabed ripples.
+                for(int j=0;j<6;j++){int x=j*w/5+(int)(Math.sin(t/2500.0+j)*w/15);
+                    line(p,x,0,x+scale*5,hy+h/10,Math.max(1,scale/2),0x506fd8ed);
+                    line(p,x+scale/2,0,x+scale*5+scale/2,hy+h/10,1,0x806fd8ed);}
+                for(int side:SIDES)for(int j=0;j<7;j++){
+                    int x=cx+side*(w/10+j*w/15),bw=Math.max(2,w/10),hh=Math.max(1,h/(20+j*3));
+                    disc(p,x,hy,bw/2,hh,0xff52859a);disc(p,x,hy-hh/2,bw/3,hh/2,0xff668da2);}
+                for(int i=0;i<18;i++){double f=cycle(t+i*450L,8100),k=.025+.975*f*f;
+                    int row=hy+(int)((nearY-hy)*k),edge=(int)(max*(.055+1.02*k))+3,bw=Math.max(1,(int)(max*.23*k));
+                    for(int side:SIDES){int x=cx+side*(edge+(int)(max*.30*k));box(p,x-bw/2,row,bw,Math.max(1,(int)(h*.01*k)),i%2==0?0xffb69c69:0xffecd49b);}}
+                // Gentle pulsing jellyfish with flowing individual tentacles.
+                for(int side:SIDES)for(int j=0;j<2;j++){
+                    int xx=cx+side*(w/4+j*w/7)+(int)(Math.sin(t/1900.0+j+side)*w*.022),
+                        yy=hy/3+j*hy/3+(int)(Math.sin(t/850.0+j)*h*.018);
+                    int r=Math.max(2,h/28+j*h/65),rr=Math.max(1,r/2+(int)(Math.sin(t/430.0+j)*r*.10));
+                    int col=j==0?0xffcda7e5:0xff80c8dc;
+                    disc(p,xx,yy,r,rr,col);box(p,xx-r,yy,2*r,Math.max(1,r/3),j==0?0xffaa78c5:0xff4e9dbd);
+                    for(int k=-2;k<=2;k++)for(int seg=0;seg<3;seg++){
+                        int sx=xx+k*r/3+(int)(Math.sin(t/390.0+k*.63+seg*.8)*r*.25);
+                        box(p,sx,yy+rr+seg*Math.max(1,r/3),Math.max(1,r/9),Math.max(1,r/3+1),col);}
+                }
+                for(int i=0;i<22;i++){int side=(i%2==0?-1:1);double f=cycle(t+i*349L,5700);int x=cx+side*(w/6+(i%7)*w/26)+(int)(Math.sin(f*8+i)*scale*.6),y=hy+(int)((1-f)*h*.58)-h/3;int r=Math.max(1,scale/3+i%3);
+                    disc(p,x,y,r,r,0xffa6e3ef);if(r>1)disc(p,x,y,r-1,r-1,0xff4d9fc2);}
+            }
             case DEADPOOL->{disc(p,cx,hy/3,Math.max(5,h/15),Math.max(5,h/15),0xffb96d6c);
                 for(int side:SIDES)for(int j=0;j<7;j++){int xx=cx+side*(w/9+j*w/16),bw=Math.max(6,w/20),bh=h*(8+(j*5)%18)/100;box(p,xx-bw/2,hy-bh,bw,bh,0xff302531);for(int k=1;k<=2;k++)box(p,xx-bw/4,hy-bh+k*bh/3,Math.max(1,bw/6),Math.max(1,h/170),0xffad515b);}
             }
@@ -334,11 +387,13 @@ public enum RideScenery {
             int i=stationIdentity(depth,12,t);double progress=stationApproach(depth,12,t),k=.06+.94*progress*progress;
             double opacity=stationFade(progress);if(opacity<=.01)continue;
             Paint scenic=opacity>=.999?p:(x,y,bw,bh,c)->p.rect(x,y,bw,bh,fade(c,opacity));
-            int y=hy+(int)((nearY-hy)*k),s=Math.max(2,(int)(h*(sparseProps()?.14:.105)*k));
+            int y=hy+(int)((nearY-hy)*k),s=Math.max(2,(int)(h*(this==WORLD||this==UNDERWATER?.145:sparseProps()?.14:.105)*k));
             for(int side:SIDES){
                 if(!stationVisible(i,side))continue;
-                int x=cx+(int)(side*max*((sparseProps()?1.40:1.08)+.12*(i%3))*k);
-                stationMotif(scenic,x,y,s,side,Math.floorMod(sparseProps()?i/3+(side>0?2:0):i+(side>0?2:0),extendedStations()?12:6));
+                int x=(this==WORLD||this==UNDERWATER)?cx+side*((int)(max*(.055+1.02*k))+s*2+3):cx+(int)(side*max*((sparseProps()?1.40:1.08)+.12*(i%3))*k);
+                Paint prop=scenic;
+                if(this==WORLD||this==UNDERWATER){int edge=cx+side*((int)Math.ceil(max*(.055+1.02*k))+3);prop=(a,b,ww,hh,c)->{int left=side>0?Math.max(a,edge):a,right=side<0?Math.min(a+ww,edge):a+ww;if(right>left)scenic.rect(left,b,right-left,hh,c);};}
+                stationMotif(prop,x,y,s,side,Math.floorMod(sparseProps()?i/3+(side>0?2:0):i+(side>0?2:0),extendedStations()?12:6));
             }
         }
         // Light effects above or to the outer edge of the lanes; no flashes of the entire screen.

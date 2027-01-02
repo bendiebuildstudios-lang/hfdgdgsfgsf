@@ -28,54 +28,48 @@ final class RideScenery3D {
     static void draw(RideScenery theme,Boxes p,long t,double pulse,long duration){
         if(theme==RideScenery.WORLD){classicBlueSky(p,t);return;}
         if(RideFilmRoute.supports(theme)){RideFilmRoute.draw3D(theme,p,t,duration,true,pulse);return;}
-        if(RideNaturalWorlds.supports(theme)){RideNaturalWorlds.draw3D(theme,p,t,duration,theme==RideScenery.UFO,pulse);return;}
-        if(RideNatureScenery.supports(theme)){RideNatureScenery.draw(theme,p,t,pulse,duration,false);return;}
-        if(RideClassicRoutes.supports(theme)){RideClassicRoutes.draw3D(theme,p,t,pulse,duration,false);return;}
-        if(theme==RideScenery.MEGAPARTY){closePartyRoom(p);partyLights(p,t,pulse);return;}
-        Geometry geometry=CACHE.computeIfAbsent(theme,RideScenery3D::build);
-        for(Box box:geometry.fixed())box.emit(p,0);
-        for(Station station:geometry.stations()){
-            float z=RideScenery.stationZ(station.index(),theme.extendedStations()?12:6,t);if(z>43f)continue;
-            for(Box box:station.boxes())box.emit(p,z);
-        }
-        if(theme==RideScenery.MEGAPARTY)partyLights(p,t,pulse);
-        if(theme==RideScenery.UFO)farUfo(p,t);
-    }
-    /** Separate detailed visual mode. The normal 3D geometry and all note coordinates
-     * are untouched. Expanded enclosure, cached scene stations, long visible sightline. */
-    static void drawExtreme(RideScenery theme,Boxes p,long t,double pulse){drawExtreme(theme,p,t,pulse,180000L);}
-    static void drawExtreme(RideScenery theme,Boxes p,long t,double pulse,long duration){
-        if(RideFilmRoute.supports(theme)){RideFilmRoute.draw3D(theme,p,t,duration,true,pulse);return;}
         if(RideNaturalWorlds.supports(theme)){RideNaturalWorlds.draw3D(theme,p,t,duration,true,pulse);return;}
         if(RideNatureScenery.supports(theme)){RideNatureScenery.draw(theme,p,t,pulse,duration,true);return;}
         if(RideClassicRoutes.supports(theme)){RideClassicRoutes.draw3D(theme,p,t,pulse,duration,true);return;}
-        if(theme==RideScenery.WORLD){classicBlueSky(p,t);return;}
-        if(theme==RideScenery.IMMERSIVE){draw(theme,p,t,pulse);return;}
         if(theme==RideScenery.MEGAPARTY){
-            draw(theme,p,t,pulse);
-            for(int i=0;i<4;i++){float z=11f+i*7f;int c=smoothNeon(t+i*590L,1850);
-                for(int side:SIDES){float x=side*3.15f;
-                    b(p,x-.045f,1.9f,z,.09f,.18f,2.1f,tint(c,(int)(50+60*pulse)));
-                    b(p,x-.18f,1.9f,z+2f,.36f,.12f,.12f,tint(c,100));
-                }
-            }
-            return;
+            // Identical pitch-black surfaces to Black Tunnel, never a colored room.
+            Geometry black=CACHE.computeIfAbsent(RideScenery.IMMERSIVE,RideScenery3D::build);
+            for(Box box:black.fixed())box.emit(p,0);
+            syncedTunnelLights(p,t,pulse);return;
         }
-        Geometry geo=EXTREME_CACHE.computeIfAbsent(theme,RideScenery3D::buildExtreme);
-        for(Box box:geo.fixed())box.emit(p,0);
-        for(Station station:geo.stations()){
-            float z=RideScenery.stationZ(station.index(),12,t);
-            if(z>46f)continue;
+        Geometry geometry=theme==RideScenery.IMMERSIVE?CACHE.computeIfAbsent(theme,RideScenery3D::build):EXTREME_CACHE.computeIfAbsent(theme,RideScenery3D::buildExtreme);
+        for(Box box:geometry.fixed())box.emit(p,0);
+        for(Station station:geometry.stations()){
+            float z=RideScenery.stationZ(station.index(),theme==RideScenery.IMMERSIVE?6:12,t);if(z>46f)continue;
             for(Box box:station.boxes())box.emit(p,z);
         }
-        if(theme==RideScenery.WORLD||theme==RideScenery.WINTER||theme==RideScenery.DISNEY_UP||theme==RideScenery.DISNEY_STITCH){
-            for(int i=0;i<4;i++){
-                float x=(float)Math.sin(t/8800.0+i*1.7)*3.5f+(i%2==0?-7f:7f);
-                float z=25+i*5f+(float)Math.sin(t/13200.0+i)*2.3f,y=8.4f+(i%3)*.7f;
-                cloud(p,x,y,z,theme==RideScenery.WINTER?0xffe3eef8:0xfffafcff);
+    }
+    /** Retained internal compatibility only. All saved Extreme choices now use
+     * identical standard detailed 3D geometry, with no second mode in the UI. */
+    static void drawExtreme(RideScenery theme,Boxes p,long t,double pulse){draw(theme,p,t,pulse,180000L);}
+    static void drawExtreme(RideScenery theme,Boxes p,long t,double pulse,long duration){draw(theme,p,t,pulse,duration);}
+    private static void syncedTunnelLights(Boxes p,long t,double pulse){
+        // The supplied pulse is the active authored or existing chart timeline,
+        // not a fabricated song event. No solid wall lights and no full-room tint.
+        double beat=Math.max(0,Math.min(1,pulse));if(beat<.018)return;
+        for(int side:SIDES){
+            for(int fixture=0;fixture<3;fixture++){
+                float bx=side*3.10f,bz=5+fixture*9f,y=-.28f;
+                int c=smoothNeon(t+fixture*620L+side*820L,1300);
+                b(p,bx-.18f,y-.15f,bz-.06f,.36f,.30f,.12f,tint(c,(int)(beat*185)));
+                b(p,bx-.08f,y-.045f,bz-.12f,.16f,.09f,.11f,tint(c,(int)(beat*242)));
+                double phase=t/1700.0+fixture*.62+side*.34;
+                for(int j=0;j<8;j++){
+                    float f=j/8f,x=bx-side*(.84f+.19f*(float)Math.sin(phase))*f,z=bz+f*3.2f,
+                          yy=y+f*(.42f+.18f*(float)Math.cos(phase));
+                    b(p,x-.045f,yy-.038f,z-.05f,.09f,.076f,.48f,tint(c,(int)(beat*(180-55*f))));
+                    b(p,x-.13f,yy-.12f,z-.06f,.26f,.24f,.48f,tint(c,(int)(beat*(48-20*f))));
+                }
+                // Soft particulate haze stays on the outer sides, below the note line.
+                for(int j=0;j<4;j++){float f=Math.floorMod(t+j*700L+fixture*230L,2800L)/2800f,r=.13f+.20f*f;
+                    int a=(int)(beat*42*Math.sin(Math.PI*f));if(a>0)b(p,bx-r,-1.50f+f*1.32f,bz-r,r*2,.23f,r*2,tint(c,a));}
             }
         }
-        if(theme==RideScenery.UFO)farUfo(p,t);
     }
     /**
      * Genuine historical Blue Sky scenery (+1118, ae8eddfe), not another

@@ -6,6 +6,9 @@ import java.util.Arrays;
 /** Regression of actual classic scenery draw entry points, including Sunset road-level correction. */
 public final class RideClassicRoutesSmoke {
     public static void main(String[] args){
+        var poseA=RideClassicRoutes.sunsetCarPose(0,4,1,60);var poseB=RideClassicRoutes.sunsetCarPose(1000,4,1,60);
+        if(poseA.equals(poseB)||!poseA.equals(RideClassicRoutes.sunsetCarPose(0,4,1,60)))throw new AssertionError("Car movement must be smooth and deterministic");
+        for(long t=0;t<10_000;t+=11)for(int side:new int[]{-1,1}){var pose=RideClassicRoutes.sunsetCarPose(t,12,side,60);if(Math.abs(pose.bob())>2.101f||Math.abs(pose.angle())>.030f)throw new AssertionError("Excessive car movement");}
         if(!RideClassicRoutes.stationBoundsSafe())throw new AssertionError("Near motif crosses lane/side wall");
         int max3=0,max2=0,frames=0;int[] lights={0,0};
         for(var theme:new RideScenery[]{RideScenery.SUNSET,RideScenery.RETRO,RideScenery.HAUNTED})
@@ -16,10 +19,11 @@ public final class RideClassicRoutesSmoke {
                 }
                 for(long t=0;t<d;t+=173){
                     int[] n={0};for(boolean extreme:new boolean[]{false,true}){
-                        n[0]=0;float shell=extreme?4.6f:4.23f;
+                        n[0]=0;float shell=theme==RideScenery.SUNSET?(extreme?5.20f:4.83f):(extreme?4.6f:4.23f);
                         RideClassicRoutes.draw3D(theme,(x,y,z,w,h,depth,c)->{
                             if(!Float.isFinite(x+y+z+w+h+depth)||w<=0||h<=0||depth<=0||x< -shell-.01||x+w>shell+.01)
-                                throw new AssertionError("Bad geometry "+theme+" "+x+"/"+(x+w));n[0]++;
+                                throw new AssertionError("Bad geometry "+theme+" "+x+"/"+(x+w));
+                            if((theme==RideScenery.SUNSET||theme==RideScenery.HAUNTED)&&z<33&&z+depth>-.3&&y+h>-.85f&&y<1.10f&&w<6&&x+w> -1.82f&&x<1.82f)throw new AssertionError("Classic side scenery 3D note buffer collision "+x+"/"+(x+w)+" z="+z);n[0]++;
                         },t,.7,d,extreme);if(n[0]>650)throw new AssertionError("3D budget");max3=Math.max(max3,n[0]);
                     }
                     n[0]=0;RideClassicRoutes.draw2DProps(theme,(x,y,w,h,c)->{

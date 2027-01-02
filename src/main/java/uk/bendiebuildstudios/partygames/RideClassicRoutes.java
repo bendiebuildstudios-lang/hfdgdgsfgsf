@@ -23,7 +23,7 @@ final class RideClassicRoutes {
     }
     private static void lamp(List<Box> p,float x,float z,int c,boolean old){
         b(p,x,0,z,.10f,old?2.45f:2.70f,.10f,IRON);
-        if(old){b(p,x,2.38f,z,.35f,.11f,.35f,DARK);b(p,x,2.49f,z,.27f,.38f,.27f,c);b(p,x,2.86f,z,.39f,.09f,.39f,DARK);b(p,x,2.95f,z,.13f,.13f,.13f,IRON);}
+        if(old){b(p,x,2.38f,z,.35f,.11f,.35f,DARK);b(p,x,2.49f,z,.27f,.38f,.27f,c);for(int i:new int[]{-1,1})for(int j:new int[]{-1,1})b(p,x+i*.14f,2.48f,z+j*.14f,.045f,.40f,.045f,DARK);b(p,x,2.86f,z,.39f,.09f,.39f,DARK);b(p,x,2.95f,z,.25f,.09f,.25f,IRON);b(p,x,3.04f,z,.09f,.13f,.09f,IRON);}
         else{b(p,x,2.66f,z,.57f,.12f,.18f,IRON);b(p,x,2.61f,z,.38f,.09f,.21f,c);}
     }
     private static void tinyWindows(List<Box> p,float x,float y,float z,float w,int rows,int c){
@@ -166,13 +166,13 @@ final class RideClassicRoutes {
             case 1->{ // Broken wrought-iron gate and stone pillars
                 for(int k:new int[]{-1,1}){b(p,x+k*.60f,0,0,.28f,2.58f,.34f,STONE);b(p,x+k*.60f,2.58f,0,.42f,.16f,.44f,ROOF);b(p,x+k*.60f,2.74f,0,.20f,.31f,.22f,DARK);}
                 for(int j=-2;j<=2;j++){b(p,x+j*.20f,.18f,0,.07f,1.76f,.11f,DARK);b(p,x+j*.20f,1.94f,0,.105f,.13f,.12f,ROOF);}
-                b(p,x,.22f,0,1.14f,.08f,.11f,DARK);b(p,x,1.35f,0,1.14f,.08f,.11f,DARK);
+                b(p,x,.22f,0,1.14f,.08f,.11f,DARK);b(p,x,1.35f,0,1.14f,.08f,.11f,DARK);b(p,x,.78f,-.10f,.31f,.24f,.12f,IRON);b(p,x,.83f,-.17f,.08f,.10f,.06f,candle);
                 lamp(p,side*2.48f,1.33f,candle,true);
             }
             case 2->{ // Cemetery with headstones, crooked stone markers and low moss
                 b(p,x,0,0,1.52f,.12f,2.20f,0xff565e64);
                 for(int i=0;i<3;i++){float xx=x+(i%2==0?-.32f:.30f),z=-.67f+i*.65f,hh=.55f+(i%2)*.25f;
-                    b(p,xx,.12f,z,.46f,.15f,.36f,0xff6a707b);b(p,xx,.27f,z,.38f,hh,.24f,STONE);b(p,xx,.27f+hh,z,.29f,.14f,.22f,0xff767989);b(p,xx,.33f,z-.14f,.21f,.10f,.05f,DARK);}
+                    b(p,xx,.12f,z,.46f,.15f,.36f,0xff6a707b);b(p,xx,.27f,z,.38f,hh,.24f,STONE);b(p,xx,.27f+hh,z,.29f,.14f,.22f,0xff767989);b(p,xx,.33f,z-.14f,.21f,.10f,.05f,DARK);b(p,xx,.46f,z-.145f,.19f,.035f,.045f,DARK);b(p,xx,.53f,z-.145f,.14f,.026f,.045f,DARK);}
                 b(p,x,.13f,1.06f,1.48f,.08f,.17f,0xff77866e);b(p,x,.25f,1.02f,.09f,.37f,.10f,candle);
             }
             case 3->{ // Gnarled bare tree, overgrown iron railing
@@ -224,7 +224,7 @@ final class RideClassicRoutes {
         default->new int[]{0xff37445c,0xff797a94,0xff494859,0xff5d586d,0xffd1d4e0};
     };}
     private static void surround(RideScenery theme,RideScenery3D.Boxes p,long time,boolean extreme){
-        int[] pal=palette(theme);float width=extreme?4.55f:4.18f,ceiling=8.4f;
+        int[] pal=palette(theme);float width=theme==RideScenery.SUNSET?(extreme?5.15f:4.78f):(extreme?4.55f:4.18f),ceiling=8.4f;
         p.add(-width,-1.82f,-3.5f,width*2,.14f,47.5f,pal[2]);
         // Safe inner sky wall, beyond close props but inside the old distant black wall.
         // Four soft height bands provide sky depth without reverting to a black enclosure.
@@ -237,12 +237,28 @@ final class RideClassicRoutes {
         p.add(-width,-1.68f,-3.65f,width*2,ceiling,.05f,pal[0]);
         for(int side:new int[]{-1,1}){
             float a=side<0?-width:1.73f;p.add(a,-1.66f,-3.5f,width-1.73f,.055f,47.45f,pal[3]);
+            if(theme==RideScenery.RETRO)arcadeWall(p,side,width,time);
             p.add(side<0?-1.94f:1.73f,-1.58f,-3.5f,.21f,.075f,47.4f,theme==RideScenery.SUNSET?0xffd0a6a0:theme==RideScenery.RETRO?0xff7765c6:STONE);
             for(int i=0;i<16;i++){float z=(float)(i*3.05+(-Math.max(0,time)*SPEED)%3.05-3.5f);
                 p.add(side<0?-1.70f:1.59f,-1.574f,z,.10f,.014f,.95f,theme==RideScenery.SUNSET?0xfff5c688:theme==RideScenery.RETRO?NEON[(i/3+(side>0?1:0))%5]:0xff817c96);}
         }
         // Bright, fixed horizon landmarks within the narrow scenic enclosure.
         far(theme,p,width);
+    }
+    // Shallow arcade fronts mounted against the side walls, like a real arcade aisle.
+    private static void arcadeWall(RideScenery3D.Boxes p,int side,float width,long time){
+        float wall=side<0?-width:width-.14f,inside=side<0?wall+.16f:wall-.045f;
+        for(int i=0;i<6;i++){
+            float z=(float)(Math.floorMod(time/2+i*3950L,23700L)*.002-3.55);
+            int neon=NEON[(i+(side>0?2:0))%NEON.length];
+            p.add(wall,-1.50f,z,.14f,2.62f,1.53f,DARK);
+            p.add(inside,.23f,z+.14f,.045f,.74f,1.25f,neon);
+            p.add(side<0?inside+.047f:inside-.035f,.34f,z+.26f,.03f,.50f,1.01f,0xff24344f);
+            p.add(inside,1.03f,z+.12f,.055f,.18f,1.29f,neon);
+            p.add(inside,-.17f,z+.24f,.13f,.13f,1.11f,IRON);
+            for(int j=0;j<3;j++)p.add(side<0?inside+.035f:inside-.025f,-.03f,z+.48f+j*.24f,.05f,.075f,.07f,NEON[(i+j)%NEON.length]);
+            p.add(inside,-.81f,z+.53f,.04f,.45f,.42f,0xff66578b);
+        }
     }
     private static void far(RideScenery theme,RideScenery3D.Boxes p,float width){
         int[] pal=palette(theme);
@@ -251,7 +267,7 @@ final class RideClassicRoutes {
             for(Box b:sun)p.add(b.x(),b.y(),40+b.z(),b.w(),b.h(),Math.min(.30f,b.d()),b.c());
         }
         for(int side:new int[]{-1,1})for(int i=0;i<4;i++){
-            float x=side*(2.20f+i*.47f),z=34.2f+i*2.04f,hh=3.5f+(i*7%4)*.71f,ww=.68f;
+            float x=side*(2.20f+i*.47f+(theme==RideScenery.SUNSET?.48f:0)),z=34.2f+i*2.04f,hh=3.5f+(i*7%4)*.71f,ww=.68f;
             if(theme==RideScenery.RETRO){hh=2.6f+i*.36f;p.add(x-ww/2,-1.63f,z,ww,hh,1.25f,shade(pal[3],.84f));
                 p.add(x-ww/2,-1.63f+hh,z,ww,.10f,1.3f,NEON[(i+(side>0?2:0))%5]);for(int j=0;j<3;j++)p.add(x-.25f,-.8f+j*.60f,z-.04f,.50f,.09f,.04f,NEON[(i+j)%5]);}
             else{
@@ -277,7 +293,15 @@ final class RideClassicRoutes {
             for(int side:new int[]{-1,1}){
                 var items=station(theme,variant(theme,i,side,duration),side);
                 if(count[0]+items.size()>650)continue; // never partially erase a motif
-                for(Box b:items)if(b.z()+zz+b.d()<=43.9f)p.add(b.x(),b.y(),b.z()+zz,b.w(),b.h(),b.d(),b.c());
+                float shift=theme==RideScenery.SUNSET?side*.48f:0;
+                if(theme==RideScenery.HAUNTED){
+                    // Move the complete Gothic prop rather than separating its
+                    // doors/front details from the body. Keep it outside ±1.82.
+                    float edge=Float.POSITIVE_INFINITY;
+                    for(Box b:items)edge=Math.min(edge,side>0?b.x():-(b.x()+b.w()));
+                    shift=side*Math.max(-.32f,1.89f-edge);
+                }
+                for(Box b:items)if(b.z()+zz+b.d()<=43.9f)p.add(b.x()+shift,b.y(),b.z()+zz,b.w(),b.h(),b.d(),b.c());
             }
         }
         if(theme==RideScenery.HAUNTED)for(int i=0;i<8;i++){
@@ -316,13 +340,30 @@ final class RideClassicRoutes {
     /** Front/rear silhouettes are aligned with the longitudinal roadway. On the
      * rider's side the vehicle's rear faces us; the other side has oncoming cars.
      * Never project a side-facing long car rectangle across the road. */
-    private static void sunsetCar2D(RideScenery.Paint p,int w,int h,int side,float k,float cx,float base,float s,long station){
+    record CarPose(float bob,float angle){}
+    static CarPose sunsetCarPose(long time,long station,int side,float size){
+        double phase=time/330.0+Math.floorMod(station,11)*.72+side*.23;
+        return new CarPose((float)(Math.sin(phase)*size*.035),(float)(Math.sin(phase*.62)*Math.toRadians(1.7)));
+    }
+    private static void sunsetCar2D(RideScenery.Paint p,int w,int h,int side,float k,float cx,float base,float s,long station,long time){
         int[] paints={0xffbe5664,0xff5595a2,0xffdfb476,0xff8d79b3,0xff82aa9b};
         int color=paints[Math.floorMod((int)(station%997)+(side>0?2:0),paints.length)];
         boolean rear=side>0;
         // Feet/tires touch the exact road-level row, shadow is deliberately
         // narrow and longitudinal. Roof and window are front/rear trapezoids.
         carRect(p,w,h,side,k,cx,base,s,-.63f,-.06f,1.26f,.06f,0xff473745);
+        // Tiny suspension movement around the center of each full front/rear
+        // silhouette, with the shadow and road fixed. Heading stays longitudinal.
+        CarPose pose=sunsetCarPose(time,station,side,s);
+        final RideScenery.Paint scene=p;
+        p=(x,y,bw,bh,c)->{
+            // Rotate each colored pixel-art piece around the same chassis pivot
+            // (instead of independent part animations), then re-clip to its lane.
+            double dx=x+bw*.5-cx,dy=y+bh*.5-(base-s*.50f);
+            int xx=x+(int)Math.round(-dy*pose.angle());
+            int yy=y+(int)Math.round(dx*pose.angle()+pose.bob());
+            sunsetRect(scene,w,h,side,k,xx,yy,bw,bh,c);
+        };
         for(int j:new int[]{-1,1})carRect(p,w,h,side,k,cx,base,s,j*.45f-.12f,-.30f,.24f,.30f,0xff292b39);
         carRect(p,w,h,side,k,cx,base,s,-.60f,-.64f,1.20f,.44f,color);
         carRect(p,w,h,side,k,cx,base,s,-.53f,-.72f,1.06f,.13f,shade(color,1.15f));
@@ -370,7 +411,7 @@ final class RideClassicRoutes {
                 int v=variant(RideScenery.SUNSET,n,side,duration);
                 float margin=(float)Math.max(2,max*.028*k)+s*.72f;
                 float sx=cx+side*((float)(max*(.055+1.02*k))+margin);
-                if(v%8==2){sunsetCar2D(p,w,h,side,k,sx,base,s,n);continue;}
+                if(v%8==2){sunsetCar2D(p,w,h,side,k,sx,base,s,n,time);continue;}
                 var parts=new ArrayList<>(station(RideScenery.SUNSET,v,side));
                 parts.sort(Comparator.comparingDouble(Box::z).reversed());
                 for(Box b:parts){

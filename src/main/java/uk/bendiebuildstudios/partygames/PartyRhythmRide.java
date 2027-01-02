@@ -634,14 +634,13 @@ public final class PartyRhythmRide {
             if(mode==RideScenery.Dimension.SCENIC_3D&&(aimPunch()||value==RideScenery.MEGAPARTY))notice("Scenic bends are for Classic rides outside the stationary Mega Party club. This mode keeps the track straight.");return true;
         }catch(Exception ignored){return false;}finally{if(tmp!=null)try{Files.deleteIfExists(tmp);}catch(IOException ignored){}}
     }
-    static void toggleView(){loadTheme();if(!selectDimension(dimension==RideScenery.Dimension.TWO_D?(theme.supportsDimension(RideScenery.Dimension.THREE_D)?RideScenery.Dimension.THREE_D:RideScenery.Dimension.EXTREME_3D):RideScenery.Dimension.TWO_D))notice("Could not save ride theme; previous theme kept.");}
+    static void toggleView(){loadTheme();if(!selectDimension(dimension==RideScenery.Dimension.TWO_D?RideScenery.Dimension.THREE_D:RideScenery.Dimension.TWO_D))notice("Could not save ride theme; previous theme kept.");}
     private static LiteralArgumentBuilder<FabricClientCommandSource> themeCommands(String name){
         var command=ClientCommands.literal(name).executes(c->message(c.getSource(),"View: "+currentTheme().title+". Available: "+String.join(", ",RideScenery.names()),true));
-        for(RideScenery.Dimension mode:RideScenery.Dimension.values())if(mode!=RideScenery.Dimension.SCENIC_3D)command.then(ClientCommands.literal(mode.title.toLowerCase(Locale.ROOT).replace(" ","")).executes(c->selectDimension(mode)?message(c.getSource(),"Ride environment: "+currentTheme().title+" • "+mode.title,true):message(c.getSource(),"Could not save ride environment.",false)));
+        for(RideScenery.Dimension mode:RideScenery.Dimension.values())if(mode==RideScenery.Dimension.TWO_D||mode==RideScenery.Dimension.THREE_D)command.then(ClientCommands.literal(mode.title.toLowerCase(Locale.ROOT).replace(" ","")).executes(c->selectDimension(mode)?message(c.getSource(),"Ride environment: "+currentTheme().title+" • "+mode.title,true):message(c.getSource(),"Could not save ride environment.",false)));
         for(RideScenery value:RideScenery.values())if(!value.collectionOnly())command.then(ClientCommands.literal(value.id()).executes(c->{if(!RideShop.canUseTheme(value)){RideShop.open(value);return message(c.getSource(),"Unlock this premium environment in the Rhythm Ride shop.",false);}return selectTheme(value)?message(c.getSource(),"Ride theme: "+value.title+". Song and timing unchanged.",true):message(c.getSource(),"Could not save ride theme; previous theme kept.",false);}));
-        command.then(ClientCommands.literal("extreme").executes(c->selectDimension(RideScenery.Dimension.EXTREME_3D)?message(c.getSource(),"3D EXTREME: immersive detailed scenery; timing unchanged.",true):message(c.getSource(),"Could not save Extreme route.",false)));
         command.then(ClientCommands.literal("fruit_ninja").executes(c->{if(!RideShop.canUseTheme(RideScenery.FRUITNINJA)){RideShop.open(RideScenery.FRUITNINJA);return message(c.getSource(),"Unlock this premium environment in the Rhythm Ride shop.",false);}return selectTheme(RideScenery.FRUITNINJA)?message(c.getSource(),"Ride theme: Fruit Ninja.",true):message(c.getSource(),"Could not save environment.",false);}));
-        command.then(ClientCommands.literal("mega_party").executes(c->selectTheme(RideScenery.MEGAPARTY)?message(c.getSource(),"Ride theme: Mega Party.",true):message(c.getSource(),"Could not save ride theme.",false)));
+        for(String alias:new String[]{"mega_party","synced_lights","syncedlights"})command.then(ClientCommands.literal(alias).executes(c->selectTheme(RideScenery.MEGAPARTY)?message(c.getSource(),"Ride theme: Synced Lights.",true):message(c.getSource(),"Could not save ride theme.",false)));
         return command;
     }
     static void open(){if(lyricMarkers!=null||lyricPreview&&finishedAt==0){notice("Save or stop the lyric timing/preview first.");return;}if(WorldGameExclusivity.active()&&!PartyRhythmRide.active()){WorldGameExclusivity.notice();return;}Minecraft.getInstance().execute(()->{if(finishedAt>0)stop(false);reloadSongs();if(PartyRideInvites.openIncoming())return;var pendingOffer=PartyRideInvites.offeredSong();if(pendingOffer!=null){PartyRideInvites.open(pendingOffer.difficulty());return;}PartyRhythmRideScreen.openLastBrowse();});}
@@ -1351,7 +1350,7 @@ public final class PartyRhythmRide {
         RideScenery3D.Boxes scenicSink=(x,y,z,w,h,d,color)->((color>>>24)==255?boxes:effects).add(new RenderBox(x,y,z,w,h,d,color));
         long scenicDuration=game==null?180000L:game.chart().durationMs();boolean boat=scenery==RideScenery.DISNEY_PIRATES,film=scenery.collectionOnly()||scenery==RideScenery.DEADPOOL;
         if(game!=null&&scenery==RideScenery.DISNEY_AVENGERS&&game.chart().id().equals("bs_592"))RideInfinityWarRoute.draw3D(scenicSink,t,scenicDuration,true,pulse);
-        else if(dimension==RideScenery.Dimension.EXTREME_3D)RideScenery3D.drawExtreme(scenery,scenicSink,t,pulse,scenicDuration);else RideScenery3D.draw(scenery,scenicSink,t,pulse,scenicDuration);
+        else RideScenery3D.draw(scenery,scenicSink,t,pulse,scenicDuration);
         RideAuthoredLights.draw3D(scenicSink,t,renderLights);
         // A virtual, stationary cart surrounds the player's actual viewpoint. Rail scenery
         // travels underneath it, while a tiny chassis vibration suggests movement.

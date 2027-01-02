@@ -46,6 +46,19 @@ public final class RideNatureScenerySmoke {
         }
         need(flatShapes.size()>=16,"Candy passing designs must be diverse");
         for(int[] size:new int[][]{{12,12},{120,84},{1920,1080}}){int[] count={0};RideNatureScenery.drawCandy2DProps((x,y,w,h,c)->{need(x>=0&&y>=0&&w>0&&h>0&&x+w<=size[0]&&y+h<=size[1],"Candy resize clip");count[0]++;},size[0],size[1],523,duration);need(count[0]<3600,"Candy resized foreground bounded");}
+        // Explicit user-facing verge colors, continuous volcanic river and distinct saucers.
+        for(var theme:new RideScenery[]{RideScenery.JUNGLE,RideScenery.CANDYLAND,RideScenery.WINTER,RideScenery.UNDERWATER,RideScenery.VOLCANO,RideScenery.UFO}){
+            int[] counts={0,0,0};int color=switch(theme){case JUNGLE->0xff438c3f;case CANDYLAND->0xffffd28a;case WINTER->0xffe4eff8;case UNDERWATER->0xffe0c78b;case VOLCANO->0xff24191d;default->0xff596e89;};
+            for(long t=0;t<20000;t+=479){
+                java.util.Arrays.fill(counts,0);
+                RideScenery3D.drawExtreme(theme,(x,y,z,w,h,d,c)->{
+                    if(c==color){if(x<0)counts[0]++;else counts[1]++; if(theme!=RideScenery.UFO)need(x+w<=-1.74f||x>=1.74f,"verge in note lane "+theme);}
+                    counts[2]++;
+                },t,.4);
+                need(counts[0]>0&&counts[1]>0,"both sides "+theme);
+                need(counts[2]<=650,"expanded scene budget "+theme+" "+counts[2]);
+            }
+        }
         need(!RideNatureScenery.supports(RideScenery.MEGAPARTY),"other themes untouched");
         System.out.println("Candyland/Jungle/Winter 3D progressive scenery, close props, bright sky and lane safety passed.");
     }

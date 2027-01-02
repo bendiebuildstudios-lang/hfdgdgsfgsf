@@ -101,7 +101,7 @@ final class RideNaturalWorlds {
     }
     private static void jelly(Shape p,float x,float y,float z,int color,long t){
         orb(p,x,y,z,.42f,color);
-        for(int i=0;i<4;i++){float a=x+(i-1.5f)*.20f+.04f*(float)Math.sin(t/440.0+i);b(p,a,y-.74f,z,.07f,.53f,.07f,mix(color,PALE,.40));}
+        for(int i=0;i<4;i++)for(int j=0;j<3;j++){float a=x+(i-1.5f)*.20f+(.035f+j*.036f)*(float)Math.sin(t/440.0+i*.8-j*.8);float zz=z+.035f*j*(float)Math.cos(t/560.0+i-j);b(p,a,y-.22f-j*.22f,zz,.075f,.23f,.075f,mix(color,PALE,.30+j*.12));}
     }
     private static void underwaterNear(Shape p,int v,long t){
         switch(v){
@@ -126,12 +126,53 @@ final class RideNaturalWorlds {
             default->{for(int j=-1;j<=1;j++){float h=.61f+(j+1)*.28f;b(p,j*.37f,0,0,.29f,h,.28f,0xff675766);b(p,j*.37f,h,0,.20f,.19f,.19f,0xffbc7c7d);}}
         }
     }
+    // Independently detailed 3D shapes; the existing 2D volcanic foreground is untouched.
+    private static void volcano3D(Shape p,int v,long t){
+        int dark=0xff393238,ash=0xff655052,scoria=0xff864533,glow=0xffffbd51;
+        switch(v){
+            case 0->{ // jagged cooled lava boulders
+                for(int i=0;i<4;i++){float x=(i%2-.5f)*.70f,z=(i/2-.5f)*.95f,h=.32f+i*.21f;
+                    b(p,x,0,z,.72f,h,.79f,i%2==0?dark:ash);b(p,x+.06f,h,z-.08f,.49f,.19f,.54f,scoria);}
+            }
+            case 1->{ // broad broken crust, glowing cracks
+                b(p,0,0,0,2.0f,.16f,2.75f,dark);
+                for(int i=0;i<4;i++){float z=-1.03f+i*.67f;
+                    b(p,(i%2==0?.12f:-.13f),.16f,z,1.65f,.07f,.59f,LAVA);
+                    b(p,(i%2==0?.24f:-.02f),.23f,z,.59f,.022f,.57f,glow);
+                    b(p,i%2==0?-.79f:.78f,.16f,z,.36f,.4f,.62f,ash);}
+            }
+            case 2->{ // cooled obsidian ridge with glowing fracture
+                for(int j=0;j<4;j++){float x=(j-1.5f)*.43f,h=.65f+(j%3)*.48f;
+                    b(p,x,0,(j%2)*.24f,.41f,h,.88f,dark);
+                    b(p,x+.12f,.22f,(j%2)*.24f-.47f,.09f,h*.52f,.07f,scoria);}
+                b(p,-.05f,.045f,-.88f,1.43f,.037f,.54f,LAVA);}
+            case 3->{ // mini smoking vent with molten crater
+                for(int j=0;j<4;j++)b(p,0,j*.21f,0,2.12f-j*.38f,.22f,1.92f-j*.34f,j%2==0?ash:scoria);
+                b(p,0,.86f,0,.88f,.08f,.77f,LAVA);b(p,0,.94f,0,.47f,.06f,.40f,glow);
+                for(int j=0;j<4;j++){float a=Math.floorMod(t+j*640L,2560L)/2560f;
+                    b(p,a*.36f,.99f+a*1.7f,0,.23f+a*.45f,.23f+a*.24f,.24f+a*.45f,mix(ash,0xffaa7773,a));}
+            }
+            case 4->{ // multi-tier lava cascade, not a flat stone pillar
+                for(int j=0;j<4;j++){float z=j*.51f-.84f,y=(3-j)*.53f;
+                    b(p,0,0,z,1.75f,y+.28f,.62f,dark);
+                    b(p,0,y+.29f,z,.88f,.07f,.64f,LAVA);
+                    b(p,0,y+.05f,z-.35f,.76f,.31f,.08f,LAVA);
+                    b(p,.04f,y+.36f,z,.37f,.025f,.59f,HOT);}
+            }
+            default->{ // sulfur-colored deposits and ember debris
+                for(int j=0;j<4;j++){float x=(j%2-.5f)*.82f,z=(j/2-.5f)*.68f,h=.30f+(j%3)*.25f;
+                    b(p,x,0,z,.69f,h,.58f,scoria);b(p,x+.03f,h,z,.37f,.15f,.32f,j%2==0?0xffd28b44:0xffa54b2e);}
+            }
+        }
+    }
     private static void near(Shape p,RideScenery theme,Station s,long t){
         // Scale the entire object laterally into the near-side corridor. Its
         // base elevation and forward depth do not change during approach.
         float cx=s.side*NEAR_CENTER;
-        Shape q=(x,y,z,w,h,d,c)->p.box(cx+x*.45f,GROUND+y,s.z+z,w*.45f,h,d,c);
-        switch(theme){case UFO->ufoNear(q,s.motif,t);case UNDERWATER->underwaterNear(q,s.motif,t+s.index*131);case VOLCANO->volcanoNear(q,s.motif,t);default->{}}
+        // Keep alien proportions recognizable; other close props remain within their verge.
+        float scale=theme==RideScenery.UFO?(s.motif==2?.84f:.68f):.45f;
+        Shape q=(x,y,z,w,h,d,c)->p.box(cx+x*scale,GROUND+y,s.z+z,w*scale,h,d,c);
+        switch(theme){case UFO->ufoNear(q,s.motif,t);case UNDERWATER->underwaterNear(q,s.motif,t+s.index*131);case VOLCANO->volcano3D(q,s.motif,t);default->{}}
     }
     private static void mountain(Shape p,float x,float z,float width,float height,int color,boolean lava){
         for(int k=0;k<5;k++){
@@ -156,6 +197,16 @@ final class RideNaturalWorlds {
             if(i>0){b(p,x,GROUND,z-4.1f,.67f,3.15f,.67f,0xff516d79);b(p,x,GROUND+2.1f,z-4.47f,.19f,.81f,.075f,TEAL);}
         }
         driftingSaucer(p,t);
+        // Two side saucers, wide segmented hulls and bright undersides. Distinct
+        // from the original drifting saucer; stay above and away from the notes.
+        for(int side:new int[]{-1,1}){
+            float x=side*(6.6f+.9f*(float)Math.sin(t/2700.0+side)),y=5.7f+.29f*(float)Math.sin(t/1600.0+side),z=22f+side*3.8f;
+            b(p,x,y,z,3.7f,.15f,1.12f,0xff596e89);b(p,x,y+.15f,z,3.25f,.25f,2.01f,0xff8796ad);
+            b(p,x,y+.40f,z,2.35f,.19f,1.47f,0xffafbbcd);
+            orb(p,x,y+.79f,z,.56f,0xff81d8bb);
+            b(p,x,y-.22f,z,1.15f,.22f,.93f,0xff87d9c8);
+            for(int i=-2;i<=2;i++)b(p,x+i*.49f,y+.17f,z-1.03f,.18f,.10f,.10f,0xffefeea1);
+        }
     }
     private static void farUnderwater(Shape p,long t,boolean extreme){
         // Layered reefs and the view of a half-buried wreck. No moving world entities.
@@ -212,7 +263,7 @@ final class RideNaturalWorlds {
         int top,horizon,floor;
         switch(theme){
             case UFO->{top=0xff243c5e;horizon=0xff50766e;floor=0xff4c6768;}
-            case UNDERWATER->{top=0xff499fc0;horizon=0xff337691;floor=0xff6d9d9c;}
+            case UNDERWATER->{top=extreme?0xff267fc5:0xff499fc0;horizon=extreme?0xff3cafd9:0xff337691;floor=extreme?0xffc7b47b:0xff6d9d9c;}
             case VOLCANO->{top=0xff874d50;horizon=0xffcb7951;floor=0xff785451;}
             default->{return;}
         }
@@ -224,15 +275,54 @@ final class RideNaturalWorlds {
             p.box(-width,y,far,width*2,h,.08f,c);p.box(-width,y,-6.08f,width*2,h,.08f,c);
         }
         p.box(-width,GROUND+height,-6,width*2,.08f,far+6,top);
-        int terrain=mix(floor,horizon,.20);
+        int terrain=theme==RideScenery.UNDERWATER&&extreme?0xffe0c78b:theme==RideScenery.VOLCANO?0xff41262b:mix(floor,horizon,.20);
         for(int side:new int[]{-1,1}){
             float x=side<0?-width:1.75f;p.box(x,GROUND-.055f,-6,width-1.75f,.055f,far+6,terrain);
         }
         switch(theme){case UFO->farUfoWorld(p,t);case UNDERWATER->farUnderwater(p,t,extreme);case VOLCANO->farVolcano(p,t,extreme);default->{}}
     }
+    private static void lavaRivers(Shape p,long t,boolean extreme){
+        // Nether-brick style track-adjacent verge: staggered rectangular tile courses,
+        // not a uniform stone floor. Keep it entirely outside the rail lane.
+        for(int side:new int[]{-1,1}){
+            for(int row=0;row<13;row++){float z=-5+row*3.92f;
+                float xx=side<0?-3.92f:1.80f;
+                p.box(xx,GROUND+.003f,z,2.12f,.014f,.045f,0xff24191d);
+                for(int j=0;j<2;j++){float x=xx+.66f+j*.76f+(row%2==0?0:.24f);
+                    p.box(x,GROUND+.004f,z,.043f,.014f,3.92f,0xff24191d);}
+                p.box(xx+.08f,GROUND+.002f,z+.08f,1.96f,.009f,3.78f,row%2==0?0xff572d35:0xff4e2930);
+            }
+        }
+        // Continuous stepped, winding channels on both sides of the rails;
+        // overlap each seam so the molten banks read as a real river.
+        for(int side:new int[]{-1,1}){
+            for(int i=0;i<15;i++){
+                float z=-5+i*3.15f,x=side*(5.0f+.70f*(float)Math.sin(i*.64f+side)),w=1.75f+.24f*(float)Math.cos(i*.71f);
+                b(p,x,GROUND+.001f,z,w+1.05f,.13f,3.30f,0xff3e3033);
+                b(p,x,GROUND+.135f,z,w,.045f,3.31f,LAVA);
+                b(p,x+.12f*(float)Math.sin(i),GROUND+.18f,z,w*.52f,.018f,3.20f,HOT);
+                float f=Math.floorMod(t+i*413L,2600L)/2600f;
+                b(p,x,GROUND+.202f,z-1.30f+2.6f*f,w*.33f,.018f,.63f,0xffffc159);
+                if(i%2==0){float rx=side*(7.4f+(i%3)*.28f);b(p,rx,GROUND,z,1.15f,.44f+(i%3)*.42f,1.31f,0xff594044);b(p,rx+.08f,GROUND+.44f+(i%3)*.42f,z,.83f,.22f,.95f,0xff74494b);}
+            }
+        }
+    }
+    private static void underwaterVerge(Shape p,long t){
+        // Sand ripples and close sea life on both sides of the ride; no note obstruction.
+        for(int side:new int[]{-1,1})for(int i=0;i<2;i++){
+            float z=(float)(Math.floorMod(t+i*4000L,8000L)/8000.0*45-4),x=side*(4.05f+(i%3)*.82f);
+            b(p,x,GROUND+.005f,z,1.29f,.035f,1.12f,0xffbaa66d);
+            Shape q=(a,y,d,w,h,dep,c)->p.box(x+a*.75f,GROUND+y,z+d,w*.75f,h,dep,c);
+            if(i%2==0)coral(q,i);else kelp(q,t+i*123);
+            for(int j=0;j<3;j++){float a=Math.floorMod(t+i*547L+j*1060L,3200L)/3200f;
+                float y=GROUND+.65f+a*4.55f,xx=x+.13f*(float)Math.sin(a*6.28+j),r=.08f+.04f*j;
+                b(p,xx,y,z+.26f,r,r,r,0xffc5edf1);}
+        }
+    }
     static void draw3D(RideScenery theme,RideScenery3D.Boxes sink,long t,long duration,boolean extreme,double pulse){
         if(!supports(theme))return;
-        Shape p=sink::add;background(p,theme,t,extreme);
+        Shape p=sink::add;background(p,theme,t,extreme);if(theme==RideScenery.VOLCANO)lavaRivers(p,t,extreme);
+        if(theme==RideScenery.UNDERWATER&&extreme)underwaterVerge(p,t);
         long first=(long)Math.floor((Math.max(0,t)*SPEED-5)/SPACE);
         for(long n=first;n<=first+7;n++)for(int side:new int[]{-1,1}){
             Station st=station(n,side,t);
@@ -260,7 +350,19 @@ final class RideNaturalWorlds {
         double f=foregroundDepthFactor(z),g=foregroundDepthFactor(z2);
         int x=foregroundX(b.x,cx,max,f),x2=foregroundX(b.x+b.w,cx,max,f);
         int y=foregroundY(b.y+b.h,z,hy,near),y2=foregroundY(b.y,z,hy,near);
-        if(b.y+b.h<0){
+        // Perspective side of each solid: draw far-to-near slices between
+        // the inner front and back edges, giving basalt and vents real depth.
+        int innerFront=b.x<0?x2:x;
+        int innerBack=foregroundX(b.x<0?b.x+b.w:b.x,cx,max,g);
+        int farTop=foregroundY(b.y+b.h,z2,hy,near),farBottom=foregroundY(b.y,z2,hy,near);
+        int slices=Math.min(8,Math.max(1,Math.abs(innerBack-innerFront)));
+        for(int j=0;j<slices;j++){
+            double k=j/(double)slices,l=(j+1.0)/slices;
+            int sx=(int)Math.round(innerBack+(innerFront-innerBack)*k),ex=(int)Math.round(innerBack+(innerFront-innerBack)*l);
+            int yy=(int)Math.round(farTop+(y-farTop)*(k+l)*.5),yb=(int)Math.round(farBottom+(y2-farBottom)*(k+l)*.5);
+            if(ex!=sx&&yb>yy)p.rect(Math.min(sx,ex),yy,Math.abs(ex-sx),yb-yy,alpha(mix(b.color,0xff322634,.30),opacity));
+        }
+        if(b.y+b.h<.9f){
             int a=foregroundX(b.x,cx,max,g),a2=foregroundX(b.x+b.w,cx,max,g),by=foregroundY(b.y+b.h,z2,hy,near);
             int n=Math.max(1,Math.min(10,y-by));
             int color=alpha(mix(b.color,0xffffc3a1,.12),opacity);

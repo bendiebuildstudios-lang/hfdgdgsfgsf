@@ -204,7 +204,17 @@ final class RideNatureScenery {
         int sky=color(theme,t,duration,0),haze=color(theme,t,duration,1),land=color(theme,t,duration,2),trim=color(theme,t,duration,3),far=color(theme,t,duration,4);
         float width=extreme?14.5f:11f;
         p.b(-width,FLOOR-.20f,NEAR,width*2,.18f,51f,land);
-        p.b(-width,FLOOR-.027f,NEAR,width-LANE,.025f,51f,shade(land,.90));p.b(LANE,FLOOR-.027f,NEAR,width-LANE,.025f,51f,shade(land,.90));
+        int verge=theme==RideScenery.JUNGLE?0xff438c3f:theme==RideScenery.CANDYLAND?0xffffd28a:theme==RideScenery.WINTER?0xffe4eff8:shade(land,.90);
+        p.b(-width,FLOOR-.027f,NEAR,width-LANE,.025f,51f,verge);p.b(LANE,FLOOR-.027f,NEAR,width-LANE,.025f,51f,verge);
+        if(theme==RideScenery.JUNGLE){
+            for(int side:SIDES){
+                float x=side<0?-LANE-.48f:LANE;
+                p.b(x,FLOOR-.002f,NEAR,.48f,.018f,51f,0xff6eaa4f);
+                for(int i=0;i<7;i++){float z=(float)(Math.floorMod(t+i*1130L,8100L)/8100.0*48+NEAR);
+                    float xx=side*(2.05f+(i%3)*.28f);
+                    p.b(xx-.14f,FLOOR+.018f,z,.28f,.09f,.25f,i%2==0?0xff78b84e:0xff326c3a);}
+            }
+        }
         // Pale horizon and high distant sky conceal room leakage without a nearby black box.
         for(int i=0;i<4;i++){
             float y=FLOOR+i*3.3f;int c=mix(haze,sky,i/3.0);
