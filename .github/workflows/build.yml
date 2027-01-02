@@ -175,6 +175,8 @@ jobs:
           bash tests/nightshow-smoke.sh
           javac -d /tmp/tower-beams src/main/java/uk/bendiebuildstudios/partygames/TowerShowBeams.java tests/TowerShowBeamsSmoke.java
           java -cp /tmp/tower-beams uk.bendiebuildstudios.partygames.TowerShowBeamsSmoke
+          javac -d /tmp/tower-verified src/main/java/uk/bendiebuildstudios/partygames/{NightShowFrames,NightShowFireworks,TowerDroneColor,TowerVerifiedCueCorrections}.java tests/TowerVerifiedCueCorrectionsSmoke.java
+          java -Xmx768m -cp /tmp/tower-verified uk.bendiebuildstudios.partygames.TowerVerifiedCueCorrectionsSmoke
           javac -d /tmp/night-fireworks src/main/java/uk/bendiebuildstudios/partygames/{NightShowFrames,NightShowFireworks}.java tests/NightShowFireworksSmoke.java
           java -cp /tmp/night-fireworks uk.bendiebuildstudios.partygames.NightShowFireworksSmoke
           bash tests/tower-direct-face-regression.sh

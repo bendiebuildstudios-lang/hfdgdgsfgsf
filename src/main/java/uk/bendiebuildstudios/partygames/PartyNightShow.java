@@ -211,7 +211,7 @@ public final class PartyNightShow {
     private static java.nio.file.Path fireworksPath(){return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("partygames-nightshow-fireworks.tsv");}
     static LiteralArgumentBuilder<FabricClientCommandSource> fireworksCommand(){
         var root=ClientCommands.literal("fireworks").requires(s->PartyGamesClient.authorizedDeveloper());
-        root.executes(c->feedback(c.getSource(),java.nio.file.Files.isRegularFile(fireworksPath())?"Local firework cue file present. Use /ashow fireworks reload after edits.":"No verified firework cues installed. Original reference points are retained; artificial bursts disabled.",true));
+        root.executes(c->feedback(c.getSource(),java.nio.file.Files.isRegularFile(fireworksPath())?"Bundled verified firework zones plus local additions are used. /ashow fireworks reload after edits.":"Bundled visually verified firework zones active; additional local cues optional. Uncertain points are retained.",true));
         root.then(ClientCommands.literal("reload").executes(c->{
             if(stage!=null||pending!=null||loading!=null)return feedback(c.getSource(),"Stop the show and wait for reference loading first.",false);
             hideProjectionPreview();data=null;rawReference=null;fireworkTrack=NightShowFireworks.Track.EMPTY;ensureData();return feedback(c.getSource(),"Reloading reference and local firework cue sheet.",true);
@@ -251,11 +251,19 @@ public final class PartyNightShow {
                 var result=NightShowFrames.read(inputs);
                 if((long)result.frames().size()*result.period()<END-250||((long)result.frames().size()-1)*result.period()>END+1000)
                     throw new IOException("Incomplete night show reference");
+                // Verified regions are from the exact supplied 583-second premiere video.
+                NightShowFireworks.Loaded baseline=NightShowFireworks.unclassified(result);
+                NightShowFireworks.Sheet verified=new NightShowFireworks.Sheet(List.of(),List.of(),List.of());
+                var bundled=resources.getResource(Identifier.fromNamespaceAndPath("partygames","nightshow/fireworks-verified.tsv"));
+                if(bundled.isPresent())try(var cueInput=bundled.get().open()){
+                    verified=NightShowFireworks.read(cueInput);
+                    baseline=NightShowFireworks.apply(result,verified);
+                }catch(IOException|RuntimeException error){Minecraft.getInstance().execute(()->notice("Bundled fireworks cues invalid; original points retained."));}
                 var cuePath=fireworksPath();
                 if(java.nio.file.Files.isRegularFile(cuePath))try(var cueInput=java.nio.file.Files.newInputStream(cuePath)){
-                    return NightShowFireworks.apply(result,NightShowFireworks.read(cueInput));
-                }catch(IOException|RuntimeException error){Minecraft.getInstance().execute(()->notice("Firework cues invalid; original drone data retained. Check the cue file."));}
-                return NightShowFireworks.unclassified(result);
+                    return TowerVerifiedCueCorrections.apply(NightShowFireworks.apply(result,NightShowFireworks.merge(verified,NightShowFireworks.read(cueInput))));
+                }catch(IOException|RuntimeException error){Minecraft.getInstance().execute(()->notice("Local fireworks additions invalid; bundled corrections retained. Check the cue file."));}
+                return TowerVerifiedCueCorrections.apply(baseline);
             }catch(IOException e){throw new java.util.concurrent.CompletionException(e);}
             finally{for(var in:inputs)try{in.close();}catch(IOException ignored){}}
         });
@@ -1327,7 +1335,7 @@ public final class PartyNightShow {
         if(alpha<=12||NightShowFrames.intensity(color)<3)return;
         float size=Math.max(.19f,Math.min(.72f,scale*6f))*droneSize*(float)Math.sqrt(alpha/255d);
         float x=side*rx+nx*(plane+.05f),z=side*rz+nz*(plane+.05f);
-        int rgb=TowerDroneColor.solid(color);
+        int rgb=TowerVerifiedCueCorrections.displayColor(color);
         // One solid tinted LED tile. No overlapping translucent halo or white core.
         float core=TowerDroneColor.coreSize(size);
         quad(out,pose,x+nx*.006f,y,z+nz*.006f,core,core,rx,rz,nx,nz,(alpha<<24)|rgb);

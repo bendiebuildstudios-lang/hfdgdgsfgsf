@@ -116,6 +116,7 @@ final class NightShowFireworks {
         for(int i=0;i<frame.count();i++)b.append(index).append(',').append((long)index*raw.period()).append(',').append(i).append(',').append(frame.x()[i]).append(',').append(frame.y()[i]).append(',').append(String.format(Locale.ROOT,"%06X",frame.color()[i]&0xffffff)).append('\n');
         return b.toString();
     }
+    static Sheet merge(Sheet a,Sheet b){var labels=new LinkedHashSet<>(a.labels());labels.addAll(b.labels());var regions=new LinkedHashSet<>(a.regions());regions.addAll(b.regions());var bursts=new LinkedHashSet<>(a.bursts());bursts.addAll(b.bursts());if(labels.size()>MAX_LABELS||regions.size()>MAX_CUES||bursts.size()>MAX_CUES)throw new IllegalArgumentException("Combined firework cue limit exceeded");return new Sheet(List.copyOf(labels),List.copyOf(regions),List.copyOf(bursts));}
     static Loaded unclassified(NightShowFrames.Data data){return new Loaded(data,data,Track.EMPTY);}
     static Loaded apply(NightShowFrames.Data data,Sheet sheet)throws IOException{
         if(sheet.labels.isEmpty()&&sheet.regions.isEmpty()&&sheet.bursts.isEmpty())return unclassified(data);

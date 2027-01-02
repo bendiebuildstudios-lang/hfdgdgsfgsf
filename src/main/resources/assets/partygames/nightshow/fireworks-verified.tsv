@@ -1,0 +1,5 @@
+NIGHTSHOW_FIREWORKS_V1
+# Conservative verified upper comet regions from user's exact 583.076s premiere recording.
+# Leave mixed/uncertain sky points untouched: drone symbols are visible beside these effects.
+region,320800,332200,-1400,1350,-550,2100
+region,492000,496000,-1400,1350,-550,1650
