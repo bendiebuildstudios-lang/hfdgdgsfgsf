@@ -120,6 +120,7 @@ final class ScopedMapCommands {
         root.then(guarded(scope,"stop",PartyMapEditor::stop));
         root.then(guarded(scope,"waypoint",PartyMapEditor::setWaypoint));
         root.then(guarded(scope,"track",PartyMapEditor::toggleWaypoint));
+        root.then(guarded(scope,"warpstatus",PartyMapEditor::warpStatus));root.then(guarded(scope,"testwarp",PartyMapEditor::testWarp));
         for(String label:List.of("warp","setwarp"))root.then(ClientCommands.literal(label).then(ClientCommands.argument("command",StringArgumentType.greedyString()).executes(c->active(scope,c.getSource())?PartyMapEditor.setWarp("",arg(c,"command"),c.getSource()):0)));
         root.then(ClientCommands.literal("setwarpmap").then(mapArg(scope).then(ClientCommands.argument("command",StringArgumentType.greedyString()).executes(c->named(scope,arg(c,"name"),c.getSource())?PartyMapEditor.setWarp(arg(c,"name"),arg(c,"command"),c.getSource()):0))));
         if(scope.game()!=PartyMinigameState.Game.HOT_POTATO){

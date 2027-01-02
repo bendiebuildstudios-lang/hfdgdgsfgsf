@@ -168,7 +168,7 @@ public final class HungerGamesMapManager {
         if (arena.min != null) json.add("min", position(arena.min));
         if (arena.max != null) json.add("max", position(arena.max));
         if(arena.warpPoint!=null)json.add("warpPoint",position(arena.warpPoint));if(arena.startPoint!=null)json.add("startPoint",position(arena.startPoint));
-        json.addProperty("warpCommand",arena.warpCommand);json.addProperty("chestItemId",arena.chestItemId);json.addProperty("rareChestItemId",arena.rareChestItemId);
+        json.addProperty("warpCommand",configuredWarpFor(selected));json.addProperty("chestItemId",arena.chestItemId);json.addProperty("rareChestItemId",arena.rareChestItemId);
         json.addProperty("chestModel",arena.chestModel);json.addProperty("rareChestModel",arena.rareChestModel);json.addProperty("rareChance",arena.rareChance);
         writeChestYaw(json,arena);return json.toString();
     }
@@ -241,9 +241,20 @@ public final class HungerGamesMapManager {
         if(!PartyGamesClient.authorizedDeveloper())return fail(source,"Developer access required.");
         current().rareChance=Math.max(0,Math.min(100,chance));save();return ok(source,"Rare chest chance: "+current().rareChance+"%");
     }
-    public static int setWarpCommand(String command,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
-        String safe=safeWarp(command);if(safe.isBlank())return fail(s,"Use /hgmap warp warp <name>, /hgmap warp visit <name>, or /hgmap warp spawn.");
-        current().warpCommand=safe;save();return ok(s,"End-of-game warp saved: "+safe);
+    public static int setWarpCommand(String command,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){return setWarpFor(activeName(),command,s);}
+    static int setWarpFor(String name,String command,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        load();MutableArena arena=DATA.get(name.toLowerCase(Locale.ROOT));if(arena==null)return fail(s,"Unknown HG arena "+name+".");
+        String safe=ArenaTravelPolicy.configured(command);if(safe.isBlank())return fail(s,"Use /hgmap warp <name>, /hgmap warp visit <name>, or /hgmap warp spawn.");
+        String before=arena.warpCommand;arena.warpCommand=safe;if(!save()){arena.warpCommand=before;return fail(s,"Could not save the warp.");}
+        return ok(s,"Arena arrival and return warp saved for "+name+": /"+safe);
+    }
+    static int warpStatus(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        String command=configuredWarpFor(activeName());return command.isBlank()?fail(s,"No warp saved for "+activeName()+". Use /hgmap warp <name>."):ok(s,"Saved warp for "+activeName()+": /"+command);
+    }
+    static int testWarp(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
+        String command=configuredWarpFor(activeName());if(command.isBlank())return warpStatus(s);
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.getConnection()==null||mc.getCurrentServer()==null)return fail(s,"Join the Minecraft server to test a saved warp.");
+        mc.player.connection.sendCommand(command);return ok(s,"Requested /"+command+"; the server handles the actual warp.");
     }
     public static int setWarpPoint(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource s){
         BlockPos p=here();if(p==null)return fail(s,"Join a world first.");current().warpPoint=p;save();return ok(s,"Warp landing position saved.");
@@ -331,12 +342,15 @@ public final class HungerGamesMapManager {
     public static boolean isRareChest(int index){return index>=activeArena().chests().size()||PartyMinigameState.randomRareChest(index);}
     public static BlockPos chestAt(int index){Arena a=activeArena();return index<a.chests().size()?a.chests().get(index):a.rareChests().get(index-a.chests().size());}
     public static int totalChestCount(){Arena a=activeArena();return a.chests().size()+a.rareChests().size();}
-    static String safeWarp(String command){
-        if(command==null)return "";
-        String value=command.strip();if(value.startsWith("/"))value=value.substring(1);
-        return value.matches("(?i)(?:warp|visit) [A-Za-z0-9_-]{1,64}")||value.equalsIgnoreCase("spawn")?value:"";
+    static String safeWarp(String command){return ArenaTravelPolicy.safe(command);}
+    static String configuredWarpFor(String name){
+        load();MutableArena a=DATA.get(name.toLowerCase(Locale.ROOT));if(a==null)return "";
+        return ArenaTravelPolicy.choose(a.warpCommand,PartyMapEditor.savedHungerWarp(a.name));
     }
-    public static String warpCommand(){Arena a=activeArena();return safeWarp(a.warpCommand().isBlank()?"warp "+a.name():a.warpCommand());}
+    static String configuredWarp(){
+        Arena a=activeArena();return ArenaTravelPolicy.choose(a.warpCommand(),PartyMapEditor.savedHungerWarp(a.name()));
+    }
+    public static String warpCommand(){Arena a=activeArena();return ArenaTravelPolicy.hunger(configuredWarp(),a.name(),false);}
     public static boolean routeEnabled(){return hgRoute;}
     public static boolean markersVisible(){
         boolean activeGame=PartyMinigameState.active();

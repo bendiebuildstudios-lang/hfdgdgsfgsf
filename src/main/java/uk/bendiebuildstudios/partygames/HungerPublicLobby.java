@@ -38,8 +38,7 @@ final class HungerPublicLobby {
         try{
             var j=com.google.gson.JsonParser.parseString(HungerGamesMapManager.exportArenaJson(map)).getAsJsonObject();
             return j.getAsJsonArray("spawns").size()>=Math.max(2,count)
-              &&j.has("warpCommand")&&!HungerGamesMapManager.safeWarp(j.get("warpCommand").getAsString()).isBlank()
-              &&!j.get("warpCommand").getAsString().isBlank();
+              &&!HungerGamesMapManager.configuredWarpFor(map).isBlank();
         }catch(RuntimeException invalid){return false;}
     }
     static void openScreen(){

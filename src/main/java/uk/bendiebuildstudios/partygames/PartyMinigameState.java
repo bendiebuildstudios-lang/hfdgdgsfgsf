@@ -128,11 +128,25 @@ public final class PartyMinigameState {
     private static String roundWarp="",roundRoom="";
     public static synchronized boolean mysteryRoomActive(){return active&&game==Game.MURDER_MYSTERY&&MurderRoomScope.visible();}
     private static void travel(){
-        if(!PartyMapEditor.validTravelCommand(roundWarp))return;
-        // Never execute arbitrary commands received from a remote lobby.
-        if(soloTest||netHost()||roundWarp.equals(PartyMapEditor.activeWarpCommand())||
-            roundWarp.matches("(?i)/?(?:warp|visit) [A-Za-z0-9_-]{1,64}")||roundWarp.matches("(?i)/?spawn"))
-            {if(game==Game.MURDER_MYSTERY)MurderRoomScope.observe(roundWarp);sendServerCommand(roundWarp);}
+        String safe=ArenaTravelPolicy.safe(roundWarp);
+        // Legacy custom local commands are allowed only when explicitly saved locally;
+        // never turn a remote snapshot into an arbitrary server command.
+        String command=safe;
+        if(command.isBlank()&&PartyMapEditor.validTravelCommand(roundWarp)&&(soloTest||netHost()||roundWarp.equals(PartyMapEditor.activeWarpCommand())))command=roundWarp;
+        if(command.isBlank()){
+            if(game!=Game.ROCK_PAPER_SCISSORS&&!activeMapName.isBlank()&&!meetingActive)
+                travelNotice("§eNo warp saved for "+activeMapName+". Use the map's warp setup command.");
+            return;
+        }
+        requestArenaTravel(command);
+    }
+    private static void travelNotice(String message){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal(message));}
+    private static void requestArenaTravel(String command){
+        var mc=Minecraft.getInstance();
+        if(mc.player==null||mc.getConnection()==null||mc.getCurrentServer()==null){travelNotice("§eSaved warp /"+command+" requires the Minecraft server. Staying here in singleplayer.");return;}
+        if(command.startsWith("/"))command=command.substring(1);
+        if(game==Game.MURDER_MYSTERY)MurderRoomScope.observe(command);
+        sendServerCommand(command);travelNotice("§bWarp requested: /"+command);
     }
     private static Game game;
     private static boolean active;
@@ -986,8 +1000,13 @@ public final class PartyMinigameState {
                 note(PLAYERS.get(rpsPlayerA).name + " vs " + PLAYERS.get(rpsPlayerB).name + " — Round 1.");
             }
         }
-        roundWarp=selected==Game.HUNGER_GAMES?(solo&&HungerPublicLobby.localPractice()?"":HungerGamesMapManager.warpCommand()):
+        roundWarp=selected==Game.HUNGER_GAMES?
+            ArenaTravelPolicy.hunger(HungerGamesMapManager.configuredWarp(),activeMapName,solo&&HungerPublicLobby.localPractice()):
             selected==Game.ROCK_PAPER_SCISSORS?"":PartyMapEditor.activeWarpCommand().trim();
+        if(selected!=Game.HUNGER_GAMES&&selected!=Game.ROCK_PAPER_SCISSORS&&!activeMapName.isBlank()){
+            if(roundWarp.isBlank())roundWarp=ArenaTravelPolicy.configured(PartyMapEditor.activeRoomDestination());
+            else {String normalized=ArenaTravelPolicy.configured(roundWarp);if(!normalized.isBlank())roundWarp=normalized;}
+        }
         if(roundWarp.isBlank()&&selected==Game.AMONG_US&&!activeMapName.isBlank())roundWarp="warp "+activeMapName;
         if(selected==Game.HOT_POTATO)roundWarp=HotPotatoMapPolicy.travel(activeMapName,roundWarp);
         if(selected==Game.MURDER_MYSTERY){
@@ -1025,7 +1044,7 @@ public final class PartyMinigameState {
             if(winnerCelebrationTicks>0){winnerCelebrationTicks--;celebrateHungerWinner();}
         }
         HungerPowerups.tickFlight(Minecraft.getInstance(),hungerJetpackFlying());
-        if(pendingHungerWarp){pendingHungerWarp=false;String warp=soloTest&&HungerPublicLobby.localPractice()?"":HungerGamesMapManager.warpCommand();if(!warp.isBlank())sendServerCommand(warp);}
+        if(pendingHungerWarp){pendingHungerWarp=false;String warp=ArenaTravelPolicy.returnWarp(roundWarp);if(!warp.isBlank())requestArenaTravel(warp);}
         if(meetingFlashTicks>0)meetingFlashTicks--;
         if(meetingActive&&meetingTicks>0)meetingTicks--;
         if (!active) return;

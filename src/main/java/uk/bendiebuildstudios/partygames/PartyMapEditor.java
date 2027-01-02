@@ -250,18 +250,40 @@ public final class PartyMapEditor {
   mapName=name;activeMap=name;BlockPos b=hit.getBlockPos();rooms.put(room.trim().toLowerCase(Locale.ROOT),new Point(b.getX(),b.getY(),b.getZ()));
   try{saveToDisk();source.sendFeedback(Component.literal("§aRoom entrance saved: "+room.trim()+"."));return 1;}catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save room: "+ex.getMessage()));return 0;}
  }
+ /** Read a legacy shared HG map without changing the current editor selection. */
+ static String savedHungerWarp(String name){
+  if(!mapHasGameMode(name,"hungergames"))return "";
+  try{JsonObject root=JsonParser.parseString(Files.readString(file(name),StandardCharsets.UTF_8)).getAsJsonObject();
+   return ArenaTravelPolicy.choose(root.has("warpCommand")?root.get("warpCommand").getAsString():"",root.has("roomDestination")?root.get("roomDestination").getAsString():"");
+  }catch(Exception ignored){return "";}
+ }
  public static boolean validTravelCommand(String value){return value!=null&&!value.isBlank()&&value.length()<=256&&value.codePoints().noneMatch(Character::isISOControl)&&value.matches("/?[A-Za-z0-9_:-]+(?: .*)?");}
  public static int setWarp(String requested,String command,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
   String value=command==null?"":command.trim();
+  if(!name.isBlank()&&HungerGamesMapManager.contains(name)&&!Files.exists(file(name)))return HungerGamesMapManager.setWarpFor(name,value,source);
   if(name.isBlank()||value.isBlank()){source.sendFeedback(Component.literal("§cUsage: /amap setwarp <map> <command>"));return 0;}
   if(!name.equals(mapName)&&!load(name)){source.sendFeedback(Component.literal("§cMap not found: "+name));return 0;}
-  if(value.startsWith("/"))value=value.substring(1);
-  else if(value.matches("[A-Za-z0-9_-]{1,64}")&&!value.equalsIgnoreCase("spawn"))value="warp "+value;
+  String parsed=ArenaTravelPolicy.configured(value);
+  if(!parsed.isBlank())value=parsed;
+  else if(value.startsWith("/"))value=value.substring(1);
   if(!validTravelCommand(value)){source.sendFeedback(Component.literal("Use a single server command, e.g. /visit Ellaslive or /spawn."));return 0;}
   mapName=name;activeMap=name;warpCommand=value;roomDestination=MurderRoomScope.key(value);
-  try{saveToDisk();source.sendFeedback(Component.literal("§aWarp command saved for "+name+": "+value));return 1;}
+  try{saveToDisk();source.sendFeedback(Component.literal("§aWarp command saved for "+name+": /"+value));
+   if(mapGameModes.contains("hungergames")&&HungerGamesMapManager.contains(name))return HungerGamesMapManager.setWarpFor(name,value,source);
+   return 1;}
   catch(IOException ex){source.sendFeedback(Component.literal("§cCould not save warp command: "+ex.getMessage()));return 0;}
+ }
+ public static int warpStatus(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String command=activeWarpCommand();if(command.isBlank())command=activeRoomDestination();String safe=ArenaTravelPolicy.configured(command);
+  if(safe.isBlank()){source.sendFeedback(Component.literal("§eNo supported warp saved for "+activeMap+". Use /amap setwarp <name>."));return 0;}
+  source.sendFeedback(Component.literal("§aSaved warp for "+activeMap+": /"+safe));return 1;
+ }
+ public static int testWarp(net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
+  String command=activeWarpCommand();if(command.isBlank())command=activeRoomDestination();String safe=ArenaTravelPolicy.configured(command);
+  if(safe.isBlank())return warpStatus(source);
+  var mc=Minecraft.getInstance();if(mc.player==null||mc.getConnection()==null||mc.getCurrentServer()==null){source.sendFeedback(Component.literal("§eJoin the Minecraft server to test this warp."));return 0;}
+  mc.player.connection.sendCommand(safe);source.sendFeedback(Component.literal("§aRequested /"+safe+"; the server handles the actual warp."));return 1;
  }
  public static int setLights(String requested,net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource source){
   String name=requested==null||requested.isBlank()?activeMap:safeName(requested);
