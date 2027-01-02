@@ -73,6 +73,8 @@ jobs:
           javac -d /tmp/npat-rules src/main/java/uk/bendiebuildstudios/partygames/NpatRules.java tests/NpatRulesSmoke.java
           java -cp /tmp/npat-rules uk.bendiebuildstudios.partygames.NpatRulesSmoke
           bash tests/ride-scenery-smoke.sh
+          bash tests/fortnite-adventure-smoke.sh
+          bash tests/fortnite-arcade-art-smoke.sh
           bash tests/guesswho-smoke.sh
           bash tests/drawing-smoke.sh
           bash tests/hangman-smoke.sh

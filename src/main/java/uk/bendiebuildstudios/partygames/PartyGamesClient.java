@@ -157,6 +157,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         bmap.addChild(menuIconCommand("reseticon",MenuIcons.BINGO,true).build());
         bmap.addChild(menuIconList(MenuIcons.BINGO).build());
         BingoHallCommands.attach(bmap);
+        dispatcher.register(ClientCommands.literal("fortnitearcade").executes(ctx->{FortniteArcadeHub.open();return 1;}));
         dispatcher.register(ClientCommands.literal("leavegame").executes(ctx->PartyGameLeave.leave(ctx.getSource())));
         dispatcher.register(ClientCommands.literal("leavegames").executes(ctx->PartyGameLeave.leave(ctx.getSource())));
         var redeemEditor=ClientCommands.literal("redeem").requires(src->authorizedDeveloper())

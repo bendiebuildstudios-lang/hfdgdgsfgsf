@@ -1606,10 +1606,11 @@ public final class PartyGamesMenuScreen extends Screen {
             for(int i=0;i<2;i++){int x=i*width-shift%width;
                 g.blit(Identifier.fromNamespaceAndPath("minecraft","textures/gui/title/background/panorama_"+((face+i)%4)+".png"),x,35,x+width,height,0,1,.17f,.83f);}
             g.fill(0,35,width,height,0x61090725);
-            int side=Math.min(176,width/3),h=Math.min(32,(height-54)/5);
+            int side=Math.min(176,width/3),h=Math.min(32,(height-54)/6);
             g.fill(0,35,side,height,0xeb15122d);cx=(width+side)/2;
             for(int i=0;i<5;i++){Page p=new Page[]{Page.HOME,Page.COMING_SOON,Page.INVENTORY,Page.SHOP,Page.REDEEM}[i];
                 menuKey(g,pageIcon(p),(p==Page.INVENTORY?"LOCKER":p.name().replace('_',' '))+(p==Page.REDEEM?" CODE":""),9,44+i*h,side-18,h-5,i==0,()->go(p));}
+            menuKey(g,"minigames","FORTNITE ARCADE",9,44+5*h,side-18,h-5,false,FortniteArcadeHub::open);
             for(int i=0;i<10;i++){int w=(10-i)*2;
                 g.fill(side+i*2,36,side+i*2+2,cy+w*2,i%3==0?0xffad285a:0xff761845);
                 g.fill(width-i*2-2,36,width-i*2,cy+w*2,i%3==0?0xffad285a:0xff761845);}
