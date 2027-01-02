@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -27,6 +28,37 @@ public final class GuessWhoBoard {
     record Anchor(String dimension,double x,double y,double z,int rotation){}
     private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("party-guesswho-board.json");
     private static final Identifier WHITE=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png");
+    private static Identifier block(String name){return Identifier.fromNamespaceAndPath("minecraft","textures/block/"+name+".png");}
+    private static final Identifier QUARTZ=block("quartz_block_side"),PILLAR=block("quartz_pillar"),COBBLE=block("cobblestone"),MOSS=block("mossy_cobblestone"),BRICK=block("stone_bricks"),LOG=block("oak_log"),GLOW=block("glowstone"),GLASS=block("glass"),RED_WOOL=block("red_wool"),BLUE_CLAY=block("blue_terracotta");
+    enum Layout {QUARTZ,RUSTIC;
+        static Layout read(String s){return "rustic".equalsIgnoreCase(s)?RUSTIC:QUARTZ;}
+        String id(){return name().toLowerCase(Locale.ROOT);}
+        String display(){return this==RUSTIC?"Rustic • Stone & Wood":"Quartz • Red Board";}
+    }
+    private static Layout previewLayout=Layout.QUARTZ;
+    static Layout previewLayout(){return previewLayout;}
+    static void previewLayout(Layout layout){previewLayout=layout;}
+    private static final Path STYLE_FILE=FabricLoader.getInstance().getConfigDir().resolve("party-guesswho-style.txt");
+    enum HeadStyle{MODELS,SKULLS;
+        static HeadStyle read(String raw){return "skulls".equalsIgnoreCase(raw)?SKULLS:MODELS;}
+        String id(){return name().toLowerCase(Locale.ROOT);}
+        String display(){return this==SKULLS?"Minecraft Skulls":"Model Heads";}
+    }
+    private static HeadStyle style=HeadStyle.MODELS;
+    private static boolean styleLoaded;
+    private static final ItemStack DEFAULT_SKULL=new ItemStack(Items.PLAYER_HEAD);
+    private static List<Identifier> cachedSkins=List.of();
+    private static String skinTheme="";
+    private static HeadStyle skinStyle;
+    private static long skinsAt;
+    static HeadStyle configuredStyle(){
+        if(!styleLoaded){styleLoaded=true;try{if(Files.isRegularFile(STYLE_FILE))style=HeadStyle.read(Files.readString(STYLE_FILE).strip());}catch(Exception ignored){}}
+        return style;
+    }
+    static boolean setStyle(HeadStyle next){
+        if(PartyGuessWho.active())return false;
+        try{Files.createDirectories(STYLE_FILE.getParent());var tmp=STYLE_FILE.resolveSibling(STYLE_FILE.getFileName()+".tmp");Files.writeString(tmp,next.id());try{Files.move(tmp,STYLE_FILE,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,STYLE_FILE,StandardCopyOption.REPLACE_EXISTING);}style=next;styleLoaded=true;skinsAt=0;return true;}catch(Exception e){return false;}
+    }
     private static final int FULL_BRIGHT=15728880;
     private static Anchor saved,preview;
     private static boolean loaded;
@@ -57,7 +89,7 @@ public final class GuessWhoBoard {
         try{Files.createDirectories(FILE.getParent());var tmp=FILE.resolveSibling(FILE.getFileName()+".tmp");Files.writeString(tmp,encode(a).toString());try{Files.move(tmp,FILE,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,FILE,StandardCopyOption.REPLACE_EXISTING);}saved=a;loaded=true;}
         catch(Exception ex){return feedback(src,"Could not save board.",false);}
         preview=a;previewWorld=c.level;previewTheme="disney";previewUntil=System.currentTimeMillis()+60_000;
-        return feedback(src,"Saved Guess Who wall. Stand in front; /amap guesswho preview <theme> or /guesswho start disney.",true);
+        return feedback(src,"Saved both mirrored Guess Who rooms at one wall. Host stands in front; guest stands behind. /amap guesswho preview <theme> or /guesswho start disney.",true);
     }
     private static int preview(String theme,FabricClientCommandSource src){
         if(PartyGuessWho.active())return feedback(src,"Finish the match first.",false);
@@ -70,27 +102,18 @@ public final class GuessWhoBoard {
         .then(ClientCommands.literal("set").executes(c->set(c.getSource())))
         .then(ClientCommands.literal("preview").then(ClientCommands.literal("stop").executes(c->{preview=null;return 1;})).then(ClientCommands.argument("theme",StringArgumentType.word()).executes(c->preview(StringArgumentType.getString(c,"theme"),c.getSource()))));}
     private static Anchor current(){
-        if(PartyGuessWho.hasMatch())return PartyGuessWho.anchor();
+        if(PartyGuessWho.hasMatch())return PartyGuessWho.votingLayout()?null:PartyGuessWho.anchor();
         if(preview!=null&&(previewWorld!=Minecraft.getInstance().level||System.currentTimeMillis()>previewUntil))preview=null;
         return preview;
     }
     public static boolean visible(){return current()!=null;}
-    static boolean near(){var c=Minecraft.getInstance();var a=current();return c.player!=null&&a!=null&&a.dimension().equals(dimension())&&c.player.distanceToSqr(a.x(),a.y()+2,a.z())<=100;}
-    private static float cx(int i){return (i%6-2.5f)*.94f;}
-    private static float cy(int i){return 3.18f-i/6*.79f;}
-    private static double localX(Anchor a,double x,double z){double r=Math.toRadians(a.rotation()*90.0);return Math.cos(r)*x-Math.sin(r)*z;}
-    private static double localZ(Anchor a,double x,double z){double r=Math.toRadians(a.rotation()*90.0);return Math.sin(r)*x+Math.cos(r)*z;}
+    static boolean near(){var c=Minecraft.getInstance();var a=current();return c.player!=null&&a!=null&&a.dimension().equals(dimension())&&c.player.distanceToSqr(a.x(),a.y()+2,a.z())<=100&&(!PartyGuessWho.hasMatch()||GuessWhoRoomMath.assignedSide(a.rotation(),PartyGuessWho.oppositeSide(),c.player.getX()-a.x(),c.player.getZ()-a.z()));}
+    private static float cx(int i){return GuessWhoRoomMath.cx(i);}
+    private static float cy(int i){return GuessWhoRoomMath.cy(i);}
     static int hit(){
         var c=Minecraft.getInstance();var a=current();if(c.player==null||a==null)return -1;
         var eye=c.player.getEyePosition(1f);var d=c.player.getLookAngle();
-        double ex=localX(a,eye.x-a.x(),eye.z-a.z()),ez=localZ(a,eye.x-a.x(),eye.z-a.z()),dx=localX(a,d.x,d.z),dz=localZ(a,d.x,d.z);
-        if(ez<.3||dz>=-1e-6)return -1;
-        double t=(.40-ez)/dz;if(t<0||t>6.5)return -1;
-        double x=ex+dx*t,y=eye.y-a.y()+d.y*t;
-        for(int i=0;i<24;i++)if(Math.abs(x-cx(i))<=.43&&Math.abs(y-cy(i))<=.36)return i;
-        if(Math.abs(x-3.43)<.48&&Math.abs(y-2.8)<.32)return 24;
-        if(Math.abs(x-3.43)<.48&&Math.abs(y-1.95)<.32)return 25;
-        return -1;
+        return GuessWhoRoomMath.hit(a.rotation(),PartyGuessWho.oppositeSide(),eye.x-a.x(),eye.y-a.y(),eye.z-a.z(),d.x,d.y,d.z);
     }
     private static void label(LevelRenderContext ctx,PoseStack stack,String text,float x,float y,float z,float max,int color){
         var font=Minecraft.getInstance().font;float size=Math.min(.025f,max/Math.max(1,font.width(text)));
@@ -98,49 +121,187 @@ public final class GuessWhoBoard {
             ctx.submitNodeCollector().submitText(stack,-font.width(text)/2f,0,Component.literal(text).getVisualOrderText(),true,net.minecraft.client.gui.Font.DisplayMode.NORMAL,FULL_BRIGHT,color,0x36000000,0);
         }finally{stack.popPose();}
     }
+    private static List<Identifier> skins(List<GuessWhoThemes.Head> heads,String theme,HeadStyle style){
+        long now=System.currentTimeMillis();if(now<skinsAt&&skinTheme.equals(theme)&&skinStyle==style&&cachedSkins.size()==24)return cachedSkins;
+        var c=Minecraft.getInstance();var out=new ArrayList<Identifier>();
+        for(var h:heads){
+            String name=h.name().replace(" ","");Identifier texture=null;
+            if(h.stack().isBlank()&&(style==HeadStyle.SKULLS||theme.equals("youtuber"))){
+                texture=BendieSavedHeads.texture(name);
+                // Exact verified local player-list profiles only. Never substitute a random skin
+                // or claim an unrelated texture is the named character.
+                if(texture==null&&theme.equals("youtuber")&&c.getConnection()!=null){
+                    var info=c.getConnection().getOnlinePlayers().stream().filter(p->p.getProfile().name().equalsIgnoreCase(name)).findFirst().orElse(null);
+                    if(info!=null)texture=info.getSkin().body().texturePath();
+                }
+            }
+            out.add(texture);
+        }
+        skinsAt=now+2000;skinTheme=theme;skinStyle=style;cachedSkins=Collections.unmodifiableList(out);return cachedSkins;
+    }
     public static void render(LevelRenderContext ctx,PoseStack stack){
         var a=current();var c=Minecraft.getInstance();
         if(a==null||c.player==null||c.level==null||!a.dimension().equals(dimension())||c.player.distanceToSqr(a.x(),a.y(),a.z())>4096)return;
         boolean live=PartyGuessWho.hasMatch();var heads=live?PartyGuessWho.heads():GuessWhoThemes.get(previewTheme);if(heads.size()!=24)return;
-        if(!heads.equals(cached)){cached=List.copyOf(heads);var m=new ArrayList<ItemStack>();for(var h:heads)m.add(h.stack().isBlank()?ItemStack.EMPTY:HeldModel.decode(h.stack(),""));models=List.copyOf(m);}
-        int mask=live?PartyGuessWho.mask():0,secret=live?PartyGuessWho.secret():-1;
-        String displayTheme=live?PartyGuessWho.theme():previewTheme;
-        var skins=new ArrayList<Identifier>();
-        for(var h:heads)skins.add(displayTheme.equals("youtuber")&&h.stack().isBlank()?BendieSavedHeads.texture(h.name().replace(" ","")):null);
+        if(!heads.equals(cached)){cached=List.copyOf(heads);var m=new ArrayList<ItemStack>();for(var h:heads)m.add(h.stack().isBlank()?ItemStack.EMPTY:HeldModel.decode(h.stack(),""));models=List.copyOf(m);skinsAt=0;}
+        int ownMask=live?PartyGuessWho.mask():0,ownSecret=live?PartyGuessWho.secret():-1;
+        String displayTheme=live?PartyGuessWho.theme():previewTheme;HeadStyle look=live?PartyGuessWho.headStyle():configuredStyle();
+        Layout layout=live?PartyGuessWho.layout():previewLayout;
+        var skins=skins(heads,displayTheme,look);
         stack.pushPose();try{
             stack.translate(a.x(),a.y(),a.z());stack.mulPose(Axis.YP.rotationDegrees(a.rotation()*90f));
-            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(WHITE),(p,out)->{
-                box(out,p,-4.15f,0,-.18f,4.15f,4.10f,.0f,0xffedecef);
-                box(out,p,-3.03f,.34f,.01f,3.03f,3.72f,.09f,0xff8d2638);
-                box(out,p,-3.03f,3.68f,.04f,3.03f,3.78f,.16f,0xffffd275);
-                box(out,p,-4.1f,0,.00f,-3.02f,.72f,.78f,0xffddd6ca);
-                box(out,p,-4.03f,.72f,.01f,-3.11f,.85f,.82f,0xffdfbf63);
-                for(int i=0;i<24;i++){
-                    float x=cx(i),y=cy(i);boolean crossed=(mask&(1<<i))!=0;
-                    box(out,p,x-.44f,y-.35f,.10f,x+.44f,y+.34f,.15f,crossed?0xff37262f:0xffad394a);
-                    box(out,p,x-.34f,y-.26f,.14f,x+.34f,y-.20f,.48f,0xffe1dbd2);
-                    if(crossed){
-                        box(out,p,x-.23f,y-.23f,.15f,x+.23f,y+.23f,.19f,0xff4d3941);
-                        for(int n=0;n<9;n++){float d=-.20f+n*.045f;box(out,p,x+d,y+d,.21f,x+d+.045f,y+d+.045f,.25f,0xfff06b78);box(out,p,x+d,y-d,.21f,x+d+.045f,y-d+.045f,.25f,0xfff06b78);}
-                    }else if(models.get(i).isEmpty()&&skins.get(i)==null)head(out,p,heads.get(i),x,y+.035f,.30f,displayTheme);
-                }
-                box(out,p,2.95f,2.48f,.15f,3.91f,3.12f,.38f,0xffb08435);
-                box(out,p,2.99f,2.53f,.37f,3.87f,3.07f,.40f,0xffeac15d);
-                box(out,p,2.95f,1.63f,.15f,3.91f,2.27f,.38f,0xff35556e);
-                box(out,p,2.99f,1.68f,.37f,3.87f,2.22f,.40f,0xff5aa5b3);
-                if(secret>=0&&models.get(secret).isEmpty()&&skins.get(secret)==null)head(out,p,heads.get(secret),-3.57f,1.15f,.45f,displayTheme);
-            });
-            for(int i=0;i<24;i++){
-                if((mask&(1<<i))==0){if(!models.get(i).isEmpty())item(ctx,stack,models.get(i),cx(i),cy(i)+.04f,.38f,.67f);else if(skins.get(i)!=null)skin(ctx,stack,skins.get(i),cx(i),cy(i)+.04f,.34f); }
-                label(ctx,stack,heads.get(i).name()+(displayTheme.equals("youtuber")&&models.get(i).isEmpty()&&skins.get(i)==null?" *":""),cx(i),cy(i)-.30f,.50f,.79f,(mask&(1<<i))==0?0xffffffff:0xffa09a9d);
+            // One opaque central quartz divider with independent local renders on either face.
+            ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(layout==Layout.QUARTZ?QUARTZ:COBBLE),(p,out)->tiledBox(out,p,-4.55f,-.02f,-GuessWhoRoomMath.BOARD_OFFSET,4.55f,4.48f,GuessWhoRoomMath.BOARD_OFFSET,-1));
+            // Both boards contain the same public roster. Only assigned side displays private state;
+            // the opposite board is intentionally neutral and never receives a guessed/eliminated mask.
+            for(int side=0;side<2;side++){
+                boolean own=side==(PartyGuessWho.oppositeSide()?1:0);
+                stack.pushPose();try{
+                    if(side==1)stack.mulPose(Axis.YP.rotationDegrees(180f));
+                    stack.translate(0,0,GuessWhoRoomMath.BOARD_OFFSET);
+                    if(layout==Layout.QUARTZ)drawRoom(ctx,stack);else drawRustic(ctx,stack);
+                    drawBoard(ctx,stack,heads,skins,look,displayTheme,own?ownMask:0,own?ownSecret:-1,own,live,layout);
+                }finally{stack.popPose();}
             }
-            if(secret>=0){if(!models.get(secret).isEmpty())item(ctx,stack,models.get(secret),-3.57f,1.15f,.48f,.85f);else if(skins.get(secret)!=null)skin(ctx,stack,skins.get(secret),-3.57f,1.15f,.45f);label(ctx,stack,heads.get(secret).name(),-3.57f,.94f,.90f,.98f,0xffffe390);}
-            label(ctx,stack,"YOUR SECRET",-3.57f,1.65f,.50f,1.05f,0xffffe390);
-            if(displayTheme.equals("youtuber"))label(ctx,stack,"* Original placeholder (no saved skin)",0,.18f,.18f,5.6f,0xff34303a);
-            label(ctx,stack,"END TURN",3.43f,2.88f,.46f,.84f,0xff171620);
-            label(ctx,stack,"PRIVATE CHAT",3.43f,2.03f,.46f,.84f,0xff10202a);
-            label(ctx,stack,"GUESS WHO • "+(live?PartyGuessWho.caption():previewTheme.toUpperCase(Locale.ROOT)),0,4.01f,.18f,5.8f,0xff23212a);
         }finally{stack.popPose();}
+    }
+    private static void drawRoom(LevelRenderContext ctx,PoseStack stack){
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(QUARTZ),(p,out)->{
+            int white=0xfffaf8f2,shadow=0xffdddde1,trim=0xfff2eeee;
+            tiledBox(out,p,-4.64f,-.13f,0,4.64f,-.015f,4.10f,shadow);
+            tiledBox(out,p,-4.64f,4.34f,0,4.64f,4.54f,3.93f,white);
+            for(float side:new float[]{-1,1}){
+                float a=side<0?-4.64f:4.25f,b=side<0?-4.25f:4.64f;
+                tiledBox(out,p,a,0,0,b,4.34f,.48f,white);
+                tiledBox(out,p,a,0,3.45f,b,4.34f,3.93f,white);
+                tiledBox(out,p,a,0,.48f,b,.64f,3.45f,shadow);
+                tiledBox(out,p,a,3.66f,.48f,b,4.34f,3.45f,white);
+                tiledBox(out,p,a,3.30f,.48f,b,3.66f,1.05f,trim);
+                tiledBox(out,p,a,3.30f,2.88f,b,3.66f,3.45f,trim);
+                tiledBox(out,p,a,.64f,.48f,b,1.0f,1.05f,trim);
+                tiledBox(out,p,a,.64f,2.88f,b,1.0f,3.45f,trim);
+                float innerA=side<0?-3.12f:3.00f,innerB=side<0?-3.00f:3.12f;
+                tiledBox(out,p,innerA,.30f,.01f,innerB,3.79f,.30f,white);
+                tiledBox(out,p,a,.04f,3.28f,b,.17f,4.05f,trim);
+                tiledBox(out,p,a,4.14f,3.28f,b,4.34f,4.05f,trim);
+            }
+            tiledBox(out,p,-4.25f,4.11f,.01f,4.25f,4.28f,.33f,trim);
+            tiledBox(out,p,-3.12f,.23f,.03f,3.12f,.36f,.35f,white);
+            tiledBox(out,p,-3.12f,3.72f,.03f,3.12f,3.85f,.34f,white);
+            tiledBox(out,p,-4.00f,0,.88f,-3.15f,.13f,1.72f,shadow);
+            tiledBox(out,p,-3.90f,.13f,.98f,-3.25f,.81f,1.62f,white);
+            tiledBox(out,p,-4.01f,.81f,.87f,-3.14f,.96f,1.73f,trim);
+        });
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(PILLAR),(p,out)->{
+            for(float side:new float[]{-1,1}){
+                float a=side<0?-4.65f:4.20f,b=side<0?-4.20f:4.65f;
+                tiledBox(out,p,a,.15f,3.40f,b,4.18f,3.98f,-1);
+                tiledBox(out,p,a,.15f,.00f,b,4.18f,.54f,-1);
+            }
+        });
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(GLASS),(p,out)->{
+            for(float side:new float[]{-1,1}){
+                float x=side*4.445f;
+                tiledBox(out,p,x-.025f,.95f,1.06f,x+.025f,3.30f,2.87f,0xfff0faff);
+                tiledBox(out,p,x-.025f,1.2f,.51f,x+.025f,3.05f,1.06f,0xfff0faff);
+                tiledBox(out,p,x-.025f,1.2f,2.87f,x+.025f,3.05f,3.42f,0xfff0faff);
+            }
+        });
+    }
+    private static void drawRustic(LevelRenderContext ctx,PoseStack stack){
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(COBBLE),(p,out)->{
+            tiledBox(out,p,-4.64f,-.14f,0,4.64f,-.015f,4.10f,0xffd8d4cc);
+            tiledBox(out,p,-4.64f,4.34f,0,4.64f,4.54f,3.93f,0xffdfdcd4);
+            for(float side:new float[]{-1,1}){
+                float a=side<0?-4.64f:4.25f,b=side<0?-4.25f:4.64f;
+                tiledBox(out,p,a,0,0,b,4.34f,.48f,-1);
+                tiledBox(out,p,a,0,.48f,b,.60f,3.93f,-1);
+                tiledBox(out,p,a,3.65f,.48f,b,4.34f,3.93f,-1);
+            }
+        });
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(MOSS),(p,out)->{
+            for(int r=0;r<4;r++)for(int z=0;z<9;z++)if((r*13+z*7)%5==0){
+                float x=-4.5f+z;tiledBox(out,p,x,r,.005f,x+.87f,r+.80f,.06f,-1);
+            }
+            for(float side:new float[]{-1,1}){
+                float a=side<0?-4.66f:4.23f,b=side<0?-4.22f:4.66f;
+                tiledBox(out,p,a,0,1.4f,b,.45f,2.15f,-1);
+                tiledBox(out,p,a,3.9f,2.5f,b,4.23f,3.4f,-1);
+            }
+        });
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(BRICK),(p,out)->{
+            tiledBox(out,p,-3.10f,.22f,.03f,3.10f,.36f,.35f,-1);
+            tiledBox(out,p,-3.10f,3.72f,.03f,3.10f,3.85f,.34f,-1);
+            for(float side:new float[]{-1,1}){
+                float a=side<0?-4.66f:4.23f,b=side<0?-4.22f:4.66f;
+                tiledBox(out,p,a,.54f,.5f,b,.75f,3.45f,-1);
+                tiledBox(out,p,a,3.40f,.5f,b,3.68f,3.45f,-1);
+                float innerA=side<0?-3.12f:3.00f,innerB=side<0?-3.00f:3.12f;
+                tiledBox(out,p,innerA,.3f,.02f,innerB,3.78f,.30f,-1);
+            }
+            tiledBox(out,p,-4.00f,0,.88f,-3.15f,.13f,1.72f,-1);
+            tiledBox(out,p,-4.01f,.81f,.87f,-3.14f,.96f,1.73f,-1);
+            tiledBox(out,p,-4.10f,4.08f,.01f,4.10f,4.28f,.4f,-1);
+        });
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(LOG),(p,out)->{
+            for(float side:new float[]{-1,1}){
+                float a=side<0?-4.63f:4.22f,b=side<0?-4.22f:4.63f;
+                tiledBox(out,p,a,.05f,3.49f,b,4.35f,3.91f,-1);
+                tiledBox(out,p,a,.05f,.01f,b,4.35f,.48f,-1);
+            }
+            tiledBox(out,p,-3.90f,.13f,.98f,-3.25f,.81f,1.62f,-1);
+        });
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(GLOW),(p,out)->{
+            tiledBox(out,p,-4.03f,3.16f,.14f,-3.43f,3.76f,.56f,-1);
+            tiledBox(out,p,3.43f,3.16f,.14f,4.03f,3.76f,.56f,-1);
+        });
+    }
+    private static void drawBoard(LevelRenderContext ctx,PoseStack stack,List<GuessWhoThemes.Head> heads,List<Identifier> skins,HeadStyle look,String displayTheme,int mask,int secret,boolean own,boolean live,Layout layout){
+        boolean rustic=layout==Layout.RUSTIC;
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(rustic?BLUE_CLAY:RED_WOOL),(p,out)->{
+            tiledBox(out,p,-3.00f,.36f,.015f,3.00f,3.70f,.09f,-1);
+            tiledBox(out,p,-3.00f,3.64f,.06f,3.00f,3.70f,.18f,-1);
+        });
+        ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(WHITE),(p,out)->{
+            for(int i=0;i<24;i++){
+                float x=cx(i),y=cy(i);boolean crossed=(mask&(1<<i))!=0;
+                box(out,p,x-.44f,y-.35f,.10f,x+.44f,y+.34f,.15f,crossed?0xff421f2a:rustic?0xff546aab:0xffc33144);
+                box(out,p,x-.40f,y-.30f,.16f,x+.40f,y+.30f,.20f,crossed?0xff52333b:rustic?0xff394c86:0xff94263b);
+                box(out,p,x-.34f,y-.26f,.22f,x+.34f,y-.20f,.48f,0xfff4e8e0);
+                if(crossed){
+                    box(out,p,x-.28f,y-.23f,.22f,x+.28f,y+.23f,.26f,0xff702c3b);
+                    for(int n=0;n<9;n++){float d=-.20f+n*.045f;box(out,p,x+d,y+d,.27f,x+d+.045f,y+d+.045f,.30f,0xfff06b78);box(out,p,x+d,y-d,.27f,x+d+.045f,y-d+.045f,.30f,0xfff06b78);}
+                }else if(look==HeadStyle.MODELS&&models.get(i).isEmpty()&&skins.get(i)==null)head(out,p,heads.get(i),x,y+.035f,.34f,displayTheme);
+            }
+            box(out,p,2.95f,2.48f,.15f,3.91f,3.12f,.38f,0xffaf8f52);
+            box(out,p,2.99f,2.53f,.37f,3.87f,3.07f,.40f,0xffdabc7f);
+            box(out,p,2.95f,1.63f,.15f,3.91f,2.27f,.38f,0xff35556e);
+            box(out,p,2.99f,1.68f,.37f,3.87f,2.22f,.40f,0xff79b5bd);
+            box(out,p,-4.02f,.93f,.86f,-3.13f,1.00f,1.74f,0xff9b3448);
+            if(secret>=0&&look==HeadStyle.MODELS&&models.get(secret).isEmpty()&&skins.get(secret)==null)head(out,p,heads.get(secret),-3.57f,1.22f,1.30f,displayTheme);
+        });
+        boolean fallback=false;
+        for(int i=0;i<24;i++){
+            boolean missing=models.get(i).isEmpty()&&skins.get(i)==null;
+            if((mask&(1<<i))==0){
+                if(!models.get(i).isEmpty())item(ctx,stack,models.get(i),cx(i),cy(i)+.04f,.38f,.67f);
+                else if(skins.get(i)!=null)skin(ctx,stack,skins.get(i),cx(i),cy(i)+.04f,.37f);
+                else if(look==HeadStyle.SKULLS)item(ctx,stack,DEFAULT_SKULL,cx(i),cy(i)+.04f,.38f,.67f);
+            }
+            boolean mark=missing&&(look==HeadStyle.SKULLS||displayTheme.equals("youtuber"));fallback|=mark;
+            label(ctx,stack,heads.get(i).name()+(mark?" *":""),cx(i),cy(i)-.30f,.50f,.79f,(mask&(1<<i))==0?0xffffffff:0xffc19ba1);
+        }
+        if(secret>=0){
+            if(!models.get(secret).isEmpty())item(ctx,stack,models.get(secret),-3.57f,1.22f,1.29f,.85f);
+            else if(skins.get(secret)!=null)skin(ctx,stack,skins.get(secret),-3.57f,1.22f,1.30f);
+            else if(look==HeadStyle.SKULLS)item(ctx,stack,DEFAULT_SKULL,-3.57f,1.22f,1.29f,.85f);
+            label(ctx,stack,heads.get(secret).name(),-3.57f,1.04f,1.75f,1.02f,0xff37262a);
+        }
+        label(ctx,stack,own?"YOUR SECRET":"PRIVATE SECRET",-3.57f,1.63f,1.72f,1.10f,0xff79324b);
+        if(fallback)label(ctx,stack,look==HeadStyle.SKULLS?"* Default skull (no assigned skin)":"* Model placeholder (no saved skin)",0,.14f,.37f,5.6f,0xff362d3a);
+        label(ctx,stack,"END TURN",3.43f,2.88f,.46f,.84f,0xff211b1d);
+        label(ctx,stack,"PRIVATE CHAT",3.43f,2.03f,.46f,.84f,0xff10202a);
+        label(ctx,stack,"GUESS WHO • "+(live?(own?PartyGuessWho.caption():"OPPONENT'S BOARD"):displayTheme.toUpperCase(Locale.ROOT)),0,4.01f,.20f,5.8f,0xff29212d);
     }
     private static void item(LevelRenderContext ctx,PoseStack stack,ItemStack item,float x,float y,float z,float scale){
         var c=Minecraft.getInstance();var model=new ItemStackRenderState();
@@ -226,6 +387,26 @@ public final class GuessWhoBoard {
         for(float side:new float[]{-1,1}){float ex=x+side*.102f;part(o,p,ex,y,z,-.039f,.01f,.19f,.039f,.09f,.207f,v==20?0x292a31:0xf6f0e9);part(o,p,ex,y,z,-.020f,.018f,.207f,.020f,.078f,.225f,dark);}
         if(!disney||v!=2&&v!=3&&v!=20&&v!=23)part(o,p,x,y,z,-.065f,-.12f,.19f,.065f,-.085f,.215f,dark);
         if(!disney&&v%5==1)part(o,p,x,y,z,-.21f,.02f,.225f,.21f,.045f,.24f,dark);
+    }
+    /** Surface grids use a real block texture once for each approximate Minecraft block,
+     *  without creating thousands of coplanar interior faces or any actual blocks. */
+    private static void tiledBox(VertexConsumer o,PoseStack.Pose p,float a,float b,float c,float d,float e,float f,int color){
+        int nx=Math.max(1,(int)Math.ceil(d-a)),ny=Math.max(1,(int)Math.ceil(e-b)),nz=Math.max(1,(int)Math.ceil(f-c));
+        for(int ix=0;ix<nx;ix++)for(int iy=0;iy<ny;iy++){
+            float x=a+(d-a)*ix/nx,x2=a+(d-a)*(ix+1)/nx,y=b+(e-b)*iy/ny,y2=b+(e-b)*(iy+1)/ny;
+            face(o,p,x,y,f,x2,y,f,x2,y2,f,x,y2,f,0,0,1,0,0,1,1,color);
+            face(o,p,x2,y,c,x,y,c,x,y2,c,x2,y2,c,0,0,-1,0,0,1,1,color);
+        }
+        for(int iz=0;iz<nz;iz++)for(int iy=0;iy<ny;iy++){
+            float z=c+(f-c)*iz/nz,z2=c+(f-c)*(iz+1)/nz,y=b+(e-b)*iy/ny,y2=b+(e-b)*(iy+1)/ny;
+            face(o,p,a,y,z,a,y,z2,a,y2,z2,a,y2,z,-1,0,0,0,0,1,1,color);
+            face(o,p,d,y,z2,d,y,z,d,y2,z,d,y2,z2,1,0,0,0,0,1,1,color);
+        }
+        for(int ix=0;ix<nx;ix++)for(int iz=0;iz<nz;iz++){
+            float x=a+(d-a)*ix/nx,x2=a+(d-a)*(ix+1)/nx,z=c+(f-c)*iz/nz,z2=c+(f-c)*(iz+1)/nz;
+            face(o,p,x,e,z2,x2,e,z2,x2,e,z,x,e,z,0,1,0,0,0,1,1,color);
+            face(o,p,x,b,z,x2,b,z,x2,b,z2,x,b,z2,0,-1,0,0,0,1,1,color);
+        }
     }
     private static void box(VertexConsumer o,PoseStack.Pose p,float a,float b,float c,float d,float e,float f,int color){
         face(o,p,a,b,f,d,b,f,d,e,f,a,e,f,0,0,1,0,0,1,1,color);

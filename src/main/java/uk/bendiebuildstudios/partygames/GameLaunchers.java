@@ -45,6 +45,11 @@ public final class GameLaunchers {
     private static void load(){if(loaded)return;loaded=true;try{if(Files.exists(FILE))for(var element:JsonParser.parseString(Files.readString(FILE)).getAsJsonArray()){Launcher n=validated(GSON.fromJson(element,Launcher.class));if(n!=null)NPCS.put(n.id(),n);}}catch(Exception ignored){}}
     private static void save(){try{Files.createDirectories(FILE.getParent());Files.writeString(FILE,GSON.toJson(NPCS.values()));}catch(Exception e){throw new IllegalStateException("Can't save launchers",e);}}
     private static List<String> names(){load();return List.copyOf(NPCS.keySet());}
+    record VoteAnchor(String id,String game,String scope,double x,double y,double z,float yaw){}
+    static List<String> voteAnchorIds(){return names();}
+    private static VoteAnchor anchor(Launcher n){return n==null?null:new VoteAnchor(n.id(),n.game(),n.dimension(),n.x(),n.y(),n.z(),n.yaw());}
+    static VoteAnchor voteAnchor(String id){load();return anchor(NPCS.get(id));}
+    static VoteAnchor nearestVoteAnchor(String game){load();var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return null;String scope=dimension(mc);return NPCS.values().stream().filter(n->game.equals(n.game())&&scope.equals(n.dimension())&&mc.player.distanceToSqr(n.x(),n.y(),n.z())<=24*24).min(Comparator.comparingDouble(n->mc.player.distanceToSqr(n.x(),n.y(),n.z()))).map(GameLaunchers::anchor).orElse(null);}
     private static int say(FabricClientCommandSource source,String message,boolean ok){source.sendFeedback(Component.literal((ok?"§a":"§e")+message));return ok?1:0;}
     private static int create(String id,String game,String map,FabricClientCommandSource source){
         load();var p=Minecraft.getInstance().player;String g=SharedPartyGame.canonical(game);
@@ -63,6 +68,7 @@ public final class GameLaunchers {
             .then(ClientCommands.literal("name").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("id",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).then(ClientCommands.argument("text",StringArgumentType.greedyString()).executes(c->rename(StringArgumentType.getString(c,"id"),StringArgumentType.getString(c,"text"),c.getSource())))))
             .then(ClientCommands.literal("skin").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("id",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).then(ClientCommands.argument("url",StringArgumentType.greedyString()).executes(c->skin(StringArgumentType.getString(c,"id"),StringArgumentType.getString(c,"url"),c.getSource())))))
             .then(ClientCommands.literal("remove").requires(s->PartyGamesClient.authorizedDeveloper()).then(ClientCommands.argument("id",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->{load();String id=StringArgumentType.getString(c,"id");if(NPCS.remove(id)==null)return 0;SKIN_CACHE.remove(id);DRAW_RETRY.remove(id);REJECTED_SKIN.remove(id);save();return 1;})))
+            .then(PartyWorldVotePads.commands())
             .then(ClientCommands.literal("list").executes(c->say(c.getSource(),"Game launchers: "+String.join(", ",names()),true)));
     }
     static JsonArray snapshot(){load();var result=new JsonArray();for(var n:NPCS.values()){if(result.size()>=100)break;var entry=GSON.toJsonTree(n).getAsJsonObject();entry.addProperty("skin",CosmeticProfile.npcSkin("launcher_"+n.id()));result.add(entry);}return result;}
@@ -132,6 +138,6 @@ public final class GameLaunchers {
             var hit=bounds.clip(eye,eye.add(ray.scale(max)));
             if(hit.isPresent()){double distance=eye.distanceTo(hit.get());if(distance<=max){best=n;max=distance;}}
         }
-        if(best==null)return false;SharedPartyGame.launchNpc(best.game(),best.map());return true;
+        if(best==null)return false;if(SharedPartyGame.host())PartyWorldVotePads.noteLauncher(best.map().isBlank()?best.id():"");SharedPartyGame.launchNpc(best.game(),best.map());return true;
     }
 }

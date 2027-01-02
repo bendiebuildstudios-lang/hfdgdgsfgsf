@@ -26,10 +26,12 @@ final class RideSongGroups {
         private void load(){if(loaded)return;loaded=true;
             try{if(Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)&&Files.size(path)<=8192)try(var in=Files.newInputStream(path)){props.load(in);}}catch(IOException|IllegalArgumentException ignored){}
         }
-        String preferred(String group,String difficulty,List<String> choices){load();return prefer(choices,props.getProperty(pref(group,difficulty),""));}
+        private static boolean friendHard(String d,List<String> choices){return d.equals("HARD")&&choices.contains("bs_525b")&&choices.contains("bs_1b51");}
+        private static String keyFor(String group,String difficulty,List<String> choices){return pref(group,difficulty)+(friendHard(difficulty,choices)?".preferredRecordingV2":"");}
+        String preferred(String group,String difficulty,List<String> choices){load();return prefer(choices,props.getProperty(keyFor(group,difficulty,choices),friendHard(difficulty,choices)?"bs_525b":""));}
         boolean save(String group,String difficulty,String id,List<String> available){
             if(!(Set.of("stay","lucid-dreams","immortals").contains(group)||group.matches("exact-[a-f0-9-]{36}"))||!Set.of("EASY","NORMAL","HARD","EXPERT","EXPERTPLUS").contains(difficulty)||!available.contains(id)||!id.matches("[a-z0-9_-]{1,40}"))return false;
-            load();String key=pref(group,difficulty),old=props.getProperty(key);Path tmp=null;props.setProperty(key,id);
+            load();String key=keyFor(group,difficulty,available),old=props.getProperty(key);Path tmp=null;props.setProperty(key,id);
             try{Files.createDirectories(path.getParent());tmp=Files.createTempFile(path.getParent(),"ride-variants-",".tmp");try(var out=Files.newOutputStream(tmp)){props.store(out,"Rhythm Ride chart preferences");}
                 try{Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING);}return true;
             }catch(IOException ex){if(old==null)props.remove(key);else props.setProperty(key,old);return false;}finally{if(tmp!=null)try{Files.deleteIfExists(tmp);}catch(IOException ignored){}}

@@ -57,8 +57,13 @@ assert len(alone["lighting"]["hard"])==26
 assert all(e["ms"]<alone["charts"]["hard"][0]["ms"] for e in alone["lighting"]["hard"])
 assert alone["lighting"]["hard"][0]["ms"]==492
 friend=json.loads((base/"ride/bs_525b.json").read_text())
-assert friend["durationMs"]==123462 and len(friend["charts"]["normal"])==187 and len(friend["charts"]["expert"])==342
-assert len(friend["lighting"]["normal"])==1122 and len(friend["lighting"]["expert"])==1122
+assert friend["durationMs"]==123462 and len(friend["charts"]["normal"])==187 and len(friend["charts"]["expert"])==342 and len(friend["charts"]["hard"])==255
+assert len(friend["lighting"]["normal"])==1122 and len(friend["lighting"]["expert"])==1122 and friend["lighting"]["hard"]==friend["lighting"]["expert"]
+assert set((n["ms"],n["side"]) for n in friend["charts"]["hard"]).issubset(set((n["ms"],n["side"]) for n in friend["charts"]["expert"]))
+last_hard=[-1000,-1000]
+for note in friend["charts"]["hard"]:
+    assert note["ms"]-last_hard[note["side"]]>=180
+    last_hard[note["side"]]=note["ms"]
 # This legacy chart contains eight explicit tempo changes: the last note and
 # light times exercise the piecewise tempo integration and remain inside audio.
 assert friend["charts"]["expert"][-1]["ms"]==121653 and friend["lighting"]["expert"][-1]["ms"]==123043

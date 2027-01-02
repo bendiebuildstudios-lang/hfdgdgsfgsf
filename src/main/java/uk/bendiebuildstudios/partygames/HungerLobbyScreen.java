@@ -10,7 +10,9 @@ import net.minecraft.network.chat.Component;
 /** One page for public HG discovery, lobby membership, duo selection, and map voting. */
 final class HungerLobbyScreen extends Screen {
     private String revision="";
-    private int playerPage;
+    private int playerPage;private boolean expandedMapVote;
+    private final Map<String,VoteCardUi.MapArt> mapArt=new HashMap<>();private final Map<String,Button> mapButtons=new LinkedHashMap<>();
+    private List<String> mapChoices=List.of();private List<VoteCardLayout.Card> cards=List.of();
     HungerLobbyScreen(){super(Component.literal("Hunger Games / BR Lobby"));}
     private void add(String label,int x,int y,int w,Runnable action,boolean enabled){
         var b=Button.builder(Component.literal(font.plainSubstrByWidth(label,Math.max(8,w-8))),ignored->action.run()).bounds(x,y,w,22).build();
@@ -19,9 +21,18 @@ final class HungerLobbyScreen extends Screen {
     private String state(){
         return HungerPublicLobby.active()+"|"+HungerPublicLobby.creating()+"|"+HungerPublicLobby.joining()+"|"+HungerPublicLobby.duos()+"|"+HungerPublicLobby.publicLobby()+"|"+HungerPublicLobby.maps()+"|"+HungerPublicLobby.votes()+"|"+HungerPublicLobby.partners()+"|"+HungerPublicLobby.invites()+"|"+HungerRelay.players()+"|"+PartyExperienceRelay.hgPublic()+"|"+HungerRelay.room()+'|'+HungerRelay.invitation()+'|'+HungerRelay.invitationName()+"|"+HungerPublicLobby.localMaps()+"|"+HungerPublicLobby.localVote()+"|"+HungerPublicLobby.localDuos()+"|"+PracticeBots.roster();
     }
+    private String localChoice(){return HungerPublicLobby.active()?HungerPublicLobby.votes().get(HungerPublicLobby.self()):HungerPublicLobby.localVote();}
+    private long count(String map){return HungerPublicLobby.active()?HungerPublicLobby.votes().values().stream().filter(map::equals).count():map.equals(HungerPublicLobby.localVote())?1:0;}
+    private void showMaps(int x,int width,int top,int bottom,boolean enabled){
+        mapChoices=HungerPublicLobby.active()?HungerPublicLobby.maps():HungerPublicLobby.localMaps();cards=VoteCardLayout.cards(x,width,top,bottom,mapChoices.size());
+        for(int i=0;i<cards.size();i++){String map=mapChoices.get(i);var c=cards.get(i);mapArt.computeIfAbsent(map,k->new VoteCardUi.MapArt(PartyMinigameState.Game.HUNGER_GAMES,k));
+            var b=Button.builder(Component.literal(map.equals(localChoice())?"VOTED":"VOTE"),ignored->{if(HungerPublicLobby.active())HungerPublicLobby.action("vote",map);else HungerPublicLobby.localVote(map);}).bounds(c.x()+6,c.buttonY(),c.w()-12,c.buttonH()).build();b.active=enabled;mapButtons.put(map,b);addRenderableWidget(b);}
+    }
+    private void drawMaps(GuiGraphicsExtractor g){for(int i=0;i<cards.size();i++){String map=mapChoices.get(i);var c=cards.get(i);long n=count(map);VoteCardUi.card(g,font,c,map,n+" "+(n==1?"VOTE":"VOTES"),map.equals(localChoice()),VoteCardUi.mapAccent(PartyMinigameState.Game.HUNGER_GAMES));mapArt.get(map).draw(g,font,c.imageX(),c.imageY(),c.imageSize());}}
     @Override protected void init(){
-        clearWidgets();revision=state();
+        clearWidgets();mapButtons.clear();cards=List.of();revision=state();
         int w=Math.min(620,width-22),l=(width-w)/2,half=(w-15)/2;
+        if(expandedMapVote){boolean enabled=HungerPublicLobby.active()||!HungerRelay.connected()&&!HungerPublicLobby.creating()&&!HungerPublicLobby.joining();showMaps(l,w,43,height-46,enabled);add("← BACK TO LOBBY",l,height-28,w,()->{expandedMapVote=false;init();},true);return;}
         add("← BACK",l,12,75,PartyGamesMenuScreen::openMinigames,true);
         if(!HungerPublicLobby.active()){
             boolean connected=HungerRelay.connected();
@@ -37,11 +48,8 @@ final class HungerLobbyScreen extends Screen {
                 add("JOIN "+p.name()+" • "+entry.getValue()+" players",l,y,half,()->HungerPublicLobby.requestJoin(entry.getKey()),free);
                 y+=25;
             }
-            y=95;
-            for(var map:HungerPublicLobby.localMaps()){
-                add((map.equals(HungerPublicLobby.localVote())?"✓ ":"")+map,right,y,half,()->HungerPublicLobby.localVote(map),free);
-                y+=24;
-            }
+            add("OPEN MAP VOTE",right,73,half,()->{expandedMapVote=true;init();},free&&!HungerPublicLobby.localMaps().isEmpty());
+            if(half>=230&&height>=240)showMaps(right,half,99,height-37,free);
             add("START LOCAL PRACTICE",right,height-31,half,HungerPublicLobby::launchLocal,free&&!HungerPublicLobby.localMaps().isEmpty());
             return;
         }
@@ -54,12 +62,8 @@ final class HungerLobbyScreen extends Screen {
         var roster=HungerRelay.players();
         String mate=HungerPublicLobby.partners().get(me);
         int right=l+half+15;
-        int y=95;
-        for(String map:HungerPublicLobby.maps()){
-            long count=HungerPublicLobby.votes().values().stream().filter(map::equals).count();
-            add((map.equals(HungerPublicLobby.votes().get(me))?"✓ ":"")+map+" ["+count+"]",right,y,half,()->HungerPublicLobby.action("vote",map),true);
-            y+=24;
-        }
+        add("OPEN MAP VOTE",right,73,half,()->{expandedMapVote=true;init();},!HungerPublicLobby.maps().isEmpty());
+        if(half>=230&&height>=255)showMaps(right,half,99,height-68,true);
         if(HungerPublicLobby.duos()&&mate!=null){
             add("LEAVE DUO",l,95,half,()->HungerPublicLobby.action("unpair",""),true);
         } else if(HungerPublicLobby.duos()){
@@ -100,16 +104,17 @@ final class HungerLobbyScreen extends Screen {
     @Override public boolean isPauseScreen(){return false;}
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
         int w=Math.min(620,width-22),l=(width-w)/2,half=(w-15)/2;
+        if(expandedMapVote){VoteCardUi.backdrop(g,width,height);VoteCardUi.text(g,font,"HUNGER GAMES • MAP VOTE",width/2,9,VoteCardUi.INK,width-14);VoteCardUi.text(g,font,HungerPublicLobby.active()?"VOTES UPDATE LIVE • CHOOSE AN ARENA":"LOCAL PRACTICE • CHOOSE AN ARENA",width/2,21,VoteCardUi.MUTED,width-14);drawMaps(g);super.extractRenderState(g,mx,my,delta);for(var entry:mapButtons.entrySet())VoteCardUi.button(g,font,entry.getValue(),mx,my,entry.getKey().equals(localChoice()));for(var child:children())if(child instanceof Button b&&!mapButtons.containsValue(b))VoteCardUi.button(g,font,b,mx,my,false);return;}
         g.fill(0,0,width,height,0xff111c34);
         g.fill(l,39,l+w,height-4,0xff243e54);
         g.centeredText(font,Component.literal("HUNGER GAMES / BR"),width/2,21,0xfff5db85);
         if(!HungerPublicLobby.active()){
             g.text(font,Component.literal("OPEN PUBLIC LOBBIES"),l,80,0xffacf5f5);
             int right=l+half+15;
-            g.text(font,Component.literal("LOCAL PRACTICE • VOTE FOR MAP"),right,80,0xffacf5f5);
+            if(cards.isEmpty()&&localChoice()!=null&&!localChoice().isBlank())g.text(font,Component.literal(font.plainSubstrByWidth("Selected: "+localChoice(),half)),right,100,0xffacf5f5);
             if(PartyExperienceRelay.hgPublic().isEmpty()&&!HungerRelay.invitation())g.text(font,Component.literal(font.plainSubstrByWidth("No public lobbies.",half)),l,100,0xffdceaf6);
             if(HungerPublicLobby.localMaps().isEmpty())g.text(font,Component.literal(font.plainSubstrByWidth("Create with /hgmap create <name>",half)),right,100,0xffffdf7b);
-            else if(height>=205){
+            else if(height>=205&&cards.isEmpty()){
                 g.text(font,Component.literal(font.plainSubstrByWidth(PracticeBots.roster().size()+" local practice bots",half)),right,170,0xffdceaf6);
                 g.text(font,Component.literal(font.plainSubstrByWidth("Aim at floor: /hg addbot [name]",half)),right,181,0xffacf5f5);
             }
@@ -119,11 +124,11 @@ final class HungerLobbyScreen extends Screen {
             String name=HungerRelay.players().stream().filter(p->p.id().equals(mate)).map(SharedPartyGame::memberName).findFirst().orElse("");
             String label=HungerPublicLobby.duos()?(mate==null?"CHOOSE YOUR DUO":"DUO: "+name):"SOLO LOBBY";
             g.text(font,Component.literal(font.plainSubstrByWidth(label,half)),l,80,0xffacf5f5);
-            g.text(font,Component.literal("VOTE FOR MAP"),l+half+15,80,0xffacf5f5);
+            if(cards.isEmpty()&&localChoice()!=null)g.text(font,Component.literal(font.plainSubstrByWidth("Voted: "+localChoice()+" ["+count(localChoice())+"]",half)),l+half+15,100,0xffacf5f5);
             if(HungerPublicLobby.maps().isEmpty())g.text(font,Component.literal(font.plainSubstrByWidth("Host needs configured arenas.",half)),l+half+15,97,0xffffdf7b);
             if(!HungerRelay.host())g.centeredText(font,Component.literal("Waiting for the host to lock the vote."),width/2,height-44,0xfff2f7ff);
             else g.centeredText(font,Component.literal(HungerRelay.players().size()+" players • podiums required after warp"),width/2,height-65,0xfff2f7ff);
         }
-        super.extractRenderState(g,mx,my,delta);
+        drawMaps(g);super.extractRenderState(g,mx,my,delta);for(var entry:mapButtons.entrySet())VoteCardUi.button(g,font,entry.getValue(),mx,my,entry.getKey().equals(localChoice()));
     }
 }

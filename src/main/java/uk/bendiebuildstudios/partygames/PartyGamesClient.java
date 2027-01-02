@@ -194,6 +194,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         dispatcher.register(BuildBattle.commands("buildbattlemap").requires(src->authorizedDeveloper()));
         dispatcher.register(BuildBattle.gameCommands("buildbattle"));
         amap.addChild(GameLaunchers.commands().build());
+        dispatcher.register(ClientCommands.literal("mapvote").executes(c->PartyMinigameMapScreen.reopenVote()?1:0).then(ClientCommands.literal("cancel").executes(c->PartyMinigameMapScreen.cancelHostVote()?1:0)));
         amap.addChild(menuIconCommand("seticon",MenuIcons.GAMES,false).build());
         amap.addChild(menuIconCommand("reseticon",MenuIcons.GAMES,true).build());
         amap.addChild(menuIconList(MenuIcons.GAMES).build());
@@ -1584,6 +1585,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             PartyFamilyCards.tick();
             PartyFamilyCardPopout.tick(client);
             SharedPartyGame.tick();
+            PartyMinigameMapScreen.tickActiveVote();
             PartyProfiles.tick();
             PartyMinigameState.tick();
             WorldGameExclusivity.tick();closeConflictingWorldSheet(client);

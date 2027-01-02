@@ -38,6 +38,7 @@ final class GameLauncherVisual {
         String text=raw==null||raw.isBlank()?"PLAY":raw.toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9 ._!-]","?");
         return text.length()>30?text.substring(0,29)+"?":text;
     }
+    static void voteLabel(VertexConsumer out,PoseStack.Pose pose,String text,float y,int colour){label(out,pose,text,y,colour);}
     private static void label(VertexConsumer out,PoseStack.Pose pose,String text,float y,int colour){
         float cell=Math.min(.14f,1.9f/Math.max(1,text.length())),start=-cell*text.length()/2;
         for(int i=0;i<text.length();i++){

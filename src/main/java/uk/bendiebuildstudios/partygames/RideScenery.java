@@ -15,7 +15,8 @@ public enum RideScenery {
     DISNEY_STITCH("Lilo & Stitch"), DISNEY_BIGHERO("Big Hero 6"), DISNEY_CARS("Cars"),
     DISNEY_PIRATES("Pirates of the Caribbean"), DISNEY_AVENGERS("The Avengers"), DISNEY_UP("Up"), DISNEY_TOYSTORY("Toy Story");
     enum Dimension { TWO_D("2D"), THREE_D("3D"), SCENIC_3D("Scenic3D"), EXTREME_3D("3D EXTREME"); final String title; Dimension(String title){this.title=title;} static Dimension parse(String value){return switch(value.trim().toLowerCase(Locale.ROOT).replace(" ","").replace("_","").replace("-","")){case "2d"->TWO_D;case "3d"->THREE_D;case "scenic","scenic3d","curved3d"->SCENIC_3D;case "extreme","3dextreme","extreme3d"->EXTREME_3D;default->throw new IllegalArgumentException("Expected 2D, 3D, Scenic3D or 3D EXTREME.");};} }
-    Dimension legacyDimension(){return this==WORLD||premium()?Dimension.THREE_D:Dimension.TWO_D;}
+    Dimension legacyDimension(){return this==WORLD?Dimension.EXTREME_3D:premium()?Dimension.THREE_D:Dimension.TWO_D;}
+    boolean supportsDimension(Dimension mode){return mode!=null&&(this!=WORLD||mode!=Dimension.THREE_D);}
     boolean collectionOnly(){return ordinal()>=DISNEY_STITCH.ordinal();}
     boolean sparseProps(){return switch(this){case VOLCANO,CANDYLAND,JUNGLE,RETRO,HAUNTED,WINTER->true;default->false;};}
     boolean extendedStations(){return premium()||collectionOnly()||sparseProps();}

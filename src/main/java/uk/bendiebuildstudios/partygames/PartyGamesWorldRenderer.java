@@ -77,7 +77,7 @@ public final class PartyGamesWorldRenderer {
         boolean characterGlow=PartyCharactersTracker.hasCharacterGlowTargets();
         List<PartyMapEditor.Point> area=editing?PartyMapEditor.activeArea():List.of();
         if(!PartyMapEditor.lightsTest()&&!PartyMystery.playing()&&!previewPads&&!editing&&!amongUs&&!bingoCaller&&tableCards.isEmpty()&&!bingoHolograms&&!disneySnowWoman&&!bingoHallRoute&&!hungerGamesRoute&&!hungerChests&&!hungerCountdown&&!hasFindPlayerTarget()&&!characterGlow
-            && !GameLaunchers.visible() && !BuildBattle.visible() && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !GuessWhoBoard.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !ShowSchedule.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyToyMania.visible() && !PartyFloorLava.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !BendieFireworkLauncher.visible() && !TowerSurveyEditor.visible() && !PartyRideRecorder.visible() && !PartySmallWorld.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
+            && !GameLaunchers.visible() && !PartyWorldVotePads.visible() && !BuildBattle.visible() && !MemoryBuilders.visible() && !PartyHangmanDisplay.visible() && !GuessWhoBoard.visible() && !PartyParade.visible() && !PartyNightShowSetup.visible() && !ShowSchedule.visible() && !PartyNightShow.visible() && !PartyRhythmRide.visible() && !PartyToyMania.visible() && !PartyFloorLava.visible() && !PartyMemoryFour.visible() && !PartyStageShow.visible() && !BendieFireworkLauncher.visible() && !TowerSurveyEditor.visible() && !PartyRideRecorder.visible() && !PartySmallWorld.visible() && !(activeGame&&PartyMinigameState.game()==PartyMinigameState.Game.HUNGER_GAMES))return;
 
         // Use the same extracted camera position as vanilla entity/block-entity submits.
         // The render pass already applies view rotation and projection (including view bob).
@@ -90,6 +90,7 @@ public final class PartyGamesWorldRenderer {
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
         if(GameLaunchers.visible())GameLaunchers.render(context,poseStack);
+        if(PartyWorldVotePads.visible())PartyWorldVotePads.render(context,poseStack);
         if (editing && !area.isEmpty())
             drawNearbyFloorHolograms(context, poseStack, client, area);
         if(MemoryBuilders.visible())drawMemoryBuilders(context,poseStack);

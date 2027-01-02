@@ -76,6 +76,7 @@ public final class PartyRhythmRideScreen extends Screen {
     private PartyRhythmRide.SongOption representative(List<PartyRhythmRide.SongOption> list){
         if(list.isEmpty())return null;var first=list.getFirst();
         if(group(first).equals("stay"))return list.stream().filter(a->a.artist().toLowerCase(Locale.ROOT).contains("bieber")).findFirst().orElse(first);
+        if(list.stream().anyMatch(a->a.id().equals("bs_525b")))return list.stream().filter(a->a.id().equals("bs_525b")).findFirst().orElse(first);
         return first;
     }
     private List<PartyRhythmRide.SongOption> songs(){
@@ -115,9 +116,10 @@ public final class PartyRhythmRideScreen extends Screen {
         var list=songs();if(list.size()<2||sliding())return;int i=selectedIndex(list);
         if(PartyRhythmRide.chooseSong(list.get(Math.floorMod(i+direction,list.size())).id())){
             stopPreview();slideFromId=list.get(i).id();slideDirection=direction;slideStart=System.nanoTime();
+            if(page==Page.STACK){var next=rawSelected();if(next!=null)previewSelection(next.id(),next.audible());}
         }
     }
-    /** Called only by an explicit song/cover click, never by hover, scrolling or navigation. */
+    /** Explicit click preview; Stack navigation also previews, but hover never does. */
     private void clickSong(PartyRhythmRide.SongOption song){
         if(song==null)return;var actual=rawSelected();if(!sameGroup(song,actual))actual=song;
         if(!PartyRhythmRide.chooseSong(actual.id()))return;
@@ -130,7 +132,7 @@ public final class PartyRhythmRideScreen extends Screen {
         tickPreview();
     }
     // If an older requested excerpt is still decoding, wait for that canceled decode;
-    // only an explicit click can set previewTarget. Page changes and arrows clear it.
+    // explicit clicks or Stack navigation can set previewTarget. Hover never does.
     private void tickPreview(){
         if(!previewEnabled||previewTarget.isBlank()||previewRequested.equals(previewTarget)||RideLyricCueAudio.busy())return;
         String id=previewTarget;previewRequested=id;
@@ -209,15 +211,13 @@ public final class PartyRhythmRideScreen extends Screen {
         if(!anim){slideDirection=0;slideFromId="";}
         if(list.size()>1&&(stackMode||!anim)){
             if(!anim){
-                carouselArt(g,list.get(Math.floorMod(i-1,list.size())),center-step,cy,side,false,lo,hi);
+                if(!stackMode)carouselArt(g,list.get(Math.floorMod(i-1,list.size())),center-step,cy,side,false,lo,hi);
                 carouselArt(g,list.get(Math.floorMod(i+1,list.size())),center+step,cy,side,false,lo,hi);
             }else if(slideDirection>0){
                 // Keep the old centre fixed. The incoming right cover overlays it.
-                carouselArt(g,list.get(Math.floorMod(old-1,list.size())),center-step,cy,side,false,lo,hi);
                 if(list.size()>2)carouselArt(g,list.get(Math.floorMod(i+1,list.size())),center+step,cy,side,false,lo,hi);
             }else{
                 // The prior album is already centred underneath; peel the current album back right.
-                if(list.size()>2)carouselArt(g,list.get(Math.floorMod(i-1,list.size())),center-step,cy,side,false,lo,hi);
                 carouselArt(g,list.get(Math.floorMod(old+1,list.size())),center+step,cy,side,false,lo,hi);
             }
         }
@@ -284,8 +284,8 @@ public final class PartyRhythmRideScreen extends Screen {
     }
     private void themesPage(GuiGraphicsExtractor g,int x,int w,int mx,int my){
         if(lockedFilm(PartyRhythmRide.selectedSongId())){switchPage(Page.READY);return;}
-        text(g,"02  /  CHOOSE ENVIRONMENT",width/2,43,BLUE,w);int quarter=(w-9)/4;boolean twoD=renderDimension==RideScenery.Dimension.TWO_D;var controls=displayedControls();button(g,twoD?"CONTROLS • CLASSIC (2D)":"CONTROLS • "+controls.title,x,55,w,16,!twoD&&controls==PartyRhythmRide.ControlMode.AIM_PUNCH,!twoD,mx,my,()->pendingControls=controls==PartyRhythmRide.ControlMode.CLASSIC?PartyRhythmRide.ControlMode.AIM_PUNCH:PartyRhythmRide.ControlMode.CLASSIC);button(g,"3D",x,73,quarter,16,renderDimension==RideScenery.Dimension.THREE_D,true,mx,my,()->renderDimension=RideScenery.Dimension.THREE_D);button(g,"2D",x+quarter+3,73,quarter,16,renderDimension==RideScenery.Dimension.TWO_D,true,mx,my,()->renderDimension=RideScenery.Dimension.TWO_D);button(g,quarter>=65?"SCENIC 3D":"SCENIC",x+2*(quarter+3),73,quarter,16,renderDimension==RideScenery.Dimension.SCENIC_3D,true,mx,my,()->renderDimension=RideScenery.Dimension.SCENIC_3D);button(g,quarter>=71?"3D EXTREME":"EXTREME",x+3*(quarter+3),73,w-3*(quarter+3),16,renderDimension==RideScenery.Dimension.EXTREME_3D,true,mx,my,()->renderDimension=RideScenery.Dimension.EXTREME_3D);int cols=w>=300?3:2;RideScenery[] themes=java.util.Arrays.stream(RideScenery.values()).filter(theme->!theme.collectionOnly()).toArray(RideScenery[]::new);int rows=(themes.length+cols-1)/cols;int h=Math.max(8,Math.min(29,(height-116)/rows-2)),bw=(w-(cols-1)*4)/cols;
-        for(int i=0;i<themes.length;i++){var theme=themes[i];int xx=x+(i%cols)*(bw+4),yy=93+(i/cols)*(h+2);boolean owned=RideShop.canUseTheme(theme);button(g,theme.title+(owned?"":" • LOCKED"),xx,yy,bw,h,theme==PartyRhythmRide.currentTheme(),true,mx,my,()->{if(!RideShop.canUseTheme(theme)){RideShop.openFrom(this,theme);return;}if(PartyRhythmRide.selectTheme(theme,renderDimension)){if(renderDimension!=RideScenery.Dimension.TWO_D&&pendingControls!=null&&!PartyRhythmRide.selectControlMode(pendingControls))showNotice("Could not save control preference.");pendingControls=null;switchPage(Page.READY);}else showNotice("Could not save environment.");});}
+        text(g,"02  /  CHOOSE ENVIRONMENT",width/2,43,BLUE,w);int quarter=(w-9)/4;boolean twoD=renderDimension==RideScenery.Dimension.TWO_D,canAim=!twoD&&difficulty==PartyRhythmRide.Difficulty.EASY;var controls=displayedControls();button(g,!canAim?(twoD?"CONTROLS • CLASSIC (2D)":"CONTROLS • CLASSIC (AIM EASY ONLY)"):"CONTROLS • "+controls.title,x,55,w,16,canAim&&controls==PartyRhythmRide.ControlMode.AIM_PUNCH,canAim,mx,my,()->pendingControls=controls==PartyRhythmRide.ControlMode.CLASSIC?PartyRhythmRide.ControlMode.AIM_PUNCH:PartyRhythmRide.ControlMode.CLASSIC);button(g,"3D",x,73,quarter,16,renderDimension==RideScenery.Dimension.THREE_D,true,mx,my,()->renderDimension=RideScenery.Dimension.THREE_D);button(g,"2D",x+quarter+3,73,quarter,16,renderDimension==RideScenery.Dimension.TWO_D,true,mx,my,()->renderDimension=RideScenery.Dimension.TWO_D);button(g,quarter>=65?"SCENIC 3D":"SCENIC",x+2*(quarter+3),73,quarter,16,renderDimension==RideScenery.Dimension.SCENIC_3D,true,mx,my,()->renderDimension=RideScenery.Dimension.SCENIC_3D);button(g,quarter>=71?"3D EXTREME":"EXTREME",x+3*(quarter+3),73,w-3*(quarter+3),16,renderDimension==RideScenery.Dimension.EXTREME_3D,true,mx,my,()->renderDimension=RideScenery.Dimension.EXTREME_3D);int cols=w>=300?3:2;RideScenery[] themes=java.util.Arrays.stream(RideScenery.values()).filter(theme->!theme.collectionOnly()).toArray(RideScenery[]::new);int rows=(themes.length+cols-1)/cols;int h=Math.max(8,Math.min(29,(height-116)/rows-2)),bw=(w-(cols-1)*4)/cols;
+        for(int i=0;i<themes.length;i++){var theme=themes[i];int xx=x+(i%cols)*(bw+4),yy=93+(i/cols)*(h+2);boolean owned=RideShop.canUseTheme(theme),supported=theme.supportsDimension(renderDimension);button(g,theme.title+(!supported?" • 2D/EXTREME":owned?"":" • LOCKED"),xx,yy,bw,h,theme==PartyRhythmRide.currentTheme(),supported,mx,my,()->{if(!RideShop.canUseTheme(theme)){RideShop.openFrom(this,theme);return;}if(PartyRhythmRide.selectTheme(theme,renderDimension)){if(canAim&&pendingControls!=null&&!PartyRhythmRide.selectControlMode(pendingControls))showNotice("Could not save control preference.");pendingControls=null;switchPage(Page.READY);}else showNotice("Could not save environment.");});}
     }
     private void readyPage(GuiGraphicsExtractor g,int x,int w,int mx,int my){
         text(g,"03  /  READY TO RIDE",width/2,43,BLUE,w);var s=rawSelected();int size=Math.max(20,Math.min(78,height-130));cover(g,s,x+6,58,size,true);
@@ -296,7 +296,7 @@ public final class PartyRhythmRideScreen extends Screen {
             else text(g,difficulty.name()+"  •  "+PartyRhythmRide.currentTheme().title+" "+PartyRhythmRide.currentDimension().title,cx,87,BLUE,tw);}
         int half=(w-4)/2;int y=height-74;
         button(g,sharedChoice?"START PARTY RIDE":"START SOLO RIDE",x,y,w,23,true,true,mx,my,()->PartyRhythmRide.launch(difficulty,sharedChoice));
-        button(g,"CHANGE DIFFICULTY",x,height-48,half,19,false,true,mx,my,()->{returnAfterDifficulty=true;switchPage(Page.DIFFICULTY);});if(fixed){boolean twoD=PartyRhythmRide.currentDimension()==RideScenery.Dimension.TWO_D;button(g,twoD?"CLASSIC (2D)":"CONTROLS • "+PartyRhythmRide.currentControlMode().title,x+half+4,height-48,half,19,false,!twoD,mx,my,()->PartyRhythmRide.selectControlMode(PartyRhythmRide.currentControlMode()==PartyRhythmRide.ControlMode.CLASSIC?PartyRhythmRide.ControlMode.AIM_PUNCH:PartyRhythmRide.ControlMode.CLASSIC));}else button(g,"CHANGE ENVIRONMENT",x+half+4,height-48,half,19,false,true,mx,my,()->switchPage(Page.THEMES));
+        button(g,"CHANGE DIFFICULTY",x,height-48,half,19,false,true,mx,my,()->{returnAfterDifficulty=true;switchPage(Page.DIFFICULTY);});if(fixed){boolean twoD=PartyRhythmRide.currentDimension()==RideScenery.Dimension.TWO_D,canAim=!twoD&&difficulty==PartyRhythmRide.Difficulty.EASY;button(g,!canAim?(twoD?"CLASSIC (2D)":"CLASSIC (AIM EASY ONLY)"):"CONTROLS • "+PartyRhythmRide.currentControlMode().title,x+half+4,height-48,half,19,false,canAim,mx,my,()->PartyRhythmRide.selectControlMode(PartyRhythmRide.currentControlMode()==PartyRhythmRide.ControlMode.CLASSIC?PartyRhythmRide.ControlMode.AIM_PUNCH:PartyRhythmRide.ControlMode.CLASSIC));int q=(w-9)/4,yy=height-97;var dims=new RideScenery.Dimension[]{RideScenery.Dimension.THREE_D,RideScenery.Dimension.TWO_D,RideScenery.Dimension.SCENIC_3D,RideScenery.Dimension.EXTREME_3D};String[] titles={"3D","2D","SCENIC","EXTREME"};for(int i=0;i<4;i++){var mode=dims[i];button(g,titles[i],x+i*(q+3),yy,i==3?w-3*(q+3):q,17,mode==PartyRhythmRide.currentDimension(),true,mx,my,()->PartyRhythmRide.selectDimension(mode));}}else button(g,"CHANGE ENVIRONMENT",x+half+4,height-48,half,19,false,true,mx,my,()->switchPage(Page.THEMES));
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
         buttons.clear();rawCache=PartyRhythmRide.active()?List.of():PartyRhythmRide.songOptions();g.fill(0,0,width,height,BG);g.fill(0,0,width,36,0xff111d31);g.fill(0,35,width,36,0xff35516d);g.fill(0,35,width/3,36,RED);g.fill(width*2/3,35,width,36,BLUE);

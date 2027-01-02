@@ -94,6 +94,13 @@ jobs:
           java -cp /tmp/arcade-cards uk.bendiebuildstudios.partygames.FortniteArcadeCardsSmoke
           bash tests/fortnite-arcade-art-smoke.sh
           bash tests/guesswho-smoke.sh
+          mkdir -p /tmp/guesswho-room
+          javac -d /tmp/guesswho-room src/main/java/uk/bendiebuildstudios/partygames/GuessWhoRoomMath.java tests/GuessWhoMirroredRoomSmoke.java
+          java -cp /tmp/guesswho-room uk.bendiebuildstudios.partygames.GuessWhoMirroredRoomSmoke
+          bash tests/world-vote-pad-smoke.sh
+          mkdir -p /tmp/vote-card-test
+          javac -d /tmp/vote-card-test src/main/java/uk/bendiebuildstudios/partygames/VoteCardLayout.java tests/VoteCardLayoutSmoke.java
+          java -cp /tmp/vote-card-test uk.bendiebuildstudios.partygames.VoteCardLayoutSmoke
           bash tests/drawing-smoke.sh
           bash tests/hangman-smoke.sh
           bash tests/family-cards-smoke.sh
@@ -111,6 +118,7 @@ jobs:
           java -cp /tmp/tower-detail-atlas uk.bendiebuildstudios.partygames.TowerDetailAtlasSmoke
           bash tests/nightshow-smoke.sh
           bash tests/tower-direct-face-regression.sh
+          bash tests/tower-full-coverage-smoke.sh
           javac -d /tmp/tower-survey src/main/java/uk/bendiebuildstudios/partygames/TowerSurveyModel.java tests/TowerSurveyModelSmoke.java
           java -cp /tmp/tower-survey uk.bendiebuildstudios.partygames.TowerSurveyModelSmoke
           javac -d /tmp/tower-placement src/main/java/uk/bendiebuildstudios/partygames/TowerPlacementStore.java tests/TowerPlacementStoreSmoke.java

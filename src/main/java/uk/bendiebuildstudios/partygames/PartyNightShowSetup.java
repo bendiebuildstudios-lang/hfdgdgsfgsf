@@ -654,7 +654,7 @@ public final class PartyNightShowSetup {
     }
     private static LiteralArgumentBuilder<FabricClientCommandSource> markerCommands(){
         var root=ClientCommands.literal("markers").requires(src->PartyGamesClient.authorizedDeveloper());
-        for(String mode:List.of("preview","capture","includeall","clear","clearsea","clearglow","only","status","off","cleanup","cleanupconfirm"))root.then(namedCommand(mode,(name,src)->markers(mode,name,src)));
+        for(String mode:List.of("preview","capture","includeall","clear","clearsea","clearglow","only","status","off","cleanup","cleanupconfirm","cleanupundo","cleanupundoconfirm"))root.then(namedCommand(mode,(name,src)->markers(mode,name,src)));
         root.then(ClientCommands.literal("radius").then(ClientCommands.argument("blocks",IntegerArgumentType.integer(1,8)).executes(c->markerRadius("",IntegerArgumentType.getInteger(c,"blocks"),c.getSource())).then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->markerRadius(StringArgumentType.getString(c,"name"),IntegerArgumentType.getInteger(c,"blocks"),c.getSource())))));return root;
     }
     private static LiteralArgumentBuilder<FabricClientCommandSource> projectionCommands(){
@@ -674,7 +674,8 @@ public final class PartyNightShowSetup {
         root.then(ClientCommands.literal("frame").then(sec));
         root.then(namedCommand("probe",(name,src)->{try{return PartyNightShow.probeProjection(require(name),exclusionHit(),src);}catch(Exception e){return say(src,e.getMessage()==null?"Aim at the tower first.":e.getMessage(),false);}}));
         root.then(ClientCommands.literal("detail").executes(c->PartyNightShow.detailMode(0,c.getSource())).then(ClientCommands.argument("samples",IntegerArgumentType.integer(1,2)).executes(c->PartyNightShow.detailMode(IntegerArgumentType.getInteger(c,"samples"),c.getSource()))));
-        root.then(ClientCommands.literal("budget").executes(c->PartyNightShow.tileBudget(0,c.getSource())).then(ClientCommands.argument("tiles",IntegerArgumentType.integer(36000,48000)).executes(c->PartyNightShow.tileBudget(IntegerArgumentType.getInteger(c,"tiles"),c.getSource()))));
+        root.then(ClientCommands.literal("budget").executes(c->PartyNightShow.tileBudget(0,c.getSource())).then(ClientCommands.literal("full").executes(c->PartyNightShow.tileBudget(-1,c.getSource()))).then(ClientCommands.literal("unlimited").executes(c->PartyNightShow.tileBudget(-1,c.getSource()))).then(ClientCommands.argument("tiles",IntegerArgumentType.integer(36000,48000)).executes(c->PartyNightShow.tileBudget(IntegerArgumentType.getInteger(c,"tiles"),c.getSource()))));
+        root.then(ClientCommands.literal("faceenhance").executes(c->PartyNightShow.faceEnhance(0,c.getSource())).then(ClientCommands.literal("on").executes(c->PartyNightShow.faceEnhance(2,c.getSource()))).then(ClientCommands.literal("off").executes(c->PartyNightShow.faceEnhance(1,c.getSource()))));
         root.then(ClientCommands.literal("hide").executes(c->{PartyNightShow.hideProjectionPreview();hideAlignmentOutline();return say(c.getSource(),"Projection preview hidden.",true);}));
         var size=ClientCommands.argument("factor",DoubleArgumentType.doubleArg(.2,2.5)).executes(c->projectionUpdate("",c.getSource(),p->p.size(DoubleArgumentType.getDouble(c,"factor")))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->projectionUpdate(StringArgumentType.getString(c,"name"),c.getSource(),p->p.size(DoubleArgumentType.getDouble(c,"factor")))));
         root.then(ClientCommands.literal("scale").then(size));
@@ -832,42 +833,104 @@ public final class PartyNightShowSetup {
     }
     private static int darkFill(String name,FabricClientCommandSource src){try{if(PartyNightShow.active())return say(src,"Stop the show before changing dark coverage.",false);Stage s=require(name);commit(s.withDarkFill(!s.darkFill()),false);PartyNightShow.hideProjectionPreview();return say(src,"Dark/source coverage "+(!s.darkFill()?"ON: actual dark pixels now shade mapped surfaces; unmapped geometry stays unchanged.":"OFF: dark pixels are transparent."),true);}catch(Exception e){return say(src,e.getMessage(),false);}}
     private static int markerRadius(String name,int radius,FabricClientCommandSource src){try{if(PartyNightShow.active())return say(src,"Stop the show first.",false);Stage s=require(name);var mask=s.markers().radius(radius);var expanded=TowerProjectionMarkers.expanded(mask,s.maxX()-s.minX()+1,s.height(),s.maxZ()-s.minZ()+1);if(expanded==null)return say(src,"Radius exceeds the 90,000-candidate limit. Use a smaller radius or fewer seeds.",false);commit(s.withMarkers(mask),false);PartyNightShow.hideProjectionPreview();return say(src,"Marker radius "+radius+" blocks; "+expanded.size()+" deduplicated candidates.",true);}catch(Exception e){return say(src,e.getMessage(),false);}}
-    private record CleanupTarget(BlockPos pos,boolean sea){}
-    private record CleanupPlan(Stage stage,Object clientWorld,net.minecraft.client.server.IntegratedServer server,net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,UUID player,TowerSurveyModel.WorldView original,List<CleanupTarget> positions,long until){}
+    private record CleanupTarget(BlockPos pos,boolean sea){
+        TowerMarkerCleanupJournal.Marker marker(){return new TowerMarkerCleanupJournal.Marker(pos.getX(),pos.getY(),pos.getZ(),sea);}
+        static CleanupTarget recover(TowerMarkerCleanupJournal.Marker m){return new CleanupTarget(new BlockPos(m.x(),m.y(),m.z()),m.sea());}
+    }
+    private record CleanupPlan(Stage stage,Object clientWorld,net.minecraft.client.server.IntegratedServer server,net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension,UUID player,TowerSurveyModel.WorldView original,List<CleanupTarget> positions,TowerMarkerCleanupJournal journal,boolean restore,long until){}
     private static CleanupPlan cleanupPreview;private static CleanupJob cleanupJob;
-    private static final class CleanupJob{final CleanupPlan plan;volatile boolean cancelled;boolean inFlight;int cursor,removed,skipped;CleanupJob(CleanupPlan p){plan=p;}}
-    private static boolean cleanupContext(CleanupPlan p,Minecraft c){return c.level==p.clientWorld()&&c.getSingleplayerServer()==p.server()&&!p.server().isPublished()&&c.player!=null&&c.player.getUUID().equals(p.player())&&named(p.stage().name())==p.stage()&&Objects.equals(TowerSurveyEditor.installedView(),p.original())&&!PartyNightShow.active();}
-    private static int markerCleanup(Stage s,boolean confirm,FabricClientCommandSource src){
+    private static final class CleanupJob{final CleanupPlan plan;volatile boolean cancelled;boolean inFlight;int cursor,removed,skipped;String error="";CleanupJob(CleanupPlan p){plan=p;}}
+    private static boolean verifiedCleanupAnchor(Stage s,TowerSurveyModel.WorldView original){
+        if(original==null||s.mapping()==null||!s.worldKey().equals(scope())||!s.dimension().equals(dimension())||!insideSurvey(s,original))return false;
+        SurveyMapping actual=mappingFor(original);return actual!=null&&!actual.sourceHash().isBlank()&&actual.equals(s.mapping());
+    }
+    private static String cleanupIdentity(Stage s,TowerSurveyModel.WorldView original){
+        var j=new JsonObject();j.addProperty("world",s.worldKey());j.addProperty("name",s.name().toLowerCase(Locale.ROOT));j.addProperty("dimension",s.dimension());
+        j.add("min",point(new Point(s.minX(),s.minY(),s.minZ())));j.add("max",point(new Point(s.maxX(),s.maxY(),s.maxZ())));
+        var m=s.mapping();j.addProperty("mapX",m.dx());j.addProperty("mapY",m.dy());j.addProperty("mapZ",m.dz());j.addProperty("source",m.sourceHash());j.addProperty("sourceDimension",m.sourceDimension());
+        var model=original.model();j.addProperty("originX",original.ox());j.addProperty("originY",original.oy());j.addProperty("originZ",original.oz());j.addProperty("sourceX",model.minX);j.addProperty("sourceY",model.minY);j.addProperty("sourceZ",model.minZ);
+        j.addProperty("width",model.width);j.addProperty("height",model.height);j.addProperty("depth",model.depth);
+        return j.toString();
+    }
+    private static boolean cleanupContext(CleanupPlan p,Minecraft c){return c.level==p.clientWorld()&&c.getSingleplayerServer()==p.server()&&!p.server().isPublished()&&c.player!=null&&c.player.getUUID().equals(p.player())&&named(p.stage().name())==p.stage()&&Objects.equals(TowerSurveyEditor.installedView(),p.original())&&verifiedCleanupAnchor(p.stage(),p.original())&&!PartyNightShow.active();}
+    private static net.minecraft.world.level.block.Block cleanupBlock(CleanupTarget t){return t.sea()?net.minecraft.world.level.block.Blocks.SEA_LANTERN:net.minecraft.world.level.block.Blocks.GLOWSTONE;}
+    private static int markerCleanup(Stage s,boolean confirm,boolean restore,FabricClientCommandSource src){
         var c=Minecraft.getInstance();var server=c.getSingleplayerServer();var original=TowerSurveyEditor.installedView();
         if(c.level==null||c.player==null||server==null||server.isPublished()||original==null||TowerSurveyEditor.surveyView()!=null||PartyNightShow.active()||TowerSurveyMaterializer.busy()||cleanupJob!=null||markerScan!=null)return say(src,"Use this only in the private real-block Tower world, with no other operation or show active.",false);
-        if(confirm){var plan=cleanupPreview;cleanupPreview=null;if(plan==null||plan.stage()!=s||System.currentTimeMillis()>plan.until()||!cleanupContext(plan,c))return say(src,"Cleanup preview expired or stage changed. Run markers cleanup first.",false);cleanupJob=new CleanupJob(plan);return say(src,"Removing only confirmed still-matching glowstone/sea-lantern seeds originally in AIR. Other blocks untouched.",true);}
-        if(!s.markers().hasAny()||s.mapping()==null||!s.mapping().compatibleAnchor(mappingFor(original)))return say(src,"Save the verified dual marker mask in this original survey anchor first.",false);
-        int nonAir=0,unavailable=0,glowCount=0,seaCount=0;var positions=new ArrayList<CleanupTarget>();
-        for(boolean sea:new boolean[]{false,true})for(var seed:sea?s.markers().sea():s.markers().glowSeeds()){
-            var pos=new BlockPos(s.minX()+seed.x(),s.minY()+seed.y(),s.minZ()+seed.z());
-            var wanted=sea?net.minecraft.world.level.block.Blocks.SEA_LANTERN:net.minecraft.world.level.block.Blocks.GLOWSTONE;
-            if(!c.level.hasChunkAt(pos)||!c.level.getBlockState(pos).is(wanted)){unavailable++;continue;}
-            // IDs do not preserve arbitrary original block states; never delete a replaced/unknown original.
-            if(original.sample(pos.getX(),pos.getY(),pos.getZ())!=0){nonAir++;continue;}
-            positions.add(new CleanupTarget(pos,sea));if(sea)seaCount++;else glowCount++;
+        if(!verifiedCleanupAnchor(s,original))return say(src,"Restore the exact verified original survey and stage anchor before changing any marker blocks.",false);
+        if(confirm){
+            var plan=cleanupPreview;cleanupPreview=null;
+            if(plan==null||plan.stage()!=s||plan.restore()!=restore||System.currentTimeMillis()>plan.until()||!cleanupContext(plan,c))return say(src,"Preview expired or stage changed. Run markers "+(restore?"cleanupundo":"cleanup")+" first.",false);
+            if(plan.positions().isEmpty())return say(src,"No verified eligible marker positions to "+(restore?"restore":"remove")+".",false);
+            cleanupJob=new CleanupJob(plan);return say(src,restore?"Restoring only journaled removed markers where both the original survey and current block are AIR. No occupied blocks overwritten.":"Removing only confirmed still-matching glowstone/sea-lantern seeds originally in AIR. Each successful removal will be journaled. Other blocks untouched.",true);
         }
-        cleanupPreview=new CleanupPlan(s,c.level,server,c.level.dimension(),c.player.getUUID(),original,List.copyOf(positions),System.currentTimeMillis()+180000);
-        return say(src,"Cleanup preview: "+positions.size()+" air-placed seeds removable ("+glowCount+" glowstone, "+seaCount+" sea lantern); "+nonAir+" replaced/unknown originals kept (restore those manually); "+unavailable+" changed/unloaded. Mask stays saved. Run /amap show projection markers cleanupconfirm "+s.name()+" within 3 minutes.",true);
+        if(!restore&&!s.markers().hasAny())return say(src,"Save your verified dual marker mask first.",false);
+        TowerMarkerCleanupJournal journal;try{journal=TowerMarkerCleanupJournal.open(FabricLoader.getInstance().getConfigDir().resolve("tower-marker-cleanups"),cleanupIdentity(s,original));}
+        catch(IOException|RuntimeException e){return say(src,"The cleanup journal could not be read safely. No marker blocks changed.",false);}
+        int nonAir=0,unavailable=0,glowCount=0,seaCount=0;var positions=new ArrayList<CleanupTarget>();
+        if(restore){
+            for(var record:journal.confirmed()){
+                var target=CleanupTarget.recover(record);var pos=target.pos();
+                if(original.sample(pos.getX(),pos.getY(),pos.getZ())!=0){nonAir++;continue;}
+                if(!c.level.hasChunkAt(pos)||!c.level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.AIR)){unavailable++;continue;}
+                positions.add(target);if(target.sea())seaCount++;else glowCount++;
+            }
+            if(positions.isEmpty()&&journal.confirmed().isEmpty())return say(src,"No confirmed cleanup journal for this exact private stage anchor. Earlier cleanups were not recorded and cannot be reconstructed safely. "+journal.unverifiedCount()+" interrupted/unverified positions excluded. Saved mask unchanged.",false);
+        }else for(boolean sea:new boolean[]{false,true})for(var seed:sea?s.markers().sea():s.markers().glowSeeds()){
+            var target=new CleanupTarget(new BlockPos(s.minX()+seed.x(),s.minY()+seed.y(),s.minZ()+seed.z()),sea);var pos=target.pos();
+            if(!c.level.hasChunkAt(pos)||!c.level.getBlockState(pos).is(cleanupBlock(target))){unavailable++;continue;}
+            if(original.sample(pos.getX(),pos.getY(),pos.getZ())!=0){nonAir++;continue;}
+            positions.add(target);if(sea)seaCount++;else glowCount++;
+        }
+        cleanupPreview=new CleanupPlan(s,c.level,server,c.level.dimension(),c.player.getUUID(),original,List.copyOf(positions),journal,restore,System.currentTimeMillis()+180000);
+        return say(src,(restore?"Cleanup undo preview: ":"Cleanup preview: ")+positions.size()+" verified "+(restore?"restorable":"removable")+" positions ("+glowCount+" glowstone, "+seaCount+" sea lantern); "+nonAir+" non-AIR/unknown originals kept; "+unavailable+" occupied/changed/unloaded kept. "+journal.unverifiedCount()+" interrupted/unverified journal entries excluded. Mask stays saved. Run /ashow markers "+(restore?"cleanupundoconfirm":"cleanupconfirm")+" "+s.name()+" within 3 minutes.",true);
     }
     private static void tickMarkerCleanup(Minecraft c){
-        var j=cleanupJob;if(j==null||j.inFlight)return;var p=j.plan;
-        if(j.cancelled||!cleanupContext(p,c)||TowerSurveyMaterializer.busy()){cleanupJob=null;PartyNightShow.invalidateProjectionGeometry();notice("Marker cleanup stopped: "+j.removed+" removed, "+j.skipped+" skipped.");return;}
-        if(j.cursor>=p.positions().size()){cleanupJob=null;PartyNightShow.invalidateProjectionGeometry();notice("Marker cleanup finished: "+j.removed+" removed, "+j.skipped+" skipped. Saved marker mask unchanged.");return;}
+        var j=cleanupJob;if(j==null||j.inFlight)return;var p=j.plan;String verb=p.restore()?"restored":"removed";
+        if(j.cancelled||!cleanupContext(p,c)||TowerSurveyMaterializer.busy()){cleanupJob=null;PartyNightShow.invalidateProjectionGeometry();notice("Marker "+(p.restore()?"restore":"cleanup")+" stopped: "+j.removed+" "+verb+", "+j.skipped+" skipped. "+j.error+" Saved marker mask unchanged.");return;}
+        if(j.cursor>=p.positions().size()){cleanupJob=null;PartyNightShow.invalidateProjectionGeometry();notice("Marker "+(p.restore()?"restore":"cleanup")+" finished: "+j.removed+" "+verb+", "+j.skipped+" skipped. "+p.journal().confirmed().size()+" verified removals remain in the journal. Saved marker mask unchanged.");return;}
         j.inFlight=true;p.server().execute(()->{
+            var eligible=new ArrayList<CleanupTarget>();var succeeded=new ArrayList<CleanupTarget>();
             try{
                 var level=p.server().getLevel(p.dimension());if(level==null||p.server().isPublished()||level.players().stream().noneMatch(pl->pl.getUUID().equals(p.player()))){j.cancelled=true;return;}
                 int end=Math.min(j.cursor+128,p.positions().size());
                 while(j.cursor<end&&!j.cancelled&&!p.server().isPublished()){
-                    var target=p.positions().get(j.cursor++);var pos=target.pos();var wanted=target.sea()?net.minecraft.world.level.block.Blocks.SEA_LANTERN:net.minecraft.world.level.block.Blocks.GLOWSTONE;
-                    if(level.isOutsideBuildHeight(pos)||!level.getWorldBorder().isWithinBounds(pos)||!level.hasChunkAt(pos)||!level.getBlockState(pos).is(wanted)||p.original().sample(pos.getX(),pos.getY(),pos.getZ())!=0||level.players().stream().anyMatch(pl->pl.distanceToSqr(pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5)<2.25)){j.skipped++;continue;}
-                    if(level.setBlock(pos,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),18))j.removed++;else j.skipped++;
+                    var target=p.positions().get(j.cursor++);var pos=target.pos();
+                    var expected=p.restore()?net.minecraft.world.level.block.Blocks.AIR:cleanupBlock(target);
+                    if(level.isOutsideBuildHeight(pos)||!level.getWorldBorder().isWithinBounds(pos)||!level.hasChunkAt(pos)||!level.getBlockState(pos).is(expected)||p.original().sample(pos.getX(),pos.getY(),pos.getZ())!=0||level.players().stream().anyMatch(pl->pl.distanceToSqr(pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5)<2.25)){j.skipped++;continue;}
+                    eligible.add(target);
                 }
-            }catch(RuntimeException e){j.cancelled=true;}finally{c.execute(()->j.inFlight=false);}
+                if(eligible.isEmpty()||j.cancelled||p.server().isPublished())return;
+                // Record intent durably, but only successfully committed removals enter undo.
+                // Interrupted batches are explicitly unverified, never automatically restored.
+                if(!p.restore())p.journal().prepare(eligible.stream().map(CleanupTarget::marker).toList());
+                try{
+                    for(var target:eligible){
+                        if(j.cancelled||p.server().isPublished())break;
+                        var pos=target.pos();var expected=p.restore()?net.minecraft.world.level.block.Blocks.AIR:cleanupBlock(target);
+                        if(!level.hasChunkAt(pos)||!level.getBlockState(pos).is(expected)||p.original().sample(pos.getX(),pos.getY(),pos.getZ())!=0){j.skipped++;continue;}
+                        var desired=p.restore()?cleanupBlock(target):net.minecraft.world.level.block.Blocks.AIR;
+                        if(level.setBlock(pos,desired.defaultBlockState(),18)&&level.getBlockState(pos).is(desired))succeeded.add(target);else j.skipped++;
+                    }
+                    var records=succeeded.stream().map(CleanupTarget::marker).toList();
+                    if(p.restore())p.journal().completeRestored(records);else p.journal().completeRemoved(records);
+                    j.removed+=succeeded.size();
+                }catch(IOException|RuntimeException failure){
+                    // Journal failure must never silently leave an unrecorded deletion. Undo the
+                    // known successful writes in this same server task, but only if unchanged.
+                    int rolledBack=0;
+                    for(var target:succeeded){
+                        if(p.server().isPublished())break;
+                        var pos=target.pos();var expected=p.restore()?cleanupBlock(target):net.minecraft.world.level.block.Blocks.AIR;
+                        var previous=p.restore()?net.minecraft.world.level.block.Blocks.AIR:cleanupBlock(target);
+                        if(level.hasChunkAt(pos)&&level.getBlockState(pos).is(expected)&&p.original().sample(pos.getX(),pos.getY(),pos.getZ())==0){
+                            try{if(level.setBlock(pos,previous.defaultBlockState(),18)&&level.getBlockState(pos).is(previous))rolledBack++;}catch(RuntimeException ignored){}
+                        }
+                    }
+                    j.skipped+=rolledBack;j.removed+=succeeded.size()-rolledBack;j.cancelled=true;
+                    j.error="Journal/write failure: "+rolledBack+" changes rolled back; "+(succeeded.size()-rolledBack)+" changed positions require manual review. Interrupted removals are not eligible for automatic restore.";
+                }
+            }catch(IOException|RuntimeException e){j.cancelled=true;j.error="Could not prepare the cleanup journal safely; stopped before another batch.";}finally{c.execute(()->j.inFlight=false);}
         });
     }
     private static final class MarkerScan {
@@ -949,7 +1012,7 @@ public final class PartyNightShowSetup {
             if(mode.equals("off")){markerScan=null;cleanupPreview=null;if(cleanupJob!=null)cleanupJob.cancelled=true;clearMarkerPreview();return say(src,"Marker scan/outline stopped; saved masks retained.",true);}
             Stage s=require(name);
             if(paint!=null)return say(src,"Finish or cancel projection paint before scanning markers.",false);
-            if(mode.equals("cleanup")||mode.equals("cleanupconfirm"))return markerCleanup(s,mode.equals("cleanupconfirm"),src);
+            if(mode.equals("cleanup")||mode.equals("cleanupconfirm")||mode.equals("cleanupundo")||mode.equals("cleanupundoconfirm"))return markerCleanup(s,mode.endsWith("confirm"),mode.startsWith("cleanupundo"),src);
             if(mode.equals("status"))return say(src,s.name()+": "+s.markers().glowCount()+" saved glowstone seeds ("+s.markers().outside().size()+" outside bounds), "+s.markers().sea().size()+" sea lantern exclusion seeds; glow radius "+s.markers().radius()+", sea radius 4; "+TowerProjectionMarkers.excludedCount(s.markers(),s.maxX()-s.minX()+1,s.height(),s.maxZ()-s.minZ()+1)+" excluded in-bounds positions"+(s.markers().only()?" (marker-only rendering)":" (normal hybrid + markers)")+(markerScan==null?"":", scan "+markerScan.cursor+"/"+markerScan.total)+".",true);
             if(PartyNightShow.active())return say(src,"Stop the show first.",false);
             if(mode.equals("clear")||mode.equals("only")||mode.equals("clearsea")||mode.equals("clearglow")){

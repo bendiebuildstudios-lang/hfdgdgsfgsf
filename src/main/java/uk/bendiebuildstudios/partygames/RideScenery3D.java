@@ -37,6 +37,7 @@ final class RideScenery3D {
     /** Separate detailed visual mode. The normal 3D geometry and all note coordinates
      * are untouched. Expanded enclosure, cached scene stations, long visible sightline. */
     static void drawExtreme(RideScenery theme,Boxes p,long t,double pulse){
+        if(theme==RideScenery.WORLD){classicBlueSky(p,t);return;}
         if(theme==RideScenery.IMMERSIVE){draw(theme,p,t,pulse);return;}
         if(theme==RideScenery.MEGAPARTY){
             draw(theme,p,t,pulse);
@@ -64,6 +65,51 @@ final class RideScenery3D {
         }
         if(theme==RideScenery.UFO)farUfo(p,t);
     }
+    /**
+     * Genuine historical Blue Sky scenery (+1118, ae8eddfe), not another
+     * version of the later distant 3D landscapes. Close, low clouds ride
+     * along the cyan side wall; grass tufts travel next to the cart.
+     * Only the tunnel length and continuous ring motion were modernized
+     * for today's longer track; the original dimensions/colors are retained.
+     */
+    private static void classicBlueSky(Boxes p,long t){
+        final float sky=0xff66baf4,grass=0xff67b44e;
+        // Extend the original 22-block walls to the modern ~34-block track.
+        // Far sky and ceiling hide real-world build leakage while keeping the
+        // original cyan horizon. Unobstructed central lane remains exact.
+        b(p,-3.65f,-1.82f,-2.2f,7.30f,.12f,37.2f,0xff579b43);
+        b(p,-3.65f,-1.64f,35f,7.30f,5.6f,.10f,sky);
+        b(p,-3.65f,3.96f,-2.2f,7.30f,.10f,37.3f,sky);
+        b(p,-3.65f,-1.64f,-2.3f,7.30f,5.6f,.10f,sky);
+        for(int side:SIDES){
+            float wallX=side<0?-3.65f:3.50f;
+            b(p,wallX,-1.64f,-2.2f,.15f,5.6f,37.2f,sky);
+            float grassX=side<0?-3.50f:1.55f;
+            b(p,grassX,-1.70f,-2.2f,1.95f,.10f,37.2f,grass);
+            // Original cloud positions and silhouettes, low enough to be
+            // visible near gameplay, with a full-ring (not per-slot) loop.
+            double cloudTravel=Math.floorMod(t,13500L)*36.0/13500.0;
+            for(int i=0;i<6;i++){
+                float z=positiveMod(i*6.0-cloudTravel+(side<0?0:3.2)+3,36)-3;
+                if(z< -2.8f||z>32.2f)continue;
+                float cx=side<0?-3.46f:3.30f,cy=1.55f+(i%2)*.80f;
+                b(p,cx,cy,z,.16f,.48f,2.30f,0xfff2f9ff);
+                b(p,cx,cy+.36f,z+.42f,.16f,.43f,1.22f,0xfff9fcff);
+                b(p,cx,cy+.14f,z+1.85f,.16f,.46f,.88f,0xffe9f3ff);
+            }
+            // At the original rail speed ~6.75 blocks/s. Preserve each
+            // clump's location smoothly through the old 400ms boundary.
+            double grassTravel=Math.floorMod(t,5600L)*37.8/5600.0;
+            for(int i=0;i<14;i++){
+                float z=positiveMod(.15+i*2.70-grassTravel+3,37.8)-3;
+                if(z< -2.5f||z>34.3f)continue;
+                float gx=side<0?-2.95f:2.80f;
+                b(p,gx,-1.60f,z,.30f,.26f,.25f,0xff428e42);
+                b(p,gx+(side<0?.28f:-.28f),-1.60f,z+.31f,.17f,.13f,.18f,0xff79c65b);
+            }
+        }
+    }
+    static float positiveMod(double x,double period){return (float)(x-Math.floor(x/period)*period);}
     private static void cloud(Boxes p,float x,float y,float z,int c){b(p,x-1.9f,y,z-.75f,3.8f,.35f,1.5f,shade(c,.9f));b(p,x-1.2f,y+.35f,z-.65f,2.4f,.45f,1.3f,c);b(p,x-.44f,y+.80f,z-.48f,1.4f,.25f,.96f,c);b(p,x+1.05f,y+.25f,z-.53f,1.45f,.32f,1.06f,c);}
     private static int[] extremePalette(RideScenery theme){return switch(theme){
         case WORLD->new int[]{0xff85c9f1,0xff559443,0xff85c9f1,0xffa4ba62};

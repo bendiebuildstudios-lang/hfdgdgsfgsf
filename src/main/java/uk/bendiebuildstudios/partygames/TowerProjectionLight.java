@@ -22,6 +22,19 @@ final class TowerProjectionLight {
         double gain=Math.min(1.8*(lower==null?1:1+(lower.brightnessGain()-1)*boost),255d/Math.max(1,max));
         return alpha<<24|(int)Math.min(255,r*gain)<<16|(int)Math.min(255,g*gain)<<8|(int)Math.min(255,b*gain);
     }
+    /** Optional source-derived color reinforcement. Never invents a lit pixel from a dark one;
+     * strong pixels keep their hue while dim-but-recognized skin/character colors become less transparent. */
+    static int color(int color,double opacity,Lower lower,double row,boolean darkFill,boolean enhance){
+        int lit=color(color,opacity,lower,row,darkFill);if(!enhance||color(color,opacity,lower,row,false)==0)return lit;
+        int r=color>>16&255,g=color>>8&255,b=color&255,max=Math.max(r,Math.max(g,b)),min=Math.min(r,Math.min(g,b));
+        double signal=Math.max(0,Math.min(1,(max-32)/108d));double chroma=Math.max(0,Math.min(1,(max-min-12)/55d));
+        double strength=signal*(.55+.45*chroma);int alpha=lit>>>24;
+        int floor=(int)Math.round(105+130*strength);alpha=Math.max(alpha,floor);
+        // A modest amount, constrained by channel headroom, preserves source shading/hue.
+        int R=lit>>16&255,G=lit>>8&255,B=lit&255,peak=Math.max(R,Math.max(G,B));
+        double gain=Math.min(1+.12*strength,255d/Math.max(1,peak));
+        return alpha<<24|(int)Math.round(R*gain)<<16|(int)Math.round(G*gain)<<8|(int)Math.round(B*gain);
+    }
     /** Source RGB at high opacity, never an invented lit color. */
     private static int dark(int rgb){return 0xe6000000|(rgb&0xffffff);}
 }

@@ -34,7 +34,10 @@ public final class RideCoverMotionSmoke {
             check(!prefs.save("stay","EASY","missing",both),"invalid source not saved");
             check(prefs.save("immortals","HARD","bs_6307",List.of("bs_11505","bs_6307")),"Immortals preferred chart saved");
             String future=RideSongGroups.key("a","Future Song","An Artist");check(prefs.save(future,"EASY","b",List.of("a","b")),"generic exact song preference saved");
-            var again=new RideSongGroups.Preferences(f);
+            var friend=RideSongGroups.key("bs_1b51","You\u0027ve Got a Friend in Me","Randy Newman");var friendPair=List.of("bs_1b51","bs_525b");
+            check(prefs.preferred(friend,"HARD",friendPair).equals("bs_525b"),"preferred Toy Story recording is default Hard");
+            check(prefs.save(friend,"HARD","bs_1b51",friendPair),"old user-supplied recording remains an explicit comparison choice");
+            var again=new RideSongGroups.Preferences(f);check(again.preferred(friend,"HARD",friendPair).equals("bs_1b51"),"explicit Toy Story alternate persists");
             check(again.preferred("immortals","HARD",List.of("bs_11505","bs_6307")).equals("bs_6307"),"Immortals preference persists");
             check(again.preferred(future,"EASY",List.of("a","b")).equals("b"),"generic preference persists");
             check(again.preferred("stay","EASY",both).equals("bs_29464"),"saved preference persists");
@@ -44,9 +47,10 @@ public final class RideCoverMotionSmoke {
         }finally{Files.deleteIfExists(f);Files.deleteIfExists(dir);}
         String path="src/main/java/uk/bendiebuildstudios/partygames/";
         String src=Files.readString(Path.of(path+"PartyRhythmRideScreen.java"));
-        check(!src.contains("preview(hovering)")&&!src.contains("preview(focus.id())"),"hover or selected by arrow never previews");
+        check(!src.contains("preview(hovering)")&&!src.contains("preview(focus.id())"),"hover never previews");
         String swipe=src.substring(src.indexOf("private void swipe("),src.indexOf("private void clickSong("));
-        check(swipe.contains("stopPreview()")&&!swipe.contains("previewSong(")&&!swipe.contains("clickSong("),"arrows stop preview without requesting playback");
+        check(swipe.contains("stopPreview()")&&swipe.contains("if(page==Page.STACK)")&&swipe.contains("previewSelection(next.id()"),"Stack navigation previews automatically; other views remain click-only");
+        check(src.contains("if(!stackMode)carouselArt(g,list.get(Math.floorMod(i-1,list.size())),center-step"),"Stack hides the left neighboring cover");
         String request=src.substring(src.indexOf("private void clickSong("),src.indexOf("private void tickPreview("));
         check(request.contains("previewSelection(actual.id()")&&request.contains("previewTarget=id")&&request.contains("tickPreview()"),"explicit song click starts preview request");
         check(src.contains("()->clickSong(song)")&&src.contains("()->clickSong(focus)"),"actual list and cover click handlers");
@@ -57,12 +61,12 @@ public final class RideCoverMotionSmoke {
         String shop=Files.readString(Path.of(path+"RideShop.java"));check(shop.contains("existing==null?0:existing.price()")&&shop.contains("p.category()==Category.SONG&&owned(p)")&&shop.contains("p.category()!=Category.SONG&&p.baseTheme()!=null"),"supplied Disney charts remain free, explicit product prices preserved, song unlock does not equip scenery");
         check(shop.contains("theme.collectionOnly())return false"),"film-only scenery cannot become selected generic environment");
         String shopScreen=Files.readString(Path.of(path+"PartyRideShopScreen.java"));check(shopScreen.contains("DISNEY")&&shopScreen.contains("RideShop.disneyProducts()")&&shopScreen.contains("PartyRhythmRideScreen.openDisneyCollection(p.song())"),"Disney shop section links to playable collection");
-        check(src.contains("CONTROLS • CLASSIC (2D)")&&src.contains("!twoD,mx,my")&&src.contains("pendingControls!=null")&&src.contains("PartyRhythmRide.preferredControlMode()"),"2D disables Aim while preserving saved 3D preference");
+        check(src.contains("CONTROLS • CLASSIC (2D)")&&src.contains("canAim=!twoD&&difficulty==PartyRhythmRide.Difficulty.EASY")&&src.contains("pendingControls!=null")&&src.contains("PartyRhythmRide.preferredControlMode()"),"2D and non-Easy disable Aim while preserving saved 3D preference");
         check(src.contains("case COVERS->coverBrowser(g,x,w,mx,my,false)")&&src.contains("case STACK->coverBrowser(g,x,w,mx,my,true)")&&src.contains("if(anim&&!stackMode)"),"independent cover-flow and stack layouts");
         check(src.contains("RideScenery.Dimension.EXTREME_3D")&&src.contains("RideShop.openFrom(this,null)"),"fourth scenery choice and shop return context");
         check(shopScreen.contains("preview(GuiGraphicsExtractor")&&shopScreen.contains("detail(GuiGraphicsExtractor")&&shopScreen.contains("previous!=null?previous:new PartyRhythmRideScreen()"),"preview-first shop cards and return to same browser");
         String audio=Files.readString(Path.of(path+"RideLyricCueAudio.java"));
         check(audio.contains("-20f,true,report")&&audio.contains("clip.loop(Clip.LOOP_CONTINUOUSLY)")&&audio.contains("sample*previewGain*fade"),"quiet looping preview without repeating decode");
-        System.out.println("Ride stacked cover animation, merged chart preferences, silent arrow and click-only preview routes passed");
+        System.out.println("Ride stacked cover animation, merged chart preferences, Stack navigation preview and explicit click routes passed");
     }
 }

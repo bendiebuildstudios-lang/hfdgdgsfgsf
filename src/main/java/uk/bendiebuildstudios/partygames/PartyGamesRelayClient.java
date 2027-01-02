@@ -177,12 +177,15 @@ public final class PartyGamesRelayClient {
                         try { choices.add(PartyGamesImageTheme.Theme.valueOf(item.getAsString())); }
                         catch (IllegalArgumentException ignored) { }
                     }
-                    if (choices.size() == 3) Minecraft.getInstance().execute(() -> {
+                    if (!choices.isEmpty()&&choices.size()<=3) Minecraft.getInstance().execute(() -> {
                         if(!WorldGameExclusivity.active())Minecraft.getInstance().gui.setScreen(new PartyGamesImageVoteScreen(choices, false));});
                 } else if (event.equals("image_vote") && isHost() && message.has("data")) {
                     String voterId = message.has("from") ? message.get("from").getAsString() : "";
                     String theme = message.getAsJsonObject("data").get("theme").getAsString();
                     Minecraft.getInstance().execute(() -> PartyGamesImageVoteScreen.receiveVote(voterId, theme));
+                } else if (event.equals("vote_display_tally") && !isHost() && message.has("data")) {
+                    String origin=message.has("from")?message.get("from").getAsString():"";JsonObject data=message.getAsJsonObject("data");
+                    Minecraft.getInstance().execute(()->{if(players().stream().anyMatch(p->p.host()&&p.id().equals(origin)))VoteDisplayTally.receive(data);});
                 } else if (event.equals("tutorial_start") && !isHost() && message.has("data")) {
                     JsonObject data = message.getAsJsonObject("data");
                     PartyGamesGameState.Mode tutorialMode = PartyGamesGameState.Mode.valueOf(data.get("mode").getAsString());
@@ -218,7 +221,9 @@ public final class PartyGamesRelayClient {
                     PartyMinigameState.Game game = PartyMinigameState.Game.valueOf(data.get("game").getAsString());
                     List<String> maps = new ArrayList<>();
                     data.getAsJsonArray("maps").forEach(item -> maps.add(item.getAsString()));
-                    Minecraft.getInstance().execute(() -> PartyMinigameMapScreen.openVote(game, maps, false));
+                    String origin=message.has("from")?message.get("from").getAsString():"";
+                    Minecraft.getInstance().execute(() -> {if(players().stream().noneMatch(p->p.host()&&p.id().equals(origin)))return;
+                        PartyWorldVotePads.accept(game,maps,data.has("worldPads")&&data.get("worldPads").isJsonObject()?data.getAsJsonObject("worldPads"):null);PartyMinigameMapScreen.openVote(game,maps,false);});
                 } else if (event.equals("minigame_map_vote") && isHost() && message.has("data")) {
                     String voter = message.has("from") ? message.get("from").getAsString() : "";
                     String map = message.getAsJsonObject("data").get("map").getAsString();
@@ -430,6 +435,8 @@ public final class PartyGamesRelayClient {
         sendFrame(ws,message.toString());
     }
 
+    public static void sendVoteDisplayTally(JsonObject data){memoryEvent("vote_display_tally",data,true);}
+
     public static void sendImageVoteStart(List<PartyGamesImageTheme.Theme> options) {
         WebSocket ws = socket;
         if (ws == null || !host || ws.isOutputClosed()) return;
@@ -509,6 +516,7 @@ public final class PartyGamesRelayClient {
         JsonArray options = new JsonArray();
         maps.forEach(options::add);
         data.add("maps", options);
+        JsonObject worldPads=PartyWorldVotePads.payload(game,maps);if(worldPads!=null)data.add("worldPads",worldPads);
         message.add("data", data);
         sendFrame(ws,message.toString());
     }

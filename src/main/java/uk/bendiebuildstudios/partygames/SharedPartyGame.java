@@ -128,7 +128,7 @@ final class SharedPartyGame {
             case "buildguess"->{if(!map.isBlank()&&BuildGuess.startNamed(map))mc.gui.setScreen(null);else BuildGuess.open();}
             case "buildbattle"->{if(!map.isBlank()&&BuildBattle.startNamed(map))mc.gui.setScreen(null);else BuildBattle.open();}
             default->{var mode=switch(game){case "hungergames"->PartyMinigameState.Game.HUNGER_GAMES;case "amongus"->PartyMinigameState.Game.AMONG_US;case "hidenseek"->PartyMinigameState.Game.HIDE_AND_SEEK;case "hotpotato"->PartyMinigameState.Game.HOT_POTATO;default->PartyMinigameState.Game.MURDER_MYSTERY;};
-                if(map.isBlank())PartyMinigameMapScreen.openPlay(mode);else PartyGamesMenuScreen.startMinigameWithMap(mode,map);}
+                if(map.isBlank()){if(!PartyMinigameMapScreen.startNpcVote(mode))PartyMinigameMapScreen.openPlay(mode);}else PartyGamesMenuScreen.startMinigameWithMap(mode,map);}
         }
     }
     private static final class Picker extends Screen{

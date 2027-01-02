@@ -25,7 +25,7 @@ public final class RideScenerySmoke {
             }
         }
         for(var dim:RideScenery.Dimension.values())if(RideScenery.Dimension.parse(dim.title)!=dim)throw new AssertionError("Mode round-trip");
-        if(RideScenery.WORLD.legacyDimension()!=RideScenery.Dimension.THREE_D||RideScenery.CANDYLAND.legacyDimension()!=RideScenery.Dimension.TWO_D)throw new AssertionError("Legacy mode migration");
+        if(RideScenery.WORLD.legacyDimension()!=RideScenery.Dimension.EXTREME_3D||RideScenery.CANDYLAND.legacyDimension()!=RideScenery.Dimension.TWO_D)throw new AssertionError("Legacy mode migration");
         // The old one-second modulo reset teleported every scenic motif by
         // one complete slot. Verify the same identity retains its depth across
         // each millisecond boundary; only the faded near-to-far wrap is allowed.
@@ -83,10 +83,12 @@ public final class RideScenerySmoke {
         if(ufoA.size()!=1||ufoB.size()!=1||ufoA.equals(ufoB))throw new AssertionError("Far background UFO motion missing");
         if(RideScenery.Dimension.parse("3D EXTREME")!=RideScenery.Dimension.EXTREME_3D||RideScenery.Dimension.parse("extreme3d")!=RideScenery.Dimension.EXTREME_3D)throw new AssertionError("Extreme mode persistence");
         for(var theme:RideScenery.values()){int[] count={0};RideScenery3D.drawExtreme(theme,(x,y,z,w,h,d,c)->{if(!Float.isFinite(x+y+z+w+h+d)||w<=0||h<=0||d<=0)throw new AssertionError("Invalid Extreme geometry");count[0]++;},1560,.42);if(count[0]<8||count[0]>650)throw new AssertionError("Extreme geometry budget "+theme+" "+count[0]);}
-        List<Float> cloudsA=new ArrayList<>(),cloudsB=new ArrayList<>();
-        RideScenery3D.drawExtreme(RideScenery.WORLD,(x,y,z,w,h,d,c)->{if(y>8&&c==0xfffafcff)cloudsA.add(x);},0,.5);
-        RideScenery3D.drawExtreme(RideScenery.WORLD,(x,y,z,w,h,d,c)->{if(y>8&&c==0xfffafcff)cloudsB.add(x);},1400,.5);
-        if(cloudsA.isEmpty()||cloudsA.equals(cloudsB))throw new AssertionError("Extreme Blue Sky needs moving cloud geometry");
+        List<Float> cloudsA=new ArrayList<>(),cloudsB=new ArrayList<>(),grassA=new ArrayList<>(),grassB=new ArrayList<>();
+        boolean[] exactWall={false},exactGrass={false};
+        RideScenery3D.drawExtreme(RideScenery.WORLD,(x,y,z,w,h,d,c)->{if(c==0xfff2f9ff&&y>=1.55f&&y<=2.36f)cloudsA.add(z);if(c==0xff428e42)grassA.add(z);if(x==-3.65f&&c==0xff66baf4&&w==.15f)exactWall[0]=true;if(x==-3.50f&&c==0xff67b44e&&w==1.95f)exactGrass[0]=true;},0,.5);
+        RideScenery3D.drawExtreme(RideScenery.WORLD,(x,y,z,w,h,d,c)->{if(c==0xfff2f9ff&&y>=1.55f&&y<=2.36f)cloudsB.add(z);if(c==0xff428e42)grassB.add(z);},1400,.5);
+        if(cloudsA.isEmpty()||cloudsA.equals(cloudsB)||grassA.isEmpty()||grassA.equals(grassB)||!exactWall[0]||!exactGrass[0])throw new AssertionError("Historical Blue Sky wall/grass/cloud geometry or motion missing");
+        if(RideScenery.WORLD.supportsDimension(RideScenery.Dimension.THREE_D)||!RideScenery.WORLD.supportsDimension(RideScenery.Dimension.TWO_D)||!RideScenery.WORLD.supportsDimension(RideScenery.Dimension.SCENIC_3D)||!RideScenery.WORLD.supportsDimension(RideScenery.Dimension.EXTREME_3D)||!RideScenery.UFO.supportsDimension(RideScenery.Dimension.THREE_D))throw new AssertionError("Blue Sky mode availability");
         RideDisneySmoke.main(new String[0]);
         System.out.println("21 themes: continuous motion, horizon, scenic route, premium fruit bounds and stationary club passed.");
     }
