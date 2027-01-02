@@ -16,7 +16,7 @@ final class PartyCosmeticTransferScreen extends Screen {
         final String label;Game(String s){label=s;}
     }
     private enum Page {CATALOG,GAME,ROLE,CONFIRM}
-    private enum Kind {HAT,HG_NEW,HG_EXISTING,BULLET,RIDE,GUESS_ADD,GUESS_REPLACE}
+    private enum Kind {HAT,HG_NEW,HG_EXISTING,BULLET,RIDE,RIDE_PROP,GUESS_ADD,GUESS_REPLACE}
     private record Entry(Game game,String id,String name,String role,String model,String fitPet,String fitItem){}
     private record Destination(Game game,Kind kind,String title,String target,String before,int slot,HungerArsenal.Type type,HungerArsenal.Model existing,boolean replace){}
     private static final int PANEL=0xff182741,WHITE=0xfff3f6ff,MUTED=0xffacbfd9,ACCENT=0xff66e3cd,GOLD=0xffffd46c;
@@ -57,6 +57,7 @@ final class PartyCosmeticTransferScreen extends Screen {
                 add(out,group,"ride:"+i,PartyRhythmRideCosmetics.savedName(i),lane+" saber",PartyRhythmRideCosmetics.savedModel(i),null,null);
             }
             if(PartyRhythmRideCosmetics.hasDeadpoolSnapshot())for(int i=0;i<2;i++)add(out,group,"deadpool:"+i,PartyRhythmRideCosmetics.deadpoolName(i),"Deadpool "+(i==0?"red":"blue")+" saber",PartyRhythmRideCosmetics.deadpoolModel(i),null,null);
+            for(var prop:RidePassingProps.catalog())add(out,group,"rideprop:"+prop.id(),prop.name(),"Passing prop • "+prop.songTitle(),prop.model(),null,null);
         }else if(group==Game.BINGO){
             for(var h:CosmeticProfile.customHats())add(out,group,"hat:"+h.id(),h.name(),"Pet hat • "+h.availability(),h.model(),null,h.id());
             for(String type:List.of("companion","rare","mythic"))add(out,group,"crate:"+type,"",type+" crate model",CosmeticProfile.crateModelSnapshot(type),null,null);
@@ -84,6 +85,7 @@ final class PartyCosmeticTransferScreen extends Screen {
         if(target==Game.BINGO)out.add(new Destination(target,Kind.HAT,"Create new named shop hat (0 Bingold)","","",-1,null,null,false));
         else if(target==Game.RIDE){
             for(int i=0;i<2;i++)out.add(new Destination(target,Kind.RIDE,"Set "+(i==0?"red":"blue")+" saber",Integer.toString(i),PartyRhythmRideCosmetics.savedModel(i),i,null,null,true));
+            String title=RidePassingProps.selectedTitle();if(!title.isBlank())out.add(new Destination(target,Kind.RIDE_PROP,"Create passing prop • "+title,PartyRhythmRide.selectedSongId(),"",-1,null,null,false));
         }else if(target==Game.HG){
             for(var type:HungerArsenal.Type.values())out.add(new Destination(target,Kind.HG_NEW,"New virtual "+roleName(type),"","",-1,type,null,false));
             for(var model:HungerArsenal.transferTargets())out.add(new Destination(target,Kind.HG_EXISTING,"Replace model • "+model.name(),model.id(),model.stack(),-1,model.type(),model,true));
@@ -134,6 +136,10 @@ final class PartyCosmeticTransferScreen extends Screen {
             case RIDE->{
                 if(!Objects.equals(PartyRhythmRideCosmetics.savedModel(d.slot()),d.before())){detail="The selected saber changed; choose its target again.";break;}
                 ok=PartyRhythmRideCosmetics.transfer(d.slot(),name,model);detail="Saved exact "+(d.slot()==0?"red":"blue")+" saber model for the base saber style.";
+            }
+            case RIDE_PROP->{
+                if(!Objects.equals(PartyRhythmRide.selectedSongId(),d.target())){detail="The selected song changed; choose its target again.";break;}
+                ok=RidePassingProps.transferSelected(name,model);detail="Created an independent passing prop for the selected Ride song.";
             }
             case GUESS_ADD,GUESS_REPLACE->{
                 var heads=GuessWhoThemes.get(d.target());

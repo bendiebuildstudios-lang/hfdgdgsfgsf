@@ -174,6 +174,35 @@ final class RideCarsRoute {
     static double trafficSpacing(int side){return side>0?22:38;}
     static double trafficDistance(int side,long time,long duration){return distance(time,duration)-Math.max(0,time)*(side>0?.0026:-.0019);}
     static float trafficZ(long id,int side,long time,long duration){return (float)(id*trafficSpacing(side)-trafficDistance(side,time,duration));}
+    static final float FLOW_SPACING=4.10f;
+    static float flowZ(long index,double travelled){return (float)(index*FLOW_SPACING-travelled);}
+    /** Every dash, asphalt seam and reflector belongs to a stable world-space
+     * distance, not a screen animation. They grow toward the rider under normal
+     * perspective, move by the exact integrated vehicle speed, and bend with
+     * the same route transform as the rails, cars and scenery. */
+    private static void roadFlow(Shape p,double travelled,int scene){
+        long first=(long)Math.floor((travelled+NEAR)/FLOW_SPACING);
+        for(long n=first;n<=first+14;n++){
+            float z=flowZ(n,travelled);
+            // Long inside lane dash and shorter outer shoulder dash, both
+            // clipped to the road plane at each end of the visible enclosure.
+            float lo=Math.max(NEAR,z),hi=Math.min(FAR,z+2.0f);
+            if(hi>lo)for(int side:SIDES)p.floor(side*1.75f-.063f,FLOOR+.048f,lo,.126f,.023f,hi-lo,scene==4?WHITE:YELLOW);
+            lo=Math.max(NEAR,z+.34f);hi=Math.min(FAR,z+1.42f);
+            if(hi>lo)for(int side:SIDES)p.floor(side*4.35f-.057f,FLOOR+.046f,lo,.114f,.020f,hi-lo,0xffe7d8b3);
+            // Discrete fine asphalt repair seams, which provide texture-flow
+            // over the flat road without putting geometry in target lanes.
+            if(n%2==0&&z>=NEAR&&z+.065f<=FAR)
+                for(int side:SIDES)p.floor(side<0?-4.27f:1.92f,FLOOR+.041f,z,2.35f,.012f,.065f,0xff53515d);
+            if(n%2==0&&z>=NEAR&&z+.20f<=FAR){
+                for(int side:SIDES){
+                    float x=side*4.47f-.075f;
+                    p.add(x,FLOOR+.033f,z,.15f,.57f,.16f,0xffcabba3);
+                    p.add(x-.018f,FLOOR+.47f,z-.012f,.186f,.13f,.184f,0xfff6c875);
+                }
+            }
+        }
+    }
     static void draw3D(RideScenery3D.Boxes target,long time,long duration,boolean extreme,double pulse){
         Shape p=new Shape(){public void add(float x,float y,float z,float w,float h,float d,int c){target.add(x,y,z,w,h,d,c);}public void floor(float x,float y,float z,float w,float h,float d,int c){target.floor(x,y,z,w,h,d,c);}};double travelled=distance(time,duration);
         int scene=chapter(time,duration),sky=color(SKY,time,duration),land=color(LAND,time,duration),horizon=color(HORIZON,time,duration);
@@ -195,10 +224,7 @@ final class RideCarsRoute {
             p.floor(s*4.75f-.055f,FLOOR+.033f,NEAR,.11f,.016f,FAR-NEAR,WHITE);
             p.floor(s*5.17f-.10f,FLOOR-.01f,NEAR,.20f,.06f,FAR-NEAR,scene==4?RED:shade(land,.78));
         }
-        double stripe=travelled%4.5;for(int i=-1;i<14;i++){
-            float z=(float)(i*4.5-stripe);if(z<NEAR||z>FAR-2)continue;
-            for(int s:SIDES)p.add(s*1.75f-.047f,FLOOR+.033f,z,.095f,.017f,2f,scene==4?WHITE:YELLOW);
-        }
+        roadFlow(p,travelled,scene);
         long first=Math.max(0,(long)Math.floor((travelled+NEAR-4)/SPACING));
         for(long n=first;n<=first+7;n++){
             double absolute=n*SPACING;float z=(float)(absolute-travelled);if(z<NEAR-4||z>FAR)continue;

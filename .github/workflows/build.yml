@@ -96,6 +96,9 @@ jobs:
           bash tests/ride-hit-presentation-smoke.sh
           bash tests/ride-saber-fit-smoke.sh
           bash tests/ride-custom-saber-smoke.sh
+          mkdir -p /tmp/ride-passing-props
+          javac -d /tmp/ride-passing-props src/main/java/uk/bendiebuildstudios/partygames/RidePassingPropData.java tests/RidePassingPropSmoke.java
+          java -cp /tmp/ride-passing-props uk.bendiebuildstudios.partygames.RidePassingPropSmoke
           bash tests/ride-ownership-smoke.sh
           bash tests/ride-song-entitlements-smoke.sh
           bash tests/ride-artist-packs-smoke.sh

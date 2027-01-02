@@ -16,14 +16,15 @@ import uk.bendiebuildstudios.partygames.PartyParadeVehicleMask;
 public abstract class ParadeVehicleDispatcherMixin {
     @Inject(method="shouldRender",at=@At("HEAD"),cancellable=true,require=0)
     private void partyGames$hideParadeVehicle(Entity e,Frustum f,double x,double y,double z,CallbackInfoReturnable<Boolean> ci){
-        if(PartyParadeVehicleMask.hides(e))ci.setReturnValue(false);
+        if(uk.bendiebuildstudios.partygames.RideStageIsolation.hidesEntity(e)||PartyParadeVehicleMask.hides(e))ci.setReturnValue(false);
     }
     @Inject(method="extractEntity",at=@At("RETURN"),require=0)
     private void partyGames$rememberHiddenVehicle(Entity e,float delta,CallbackInfoReturnable<EntityRenderState> ci){
         PartyParadeVehicleMask.rememberRenderState(e,ci.getReturnValue());
+        uk.bendiebuildstudios.partygames.RideStageIsolation.rememberRenderState(e,ci.getReturnValue());
     }
     @Inject(method="submit",at=@At("HEAD"),cancellable=true,require=0)
     private void partyGames$skipHiddenVehicle(EntityRenderState state,CameraRenderState camera,double x,double y,double z,PoseStack stack,SubmitNodeCollector collector,CallbackInfo ci){
-        if(PartyParadeVehicleMask.hidesRenderState(state))ci.cancel();
+        if(uk.bendiebuildstudios.partygames.RideStageIsolation.hidesRenderState(state)||PartyParadeVehicleMask.hidesRenderState(state))ci.cancel();
     }
 }

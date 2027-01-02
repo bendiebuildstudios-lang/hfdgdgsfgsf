@@ -783,6 +783,7 @@ public final class PartyRhythmRide {
         if(playableOwnershipEpoch!=CosmeticProfile.rideOwnershipEpoch())rebuildPlayableSongs();
     }
     record SongOption(String id,String title,String artist,boolean audible){}
+    static List<SongOption> propSongOptions(){if(ALL_RIDE_SONGS.isEmpty())reloadSongs();return ALL_RIDE_SONGS.values().stream().map(v->new SongOption(v.id(),v.title(),v.artist(),!v.audio().isBlank())).sorted(Comparator.comparing(SongOption::title,String.CASE_INSENSITIVE_ORDER).thenComparing(SongOption::id)).toList();}
     static List<SongOption> songOptions(){ensureRideOwnershipView();return SONGS.values().stream().map(s->new SongOption(s.id(),s.title(),s.artist(),!s.audio().isBlank())).sorted(Comparator.comparing(SongOption::title,String.CASE_INSENSITIVE_ORDER).thenComparing(SongOption::id)).toList();}
     static boolean previewSong(String id,Consumer<String> report){if(active()||PartyGameLeave.anyGame())return false;ensureRideOwnershipView();var song=SONGS.get(id);if(song==null||song.audio().isBlank())return false;long start=Math.min(Math.max(0,song.duration()-RideLyricCueAudio.MAX_PREVIEW_MS),Math.max(0,song.duration()/4));return RideLyricCueAudio.listenPreview(song.audio(),start,Math.min(song.duration(),start+RideLyricCueAudio.MAX_PREVIEW_MS),report);}
     /** Explicit quiet shop preview can use a locked chart's own supplied local recording. */
@@ -1182,6 +1183,7 @@ public final class PartyRhythmRide {
         if(!boat)for(int i=17;i>=0;i--){double z=(i-(Math.max(0,t)%155)/155.0)/18.0;double p=1-z;int y=hy+(int)((nearY-hy)*p*p),width=(int)(max*(.04+.96*p*p));int thick=Math.max(1,(int)(5*p));rect(g,cx-width,y,width*2,thick,0xff252a36);for(int side=-1;side<=1;side+=2)rect(g,cx+side*width/2-2,y,4,thick+4,0xff777a8e);}
         // rails and neon lane lines via perspective strips
         if(!boat)drawRailStrips(g,cx,hy,nearY,max);
+        if(finishedAt==0)RidePassingProps.render2D(g,game.chart().id(),t,game.chart().durationMs(),scenery,w,h);
         long noteTime=chartTime(t);var visible=recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead());long[] nearest=RideNoteVisual.nearest(visible,noteTime,game.window());
         // Thin centered rings match the actual note center/size at the judgement instant.
         for(int side=0;side<2;side++){int x=cx+(int)((side==0?-1:1)*max*RideNoteVisual.SCREEN_LANE),s=RideNoteVisual.screenSize(h)+8,cl=color(side);rect(g,x-s/2,nearY-s/2,s,2,cl);rect(g,x-s/2,nearY+s/2-2,s,2,cl);rect(g,x-s/2,nearY-s/2,2,s,cl);rect(g,x+s/2-2,nearY-s/2,2,s,cl);}
@@ -1418,13 +1420,13 @@ public final class PartyRhythmRide {
             boxes.add(new RenderBox(l,b,z,w,th,.07f,col));boxes.add(new RenderBox(l,b+h-th,z,w,th,.07f,col));
             boxes.add(new RenderBox(l,b,z,th,h,.07f,col));boxes.add(new RenderBox(l+w-th,b,z,th,h,.07f,col));}
         if(game!=null){long noteTime=chartTime(t);float travel=Math.max(1f,Math.min(28f,endGlowZ-HIT_PLANE-.35f));
-            float cubeDepth=Math.max(.12f,2f*travel*game.perfectWindow()/lead());
+            float cubeDepth=RideNoteVisual.CLASSIC_SIZE; // visual cube only; judgement windows unchanged
             var visible=recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead());long[] nearest=RideNoteVisual.nearest(visible,noteTime,game.window());
             if(aimPunch()){
                 for(var n:visible){
                     double lit=RideNoteVisual.intensity(n.ms(),noteTime,lead(),game.window(),n.lane()<2&&nearest[n.lane()]==n.ms());
                     var target=RideAimPunch.target(n,noteTime,lead(),travel,HIT_PLANE,game.perfectWindow());
-                    var p=target.center();float size=RideAimPunch.SIZE,depth=target.depth();
+                    var p=target.center();float size=RideAimPunch.SIZE,depth=size; // keep target's original ray/scoring geometry
                     float x=(float)p.x()-size*.5f,y=(float)p.y()-size*.5f,z=(float)p.z()-depth*.5f;int col=RideNoteVisual.tint(RideShop.blockColor(n.lane()),lit);
                     if(scenery==RideScenery.FRUITNINJA)RidePremiumTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->boxes.add(new RenderBox(a0,b0,c0,w0,h0,d0,RideNoteVisual.tint(col0,lit))),x,y,z,size,size,depth,RidePremiumTargets.fruit(n.ms(),n.lane()));
                     else boxes.add(new RenderBox(x,y,z,size,size,depth,col));
@@ -1474,6 +1476,7 @@ public final class PartyRhythmRide {
         context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{for(RenderBox b:boxes)if(curved)routeBox(out,pose,b,t,scenery);else box(out,pose,b);});
         if(!effects.isEmpty())context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{for(RenderBox b:effects)if(curved)routeBox(out,pose,b,t,scenery);else box(out,pose,b);});
         if(!nativeBlocks.isEmpty()){var renderer=RideBlockRenderer.frame(context,stack);for(var nativeBlock:nativeBlocks)renderer.block(nativeBlock.id(),nativeBlock.x(),nativeBlock.y(),nativeBlock.z());}
+        if(game!=null&&finishedAt==0)RidePassingProps.render3D(context,stack,game.chart().id(),t,scenicDuration,scenery,curved);
         stack.popPose();
     }
     /** Bend each depth slice of long floor/wall/rail boxes; internal cross-section

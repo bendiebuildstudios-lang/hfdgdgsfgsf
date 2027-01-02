@@ -23,6 +23,12 @@ public final class RideCarsRouteSmoke {
             }
             need(max>min*3,"Visually varied speed");
         }
+        // Each individual roadside reflector/dash advances by the exact
+        // integrated travel distance rather than drifting sideways.
+        for(long t=0;t<180000;t+=211){double a=RideCarsRoute.distance(t,180000),b=RideCarsRoute.distance(t+37,180000);
+            long n=(long)Math.floor(a/RideCarsRoute.FLOW_SPACING)+5;
+            need(Math.abs((RideCarsRoute.flowZ(n,a)-RideCarsRoute.flowZ(n,b))-(b-a))<.001,"Optic flow not tied to route speed");
+        }
         Set<Long> signatures=new HashSet<>();
         for(var v:RideCarsRoute.Vehicle.values())for(int direction:new int[]{-1,1}){
             boolean[] oriented={false,false,false};long[] signature={1};
@@ -44,10 +50,12 @@ public final class RideCarsRouteSmoke {
         }
         need(scenes.size()==6,"Six different scenes");
         for(long t=0;t<180000;t+=173)for(boolean extreme:new boolean[]{false,true}){
+            int[] total={0},posts={0};
             RideCarsRoute.draw3D((x,y,z,w,h,d,c)->{
+                total[0]++;if(c==0xfff6c875){posts[0]++;need(Math.abs(x)>4.25f&&Math.abs(x)<4.65f,"Flow post lane clearance");}
                 if(y> -1.67f&&y<.25f&&h<2.2f&&w<2f&&d<4f&&(x>=1.85f&&x+w<4.55f||x+w<=-1.85f&&x> -4.55f))
                     need(z>=-5.001f&&z+d<=47.001f,"Traffic extends through end wall");
-            },t,180000,extreme,.5);
+            },t,180000,extreme,.5);need(total[0]<=650&&posts[0]>=10,"Optic flow budget/presence "+total[0]+" / "+posts[0]);
         }
         System.out.println("Cars route: integrated pacing, traffic orientation and geometry passed.");
     }

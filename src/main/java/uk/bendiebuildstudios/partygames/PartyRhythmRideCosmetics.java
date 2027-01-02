@@ -66,7 +66,7 @@ public final class PartyRhythmRideCosmetics {
         var deadpool=ClientCommands.literal("deadpool").executes(c->captureSlot(true,-1,c.getSource()));
         for(int i=0;i<2;i++){final int side=i;deadpool.then(ClientCommands.literal(SIDES[i]).executes(c->captureSlot(true,side,c.getSource())));}
         deadpool.then(ClientCommands.literal("clear").executes(c->clearDeadpool(c.getSource())));root.then(deadpool);
-        root.then(RideCustomSabers.commands());root.then(RideSaberFits.commands());return root;
+        root.then(RideCustomSabers.commands());root.then(RideSaberFits.commands());root.then(RidePassingProps.commands());return root;
     }
     private static void refreshWorld(Minecraft mc){
         if(decodedWorld!=mc.level){decodedWorld=mc.level;for(int i=0;i<2;i++){for(int group=0;group<2;group++){decoded[group][i]=ItemStack.EMPTY;retryAt[group][i]=0;}swingAt[i]=Long.MIN_VALUE;}}
