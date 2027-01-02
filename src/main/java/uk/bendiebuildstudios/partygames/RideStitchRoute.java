@@ -228,13 +228,14 @@ final class RideStitchRoute {
             }
         }
     }
+    static int trackGroundColor(long time,long duration){return palette(TERRAIN,time,duration);}
     static void draw3D(RideScenery3D.Boxes sink,long t,long duration,boolean extreme,double pulse){
         int sky=palette(SKY,t,duration),horizon=palette(HORIZON,t,duration),floor=palette(TERRAIN,t,duration);
         float width=extreme?16.5f:14f,height=14f,far=62;
         sink.floor(-width,GROUND-.14f,-6,width*2,.14f,far+6,floor);
         // Both roadside verges are continuous warm sand for the full visible
         // shell, including the town/hill chapters. Keep water beyond x±8.2.
-        for(int side:new int[]{-1,1})sink.floor(side<0?-8.2f:ROAD_EDGE,GROUND+.001f,-6,8.2f-ROAD_EDGE,.009f,far+6,SAND);
+        for(int side:new int[]{-1,1})sink.floor(side<0?-8.2f:ROAD_EDGE,GROUND+.001f,-6,8.2f-ROAD_EDGE,.009f,far+6,floor);
         sink.add(-width-.08f,GROUND,-6,.08f,height,far+6,sky);sink.add(width,GROUND,-6,.08f,height,far+6,sky);
         sink.add(-width,GROUND,far,width*2,height,.08f,horizon);sink.add(-width,GROUND,-6.08f,width*2,height,.08f,sky);
         sink.add(-width,GROUND+height,-6,width*2,.08f,far+6,sky);
@@ -259,7 +260,7 @@ final class RideStitchRoute {
         if(w<12||h<12)return;
         RideScenery.Paint p=(x,y,bw,bh,c)->{int l=Math.max(0,x),a=Math.max(0,y),r=Math.min(w,x+bw),b=Math.min(h,y+bh);if(r>l&&b>a)out.rect(l,a,r-l,b-a,c);};
         int cx=w/2,hy=h*35/100,near=h*78/100;double max=Math.min(w*.45,h*.69);
-        int sky=palette(SKY,t,duration),horizon=palette(HORIZON,t,duration),floor=SAND;
+        int sky=palette(SKY,t,duration),horizon=palette(HORIZON,t,duration),floor=trackGroundColor(t,duration);
         for(int i=0;i<20;i++){int y=i*hy/20,y2=(i+1)*hy/20;p.rect(0,y,w,y2-y,mix(sky,horizon,i/19.0));}
         p.rect(0,hy,w,h-hy,floor);
         // Layered ocean wedge, gentle foam lines, and distant island silhouettes.

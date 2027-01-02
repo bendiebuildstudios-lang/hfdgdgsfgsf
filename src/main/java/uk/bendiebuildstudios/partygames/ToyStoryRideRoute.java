@@ -10,7 +10,7 @@ import java.util.List;
 final class ToyStoryRideRoute {
     private ToyStoryRideRoute(){}
     private static final double SPEED=.0064;
-    private static final float FLOOR=-1.64f,NEAR=-4f,FAR=47f,LANE=1.85f;
+    private static final float FLOOR=-1.64f,NEAR=-20f,FAR=47f,LANE=1.85f;
     private static final int WHITE=0xfff6eee0,INK=0xff263140,WOOD=0xffac7549,RED=0xffd9574f,BLUE=0xff4d85bd,YELLOW=0xffefc34c,GREEN=0xff82b953,PURPLE=0xff946fbd;
     private record Palette(int sky,int floor,int wall,int trim,int accent,int ceiling){}
     private static final Palette[] PALETTES={
@@ -309,11 +309,34 @@ final class ToyStoryRideRoute {
         if(x+w>LANE)p.add(LANE,y,lo,x+w-LANE,h,hi-lo,color);
     }
     private static void clipFloor(Sink p,float x,float y,float z,float w,float h,float d,int c){float lo=Math.max(NEAR,z),hi=Math.min(FAR,z+d);if(hi>lo&&w>0&&h>0)p.floor(x,y,lo,w,h,hi-lo,c);}
+    private static float roomHeight(int family,boolean extreme){return family==0||family==5?8.1f:family==2?7.4f:extreme?14f:11.3f;}
+    private static float roomWidth(int family,float width){return family==0||family==5?9.6f:width;}
+    /** The annular transition wall fills the difference between adjacent
+     * ceiling heights and wall widths, not the doorway or the note corridor. */
+    private static void seam(Sink p,int from,int to,float z,float width,boolean extreme){
+        float a=roomWidth(from,width),b=roomWidth(to,width),wa=Math.min(a,b),wb=Math.max(a,b);
+        float ha=roomHeight(from,extreme),hb=roomHeight(to,extreme),lo=Math.min(ha,hb),hi=Math.max(ha,hb);
+        int c=PALETTES[to].wall;
+        if(wb-wa>.01f){
+            clip(p,-wb-.08f,FLOOR-.19f,z-.075f,wb-wa+.08f,hi+.29f,.15f,c);
+            clip(p,wa,FLOOR-.19f,z-.075f,wb-wa+.08f,hi+.29f,.15f,c);
+        }
+        if(hi-lo>.01f)clip(p,-wa-.08f,FLOOR+lo,z-.075f,2*wa+.16f,hi-lo+.10f,.15f,c);
+    }
+    /** Plain end extensions fill the entire rear/front view before and after
+     * the finite route, independently of props and moving chapter decoration. */
+    private static void extension(Sink p,int family,float start,float length,float width,boolean extreme){
+        if(length<=0)return;Palette a=PALETTES[family];float h=roomHeight(family,extreme),w=roomWidth(family,width);
+        clipFloor(p,-w-.08f,FLOOR-.19f,start,w*2+.16f,.14f,length,a.floor);
+        clip(p,-w-.08f,FLOOR-.19f,start,.09f,h+.29f,length,a.wall);
+        clip(p,w-.01f,FLOOR-.19f,start,.09f,h+.29f,length,a.wall);
+        clip(p,-w-.08f,FLOOR+h,start,w*2+.16f,.10f,length,a.ceiling);
+    }
     private static void shell(Sink p,int family,int v,float start,float length,float width,boolean extreme){
-        Palette a=PALETTES[family];float h=family==0||family==5?8.1f:family==2?7.4f:extreme?14f:11.3f;
-        float end=start+length;clipFloor(p,-width,FLOOR-.19f,start,width*2,.14f,length,a.floor);
-        clip(p,-width-.08f,FLOOR,start,.08f,h,length,a.wall);clip(p,width,FLOOR,start,.08f,h,length,a.wall);
-        clip(p,-width,h+FLOOR,start,width*2,.10f,length,a.ceiling);
+        Palette a=PALETTES[family];float h=roomHeight(family,extreme);
+        float end=start+length;clipFloor(p,-width-.08f,FLOOR-.19f,start,width*2+.16f,.14f,length,a.floor);
+        clip(p,-width-.08f,FLOOR-.19f,start,.09f,h+.29f,length,a.wall);clip(p,width-.01f,FLOOR-.19f,start,.09f,h+.29f,length,a.wall);
+        clip(p,-width-.08f,h+FLOOR,start,width*2+.16f,.10f,length,a.ceiling);
         for(int side:new int[]{-1,1}){
             float left=side<0?-width:LANE;clipFloor(p,left,FLOOR-.045f,start,width-LANE,.04f,length,shade(a.floor,.86));
             float edge=side*width;float wx=side<0?edge:edge-.10f;
@@ -370,13 +393,13 @@ final class ToyStoryRideRoute {
     }
     private static void scenery(long time,long duration,boolean extreme,boolean shells,Sink sink){
         double length=span(duration);int count=rooms(duration);double t=Math.min(Math.max(0,time)*SPEED,count*length-.1);
-        int first=Math.max(0,(int)Math.floor((t+NEAR)/length)),last=Math.min(count-1,(int)Math.floor((t+FAR)/length));
+        int first=Math.max(0,(int)Math.floor((t-4)/length)),last=Math.min(count-1,(int)Math.floor((t+FAR)/length));
         Sink p=(x,y,z,w,h,d,c)->clip(sink,x,y,z,w,h,d,c);
         float width=extreme?15f:12f;var unique=shells?java.util.Set.<Integer>of():unique2D(duration);
         for(int index=first;index<=last;index++){
             float start=(float)(index*length-t),span=(float)length;int family=chapter(index,count),v=variant(index,count);
             float roomWidth=shells&&(family==0||family==5)?9.6f:width;
-            if(shells)shell(sink,family,v,start,span,roomWidth,extreme);
+            if(shells){shell(sink,family,v,start,span,roomWidth,extreme);if(index+1<count)seam(sink,family,chapter(index+1,count),start+span,width,extreme);}
             else{
                 // 2D has moving dimensional doorway frames and side architecture but no full opaque shell.
                 if(start+span>NEAR&&start+span<FAR){var a=PALETTES[family];p.add(-4.25f,FLOOR,start+span-.15f,1.1f,5.0f,.30f,a.trim);p.add(3.15f,FLOOR,start+span-.15f,1.1f,5.0f,.30f,a.trim);p.add(-4.25f,3.5f,start+span-.15f,8.5f,.50f,.30f,a.accent);}
@@ -407,7 +430,15 @@ final class ToyStoryRideRoute {
             }
         }
         // End cap only beyond the sightline. Never a board in front of gameplay.
-        if(shells){int firstFamily=chapter(Math.min(count-1,first),count),lastFamily=chapter(Math.max(0,last),count);var firstColor=PALETTES[firstFamily];float a=firstFamily==0||firstFamily==5?9.6f:width,b=lastFamily==0||lastFamily==5?9.6f:width;sink.add(-a,FLOOR,NEAR,a*2,15f,.05f,firstColor.wall);var end=PALETTES[lastFamily];sink.add(-b,FLOOR,FAR-.01f,b*2,15f,.01f,end.sky);}
+        if(shells){
+            int firstFamily=chapter(Math.min(count-1,first),count),lastFamily=chapter(Math.max(0,last),count);
+            float a=roomWidth(firstFamily,width),b=roomWidth(lastFamily,width);
+            float start=(float)(first*length-t),endZ=(float)((last+1)*length-t);
+            if(start>NEAR)extension(sink,firstFamily,NEAR,start-NEAR,width,extreme);
+            if(endZ<FAR)extension(sink,lastFamily,endZ,FAR-endZ,width,extreme);
+            sink.add(-a-.08f,FLOOR-.19f,NEAR,a*2+.16f,roomHeight(firstFamily,extreme)+.29f,.06f,PALETTES[firstFamily].wall);
+            sink.add(-b-.08f,FLOOR-.19f,FAR-.06f,b*2+.16f,roomHeight(lastFamily,extreme)+.29f,.06f,PALETTES[lastFamily].wall);
+        }
     }
     static void draw3D(RideScenery3D.Boxes target,long time,long duration,boolean extreme,double pulse){
         scenery(time,duration,extreme,true,new Sink(){public void add(float x,float y,float z,float w,float h,float d,int c){target.add(x,y,z,w,h,d,c);}public void floor(float x,float y,float z,float w,float h,float d,int c){target.floor(x,y,z,w,h,d,c);}});

@@ -22,10 +22,14 @@ public class RideTrackGeometrySmoke {
             check(floor.isEmpty(),"floor off leaves no extra gray geometry");
             RideTrackGeometry.floor((x,y,z,w,h,d,c)->floor.add(new Box(x,y,z,w,h,d,c)),shortTrack,0,true);
             check(floor.stream().filter(b->b.c()==0xff77777b).count()==2,"unbroken gray side floor");
-            check(floor.stream().allMatch(b->b.z()>=rear-.001&&b.z()+b.d()<=(shortTrack?8:30.9)+.001&&(b.x()+b.w()<=-1.24f+.001||b.x()>=1.24f-.001)),"side floor does not enter lanes");
+            check(floor.stream().allMatch(b->b.z()>=rear-.001&&b.z()+b.d()<=(shortTrack?8:30.9)+.001&&b.y()+b.h()<=-1.60f&&b.x()>=-2.101f&&b.x()+b.w()<=2.101f),"full floor stays below rails and inside its width");
             List<Box> movingFloor=new ArrayList<>();
             RideTrackGeometry.floor((x,y,z,w,h,d,c)->movingFloor.add(new Box(x,y,z,w,h,d,c)),shortTrack,RideTrackGeometry.distance(20),true);
             check(!movingFloor.equals(floor),"floor panel seams animate");
+            check(floor.stream().anyMatch(b->b.x()==-1.24f&&b.w()==2.48f&&b.y()==-1.69f),"continuous base directly below rails");
+            check(floor.stream().anyMatch(b->b.x()==-1.24f&&b.y()==-1.615f&&movingFloor.stream().noneMatch(b::equals)),"center panel also moves");
+            List<Box> themed=new ArrayList<>();RideTrackGeometry.floor((x,y,z,w,h,d,c)->themed.add(new Box(x,y,z,w,h,d,c)),shortTrack,0,true,0xffebd3a3);
+            check(themed.stream().anyMatch(b->b.x()==-1.24f&&b.c()==0xffebd3a3),"center preserves original themed color");
         }
         for(int yaw=0;yaw<360;yaw++){
             double angle=Math.toRadians(yaw),sin=Math.sin(angle),cos=Math.cos(angle);

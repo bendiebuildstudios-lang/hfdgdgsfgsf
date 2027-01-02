@@ -1208,7 +1208,7 @@ public final class PartyRhythmRide {
         RideShop.overlay(g,w,h,t,scenery);
         int cx=w/2,hy=h*35/100,nearY=h*78/100;double max=Math.min(w*.45,h*.69);
         boolean boat=scenery==RideScenery.DISNEY_PIRATES,film=scenery.collectionOnly()||scenery==RideScenery.DEADPOOL;
-        if(!boat&&scenery!=RideScenery.ROOMS)drawRoad(g,cx,hy,nearY,h,max);
+        if(!boat&&scenery!=RideScenery.ROOMS)drawRoad(g,cx,hy,nearY,h,max,surfaceDistance,scenery==RideScenery.DISNEY_STITCH?RideStitchRoute.trackGroundColor(t,game.chart().durationMs()):0xff282b36);
         else if(boat)for(int i=0;i<14;i++){double a=1-(i-(Math.max(0,t)%420)/420d)/14d,k=a*a;int yy=hy+(int)((nearY-hy)*k),xx=(int)(max*(.15+.80*k)),len=Math.max(1,(int)(14*k));for(int side:new int[]{-1,1})rect(g,cx+side*xx-len/2,yy,len,Math.max(1,(int)(2*k)),0x9966c3d5);}
         // Tiny streaks live outside the two gameplay rails; depth brings them toward the rider.
         int sparkBudget=scenery==RideScenery.MEGAPARTY?16:RhythmRideEffects.MAX_SPARKS,sparksDrawn=0;
@@ -1245,12 +1245,15 @@ public final class PartyRhythmRide {
     }
     /** Join adjacent perspective rows into bounded, connected strips.
      * This reduces GuiRenderState nodes at high resolution without touching notes. */
-    private static void drawRoad(GuiGraphicsExtractor g,int cx,int hy,int nearY,int end,double max){
+    private static void drawRoad(GuiGraphicsExtractor g,int cx,int hy,int nearY,int end,double max,double distance,int centerColor){
         // Fully opaque, perspective-correct track bed from the horizon to the viewport edge.
         // Bounded strips match rail projection; the scenery never shows through the lanes.
         int den=Math.max(1,nearY-hy),step=Math.max(1,(end-hy+119)/120);
         for(int y=hy;y<end;y+=step){int h=Math.min(step,end-y);double f=(y+h-1-hy)/(double)den;int half=(int)(max*(.055+1.02*f));
-            rect(g,cx-half,y,half*2,h,0xff282b36);
+            double z=18*(1-Math.sqrt(Math.max(0,f)))*RideTrackGeometry.SLEEPER_SPACING+distance;
+            double phase=((z%2.7)+2.7)%2.7;
+            int color=phase<.11?RideTrackGeometry.shade(centerColor,.74f):Math.floorMod((long)Math.floor(z/2.7),2)==0?centerColor:RideTrackGeometry.shade(centerColor,.91f);
+            rect(g,cx-half,y,half*2,h,color);
             int shoulder=Math.max(1,(int)(3*f));rect(g,cx-half,y,shoulder,h,0xff58606a);rect(g,cx+half-shoulder,y,shoulder,h,0xff58606a);
         }
     }
@@ -1456,7 +1459,8 @@ public final class PartyRhythmRide {
         RideScenery scenery=currentTheme();var renderLights=lightTimeline.forParty(scenery==RideScenery.MEGAPARTY);double pulse=renderLights.pulse(t);
         long scenicDuration=game==null?180000L:game.chart().durationMs();
         double trackDistance=scenery==RideScenery.DISNEY_CARS?RideCarsRoute.distance(t,scenicDuration):scenery==RideScenery.HILLS?RideRouteVisual.hillDistance(t):RideTrackGeometry.distance(t);
-        RideScenery3D.Boxes rawScenicSink=new RideScenery3D.Boxes(){public void add(float x,float y,float z,float w,float h,float d,int color){((color>>>24)==255?boxes:effects).add(new RenderBox(x,y,z,w,h,d,color));}public void floor(float x,float y,float z,float w,float h,float d,int color){add(x,y,z,w,h,d,color);}};
+        int[] centerGround={0xff454954};boolean[] centerSeen={false};
+        RideScenery3D.Boxes rawScenicSink=new RideScenery3D.Boxes(){public void add(float x,float y,float z,float w,float h,float d,int color){((color>>>24)==255?boxes:effects).add(new RenderBox(x,y,z,w,h,d,color));}public void floor(float x,float y,float z,float w,float h,float d,int color){if(!centerSeen[0]&&x<=-1.24f&&x+w>=1.24f&&z<=0&&z+d>=0&&y+h>=-2.2f&&y+h<=-1.55f&&(color>>>24)==255){centerGround[0]=color;centerSeen[0]=true;}add(x,y,z,w,h,d,color);}};
         RideScenery3D.Boxes scenicSink=RideSurfaceFlow.decorate3D(scenery,rawScenicSink,trackDistance);
         boolean boat=scenery==RideScenery.DISNEY_PIRATES,film=scenery.collectionOnly()||scenery==RideScenery.DEADPOOL;
         if(RideAdventureRoutes.supports(scenery.name()))RideAdventureRoutes.draw3D(scenery.name(),scenicSink,(id,x,y,z)->nativeBlocks.add(new NativeRideBlock(id,x,y,z)),t,scenicDuration);
@@ -1464,7 +1468,7 @@ public final class PartyRhythmRide {
         else RideScenery3D.draw(scenery,scenicSink,t,pulse,scenicDuration);
         RideAuthoredLights.draw3D(rawScenicSink,t,renderLights);
         if(game!=null&&finishedAt>0&&finishTheme!=null)RideEndSequence.draw3D(finishTheme.name(),rawScenicSink::add,System.currentTimeMillis()-finishedAt);
-        if(!boat&&scenery!=RideScenery.MEGAPARTY&&scenery!=RideScenery.ROOMS)RideTrackGeometry.floor((x,y,z,w,h,d,c)->boxes.add(new RenderBox(x,y,z,w,h,d,c)),shortTrack,trackDistance,true);
+        if(!boat&&scenery!=RideScenery.MEGAPARTY&&scenery!=RideScenery.ROOMS)RideTrackGeometry.floor((x,y,z,w,h,d,c)->boxes.add(new RenderBox(x,y,z,w,h,d,c)),shortTrack,trackDistance,true,scenery==RideScenery.DISNEY_STITCH?RideStitchRoute.trackGroundColor(t,scenicDuration):centerGround[0]);
         // A virtual, stationary cart surrounds the player's actual viewpoint. Rail scenery
         // travels underneath it, while a tiny chassis vibration suggests movement.
         if(game!=null&&boat){

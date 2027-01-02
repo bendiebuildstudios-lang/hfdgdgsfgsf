@@ -47,9 +47,21 @@ public final class RideInfinityWarSmoke {
         java.util.HashSet<Integer> uniqueTypes=new java.util.HashSet<>();
         for(long start=0;start<Math.round(duration*.0064/12.8);start++){
             java.util.HashSet<Integer> visible=new java.util.HashSet<>();
-            for(long i=start;i<start+5;i++)for(int side:new int[]{-1,1}){int kind=RideInfinityWarRoute.visibleCharacter2D(i,side,duration);if(kind!=0){if(!visible.add(kind))throw new AssertionError("Duplicated named actor in visible window");uniqueTypes.add(kind);}}
+            for(long i=start;i<start+5;i++)for(int side:new int[]{-1,1}){int kind=RideInfinityWarRoute.visibleVisualKind(i,side,duration),actor=RideInfinityWarRoute.visibleCharacter2D(i,side,duration);if(kind!=0&&!visible.add(kind))throw new AssertionError("Duplicated named actor/portal in visible window");if(actor!=0)uniqueTypes.add(actor);}
         }
-        if(uniqueTypes.size()!=4)throw new AssertionError("Missing named 2D character schedule");
+        if(uniqueTypes.size()!=5)throw new AssertionError("Missing named 2D character schedule");
+        java.util.HashSet<Long> worldShapes=new java.util.HashSet<>();
+        for(int ch=0;ch<6;ch++){
+            long[] signature={1};int[] count={0};java.util.HashSet<Integer> palette=new java.util.HashSet<>();
+            final int chapter=ch;long time=Math.round((ch+.5)*duration/6);
+            RideInfinityWarWorld.draw3D(ch,(x,y,z,w,h,d,c)->{
+                signature[0]=31*signature[0]+java.util.Objects.hash(x,y,z,w,h,d);count[0]++;palette.add(c);
+            },time);
+            if(!worldShapes.add(signature[0])||count[0]<40||palette.size()<6)throw new AssertionError("Chapter environment must have genuine unique geometry "+chapter);
+            int[] colors={0};
+            RideInfinityWarWorld.draw2D(ch,(x,y,w,h,c)->{if(c==RideInfinityWarWorld.accent(chapter))colors[0]++;},640,360,time);
+        }
+        if(worldShapes.size()!=6)throw new AssertionError("Distinct 3D background models required");
         if(chapters.size()!=6||Math.abs(RideInfinityWarRoute.z(10,1000)-RideInfinityWarRoute.z(10,2000)-6.4)>0.001)throw new AssertionError("route progression");
         System.out.println("Infinity War route smoke passed: max2D="+max2+", max3D="+max3);
     }

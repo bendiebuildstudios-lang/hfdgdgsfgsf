@@ -301,14 +301,38 @@ final class RideInfinityWarRoute {
             quinjet(jet);
         }
     }
+    private static final int CAP_BLUE=0xff2e4f7c,CAP_RED=0xffb52d3e,CAP_WHITE=0xffe9e3d5;
+    private static void captainAmerica(Shape p,int rock,int accent,int v){
+        block(p,0,.02f,0,2.8f,.22f,2.15f,shade(rock,.7));
+        for(int side:SIDES){
+            block(p,side*.27f,.24f,0,.40f,.79f,.45f,CAP_BLUE);
+            block(p,side*.27f,.24f,-.09f,.43f,.23f,.61f,0xff474b56);
+            block(p,side*.56f,1.06f,-.02f,.27f,.58f,.33f,CAP_BLUE);
+            block(p,side*.63f,.88f,-.16f,.28f,.30f,.33f,CAP_RED);
+        }
+        block(p,0,1.02f,0,1.02f,.72f,.53f,CAP_BLUE);
+        for(int j=-2;j<=2;j++)block(p,j*.16f,1.02f,-.29f,.10f,.25f,.055f,j%2==0?CAP_RED:CAP_WHITE);
+        block(p,0,1.49f,-.29f,.32f,.12f,.055f,CAP_WHITE);block(p,0,1.37f,-.30f,.12f,.33f,.06f,CAP_WHITE);
+        block(p,0,1.75f,0,.63f,.67f,.59f,CAP_BLUE);
+        block(p,0,1.76f,-.32f,.43f,.31f,.06f,0xffd6ab87);
+        for(int side:SIDES)block(p,side*.16f,2.11f,-.335f,.13f,.075f,.04f,CAP_WHITE);
+        block(p,0,2.30f,-.32f,.14f,.15f,.06f,CAP_WHITE);
+        // Round vibranium shield carried in front, concentric rings, star hub.
+        for(int row=-4;row<=4;row++){float y=1.35f+row*.125f,outer=(float)Math.sqrt(1-row*row/22.0)*1.20f;
+            block(p,-.53f,y,-.51f,outer,.13f,.10f,CAP_RED);
+            if(Math.abs(row)<4)block(p,-.53f,y,-.57f,outer*.70f,.13f,.045f,CAP_WHITE);
+            if(Math.abs(row)<3)block(p,-.53f,y,-.61f,outer*.43f,.13f,.045f,CAP_BLUE);
+        }
+        block(p,-.53f,1.35f,-.65f,.32f,.075f,.045f,CAP_WHITE);block(p,-.53f,1.24f,-.65f,.075f,.31f,.045f,CAP_WHITE);
+    }
     private static void worldObject(Shape p,int chapter,int variant){
         int rock=COLORS[chapter][3],accent=COLORS[chapter][4];
         switch(chapter){
             case 0->{if(variant%3==0)portal(p,rock,accent,variant);else if(variant==1||variant==4)spiderMan(p,rock,accent,variant);else debris(p,rock,accent,variant);}
             case 1->{if(variant%3==0)forge(p,rock,accent,variant);else if(variant%3==1)ridge(p,rock,accent,variant);else debris(p,rock,accent,variant);}
-            case 2->{if(variant%3==0)portal(p,rock,accent,variant);else if(variant%3==1)titan(p,rock,accent,variant);else if(variant==2)strange(p,rock,accent,variant);else ridge(p,rock,accent,variant);}
+            case 2->{if(variant%3==0)debris(p,rock,accent,variant);else if(variant%3==1)titan(p,rock,accent,variant);else if(variant==2)strange(p,rock,accent,variant);else ridge(p,rock,accent,variant);}
             case 3->{if(variant%3==0)wakandaTemple(p,rock,accent,variant);else if(variant%3==1)shield(p,rock,accent,variant);else if(variant==2)hulkRoof(p,rock,accent,variant);else hillside(p,rock,accent,variant);}
-            case 4->{if(variant%3==0)shield(p,rock,accent,variant);else if(variant==1)wakandaTemple(p,rock,accent,variant);else if(variant==4)hulkRoof(p,rock,accent,variant);else thanos(p,rock,accent,variant);}
+            case 4->{if(variant==0)captainAmerica(p,rock,accent,variant);else if(variant%3==0)shield(p,rock,accent,variant);else if(variant==1)wakandaTemple(p,rock,accent,variant);else if(variant==4)hulkRoof(p,rock,accent,variant);else thanos(p,rock,accent,variant);}
             default->{if(variant%3==0)gauntlet(p,rock,accent,variant);else if(variant%3==1)thanos(p,rock,accent,variant);else portal(p,rock,accent,variant);}
         }
     }
@@ -317,21 +341,24 @@ final class RideInfinityWarRoute {
         if(c==2&&variant==2)return 2;
         if(c==3&&variant==2||c==4&&variant==4)return 3;
         if(c==4&&(variant==2||variant==5)||c==5&&variant%3==1)return 4;
+        if(c==4&&variant==0)return 5;
         return 0;
     }
     /** Absolute route placement, not a camera-dependent nearest-actor swap.
      * No second copy can sit within five stations (64 blocks) of its first. */
+    private static int visualKind(int c,int v){int actor=uniqueCharacter(c,v);if(actor!=0)return actor;return c==0&&v%3==0||c==5&&v%3==2?2:0;}
     static boolean uniqueAt2D(long n,int side,long duration){
-        int c=chapter(arrival(n),duration),v=(int)Math.floorMod(n+(side>0?1:0),6),kind=uniqueCharacter(c,v);
+        int c=chapter(arrival(n),duration),v=(int)Math.floorMod(n+(side>0?1:0),6),kind=visualKind(c,v);
         if(kind==0)return true;long previous=-100;
         for(long q=0;q<=n;q++)for(int s:SIDES){
             int qChapter=chapter(arrival(q),duration),qVariant=(int)Math.floorMod(q+(s>0?1:0),6);
-            if(uniqueCharacter(qChapter,qVariant)!=kind)continue;
+            if(visualKind(qChapter,qVariant)!=kind)continue;
             boolean selected=q-previous>=5;
             if(q==n&&s==side)return selected;
             if(selected)previous=q;
         }return false;
     }
+    static int visibleVisualKind(long n,int side,long duration){int c=chapter(arrival(n),duration),v=(int)Math.floorMod(n+(side>0?1:0),6);return uniqueAt2D(n,side,duration)?visualKind(c,v):0;}
     static int visibleCharacter2D(long n,int side,long duration){int c=chapter(arrival(n),duration),v=(int)Math.floorMod(n+(side>0?1:0),6);return uniqueAt2D(n,side,duration)?uniqueCharacter(c,v):0;}
     private static void station(Shape p,long n,long duration,float z,boolean extreme){station(p,n,duration,z,extreme,false);}
     private static void station(Shape p,long n,long duration,float z,boolean extreme,boolean flat){
@@ -340,50 +367,39 @@ final class RideInfinityWarRoute {
             int v=(int)Math.floorMod(n+(side>0?1:0),6);
             float x=side*(extreme?5.6f:5.1f),scale=v%2==0?1.12f:1f;
             Shape near=(a,b,d,w,h,len,color)->p.b(x+a*scale,-1.64f+b*scale,z+d,w*scale,h*scale,len,color);
-            if(flat&&!uniqueAt2D(n,side,duration)){
+            if(!uniqueAt2D(n,side,duration)){
                 // Preserve distinct set dressing in a gated character slot.
                 if(c==0)tech(near,COLORS[c][3],COLORS[c][4],v);
                 else if(c==2)forge(near,COLORS[c][3],COLORS[c][4],v);
                 else if(c==3||c==4&&v==4)hillside(near,COLORS[c][3],COLORS[c][4],v);
                 else titan(near,COLORS[c][3],COLORS[c][4],v);
             }else worldObject(near,c,v);
-            if(extreme||v%3==1){
-                float farX=side*(extreme?11.4f:9.7f);
-                Shape far=(a,b,d,w,h,len,col)->p.b(farX+a*.86f,-1.64f+b*.93f,z+d+3.2f,w*.86f,h*.93f,len,shade(col,.86));
-                if(c<=2)ridge(far,COLORS[c][3],COLORS[c][4],v);else hillside(far,COLORS[c][3],COLORS[c][4],v);
-            }
+
         }
     }
     static void draw3D(RideScenery3D.Boxes p,long time,long duration,boolean extreme,double pulse){
-        float width=extreme?15f:12.5f,ceiling=extreme?15:12;
-        int sky=color(time,duration,0),horizon=color(time,duration,1),floor=color(time,duration,2);
-        p.floor(-width,-1.84f,-4,width*2,.14f,51,floor);
-        p.add(-width-.08f,-1.72f,-4,.08f,ceiling,51,sky);p.add(width,-1.72f,-4,.08f,ceiling,51,sky);
-        p.add(-width,-1.72f,47,width*2,ceiling,.08f,horizon);p.add(-width,-1.72f,-4.1f,width*2,ceiling,.08f,sky);p.add(-width,ceiling-1.72f,-4,width*2,.08f,51,sky);
-        for(int s:SIDES)p.floor(s<0?-width:1.85f,-1.69f,-4,width-1.85f,.035f,51,shade(floor,.85));
+        int chapterNow=chapter(time,duration);
+        RideInfinityWarWorld.draw3D(chapterNow,p,time);
         long first=Math.max(0,(long)Math.floor((Math.max(0,time)*SPEED-4)/SPACING));
         Shape sink=(x,y,z,w,h,d,c)->{if(z+d>=-4&&z<47)p.add(x,y,z,w,h,d,c);};
         for(long n=first;n<=first+4;n++){float z=z(n,time);if(z>=-4&&z<=46)station(sink,n,duration,z,extreme);}
         flyby(sink,time,duration);jetFlyby(sink,time,duration);
-        // Distant celestial discs and colored points, never occupying hit lanes.
-        for(int i=0;i<9;i++){float x=SIDES[i%2]*(5.2f+(i%4)*1.75f),y=5.3f+(i%3)*1.4f;float s=.07f+(i%3)*.055f;p.add(x,y,43-i*.15f,s,s,.08f,mix(horizon,COLORS[chapter(time,duration)][4],.75));}
-        float moonX=chapter(time,duration)%2==0?-8.5f:8.5f;
-        for(int j=-3;j<=3;j++){float w=(float)Math.sqrt(1-j*j/16.0)*3.6f;p.add(moonX-w/2,7.5f+j*.45f,45,w,.45f,.12f,mix(horizon,ORANGE,.55));}
+
     }
     static void draw2D(RideScenery.Paint target,int w,int h,long time,long duration,double pulse){
         if(w<12||h<12)return;
         RideScenery.Paint p=(x,y,a,b,c)->{int x0=Math.max(0,x),y0=Math.max(0,y),x1=Math.min(w,x+a),y1=Math.min(h,y+b);if(x1>x0&&y1>y0)target.rect(x0,y0,x1-x0,y1-y0,c);};
         int hy=h*35/100,cx=w/2,sky=color(time,duration,0),horizon=color(time,duration,1),floor=color(time,duration,2);
-        for(int i=0;i<18;i++){int y=i*hy/18,y1=(i+1)*hy/18;p.rect(0,y,w,y1-y,mix(sky,horizon,i/17.0));}
-        p.rect(0,hy,w,h-hy,floor);
-        int moonX=chapter(time,duration)%2==0?w*20/100:w*80/100,r=Math.max(2,h/17);
-        for(int j=-6;j<=6;j++){int bw=Math.max(1,(int)(r*Math.sqrt(1-j*j/49.0))),yy=h/9+j*r/7;p.rect(moonX-bw,yy,2*bw+1,Math.max(1,r/7+1),mix(horizon,ORANGE,.55));}
-        for(int i=0;i<16;i++){int x=(i*107+33)%w,y=(i*47+11)%Math.max(1,hy);if(Math.abs(x-cx)>w/5)p.rect(x,y,Math.max(1,h/250),Math.max(1,h/250),mix(horizon,TEAL,.65));}
-        float unit=Math.min(w*.056f,h*.10f);
+        RideInfinityWarWorld.draw2D(chapter(time,duration),p,w,h,time);
+        float unit=Math.min(w*.056f,h*.10f),max=(float)Math.min(w*.45,h*.69);int nearY=h*78/100;
         Shape projected=(x,y,z,bw,bh,bd,col)->{
-            float k=2.7f/(2.7f+Math.max(0,z+1f)),s=unit*(.65f+2.15f*k)*k;
-            int xx=Math.round(cx+x*s),yy=Math.round(hy+h*.43f*k-(y+1.64f+bh)*s);
-            p.rect(xx,yy,Math.max(1,Math.round(bw*s)),Math.max(1,Math.round(bh*s)),col);
+            float progress=1-Math.max(0,Math.min(1,(z+1)/47f)),k=.035f+.965f*progress*progress,s=unit*(.13f+1.18f*k);
+            int side=x+bw*.5f>=0?1:-1,edge=(int)Math.ceil(max*(.055+1.02*k))+2;
+            float ground=hy+(nearY-hy)*k;
+            int xx=Math.round(cx+side*(edge+s*1.70f)+(x-side*5.2f)*s),yy=Math.round(ground-(y+1.64f+bh)*s);
+            int right=xx+Math.max(1,Math.round(bw*s));
+            if(side<0)right=Math.min(right,cx-edge);else xx=Math.max(xx,cx+edge);
+            if(right>xx)p.rect(xx,yy,right-xx,Math.max(1,Math.round(bh*s)),col);
         };
         long first=Math.max(0,(long)Math.floor((Math.max(0,time)*SPEED-4)/SPACING));
         for(long n=first+4;n>=first;n--){float z=z(n,time);if(z>=-1&&z<=46)station(projected,n,duration,z,false,true);}

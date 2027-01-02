@@ -36,20 +36,30 @@ final class RideTrackGeometry {
             for(float x:new float[]{-.622f,.538f})out.add(x-.02f,-1.497f,a,.134f,.103f,Math.min(.075f,b-a),0xff827b89);
         }
     }
+    static int shade(int c,float f){return 0xff000000|((int)(((c>>>16)&255)*f)<<16)|((int)(((c>>>8)&255)*f)<<8)|(int)((c&255)*f);}
     /** The gray floor stays unbroken while shallow panel lines stream under the
      * cart. Alternating shades of the existing gray preserve the themed scenery. */
     static void floor(Sink out,boolean shortTrack,double distance,boolean visible){
+        floor(out,shortTrack,distance,visible,0xff454954);
+    }
+    static void floor(Sink out,boolean shortTrack,double distance,boolean visible,int centerColor){
         if(!visible)return;
         float lo=rear(shortTrack),hi=floorFront(shortTrack);
         // Base is fixed, so no opening or flicker when a segment wraps.
         for(float x:new float[]{-2.10f,1.24f})out.add(x,-1.69f,lo,.86f,.075f,hi-lo,0xff77777b);
+        // Center beneath both rails uses the original scenery colour, and travels in the same phase.
+        out.add(-1.24f,-1.69f,lo,2.48f,.075f,hi-lo,centerColor);
         final double spacing=2.7;
         double p=phase(distance,spacing);
         for(double z=Math.floor((lo+p)/spacing)*spacing-p;z<hi;z+=spacing){
             float a=(float)Math.max(lo,z),b=(float)Math.min(hi,z+spacing-.055);
-            if(b>a)for(float x:new float[]{-2.10f,1.24f})out.add(x,-1.615f,a,.86f,.004f,b-a,0xff808084);
+            if(b>a){for(float x:new float[]{-2.10f,1.24f})out.add(x,-1.615f,a,.86f,.004f,b-a,0xff808084);
+                int shade=Math.floorMod((long)Math.floor((z+distance)/spacing),2)==0?centerColor:shade(centerColor,.94f);
+                out.add(-1.24f,-1.615f,a,2.48f,.004f,b-a,shade);}
+
             float seam=(float)Math.max(lo,z+spacing-.055),end=(float)Math.min(hi,z+spacing);
-            if(end>seam)for(float x:new float[]{-2.10f,1.24f})out.add(x,-1.615f,seam,.86f,.004f,end-seam,0xff5e6065);
+            if(end>seam){for(float x:new float[]{-2.10f,1.24f})out.add(x,-1.615f,seam,.86f,.004f,end-seam,0xff5e6065);
+                out.add(-1.24f,-1.615f,seam,2.48f,.004f,end-seam,shade(centerColor,.76f));}
         }
     }
 }
