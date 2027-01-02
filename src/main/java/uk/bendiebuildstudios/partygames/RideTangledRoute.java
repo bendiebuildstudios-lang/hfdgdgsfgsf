@@ -10,6 +10,7 @@ import java.util.List;
 final class RideTangledRoute {
     private RideTangledRoute(){}
     private static final double SPEED=.0064;
+    private static final int[] SIDES={-1,1};
     private static final float FLOOR=-1.68f,NEAR=-4f,FAR=49f,LANE=1.85f;
     private static final int WOOD=0xff926447,CREAM=0xffe8d2a8,PURPLE=0xff8871b0,PLUM=0xff695785,GOLD=0xffe6b65a,GREEN=0xff709455,LEAF=0xff477b52,STONE=0xffa2a59a,WHITE=0xfff2e6cb,INK=0xff4a4347;
     private record Palette(int sky,int haze,int ground,int wall,int accent){}
@@ -145,57 +146,126 @@ final class RideTangledRoute {
         lantern(p,-.36f,2.03f,0,.46f);lantern(p,.36f,2.03f,0,.46f);
         flowers(p,n);
     }
+    private static final int RAPUNZEL_GOWN=0xffae78c3,PASCAL_GREEN=0xff91bd54;
+    private static void rapunzel(Sink p,int n){
+        // Small distinctive lavender gown, gold hair and balcony-facing face.
+        obj(p,0,0,0,.68f,.88f,.58f,RAPUNZEL_GOWN);obj(p,0,.88f,0,.43f,.51f,.40f,0xffc398d4);
+        for(int s:new int[]{-1,1}){obj(p,s*.28f,.91f,0,.16f,.38f,.20f,0xffd6a8e0);obj(p,s*.32f,.87f,-.06f,.15f,.16f,.20f,0xffffd5b6);}
+        obj(p,0,1.39f,0,.42f,.48f,.40f,0xffffd5b6);obj(p,0,1.74f,.02f,.48f,.16f,.47f,GOLD);
+        obj(p,-.22f,1.41f,.02f,.14f,.42f,.42f,GOLD);obj(p,.23f,1.31f,.03f,.16f,.53f,.42f,GOLD);
+        for(int j=0;j<4;j++)obj(p,.24f+.035f*j,1.24f-j*.23f,.04f,.12f,.24f,.15f,GOLD);
+        for(int side:new int[]{-1,1})obj(p,side*.10f,1.60f,-.21f,.045f,.055f,.03f,INK);
+    }
+    private static void pascal(Sink p,int n){
+        obj(p,0,0,0,1.55f,.38f,.66f,WOOD);obj(p,0,.38f,0,.49f,.33f,.38f,PASCAL_GREEN);
+        obj(p,.25f,.52f,-.10f,.40f,.35f,.39f,PASCAL_GREEN);
+        obj(p,.33f,.70f,-.31f,.13f,.14f,.08f,WHITE);obj(p,.36f,.73f,-.35f,.06f,.07f,.035f,INK);
+        for(int j=0;j<3;j++)obj(p,-.27f-j*.14f,.42f+j*.06f,0,.18f,.15f,.15f,PASCAL_GREEN);
+        for(int j=-1;j<=1;j++)obj(p,j*.18f,.38f,-.21f,.12f,.13f,.16f,0xff6e9840);
+    }
+    private static void waterfall(Sink p,int n){
+        for(int j=0;j<4;j++){float w=4.1f-j*.66f;obj(p,0,j*.66f,0,w,.70f,2.08f,shade(STONE,.72+j*.07));}
+        obj(p,.25f,.17f,-1.16f,1.32f,2.50f,.15f,0xff6caec6);obj(p,.14f,.18f,-1.28f,.28f,2.41f,.07f,0xffa9d9de);
+        obj(p,0,.03f,-1.63f,3.8f,.12f,1.36f,0xff6f9db2);obj(p,.02f,.16f,-1.62f,1.65f,.10f,.58f,0xffc1e2de);
+        for(int s:new int[]{-1,1})obj(p,s*1.50f,.41f,-.75f,.48f,.38f,.58f,LEAF);
+    }
+    private static void fountain(Sink p,int n){
+        for(int j=0;j<3;j++)obj(p,0,j*.13f,0,3.04f-j*.38f,.14f,2.71f-j*.31f,STONE);
+        obj(p,0,.38f,0,2.18f,.075f,1.96f,0xff70acc2);obj(p,0,.44f,0,.44f,.74f,.44f,CREAM);obj(p,0,1.16f,0,1.05f,.13f,1.05f,STONE);
+        obj(p,0,1.29f,0,.09f,.65f,.09f,0xffb9e2e7);
+        for(int j=-1;j<=1;j++)obj(p,j*.5f,.64f,.41f,.08f,.41f,.09f,0xffb9e2e7);
+    }
+    private static void villageGate(Sink p,int n){
+        for(int side:new int[]{-1,1}){obj(p,side*1.35f,0,0,.42f,2.80f,.53f,WOOD);obj(p,side*1.35f,2.80f,0,.72f,.17f,.74f,GOLD);}
+        obj(p,0,2.97f,0,3.0f,.21f,.47f,WOOD);
+        for(int j=-2;j<=2;j++)obj(p,j*.55f,2.48f,-.06f,.33f,.46f,.08f,(j+n)%2==0?PURPLE:GOLD);
+        obj(p,0,3.18f,0,1.52f,.18f,.51f,CREAM);
+    }
+    private static void hearth(Sink p,int n){
+        obj(p,0,0,0,3.4f,.17f,2.7f,STONE);obj(p,0,.17f,.32f,3.10f,2.48f,.96f,0xff775747);
+        for(int side:new int[]{-1,1})obj(p,side*1.08f,.17f,-.38f,.57f,1.45f,.54f,STONE);
+        obj(p,0,1.62f,-.38f,2.71f,.26f,.61f,STONE);obj(p,0,.20f,-.42f,1.45f,1.38f,.07f,INK);
+        for(int j=-1;j<=1;j++){obj(p,j*.33f,.28f,-.55f,.24f,.48f+(j+1)*.14f,.26f,0xffe59754);obj(p,j*.33f,.28f,-.69f,.12f,.25f,.05f,GOLD);}
+        obj(p,0,1.88f,-.42f,3.03f,.14f,.75f,WOOD);barrel(p,-1.18f,-1.05f,n);
+    }
+    private static void tavernStage(Sink p,int n){
+        obj(p,0,.08f,0,3.9f,.28f,2.9f,WOOD);for(int j=-2;j<=2;j++)obj(p,j*.67f,.37f,0,.65f,.05f,2.77f,shade(WOOD,.82+j*.04));
+        for(int side:new int[]{-1,1}){obj(p,side*1.70f,.36f,.79f,.18f,2.43f,.18f,WOOD);obj(p,side*1.43f,.44f,.52f,.56f,1.54f,.16f,0xff934e65);lantern(p,side*1.55f,1.84f,-.60f,.39f);}
+        obj(p,0,2.79f,.79f,3.45f,.15f,.22f,CREAM);
+        obj(p,0,.36f,-.15f,.65f,.57f,.78f,0xffb18b60);obj(p,.6f,.38f,-.29f,.45f,.41f,.54f,INK);
+    }
+    private static void canyon(Sink p,int n){
+        for(int j=0;j<4;j++){float w=4.0f-j*.7f;obj(p,0,j*.67f,0,w,.71f,2.7f-j*.35f,shade(0xffa08672,.72+j*.07));}
+        obj(p,-.81f,.28f,-1.4f,.67f,1.12f,.70f,0xff806e66);obj(p,.75f,.10f,-1.55f,.84f,.54f,.91f,STONE);
+        obj(p,0,.08f,-1.9f,3.2f,.08f,.70f,0xff8db5bd);
+    }
+    private static void dam(Sink p,int n){
+        obj(p,0,0,0,4.0f,.22f,2.5f,STONE);
+        for(int j=-2;j<=2;j++){obj(p,j*.70f,.22f,0,.61f,2.12f,.32f,WOOD);obj(p,j*.70f,.37f,-.24f,.17f,1.72f,.17f,shade(WOOD,.76));}
+        for(int j=0;j<2;j++)obj(p,0,.53f+j*1.32f,-.26f,3.74f,.19f,.24f,CREAM);
+        obj(p,0,.16f,-.88f,3.38f,.11f,1.22f,0xff6e9fb1);obj(p,.3f,.24f,-1.06f,1.47f,.06f,.46f,0xffaad6df);
+    }
+    private static void dock(Sink p,int n){
+        obj(p,0,0,0,3.30f,.16f,3.44f,WOOD);
+        for(int j=-2;j<=2;j++)obj(p,0,.16f,j*.62f,3.24f,.045f,.05f,shade(WOOD,.72));
+        for(int side:new int[]{-1,1})for(int j=-1;j<=1;j++){obj(p,side*1.45f,.02f,j*1.24f,.20f,.52f,.20f,WOOD);obj(p,side*1.45f,.54f,j*1.24f,.29f,.11f,.29f,CREAM);}
+        lantern(p,-1.23f,.67f,-1.1f,.44f);
+    }
+    private static void reeds(Sink p,int n){
+        for(int j=-2;j<=2;j++){float x=j*.35f,h=.56f+(j*j%3)*.35f;obj(p,x,0,0,.11f,h,.10f,LEAF);obj(p,x,h,0,.17f,.17f,.17f,0xff936f4e);}
+        for(int j=-1;j<=1;j++)obj(p,j*.55f,.02f,.48f,.42f,.07f,.39f,GREEN);
+    }
     private static List<Prop> build(int f,int v){
         var set=new ArrayList<Prop>();float a=.14f+v*.019f,b=.46f-v*.017f,c=.78f+v*.014f;
-        // Story-specific full compositions rather than repeating mirrored trees or cottages.
+        // Each chapter has a true story arc; iconic landmarks/actors are
+        // placed in exactly one absolute room variant, not repeated on both sides.
         switch(f){
             case 0->{
                 switch(v){
-                    case 0->{prop(set,a,-5.6f,1.25f,p->tree(p,0));prop(set,b,6.4f,1.23f,p->arch(p,0));prop(set,c,-5.8f,1.27f,p->tower(p,0));}
-                    case 1->{prop(set,a,5.6f,1.25f,p->tree(p,1));prop(set,b,-5.8f,1.35f,p->tower(p,1));prop(set,c,6.5f,1.22f,p->bridge(p,1));}
-                    case 2->{prop(set,a,-6.2f,1.35f,p->arch(p,2));prop(set,b,6.6f,1.31f,p->tree(p,2));prop(set,c,-5.9f,1.25f,p->tower(p,2));}
-                    default->{prop(set,a,6.0f,1.26f,p->tower(p,3));prop(set,b,-6.8f,1.28f,p->tree(p,3));prop(set,c,5.8f,1.22f,p->arch(p,3));}
+                    case 0->{prop(set,a,-5.6f,1.25f,p->tree(p,0));prop(set,b,6.2f,1.23f,p->waterfall(p,0));prop(set,c,-5.8f,1.27f,p->{tower(p,0);rapunzel((x,y,z,w,h,d,col)->p.b(x*.55f,y*.55f+5.18f,z*.55f-1.66f,w*.55f,h*.55f,d*.55f,col),0);});}
+                    case 1->{prop(set,a,5.9f,1.35f,p->waterfall(p,1));prop(set,b,-5.5f,1.35f,p->pascal(p,1));prop(set,c,6.5f,1.22f,p->bridge(p,1));}
+                    case 2->{prop(set,a,-6.2f,1.35f,p->arch(p,2));prop(set,b,6.6f,1.31f,p->tree(p,2));prop(set,c,-5.9f,1.25f,p->flowers(p,2));}
+                    default->{prop(set,a,6.0f,1.26f,p->bridge(p,3));prop(set,b,-6.8f,1.28f,p->tree(p,3));prop(set,c,5.8f,1.22f,p->waterfall(p,3));}
                 }
             }
             case 1->{
                 switch(v){
-                    case 0->{prop(set,a,-5.9f,1.31f,p->cottage(p,0));prop(set,b,6.2f,1.27f,p->market(p,0));prop(set,c,-5.8f,1.22f,p->wagon(p,0));}
-                    case 1->{prop(set,a,5.9f,1.33f,p->cottage(p,1));prop(set,b,-5.7f,1.31f,p->market(p,1));prop(set,c,6.3f,1.24f,p->arch(p,1));}
+                    case 0->{prop(set,a,-5.9f,1.31f,p->cottage(p,0));prop(set,b,6.2f,1.27f,p->market(p,0));prop(set,c,-5.8f,1.22f,p->villageGate(p,0));}
+                    case 1->{prop(set,a,5.9f,1.33f,p->fountain(p,1));prop(set,b,-5.7f,1.31f,p->market(p,1));prop(set,c,6.3f,1.24f,p->wagon(p,1));}
                     case 2->{prop(set,a,-6.2f,1.33f,p->market(p,2));prop(set,b,6.0f,1.25f,p->wagon(p,2));prop(set,c,-6.4f,1.29f,p->cottage(p,2));}
-                    default->{prop(set,a,6.4f,1.28f,p->cottage(p,3));prop(set,b,-5.9f,1.31f,p->arch(p,3));prop(set,c,5.8f,1.27f,p->market(p,3));}
+                    default->{prop(set,a,6.4f,1.28f,p->villageGate(p,3));prop(set,b,-5.9f,1.31f,p->fountain(p,3));prop(set,c,5.8f,1.27f,p->market(p,3));}
                 }
             }
             case 2->{
-                // The song-specific inn sequence: warm timbered buildings, long tables, barrels.
                 switch(v){
-                    case 0->{prop(set,a,-6.9f,1.35f,p->tavern(p,0));prop(set,b,5.3f,1.30f,p->tavernTable(p,0));prop(set,c,-5.6f,1.24f,p->{barrel(p,-.75f,0,0);barrel(p,.03f,.32f,1);barrel(p,.78f,-.15f,2);});}
-                    case 1->{prop(set,a,6.9f,1.37f,p->tavern(p,1));prop(set,b,-5.5f,1.31f,p->tavernTable(p,1));prop(set,c,5.7f,1.24f,p->wagon(p,1));}
-                    case 2->{prop(set,a,-6.1f,1.34f,p->tavernTable(p,2));prop(set,b,7.1f,1.37f,p->tavern(p,2));prop(set,c,-5.7f,1.25f,p->{barrel(p,-.7f,-.2f,2);barrel(p,.15f,.24f,3);barrel(p,.89f,.1f,0);});}
-                    default->{prop(set,a,6.5f,1.33f,p->tavern(p,3));prop(set,b,-5.6f,1.36f,p->tavernTable(p,3));prop(set,c,5.9f,1.24f,p->market(p,3));}
+                    case 0->{prop(set,a,-6.9f,1.35f,p->tavern(p,0));prop(set,b,5.3f,1.30f,p->tavernTable(p,0));prop(set,c,-5.6f,1.24f,p->hearth(p,0));}
+                    case 1->{prop(set,a,6.9f,1.37f,p->tavernStage(p,1));prop(set,b,-5.5f,1.31f,p->tavernTable(p,1));prop(set,c,5.7f,1.24f,p->{barrel(p,-.8f,0,0);barrel(p,0,.3f,1);barrel(p,.8f,-.1f,2);});}
+                    case 2->{prop(set,a,-6.1f,1.34f,p->hearth(p,2));prop(set,b,7.1f,1.37f,p->tavernStage(p,2));prop(set,c,-5.7f,1.25f,p->tavernTable(p,2));}
+                    default->{prop(set,a,6.5f,1.33f,p->tavernTable(p,3));prop(set,b,-5.6f,1.36f,p->hearth(p,3));prop(set,c,5.9f,1.24f,p->wagon(p,3));}
                 }
             }
             case 3->{
                 switch(v){
-                    case 0->{prop(set,a,-6.1f,1.34f,p->tower(p,0));prop(set,b,6.2f,1.29f,p->tree(p,0));prop(set,c,-5.6f,1.30f,p->bridge(p,0));}
-                    case 1->{prop(set,a,6.4f,1.39f,p->tower(p,1));prop(set,b,-5.7f,1.27f,p->arch(p,1));prop(set,c,6.3f,1.29f,p->tree(p,1));}
-                    case 2->{prop(set,a,-6.2f,1.35f,p->tree(p,2));prop(set,b,6.5f,1.29f,p->tower(p,2));prop(set,c,-5.9f,1.31f,p->bridge(p,2));}
-                    default->{prop(set,a,6.0f,1.37f,p->bridge(p,3));prop(set,b,-6.4f,1.35f,p->tower(p,3));prop(set,c,6.1f,1.30f,p->tree(p,3));}
+                    case 0->{prop(set,a,-6.1f,1.34f,p->canyon(p,0));prop(set,b,6.2f,1.29f,p->dam(p,0));prop(set,c,-5.6f,1.30f,p->bridge(p,0));}
+                    case 1->{prop(set,a,6.4f,1.39f,p->waterfall(p,1));prop(set,b,-5.7f,1.27f,p->canyon(p,1));prop(set,c,6.3f,1.29f,p->tree(p,1));}
+                    case 2->{prop(set,a,-6.2f,1.35f,p->dam(p,2));prop(set,b,6.5f,1.29f,p->bridge(p,2));prop(set,c,-5.9f,1.31f,p->waterfall(p,2));}
+                    default->{prop(set,a,6.0f,1.37f,p->bridge(p,3));prop(set,b,-6.4f,1.35f,p->canyon(p,3));prop(set,c,6.1f,1.30f,p->tree(p,3));}
                 }
             }
             case 4->{
                 switch(v){
-                    case 0->{prop(set,a,-7.1f,1.32f,p->castle(p,0));prop(set,b,5.8f,1.27f,p->market(p,0));prop(set,c,-5.9f,1.30f,p->cottage(p,0));}
-                    case 1->{prop(set,a,7.1f,1.35f,p->castle(p,1));prop(set,b,-5.8f,1.29f,p->cottage(p,1));prop(set,c,5.9f,1.27f,p->lanternPost(p,1));}
-                    case 2->{prop(set,a,-6.2f,1.30f,p->market(p,2));prop(set,b,7.1f,1.33f,p->castle(p,2));prop(set,c,-5.7f,1.30f,p->bridge(p,2));}
-                    default->{prop(set,a,6.8f,1.35f,p->castle(p,3));prop(set,b,-5.7f,1.31f,p->market(p,3));prop(set,c,6.1f,1.27f,p->cottage(p,3));}
+                    case 0->{prop(set,a,-7.1f,1.32f,p->castle(p,0));prop(set,b,5.8f,1.27f,p->fountain(p,0));prop(set,c,-5.9f,1.30f,p->villageGate(p,0));}
+                    case 1->{prop(set,a,7.1f,1.35f,p->villageGate(p,1));prop(set,b,-5.8f,1.29f,p->cottage(p,1));prop(set,c,5.9f,1.27f,p->lanternPost(p,1));}
+                    case 2->{prop(set,a,-6.2f,1.30f,p->market(p,2));prop(set,b,7.1f,1.33f,p->fountain(p,2));prop(set,c,-5.7f,1.30f,p->villageGate(p,2));}
+                    default->{prop(set,a,6.8f,1.35f,p->fountain(p,3));prop(set,b,-5.7f,1.31f,p->market(p,3));prop(set,c,6.1f,1.27f,p->lanternPost(p,3));}
                 }
             }
             default->{
                 switch(v){
-                    case 0->{prop(set,a,-6.4f,1.35f,p->boat(p,0));prop(set,b,6.2f,1.28f,p->lanternPost(p,0));prop(set,c,-7.5f,1.38f,p->castle(p,0));}
-                    case 1->{prop(set,a,6.3f,1.33f,p->boat(p,1));prop(set,b,-7.3f,1.32f,p->castle(p,1));prop(set,c,6.1f,1.31f,p->bridge(p,1));}
-                    case 2->{prop(set,a,-6.2f,1.30f,p->lanternPost(p,2));prop(set,b,6.6f,1.38f,p->boat(p,2));prop(set,c,-7.2f,1.32f,p->castle(p,2));}
-                    default->{prop(set,a,6.3f,1.35f,p->boat(p,3));prop(set,b,-6.1f,1.33f,p->bridge(p,3));prop(set,c,7.2f,1.33f,p->castle(p,3));}
+                    case 0->{prop(set,a,-6.4f,1.35f,p->boat(p,0));prop(set,b,6.2f,1.28f,p->dock(p,0));prop(set,c,-7.5f,1.38f,p->reeds(p,0));}
+                    case 1->{prop(set,a,6.3f,1.33f,p->dock(p,1));prop(set,b,-7.3f,1.32f,p->boat(p,1));prop(set,c,6.1f,1.31f,p->bridge(p,1));}
+                    case 2->{prop(set,a,-6.2f,1.30f,p->lanternPost(p,2));prop(set,b,6.6f,1.38f,p->boat(p,2));prop(set,c,-7.2f,1.32f,p->dock(p,2));}
+                    default->{prop(set,a,6.3f,1.35f,p->boat(p,3));prop(set,b,-6.1f,1.33f,p->reeds(p,3));prop(set,c,7.2f,1.33f,p->dock(p,3));}
                 }
             }
         }
@@ -235,28 +305,18 @@ final class RideTangledRoute {
                 for(int j=0;j<5;j++){float x=(j%2==0?-1:1)*(4.1f+j*.88f),z=start+(j+.3f)*roomLength/5,y=FLOOR+4.15f+(j%3)*.63f+(float)Math.sin(time/2600.0+j)*.13f;
                     lantern((xx,yy,zz,w,h,d,col)->p.b(xx,yy,zz,w,h,d,col),x,y,z,.39f+(j%2)*.14f);}
             }
-            if(extreme){
-                int tint=COLORS[f].wall;float z=start+roomLength*.60f;
-                for(int side:new int[]{-1,1}){float x=side*10.8f;
-                    if(f==0||f==3){p.b(x-.2f,FLOOR,z,.40f,3.25f,.40f,WOOD);p.b(x-1.22f,FLOOR+3.10f,z-.8f,2.44f,.75f,2.03f,LEAF);p.b(x-.77f,FLOOR+3.85f,z-.48f,1.54f,.48f,1.43f,0xff83a16a);}
-                    else{p.b(x-1.20f,FLOOR,z-1.0f,2.4f,2.6f,2.1f,tint);p.b(x-1.30f,FLOOR+2.6f,z-1.09f,2.6f,.19f,2.3f,PURPLE);p.b(x-.80f,FLOOR+2.79f,z-.73f,1.6f,.42f,1.6f,PURPLE);}
-                }
-            }
+
         }
     }
     static void draw3D(RideScenery3D.Boxes target,long time,long duration,boolean extreme,double ignoredPulse){
-        float width=extreme?15f:12.3f;int sky=color(time,duration,0),haze=color(time,duration,1),ground=color(time,duration,2),wall=color(time,duration,3);
-        target.floor(-width,FLOOR-.18f,NEAR,2*width,.17f,57f,ground);
-        for(int s:new int[]{-1,1})target.floor(s<0?-width:LANE,FLOOR-.018f,NEAR,width-LANE,.018f,57f,shade(ground,.89));
-        // Distant bright horizon and high sky, not a close featureless black box.
-        for(int i=0;i<4;i++){float y=FLOOR+i*3.7f;int c=blend(haze,sky,i/3.0);target.add(-width-.09f,y,NEAR,.08f,3.71f,57f,c);target.add(width+.01f,y,NEAR,.08f,3.71f,57f,c);target.add(-width,y,53.1f,2*width,3.71f,.08f,c);}
-        target.add(-width,FLOOR+14.9f,NEAR,2*width,.08f,57f,sky);
+        float width=extreme?15f:12.3f,rear=-19f,far=53.1f,depth=far-rear;
+        int sky=color(time,duration,0),haze=color(time,duration,1),ground=color(time,duration,2);
+        target.floor(-width,FLOOR-.18f,rear,2*width,.17f,depth,ground);
+        for(int side:SIDES)target.floor(side<0?-width:LANE,FLOOR-.018f,rear,width-LANE,.018f,depth,shade(ground,.89));
+        for(int j=0;j<4;j++){float y=FLOOR+j*3.7f;int c=blend(haze,sky,j/3.0);target.add(-width-.09f,y,rear,.08f,3.71f,depth,c);target.add(width+.01f,y,rear,.08f,3.71f,depth,c);target.add(-width,y,far,2*width,3.71f,.08f,c);target.add(-width,y,rear-.09f,2*width,3.71f,.08f,c);}
+        target.add(-width,FLOOR+14.9f,rear,2*width,.08f,depth,sky);
         int f=chapter(room(time,duration),rooms(duration));
-        for(int side:new int[]{-1,1})for(int i=0;i<3;i++){
-            float x=side*(6.5f+i*2.1f),z=46.5f+i*1.9f,h=1.28f+(i+f)%3*.52f;
-            target.add(x-1.8f,FLOOR,z,3.6f,h,1.4f,shade(wall,.82));target.add(x-1.15f,FLOOR+h,z+.28f,2.30f,.47f,1.05f,wall);
-        }
-        if(f==5){for(int j=0;j<8;j++){float x=(j%2==0?-1:1)*(2.8f+(j%4)*2.0f),z=44.2f+(j%3)*2.4f,y=5.8f+(j%3)*.59f+(float)Math.sin(time/3100.0+j)*.10f;lantern(target::add,x,y,z,.36f);}}
+        RideTangledWorld.draw3D(f,target,time,width);
         scenery(time,duration,extreme,new Sink(){public void b(float x,float y,float z,float w,float h,float d,int c){target.add(x,y,z,w,h,d,c);}public void floor(float x,float y,float z,float w,float h,float d,int c){target.floor(x,y,z,w,h,d,c);}});
     }
     static void draw2D(RideScenery.Paint target,int w,int h,long time,long duration,double ignoredPulse){
@@ -264,16 +324,30 @@ final class RideTangledRoute {
         int cx=w/2,hy=h*35/100,sky=color(time,duration,0),haze=color(time,duration,1),floor=color(time,duration,2),wall=color(time,duration,3);
         for(int i=0;i<16;i++){int y=i*hy/16,y2=(i+1)*hy/16;p.rect(0,y,w,y2-y,blend(sky,haze,i/15.0));}
         p.rect(0,hy,w,h-hy,floor);for(int i=0;i<10;i++){int y=hy+(h-hy)*i*i/100,y2=hy+(h-hy)*(i+1)*(i+1)/100;p.rect(0,y,w,y2-y,blend(floor,shade(floor,.73),i/11.0));}
-        int f=chapter(room(time,duration),rooms(duration));for(int side:new int[]{-1,1})for(int i=0;i<5;i++){int x=cx+side*(w/7+i*w/14),bw=Math.max(3,w/(15+i)),height=Math.max(1,h*(3+(i+f)%6)/100);p.rect(x-bw/2,hy-height,bw,height,shade(wall,.76));p.rect(x-bw/4,hy-height-Math.max(1,h/120),bw/2,Math.max(1,h/120),wall);}
-        if(f==5)for(int j=0;j<9;j++){int x=cx+(int)((j-4)*w*.109),y=hy/4+(int)((j%3)*h*.05+Math.sin(time/3100.0+j)*h*.006),s=Math.max(1,h/37);p.rect(x-s/2,y,s,s*2,0xffffdd8e);p.rect(x-s/2,y+s*2-1,s,1,0xffbf8754);}
-        var boxes=new ArrayList<Box>();scenery(time,duration,false,(x,y,z,bw,bh,d,c)->boxes.add(new Box(x,y,z,bw,bh,d,c)));boxes.sort(Comparator.comparingDouble((Box q)->-(q.z+q.d*.5)));
-        double focal=Math.min(w*.64,h*.91);for(Box q:boxes){if(q.z+q.d<-.4)continue;double k=focal/Math.max(.9,q.z+4),k2=focal/Math.max(.9,q.z+q.d+4);
-            int x=(int)Math.round(cx+q.x*k),X=(int)Math.round(cx+(q.x+q.w)*k),y=(int)Math.round(hy-(q.y+q.h)*k),Y=(int)Math.round(hy-q.y*k);
-            int x2=(int)Math.round(cx+q.x*k2),X2=(int)Math.round(cx+(q.x+q.w)*k2),y2=(int)Math.round(hy-(q.y+q.h)*k2),Y2=(int)Math.round(hy-q.y*k2);
-            if(q.x>=LANE&&x2<x)p.rect(x2,Math.min(y,y2),x-x2,Math.max(Y,Y2)-Math.min(y,y2),shade(q.color,.74));
-            else if(q.x+q.w<=-LANE&&X2>X)p.rect(X,Math.min(y,y2),X2-X,Math.max(Y,Y2)-Math.min(y,y2),shade(q.color,.74));
-            if(y>y2)p.rect(Math.min(x,x2),y2,Math.max(X,X2)-Math.min(x,x2),y-y2,shade(q.color,1.06));
-            p.rect(x,y,Math.max(1,X-x),Math.max(1,Y-y),q.color);
+        int f=chapter(room(time,duration),rooms(duration));
+        RideTangledWorld.draw2D(f,p,w,h,time);
+        var boxes=new ArrayList<Box>();
+        scenery(time,duration,false,new Sink(){public void b(float x,float y,float z,float bw,float bh,float d,int c){boxes.add(new Box(x,y,z,bw,bh,d,c));}public void floor(float x,float y,float z,float bw,float bh,float d,int c){}});
+        boxes.sort(Comparator.comparingDouble((Box q)->-(q.z+q.d*.5)));
+        int nearY=h*78/100;double max=Math.min(w*.45,h*.69),unit=Math.min(w*.058,h*.10);
+        for(Box q:boxes){
+            if(q.z+q.d<-.4)continue;
+            double progress=1-Math.max(0,Math.min(1,(q.z+1)/49d)),k=.035+.965*progress*progress,
+                   back=1-Math.max(0,Math.min(1,(q.z+q.d+1)/49d)),k2=.035+.965*back*back;
+            double s=unit*(.12+1.13*k),s2=unit*(.12+1.13*k2);
+            int side=q.x+q.w*.5f<0?-1:1,edge=(int)Math.ceil(max*(.055+1.02*k))+2,edge2=(int)Math.ceil(max*(.055+1.02*k2))+2;
+            int x=(int)Math.round(cx+side*(edge+s*.9)+(q.x-side*3.0)*s),X=x+Math.max(1,(int)Math.round(q.w*s));
+            int x2=(int)Math.round(cx+side*(edge2+s2*.9)+(q.x-side*3.0)*s2),X2=x2+Math.max(1,(int)Math.round(q.w*s2));
+            double base=hy+(nearY-hy)*k,base2=hy+(nearY-hy)*k2;
+            int y=(int)Math.round(base-(q.y-FLOOR+q.h)*s),Y=(int)Math.round(base-(q.y-FLOOR)*s);
+            int y2=(int)Math.round(base2-(q.y-FLOOR+q.h)*s2),Y2=(int)Math.round(base2-(q.y-FLOOR)*s2);
+            final int bound=cx+side*edge;
+            RideScenery.Paint clipped=(xx,yy,bw,bh,c)->{int l=side<0?xx:Math.max(xx,bound),r=side<0?Math.min(xx+bw,bound):xx+bw;if(r>l)p.rect(l,yy,r-l,bh,c);};
+            if(side>0&&x2<x)clipped.rect(x2,Math.min(y,y2),x-x2,Math.max(Y,Y2)-Math.min(y,y2),shade(q.color,.74));
+            else if(side<0&&X2>X)clipped.rect(X,Math.min(y,y2),X2-X,Math.max(Y,Y2)-Math.min(y,y2),shade(q.color,.74));
+            if(y>y2)clipped.rect(Math.min(x,x2),y2,Math.max(X,X2)-Math.min(x,x2),y-y2,shade(q.color,1.06));
+            clipped.rect(x,y,Math.max(1,X-x),Math.max(1,Y-y),q.color);
         }
+
     }
 }

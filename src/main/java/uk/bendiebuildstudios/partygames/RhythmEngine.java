@@ -30,7 +30,7 @@ final class RhythmEngine {
     }
     record Visible(long ms,int lane,int slot,boolean high){}
     private final Chart chart;
-    private final int window, perfectWindow, goodWindow;
+    private final int window, perfectWindow, goodWindow, lateWindow;
     private final byte[] state;
     private int cursor,score,combo,best,judged,hit,miss,wrong,perfect,weight;
     private long now=-1,feedbackAt=-10_000;
@@ -40,8 +40,11 @@ final class RhythmEngine {
     private final long[] laneFeedbackAt=new long[9];
     private Note lastHitNote;
     RhythmEngine(Chart chart){this(chart,chart.difficulty().window,chart.difficulty().perfect,chart.difficulty().good);}
-    RhythmEngine(Chart chart,int window,int perfectWindow,int goodWindow){this.chart=chart;this.window=window;this.perfectWindow=perfectWindow;this.goodWindow=goodWindow;state=new byte[chart.notes().size()];}
+    RhythmEngine(Chart chart,int window,int perfectWindow,int goodWindow){this(chart,window,perfectWindow,goodWindow,window);}
+    /** Asymmetric judgement: a ride may close its gate at the hit line without changing early tolerance. */
+    RhythmEngine(Chart chart,int window,int perfectWindow,int goodWindow,int lateWindow){this.chart=chart;this.window=window;this.perfectWindow=perfectWindow;this.goodWindow=goodWindow;this.lateWindow=Math.max(0,Math.min(window,lateWindow));state=new byte[chart.notes().size()];}
     int window(){return window;}
+    int lateWindow(){return lateWindow;}
     int perfectWindow(){return perfectWindow;}
     Chart chart(){return chart;}
     void tick(long ms){
@@ -49,20 +52,20 @@ final class RhythmEngine {
         while(cursor<state.length){
             Note n=chart.notes().get(cursor);
             if(state[cursor]!=0){cursor++;continue;}
-            if(now-n.ms()<=window)break;
+            if(now-n.ms()<=lateWindow)break;
             state[cursor++]=2;award(Hit.MISS,n.lane(),now);
         }
     }
     Hit press(int lane,long ms){
         lastHitNote=null;
-        if(lane<0||lane>8||ms<0||ms>chart.durationMs()+window||finished()){return null;}
+        if(lane<0||lane>8||ms<0||ms>chart.durationMs()+lateWindow||finished()){return null;}
         tick(ms);
         int pick=-1;long distance=Long.MAX_VALUE;
         for(int i=cursor;i<state.length;i++){
             Note n=chart.notes().get(i);
             long d=n.ms()-now;
             if(d>window)break;
-            if(state[i]==0&&n.lane()==lane&&Math.abs(d)<=window&&Math.abs(d)<distance){pick=i;distance=Math.abs(d);}
+            if(state[i]==0&&n.lane()==lane&&d>=-lateWindow&&Math.abs(d)<distance){pick=i;distance=Math.abs(d);}
         }
         if(pick<0){award(Hit.WRONG,lane,now);return Hit.WRONG;}
         Hit h=distance<=perfectWindow?Hit.PERFECT:distance<=goodWindow?Hit.GOOD:Hit.OK;
@@ -71,12 +74,12 @@ final class RhythmEngine {
     /** Score the exact visible note identified by virtual world-space aim (not another note in its lane). */
     Hit pressNote(int lane,long noteMs,long ms){
         lastHitNote=null;
-        if(lane<0||lane>1||ms<0||ms>chart.durationMs()+window||finished())return null;
+        if(lane<0||lane>1||ms<0||ms>chart.durationMs()+lateWindow||finished())return null;
         tick(ms);
         for(int i=cursor;i<state.length;i++){
             Note n=chart.notes().get(i);long d=n.ms()-now;
             if(d>window)break;
-            if(state[i]!=0||n.lane()!=lane||n.ms()!=noteMs||Math.abs(d)>window)continue;
+            if(state[i]!=0||n.lane()!=lane||n.ms()!=noteMs||d< -lateWindow)continue;
             long distance=Math.abs(d);
             Hit result=distance<=perfectWindow?Hit.PERFECT:distance<=goodWindow?Hit.GOOD:Hit.OK;
             state[i]=1;lastHitNote=n;award(result,lane,now);return result;
@@ -92,10 +95,10 @@ final class RhythmEngine {
     }
     List<Visible> visible(long ms,long ahead){
         ArrayList<Visible> notes=new ArrayList<>();
-        for(int i=cursor;i<state.length;i++){Note n=chart.notes().get(i);if(n.ms()>ms+ahead)break;if(state[i]==0&&n.ms()>=ms-window)notes.add(new Visible(n.ms(),n.lane(),n.slot(),n.high()));}
+        for(int i=cursor;i<state.length;i++){Note n=chart.notes().get(i);if(n.ms()>ms+ahead)break;if(state[i]==0&&n.ms()>=ms-lateWindow)notes.add(new Visible(n.ms(),n.lane(),n.slot(),n.high()));}
         return notes;
     }
-    boolean finished(){return now>=chart.durationMs()+window&&judged>=state.length;}
+    boolean finished(){return now>=chart.durationMs()+lateWindow&&judged>=state.length;}
     int score(){return score;} int combo(){return combo;} int bestCombo(){return best;} int hits(){return hit;} int misses(){return miss;} int wrong(){return wrong;} int perfect(){return perfect;}
     double accuracy(){return judged+wrong==0?100.0:((double)weight)/(judged+wrong);}
     Note lastHitNote(){return lastHitNote;}

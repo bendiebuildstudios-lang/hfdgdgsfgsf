@@ -929,7 +929,7 @@ public final class PartyRhythmRide {
         lockedDisneyTheme=RideDisneyCollection.theme(s.id(),s.title(),s.artist());
         boolean filmRide=lockedDisneyTheme!=null;if(filmRide&&filmPartyLights(s.id()))lockedDisneyTheme=RideScenery.MEGAPARTY;else if(filmRide)lockedDisneyTheme=filmView(s.id());
         watching=false;watchIndex=0;if(filmRide&&dimension!=RideScenery.Dimension.TWO_D){dimension=RideScenery.Dimension.THREE_D;immersive=false;}if(lockedDisneyTheme==null&&!theme.supportsDimension(dimension)){dimension=theme.supportsDimension(RideScenery.Dimension.THREE_D)?RideScenery.Dimension.THREE_D:theme.legacyDimension();immersive=dimension==RideScenery.Dimension.TWO_D;}activeControl=forDifficulty(d,currentControlMode());
-        finishTheme=null;var mc=Minecraft.getInstance();loadHitSound();restoreRideFov(mc);GameViewOverrides.acquire("ride",mc);arena=alignStartedSeat(a);game=new RhythmEngine(s.charts().get(d),d==Difficulty.EASY?390:d==Difficulty.NORMAL?320:230,d==Difficulty.EASY?180:d==Difficulty.NORMAL?145:100,d==Difficulty.EASY?265:d==Difficulty.NORMAL?220:165);simultaneousNotes=RideNoteVisual.pairTimes(game.chart().notes());tuning=tuneFor(s.id());loadLyricOffsets();lyrics=lyricsFor(s.id());calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=AUTHORED_LIGHTING.getOrDefault(s.id(),Map.of()).getOrDefault(d,s.lighting());endGlowZ=shortTrack?8f:30.9f;world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;PartyRhythmRideScreen.noteRideInstall(s.id());mc.gui.setScreen(null);RideMusicMute.sync();
+        finishTheme=null;var mc=Minecraft.getInstance();loadHitSound();restoreRideFov(mc);GameViewOverrides.acquire("ride",mc);arena=alignStartedSeat(a);game=new RhythmEngine(s.charts().get(d),d==Difficulty.EASY?390:d==Difficulty.NORMAL?320:230,d==Difficulty.EASY?180:d==Difficulty.NORMAL?145:100,d==Difficulty.EASY?265:d==Difficulty.NORMAL?220:165,0);simultaneousNotes=RideNoteVisual.pairTimes(game.chart().notes());tuning=tuneFor(s.id());loadLyricOffsets();lyrics=lyricsFor(s.id());calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=AUTHORED_LIGHTING.getOrDefault(s.id(),Map.of()).getOrDefault(d,s.lighting());endGlowZ=shortTrack?8f:30.9f;world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;PartyRhythmRideScreen.noteRideInstall(s.id());mc.gui.setScreen(null);RideMusicMute.sync();
     }
     static void stop(boolean announce){
         PAUSE_CLOCK.reset();retainedPauseAudio=false;
@@ -1354,7 +1354,7 @@ public final class PartyRhythmRide {
         long[] nearest={Long.MAX_VALUE,Long.MAX_VALUE};long now=chartTime(t);
         for(var n:game.visible(now,700)){
             if(n.lane()<0||n.lane()>1)continue;
-            long dt=n.ms()-now;if(dt< -120||dt>700)continue;
+            long dt=n.ms()-now;if(dt<0||dt>700)continue;
             int x=cx+(n.lane()==0?-lw-gap:gap),ny=Math.max(y,Math.min(line+2,line-(int)Math.round(dt*(line-y)/700.0)));
             nearest[n.lane()]=Math.min(nearest[n.lane()],n.ms());
             g.fill(x+1,ny-2,x+lw-1,ny+3,0xff111520);g.fill(x+2,ny-1,x+lw-2,ny+2,paired(n.ms())?RideNoteVisual.BOTH_PURPLE:color(n.lane()));
@@ -1422,6 +1422,9 @@ public final class PartyRhythmRide {
         if(game==null)return;loadTheme();pollMouse();var mc=Minecraft.getInstance();long t=elapsed();int w=g.guiWidth(),h=g.guiHeight(),cx=w/2;
         if(lyricMarkers!=null){lyricRecordingHud(g,t);return;}
         if(lyricPreview){lyricPreviewHud(g,t);return;}
+        // The first render after a note crosses its hit line updates MISS immediately.
+        // Watch catches up at exact note times in tickWatch; never advance it out of order.
+        if(t>=0&&finishedAt==0&&!watching&&!recording&&!calibrating&&!paused())game.tick(chartTime(t));
         if(effectiveImmersive()&&mc.gui.screen()==null)tunnel(g,w,h,t);else if(mc.gui.screen()==null&&currentTheme()!=RideScenery.MEGAPARTY)RideShop.overlay(g,w,h,t,currentTheme());
         if(finishedAt>0&&finishTheme!=null&&mc.gui.screen()==null){long age=System.currentTimeMillis()-finishedAt;if(RideEndSequence.active(finishTheme.name(),age)){RideEndSequence.drawHud(finishTheme.name(),(x,y,bw,bh,col)->g.fill(x,y,x+bw,y+bh,col),w,h,effectiveImmersive(),age);return;}}
         // The 2D scene is gameplay, not a vanilla HUD; F1 only hides the ride overlays.

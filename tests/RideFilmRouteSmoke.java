@@ -31,13 +31,13 @@ public final class RideFilmRouteSmoke {
             need(visible<=1,"UP floating house duplicated");balloons+=visible;
         }need(balloons>0,"UP flying house retained");
         for(long t=-3000;t<180_000;t+=1371)for(boolean detailed:new boolean[]{false,true}){
-            boolean[] sand={false,false};
+            boolean[] sand={false,false};int expectedTerrain=RideStitchRoute.trackGroundColor(t,180000);
             RideStitchRoute.draw3D((x,y,z,w,h,d,c)->{
-                if(c==0xffebd3a3&&d>=67.99f&&h<=.02f&&z<=-6&&z+d>=62){
+                if(c==expectedTerrain&&d>=67.99f&&h<=.02f&&z<=-6&&z+d>=62){
                     int i=x<0?0:1;need(x+w<=-1.749f||x>=1.749f,"Stitch sand crosses rail lane");sand[i]=true;
                 }
             },t,180000,detailed,.5);
-            need(sand[0]&&sand[1],"Stitch continuous sand must reach the shell horizon on both sides");
+            need(sand[0]&&sand[1],"Stitch continuous color-matched terrain must reach the shell horizon on both sides");
         }
         RideCarsRouteSmoke.main(new String[0]);
         System.out.println("Film progression: 9 cinematic six-chapter routes passed.");

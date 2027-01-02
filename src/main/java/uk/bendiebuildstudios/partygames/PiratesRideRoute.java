@@ -270,8 +270,8 @@ final class PiratesRideRoute {
     }
     static void draw3D(RideScenery3D.Boxes target,long time,long duration,boolean extreme,double ignoredPulse){
         int sea=mix(palette(time,duration,2),0xff367fb7,.40),deep=mix(palette(time,duration,3),0xff285f9b,.43),sky=palette(time,duration,0),haze=palette(time,duration,1);
-        // Wide open blue ocean to both lateral sky horizons. No nearby wall,
-        // dark room or low ceiling; these side horizons sit 32 blocks away.
+        // Wide water stage inside a high vaulted rock enclosure. The painted
+        // horizon remains beyond the ships, with no nearby tunnel or rails.
         target.floor(-32f,WATER-.16f,-19f,64f,.16f,88f,sea);
         for(int side:SIDES){float x=side<0?-32f:7f;target.floor(x,WATER-.025f,-19f,25f,.015f,88f,deep);}
         // Join the lateral ocean surface exactly at its ends, behind every
@@ -280,19 +280,56 @@ final class PiratesRideRoute {
         // sideways from the boat. The distant front plane uses the same hues.
         for(int band=0;band<6;band++){
             float y=WATER-.05f+band*4.17f,h=4.18f;
-            int c=mix(haze,sky,Math.min(1,(band+.30)/4.7));
+            int c=mix(mix(haze,sky,Math.min(1,(band+.30)/4.7)),0xff292f38,Math.max(0,(band-1)/4.0));
             target.add(-32.10f,y,-19f,.10f,h,88.10f,c);
             target.add(32f,y,-19f,.10f,h,88.10f,c);
             target.add(-32f,y,69f,64f,h,.10f,c);
             target.add(-32f,y,-19.10f,64f,h,.10f,c);
         }
+        // Opaque high ceiling joins each wall and both end caps; at first and
+        // third person the real world/sky can no longer show through above.
+        // Rock ledges and hanging strata soften the large rectangular shell,
+        // but remain higher than even the tallest ship mast and all note lanes.
+        int vault=mix(0xff22262d,shade(palette(time,duration,4),.52),.46);
+        target.add(-32.10f,22.95f,-19.10f,64.20f,.32f,88.20f,vault);
+        double travelled=Math.max(0,time)*SPEED;
+        long first=(long)Math.floor((travelled-19)/12.0);
+        for(long n=first;n<=first+8;n++){
+            float z=(float)(n*12-travelled),lo=Math.max(-19.1f,z),hi=Math.min(69.1f,z+12.10f);
+            if(hi<=lo)continue;
+            int salt=Math.floorMod(n,7);
+            // Wider pale strata at the cavern perimeter, darker over the sea.
+            for(int side:SIDES){
+                float ledge=5.5f+Math.floorMod(n*3+side,5)*.8f;
+                float x=side<0?-32.1f:32.1f-ledge;
+                target.add(x,17.85f+salt*.23f,lo,ledge,5.4f-salt*.23f,hi-lo,shade(vault,.83+salt*.025));
+                float inner=side<0?x+ledge-.12f:x-3.2f;
+                target.add(inner,20.35f,lo,3.32f,2.78f,hi-lo,shade(vault,1.08));
+                float dripX=side<0?x+ledge*.60f:x+ledge*.33f,dripZ=Math.max(lo,z+2.4f+salt*.65f),depth=Math.min(hi-dripZ,1.05f+salt*.21f);
+                if(depth>.05f)target.add(dripX,16.70f+salt*.16f,dripZ,1.35f+salt*.14f,3.2f,depth,shade(vault,.92));
+            }
+            // Broad uneven arch ribs high above the route. Their top joins
+            // the vault itself and the side strata; no floating ceiling trim.
+            float thickness=Math.min(hi-lo,1.25f+salt*.23f);
+            target.add(-22.0f,22.12f-salt*.085f,lo,44f,.88f+salt*.085f,thickness,shade(vault,1.14));
+        }
         // Long horizon silhouettes beyond the normal near-prop range.
         int f=family(room(time,duration),rooms(duration));Palette a=PALETTES[f];
         for(int side:SIDES)for(int i=0;i<3;i++){float x=side*(16+i*9),z=58+i*3,h=.9f+(i+f)%3*.57f;target.add(x-3.8f,WATER-.05f,z,7.6f,h,1.45f,shade(a.rock,.77));target.add(x-2.7f,WATER-.05f+h,z+.18f,5.4f,.27f,1.1f,shade(a.green,.83));}
-        // Calm, steadily translating ripple lines lie on water and outside the central note path.
-        for(int i=0;i<16;i++){float z=(float)(56-Math.floorMod(time+i*1193L,18000L)/18000.0*60);
-            float x=(i%2==0?-1:1)*(3.4f+(i%7)*3.6f),w=1.1f+(i%3)*.61f;
-            target.floor(x-w/2,WATER+.008f,z,w,.008f,.10f,mix(sea,haze,.20+(i%4)*.06));
+        // Stationary boat with an unmistakable moving sea: foam streaks are
+        // attached to absolute water coordinates, steadily passing backwards
+        // at the same speed as the islands and ships. Layered highlights give
+        // the surface texture even while viewed from third person.
+        long waveFirst=(long)Math.floor((travelled-19)/6.0);
+        for(long n=waveFirst;n<=waveFirst+14;n++){
+            float z=(float)(n*6-travelled);
+            if(z< -19||z>67)continue;
+            for(int side:SIDES){
+                int k=Math.floorMod(n*5+side*11,13);
+                float x=side*(3.15f+k*1.45f),w=1.8f+Math.floorMod(n+side,4)*.70f;
+                target.floor(x-w/2,WATER+.010f,z,w,.012f,.18f,mix(sea,haze,.38+(k%3)*.06));
+                if((n+side)%2==0)target.floor(x-w*.30f,WATER+.022f,z+.19f,w*.60f,.012f,.11f,mix(sea,0xffcae8f1,.52));
+            }
         }
         scenery(time,duration,extreme,target::add);
     }
@@ -306,10 +343,18 @@ final class PiratesRideRoute {
         // Shoreline and distant islands sit at the vanishing point and vary with each region.
         int f=family(room(time,duration),rooms(duration));for(int side:SIDES)for(int i=0;i<5;i++){int x=cx+side*(w/7+i*w/14),rw=Math.max(2,w/(15+i)),height=Math.max(1,h*(3+(i+f)%5)/100);
             p.rect(x-rw/2,hy-height,rw,height,shade(PALETTES[f].rock,.75));p.rect(x-rw/4,hy-height-1,rw/2,Math.max(1,h/120),shade(PALETTES[f].green,.8));}
-        for(int i=0;i<18;i++){
-            double k=Math.floorMod(time+i*977L,9600L)/9600.0;double v=k*k;int y=hy+(int)((h-hy)*v);
-            int side=i%2==0?-1:1,x=cx+side*(int)(w*(.10+.37*v));int width=Math.max(1,(int)(w*(.017+.075*v)));
-            p.rect(x-width/2,y,width,Math.max(1,(int)(1+v)),mix(sea,haze,.22));
+        double moved=Math.max(0,time)*SPEED;
+        long waveFirst=(long)Math.floor(moved/5.0);
+        for(long n=waveFirst+12;n>=waveFirst;n--){
+            double z=n*5.0-moved;if(z<0)continue;
+            double perspective=1/(1+z*.13),v=perspective*perspective;
+            int yy=hy+(int)((h-hy)*v);
+            for(int side:SIDES){
+                int k=Math.floorMod(n*7+side*3,9);
+                int xx=cx+side*(int)(w*(.045+(.16+k*.038)*perspective)),width=Math.max(1,(int)(w*(.022+.09*v)));
+                p.rect(xx-width/2,yy,width,Math.max(1,(int)(1+v*h*.006)),mix(sea,haze,.40));
+                if((n+side)%2==0)p.rect(xx-width/4,yy+1,width/2,Math.max(1,(int)(v*h*.004)),mix(sea,0xffc7e9ef,.54));
+            }
         }
         var boxes=new ArrayList<Box>();scenery(time,duration,false,(x,y,z,bw,bh,d,c)->boxes.add(new Box(x,y,z,bw,bh,d,c)));
         boxes.sort(Comparator.comparingDouble((Box q)->-(q.z+q.d*.5)));

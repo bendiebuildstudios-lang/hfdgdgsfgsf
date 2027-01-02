@@ -103,6 +103,7 @@ jobs:
           bash tests/ride-bubble-targets-smoke.sh
           bash tests/ride-surface-flow-smoke.sh
           bash tests/ride-hud-swing-smoke.sh
+          bash tests/ride-late-cutoff-smoke.sh
           javac -d /tmp/ride-end src/main/java/uk/bendiebuildstudios/partygames/RideEndSequence.java tests/RideEndSequenceSmoke.java
           java -cp /tmp/ride-end uk.bendiebuildstudios.partygames.RideEndSequenceSmoke
           bash tests/ride-hit-sound-smoke.sh
