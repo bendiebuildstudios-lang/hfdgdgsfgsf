@@ -4,6 +4,12 @@ package uk.bendiebuildstudios.partygames;
 public final class RideBigHeroRouteSmoke {
     public static void main(String[] args){
         int max3=0,max2=0,frames=0,flightFrames=0;
+        for(int z=0;z<=50;z++){
+            double f=RideBigHeroRoute.perspective2D(z),ground=RideBigHeroRoute.ground2D(94,234,z);
+            if(Math.abs(RideBigHeroRoute.propY2D(-1.64f,94,234,z)-ground)>.51)throw new AssertionError("Prop foot floats at "+z);
+            if(Math.abs(RideBigHeroRoute.propX2D(1.78f,240,160,f)-240-RideBigHeroRoute.roadEdge2D(160,f))>.51)throw new AssertionError("Prop shoulder mismatch at "+z);
+            if(z>0&&ground>=RideBigHeroRoute.ground2D(94,234,z-1))throw new AssertionError("Approach ground must descend toward player");
+        }
         for(long dur:new long[]{12_000,35_000,38_000,65_000,85_000,150_000,180_000,300_000}){
             int count=RideBaymaxFlyby.passCount(dur);long old=-1;
             for(int i=0;i<count;i++){

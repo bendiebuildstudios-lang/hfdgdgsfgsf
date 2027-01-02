@@ -59,14 +59,28 @@ final class RideCarsRoute {
     }
     private static void building(Shape p,float x,float z,float w,float h,float d,int c,int roof,int glow,boolean tall){
         box(p,x,0,z,w,h,d,c);box(p,x,h,z,w+.17f,.22f,d+.18f,roof);
-        int columns=Math.max(2,Math.min(3,(int)(w/.80f))),rows=Math.min(3,Math.max(1,(int)(h/.9f)-1));
+        // Building façades now face the actual roadway across from each
+        // other, not the far horizon. Keep all panes/doors within the
+        // inward side of the block, with a slight positive surface offset.
+        int side=x>0?1:-1;float face=x-side*(w*.5f+.047f);
+        int columns=Math.max(2,Math.min(3,(int)(d/1.1f))),rows=Math.min(3,Math.max(1,(int)(h/.9f)-1));
         for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
-            float xx=x-w*.5f+(i+.5f)*w/columns,y=.55f+j*(h-.65f)/rows;
-            box(p,xx,y,z-d*.5f-.035f,.30f,.38f,.07f,glow);
+            float zz=z-d*.5f+(i+.5f)*d/columns,y=(tall?.72f:1.20f)+j*(h-(tall?.95f:1.43f))/rows;
+            if(j==0&&tall&&i==1)continue;
+            box(p,face,y,zz,.094f,.49f,Math.min(.70f,d/columns*.65f),shade(glow,.92));
+            // A single lit inset pane keeps detail readable within the bounded scene budget.
         }
-        // Road-facing shop windows visible as the player passes the side.
-        if(!tall){float front=x-(x>0?1:-1)*w*.5f;box(p,front,.38f,z,.08f,1.05f,d*.64f,0xff704f45);box(p,front,.53f,z,.11f,.68f,d*.48f,glow);}
-        else box(p,x,h+.22f,z,w*.68f,.34f,d*.67f,roof);
+        if(!tall){
+            box(p,face,.38f,z-.61f,.09f,1.06f,.78f,0xff704f45);
+            box(p,face-side*.058f,.55f,z+.55f,.10f,.68f,Math.min(1.16f,d*.39f),glow);
+        }else{
+            box(p,face,.0f,z,.09f,1.14f,.74f,0xff65534c);
+            box(p,face-side*.062f,.45f,z+.25f,.043f,.07f,.05f,0xffe6bd84);
+            box(p,x,h+.22f,z,w*.68f,.34f,d*.67f,roof);
+        }
+        // Small far-facing detail retains depth at approach, but the primary
+        // door and window grid is on the side visible from the cart.
+        box(p,x,h*.57f,z-d*.5f-.025f,.56f,.45f,.055f,glow);
     }
     private static void cactus(Shape p,float x,float z,float h){
         int c=0xff537c46;box(p,x,0,z,.37f,h,.39f,c);
@@ -161,18 +175,30 @@ final class RideCarsRoute {
         float wheelZ=length*.335f,half=length*.5f;
         for(int side:SIDES){
             for(int fore:SIDES){box(p,side*(width*.5f-.03f),.02f,fore*wheelZ,.29f,.53f,.53f,TYRE);box(p,side*(width*.5f+.12f),.18f,fore*wheelZ,.04f,.24f,.24f,0xffbdc4cb);}
-            box(p,side*.46f,.48f,half+.03f,.28f,.16f,.08f,0xffffedd7);
-            box(p,side*.46f,.48f,-half-.03f,.29f,.14f,.08f,0xffff4851);
+            box(p,side*.46f,.47f,half+.045f,.34f,.20f,.12f,0xffffedd7);
+            box(p,side*.46f,.48f,-half-.045f,.32f,.17f,.10f,0xffff4851);
         }
         box(p,0,.28f,half+.06f,width-.10f,.12f,.10f,0xffb9babd);
         box(p,0,.40f,half+.115f,.69f,.13f,.045f,TYRE);box(p,0,.47f,half+.143f,.49f,.045f,.023f,WHITE);
         for(int side:SIDES)box(p,side*.36f,.44f,half+.12f,.075f,.09f,.04f,TYRE);
         box(p,0,.28f,-half-.06f,width-.10f,.12f,.10f,0xff666971);
+        // Neutral rear plate and bumper, entirely on the rear face. No eyes,
+        // grille or bright front headlight color on this end of the model.
+        box(p,0,.43f,-half-.103f,.34f,.14f,.043f,0xffd8dce3);box(p,0,.47f,-half-.129f,.23f,.05f,.018f,0xff43494e);
         if(type==Vehicle.SPORT){box(p,0,hood+.14f,.95f,.18f,.045f,.74f,YELLOW);box(p,0,roof+.13f,.07f,.17f,.035f,1.24f,YELLOW);for(int k:SIDES)box(p,k*.43f,hood+.13f,-1.07f,.11f,.22f,.12f,TYRE);box(p,0,hood+.33f,-1.07f,1.57f,.11f,.37f,shade(paint,.82));}
 
     }
-    static double trafficSpacing(int side){return side>0?22:38;}
-    static double trafficDistance(int side,long time,long duration){return distance(time,duration)-Math.max(0,time)*(side>0?.0026:-.0019);}
+    // World-local +X is the rider's visual LEFT, as with the red note lane.
+    // Use right-hand roads: left/oncoming is +X, right/outgoing is -X.
+    static int trafficDirection(int side){return side>0?-1:1;}
+    static double trafficSpacing(int side){return trafficDirection(side)>0?22:38;}
+    static double trafficDistance(int side,long time,long duration){
+        // Forward traffic travels 62% of the rider's road speed in the same
+        // direction. Its apparent backward closure is only 38% of the road
+        // flow, not almost stationary like the previous constant velocity.
+        // Opposing traffic travels the other way and closes much faster.
+        return distance(time,duration)*(trafficDirection(side)>0?.38:1.32);
+    }
     static float trafficZ(long id,int side,long time,long duration){return (float)(id*trafficSpacing(side)-trafficDistance(side,time,duration));}
     static final float FLOW_SPACING=4.10f;
     static float flowZ(long index,double travelled){return (float)(index*FLOW_SPACING-travelled);}
@@ -204,7 +230,8 @@ final class RideCarsRoute {
         }
     }
     static void draw3D(RideScenery3D.Boxes target,long time,long duration,boolean extreme,double pulse){
-        Shape p=new Shape(){public void add(float x,float y,float z,float w,float h,float d,int c){target.add(x,y,z,w,h,d,c);}public void floor(float x,float y,float z,float w,float h,float d,int c){target.floor(x,y,z,w,h,d,c);}};double travelled=distance(time,duration);
+        int[] count={0};Shape p=new Shape(){public void add(float x,float y,float z,float w,float h,float d,int c){if(count[0]<650){target.add(x,y,z,w,h,d,c);count[0]++;}}
+            public void floor(float x,float y,float z,float w,float h,float d,int c){if(count[0]<650){target.floor(x,y,z,w,h,d,c);count[0]++;}}};double travelled=distance(time,duration);
         int scene=chapter(time,duration),sky=color(SKY,time,duration),land=color(LAND,time,duration),horizon=color(HORIZON,time,duration);
         if(scene==0&&travelled>42)land=LAND[1];else if(scene==2)land=LAND[1];
         float width=extreme?17:15;
@@ -225,22 +252,6 @@ final class RideCarsRoute {
             p.floor(s*5.17f-.10f,FLOOR-.01f,NEAR,.20f,.06f,FAR-NEAR,scene==4?RED:shade(land,.78));
         }
         roadFlow(p,travelled,scene);
-        long first=Math.max(0,(long)Math.floor((travelled+NEAR-4)/SPACING));
-        for(long n=first;n<=first+7;n++){
-            double absolute=n*SPACING;float z=(float)(absolute-travelled);if(z<NEAR-4||z>FAR)continue;
-            int c=chapterAtDistance(absolute,duration),variant=Math.floorMod((int)n,4);
-            // After the short city departure the majority of the route reads
-            // as a desert drive. Radiator-town stops are intermittent.
-            int scenic=c==0&&n>3?1:c==2&&variant!=0?1:c;
-            for(int side:SIDES)for(Block b:CACHE.computeIfAbsent(new Key(scenic,variant,side),RideCarsRoute::build)){
-                float lo=Math.max(NEAR,b.z()+z),hi=Math.min(FAR,b.z()+z+b.d());
-                float left=Math.max(side<0?-width+.13f:4.65f,b.x());
-                float right=Math.min(side<0?-4.65f:width-.13f,b.x()+b.w());
-                if(hi>lo&&right>left)p.add(left,b.y(),lo,right-left,b.h(),hi-lo,b.c());
-            }
-            // Finish arch once at the finale entrance, not a repeating loop.
-            if(c==5&&chapterAtDistance((n-1)*SPACING,duration)<5)finishGate((a,b,d,w,h,e,col)->p.add(a,b+FLOOR,d,w,h,e,col),z);
-        }
         // Road traffic uses stable absolute coordinates. Same-direction cars
         // drive slower than the rider; opposite traffic approaches in the other lane.
         for(int s:SIDES){
@@ -250,8 +261,115 @@ final class RideCarsRoute {
                 float z=trafficZ(n,s,time,duration);if(z<NEAR+1.85f||z>FAR-1.85f)continue;
                 int v=Math.floorMod((int)n+(s>0?1:3),PAINT.length);
                 Vehicle kind=Vehicle.values()[Math.floorMod((int)n+(s>0?2:0),Vehicle.values().length)];
-                car(p,s*3.05f,z,s>0?1:-1,PAINT[v],kind);
+                car(p,s*3.05f,z,trafficDirection(s),PAINT[v],kind);
             }
         }
+        // Preserve intact cars/road cues first; nearest complete scenery sets
+        // take the remaining budget before farther ones.
+        long first=Math.max(0,(long)Math.floor((travelled+NEAR-4)/SPACING));
+        for(long n=first;n<=first+7;n++){
+            double absolute=n*SPACING;float z=(float)(absolute-travelled);if(z<NEAR-4||z>FAR)continue;
+            int c=chapterAtDistance(absolute,duration),variant=Math.floorMod((int)n,4);
+            // After the short city departure the majority of the route reads
+            // as a desert drive. Radiator-town stops are intermittent.
+            int scenic=c==0&&n>3?1:c==2&&variant!=0?1:c;
+            for(int side:SIDES){var parts=CACHE.computeIfAbsent(new Key(scenic,variant,side),RideCarsRoute::build);if(count[0]+parts.size()>620)continue;for(Block b:parts){
+                float lo=Math.max(NEAR,b.z()+z),hi=Math.min(FAR,b.z()+z+b.d());
+                float left=Math.max(side<0?-width+.13f:4.65f,b.x());
+                float right=Math.min(side<0?-4.65f:width-.13f,b.x()+b.w());
+                if(hi>lo&&right>left)p.add(left,b.y(),lo,right-left,b.h(),hi-lo,b.c());
+            }}
+            // Finish arch once at the finale entrance, not a repeating loop.
+            if(c==5&&chapterAtDistance((n-1)*SPACING,duration)<5)finishGate((a,b,d,w,h,e,col)->p.add(a,b+FLOOR,d,w,h,e,col),z);
+        }
+
     }
+    /** Ground projection is shared with the rail renderer: the horizon at 35%,
+     * the judgement/near road row at 78%, and the same shoulder wedge.
+     * Never animate object Y or spread separately from its forward depth. */
+    static double flatDepth(float z){return 6.5/(6.5+Math.max(0,z));}
+    static double flatGroundY(int hy,int near,float z){return hy+(near-hy)*flatDepth(z);}
+    static int flatRoadEdge(int width,int height,int bottom){
+        int hy=height*35/100,near=height*78/100;
+        double max=Math.min(width*.45,height*.69);
+        int step=Math.max(1,(height-hy+119)/120);
+        return (int)Math.ceil(max*(.055+1.02*Math.max(0,(bottom+step-1-hy)/(double)Math.max(1,near-hy))))+2;
+    }
+    private static void flatRect(RideScenery.Paint sink,int width,int height,int side,double f,int x,int y,int w,int h,int c){
+        int left=Math.max(0,x),right=Math.min(width,x+w),top=Math.max(0,y),bottom=Math.min(height,y+h);
+        if(left>=right||top>=bottom)return;
+        if(side!=0){int cx=width/2;double max=Math.min(width*.45,height*.69);
+            int note=(int)Math.ceil((max*.46+Math.max(14,Math.min(50,height*.16))*.5)*f)+3,
+                edge=Math.max(note,flatRoadEdge(width,height,bottom-1));
+            if(side<0)right=Math.min(right,cx-edge);else left=Math.max(left,cx+edge);}
+        if(right>left&&bottom>top)sink.rect(left,top,right-left,bottom-top,c);
+    }
+    private static int flatX(float x,int cx,double max,double f){
+        // Local +X is visual left, the same convention as the 3D ride.
+        double offset=max*(.055+1.02*f)+(Math.abs(x)-1.75)*max*.095*f;
+        return cx-(int)Math.round(Math.copySign(offset,x));
+    }
+    private static int flatY(float y,float z,int hy,int near){
+        double f=flatDepth(z),scale=(near-hy)/(-FLOOR)*f*.82;
+        return (int)Math.round(flatGroundY(hy,near,z)-(y-FLOOR)*scale);
+    }
+    private static void projectFlat(RideScenery.Paint p,Block b,int w,int h,int cx,int hy,int near,double max){
+        if(b.z()+b.d()<0||b.z()>FAR)return;
+        float z=Math.max(0,b.z()),back=Math.min(FAR,b.z()+b.d());if(back<z)return;
+        double f=flatDepth(z),g=flatDepth(back);
+        int x0=flatX(b.x(),cx,max,f),x1=flatX(b.x()+b.w(),cx,max,f),l=Math.min(x0,x1),r=Math.max(x0,x1);
+        int top=flatY(b.y()+b.h(),z,hy,near),bottom=flatY(b.y(),z,hy,near);
+        int a0=flatX(b.x(),cx,max,g),a1=flatX(b.x()+b.w(),cx,max,g),al=Math.min(a0,a1),ar=Math.max(a0,a1);
+        int at=flatY(b.y()+b.h(),back,hy,near),ab=flatY(b.y(),back,hy,near);
+        int side=b.x()+b.w()*.5f>0?-1:1;
+        // A shallow side and roof make the same dimensional buildings and
+        // expressive car ends read as volumes, not billboard cut-outs.
+        if(side<0&&ar>r)flatRect(p,w,h,side,f,r,Math.min(top,at),ar-r,Math.max(bottom,ab)-Math.min(top,at),shade(b.c(),.78));
+        if(side>0&&al<l)flatRect(p,w,h,side,f,al,Math.min(top,at),l-al,Math.max(bottom,ab)-Math.min(top,at),shade(b.c(),.78));
+        if(at<top)flatRect(p,w,h,side,f,Math.min(l,al),at,Math.max(r,ar)-Math.min(l,al),top-at,mix(b.c(),WHITE,.14));
+        flatRect(p,w,h,side,f,l,top,Math.max(1,r-l),Math.max(1,bottom-top),b.c());
+    }
+    static void draw2D(RideScenery.Paint target,int w,int h,long time,long duration,double ignoredPulse){
+        if(w<12||h<12)return;
+        int cx=w/2,hy=h*35/100,near=h*78/100,scene=chapter(time,duration);
+        double max=Math.min(w*.45,h*.69),travelled=distance(time,duration);
+        int sky=color(SKY,time,duration),horizon=color(HORIZON,time,duration),ground=color(LAND,time,duration);
+        if(scene==0&&travelled>42||scene==2)ground=LAND[1];
+        for(int j=0;j<16;j++){int y=j*hy/16,y2=(j+1)*hy/16;flatRect(target,w,h,0,0,0,y,w,y2-y,mix(sky,horizon,j/15.0));}
+        flatRect(target,w,h,0,0,0,hy,w,h-hy,ground);
+        // Road-level adjacent asphalt lanes, continuous from the distant
+        // horizon. These are outside the opaque game rail bed.
+        int step=Math.max(1,(h-hy+89)/90);
+        for(int y=hy;y<h;y+=step){int rh=Math.min(step,h-y),edge=flatRoadEdge(w,h,y+rh-1);double f=Math.max(0,(y+rh-1-hy)/(double)Math.max(1,near-hy));
+            int sw=Math.max(1,(int)(max*.31*f+max*.03));
+            for(int side:SIDES){int x=side<0?cx-edge-sw:cx+edge;
+                flatRect(target,w,h,side,f,x,y,sw,rh,ASPHALT);
+                flatRect(target,w,h,side,f,side<0?x:x+sw-2,y,Math.max(1,(int)(1+f)),rh,0xffc9b99c);}
+        }
+        // Distant rocky silhouettes continue right to the actual vanishing point.
+        for(int side:SIDES)for(int j=0;j<5;j++){
+            int x=cx+side*(w/8+j*w/11),width=Math.max(2,w/(10+j)),height=Math.max(1,h/(18+j));
+            flatRect(target,w,h,0,0,x-width/2,hy-height,width,height,shade(ground,.78+j*.028));
+        }
+        var parts=new ArrayList<Block>();
+        Shape collect=(x,y,z,bw,bh,d,c)->parts.add(new Block(x,y,z,bw,bh,d,c));
+        roadFlow(collect,travelled,scene);
+        long first=Math.max(0,(long)Math.floor((travelled-4)/SPACING));
+        for(long n=first;n<=first+5;n++){
+            double absolute=n*SPACING;float z=(float)(absolute-travelled);if(z< -4||z>FAR)continue;
+            int c=chapterAtDistance(absolute,duration),v=Math.floorMod((int)n,4),scenic=c==0&&n>3?1:c==2&&v!=0?1:c;
+            for(int side:SIDES)for(Block b:CACHE.computeIfAbsent(new Key(scenic,v,side),RideCarsRoute::build))
+                parts.add(new Block(b.x(),b.y(),b.z()+z,b.w(),b.h(),b.d(),b.c()));
+        }
+        for(int side:SIDES){
+            double traffic=trafficDistance(side,time,duration);long n0=(long)Math.floor(traffic/trafficSpacing(side));
+            for(long n=n0;n<=n0+3;n++){float z=trafficZ(n,side,time,duration);if(z< -3||z>FAR)continue;
+                int v=Math.floorMod((int)n+(side>0?1:3),PAINT.length);
+                car(collect,side*3.05f,z,trafficDirection(side),PAINT[v],Vehicle.values()[Math.floorMod((int)n+(side>0?2:0),Vehicle.values().length)]);
+            }
+        }
+        parts.sort(java.util.Comparator.comparingDouble((Block b)->b.z()+b.d()).reversed());
+        for(Block b:parts)projectFlat(target,b,w,h,cx,hy,near,max);
+    }
+
 }

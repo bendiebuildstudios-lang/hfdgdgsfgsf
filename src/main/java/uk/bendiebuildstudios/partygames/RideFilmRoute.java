@@ -291,7 +291,23 @@ final class RideFilmRoute {
             for(int side:new int[]{-1,1})for(Box b:station(theme,n,duration,side,extreme))if(b.z()+z<47f)p.add(b.x(),b.y(),b.z()+z,b.w(),b.h(),b.d(),b.c());
         }
     }
+    private static List<Box> upFlatStation(long n,long duration,int side){
+        int chapter=stationChapter(n,duration),variant=Math.floorMod((int)n,4);
+        Scene scene=chapterScene(RideScenery.DISNEY_UP,chapter);
+        Kind[][] pairs={{Kind.HOUSE,Kind.CAMP},{Kind.BALLOONS,Kind.CLOUD},{Kind.BALLOONS,Kind.FLOWERS},{Kind.MOUNTAIN,Kind.CAMP},{Kind.WATERFALL,Kind.PALM},{Kind.CAMP,Kind.HOUSE}};
+        boolean primary=(side<0)==((n&1)==0);Kind type=pairs[chapter][primary?0:1];
+        // The iconic flying house is a single landmark, not two identical houses
+        // mirrored on both sides or repeated in every visible row. 4*SPACE
+        // exceeds the visible -1..46 station interval (including model depth).
+        if(type==Kind.BALLOONS&&Math.floorMod(n,4)!=0)type=Kind.MOUNTAIN;
+        var out=new ArrayList<Box>();
+        float x=side*5.05f,scale=primary?1f:.88f;
+        Shape p=(a,b,c,w,h,d,col)->out.add(new Box(x+a*scale,-1.64f+b*scale,c+(side>0?2.1f:0),w*scale,h*scale,d,col));
+        sceneObject(p,type,scene,Math.floorMod(variant+(side>0?1:0),4));
+        return List.copyOf(out);
+    }
     static void draw2D(RideScenery theme,RideScenery.Paint target,int w,int h,long time,long duration,double pulse){
+        if(theme==RideScenery.DISNEY_CARS){RideCarsRoute.draw2D(target,w,h,time,duration,pulse);return;}
         if(theme==RideScenery.DISNEY_AVENGERS){RideAvengersCity.draw2D(target,w,h,time,duration,pulse);return;}
         if(theme==RideScenery.DISNEY_BIGHERO){RideBigHeroRoute.draw2D(target,w,h,time,duration,pulse);return;}
         if(theme==RideScenery.DISNEY_PIRATES){PiratesRideRoute.draw2D(target,w,h,time,duration,pulse);return;}
@@ -306,7 +322,7 @@ final class RideFilmRoute {
         p.rect(0,hy,w,h-hy,floor);
         long first=(long)Math.floor((track(time)-4)/SPACE);
         for(long n=first+5;n>=Math.max(0,first);n--){float z=stationZ(n,time);if(z< -1f||z>46f)continue;
-            for(int side:new int[]{-1,1})for(Box b:station(theme,n,duration,side,false)){
+            for(int side:new int[]{-1,1})for(Box b:theme==RideScenery.DISNEY_UP?upFlatStation(n,duration,side):station(theme,n,duration,side,false)){
                 float zz=z+b.z(),depth=Math.max(.0f,zz+1f),k=2.7f/(2.7f+depth),scale=unit*(.65f+2.15f*k)*k;
                 float x=cx+b.x()*scale,y=hy+(h*.43f)*k-(b.y()+1.64f+b.h())*scale;
                 p.rect(Math.round(x),Math.round(y),Math.max(1,Math.round(b.w()*scale)),Math.max(1,Math.round(b.h()*scale)),b.c());

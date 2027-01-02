@@ -22,7 +22,7 @@ final class ToyStoryRideRoute {
         new Palette(0xff5976ad,0xffb78e70,0xff8798c7,0xffffd899,0xff7ab8cf,0xffc5bdd7)
     };
     private record Box(float x,float y,float z,float w,float h,float d,int c){}
-    private record Prop(float at,List<Box> boxes){}
+    private record Prop(float at,List<Box> boxes,String unique,List<Box> alternate){}
     private record Set(List<Prop> props){}
     private static final Set[][] CACHE=new Set[6][4];
     @FunctionalInterface private interface Sink{void add(float x,float y,float z,float w,float h,float d,int c);default void floor(float x,float y,float z,float w,float h,float d,int c){add(x,y,z,w,h,d,c);}}
@@ -40,17 +40,49 @@ final class ToyStoryRideRoute {
     }
     @FunctionalInterface private interface Model{void build(Sink p);}
     private static void prop(List<Prop> set,float at,float x,float size,Model model){
-        var boxes=new ArrayList<Box>();model.build((a,y,z,w,h,d,c)->boxes.add(new Box(x+a*size,FLOOR+y*size,z*size,w*size,h*size,d*size,c)));set.add(new Prop(at,List.copyOf(boxes)));
+        var boxes=new ArrayList<Box>();model.build((a,y,z,w,h,d,c)->boxes.add(new Box(x+a*size,FLOOR+y*size,z*size,w*size,h*size,d*size,c)));set.add(new Prop(at,List.copyOf(boxes),null,List.of()));
+    }
+    private static void characterProp(List<Prop> set,float at,float x,float size,String unique,Model model,Model alternate){
+        var primary=new ArrayList<Prop>();var fallback=new ArrayList<Prop>();prop(primary,at,x,size,model);prop(fallback,at,x,size,alternate);
+        set.add(new Prop(at,primary.get(0).boxes,unique,fallback.get(0).boxes));
     }
     private static void cube(Sink p,float x,float y,float z,float size,int c,int glyph){
-        obj(p,x,y,z,size,size,size,c);obj(p,x,y+.08f,z-size*.505f,size*.84f,size*.84f,.05f,shade(c,.75));obj(p,x,y+.15f,z-size*.535f,size*.68f,size*.68f,.04f,WHITE);
-        float k=size/6,base=y+.22f,front=z-size*.57f;
-        // Distinct embossed alphabet-like glyphs and dots, not a row of identical plus signs.
-        switch(glyph%5){case 0->{obj(p,x-k,base,front,k*.56f,k*3,.045f,c);obj(p,x+k,base,front,k*.56f,k*3,.045f,c);obj(p,x,base+k*2.5f,front,k*2.55f,k*.45f,.045f,c);obj(p,x,base+k*1.35f,front,k*2.3f,k*.42f,.045f,c);}
-            case 1->{obj(p,x-k*.9f,base,front,k*.55f,k*3,.045f,c);obj(p,x,base+k*2.5f,front,k*2,k*.5f,.045f,c);obj(p,x,base+k*1.3f,front,k*2,k*.5f,.045f,c);obj(p,x,base,front,k*2,k*.5f,.045f,c);}
-            case 2->{obj(p,x-k,base,front,k*.55f,k*3,.045f,c);obj(p,x,base+k*2.5f,front,k*2.5f,k*.48f,.045f,c);obj(p,x,base,front,k*2.5f,k*.48f,.045f,c);}
-            case 3->{obj(p,x,base,front,k*.62f,k*3,.045f,c);obj(p,x,base+k*2.5f,front,k*2.6f,k*.5f,.045f,c);}
-            default->{obj(p,x-k*.8f,base+k*.4f,front,k*.6f,k*.6f,.045f,c);obj(p,x+k*.8f,base+k*1.8f,front,k*.6f,k*.6f,.045f,c);}}
+        obj(p,x,y,z,size,size,size,c);
+        float face=z-size*.51f;
+        obj(p,x,y+size*.08f,face,size*.84f,size*.84f,.045f,shade(c,.75));
+        obj(p,x,y+size*.16f,face-.032f,size*.68f,size*.68f,.035f,WHITE);
+        float u=size/7f;String[] rows=LETTERS[Math.floorMod(glyph,LETTERS.length)];
+        // Front face is viewed looking +Z, camera-right is -X.
+        for(int j=0;j<5;j++){
+            String row=rows[j];int k=0;while(k<5){
+                if(row.charAt(k)=='0'){k++;continue;}int end=k+1;while(end<5&&row.charAt(end)=='1')end++;
+                float local=((k+end-1)*.5f-2)*u;
+                obj(p,x-local,y+size*.16f+(4-j)*u,face-.070f,(end-k)*u*.94f,u*.88f,.038f,c);k=end;
+            }
+        }
+        for(int side:new int[]{-1,1})cubeSide(p,x,y,z,size,c,glyph,side);
+    }
+    private static final String[][] LETTERS={
+        {"01110","10001","11111","10001","10001"},
+        {"11110","10001","11110","10001","11110"},
+        {"01111","10000","10000","10000","01111"},
+        {"11111","00100","00100","00100","00100"},
+        {"00000","01010","00000","01010","00000"}
+    };
+    private static void cubeSide(Sink p,float x,float y,float z,float size,int c,int glyph,int side){
+        float face=x+side*size*.51f,u=size/7f;
+        obj(p,face,y+size*.08f,z,.045f,size*.84f,size*.84f,shade(c,.75));
+        obj(p,face+side*.032f,y+size*.16f,z,.035f,size*.68f,size*.68f,WHITE);
+        String[] rows=LETTERS[Math.floorMod(glyph,LETTERS.length)];
+        // Looking in from +X, the screen's horizontal axis is -Z; 
+        // viewed from -X it is +Z. Reverse world-Z accordingly, not the letter.
+        for(int j=0;j<5;j++){
+            String row=rows[j];int k=0;while(k<5){
+                if(row.charAt(k)=='0'){k++;continue;}int end=k+1;while(end<5&&row.charAt(end)=='1')end++;
+                float local=((k+end-1)*.5f-2)*u;
+                obj(p,face+side*.070f,y+size*.16f+(4-j)*u,z-side*local,.038f,u*.88f,(end-k)*u*.94f,c);k=end;
+            }
+        }
     }
     private static void bed(Sink p,int n){
         // Oversized mattress and quilt form a long continuous familiar room silhouette.
@@ -68,10 +100,54 @@ final class ToyStoryRideRoute {
         for(int i=0;i<3;i++){float h=1.05f+i*.18f;obj(p,-1.19f+i*.48f,3.63f,-.32f,.36f,h,.65f,new int[]{BLUE,RED,GREEN}[i]);}
         obj(p,1.28f,3.63f,.22f,.46f,.22f,.46f,INK);obj(p,1.28f,3.85f,.22f,.15f,1.18f,.15f,YELLOW);obj(p,1.28f,4.78f,.22f,1.18f,.55f,1.18f,WHITE);
     }
+    private static final int LUXO_YELLOW=0xfff4cc3f,LUXO_BLUE=0xff376cb5,LUXO_RED=0xffcc2b35;
+    private static final String[] STAR={"000010000","000111000","000111000","111111111","011111110","001111100","001101100","011000110","010000010"};
     private static void ballToy(Sink p,int n){
-        ball(p,0,1.15f,0,1.2f,YELLOW);
-        for(int i=-1;i<=1;i++){float w=i==0?1.37f:1.06f;obj(p,0,1.15f+i*.43f,-.94f,w,.24f,.12f,BLUE);}
-        obj(p,0,.73f,-1.24f,.22f,1.2f,.12f,RED);obj(p,0,1.21f,-1.25f,1.0f,.20f,.12f,RED);
+        // Volumetric yellow toy ball; two bright blue equatorial slices wrap all
+        // the way around it. Red five-pointed stars are embossed on the near
+        // and inward side surfaces so the emblem remains visible from the ride.
+        float cy=1.25f,r=1.23f,dy=r*2/11f;
+        for(int j=-5;j<=5;j++){
+            float rr=(float)Math.sqrt(Math.max(.03,1-j*j/36.0))*r;
+            int c=Math.abs(j)<=1?LUXO_BLUE:LUXO_YELLOW;
+            obj(p,0,cy+j*dy-dy/2,0,rr*2,dy+.015f,rr*2,j==0?LUXO_BLUE:shade(c,.84+(.16*(j+5)/10)));
+        }
+        for(int plane:new int[]{-1,0,1})for(int j=0;j<9;j++){
+            float yy=cy+(4-j)*.145f,offset=(float)Math.sqrt(Math.max(.2,r*r-(yy-cy)*(yy-cy)))+.032f;
+            float panelW=(float)Math.sqrt(Math.max(.15,1-(j-4)*(j-4)/23.0))*1.40f;
+            if(plane==0)obj(p,0,yy-.077f,-offset,panelW,.155f,.045f,LUXO_YELLOW);
+            else obj(p,plane*offset,yy-.077f,0,.045f,.155f,panelW,LUXO_YELLOW);
+            String row=STAR[j];int k=0;while(k<9){
+                if(row.charAt(k)=='0'){k++;continue;}int end=k+1;while(end<9&&row.charAt(end)=='1')end++;
+                float u=((k+end-1)*.5f-4)*.125f,ww=(end-k)*.128f;
+                if(plane==0)obj(p,u,yy-.069f,-offset-.04f,ww,.142f,.045f,LUXO_RED);
+                else obj(p,plane*(offset+.04f),yy-.069f,u,.045f,.142f,ww,LUXO_RED);
+                k=end;
+            }
+        }
+    }
+    /** Actual moving under-bed tunnel: four legs, mattress, quilt and open
+     * front/rear. All central surfaces remain above the gameplay sightline. */
+    private static void underBed(Sink p,float z,int v){
+        int quilt=v%2==0?BLUE:RED;
+        for(int side:new int[]{-1,1})for(float dz:new float[]{-4.05f,4.05f}){
+            float x=side*3.37f;
+            obj(p,x,FLOOR,z+dz,.48f,5.35f,.48f,WOOD);
+            obj(p,x,FLOOR+.13f,z+dz,.60f,.15f,.60f,shade(WOOD,.82));
+            obj(p,x,3.48f,z+dz,.63f,.28f,.61f,shade(WOOD,1.16));
+        }
+        obj(p,0,3.62f,z,7.36f,.40f,9.12f,WOOD);
+        obj(p,0,4.02f,z,7.16f,.56f,8.92f,WHITE);
+        obj(p,0,4.59f,z+.50f,7.20f,.26f,7.68f,quilt);
+        for(int j=0;j<7;j++)obj(p,0,4.85f,z-2.65f+j*.92f,7.04f,.04f,.15f,WHITE);
+        obj(p,0,4.59f,z-3.22f,5.50f,.47f,1.15f,0xfff4e4a4);
+        // Headboard and footboard are high above the moving ride, not barriers.
+        obj(p,0,4.15f,z-4.57f,7.45f,1.25f,.42f,shade(WOOD,.82));
+        obj(p,0,3.85f,z+4.57f,7.45f,.54f,.42f,WOOD);
+        for(int side:new int[]{-1,1}){
+            obj(p,side*3.56f,3.63f,z,.25f,.36f,8.98f,shade(WOOD,.87));
+            obj(p,side*3.35f,5.38f,z-4.58f,.55f,.35f,.55f,WOOD);
+        }
     }
     private static void train(Sink p,int n){
         for(int s:new int[]{-1,1})obj(p,s*.8f,.07f,0,.12f,.09f,5.4f,INK);
@@ -176,7 +252,7 @@ final class ToyStoryRideRoute {
                 switch(v){
                     case 0->{prop(set,a,-6.9f,1.32f,p->bed(p,0));prop(set,b,7.8f,1.25f,p->dresser(p,0));prop(set,c,-5.0f,1.08f,p->ballToy(p,0));}
                     case 1->{prop(set,a,6.6f,1.30f,p->bed(p,1));prop(set,b,-7.0f,1.3f,p->shelf(p,1));prop(set,c,5.0f,1.2f,p->{cube(p,-.84f,0,0,1.55f,RED,0);cube(p,.82f,0,0,1.55f,BLUE,1);cube(p,0,1.55f,.04f,1.38f,YELLOW,2);});}
-                    case 2->{prop(set,a,-6.7f,1.25f,p->toyChest(p,2));prop(set,b,6.8f,1.3f,p->teddy(p,2));prop(set,c,-7.3f,1.2f,p->dresser(p,2));}
+                    case 2->{prop(set,a,-6.7f,1.25f,p->toyChest(p,2));characterProp(set,b,6.8f,1.3f,"teddy",p->teddy(p,2),p->toyChest(p,2));prop(set,c,-7.3f,1.2f,p->dresser(p,2));}
                     default->{prop(set,a,7.2f,1.30f,p->shelf(p,3));prop(set,b,-6.8f,1.35f,p->bed(p,1));prop(set,c,5.8f,1.12f,p->train(p,3));}
                 }
             }
@@ -190,18 +266,18 @@ final class ToyStoryRideRoute {
             }
             case 2->{
                 switch(v){
-                    case 0->{prop(set,a,-6.2f,1.48f,p->claw(p,0));prop(set,b,7.1f,1.42f,p->alien(p,0));prop(set,c,-6.0f,1.18f,p->cabinet(p,0));}
+                    case 0->{prop(set,a,-6.2f,1.48f,p->claw(p,0));characterProp(set,b,7.1f,1.42f,"alien",p->alien(p,0),p->cabinet(p,0));prop(set,c,-6.0f,1.18f,p->cabinet(p,0));}
                     case 1->{prop(set,a,6.5f,1.45f,p->claw(p,1));prop(set,b,-6.7f,1.34f,p->cabinet(p,1));prop(set,c,7.5f,1.25f,p->{obj(p,0,0,0,3.6f,.85f,2.1f,PURPLE);obj(p,0,.85f,0,3.82f,.14f,2.25f,BLUE);for(int j=-1;j<=1;j++)ball(p,j*.94f,1.40f,.1f,.42f,new int[]{RED,GREEN,YELLOW}[j+1]);});}
-                    case 2->{prop(set,a,-7.1f,1.55f,p->alien(p,2));prop(set,b,6.7f,1.38f,p->claw(p,2));prop(set,c,-6.2f,1.2f,p->cabinet(p,2));}
-                    default->{prop(set,a,6.2f,1.4f,p->cabinet(p,3));prop(set,b,-7.0f,1.5f,p->claw(p,3));prop(set,c,7.2f,1.48f,p->alien(p,3));}
+                    case 2->{characterProp(set,a,-7.1f,1.55f,"alien",p->alien(p,2),p->cabinet(p,2));prop(set,b,6.7f,1.38f,p->claw(p,2));prop(set,c,-6.2f,1.2f,p->cabinet(p,2));}
+                    default->{prop(set,a,6.2f,1.4f,p->cabinet(p,3));prop(set,b,-7.0f,1.5f,p->claw(p,3));characterProp(set,c,7.2f,1.48f,"alien",p->alien(p,3),p->cabinet(p,3));}
                 }
             }
             case 3->{
                 switch(v){
-                    case 0->{prop(set,a,-6.7f,1.4f,p->rocket(p,0));prop(set,b,8.6f,1.25f,p->planet(p,0));prop(set,c,-6.8f,1.45f,p->spaceRanger(p,0));}
-                    case 1->{prop(set,a,6.8f,1.45f,p->spaceRanger(p,1));prop(set,b,-7.6f,1.44f,p->launchpad(p,1));prop(set,c,8.1f,1.25f,p->planet(p,1));}
+                    case 0->{prop(set,a,-6.7f,1.4f,p->rocket(p,0));prop(set,b,8.6f,1.25f,p->planet(p,0));characterProp(set,c,-6.8f,1.45f,"spaceRanger",p->spaceRanger(p,0),p->rocket(p,0));}
+                    case 1->{characterProp(set,a,6.8f,1.45f,"spaceRanger",p->spaceRanger(p,1),p->rocket(p,1));prop(set,b,-7.6f,1.44f,p->launchpad(p,1));prop(set,c,8.1f,1.25f,p->planet(p,1));}
                     case 2->{prop(set,a,-8.0f,1.36f,p->planet(p,1));prop(set,b,6.4f,1.56f,p->rocket(p,2));prop(set,c,-7.1f,1.4f,p->launchpad(p,2));}
-                    default->{prop(set,a,7.0f,1.45f,p->launchpad(p,3));prop(set,b,-6.6f,1.50f,p->spaceRanger(p,3));prop(set,c,6.9f,1.47f,p->rocket(p,3));}
+                    default->{prop(set,a,7.0f,1.45f,p->launchpad(p,3));characterProp(set,b,-6.6f,1.50f,"spaceRanger",p->spaceRanger(p,3),p->rocket(p,3));prop(set,c,6.9f,1.47f,p->rocket(p,3));}
                 }
             }
             case 4->{
@@ -214,10 +290,10 @@ final class ToyStoryRideRoute {
             }
             default->{
                 switch(v){
-                    case 0->{prop(set,a,-7.0f,1.42f,p->toyChest(p,0));prop(set,b,6.8f,1.42f,p->teddy(p,0));prop(set,c,-7.3f,1.26f,p->shelf(p,0));}
-                    case 1->{prop(set,a,7.2f,1.27f,p->shelf(p,1));prop(set,b,-6.8f,1.45f,p->toyChest(p,1));prop(set,c,6.8f,1.45f,p->spaceRanger(p,1));}
-                    case 2->{prop(set,a,-6.7f,1.42f,p->teddy(p,2));prop(set,b,7.1f,1.32f,p->dresser(p,2));prop(set,c,-6.7f,1.45f,p->alien(p,2));}
-                    default->{prop(set,a,6.7f,1.35f,p->toyChest(p,3));prop(set,b,-6.8f,1.36f,p->teddy(p,3));prop(set,c,6.7f,1.30f,p->{cube(p,-.83f,0,0,1.56f,BLUE,3);cube(p,.83f,0,0,1.56f,YELLOW,4);cube(p,0,1.56f,0,1.38f,RED,0);});}
+                    case 0->{prop(set,a,-7.0f,1.42f,p->toyChest(p,0));characterProp(set,b,6.8f,1.42f,"teddy",p->teddy(p,0),p->toyChest(p,0));prop(set,c,-7.3f,1.26f,p->shelf(p,0));}
+                    case 1->{prop(set,a,7.2f,1.27f,p->shelf(p,1));prop(set,b,-6.8f,1.45f,p->toyChest(p,1));characterProp(set,c,6.8f,1.45f,"spaceRanger",p->spaceRanger(p,1),p->rocket(p,1));}
+                    case 2->{characterProp(set,a,-6.7f,1.42f,"teddy",p->teddy(p,2),p->toyChest(p,2));prop(set,b,7.1f,1.32f,p->dresser(p,2));characterProp(set,c,-6.7f,1.45f,"alien",p->alien(p,2),p->cabinet(p,2));}
+                    default->{prop(set,a,6.7f,1.35f,p->toyChest(p,3));characterProp(set,b,-6.8f,1.36f,"teddy",p->teddy(p,3),p->toyChest(p,3));prop(set,c,6.7f,1.30f,p->{cube(p,-.83f,0,0,1.56f,BLUE,3);cube(p,.83f,0,0,1.56f,YELLOW,4);cube(p,0,1.56f,0,1.38f,RED,0);});}
                 }
             }
         }
@@ -234,7 +310,7 @@ final class ToyStoryRideRoute {
     }
     private static void clipFloor(Sink p,float x,float y,float z,float w,float h,float d,int c){float lo=Math.max(NEAR,z),hi=Math.min(FAR,z+d);if(hi>lo&&w>0&&h>0)p.floor(x,y,lo,w,h,hi-lo,c);}
     private static void shell(Sink p,int family,int v,float start,float length,float width,boolean extreme){
-        Palette a=PALETTES[family];float h=family==0||family==5?9.6f:family==2?7.4f:extreme?14f:11.3f;
+        Palette a=PALETTES[family];float h=family==0||family==5?8.1f:family==2?7.4f:extreme?14f:11.3f;
         float end=start+length;clipFloor(p,-width,FLOOR-.19f,start,width*2,.14f,length,a.floor);
         clip(p,-width-.08f,FLOOR,start,.08f,h,length,a.wall);clip(p,width,FLOOR,start,.08f,h,length,a.wall);
         clip(p,-width,h+FLOOR,start,width*2,.10f,length,a.ceiling);
@@ -281,28 +357,44 @@ final class ToyStoryRideRoute {
             clip(p,-4.53f,3.88f,end-.24f,9.06f,.16f,.50f,a.accent);
         }
     }
+    /** Fixed absolute schedule: same named model must be more than one complete
+     * sightline apart. The alternative keeps the room dressed when a character
+     * slot is already used nearby. No camera-dependent swapping or flicker. */
+    static java.util.Set<Integer> unique2D(long duration){
+        int count=rooms(duration);double length=span(duration);var result=new java.util.HashSet<Integer>();var last=new java.util.HashMap<String,Double>();
+        for(int i=0;i<count;i++){int j=0;for(var prop:set(chapter(i,count),variant(i,count)).props()){
+            if(prop.unique!=null){double at=(i+prop.at)*length,old=last.getOrDefault(prop.unique,-1000d);
+                if(at-old>58){result.add(i*4+j);last.put(prop.unique,at);}}
+            j++;
+        }}return result;
+    }
     private static void scenery(long time,long duration,boolean extreme,boolean shells,Sink sink){
         double length=span(duration);int count=rooms(duration);double t=Math.min(Math.max(0,time)*SPEED,count*length-.1);
         int first=Math.max(0,(int)Math.floor((t+NEAR)/length)),last=Math.min(count-1,(int)Math.floor((t+FAR)/length));
         Sink p=(x,y,z,w,h,d,c)->clip(sink,x,y,z,w,h,d,c);
-        float width=extreme?15f:12f;
+        float width=extreme?15f:12f;var unique=shells?java.util.Set.<Integer>of():unique2D(duration);
         for(int index=first;index<=last;index++){
             float start=(float)(index*length-t),span=(float)length;int family=chapter(index,count),v=variant(index,count);
-            if(shells)shell(sink,family,v,start,span,width,extreme);
+            float roomWidth=shells&&(family==0||family==5)?9.6f:width;
+            if(shells)shell(sink,family,v,start,span,roomWidth,extreme);
             else{
                 // 2D has moving dimensional doorway frames and side architecture but no full opaque shell.
                 if(start+span>NEAR&&start+span<FAR){var a=PALETTES[family];p.add(-4.25f,FLOOR,start+span-.15f,1.1f,5.0f,.30f,a.trim);p.add(3.15f,FLOOR,start+span-.15f,1.1f,5.0f,.30f,a.trim);p.add(-4.25f,3.5f,start+span-.15f,8.5f,.50f,.30f,a.accent);}
-                for(int side:new int[]{-1,1}){
-                    float x=side<0?-10.6f:9.6f;var a=PALETTES[family];p.add(x,FLOOR,start,1f,family==2?4f:2.8f,span,shade(a.wall,.72));
-                    if(family==0||family==5)p.add(x,FLOOR+3.2f,start,1.08f,.12f,span,a.trim);
-                    if(family==2||family==3)p.add(x,FLOOR+2.5f,start,1.04f,.10f,span,a.accent);
-                }
+                // 2D side walls are continuous screen-space shoulders, not huge
+                // projected rectangles extending from a single depth.
             }
+            boolean bedroom3D=shells&&(family==0||family==5);
+            int propIndex=0;
             for(var prop:set(family,v).props()){
-                float at=start+prop.at*span;for(Box o:prop.boxes){float factor=extreme?1.08f:1f;float x=o.x*factor,y=FLOOR+(o.y-FLOOR)*factor;
-                    p.add(x,y,at+o.z,o.w*factor,o.h*factor,o.d,o.c);}
+                float at=start+prop.at*span;
+                // One full-scale bed spans the cart path in three bedroom arrangements.
+                boolean tunnel=shells&&family==0&&((v==0||v==1)&&propIndex==0||v==3&&propIndex==1);
+                if(tunnel)underBed(p,at,v);
+                else for(Box o:(!shells&&prop.unique!=null&&!unique.contains(index*4+propIndex)?prop.alternate:prop.boxes)){float factor=bedroom3D?1f:extreme?1.08f:1f;float x=o.x*factor*(bedroom3D?.86f:1f),y=FLOOR+(o.y-FLOOR)*factor;
+                    p.add(x,y,at+o.z,o.w*factor*(bedroom3D?.86f:1f),o.h*factor,o.d,o.c);}
+                propIndex++;
             }
-            if(extreme){
+            if(extreme&&!bedroom3D){
                 // Far silhouettes: full-size furniture/landscape extensions distinguish Extreme from ordinary 3D.
                 float q=start+span*.38f,zz=start+span*.68f;var a=PALETTES[family];
                 for(int side:new int[]{-1,1}){float x=side<0?-13.6f:11.7f;
@@ -315,7 +407,7 @@ final class ToyStoryRideRoute {
             }
         }
         // End cap only beyond the sightline. Never a board in front of gameplay.
-        if(shells){var firstColor=PALETTES[chapter(Math.min(count-1,first),count)];sink.add(-width,FLOOR,NEAR,width*2,15f,.05f,firstColor.wall);var end=PALETTES[chapter(Math.max(0,last),count)];sink.add(-width,FLOOR,FAR-.01f,width*2,15f,.01f,end.sky);}
+        if(shells){int firstFamily=chapter(Math.min(count-1,first),count),lastFamily=chapter(Math.max(0,last),count);var firstColor=PALETTES[firstFamily];float a=firstFamily==0||firstFamily==5?9.6f:width,b=lastFamily==0||lastFamily==5?9.6f:width;sink.add(-a,FLOOR,NEAR,a*2,15f,.05f,firstColor.wall);var end=PALETTES[lastFamily];sink.add(-b,FLOOR,FAR-.01f,b*2,15f,.01f,end.sky);}
     }
     static void draw3D(RideScenery3D.Boxes target,long time,long duration,boolean extreme,double pulse){
         scenery(time,duration,extreme,true,new Sink(){public void add(float x,float y,float z,float w,float h,float d,int c){target.add(x,y,z,w,h,d,c);}public void floor(float x,float y,float z,float w,float h,float d,int c){target.floor(x,y,z,w,h,d,c);}});
@@ -326,19 +418,42 @@ final class ToyStoryRideRoute {
         double fraction=Math.max(0,Math.min(1,(position-index-.84)/.16));fraction=fraction*fraction*(3-2*fraction);
         return mix(channel==0?a.sky:a.floor,channel==0?b.sky:b.floor,fraction);
     }
+    static double perspective2D(float z){return 6.5/(6.5+Math.max(0,z));}
+    static double ground2D(int horizon,int near,float z){return horizon+(near-horizon)*perspective2D(z);}
+    static double edge2D(double max,double f){return max*(.075+.89*f);}
+    static int toyX2D(float x,int cx,double max,double k){
+        double edge=edge2D(max,k),a=Math.abs(x);
+        double d=a<LANE?edge*a/LANE:edge+(a-LANE)*max*.135*k;
+        return cx+(int)Math.round(Math.copySign(d,x));
+    }
+    static int toyY2D(float y,int horizon,int near,float z){
+        double k=perspective2D(z),scale=(near-horizon)/2.65*k;
+        return (int)Math.round(ground2D(horizon,near,z)-(y-FLOOR)*scale);
+    }
     static void draw2D(RideScenery.Paint target,int w,int h,long t,long duration,double pulse){
         if(w<12||h<12)return;
-        RideScenery.Paint p=(x,y,bw,bh,color)->{int l=Math.max(0,x),top=Math.max(0,y),r=Math.min(w,x+bw),bottom=Math.min(h,y+bh);if(r>l&&bottom>top)target.rect(l,top,r-l,bottom-top,color);};
-        int horizon=h*35/100,cx=w/2;int sky=screenColor(t,duration,0),floor=screenColor(t,duration,1);for(int i=0;i<14;i++){int y=horizon*i/14,y2=horizon*(i+1)/14;p.rect(0,y,w,y2-y,mix(sky,shade(sky,.73),i/13.0));}
+        int[] budget={0};RideScenery.Paint p=(x,y,bw,bh,color)->{int l=Math.max(0,x),top=Math.max(0,y),r=Math.min(w,x+bw),bottom=Math.min(h,y+bh);if(r>l&&bottom>top&&budget[0]<1850){target.rect(l,top,r-l,bottom-top,color);budget[0]++;}};
+        int horizon=h*35/100,cx=w/2,near=h*87/100;double max=Math.min(w*.32,h*.71);
+        int sky=screenColor(t,duration,0),floor=screenColor(t,duration,1);
+        for(int i=0;i<14;i++){int y=horizon*i/14,y2=horizon*(i+1)/14;p.rect(0,y,w,y2-y,mix(sky,shade(sky,.73),i/13.0));}
         p.rect(0,horizon,w,h-horizon,floor);
-        // Depth-guided ground shadows support the changing architecture; no painted screen overlay.
-        for(int i=0;i<10;i++){int y=horizon+(h-horizon)*i*i/100,y2=horizon+(h-horizon)*(i+1)*(i+1)/100;p.rect(0,y,w,y2-y,mix(floor,shade(floor,.69),i/12.0));}
+        // Continuous floor, darker inner planks and trim following the exact
+        // shoulder curve. No far-side walls projected as enormous floating slabs.
+        int step=Math.max(3,(h-horizon+83)/84),sideColor=shade(floor,.88),trim=shade(floor,.73);
+        for(int y=horizon;y<h;y+=step){
+            double f=(y-horizon)/(double)Math.max(1,near-horizon);
+            int edge=(int)Math.round(edge2D(max,f)),left=Math.max(0,cx-edge),right=Math.min(w,cx+edge),height=Math.min(step,h-y);
+            if(left>0){p.rect(0,y,left,height,sideColor);p.rect(left-Math.max(1,w/220),y,Math.max(1,w/220),height,trim);}
+            if(right<w){p.rect(right,y,w-right,height,sideColor);p.rect(right,y,Math.max(1,w/220),height,trim);}
+        }
         var boxes=new ArrayList<Box>();scenery(t,duration,false,false,(x,y,z,bw,bh,d,c)->boxes.add(new Box(x,y,z,bw,bh,d,c)));
-        // A box is projected with separate front and side color, so furniture/props read as volume rather than wallpaper.
         boxes.sort(Comparator.comparingDouble((Box q)->-(q.z+q.d*.5)));
-        double focal=Math.min(w*.68,h*.91),cameraY=0;for(Box q:boxes){double near=Math.max(.9,q.z+4.0),far=Math.max(.9,q.z+q.d+4.0);if(q.z+q.d<-.4)continue;
-            double k=focal/near,k2=focal/far;int l=(int)Math.round(cx+q.x*k),r=(int)Math.round(cx+(q.x+q.w)*k),top=(int)Math.round(horizon-(q.y+q.h-cameraY)*k),bottom=(int)Math.round(horizon-(q.y-cameraY)*k);
-            int fl=(int)Math.round(cx+q.x*k2),fr=(int)Math.round(cx+(q.x+q.w)*k2),ft=(int)Math.round(horizon-(q.y+q.h-cameraY)*k2),fb=(int)Math.round(horizon-(q.y-cameraY)*k2);
+        for(Box q:boxes){
+            if(q.z+q.d<-.4f)continue;
+            float z=Math.max(0,q.z);double k=perspective2D(z),k2=perspective2D(z+q.d);
+            int l=toyX2D(q.x,cx,max,k),r=toyX2D(q.x+q.w,cx,max,k);
+            int top=toyY2D(q.y+q.h,horizon,near,z),bottom=toyY2D(q.y,horizon,near,z);
+            int fl=toyX2D(q.x,cx,max,k2),fr=toyX2D(q.x+q.w,cx,max,k2),ft=toyY2D(q.y+q.h,horizon,near,z+q.d),fb=toyY2D(q.y,horizon,near,z+q.d);
             if(q.x>=LANE&&fl<l)p.rect(fl,Math.min(top,ft),l-fl,Math.max(bottom,fb)-Math.min(top,ft),shade(q.c,.74));
             else if(q.x+q.w<=-LANE&&fr>r)p.rect(r,Math.min(top,ft),fr-r,Math.max(bottom,fb)-Math.min(top,ft),shade(q.c,.74));
             if(top>ft)p.rect(Math.min(l,fl),ft,Math.max(r,fr)-Math.min(l,fl),top-ft,shade(q.c,1.07));

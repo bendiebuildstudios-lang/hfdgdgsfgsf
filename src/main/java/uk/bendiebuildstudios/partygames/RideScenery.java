@@ -71,6 +71,19 @@ public enum RideScenery {
     // Station identity advances through a full ring. At an interval boundary
     // an existing station keeps its depth/color/side; only the departed one wraps.
     static int stationIdentity(int depth,int count,long t){return (int)Math.floorMod(depth+Math.floorDiv(t,1000L),(long)count);}
+    /** Stable absolute station seed. Side pairs never show the same motif at once;
+     * new blocks of stations change ordering instead of repeating a short loop. */
+    static int scenicVariant(long station,int side,int count,int salt){
+        if(count<2)return 0;
+        long group=Math.floorDiv(station,count),slot=Math.floorMod(station,count);
+        long seed=group*0x9E3779B97F4A7C15L+(long)salt*0x632BE59BD9B4E019L;
+        seed^=seed>>>30;seed*=0xBF58476D1CE4E5B9L;seed^=seed>>>27;seed*=0x94D049BB133111EBL;seed^=seed>>>31;
+        int step=(seed&1)==0?1:count-1;
+        int left=Math.floorMod(slot*step+(seed>>>1),count);
+        return side<0?left:Math.floorMod(left+1+Math.floorMod(seed>>>16,count-1),count);
+    }
+    static long absoluteStation(int depth,long time){return depth+Math.floorDiv(time,1000L);}
+    private int motifCount2D(){return switch(this){case WORLD,UFO,UNDERWATER,JUNGLE->3;case WINTER->2;case FRUITNINJA->12;default->extendedStations()?12:6;};}
     static double stationApproach(int depth,int count,long t){return 1-(depth+1-cycle(t,1000))/count;}
     static float stationZ(int index,long t){return stationZ(index,6,t);}
     static float stationZ(int index,int count,long t){
@@ -309,7 +322,8 @@ public enum RideScenery {
                 // A low grassy horizon with distant hedges; foreground turf
                 // follows the same ground row as the rail, not an aerial view.
                 for(int side:SIDES)for(int j=0;j<7;j++){
-                    int x=cx+side*(w/9+j*w/13),hh=Math.max(1,h/(30+j*3)),ww=Math.max(2,w/11);
+                    int n=side<0?j:(j*3+2)%7;
+                    int x=cx+side*(w/9+j*w/13),hh=Math.max(1,h/(30+n*3)),ww=Math.max(2,w/(10+n%3));
                     box(p,x-ww/2,hy-hh,ww,hh,0xff578b49);
                     disc(p,x,hy-hh,ww/2,Math.max(1,hh/2),0xff76a85b);
                 }
@@ -333,7 +347,8 @@ public enum RideScenery {
             case MEGAPARTY->drawPartyLights(p,w,h,t,pulse);
             case VOLCANO, JUNGLE, HAUNTED->{
                 for(int side:SIDES)for(int j=0;j<4;j++){
-                    int sx=cx+side*(w/7+j*w/9),base=hy,peak=base-h/(3+j);
+                    int n=side<0?j:(j*3+1)%4;
+                    int sx=cx+side*(w/7+j*w/9),base=hy,peak=base-h/(3+n);
                     int c=mix(ground,top,.65-j*.12);
                     for(int y=peak;y<base;y+=Math.max(1,scale)){int r=(y-peak)/2;box(p,sx-r,y,r*2+1,scale,c);}
                     if(this==WINTER)disc(p,sx,peak+scale,scale*2,scale,0xffdcecf4);
@@ -343,9 +358,9 @@ public enum RideScenery {
             }
             case SUNSET->{disc(p,cx,hy-h/10,Math.max(8,h/8),Math.max(5,h/10),0xffffbc79);for(int j=0;j<5;j++){int y=hy-h/10+j*scale*2;box(p,cx-h/8,y,h/4,scale,mix(top,bottom,.7));}
                 int base=hy;
-                for(int side:SIDES)for(int j=0;j<7;j++){int bw=Math.max(4,w/(22+j%3*5)),xx=cx+side*(w/10+j*w/18),bh=h*(8+(j*7)%16)/100,color=mix(ground,top,.3+j*.06);
-                    box(p,xx-bw/2,base-bh,bw,bh,color);if(j%3==0)box(p,xx-bw/4,base-bh-h/32,bw/2,h/32,color);
-                    for(int k=1;k<=2;k++)if((j+k)%3!=0)box(p,xx-bw/4,base-bh+k*bh/3,Math.max(1,bw/5),Math.max(1,h/180),0xffbc8b74);
+                for(int side:SIDES)for(int j=0;j<7;j++){int n=side<0?j:(j*3+2)%7;int bw=Math.max(4,w/(22+n%3*5)),xx=cx+side*(w/10+j*w/18),bh=h*(8+(n*7)%16)/100,color=mix(ground,top,.3+n*.06);
+                    box(p,xx-bw/2,base-bh,bw,bh,color);if(n%3==0)box(p,xx-bw/4,base-bh-h/32,bw/2,h/32,color);
+                    for(int k=1;k<=2;k++)if((n+k)%3!=0)box(p,xx-bw/4,base-bh+k*bh/3,Math.max(1,bw/5),Math.max(1,h/180),0xffbc8b74);
                 }
             }
             case RETRO->{for(int side:SIDES)for(int j=1;j<=5;j++){int x=cx+side*j*w/12;line(p,cx,hy,x,h,1,0xff5a3d80);}for(int j=0;j<9;j++)box(p,0,hy+(int)(h*.6*j*j/81),w,1,0xff5a3d80);}
@@ -355,7 +370,8 @@ public enum RideScenery {
                     line(p,x,0,x+scale*5,hy+h/10,Math.max(1,scale/2),0x506fd8ed);
                     line(p,x+scale/2,0,x+scale*5+scale/2,hy+h/10,1,0x806fd8ed);}
                 for(int side:SIDES)for(int j=0;j<7;j++){
-                    int x=cx+side*(w/10+j*w/15),bw=Math.max(2,w/10),hh=Math.max(1,h/(20+j*3));
+                    int n=side<0?j:(j*3+2)%7;
+                    int x=cx+side*(w/10+j*w/15),bw=Math.max(2,w/(9+n%3)),hh=Math.max(1,h/(20+n*3));
                     disc(p,x,hy,bw/2,hh,0xff52859a);disc(p,x,hy-hh/2,bw/3,hh/2,0xff668da2);}
                 for(int i=0;i<18;i++){double f=cycle(t+i*450L,8100),k=.025+.975*f*f;
                     int row=hy+(int)((nearY-hy)*k),edge=(int)(max*(.055+1.02*k))+3,bw=Math.max(1,(int)(max*.23*k));
@@ -364,9 +380,10 @@ public enum RideScenery {
                 for(int side:SIDES)for(int j=0;j<2;j++){
                     int xx=cx+side*(w/4+j*w/7)+(int)(Math.sin(t/1900.0+j+side)*w*.022),
                         yy=hy/3+j*hy/3+(int)(Math.sin(t/850.0+j)*h*.018);
-                    int r=Math.max(2,h/28+j*h/65),rr=Math.max(1,r/2+(int)(Math.sin(t/430.0+j)*r*.10));
-                    int col=j==0?0xffcda7e5:0xff80c8dc;
-                    disc(p,xx,yy,r,rr,col);box(p,xx-r,yy,2*r,Math.max(1,r/3),j==0?0xffaa78c5:0xff4e9dbd);
+                    int v=side<0?j:1-j;
+                    int r=Math.max(2,h/28+v*h/65),rr=Math.max(1,r/2+(int)(Math.sin(t/430.0+j+side)*r*.10));
+                    int col=v==0?0xffcda7e5:0xff80c8dc;
+                    disc(p,xx,yy,r,rr,col);box(p,xx-r,yy,2*r,Math.max(1,r/3),v==0?0xffaa78c5:0xff4e9dbd);
                     for(int k=-2;k<=2;k++)for(int seg=0;seg<3;seg++){
                         int sx=xx+k*r/3+(int)(Math.sin(t/390.0+k*.63+seg*.8)*r*.25);
                         box(p,sx,yy+rr+seg*Math.max(1,r/3),Math.max(1,r/9),Math.max(1,r/3+1),col);}
@@ -378,7 +395,7 @@ public enum RideScenery {
                 for(int side:SIDES)for(int j=0;j<7;j++){int xx=cx+side*(w/9+j*w/16),bw=Math.max(6,w/20),bh=h*(8+(j*5)%18)/100;box(p,xx-bw/2,hy-bh,bw,bh,0xff302531);for(int k=1;k<=2;k++)box(p,xx-bw/4,hy-bh+k*bh/3,Math.max(1,bw/6),Math.max(1,h/170),0xffad515b);}
             }
             case FRUITNINJA->{disc(p,cx,hy/3,Math.max(5,h/16),Math.max(5,h/16),0xfff9d79e);
-                for(int side:SIDES)for(int j=0;j<5;j++){int xx=cx+side*(w/8+j*w/12),bh=h*(7+(j*7)%18)/100;for(int k=0;k<4;k++){int y=hy-bh+k*bh/4,bw=Math.max(4,(k+1)*w/55);box(p,xx-bw/2,y,bw,Math.max(1,bh/4),0xff5f8c6b);}}
+                for(int side:SIDES)for(int j=0;j<5;j++){int n=side<0?j:(j*2+1)%5;int xx=cx+side*(w/8+j*w/12),bh=h*(7+(n*7)%18)/100;for(int k=0;k<4;k++){int y=hy-bh+k*bh/4,bw=Math.max(4,(k+1)*w/55);box(p,xx-bw/2,y,bw,Math.max(1,bh/4),0xff5f8c6b);}}
             }
             case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY,DISNEY_TANGLED->{for(int j=0;j<10;j++){int x=(j%5+1)*w/11+(j<5?0:w/2),size=Math.max(2,h/26+(j%3)*h/80);RideDisneyScenery.motif2D(this,p,x,hy,size,(j*7+4)%12);}}
             case CANDYLAND->{for(int j=0;j<6;j++){int x=(j*w/5+scale*2)%w,y=hy/3+(j%2)*scale;disc(p,x,y,scale*3,scale,CANDY[j%CANDY.length]);}}
@@ -395,7 +412,7 @@ public enum RideScenery {
                 int x=(this==WORLD||this==UNDERWATER)?cx+side*((int)(max*(.055+1.02*k))+s*2+3):cx+(int)(side*max*((sparseProps()?1.40:1.08)+.12*(i%3))*k);
                 Paint prop=scenic;
                 if(this==WORLD||this==UNDERWATER){int edge=cx+side*((int)Math.ceil(max*(.055+1.02*k))+3);prop=(a,b,ww,hh,c)->{int left=side>0?Math.max(a,edge):a,right=side<0?Math.min(a+ww,edge):a+ww;if(right>left)scenic.rect(left,b,right-left,hh,c);};}
-                stationMotif(prop,x,y,s,side,Math.floorMod(sparseProps()?i/3+(side>0?2:0):i+(side>0?2:0),extendedStations()?12:6));
+                stationMotif(prop,x,y,s,side,scenicVariant(sparseProps()?Math.floorDiv(absoluteStation(depth,t),3):absoluteStation(depth,t),side,motifCount2D(),ordinal()));
             }
         }
         // Light effects above or to the outer edge of the lanes; no flashes of the entire screen.

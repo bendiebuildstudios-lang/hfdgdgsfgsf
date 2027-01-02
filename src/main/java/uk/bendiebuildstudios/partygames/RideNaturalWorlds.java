@@ -420,8 +420,9 @@ final class RideNaturalWorlds {
             Station st=station(n,side,time);
             if(st.z< -1.5f||st.z>48)continue;
             Shape gather=(x,y,z,bw,bh,d,c)->boxes.add(new ForegroundBox(side*NEAR_CENTER+x,GROUND+y,st.z+z,bw,bh,d,c));
-            volcanoNear(gather,st.motif,time);
-            volcanoForegroundDetail(gather,st.motif,time+st.index*131);
+            int variant=RideScenery.scenicVariant(st.index,side,6,RideScenery.VOLCANO.ordinal());
+            volcanoNear(gather,variant,time);
+            volcanoForegroundDetail(gather,variant,time+st.index*131);
         }
         boxes.sort(java.util.Comparator.comparingDouble(ForegroundBox::z).reversed());
         for(var b:boxes){

@@ -283,6 +283,7 @@ final class RideClassicRoutes {
         int chapter=Math.min(4,(int)(Math.max(0,station)*SPACE/SPEED*5/Math.max(1,duration)));
         return Math.floorMod((int)(station%101)*3+(side>0?2:0)+chapter,8);
     }
+    static int variant2D(RideScenery theme,long station,int side){return RideScenery.scenicVariant(station,side,8,theme.ordinal());}
     private static float z(long station,long time){return (float)(station*SPACE-Math.max(0,time)*SPEED);}
     private static long first(long time){return Math.max(0,(long)Math.floor(Math.max(0,time)*SPEED/SPACE)-1);}
     static void draw3D(RideScenery theme,RideScenery3D.Boxes target,long time,double pulse,long duration,boolean extreme){
@@ -408,7 +409,7 @@ final class RideClassicRoutes {
             float base=hy+(nearY-hy)*k;
             float s=Math.min(w*.055f,h*.10f)*(.09f+1.09f*k);
             for(int side:new int[]{-1,1}){
-                int v=variant(RideScenery.SUNSET,n,side,duration);
+                int v=variant2D(RideScenery.SUNSET,n,side);
                 float margin=(float)Math.max(2,max*.028*k)+s*.72f;
                 float sx=cx+side*((float)(max*(.055+1.02*k))+margin);
                 if(v%8==2){sunsetCar2D(p,w,h,side,k,sx,base,s,n,time);continue;}
@@ -433,7 +434,7 @@ final class RideClassicRoutes {
             float progress=1-Math.max(0,zz)/39f,k=progress*progress,s=Math.min(w*.065f,h*.115f)*(.12f+1.21f*k);
             for(int side:new int[]{-1,1}){
                 float cx=w/2f+side*w*(.205f+.275f*k),base=hy+h*.48f*k;
-                var parts=new ArrayList<>(station(theme,variant(theme,n,side,duration),side));
+                var parts=new ArrayList<>(station(theme,variant2D(theme,n,side),side));
                 parts.sort(Comparator.comparingDouble(Box::z).reversed());
                 for(Box b:parts){
                     float rel=b.x()-side*3.04f,dk=Math.max(.82f,Math.min(1.15f,1-b.z()*.04f));

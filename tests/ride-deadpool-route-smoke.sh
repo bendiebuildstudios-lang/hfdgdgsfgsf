@@ -31,6 +31,10 @@ public class DeadpoolRouteTest {
    chapterIds.add(a.chapter());
   }
   ok(chapterIds.size()==6&&actors>=20);
+  for(int start=-5;start<130;start++){int visible=0;
+   for(int n=start;n<=start+6;n++)for(int side:new int[]{-1,1})if(RideDeadpoolRoute.characterAt2D(RideDeadpoolRoute.station(n,side,1000,duration)))visible++;
+   ok(visible<=1);
+  }
   for(int z=60;z>0;z--)ok(RideDeadpoolRoute.groundY(105,234,z)<RideDeadpoolRoute.groundY(105,234,z-1));
   ok(near(RideDeadpoolRoute.groundY(105,234,0),234));
   for(long t=-3000;t<=duration;t+=137){

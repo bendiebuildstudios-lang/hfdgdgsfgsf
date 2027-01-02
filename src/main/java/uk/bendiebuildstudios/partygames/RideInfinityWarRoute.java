@@ -178,24 +178,175 @@ final class RideInfinityWarRoute {
         block(p,0,3.42f,-.53f,.31f,.06f,.025f,dark);
         for(int i=0;i<3;i++)block(p,-1.30f+(i-1)*.15f,1.36f,-.46f,.10f,.12f,.035f,STONES[i]);
     }
+    private static final int HULK_GREEN=0xff659e47, HULK_SHADE=0xff426e33, HULK_PURPLE=0xff5a456f;
+    private static final int QUINJET_HULL=0xff657b91, QUINJET_GLASS=0xff73c5d7;
+    private static final int SPIDEY_RED=0xffce3543, SPIDEY_BLUE=0xff315982, STRANGE_CAPE=0xffb52a47;
+
+    /** A muscular Hulk statue on the pitched roof platform, facing the passing cart.
+     * Skin, hair, torn shorts and wide clenched hands read at low resolution. */
+    private static void hulkRoof(Shape p,int rock,int accent,int v){
+        int wall=0xff596a73,trim=0xff95aab3;
+        block(p,0,.02f,0,4.0f,.28f,3.0f,shade(rock,.72));
+        block(p,0,.30f,0,3.48f,1.35f,2.50f,wall);
+        block(p,0,1.65f,0,3.85f,.21f,2.82f,trim);
+        for(int j=-2;j<=2;j++){
+            block(p,j*.63f,.58f,-1.28f,.33f,.64f,.07f,0xff263c50);
+            block(p,j*.63f,1.28f,-1.34f,.33f,.09f,.08f,TEAL);
+        }
+        for(int side:SIDES){
+            block(p,side*.51f,1.86f,.08f,.65f,.43f,.77f,HULK_GREEN);
+            block(p,side*.38f,2.29f,.04f,.62f,.80f,.69f,HULK_GREEN);
+            block(p,side*.38f,2.76f,.04f,.63f,.40f,.70f,HULK_PURPLE);
+            block(p,side*.37f,2.69f,-.34f,.30f,.13f,.08f,HULK_SHADE);
+            block(p,side*.82f,3.58f,.02f,.78f,.60f,.83f,HULK_GREEN);
+            block(p,side*1.13f,3.13f,-.02f,.61f,.61f,.72f,HULK_GREEN);
+            block(p,side*1.29f,2.77f,-.15f,.72f,.51f,.76f,HULK_SHADE);
+            for(int j=0;j<3;j++)block(p,side*1.29f+(j-1)*.16f,2.92f,-.55f,.11f,.17f,.13f,HULK_GREEN);
+            block(p,side*.36f,3.57f,-.4f,.64f,.45f,.14f,0xff80b95b);
+        }
+        block(p,0,3.04f,0,1.30f,.25f,.75f,HULK_PURPLE);
+        block(p,0,3.28f,0,1.69f,.95f,.84f,HULK_GREEN);
+        block(p,0,3.27f,-.39f,.24f,.68f,.08f,HULK_SHADE);
+        block(p,0,4.22f,.01f,.55f,.23f,.58f,HULK_SHADE);
+        block(p,0,4.35f,-.02f,1.00f,.87f,.90f,HULK_GREEN);
+        block(p,0,5.02f,-.03f,1.07f,.28f,.96f,0xff29332b);
+        block(p,-.44f,4.68f,-.03f,.18f,.43f,.88f,0xff29332b);
+        block(p,.44f,4.68f,-.03f,.18f,.43f,.88f,0xff29332b);
+        for(int side:SIDES){
+            block(p,side*.23f,4.77f,-.49f,.26f,.095f,.065f,HULK_SHADE);
+            block(p,side*.20f,4.69f,-.50f,.16f,.055f,.065f,0xffeef3d8);
+            block(p,side*.18f,4.69f,-.542f,.062f,.055f,.025f,0xff242e26);
+        }
+        block(p,0,4.54f,-.48f,.19f,.12f,.12f,HULK_GREEN);
+        block(p,0,4.44f,-.51f,.45f,.08f,.08f,0xff29382b);
+        block(p,0,4.45f,-.56f,.31f,.04f,.04f,0xffd7ddc7);
+    }
+    /** Spider-Man is posed on a narrow roof edge, with mask lenses and blue suit legs. */
+    private static void spiderMan(Shape p,int rock,int accent,int v){
+        block(p,0,.03f,.0f,3.2f,.30f,2.7f,shade(rock,.7));
+        block(p,0,.33f,.15f,2.52f,1.12f,1.88f,0xff4e6275);
+        block(p,0,1.45f,.15f,2.85f,.19f,2.11f,0xffa7b7c4);
+        for(int side:SIDES){
+            block(p,side*.46f,1.64f,-.12f,.45f,.26f,.64f,SPIDEY_RED);
+            block(p,side*.43f,1.88f,.02f,.54f,.35f,.57f,SPIDEY_BLUE);
+            block(p,side*.31f,2.17f,.24f,.42f,.36f,.68f,SPIDEY_BLUE);
+            block(p,side*.55f,2.70f,-.01f,.26f,.43f,.36f,SPIDEY_RED);
+            block(p,side*.74f,2.45f,-.18f,.31f,.27f,.32f,SPIDEY_RED);
+            block(p,side*.73f,2.42f,-.34f,.20f,.18f,.26f,SPIDEY_RED);
+        }
+        block(p,0,2.43f,.0f,.94f,.72f,.54f,SPIDEY_RED);
+        block(p,0,2.47f,-.29f,.48f,.44f,.06f,SPIDEY_BLUE);
+        block(p,0,2.71f,-.33f,.14f,.22f,.06f,0xff19212a);
+        for(int k=0;k<3;k++)block(p,0,2.72f+k*.07f,-.34f,.39f-k*.07f,.032f,.05f,0xff19212a);
+        block(p,0,3.14f,0,.73f,.74f,.72f,SPIDEY_RED);
+        for(int side:SIDES){block(p,side*.20f,3.44f,-.40f,.28f,.25f,.09f,0xff15202e);block(p,side*.19f,3.46f,-.45f,.19f,.16f,.06f,0xfff5f2ed);}
+        block(p,0,3.28f,-.365f,.045f,.54f,.025f,0xff6f2433);
+        block(p,0,3.74f,-.365f,.63f,.035f,.025f,0xff6f2433);
+    }
+    /** Sorcerer framed by a portal, distinct cloak and dark blue robe. */
+    private static void strange(Shape p,int rock,int accent,int v){
+        portal(p,rock,accent,v);
+        block(p,0,.31f,-.32f,.72f,.29f,.52f,0xff343047);
+        block(p,0,.60f,-.31f,.80f,.74f,.50f,0xff263e66);
+        block(p,0,1.34f,-.32f,1.05f,.75f,.54f,0xff395e8b);
+        block(p,0,.73f,-.01f,1.47f,1.51f,.15f,STRANGE_CAPE);
+        for(int side:SIDES){
+            block(p,side*.64f,1.61f,-.23f,.32f,.51f,.37f,0xff395e8b);
+            block(p,side*.83f,1.68f,-.46f,.25f,.24f,.27f,0xffd9ad89);
+            block(p,side*.47f,1.84f,-.06f,.30f,.45f,.23f,STRANGE_CAPE);
+        }
+        block(p,0,1.37f,-.61f,.94f,.11f,.08f,0xffa8996a);
+        block(p,0,1.87f,-.65f,.23f,.29f,.12f,0xffa78643);
+        block(p,0,1.95f,-.73f,.10f,.13f,.06f,0xff75dbaa);
+        block(p,0,2.09f,-.32f,.63f,.60f,.58f,0xffd9ad89);
+        for(int side:SIDES)block(p,side*.19f,2.43f,-.62f,.14f,.09f,.042f,0xfff1e5cf);
+        block(p,0,2.58f,-.32f,.68f,.23f,.62f,0xff35313b);
+        block(p,0,2.18f,-.65f,.28f,.12f,.055f,0xff563f3d);
+        block(p,0,2.13f,-.66f,.15f,.13f,.05f,0xff563f3d);
+    }
+    /** Quinjet: recognizable wide backward swept wings, pointed cockpit, twin jets,
+     * tail fins and Avengers-style circular emblem on hull. Not a central obstacle. */
+    private static void quinjet(Shape p){
+        block(p,0,.20f,.15f,1.13f,.46f,2.8f,QUINJET_HULL);
+        block(p,0,.20f,-1.53f,.69f,.31f,.90f,0xff798d9d);
+        block(p,0,.23f,-2.03f,.34f,.21f,.30f,0xffa9bbc3);
+        block(p,0,.66f,-.70f,.76f,.28f,.94f,QUINJET_GLASS);
+        block(p,0,.70f,-1.20f,.58f,.13f,.35f,0xffa2d7dc);
+        block(p,0,.20f,1.58f,.64f,.31f,.55f,QUINJET_HULL);
+        for(int side:SIDES){
+            for(int j=0;j<5;j++){
+                float x=side*(.67f+j*.35f),z=.0f+j*.25f;
+                block(p,x,.35f,z,.43f,.16f,1.55f-j*.13f,QUINJET_HULL);
+                block(p,x,.48f,z-.63f+j*.065f,.44f,.075f,.20f,0xffb1bfca);
+            }
+            block(p,side*.72f,.15f,1.12f,.45f,.42f,.90f,0xff34495d);
+            block(p,side*.72f,.21f,1.61f,.29f,.29f,.25f,0xff86d6e9);
+            block(p,side*.72f,.24f,2.05f,.18f,.20f,.75f,0xff5db4d9);
+            block(p,side*.62f,.55f,1.20f,.18f,.75f,.67f,QUINJET_HULL);
+            block(p,side*2.11f,.35f,1.10f,.25f,.10f,.27f,side<0?0xffcf4e4e:0xff69d9aa);
+            block(p,side*.58f,.42f,-.10f,.06f,.18f,.55f,0xffd3dbe2);
+        }
+        // White emblem is segmented, like painted insignia rather than floating text.
+        ring(p,.47f,.28f,0xffd7e3e8,8);
+        block(p,0,.40f,-.10f,.17f,.25f,.07f,0xffd7e3e8);
+    }
+    private static void jetFlyby(Shape p,long t,long duration){
+        double[] points={.31,.65,.88};
+        for(int i=0;i<points.length;i++){
+            long at=Math.round(points[i]*Math.max(1,duration));
+            float f=(t-(at-2200L))/4400f;if(f<0||f>1)continue;
+            float side=i%2==0?-1:1;
+            float x=side*(6.25f+.80f*(1-f)),y=3.10f+1.35f*(1-f),z=31-37*f;
+            Shape jet=(a,b,c,w,h,d,col)->p.b(x+a,y+b,z+c,w,h,d,col);
+            quinjet(jet);
+        }
+    }
     private static void worldObject(Shape p,int chapter,int variant){
         int rock=COLORS[chapter][3],accent=COLORS[chapter][4];
         switch(chapter){
-            case 0->{if(variant%3==0)portal(p,rock,accent,variant);else debris(p,rock,accent,variant);}
+            case 0->{if(variant%3==0)portal(p,rock,accent,variant);else if(variant==1||variant==4)spiderMan(p,rock,accent,variant);else debris(p,rock,accent,variant);}
             case 1->{if(variant%3==0)forge(p,rock,accent,variant);else if(variant%3==1)ridge(p,rock,accent,variant);else debris(p,rock,accent,variant);}
-            case 2->{if(variant%3==0)portal(p,rock,accent,variant);else if(variant%3==1)titan(p,rock,accent,variant);else ridge(p,rock,accent,variant);}
-            case 3->{if(variant%3==0)wakandaTemple(p,rock,accent,variant);else if(variant%3==1)shield(p,rock,accent,variant);else hillside(p,rock,accent,variant);}
-            case 4->{if(variant%3==0)shield(p,rock,accent,variant);else if(variant%3==1)wakandaTemple(p,rock,accent,variant);else thanos(p,rock,accent,variant);}
+            case 2->{if(variant%3==0)portal(p,rock,accent,variant);else if(variant%3==1)titan(p,rock,accent,variant);else if(variant==2)strange(p,rock,accent,variant);else ridge(p,rock,accent,variant);}
+            case 3->{if(variant%3==0)wakandaTemple(p,rock,accent,variant);else if(variant%3==1)shield(p,rock,accent,variant);else if(variant==2)hulkRoof(p,rock,accent,variant);else hillside(p,rock,accent,variant);}
+            case 4->{if(variant%3==0)shield(p,rock,accent,variant);else if(variant==1)wakandaTemple(p,rock,accent,variant);else if(variant==4)hulkRoof(p,rock,accent,variant);else thanos(p,rock,accent,variant);}
             default->{if(variant%3==0)gauntlet(p,rock,accent,variant);else if(variant%3==1)thanos(p,rock,accent,variant);else portal(p,rock,accent,variant);}
         }
     }
-    private static void station(Shape p,long n,long duration,float z,boolean extreme){
+    private static int uniqueCharacter(int c,int variant){
+        if(c==0&&(variant==1||variant==4))return 1;
+        if(c==2&&variant==2)return 2;
+        if(c==3&&variant==2||c==4&&variant==4)return 3;
+        if(c==4&&(variant==2||variant==5)||c==5&&variant%3==1)return 4;
+        return 0;
+    }
+    /** Absolute route placement, not a camera-dependent nearest-actor swap.
+     * No second copy can sit within five stations (64 blocks) of its first. */
+    static boolean uniqueAt2D(long n,int side,long duration){
+        int c=chapter(arrival(n),duration),v=(int)Math.floorMod(n+(side>0?1:0),6),kind=uniqueCharacter(c,v);
+        if(kind==0)return true;long previous=-100;
+        for(long q=0;q<=n;q++)for(int s:SIDES){
+            int qChapter=chapter(arrival(q),duration),qVariant=(int)Math.floorMod(q+(s>0?1:0),6);
+            if(uniqueCharacter(qChapter,qVariant)!=kind)continue;
+            boolean selected=q-previous>=5;
+            if(q==n&&s==side)return selected;
+            if(selected)previous=q;
+        }return false;
+    }
+    static int visibleCharacter2D(long n,int side,long duration){int c=chapter(arrival(n),duration),v=(int)Math.floorMod(n+(side>0?1:0),6);return uniqueAt2D(n,side,duration)?uniqueCharacter(c,v):0;}
+    private static void station(Shape p,long n,long duration,float z,boolean extreme){station(p,n,duration,z,extreme,false);}
+    private static void station(Shape p,long n,long duration,float z,boolean extreme,boolean flat){
         int c=chapter(arrival(n),duration);
         for(int side:SIDES){
             int v=(int)Math.floorMod(n+(side>0?1:0),6);
             float x=side*(extreme?5.6f:5.1f),scale=v%2==0?1.12f:1f;
             Shape near=(a,b,d,w,h,len,color)->p.b(x+a*scale,-1.64f+b*scale,z+d,w*scale,h*scale,len,color);
-            worldObject(near,c,v);
+            if(flat&&!uniqueAt2D(n,side,duration)){
+                // Preserve distinct set dressing in a gated character slot.
+                if(c==0)tech(near,COLORS[c][3],COLORS[c][4],v);
+                else if(c==2)forge(near,COLORS[c][3],COLORS[c][4],v);
+                else if(c==3||c==4&&v==4)hillside(near,COLORS[c][3],COLORS[c][4],v);
+                else titan(near,COLORS[c][3],COLORS[c][4],v);
+            }else worldObject(near,c,v);
             if(extreme||v%3==1){
                 float farX=side*(extreme?11.4f:9.7f);
                 Shape far=(a,b,d,w,h,len,col)->p.b(farX+a*.86f,-1.64f+b*.93f,z+d+3.2f,w*.86f,h*.93f,len,shade(col,.86));
@@ -213,7 +364,7 @@ final class RideInfinityWarRoute {
         long first=Math.max(0,(long)Math.floor((Math.max(0,time)*SPEED-4)/SPACING));
         Shape sink=(x,y,z,w,h,d,c)->{if(z+d>=-4&&z<47)p.add(x,y,z,w,h,d,c);};
         for(long n=first;n<=first+4;n++){float z=z(n,time);if(z>=-4&&z<=46)station(sink,n,duration,z,extreme);}
-        flyby(sink,time,duration);
+        flyby(sink,time,duration);jetFlyby(sink,time,duration);
         // Distant celestial discs and colored points, never occupying hit lanes.
         for(int i=0;i<9;i++){float x=SIDES[i%2]*(5.2f+(i%4)*1.75f),y=5.3f+(i%3)*1.4f;float s=.07f+(i%3)*.055f;p.add(x,y,43-i*.15f,s,s,.08f,mix(horizon,COLORS[chapter(time,duration)][4],.75));}
         float moonX=chapter(time,duration)%2==0?-8.5f:8.5f;
@@ -235,8 +386,8 @@ final class RideInfinityWarRoute {
             p.rect(xx,yy,Math.max(1,Math.round(bw*s)),Math.max(1,Math.round(bh*s)),col);
         };
         long first=Math.max(0,(long)Math.floor((Math.max(0,time)*SPEED-4)/SPACING));
-        for(long n=first+4;n>=first;n--){float z=z(n,time);if(z>=-1&&z<=46)station(projected,n,duration,z,false);}
-        flyby(projected,time,duration);
+        for(long n=first+4;n>=first;n--){float z=z(n,time);if(z>=-1&&z<=46)station(projected,n,duration,z,false,true);}
+        flyby(projected,time,duration);jetFlyby(projected,time,duration);
         int dot=Math.max(1,(int)(h*.004*(1+Math.max(0,Math.min(1,pulse)))));
         for(int i=0;i<12;i++){double f=Math.floorMod(time+i*281L,2300L)/2300.0;int x=cx+SIDES[i%2]*(int)(w*(.32+.16*f)),y=hy+(int)(h*.38*f);p.rect(x,y,dot,dot,mix(floor,COLORS[chapter(time,duration)][4],.84));}
     }

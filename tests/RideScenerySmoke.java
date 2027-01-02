@@ -46,6 +46,25 @@ public final class RideScenerySmoke {
                 if(Math.abs(a-b)>.02&&!(a< -2.7f&&b>35f))throw new AssertionError("3D station reset: "+a+" -> "+b);
             }
         }
+        // Every visible absolute station keeps its identity across rollover; left/right
+        // motifs differ, and shuffled complete blocks avoid the old 12-second loop.
+        for(int count:new int[]{2,3,6,8,12,16})for(int salt=0;salt<27;salt++){
+            for(long group=-2;group<45;group++){
+                Set<Integer> left=new HashSet<>(),right=new HashSet<>();
+                for(int i=0;i<count;i++){
+                    long n=group*count+i;int a=RideScenery.scenicVariant(n,-1,count,salt),b=RideScenery.scenicVariant(n,1,count,salt);
+                    if(a==b||a<0||b<0||a>=count||b>=count)throw new AssertionError("Mirrored prop");
+                    left.add(a);right.add(b);
+                }
+                if(left.size()!=count||right.size()!=count)throw new AssertionError("Missing motif");
+            }
+            boolean varied=false;
+            for(long n=0;n<100;n++)if(RideScenery.scenicVariant(n,-1,count,salt)!=RideScenery.scenicVariant(n+12,-1,count,salt)){varied=true;break;}
+            if(!varied)throw new AssertionError("Fixed 12-second motif loop");
+        }
+        for(long b=-3000;b<=600000;b+=1000)for(int depth=1;depth<12;depth++)
+            if(RideScenery.absoluteStation(depth,b-1)!=RideScenery.absoluteStation(depth-1,b))
+                throw new AssertionError("Prop identity changed at rollover");
         // Nightclub has only stationary solids; moving light/smoke is translucent.
         List<String> solidsA=new ArrayList<>(),solidsB=new ArrayList<>();
         RideScenery3D.draw(RideScenery.MEGAPARTY,(x,y,z,w,h,d,c)->{if((c>>>24)==255)solidsA.add(x+":"+y+":"+z+":"+w+":"+h+":"+d+":"+c);},0,.15);

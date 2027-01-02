@@ -43,6 +43,17 @@ public final class ToyStoryRideRouteSmoke {
             long t=(2L*i+1)*d/12;frame(t,d,true);flat(t,d,320,180);
         }
         for(int[] size:new int[][]{{12,12},{120,84},{1920,1080}})flat(523,duration,size[0],size[1]);
+        double span=ToyStoryRideRoute.span(duration);long bedTime=Math.round(span*.16/.0064);
+        int[] bed={0,0,0};
+        ToyStoryRideRoute.draw3D((x,y,z,w,h,d,c)->{if((Math.abs(y-3.62f)<.01f||Math.abs(y-4.02f)<.01f)&&w>7&&d>7&&z<0&&z+d>0)bed[0]++;if(y< -1.6f&&h>5&&w<.5f&&((x<-3&&x> -4)||(x>3&&x<4))&&z>=-4&&z<5)bed[1]++;if((Math.abs(x-9.6f)<.1f||Math.abs(x+9.68f)<.1f)&&h>7&&w<.1f)bed[2]++;},bedTime,duration,true,.5);
+        need(bed[0]>=2&&bed[1]>=2&&bed[2]>=2,"cozier bedroom with high mattress over open legs");
+        int[] outside={0};ToyStoryRideRoute.draw3D((x,y,z,w,h,d,c)->{if(Math.abs(y-3.62f)<.01f&&w>7&&d>7&&z<0&&z+d>0)outside[0]++;},bedTime+1500,duration,true,.5);need(outside[0]==0,"under-bed passage exits");
+        long ballTime=Math.round(span*.71/.0064);Set<Integer> luxo=new HashSet<>();ToyStoryRideRoute.draw3D((x,y,z,w,h,d,c)->luxo.add(c),ballTime,duration,true,.5);
+        need(luxo.containsAll(Set.of(0xfff4cc3f,0xff376cb5,0xffcc2b35)),"recognizable yellow blue red Luxo ball");
+        long blocksTime=Math.round((1+.69)*span/.0064);int[] sideLetters={0,0};ToyStoryRideRoute.draw3D((x,y,z,w,h,d,c)->{if(w<.07f&&h>.06f&&d>.10f&&(c==0xffd9574f||c==0xff4d85bd||c==0xffefc34c)){if(x>2)sideLetters[0]++;if(x<-2)sideLetters[1]++;}},blocksTime,duration,true,.5);need(sideLetters[0]>=6,"embossed side lettering faces track");
+        // Ground plane and shoulder are identical for a prop foot at every depth.
+        for(int z=0;z<=45;z++){double k=ToyStoryRideRoute.perspective2D(z);need(Math.abs(ToyStoryRideRoute.toyY2D(-1.64f,63,156,z)-ToyStoryRideRoute.ground2D(63,156,z))<.51,"toy grounded at depth "+z);need(Math.abs(ToyStoryRideRoute.toyX2D(1.85f,160,100,k)-160-ToyStoryRideRoute.edge2D(100,k))<.51,"toy shoulder depth "+z);}
+        need(!ToyStoryRideRoute.unique2D(duration).isEmpty(),"unique toy schedule");
         // The film dispatcher intentionally offers a single detailed 3D route.
         List<Integer> standard=new ArrayList<>(),extra=new ArrayList<>();
         RideFilmRoute.draw3D(RideScenery.DISNEY_TOYSTORY,(x,y,z,w,h,d,c)->standard.add(c),5000,duration,false,.5);

@@ -184,6 +184,22 @@ final class RideBigHeroRoute {
             return List.copyOf(p);
         });
     }
+    private static List<Box> station2D(int c,int variant,int side){
+        // A single city street can feature two different landmarks, not the
+        // same mirrored object. Use an independent small cache key range for 2D.
+        return CACHE.computeIfAbsent(new Key(c,variant+8,side),k->{
+            var p=new ArrayList<Box>();Palette pal=PALETTE[c];int v=Math.floorMod(variant+(side>0?1:0),3);boolean feature=(variant&1)==(side>0?0:1);
+            switch(c){
+                case 0->{if(feature)tram(p,side,v);else townhouse(p,side,v,pal);}
+                case 1->{if(feature)torii(p,side,v);else market(p,side,v,pal);}
+                case 2->{if(feature)lab(p,side,v,pal);else townhouse(p,side,v,pal);}
+                case 3->{if(feature)bridge(p,side,v,pal);else garden(p,side,v,pal);}
+                case 4->{if(feature)windSkyline(p,side,v,pal);else market(p,side,v,pal);}
+                default->{if(feature)lab(p,side,v,pal);else garden(p,side,v,pal);}
+            }
+            return List.copyOf(p);
+        });
+    }
     static boolean inwardFacade(int chapter,int variant,int side){
         return chapter==0?(variant+side)%3!=0:chapter==1?(variant+side)%2!=0:chapter==2||chapter==4||chapter==5&&(variant+side)%3==0;
     }
@@ -229,22 +245,55 @@ final class RideBigHeroRoute {
         }
         RideBaymaxFlyby.draw3D(target,time,duration,extreme,pulse);
     }
+    // Shared perspective for the ground, curb and all roadside scenery.
+    // Units measure from the actual road shoulder, so a far station never
+    // drifts away from its own floor or suddenly lifts upwards as it passes.
+    static double perspective2D(float z){return 6.5/(6.5+Math.max(0,z));}
+    static double ground2D(int horizon,int near,float z){return horizon+(near-horizon)*perspective2D(z);}
+    static double roadEdge2D(double max,double k){return max*(.075+.89*k);}
+    static int propX2D(float x,int cx,double max,double k){
+        double edge=roadEdge2D(max,k),distance=(Math.abs(x)-1.78)*max*.18*k;
+        return cx+(int)Math.round(Math.copySign(edge+distance,x));
+    }
+    static int propY2D(float y,int horizon,int near,float z){
+        double k=perspective2D(z),scale=(near-horizon)/2.45*k;
+        return (int)Math.round(ground2D(horizon,near,z)-(y-FLOOR)*scale);
+    }
     static void draw2D(RideScenery.Paint target,int w,int h,long time,long duration,double pulse){
-        if(w<12||h<12)return;Palette pal=color(time,duration);int cx=w/2,hy=h*35/100;float unit=Math.min(w*.056f,h*.1f);
+        if(w<12||h<12)return;Palette pal=color(time,duration);
+        int cx=w/2,hy=h*35/100,near=h*87/100;double max=Math.min(w*.34,h*.70);
         int[] count={0};RideScenery.Paint p=(x,y,bw,bh,c)->{int x0=Math.max(0,x),y0=Math.max(0,y),x1=Math.min(w,x+bw),y1=Math.min(h,y+bh);if(x1>x0&&y1>y0&&count[0]<1700){target.rect(x0,y0,x1-x0,y1-y0,c);count[0]++;}};
         for(int i=0;i<18;i++){int y=i*hy/18,y2=(i+1)*hy/18;p.rect(0,y,w,y2-y,blend(pal.sky(),pal.horizon(),i/17.0));}
-        p.rect(0,hy,w,h-hy,pal.road());p.rect(0,hy,Math.max(1,w/4),h-hy,pal.walk());p.rect(w*3/4,hy,w-w*3/4,h-hy,pal.walk());
-        long first=Math.max(0,stationIndex(time)-1);
-        for(long n=first+6;n>=first;n--){
-            float z=stationZ(n,time);if(z< -1||z>46)continue;
+        p.rect(0,hy,w,h-hy,pal.road());
+        // A continuous, narrowing road and two continuous shoulders. No
+        // static giant beige side rectangles or floating gray wedge.
+        int step=Math.max(3,(h-hy+89)/90);
+        int curb=blend(pal.walk(),pal.facade(),.42),sideSurface=chapter(time,duration)==3?pal.walk():blend(pal.walk(),pal.road(),.20);
+        for(int y=hy;y<h;y+=step){
+            int height=Math.min(step,h-y);double k=(y-hy)/(double)Math.max(1,near-hy);
+            int edge=(int)Math.round(roadEdge2D(max,k)),left=Math.max(0,cx-edge),right=Math.min(w,cx+edge);
+            if(left>0){p.rect(0,y,left,height,sideSurface);p.rect(left-Math.max(1,w/240),y,Math.max(1,w/240),height,curb);}
+            if(right<w){p.rect(right,y,w-right,height,sideSurface);p.rect(right,y,Math.max(1,w/240),height,curb);}
+        }
+        // Moderate view distance with closer stations fully visible on both shoulders.
+        var boxes=new ArrayList<Box>(500);long first=Math.max(0,stationIndex(time)-1);
+        for(long n=first;n<=first+7;n++){
+            float z=stationZ(n,time);if(z< -6||z>57)continue;
             int c=chapter(arrival(n),duration),v=Math.floorMod((int)(n%997),3);
-            for(int side:new int[]{-1,1})for(Box b:station(c,v,side)){
-                float depth=Math.max(0,z+b.z()+1),k=2.7f/(2.7f+depth),scale=unit*(.65f+2.15f*k)*k;
-                p.rect(Math.round(cx+b.x()*scale),Math.round(hy+h*.43f*k-(b.y()+1.64f+b.h())*scale),Math.max(1,Math.round(b.w()*scale)),Math.max(1,Math.round(b.h()*scale)),b.color());
+            for(int side:new int[]{-1,1})for(Box b:station2D(c,v,side)){
+                // Offset opposite sides in depth, no mirrored pair directly across the road.
+                float zz=z+b.z()+(side>0?2.15f:0);
+                boxes.add(new Box(b.x(),b.y(),zz,b.w(),b.h(),b.d(),b.color()));
             }
         }
-        // Baymax is not another recurring station; its full flight sequence is independent,
-        // above/alongside the lane and rendered last in this scenery layer.
+        boxes.sort(java.util.Comparator.comparingDouble(Box::z).reversed());
+        for(Box box:boxes){
+            float z=box.z();if(z<-.10f||z>58)continue;double k=perspective2D(z);
+            int x=propX2D(box.x(),cx,max,k),x2=propX2D(box.x()+box.w(),cx,max,k);
+            int top=propY2D(box.y()+box.h(),hy,near,z),bottom=propY2D(box.y(),hy,near,z);
+            int c=blend(box.color(),pal.horizon(),Math.max(0,Math.min(.95,(z-43)/16.0)));
+            p.rect(Math.min(x,x2),top,Math.max(1,Math.abs(x2-x)),Math.max(1,bottom-top),c);
+        }
         RideBaymaxFlyby.draw2D(target,w,h,time,duration,pulse);
     }
 }

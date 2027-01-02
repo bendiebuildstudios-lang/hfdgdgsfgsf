@@ -16,14 +16,24 @@ final class RideStitchRoute {
     private static final int[] SKY={0xff70bfdf,0xff7ec6df,0xff65bfd7,0xff80c0c7,0xffeb9b7e,0xffeda886};
     private static final int[] HORIZON={0xffd1e7d9,0xfff9e4b0,0xffc3eada,0xffd1e7ba,0xffffc48b,0xfff7dbac};
     private static final int[] TERRAIN={SAND,0xffd0cc94,SAND,0xff8fba77,0xffe3bc8a,SAND};
-    private enum Set {PALMS,UMBRELLA,SURF_SHACK,FRUIT_STALL,PASTEL_HOUSE,BEACH_SIGN,SAIL,REEF,LOOKOUT,HILL,WATERFALL,FLOWERS,PARTY,UKULELE,STITCH}
-    private static final Set[][] ROUTE={
-      {Set.PALMS,Set.UMBRELLA,Set.SURF_SHACK,Set.BEACH_SIGN},
-      {Set.PASTEL_HOUSE,Set.FRUIT_STALL,Set.SURF_SHACK,Set.FLOWERS},
-      {Set.SAIL,Set.LOOKOUT,Set.STITCH,Set.REEF},
-      {Set.HILL,Set.WATERFALL,Set.FLOWERS,Set.PALMS},
-      {Set.PARTY,Set.UKULELE,Set.FRUIT_STALL,Set.STITCH},
-      {Set.SURF_SHACK,Set.SAIL,Set.STITCH,Set.FLOWERS}
+    private enum Set {PALMS,UMBRELLA,SURF_SHACK,FRUIT_STALL,PASTEL_HOUSE,BEACH_SIGN,SAIL,REEF,LOOKOUT,HILL,WATERFALL,FLOWERS,PARTY,UKULELE,STITCH,SURF_RACK,BEACH_CABANA}
+    // Independent, deliberately asymmetric coast and town schedules.
+    // Both sides visit all four designs in a chapter, not two alternates.
+    private static final Set[][] LAND_ROUTE={
+      {Set.PASTEL_HOUSE,Set.SURF_SHACK,Set.FRUIT_STALL,Set.PALMS},
+      {Set.PASTEL_HOUSE,Set.FRUIT_STALL,Set.LOOKOUT,Set.FLOWERS},
+      {Set.SURF_SHACK,Set.PASTEL_HOUSE,Set.STITCH,Set.BEACH_SIGN},
+      {Set.HILL,Set.WATERFALL,Set.PASTEL_HOUSE,Set.PALMS},
+      {Set.PARTY,Set.UKULELE,Set.PASTEL_HOUSE,Set.FRUIT_STALL},
+      {Set.PASTEL_HOUSE,Set.SURF_SHACK,Set.PARTY,Set.FLOWERS}
+    };
+    private static final Set[][] BEACH_ROUTE={
+      {Set.UMBRELLA,Set.SURF_RACK,Set.BEACH_CABANA,Set.BEACH_SIGN},
+      {Set.BEACH_CABANA,Set.SURF_RACK,Set.UMBRELLA,Set.STITCH},
+      {Set.SAIL,Set.LOOKOUT,Set.UMBRELLA,Set.REEF},
+      {Set.FLOWERS,Set.BEACH_CABANA,Set.SURF_RACK,Set.UMBRELLA},
+      {Set.UMBRELLA,Set.SURF_RACK,Set.BEACH_CABANA,Set.STITCH},
+      {Set.SURF_RACK,Set.SAIL,Set.STITCH,Set.UMBRELLA}
     };
     private interface Shape{void box(float x,float y,float z,float w,float h,float d,int c);default void floor(float x,float y,float z,float w,float h,float d,int c){box(x,y,z,w,h,d,c);}}
     private record Box(float x,float y,float z,float w,float h,float d,int c){}
@@ -36,7 +46,7 @@ final class RideStitchRoute {
         return mix(colors[i],colors[Math.min(5,i+1)],f);
     }
     static Station station(long n,int side,long t,long duration){
-        return new Station(n,side,chapter(Math.round(n*SPACE/SPEED),duration),Math.floorMod((int)n*2+(side<0?1:0),4),(float)(n*SPACE-Math.max(0,t)*SPEED));
+        return new Station(n,side,chapter(Math.round(n*SPACE/SPEED),duration),Math.floorMod((int)(n%997)*3+(side<0?1:0),4),(float)(n*SPACE-Math.max(0,t)*SPEED));
     }
     private static List<Station> stations(long t,long duration){
         long first=(long)Math.floor((Math.max(0,t)*SPEED-5)/SPACE);
@@ -171,17 +181,27 @@ final class RideStitchRoute {
             case PARTY->party(p,false);
             case UKULELE->party(p,true);
             case STITCH->stitch(p,time);
+            case SURF_RACK->{b(p,0,0,0,2.9f,.15f,1.55f,WOOD);b(p,0,.65f,0,2.65f,.12f,.28f,WOOD);for(int j=-2;j<=2;j++)surfboard(p,j*.48f,0,.72f+(j%2)*.10f,new int[]{CORAL,TURQUOISE,YELLOW,BLUE,PURPLE}[j+2]);}
+            case BEACH_CABANA->{umbrella(p,-.63f,.05f,TURQUOISE);b(p,.91f,.07f,-.46f,.83f,.13f,1.10f,WHITE);b(p,.91f,.20f,-.46f,.69f,.10f,.90f,CORAL);flowers(p,-.65f,.72f,n);}
         }
     }
+    private static Set kind(Station s){
+        // A named mascot gets one absolute station per 90 blocks. Our whole
+        // visible corridor is shorter than that, so no duplicate Stitch can
+        // ever appear simultaneously, regardless of 2D/3D or frame timing.
+        if(s.index>=0&&Math.floorMod(s.index,9)==2&&s.side==(Math.floorMod(Math.floorDiv(s.index,9),2)==0?1:-1))return Set.STITCH;
+        int shore=seaSide(s.chapter);if(shore==0)shore=1;
+        Set motif=(s.side==shore?BEACH_ROUTE:LAND_ROUTE)[s.chapter][s.slot];
+        return motif==Set.STITCH?(s.side==shore?Set.BEACH_SIGN:Set.FRUIT_STALL):motif;
+    }
+    static int mascotCount(long time,long duration){int n=0;for(var s:stations(time,duration))if(kind(s)==Set.STITCH)n++;return n;}
+    static String stationKind(long n,int side,long duration){return kind(station(n,side,0,duration)).name();}
     private static void scene(Shape p,Station s,long time){
-        Set kind=ROUTE[s.chapter][s.slot];
+        Set kind=kind(s);
         float center=s.side*(kind==Set.STITCH?3.20f:kind==Set.SAIL?9.80f:5.45f);
         Shape q=(x,y,z,w,h,d,c)->p.box(center+x,GROUND+y,s.depth+z,w,h,d,c);
         object(q,kind,time+(s.index*137),(int)Math.floorMod(s.index,20));
-        // Early and late beach glimpses, never in the note lanes.
-        if((s.chapter==0||s.chapter==1||s.chapter==5)&&Math.floorMod(s.index+1,5)==0&&s.side==1){
-            Shape cameo=(x,y,z,w,h,d,c)->p.box(3.16f+x,GROUND+y,s.depth-2.5f+z,w,h,d,c);stitch(cameo,time);
-        }
+
     }
     private static int seaSide(int c){return c==0||c==2?1:c==5?-1:0;}
     private static void coast(Shape p,long time,long duration,float width){
@@ -239,13 +259,15 @@ final class RideStitchRoute {
         if(w<12||h<12)return;
         RideScenery.Paint p=(x,y,bw,bh,c)->{int l=Math.max(0,x),a=Math.max(0,y),r=Math.min(w,x+bw),b=Math.min(h,y+bh);if(r>l&&b>a)out.rect(l,a,r-l,b-a,c);};
         int cx=w/2,hy=h*35/100,near=h*78/100;double max=Math.min(w*.45,h*.69);
-        int sky=palette(SKY,t,duration),horizon=palette(HORIZON,t,duration),floor=palette(TERRAIN,t,duration);
+        int sky=palette(SKY,t,duration),horizon=palette(HORIZON,t,duration),floor=SAND;
         for(int i=0;i<20;i++){int y=i*hy/20,y2=(i+1)*hy/20;p.rect(0,y,w,y2-y,mix(sky,horizon,i/19.0));}
         p.rect(0,hy,w,h-hy,floor);
         // Layered ocean wedge, gentle foam lines, and distant island silhouettes.
         int sea=seaSide(chapter(t,duration)),step=Math.max(3,(h-hy+119)/120);
         if(sea!=0)for(int y=hy;y<h;y+=step){
-            double f=(y-hy)/(double)Math.max(1,near-hy);int shore=(int)(edge(max,f)+max*.90*f);
+            double f=(y-hy)/(double)Math.max(1,near-hy);// Match the real 3D beach width: shoreline beyond x=8.2,
+            // not 4.5 where huts and umbrellas appeared to float.
+            int shore=(int)(edge(max,f)+max*.33*(8.2-ROAD_EDGE)*f);
             int x=sea>0?cx+shore:0,right=sea>0?w:cx-shore;
             p.rect(x,y,Math.max(0,right-x),Math.min(step,h-y),mix(WATER,0xff84d5d6,Math.min(1,f*.43)));
             int wave=(int)((Math.floorMod(t+y*21L,1900L)/1900.0)*Math.max(2,max*.25*f));

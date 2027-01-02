@@ -122,15 +122,59 @@ final class PiratesRideRoute {
         for(int j=-2;j<=2;j++)obj(p,j*.82f,2.99f,-.7f,.33f,.40f,.70f,ROCK);
         obj(p,0,.54f,-1.38f,1.17f,1.69f,.12f,INK);obj(p,-1.17f,1.21f,-1.39f,.34f,.27f,.10f,INK);obj(p,1.17f,1.21f,-1.39f,.34f,.27f,.10f,INK);
     }
-    private static void mermaid(Sink p,int n){
-        // Rare, modest stylized silhouette on a low rock, with articulated tail in the shallows.
-        rock(p,0,0,1.40f,n);int tail=0xff5da798,hair=0xffab664e,skin=0xffd4b394,top=0xff678da8;
-        obj(p,.28f,.87f,0,.66f,.35f,.55f,tail);obj(p,.65f,.59f,-.13f,.58f,.27f,.43f,tail);
-        obj(p,1.04f,.30f,-.28f,.62f,.20f,.45f,tail);obj(p,1.33f,.23f,-.28f,.58f,.10f,.80f,0xff8bc7aa);
-        obj(p,0,1.21f,0,.48f,.68f,.39f,top);obj(p,0,1.88f,0,.23f,.16f,.23f,skin);
-        ball(p,0,2.11f,0,.32f,skin);obj(p,0,2.14f,.22f,.66f,.50f,.36f,hair);obj(p,-.28f,1.76f,.18f,.18f,.62f,.22f,hair);
-        obj(p,-.36f,1.35f,.04f,.19f,.50f,.18f,skin);obj(p,.35f,1.57f,-.03f,.20f,.39f,.20f,skin);
-        for(int j=-1;j<=1;j+=2)obj(p,j*.10f,2.20f,-.27f,.055f,.07f,.04f,INK);
+    private static void mermaid(Sink out,int n){
+        // The encounter is on the right of the boat. Turn the complete sculpt
+        // inward: facial plane -Z becomes -X, without mirroring the model.
+        Sink p=(x,y,z,w,h,d,c)->out.b(z,y,-x-w,d,h,w,c);
+        int tail=0xff5da798,fin=0xff8bc7aa,hair=0xff94533e,hairLight=0xffb97050,
+            skin=0xffe2bd9e,skinShade=0xffc99276,top=0xff54899e;
+        // Original tall rock swallowed the seated torso. This low layered
+        // pedestal reaches only the hip, leaving the complete figure visible.
+        obj(p,-.06f,0,0,1.85f,.28f,1.34f,0xff657175);
+        obj(p,-.17f,.28f,.08f,1.63f,.24f,1.15f,0xff7e8988);
+        obj(p,-.22f,.52f,.10f,1.22f,.18f,.90f,0xff8d9992);
+        obj(p,-.77f,0,.30f,.66f,.30f,.69f,ROCK);
+        // One continuous curved taper from seated waist to a forked fish fin.
+        obj(p,.04f,.68f,.01f,.66f,.36f,.49f,tail);
+        obj(p,.40f,.60f,-.025f,.74f,.38f,.54f,tail);
+        obj(p,.78f,.46f,-.12f,.60f,.32f,.46f,0xff4e958e);
+        obj(p,1.10f,.29f,-.23f,.49f,.25f,.38f,tail);
+        obj(p,1.38f,.15f,-.34f,.42f,.19f,.32f,0xff63b6a5);
+        obj(p,1.62f,.10f,-.39f,.34f,.14f,.25f,tail);
+        for(int j:new int[]{-1,1}){
+            obj(p,1.85f,.10f,-.39f+j*.22f,.45f,.13f,.34f,fin);
+            obj(p,2.09f,.07f,-.39f+j*.38f,.32f,.10f,.28f,0xff6dbab1);
+            obj(p,2.23f,.055f,-.39f+j*.49f,.17f,.08f,.19f,fin);
+        }
+        // Contrasting scales and slender torso with a blue top and neck.
+        for(int j=0;j<3;j++)obj(p,.19f+j*.29f,.76f-j*.13f,-.30f-j*.047f,.14f,.09f,.065f,0xffa2d4bb);
+        obj(p,-.06f,.98f,.02f,.48f,.35f,.40f,skin);
+        obj(p,-.08f,1.30f,.04f,.62f,.48f,.43f,top);
+        obj(p,-.08f,1.73f,.03f,.56f,.18f,.37f,skin);
+        obj(p,-.08f,1.91f,.04f,.24f,.18f,.22f,skinShade);
+        // Layered hair behind the head, recognizable eyes, nose and small smile.
+        ball(p,-.08f,2.26f,.065f,.35f,hair);
+        obj(p,-.08f,2.06f,-.09f,.48f,.40f,.40f,skin);
+        obj(p,-.08f,2.42f,.025f,.57f,.14f,.45f,hairLight);
+        obj(p,-.33f,1.64f,.20f,.22f,.78f,.29f,hair);
+        obj(p,.20f,1.83f,.22f,.20f,.61f,.27f,hairLight);
+        obj(p,-.08f,1.70f,.27f,.46f,.65f,.20f,hair);
+        for(int j:new int[]{-1,1}){
+            obj(p,-.08f+j*.105f,2.25f,-.307f,.11f,.072f,.045f,WHITE);
+            obj(p,-.08f+j*.105f,2.255f,-.333f,.048f,.060f,.021f,INK);
+            obj(p,-.08f+j*.105f,2.33f,-.309f,.12f,.025f,.035f,hair);
+        }
+        obj(p,-.08f,2.18f,-.326f,.078f,.065f,.065f,skinShade);
+        obj(p,-.08f,2.12f,-.325f,.14f,.034f,.027f,0xffa95e59);
+        obj(p,-.08f,2.145f,-.34f,.09f,.016f,.016f,0xffe9b8a8);
+        // One arm rests against the rock; the other curves up in a gentle pose.
+        obj(p,-.43f,1.42f,.04f,.22f,.39f,.22f,skin);
+        obj(p,-.54f,1.18f,.08f,.17f,.28f,.20f,skinShade);
+        obj(p,-.61f,1.045f,.02f,.19f,.12f,.21f,skin);
+        obj(p,.26f,1.48f,-.025f,.19f,.34f,.19f,skin);
+        obj(p,.37f,1.70f,-.12f,.23f,.17f,.20f,skin);
+        obj(p,.49f,1.78f,-.17f,.15f,.25f,.15f,skinShade);
+        obj(p,.49f,2.00f,-.20f,.18f,.16f,.15f,skin);
     }
     private static List<Prop> build(int family,int v){
         var set=new ArrayList<Prop>();float a=.15f+v*.018f,b=.46f-v*.015f,c=.78f+v*.013f;
@@ -155,7 +199,7 @@ final class PiratesRideRoute {
             }
             case 2->{
                 switch(v){
-                    case 0->{prop(set,a,-9.5f,1.42f,p->ship(p,1));prop(set,b,7.0f,1.31f,p->mermaid(p,0));prop(set,c,-8.7f,1.38f,p->island(p,0,false));}
+                    case 0->{prop(set,a,-9.5f,1.42f,p->ship(p,1));prop(set,b,5.95f,1.47f,p->mermaid(p,0));prop(set,c,-8.7f,1.38f,p->island(p,0,false));}
                     case 1->{prop(set,a,10.0f,1.50f,p->ship(p,2));prop(set,b,-8.9f,1.38f,p->island(p,1,false));prop(set,c,8.3f,1.32f,p->wreck(p,1));}
                     case 2->{prop(set,a,-9.1f,1.44f,p->ship(p,0));prop(set,b,9.4f,1.38f,p->cove(p,2));prop(set,c,9.2f,1.49f,p->ship(p,1));}
                     default->{prop(set,a,9.2f,1.41f,p->ship(p,3));prop(set,b,-8.8f,1.43f,p->island(p,3,false));prop(set,c,-8.6f,1.32f,p->wreck(p,3));}
@@ -225,13 +269,22 @@ final class PiratesRideRoute {
         }
     }
     static void draw3D(RideScenery3D.Boxes target,long time,long duration,boolean extreme,double ignoredPulse){
-        int sea=palette(time,duration,2),deep=palette(time,duration,3),sky=palette(time,duration,0),haze=palette(time,duration,1);
-        // Wide open ocean extends beyond the route. No ceiling, nearby opaque side walls or dark room.
+        int sea=mix(palette(time,duration,2),0xff367fb7,.40),deep=mix(palette(time,duration,3),0xff285f9b,.43),sky=palette(time,duration,0),haze=palette(time,duration,1);
+        // Wide open blue ocean to both lateral sky horizons. No nearby wall,
+        // dark room or low ceiling; these side horizons sit 32 blocks away.
         target.floor(-32f,WATER-.16f,-5f,64f,.16f,74f,sea);
         for(int side:SIDES){float x=side<0?-32f:7f;target.floor(x,WATER-.025f,-5f,25f,.015f,74f,deep);}
-        // Distant sky/horizon backdrop only. Large planes are far beyond the gameplay corridor.
-        target.add(-52f,WATER-.05f,69f,104f,.9f,.08f,haze);
-        target.add(-52f,WATER+.84f,69f,104f,24f,.08f,sky);
+        // Join the lateral ocean surface exactly at its ends, behind every
+        // foreground ship and island. The narrow haze line blends into sky
+        // bands rather than an artificial dark wall, including when looking
+        // sideways from the boat. The distant front plane uses the same hues.
+        for(int band=0;band<6;band++){
+            float y=WATER-.05f+band*4.17f,h=4.18f;
+            int c=mix(haze,sky,Math.min(1,(band+.30)/4.7));
+            target.add(-32.10f,y,-5f,.10f,h,74.10f,c);
+            target.add(32f,y,-5f,.10f,h,74.10f,c);
+            target.add(-32f,y,69f,64f,h,.10f,c);
+        }
         // Long horizon silhouettes beyond the normal near-prop range.
         int f=family(room(time,duration),rooms(duration));Palette a=PALETTES[f];
         for(int side:SIDES)for(int i=0;i<3;i++){float x=side*(16+i*9),z=58+i*3,h=.9f+(i+f)%3*.57f;target.add(x-3.8f,WATER-.05f,z,7.6f,h,1.45f,shade(a.rock,.77));target.add(x-2.7f,WATER-.05f+h,z+.18f,5.4f,.27f,1.1f,shade(a.green,.83));}

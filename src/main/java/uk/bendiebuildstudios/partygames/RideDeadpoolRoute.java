@@ -176,6 +176,11 @@ final class RideDeadpoolRoute {
         // Once every few stations, on alternating sides; never every single block.
         return Math.floorMod(st.index,4)==0&&st.side==(Math.floorMod(st.index/4,2)==0?1:-1);
     }
+    static boolean characterAt2D(Station st){
+        // 7 x 9.4 blocks > the complete -7..58 visible station window.
+        // Fixed absolute placements mean no duplicate actor or frame-to-frame switching.
+        return Math.floorMod(st.index,7)==0&&st.side==(Math.floorMod(st.index/7,2)==0?1:-1);
+    }
     private static void character(Shape p,Station st,long t){
         float cx=st.side*2.73f,z=st.z-1.25f,y=GROUND;
         float wave=(float)Math.sin((t+st.index*73)/210.0);
@@ -239,7 +244,7 @@ final class RideDeadpoolRoute {
             p.box(inner-.055f,GROUND,st.z+2.65f,.11f,2.15f,.11f,SHADOW);
             p.box(inner-.18f,GROUND+2.12f,st.z+2.52f,.36f,.18f,.37f,GOLD);
         }
-        if(characterAt(st))character(p,st,time);
+        if(spatial?characterAt(st):characterAt2D(st))character(p,st,time);
     }
     private static void skyline(Shape p,long time,long duration,boolean extreme){
         long first=(long)Math.floor((Math.max(0,time)*SPEED-5)/(SPACE*1.55));

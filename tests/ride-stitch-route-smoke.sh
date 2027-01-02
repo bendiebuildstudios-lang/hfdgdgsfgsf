@@ -26,6 +26,7 @@ public class StitchRouteTest {
    ok(near(a.depth()-b.depth(),RideStitchRoute.SPEED*1000));chapters.add(a.chapter());
   }
   ok(chapters.size()==6);
+  for(int c=0;c<6;c++)for(int side:new int[]{-1,1}){Set<String> kinds=new HashSet<>();int same=0;long first=(long)Math.ceil(c*duration/6.0*RideStitchRoute.SPEED/RideStitchRoute.SPACE);for(long n=first;n<first+12;n++){String k=RideStitchRoute.stationKind(n,side,duration);kinds.add(k);if(k.equals(RideStitchRoute.stationKind(n,-side,duration)))same++;}ok(kinds.size()>=3&&same<=4);}
   for(int z=60;z>0;z--)ok(RideStitchRoute.groundY(105,234,z)<RideStitchRoute.groundY(105,234,z-1));
   ok(near(RideStitchRoute.groundY(105,234,0),234));
   int frames=0,max3=0,max2=0,waterFrames=0,mascotFrames=0;
@@ -54,6 +55,7 @@ public class StitchRouteTest {
     hash[0]=hash[0]*31+x;hash[0]=hash[0]*31+y;hash[0]=hash[0]*31+w;hash[0]=hash[0]*31+h;hash[0]=hash[0]*31+col;
   },500,300,c*duration/6+10000,duration,0);hashes.add(hash[0]);}
   ok(hashes.size()==6&&waterFrames>0&&mascotFrames>0);
+  int mascotVisible=0;for(long t=-3000;t<duration;t+=137){int seen=RideStitchRoute.mascotCount(t,duration);ok(seen<=1);if(seen==1)mascotVisible++;}ok(mascotVisible>0);
   System.out.println("Stitch route: "+frames+" world frames, peak "+max3+" boxes, "+max2+" clipped rects; "+waterFrames+" coast and "+mascotFrames+" mascot-color frames.");
  }
 }
