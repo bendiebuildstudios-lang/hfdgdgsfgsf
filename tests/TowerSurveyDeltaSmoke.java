@@ -27,6 +27,31 @@ public final class TowerSurveyDeltaSmoke{
     for(int i=0;i<=TowerSurveyRemovalMask.MAX_REMOVED;i++)oversized.add(i,1,0,1);
     ck(oversized.build(List.of("minecraft:air","minecraft:stone"))==null,"reject whole over-limit mask, not partial holes");
  }
+ public static void orderSmoke(){
+    var near=new TowerSurveyDelta.Chunk(0,0,0,List.of(new TowerSurveyDelta.Cell(15,1,1,1,63),new TowerSurveyDelta.Cell(1,1,1,1,63)));
+    var middle=new TowerSurveyDelta.Chunk(1,0,0,List.of(new TowerSurveyDelta.Cell(16,1,1,1,63)));
+    var far=new TowerSurveyDelta.Chunk(10,0,0,List.of(new TowerSurveyDelta.Cell(160,1,1,1,63)));
+    var order=TowerSurveyOverlayOrder.chunks(List.of(far,middle,near),2.5,2.5,2.5,40*40);
+    ck(order.equals(List.of(near,middle)),"nearest complete chunks first, far outside radius excluded");
+    ck(TowerSurveyOverlayOrder.nearestCells(near.cells(),0,0,0).get(0).x()==1,"partial chunk nearest cell first");
+    ck(TowerSurveyOverlayOrder.visibleMask(new TowerSurveyDelta.Cell(0,0,0,1,63),-1,-1,-1)==(1|4|16),"exact camera-facing faces");
+    ck(TowerSurveyOverlayOrder.visibleMask(new TowerSurveyDelta.Cell(0,0,0,1,63),2,2,2)==(2|8|32),"opposite camera-facing faces");
+    ck(TowerSurveyOverlayOrder.chunkDistance(middle,15.9,1,1)<1&&TowerSurveyOverlayOrder.chunkFarthest(near,15.9,1,1)>64,"distance bands include nearby cells across boundaries");
+ }
+ public static void scopedSmoke()throws Exception{
+    var ctor=TowerSurveyModel.class.getDeclaredConstructors()[0];ctor.setAccessible(true);
+    var source=new TowerSurveyModel.Source("a".repeat(64),"minecraft:world");
+    var palette=List.of("minecraft:air","minecraft:stone");
+    int size=40,height=2;int[] old=new int[size*size*height],now=new int[old.length];var unknown=new BitSet(size*size);unknown.set(1*size+1);
+    Arrays.fill(old,1);now[(2*size+2)*height]=1;
+    var a=(TowerSurveyModel)ctor.newInstance(-20,0,-20,size,height,size,null,source,palette,old,new BitSet());
+    var b=(TowerSurveyModel)ctor.newInstance(-20,0,-20,size,height,size,null,source,palette,now,unknown);
+    var mask=TowerSurveyDelta.scopedRemovals(a,b,"a".repeat(64),"minecraft:world",-18,0,-18,8);
+    ck(mask.count()==11*11*2-3,"fixed cube includes only known solid-to-air positions");
+    ck(mask.expected(-18,0,-18)==null&&mask.expected(-19,0,-19)==null&&mask.matches(-10,1,-10,"minecraft:stone"),"changed solid and unknown ignored; exact scoped edge included");
+    ck(mask.expected(-9,0,-10)==null,"outside fixed cube never hidden");
+    try{TowerSurveyDelta.scopedRemovals(a,b,"b".repeat(64),"minecraft:world",-18,0,-18,8);throw new AssertionError("wrong server accepted");}catch(IllegalArgumentException good){}
+ }
  public static void main(String[]args)throws Exception{
     Path dir=Files.createTempDirectory("tower-delta-smoke");
     try{
@@ -55,7 +80,7 @@ public final class TowerSurveyDeltaSmoke{
      ck(oldLegacy.legacy()&&oldLegacy.removals()==null&&oldLegacy.removed()==1,"legacy may show changed solids but cannot hide removals");
      var mismatch=fixture(dir,"mismatch.csv.gz",header.replace("103,52,203","104,52,203"),newer);
      try{TowerSurveyDelta.compare(baseline,mismatch,hash,dim,true);throw new AssertionError("bounds mismatch accepted");}catch(IllegalArgumentException good){}
-     removalMaskSmoke();
+     removalMaskSmoke();orderSmoke();scopedSmoke();
      System.out.println("Tower changed-solid and verified sparse removal source/bounds/legacy/unknown/matching/range policy smoke passed");
     }finally{try(var paths=Files.walk(dir)){paths.sorted(Comparator.reverseOrder()).forEach(p->{try{Files.deleteIfExists(p);}catch(IOException e){throw new RuntimeException(e);}});}}
  }

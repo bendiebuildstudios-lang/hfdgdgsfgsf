@@ -3,6 +3,7 @@ package uk.bendiebuildstudios.partygames;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import java.io.IOException;
 import java.nio.file.*;
@@ -25,6 +26,8 @@ final class TowerSurveyOverlay{
     private static final Path DIR=FabricLoader.getInstance().getConfigDir().resolve("party-night-show-exports");
     private static final Identifier WHITE=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_concrete.png");
     private static final int MAX_FACES=30_000;
+    private static int viewRadius=384,lastFaces,lastCells;private static boolean budgetLimited;
+    private static Path baselinePath,capturedPath;private static long removalGeneration;private static boolean removalLoading;private static String removalScope="";
     private static TowerSurveyDelta.Delta delta;private static int[] colours;private static String scope="",description="";
     private static Object world;private static long generation;private static boolean loading;
     private TowerSurveyOverlay(){}
@@ -33,7 +36,7 @@ final class TowerSurveyOverlay{
     private static int say(FabricClientCommandSource s,String text,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§c")+text));return ok?1:0;}
     private static void notice(String text){if(mc().player!=null)mc().player.sendSystemMessage(Component.literal("§b[Tower overlay] §r"+text));}
     static boolean visible(){return delta!=null&&remote()&&world==mc().level&&scope.equals(PartyNightShowSetup.scope());}
-    static void stop(){TowerSurveyRemovals.disable();generation++;loading=false;delta=null;colours=null;world=null;scope="";description="";}
+    static void stop(){TowerSurveyRemovals.disable();generation++;removalGeneration++;removalLoading=false;removalScope="";baselinePath=capturedPath=null;lastFaces=lastCells=0;budgetLimited=false;loading=false;delta=null;colours=null;world=null;scope="";description="";}
     static void tick(){if(world!=null&&(!remote()||world!=mc().level||!scope.equals(PartyNightShowSetup.scope())))stop();TowerSurveyRemovals.tick();}
     private static Path input(String name)throws IOException{
         if(name==null||name.length()>160||!name.matches("[A-Za-z0-9][A-Za-z0-9._-]*\\.csv\\.gz")||name.contains(".."))throw new IOException("Use a plain .csv.gz survey file name.");
@@ -54,7 +57,7 @@ final class TowerSurveyOverlay{
             if(token!=generation)return;loading=false;
             if(!remote()||mc().level!=target||!capturedScope.equals(PartyNightShowSetup.scope())){stop();return;}
             if(error!=null){notice("Overlay not loaded: "+(error.getCause()==null?error.getMessage():error.getCause().getMessage()));stop();return;}
-            delta=value;colours=value.palette().stream().mapToInt(TowerSurveyOverlay::color).toArray();description=captured+" minus "+baseline;
+            delta=value;baselinePath=oldFile;capturedPath=newFile;colours=value.palette().stream().mapToInt(TowerSurveyOverlay::color).toArray();description=captured+" minus "+baseline;
             notice("Showing "+value.added()+" newly added and "+value.changed()+" changed solid blocks at their original coordinates. "+value.removed()+" removed candidates; removals OFF until explicitly enabled. "+value.unknownColumns()+" unknown columns ignored."+ (value.legacy()?" Legacy source unverified: removals cannot be hidden.":" Source server/dimension verified.")+" No real blocks or collisions changed. /amap show surveyoverlay removals status");
         }));
         return say(src,"Comparing local surveys in the background. No server requests or edits.",true);
@@ -62,27 +65,51 @@ final class TowerSurveyOverlay{
     private static int removalStatus(FabricClientCommandSource src){
         if(!visible()||delta==null)return say(src,"Load the two survey files first. Removal mask is OFF.",false);
         var value=delta;var mask=value.removals();
-        String why=value.legacy()?" • unverified legacy survey; hiding prohibited":mask==null?" • exceeds "+TowerSurveyRemovalMask.MAX_REMOVED+" safe candidate limit; no partial mask":mask.count()==0?" • no known solid-to-air positions":" • "+mask.sections()+" affected sections";
-        return say(src,"Removals "+(TowerSurveyRemovals.enabled()?"ON":"OFF")+" • "+value.removed()+" known candidates"+why+" • "+value.unknownColumns()+" unknown columns ignored"+(TowerSurveyRemovals.refreshing()?" • refreshing client meshes":"")+". Only unchanged baseline block IDs are visually hidden; real blocks and collision remain.",true);
+        String why=value.legacy()?" • unverified legacy survey; hiding prohibited":mask==null?" • full comparison exceeds "+TowerSurveyRemovalMask.MAX_REMOVED+"; use removals near <radius>":mask.count()==0?" • no known solid-to-air positions":" • "+mask.sections()+" affected sections";
+        return say(src,"Removals "+(TowerSurveyRemovals.enabled()?"ON":"OFF")+" • "+value.removed()+" known candidates"+why+" • "+value.unknownColumns()+" unknown columns ignored"+(removalLoading?" • scoped comparison running":removalScope.isBlank()?"":" • "+removalScope)+(TowerSurveyRemovals.refreshing()?" • refreshing client meshes":"")+". Only unchanged baseline block IDs are visually hidden; real blocks and collision remain.",true);
     }
     private static int removalOn(FabricClientCommandSource src){
         if(!visible()||delta==null)return say(src,"Load a verified comparison of the original server/dimension first.",false);
         var value=delta;var mask=value.removals();
         if(value.legacy())return say(src,"Cannot hide removals for a legacy/unverified source. Keep changed-block overlay, or recapture with verified source identity.",false);
-        if(mask==null)return say(src,"Over "+TowerSurveyRemovalMask.MAX_REMOVED+" removal candidates. Use a smaller survey comparison; no partial hide applied.",false);
+        if(mask==null)return say(src,"Over "+TowerSurveyRemovalMask.MAX_REMOVED+" removal candidates. Use /amap show surveyoverlay removals near 24 for a fixed local scope.",false);
         if(mask.count()==0)return say(src,"No known removed blocks in the compared surveys.",false);
+        removalGeneration++;removalLoading=false;
         if(!TowerSurveyRemovals.enable(mc().level,mask))return say(src,"This world's vanilla/Sodium removal render hook is not ready. Wait for terrain to load and retry; no removal mask enabled.",false);
+        removalScope="full verified comparison";
         return say(src,"Visual removals ON: "+mask.count()+" verified candidates across "+mask.sections()+" sections. Only matching live block IDs hide; nearby meshes refresh in batches. No server effects/collision changes. /amap show surveyoverlay removals off restores rendering.",true);
+    }
+    private static int removalNear(FabricClientCommandSource src,int radius){
+        if(!visible()||delta==null||delta.legacy()||baselinePath==null||capturedPath==null)return say(src,"Load a verified comparison on its original server/dimension first.",false);
+        if(removalLoading)return say(src,"A scoped removal comparison is already running. Use removals off to cancel.",false);
+        var p=mc().player.blockPosition();int x=p.getX(),y=p.getY(),z=p.getZ();
+        String hash=TowerSurveyModel.hashScope(scope),dim=PartyNightShowSetup.dimension();
+        Path baseline=baselinePath,captured=capturedPath;Object target=world;long token=++removalGeneration;
+        TowerSurveyRemovals.disable();removalScope="";removalLoading=true;
+        CompletableFuture.supplyAsync(()->{try{return TowerSurveyDelta.scopedRemovals(TowerSurveyModel.read(baseline),TowerSurveyModel.read(captured),hash,dim,x,y,z,radius);}
+            catch(IOException e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((mask,error)->mc().execute(()->{
+            if(token!=removalGeneration)return;removalLoading=false;
+            if(!visible()||world!=target)return;
+            if(error!=null){notice("Scoped removals not enabled: "+(error.getCause()==null?error.getMessage():error.getCause().getMessage()));return;}
+            if(mask==null){notice("Scoped region exceeds the safe removal limit; use a smaller radius.");return;}
+            if(mask.count()==0){notice("No known removed blocks in that fixed local region.");return;}
+            if(!TowerSurveyRemovals.enable(mc().level,mask)){notice("Renderer mask is not ready. No removals enabled.");return;}
+            removalScope="fixed cube ±"+radius+" around "+x+" "+y+" "+z;
+            notice("Scoped removals ON: "+mask.count()+" known candidates, "+removalScope+". Only live blocks matching the verified baseline hide; collisions and server state remain. Use removals off to restore.");
+        }));
+        return say(src,"Comparing verified removals inside fixed ±"+radius+" block cube around "+x+" "+y+" "+z+". Existing removal mask disabled while comparing.",true);
     }
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         var root=ClientCommands.literal("surveyoverlay").requires(s->PartyGamesClient.authorizedDeveloper());
-        root.executes(c->say(c.getSource(),"Use /amap show surveyoverlay <captured.csv.gz> <baseline.csv.gz> [legacy] or off/status. Optional removals on/off/status.",true));
+        root.executes(c->say(c.getSource(),"Use /amap show surveyoverlay <captured.csv.gz> <baseline.csv.gz> [legacy] or off/status. Optional radius <16..384>, removals on/off/status/near <8..32>.",true));
         root.then(ClientCommands.literal("off").executes(c->{stop();return say(c.getSource(),"Overlay hidden; any visual removal mask OFF and original meshes refreshing.",true);}));
         root.then(ClientCommands.literal("removals").executes(c->removalStatus(c.getSource()))
             .then(ClientCommands.literal("status").executes(c->removalStatus(c.getSource())))
             .then(ClientCommands.literal("on").executes(c->removalOn(c.getSource())))
-            .then(ClientCommands.literal("off").executes(c->{TowerSurveyRemovals.disable();return say(c.getSource(),"Visual removals OFF; original terrain meshes refreshing. Changed-solid hologram retained.",true);})));
-        root.then(ClientCommands.literal("status").executes(c->say(c.getSource(),loading?"Comparing survey files…":visible()?description+" • "+delta.added()+" added / "+delta.changed()+" changed / "+delta.removed()+" removed candidates • removals "+(TowerSurveyRemovals.enabled()?"ON":"OFF")+" • original coordinates":"No changed-block overlay.",true)));
+            .then(ClientCommands.literal("near").then(ClientCommands.argument("radius",IntegerArgumentType.integer(8,32)).executes(c->removalNear(c.getSource(),IntegerArgumentType.getInteger(c,"radius")))))
+            .then(ClientCommands.literal("off").executes(c->{removalGeneration++;removalLoading=false;removalScope="";TowerSurveyRemovals.disable();return say(c.getSource(),"Visual removals OFF; original terrain meshes refreshing. Changed-solid hologram retained.",true);})));
+        root.then(ClientCommands.literal("radius").executes(c->say(c.getSource(),"Overlay radius "+viewRadius+" blocks; nearest detail first, maximum "+MAX_FACES+" visible faces.",true)).then(ClientCommands.argument("radius",IntegerArgumentType.integer(16,384)).executes(c->{viewRadius=IntegerArgumentType.getInteger(c,"radius");return say(c.getSource(),"Overlay radius set to "+viewRadius+" blocks; no change to Minecraft render distance.",true);})));
+        root.then(ClientCommands.literal("status").executes(c->say(c.getSource(),loading?"Comparing survey files…":visible()?description+" • "+delta.added()+" added / "+delta.changed()+" changed / "+delta.removed()+" removed candidates • removals "+(TowerSurveyRemovals.enabled()?"ON":"OFF")+" • nearest-first radius "+viewRadius+" • last rendered "+lastCells+" cells / "+lastFaces+" faces"+(budgetLimited?" (face budget reached; distant detail omitted)":"")+" • original coordinates":"No changed-block overlay.",true)));
         root.then(ClientCommands.argument("captured",StringArgumentType.string()).suggests((c,b)->SharedSuggestionProvider.suggest(files(),b))
             .then(ClientCommands.argument("baseline",StringArgumentType.string()).suggests((c,b)->SharedSuggestionProvider.suggest(files(),b))
                 .executes(c->start(StringArgumentType.getString(c,"captured"),StringArgumentType.getString(c,"baseline"),false,c.getSource()))
@@ -105,19 +132,34 @@ final class TowerSurveyOverlay{
     static void render(LevelRenderContext ctx,PoseStack stack){
         if(!visible())return;var data=delta;var palette=colours;var camera=ctx.levelState().cameraRenderState;if(camera==null||camera.pos==null)return;
         double cx=camera.pos.x-data.minX(),cy=camera.pos.y-data.minY(),cz=camera.pos.z-data.minZ();
-        var chunks=new ArrayList<TowerSurveyDelta.Chunk>();int estimate=0;
-        for(var chunk:data.chunks()){double x=chunk.cx()*16+8-cx,y=chunk.cy()*16+8-cy,z=chunk.cz()*16+8-cz;if(x*x+y*y+z*z<384*384){chunks.add(chunk);estimate+=chunk.cells().size()*3;}}
-        int stride=Math.max(1,(estimate+MAX_FACES-1)/MAX_FACES);
+        final int radius=viewRadius;final double range=(double)radius*radius;
+        var chunks=TowerSurveyOverlayOrder.chunks(data.chunks(),cx,cy,cz,range);
         stack.pushPose();stack.translate(data.minX(),data.minY(),data.minZ());
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(WHITE),(pose,out)->{
-            int ord=0,budget=MAX_FACES;
-            for(var chunk:chunks)for(var c:chunk.cells()){
-                if(ord++%stride!=0)continue;
-                for(int f=0;f<6;f++){
-                    if((c.mask()&(1<<f))==0||f==0&&cx>c.x()||f==1&&cx<c.x()+1||f==2&&cy>c.y()||f==3&&cy<c.y()+1||f==4&&cz>c.z()||f==5&&cz<c.z()+1)continue;
-                    if(budget--<=0)return;face(out,pose,c.x(),c.y(),c.z(),f,palette[c.material()]);
+            int budget=MAX_FACES,drawn=0;boolean limited=false;
+            double previous=-1;
+            // Complete each local distance band before emitting anything farther
+            // away, including near cells on opposite sides of section boundaries.
+            renderBands:for(double limit:new double[]{64,256,1024,range}){
+                limit=Math.min(limit,range);if(limit<=previous)continue;
+                for(var chunk:chunks){
+                    if(TowerSurveyOverlayOrder.chunkDistance(chunk,cx,cy,cz)>limit)break;
+                    if(TowerSurveyOverlayOrder.chunkFarthest(chunk,cx,cy,cz)<=previous)continue;
+                    List<TowerSurveyDelta.Cell> cells=chunk.cells();
+                    if(cells.size()*3>budget)cells=TowerSurveyOverlayOrder.nearestCells(cells,cx,cy,cz);
+                    for(var c:cells){
+                        double distance=TowerSurveyOverlayOrder.cellDistance(c,cx,cy,cz);
+                        if(distance<=previous||distance>limit)continue;
+                        int mask=TowerSurveyOverlayOrder.visibleMask(c,cx,cy,cz),faces=Integer.bitCount(mask);
+                        if(faces==0)continue;
+                        if(faces>budget){limited=true;break renderBands;}
+                        for(int f=0;f<6;f++)if((mask&(1<<f))!=0)face(out,pose,c.x(),c.y(),c.z(),f,palette[c.material()]);
+                        budget-=faces;drawn++;
+                    }
                 }
+                previous=limit;
             }
+            lastFaces=MAX_FACES-budget;lastCells=drawn;budgetLimited=limited;
         });stack.popPose();
     }
     private static void vertex(VertexConsumer o,PoseStack.Pose p,float x,float y,float z,int color,float nx,float ny,float nz){o.addVertex(p,x,y,z).setColor(color).setUv(.5f,.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(15728880).setNormal(p,nx,ny,nz);}
