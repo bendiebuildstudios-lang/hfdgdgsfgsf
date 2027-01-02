@@ -300,14 +300,19 @@ public final class PartyNightShow {
         if(time>=0)ensureData();
         return feedback(src,dronesOnly?"Drone-only preview at "+time/1000+"s. No audio or show started.":time<0?"Static color calibration visible on the scanned façade. No audio or show started.":"Static reference frame at "+time/1000+"s selected. No audio or show started.",true);
     }
+    private static Set<TowerPerspectiveProjection.Face> seaExcludedFaces; // client layout pass only
     private static List<Cell> layout(PartyNightShowSetup.Stage current,int sourceW,int sourceH){
+        seaExcludedFaces=current!=null&&!current.markers().sea().isEmpty()?new HashSet<>():null;
         var result=layoutSurface(current,sourceW,sourceH);
-        if(current==null||current.exclusions().isEmpty())return result;
+        if(current==null||(current.exclusions().isEmpty()&&current.markers().sea().isEmpty()))return result;
         // Final safety check across all renderer modes. Earlier face checks also
         // prevent excluded surfaces from spending marker/side-view tile budget.
-        return result.stream().filter(tile->tile.face()==null||!excluded(current,tile.face())).toList();
+        var kept=result.stream().filter(tile->tile.face()==null||!excluded(current,tile.face())).toList();
+        if(seaExcludedFaces!=null){notice("Sea lantern exclusions: "+seaExcludedFaces.size()+" distinct surface faces skipped before tile allocation; "+TowerProjectionMarkers.excludedCount(current.markers(),current.maxX()-current.minX()+1,current.height(),current.maxZ()-current.minZ()+1)+" in-bounds positions masked. "+(result.size()-kept.size())+" late guard tiles removed.");seaExcludedFaces=null;}
+        return kept;
     }
     private static boolean excluded(PartyNightShowSetup.Stage s,TowerPerspectiveProjection.Face f){
+        if(seaExcludedFaces!=null&&TowerProjectionMarkers.excludes(s.markers(),s.maxX()-s.minX()+1,s.height(),s.maxZ()-s.minZ()+1,f.x()-s.minX(),f.y()-s.minY(),f.z()-s.minZ())){seaExcludedFaces.add(f);return true;}
         return s.excluded(f.x(),f.y(),f.z(),f.nx(),f.ny(),f.nz());
     }
     private static List<Cell> layoutSurface(PartyNightShowSetup.Stage current,int sourceW,int sourceH){
@@ -462,7 +467,7 @@ public final class PartyNightShow {
     private record MarkerPatch(TowerPerspectiveProjection.Face face,TowerPartialGeometry.Patch patch){}
     private record MarkerResult(List<Cell> cells,int added){}
     private static MarkerResult markedCells(PartyNightShowSetup.Stage s,PartialShapes shapes,TowerHybridProjection.Plane plane,int w,int h,List<Cell> baseline,int budget){
-        var mask=s.markers();if(mask.positions().isEmpty())return new MarkerResult(baseline,0);
+        var mask=s.markers();if(!mask.hasGlow())return new MarkerResult(baseline,0);
         var known=new HashSet<TowerPerspectiveProjection.Face>();if(!mask.only())for(Cell tile:baseline)if(tile.face()!=null)known.add(tile.face());
         var selected=new ArrayList<MarkerPatch>();int air=0,unknown=0,hidden=0,covered=0,outside=0;var eye=s.viewer();var c=s.center();
         int[][] dirs={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
@@ -478,7 +483,10 @@ public final class PartyNightShow {
                 var f=new TowerPerspectiveProjection.Face(x,y,z,n[0],n[1],n[2]);if(excluded(s,f))continue;
                 // Main or elevated audience-facing surfaces only, not the hidden rear of a marked wall.
                 double dot=(eye.x()-x-.5)*n[0]+(eye.y()+1.62-y-.5)*n[1]+(eye.z()-z-.5)*n[2];
-                double elevated=dot+s.projection().hybrid().elevatedEye()*n[1];if(Math.max(dot,elevated)<=0)continue;
+                double elevated=dot+s.projection().hybrid().elevatedEye()*n[1];
+                var side=s.sideViewer();double sideDot=side==null?Double.NEGATIVE_INFINITY:(side.x()-x-.5)*n[0]+(side.y()+1.62-y-.5)*n[1]+(side.z()-z-.5)*n[2];
+                boolean sideMarked=sideDot>0&&TowerSideProjection.upperRegion(plane.pixel(f.center(),w,h),w,h);
+                if(Math.max(dot,elevated)<=0&&!sideMarked)continue;
                 for(var patch:TowerPartialGeometry.patches(boxes,f)){
                     double coordinate=n[0]!=0?patch.x():n[1]!=0?patch.y():patch.z();int direction=n[0]+n[1]+n[2];boolean atEdge=direction>0?coordinate>=.999999:coordinate<=.000001;
                     if(atEdge){
@@ -497,8 +505,11 @@ public final class PartyNightShow {
         int slots=TowerProjectionMarkers.appendBudget(baseline.size(),MAX_SURFACE_CELLS,selected.size()).available();
         // Never remove pre-existing hybrid coverage. A seed pass may not take
         // previously lit faces away elsewhere; report the true remaining budget.
-        int skipped=Math.max(0,selected.size()-slots);
-        var chosen=TowerProjectionMarkers.evenly(selected,slots);int[] wanted=new int[chosen.size()];
+        var grouped=new LinkedHashMap<TowerPerspectiveProjection.Face,List<MarkerPatch>>();
+        for(var patch:selected)grouped.computeIfAbsent(patch.face(),f->new ArrayList<>()).add(patch);
+        for(var patches:grouped.values())patches.sort(Comparator.comparingDouble((MarkerPatch x)->-x.patch().halfU()*x.patch().halfV()));
+        var choice=TowerSideProjection.choose(new ArrayList<>(grouped.values()),slots);
+        int skipped=choice.missedPatches();var chosen=choice.selected();int[] wanted=new int[chosen.size()];
         for(int i=0;i<chosen.size();i++)wanted[i]=Math.min(4,plane.subdivisions(chosen.get(i).face(),w,h));
         int[] counts=TowerPerspectiveProjection.budget(wanted,slots);
         var out=new ArrayList<Cell>(Math.min(MAX_SURFACE_CELLS,baseline.size()+slots));out.addAll(baseline);double depth=s.projection().depth();
@@ -511,7 +522,7 @@ public final class PartyNightShow {
                 out.add(new Cell((float)(at.x()+f.nx()*depth-c.x()),(float)(at.y()+f.ny()*depth-c.y()),(float)(at.z()+f.nz()*depth-c.z()),hu,hv,pixel,f.nx(),f.nz(),f.ny(),f,true));
             }
         }
-        notice("Projection markers: "+mask.positions().size()+" seeds, radius "+mask.radius()+", "+candidates.size()+" candidates; "+covered+" eligible/already mapped; "+air+" air/filtered; "+unknown+" unloaded; "+hidden+" buried/away-facing/blocked; "+outside+" patches outside UV; "+skipped+" patches over budget; "+baseline.size()+" existing tiles retained, "+(out.size()-baseline.size())+" new tiles"+(skipped>0&&!mask.only()?" (try markers only)":"")+". Black source pixels remain dark.");
+        notice("Projection markers: "+mask.glowCount()+" glowstone seeds, radius "+mask.radius()+", "+candidates.size()+" candidates; "+covered+" eligible/already mapped; "+air+" air/filtered; "+unknown+" unloaded; "+hidden+" buried/away-facing/blocked; "+outside+" patches outside UV; "+grouped.size()+" eligible new faces, "+choice.missedFaces()+" faces/"+skipped+" patches over budget; "+baseline.size()+" existing tiles retained, "+(out.size()-baseline.size())+" new tiles"+(skipped>0&&!mask.only()?" (try markers only)":"")+". Black source pixels remain dark.");
         return new MarkerResult(List.copyOf(out),out.size()-baseline.size());
     }
     private static List<Cell> upperSideCells(PartyNightShowSetup.Stage s,PartialShapes shapes,TowerHybridProjection.Plane plane,int w,int h,List<Cell> baseline){
@@ -547,7 +558,7 @@ public final class PartyNightShow {
         return List.copyOf(result);
     }
     private static List<Cell> hybridLayout(PartyNightShowSetup.Stage s,int w,int h){
-        boolean hasMarkers=!s.markers().positions().isEmpty();var level=Minecraft.getInstance().level;
+        boolean hasMarkers=s.markers().hasGlow();var level=Minecraft.getInstance().level;
         if(!hasMarkers&&s.sideViewer()==null)return hybridBaseLayout(s,w,h);
         if(level==null)return List.of();
         if(TowerSurveyEditor.surveyView()!=null){notice("Hide virtual survey to render explicit markers and sideview against actual loaded blocks.");return s.markers().only()?List.of():hybridBaseLayout(s,w,h);}
@@ -776,7 +787,7 @@ public final class PartyNightShow {
         }
         var out=new ArrayList<Cell>(Math.min(MAX_SURFACE_CELLS,Math.max(w*h,found.size())));
         for(var face:found){
-            if(s.excluded(face.x(),face.y(),face.z(),face.nx(),0,face.nz()))continue;
+            if(excluded(s,new TowerPerspectiveProjection.Face(face.x(),face.y(),face.z(),face.nx(),0,face.nz())))continue;
             double fx=face.x()+.5+face.nx()*.5-c.x(),fz=face.z()+.5+face.nz()*.5-c.z(),fy=face.y()-c.y();
             double frx=face.nz(),frz=-face.nx(),cos=frx*rx+frz*rz;if(cos<.0001)continue;
             double midU=fx*rx+fz*rz,fu0=Math.max(left,midU-cos*.5),fu1=Math.min(left+imageW,midU+cos*.5);
