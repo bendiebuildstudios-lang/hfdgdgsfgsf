@@ -27,6 +27,9 @@ final class RideScenery3D {
     static void draw(RideScenery theme,Boxes p,long t,double pulse){draw(theme,p,t,pulse,180000L);}
     static void draw(RideScenery theme,Boxes p,long t,double pulse,long duration){
         if(RideFilmRoute.supports(theme)){RideFilmRoute.draw3D(theme,p,t,duration,true,pulse);return;}
+        if(RideNaturalWorlds.supports(theme)){RideNaturalWorlds.draw3D(theme,p,t,duration,false,pulse);return;}
+        if(RideNatureScenery.supports(theme)){RideNatureScenery.draw(theme,p,t,pulse,duration,false);return;}
+        if(RideClassicRoutes.supports(theme)){RideClassicRoutes.draw3D(theme,p,t,pulse,duration,false);return;}
         if(theme==RideScenery.MEGAPARTY){closePartyRoom(p);partyLights(p,t,pulse);return;}
         Geometry geometry=CACHE.computeIfAbsent(theme,RideScenery3D::build);
         for(Box box:geometry.fixed())box.emit(p,0);
@@ -42,6 +45,9 @@ final class RideScenery3D {
     static void drawExtreme(RideScenery theme,Boxes p,long t,double pulse){drawExtreme(theme,p,t,pulse,180000L);}
     static void drawExtreme(RideScenery theme,Boxes p,long t,double pulse,long duration){
         if(RideFilmRoute.supports(theme)){RideFilmRoute.draw3D(theme,p,t,duration,true,pulse);return;}
+        if(RideNaturalWorlds.supports(theme)){RideNaturalWorlds.draw3D(theme,p,t,duration,true,pulse);return;}
+        if(RideNatureScenery.supports(theme)){RideNatureScenery.draw(theme,p,t,pulse,duration,true);return;}
+        if(RideClassicRoutes.supports(theme)){RideClassicRoutes.draw3D(theme,p,t,pulse,duration,true);return;}
         if(theme==RideScenery.WORLD){classicBlueSky(p,t);return;}
         if(theme==RideScenery.IMMERSIVE){draw(theme,p,t,pulse);return;}
         if(theme==RideScenery.MEGAPARTY){

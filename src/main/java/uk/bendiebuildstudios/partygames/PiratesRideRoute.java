@@ -105,7 +105,7 @@ final class PiratesRideRoute {
             // vary depth and width, forming a slightly curved fullbright cloth.
             if(kind==3){obj(p,-.38f,2.6f,z,1.20f,1.62f,.14f,sail);obj(p,.31f,2.8f,z,.48f,1.22f,.14f,sail);}
             else for(int j=0;j<3;j++){float width=beam*(.91f-j*.12f),y=1.93f+j*.86f+(kind==1?.30f:0);obj(p,0,y,z-j*.08f,width,.78f,.17f,shade(sail,.80+j*.055));obj(p,0,y+.79f,z-j*.08f,width+.14f,.09f,.19f,wood);}
-            if(m==0){obj(p,.47f,h+.63f,z,.93f,.42f,.11f,kind==2?INK:RED);obj(p,.45f,h+.75f,z-.06f,.20f,.17f,.06f,WHITE);}
+            if(m==0){obj(p,.47f,h+.63f,z,.93f,.42f,.11f,kind==2?INK:0xffb93e3e);obj(p,.45f,h+.75f,z-.06f,.20f,.17f,.06f,WHITE);}
         }
         if(kind==1){obj(p,0,1.31f,len*.40f,beam*.72f,.91f,len*.15f,wood);for(int j=-1;j<=1;j++)obj(p,j*.55f,1.56f,len*.48f,.34f,.28f,.07f,0xffe3bf7b);}
         if(kind==2){obj(p,0,1.23f,-len*.37f,.74f,.28f,.30f,0xffa7a3a2);obj(p,0,4.65f,-.14f,1.0f,.19f,.17f,wood);}

@@ -23,7 +23,7 @@ final class RideShop {
         new Product("ride_environment_nebula",Category.ENVIRONMENT,"Nebula UFO","UFO view with a moving star field",180,0xffab72ed,0xff78efd5,RideScenery.UFO,""),
         new Product("ride_environment_laser",Category.ENVIRONMENT,"Laser Festival","Mega Party with colored light bars",220,0xffff75ac,0xff53d7e9,RideScenery.MEGAPARTY,""),
         new Product("ride_environment_aurora",Category.ENVIRONMENT,"Aurora Snowland","Winter sky with an aurora curtain",180,0xff91eac6,0xff9d8cff,RideScenery.WINTER,""),
-        new Product("ride_environment_deadpool",Category.ENVIRONMENT,"Deadpool • Premium","Mystery premium ride • includes virtual katanas",5000,0xffca3449,0xff26232e,RideScenery.DEADPOOL,""),
+        new Product("ride_environment_deadpool",Category.ENVIRONMENT,"Deadpool • Premium","Premium themed ride • includes virtual katanas",5000,0xffca3449,0xff26232e,RideScenery.DEADPOOL,""),
         new Product("ride_environment_fruitninja",Category.ENVIRONMENT,"Fruit Ninja","Premium fruit-slicing ride • knives and varied fruit",2200,0xffea6c42,0xff68b64e,RideScenery.FRUITNINJA,"")
     );
     private static List<Product> songs=List.of();
@@ -78,7 +78,7 @@ final class RideShop {
         if(p.category()==Category.SONG&&owned(p))return true;
         // Buy or equip atomically in the same shared wallet, without changing pet equipment.
         if(!CosmeticProfile.buyRideItem(p.id(),key(p.category()),price(p)))return false;
-        if(p.category()!=Category.SONG&&p.baseTheme()!=null)PartyRhythmRide.selectTheme(p.baseTheme(),p.baseTheme()==RideScenery.DEADPOOL?RideScenery.Dimension.THREE_D:p.baseTheme().premium()?RideScenery.Dimension.SCENIC_3D:PartyRhythmRide.currentDimension());
+        if(p.category()!=Category.SONG&&p.baseTheme()!=null)PartyRhythmRide.selectTheme(p.baseTheme(),p.baseTheme().premium()?RideScenery.Dimension.THREE_D:PartyRhythmRide.currentDimension());
         if(p.category()==Category.SONG)PartyRhythmRide.refreshSongLibrary();
         return true;
     }

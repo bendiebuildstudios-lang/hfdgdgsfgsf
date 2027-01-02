@@ -609,7 +609,7 @@ public final class PartyRhythmRide {
         if(themeLoaded)return;themeLoaded=true;
         try{
             if(Files.isRegularFile(THEME_FILE,LinkOption.NOFOLLOW_LINKS)&&Files.size(THEME_FILE)<128){
-                String[] parts=Files.readString(THEME_FILE).trim().split("\\s+"); theme=RideScenery.parse(parts[0]); if(theme.collectionOnly()||!RideShop.canUseTheme(theme))theme=RideScenery.WORLD;dimension=theme.legacyDimension(); if(parts.length>1){try{dimension=RideScenery.Dimension.parse(parts[1]);}catch(IllegalArgumentException ignored){}} if(!theme.supportsDimension(dimension))dimension=theme.legacyDimension(); immersive=dimension==RideScenery.Dimension.TWO_D;
+                String[] parts=Files.readString(THEME_FILE).trim().split("\\s+"); theme=RideScenery.parse(parts[0]); if(theme.collectionOnly()||!RideShop.canUseTheme(theme))theme=RideScenery.WORLD;dimension=theme.legacyDimension(); if(parts.length>1){try{dimension=RideScenery.Dimension.parse(parts[1]);}catch(IllegalArgumentException ignored){}} if(dimension==RideScenery.Dimension.SCENIC_3D)dimension=theme.supportsDimension(RideScenery.Dimension.THREE_D)?RideScenery.Dimension.THREE_D:theme.legacyDimension();if(!theme.supportsDimension(dimension))dimension=theme.legacyDimension(); immersive=dimension==RideScenery.Dimension.TWO_D;
             }
         }catch(Exception ignored){}
     }
@@ -632,10 +632,9 @@ public final class PartyRhythmRide {
     static void toggleView(){loadTheme();if(!selectDimension(dimension==RideScenery.Dimension.TWO_D?(theme.supportsDimension(RideScenery.Dimension.THREE_D)?RideScenery.Dimension.THREE_D:RideScenery.Dimension.EXTREME_3D):RideScenery.Dimension.TWO_D))notice("Could not save ride theme; previous theme kept.");}
     private static LiteralArgumentBuilder<FabricClientCommandSource> themeCommands(String name){
         var command=ClientCommands.literal(name).executes(c->message(c.getSource(),"View: "+currentTheme().title+". Available: "+String.join(", ",RideScenery.names()),true));
-        for(RideScenery.Dimension mode:RideScenery.Dimension.values())command.then(ClientCommands.literal(mode.title.toLowerCase(Locale.ROOT).replace(" ","")).executes(c->selectDimension(mode)?message(c.getSource(),"Ride environment: "+currentTheme().title+" • "+mode.title,true):message(c.getSource(),"Could not save ride environment.",false)));
+        for(RideScenery.Dimension mode:RideScenery.Dimension.values())if(mode!=RideScenery.Dimension.SCENIC_3D)command.then(ClientCommands.literal(mode.title.toLowerCase(Locale.ROOT).replace(" ","")).executes(c->selectDimension(mode)?message(c.getSource(),"Ride environment: "+currentTheme().title+" • "+mode.title,true):message(c.getSource(),"Could not save ride environment.",false)));
         for(RideScenery value:RideScenery.values())if(!value.collectionOnly())command.then(ClientCommands.literal(value.id()).executes(c->{if(!RideShop.canUseTheme(value)){RideShop.open(value);return message(c.getSource(),"Unlock this premium environment in the Rhythm Ride shop.",false);}return selectTheme(value)?message(c.getSource(),"Ride theme: "+value.title+". Song and timing unchanged.",true):message(c.getSource(),"Could not save ride theme; previous theme kept.",false);}));
         command.then(ClientCommands.literal("extreme").executes(c->selectDimension(RideScenery.Dimension.EXTREME_3D)?message(c.getSource(),"3D EXTREME: immersive detailed scenery; timing unchanged.",true):message(c.getSource(),"Could not save Extreme route.",false)));
-        command.then(ClientCommands.literal("scenic").executes(c->selectDimension(RideScenery.Dimension.SCENIC_3D)?message(c.getSource(),"Scenic 3D route: distant turns, rises and falls; hit timing unchanged.",true):message(c.getSource(),"Could not save scenic route.",false)));
         command.then(ClientCommands.literal("fruit_ninja").executes(c->{if(!RideShop.canUseTheme(RideScenery.FRUITNINJA)){RideShop.open(RideScenery.FRUITNINJA);return message(c.getSource(),"Unlock this premium environment in the Rhythm Ride shop.",false);}return selectTheme(RideScenery.FRUITNINJA)?message(c.getSource(),"Ride theme: Fruit Ninja.",true):message(c.getSource(),"Could not save environment.",false);}));
         command.then(ClientCommands.literal("mega_party").executes(c->selectTheme(RideScenery.MEGAPARTY)?message(c.getSource(),"Ride theme: Mega Party.",true):message(c.getSource(),"Could not save ride theme.",false)));
         return command;
@@ -1398,7 +1397,7 @@ public final class PartyRhythmRide {
         // Classic's distant rail and visual note positions share the same
         // continuous bend. Near the hit plane both offsets are exactly zero.
         // Aim Punch keeps all target geometry straight so hit rays stay exact.
-        boolean curved=(dimension==RideScenery.Dimension.SCENIC_3D||scenery==RideScenery.DISNEY_CARS)&&!aimPunch()&&scenery!=RideScenery.MEGAPARTY&&scenery!=RideScenery.DISNEY_AVENGERS&&scenery!=RideScenery.DISNEY_PIRATES;
+        boolean curved=scenery==RideScenery.DISNEY_CARS&&!aimPunch()&&scenery!=RideScenery.MEGAPARTY&&scenery!=RideScenery.DISNEY_AVENGERS&&scenery!=RideScenery.DISNEY_PIRATES;
         stack.pushPose();stack.translate(a.x(),a.y(),a.z());stack.mulPose(Axis.YP.rotationDegrees(-a.yaw()));
         context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{for(RenderBox b:boxes)if(curved)routeBox(out,pose,b,t);else box(out,pose,b);});
         if(!effects.isEmpty())context.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath("minecraft","textures/block/white_wool.png")),(pose,out)->{for(RenderBox b:effects)if(curved)routeBox(out,pose,b,t);else box(out,pose,b);});

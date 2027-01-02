@@ -42,6 +42,8 @@ public final class PartyGamesMenuScreen extends Screen {
     private final java.util.List<MenuIconSlot> menuIconSlots=new java.util.ArrayList<>();
     private int comingSoonPage = 0;
     private int minigamePage = 0;
+    private String minigameQuery="";
+    private EditBox minigameSearch;
     private boolean tabletopGamesView;
     private boolean shopPopupOpen;
     private String selectedCratePreview = "";
@@ -171,6 +173,7 @@ public final class PartyGamesMenuScreen extends Screen {
     @Override public void tick(){super.tick();if(page==Page.PARTY&&!SharedPartyGame.bingoLobby())SharedPartyGame.open();}
     private void show(Page next) {
         if(next==Page.PARTY&&!SharedPartyGame.bingoLobby()){SharedPartyGame.open();return;}
+        if(next==Page.MINIGAMES&&page!=Page.MINIGAMES){minigameQuery="";minigamePage=0;}
         page = next;
         this.clearWidgets();
         this.init();
@@ -181,7 +184,12 @@ public final class PartyGamesMenuScreen extends Screen {
 
     @Override
     protected void init() {
-        menuIconSlots.clear();
+        menuIconSlots.clear();minigameSearch=null;
+        if(page==Page.MINIGAMES){
+            int sw=Math.min(158,Math.max(65,width*43/100));minigameSearch=new EditBox(font,width-sw-10,43,sw,20,Component.literal("Search games"));
+            minigameSearch.setMaxLength(60);minigameSearch.setHint(Component.literal("Search games…"));minigameSearch.setValue(minigameQuery);
+            minigameSearch.setResponder(value->{minigameQuery=value;minigamePage=0;wheelChange=null;zones.clear();});addRenderableWidget(minigameSearch);return;
+        }
         if(page==Page.CODE){
             inviteCodeInput=new EditBox(font,width/2-84,height/2-18,168,22,Component.literal("Invite code"));
             inviteCodeInput.setMaxLength(6);
@@ -899,7 +907,7 @@ public final class PartyGamesMenuScreen extends Screen {
             graphics.fill(0,0,width,height,INK);centered(graphics,"JOIN A PARTY",width/2,height/2-45,GOLD);
             super.extractRenderState(graphics,mouseX,mouseY,delta);return;
         }
-        if(modern()){modernDraw(graphics,mouseX,mouseY);return;}
+        if(modern()){modernDraw(graphics,mouseX,mouseY);if(page==Page.MINIGAMES)super.extractRenderState(graphics,mouseX,mouseY,delta);return;}
         if(page==Page.BATTLE_PASS){drawBattlePass(graphics,mouseX,mouseY);return;}
         if(page==Page.CRATE_ROOM){drawCrateRoom(graphics,mouseX,mouseY);return;}
         int x = contentLeft();
@@ -1468,6 +1476,10 @@ public final class PartyGamesMenuScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if(page==Page.CODE)return super.mouseClicked(event,doubleClick);
+        if(page==Page.MINIGAMES&&minigameSearch!=null){
+            if(event.x()>=minigameSearch.getX()&&event.x()<minigameSearch.getX()+minigameSearch.getWidth()&&event.y()>=minigameSearch.getY()&&event.y()<minigameSearch.getY()+minigameSearch.getHeight())return super.mouseClicked(event,doubleClick);
+            if(event.button()==0)setFocused(null);
+        }
         if(modern())return modernClick(event);
         if(page==Page.BATTLE_PASS)return clickBattlePass(event);
         if(page==Page.CRATE_ROOM)return clickCrateRoom(event);
@@ -1650,15 +1662,20 @@ public final class PartyGamesMenuScreen extends Screen {
             centered(g,redeemStatus,cx,y+162,WHITE);
             if(System.currentTimeMillis()<celebration)for(int i=0;i<36;i++){int x=i*73%width,py=40+(int)((System.currentTimeMillis()/6+i*41)%(height-40));g.fill(x,py,x+3,py+5,i%2==0?GOLD:WHITE);}
         }else if(page==Page.MINIGAMES){
-            centered(g,tabletopGamesView?"TABLETOP GAMES":"PARTY MINIGAMES",cx,54,GOLD);
+            int searchX=width-Math.min(158,Math.max(65,width*43/100))-10;
+            label(g,font.plainSubstrByWidth(tabletopGamesView?"TABLETOP GAMES":"PARTY MINIGAMES",Math.max(1,searchX-20)),10,50,GOLD);
+            boolean searching=!minigameQuery.isBlank();
             var allIds=new java.util.ArrayList<String>(MenuIcons.BINGO);allIds.addAll(MenuIcons.GAMES);
             var tabletop=java.util.Set.of("checkers","connectfour","memorymatch","tictactoe");
             var ids=new java.util.ArrayList<String>();var labels=new java.util.ArrayList<String>();
-            if(!tabletopGamesView){ids.add("tabletop");labels.add("TABLETOP GAMES");}
+            if(!tabletopGamesView&&(!searching||MenuGameSearch.matches("tabletop","TABLETOP GAMES",minigameQuery))){ids.add("tabletop");labels.add("TABLETOP GAMES");}
             for(int n=0;n<allIds.size();n++){
-                String value=allIds.get(n);if(tabletop.contains(value)==tabletopGamesView){ids.add(value);labels.add(SharedPartyGame.title(value));}
+                String value=allIds.get(n),title=SharedPartyGame.title(value);
+                boolean inView=tabletopGamesView?tabletop.contains(value):searching||!tabletop.contains(value);
+                if(inView&&MenuGameSearch.matches(value,title,minigameQuery)){ids.add(value);labels.add(title);}
             }
-            if(tabletopGamesView){ids.add("tabletop_back");labels.add("ALL MINIGAMES");}
+            if(tabletopGamesView&&!searching){ids.add("tabletop_back");labels.add("ALL MINIGAMES");}
+            if(ids.isEmpty())centered(g,"No matching games. Try another name.",width/2,Math.max(83,(height+36)/2),WHITE);
             String[] names=labels.toArray(String[]::new);
             int cols=width>=480?3:2,rows=Math.max(1,Math.min(4,(height-92)/27)),per=cols*rows,pagesCount=Math.max(1,(names.length+per-1)/per);
             minigamePage=Math.max(0,Math.min(minigamePage,pagesCount-1));
@@ -1669,8 +1686,8 @@ public final class PartyGamesMenuScreen extends Screen {
                 menuKey(g,id.equals("tabletop")?"connectfour":id.equals("tabletop_back")?"minigames":id,names[n],startX+i%cols*w+3,76+i/cols*h,w-6,h-6,false,()->{
                     if(SharedPartyGame.GAMES.contains(id))SharedPartyGame.selectForOpen(id);
                     switch(id){
-                        case "tabletop"->{tabletopGamesView=true;minigamePage=0;}
-                        case "tabletop_back"->{tabletopGamesView=false;minigamePage=0;}
+                        case "tabletop"->{tabletopGamesView=true;minigamePage=0;minigameQuery="";if(minigameSearch!=null)minigameSearch.setValue("");}
+                        case "tabletop_back"->{tabletopGamesView=false;minigamePage=0;minigameQuery="";if(minigameSearch!=null)minigameSearch.setValue("");}
                         case "british"->start(PartyGamesGameState.Mode.BRITISH_90);
                         case "american"->start(PartyGamesGameState.Mode.AMERICAN_75);
                         case "arcade"->start(PartyGamesGameState.Mode.ARCADE_4X4);

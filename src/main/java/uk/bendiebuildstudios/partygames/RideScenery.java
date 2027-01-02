@@ -16,7 +16,7 @@ public enum RideScenery {
     DISNEY_PIRATES("Pirates of the Caribbean"), DISNEY_AVENGERS("The Avengers"), DISNEY_UP("Up"), DISNEY_TOYSTORY("Toy Story");
     enum Dimension { TWO_D("2D"), THREE_D("3D"), SCENIC_3D("Scenic3D"), EXTREME_3D("3D EXTREME"); final String title; Dimension(String title){this.title=title;} static Dimension parse(String value){return switch(value.trim().toLowerCase(Locale.ROOT).replace(" ","").replace("_","").replace("-","")){case "2d"->TWO_D;case "3d"->THREE_D;case "scenic","scenic3d","curved3d"->SCENIC_3D;case "extreme","3dextreme","extreme3d"->EXTREME_3D;default->throw new IllegalArgumentException("Expected 2D, 3D, Scenic3D or 3D EXTREME.");};} }
     Dimension legacyDimension(){return this==WORLD?Dimension.EXTREME_3D:premium()?Dimension.THREE_D:Dimension.TWO_D;}
-    boolean supportsDimension(Dimension mode){return mode!=null&&(this!=WORLD||mode!=Dimension.THREE_D)&&((!collectionOnly()&&this!=DEADPOOL)||mode==Dimension.TWO_D||mode==Dimension.THREE_D);}
+    boolean supportsDimension(Dimension mode){return mode!=null&&mode!=Dimension.SCENIC_3D&&(this!=WORLD||mode!=Dimension.THREE_D)&&((!collectionOnly()&&this!=DEADPOOL)||mode==Dimension.TWO_D||mode==Dimension.THREE_D);}
     boolean collectionOnly(){return ordinal()>=DISNEY_STITCH.ordinal();}
     boolean sparseProps(){return switch(this){case VOLCANO,CANDYLAND,JUNGLE,RETRO,HAUNTED,WINTER->true;default->false;};}
     boolean extendedStations(){return premium()||collectionOnly()||sparseProps();}
@@ -330,7 +330,7 @@ public enum RideScenery {
             default->{}
         }
         // Advancing scenic objects, clipped outside the hit lanes, with fixed deterministic spacing.
-        if(this!=MEGAPARTY&&this!=IMMERSIVE)for(int depth=11;depth>=0;depth--){
+        if(RideClassicRoutes.supports(this))RideClassicRoutes.draw2DProps(this,p,w,h,t,pulse,duration);else if(this==CANDYLAND)RideNatureScenery.drawCandy2DProps(p,w,h,t,duration);else if(this==VOLCANO)RideNaturalWorlds.drawVolcanoForeground2D(p,w,h,t);else if(this!=MEGAPARTY&&this!=IMMERSIVE)for(int depth=11;depth>=0;depth--){
             int i=stationIdentity(depth,12,t);double progress=stationApproach(depth,12,t),k=.06+.94*progress*progress;
             double opacity=stationFade(progress);if(opacity<=.01)continue;
             Paint scenic=opacity>=.999?p:(x,y,bw,bh,c)->p.rect(x,y,bw,bh,fade(c,opacity));

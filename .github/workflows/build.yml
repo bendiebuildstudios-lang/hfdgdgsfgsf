@@ -74,12 +74,16 @@ jobs:
           java -cp /tmp/npat-rules uk.bendiebuildstudios.partygames.NpatRulesSmoke
           bash tests/ride-scenery-smoke.sh
           bash tests/ride-avengers-city-smoke.sh
+          bash tests/ride-natural-worlds-smoke.sh
           bash tests/ride-deadpool-route-smoke.sh
           bash tests/ride-stitch-route-smoke.sh
           bash tests/ride-infinity-war-smoke.sh
           mkdir -p /tmp/menu-wheel-smoke
           javac -d /tmp/menu-wheel-smoke src/main/java/uk/bendiebuildstudios/partygames/MenuWheel.java tests/MenuWheelSmoke.java
           java -cp /tmp/menu-wheel-smoke uk.bendiebuildstudios.partygames.MenuWheelSmoke
+          mkdir -p /tmp/menu-game-search
+          javac -d /tmp/menu-game-search src/main/java/uk/bendiebuildstudios/partygames/MenuGameSearch.java tests/MenuGameSearchSmoke.java
+          java -cp /tmp/menu-game-search uk.bendiebuildstudios.partygames.MenuGameSearchSmoke
           mkdir -p /tmp/ride-cover-motion
           javac -d /tmp/ride-cover-motion src/main/java/uk/bendiebuildstudios/partygames/{RideCoverMotion,RideSongGroups}.java tests/RideCoverMotionSmoke.java
           java -cp /tmp/ride-cover-motion uk.bendiebuildstudios.partygames.RideCoverMotionSmoke
