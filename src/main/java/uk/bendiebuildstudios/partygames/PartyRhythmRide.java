@@ -638,6 +638,7 @@ public final class PartyRhythmRide {
                         Files.writeString(temp,GSON.toJson(result.chart()),StandardCharsets.UTF_8);
                         // Never replace a bundled or locally edited chart, including a concurrent import.
                         Files.move(temp,destination);success=true;
+                        if(result.suppliedCover()!=null){Path art=CHART_DIR.resolve(result.id()+".cover");try{Files.write(art,result.suppliedCover(),StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE);}catch(IOException ignored){}}
                     }finally{Files.deleteIfExists(temp);if(recordingCreated&&!success)Files.deleteIfExists(recording);}
                     return result;
                 }catch(Exception ex){throw new java.util.concurrent.CompletionException(ex);}
@@ -674,6 +675,7 @@ public final class PartyRhythmRide {
     }
     record SongOption(String id,String title,String artist,boolean audible){}
     static List<SongOption> songOptions(){if(SONGS.isEmpty())reloadSongs();return SONGS.values().stream().map(s->new SongOption(s.id(),s.title(),s.artist(),!s.audio().isBlank())).sorted(Comparator.comparing(SongOption::title,String.CASE_INSENSITIVE_ORDER).thenComparing(SongOption::id)).toList();}
+    static boolean previewSong(String id,Consumer<String> report){if(active()||PartyGameLeave.anyGame())return false;var song=SONGS.get(id);if(song==null||song.audio().isBlank())return false;long start=Math.min(Math.max(0,song.duration()-12000),Math.max(0,song.duration()/4));return RideLyricCueAudio.listenPreview(song.audio(),start,Math.min(song.duration(),start+10000),report);}
     static String selectedSongId(){return selectedSong;}
     static boolean chooseSong(String id){if(active()||!SONGS.containsKey(id))return false;selectedSong=id;return true;}
     static String selectedTitle(){if(SONGS.isEmpty())reloadSongs();Song s=SONGS.get(selectedSong);if(s==null)return "No song";return s.title()+(s.audio().isBlank()?" [silent]":"")+(SONGS.values().stream().filter(v->v.title().equals(s.title())).count()>1?" • "+s.id():"");}

@@ -33,12 +33,14 @@ final class RideLyricCueAudio {
     static synchronized void tick(Minecraft mc){
         if(world!=null&&(mc.level!=world||mc.player==null||PartyGameLeave.anyGame()))stop();
     }
-    static synchronized boolean listen(String event,long start,long end,Consumer<String> report){
+    static synchronized boolean listen(String event,long start,long end,Consumer<String> report){return listen(event,start,end,-3f,report);}
+    static synchronized boolean listenPreview(String event,long start,long end,Consumer<String> report){return listen(event,start,end,-12f,report);}
+    private static synchronized boolean listen(String event,long start,long end,float gainDb,Consumer<String> report){
         if(loading){report.accept("Wait for the current cue to finish loading.");return false;}
         if(event==null||event.isBlank()||start<0||end<=start||end-start>MAX_EXCERPT_MS){report.accept("Invalid cue excerpt.");return false;}
         stop();var mc=Minecraft.getInstance();world=mc.level;loading=true;long token=++generation;
         CompletableFuture.supplyAsync(()->{
-            try{return decode(event,start,end);}catch(Exception|LinkageError e){throw new java.util.concurrent.CompletionException(e);}
+            try{return decode(event,start,end,gainDb);}catch(Exception|LinkageError e){throw new java.util.concurrent.CompletionException(e);}
         }).whenComplete((clip,error)->mc.execute(()->{
             synchronized(RideLyricCueAudio.class){
                 loading=false;if(token!=generation||mc.level!=world||mc.player==null){if(clip!=null)clip.close();return;}
@@ -71,7 +73,7 @@ final class RideLyricCueAudio {
         var resource=manager.getResource(Identifier.fromNamespaceAndPath(namespace,"sounds/"+path+(path.endsWith(".ogg")?"":".ogg"))).orElseThrow(()->new IOException("Local audio resource not found"));
         try(var in=resource.open()){byte[] bytes=in.readNBytes(MAX_OGG_BYTES+1);if(bytes.length==0||bytes.length>MAX_OGG_BYTES)throw new IOException("Local Ogg is empty or too large for cue seeking");return bytes;}
     }
-    private static Clip decode(String event,long from,long to)throws Exception{
+    private static Clip decode(String event,long from,long to,float gainDb)throws Exception{
         byte[] packed=suppliedOgg(event);ByteBuffer compressed=MemoryUtil.memAlloc(packed.length);IntBuffer error=MemoryUtil.memAllocInt(1);
         STBVorbisInfo info=STBVorbisInfo.malloc();long decoder=0;ShortBuffer pcm=null;
         try{
@@ -88,7 +90,7 @@ final class RideLyricCueAudio {
             if(frames<=0)throw new IOException("No audio at this cue");
             byte[] bytes=new byte[frames*channels*2];for(int i=0;i<frames*channels;i++){short sample=pcm.get(i);bytes[2*i]=(byte)sample;bytes[2*i+1]=(byte)(sample>>>8);}
             AudioFormat format=new AudioFormat(rate,16,channels,true,false);Clip clip=AudioSystem.getClip();
-            try{clip.open(format,bytes,0,bytes.length);if(clip.isControlSupported(FloatControl.Type.MASTER_GAIN)){var gain=(FloatControl)clip.getControl(FloatControl.Type.MASTER_GAIN);gain.setValue(Math.max(gain.getMinimum(),Math.min(-3f,gain.getMaximum())));}return clip;}
+            try{clip.open(format,bytes,0,bytes.length);if(clip.isControlSupported(FloatControl.Type.MASTER_GAIN)){var gain=(FloatControl)clip.getControl(FloatControl.Type.MASTER_GAIN);gain.setValue(Math.max(gain.getMinimum(),Math.min(gainDb,gain.getMaximum())));}return clip;}
             catch(Exception ex){clip.close();throw ex;}
         }finally{
             if(pcm!=null)MemoryUtil.memFree(pcm);if(decoder!=0)STBVorbis.stb_vorbis_close(decoder);

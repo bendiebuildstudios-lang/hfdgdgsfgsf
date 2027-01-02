@@ -12,7 +12,7 @@ final class RideBeatSaberImport {
     private static final int MAX_JSON=2_000_000, MAX_ENTRIES=2048, MAX_NOTES=50_000;
     private static final long MAX_ZIP=512L*1024*1024;
     private static final Set<String> DIFFICULTIES=Set.of("easy","normal","hard","expert","expertplus");
-    record Imported(String id,String title,JsonObject chart,int difficulties,int notes,byte[] suppliedAudio){}
+    record Imported(String id,String title,JsonObject chart,int difficulties,int notes,byte[] suppliedAudio,byte[] suppliedCover){}
     private record Tempo(double beat,double bpm){}
     private interface Source extends AutoCloseable {
         Set<String> names();
@@ -132,7 +132,8 @@ final class RideBeatSaberImport {
             slug="import_"+slug.substring(0,Math.min(24,slug.length()));String id=slug;for(int i=2;existing.contains(id);i++)id=slug+"_"+i;
             byte[] audio=null;if(withAudio){String audioName=member(src,prefix,string(info,"_songFilename",""));String ext=audioName.toLowerCase(Locale.ROOT);if(!ext.endsWith(".ogg")&&!ext.endsWith(".egg"))throw new IOException("Optional audio must be a local Ogg/Vorbis .ogg or .egg");audio=src.read(audioName,RideLocalAudio.MAX_BYTES);long actual=RideLocalAudio.duration(audio);if(actual<end)throw new IOException("Supplied audio ends before the last playable hit");duration=actual;}
             JsonObject output=new JsonObject();output.addProperty("id",id);output.addProperty("title",title);output.addProperty("artist",artist);output.addProperty("audio",withAudio?RideLocalAudio.PREFIX+id:"");output.addProperty("durationMs",duration);output.add("charts",charts);
-            return new Imported(id,title,output,charts.size(),count,audio);
+            byte[] cover=null;String coverName=string(info,"_coverImageFilename","");if(!coverName.isBlank())try{cover=src.read(member(src,prefix,coverName),2_000_000);}catch(IOException ignored){}
+            return new Imported(id,title,output,charts.size(),count,audio,cover);
         }catch(IllegalArgumentException|IllegalStateException ex){throw new IOException("Invalid map metadata or note data",ex);}
     }
 }
