@@ -68,7 +68,7 @@ final class RecentPartyChatBuffer {
         }
         if(out.isEmpty())return;
         String value=out.stream().map(Span::text).reduce("",String::concat);if(value.isBlank())return;
-        var line=new Line(value,now,List.copyOf(out)),previous=lines.peekLast();
+        var line=new Line(value,now,List.copyOf(out));var previous=lines.peekLast();
         if(previous!=null&&previous.text().equals(value)&&now-previous.at()<=65){
             // A plain wrapper must not erase the rich central delivery.
             if(line.colorCount()>previous.colorCount()){lines.removeLast();lines.addLast(new Line(value,previous.at(),line.spans()));}
