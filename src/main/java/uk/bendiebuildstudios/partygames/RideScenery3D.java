@@ -26,6 +26,7 @@ final class RideScenery3D {
     }
     static void draw(RideScenery theme,Boxes p,long t,double pulse){draw(theme,p,t,pulse,180000L);}
     static void draw(RideScenery theme,Boxes p,long t,double pulse,long duration){
+        if(RideAdventureRoutes.supports(theme.name())){RideAdventureRoutes.draw3D(theme.name(),p,(id,x,y,z)->b(p,x,y,z,1,1,1,previewBlockColor(id)),t,duration);return;}
         if(theme==RideScenery.WORLD){classicBlueSky(p,t);return;}
         if(RideFilmRoute.supports(theme)){RideFilmRoute.draw3D(theme,p,t,duration,true,pulse);return;}
         if(RideNaturalWorlds.supports(theme)){RideNaturalWorlds.draw3D(theme,p,t,duration,true,pulse);return;}
@@ -78,6 +79,7 @@ final class RideScenery3D {
      * Only the tunnel length and continuous ring motion were modernized
      * for today's longer track; the original dimensions/colors are retained.
      */
+    private static int previewBlockColor(String id){return id.contains("lava")||id.contains("magma")?0xffed672c:id.contains("nether")||id.contains("crimson")?0xff7b3341:id.contains("oak")?0xff966b37:id.contains("cobweb")?0xffd1d1d1:id.contains("lantern")||id.contains("shroomlight")?0xffffc878:0xff696762;}
     private static void classicBlueSky(Boxes p,long t){
         final int sky=0xff66baf4,grass=0xff67b44e;
         // Extend the original 22-block walls to the modern ~34-block track.

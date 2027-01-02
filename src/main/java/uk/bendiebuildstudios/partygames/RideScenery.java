@@ -8,14 +8,15 @@ import java.util.Locale;
  * Scenery is painted behind the existing ride rails, notes and judgement line. */
 public enum RideScenery {
     WORLD("Blue Sky / World"), IMMERSIVE("Black Tunnel"),
-    UFO("UFO Abduction"), MEGAPARTY("Synced Lights"), UNDERWATER("Underwater"),
+    UFO("UFO Abduction"), MEGAPARTY("Mega Party"), UNDERWATER("Underwater"),
     VOLCANO("Volcano"), CANDYLAND("Candyland"), JUNGLE("Jungle Temple"),
     WINTER("Winter Wonderland"), SUNSET("Sunset Speedway"), RETRO("Retro Arcade"),
     HAUNTED("Haunted Mansion"), DEADPOOL("Deadpool"), FRUITNINJA("Fruit Ninja"),
+    ROOMS("Changing Rooms"), HILLS("Rolling Hills"), CORNERS("Twists & Turns"), MINESHAFT("Mineshaft"), NETHER("Nether"),
     DISNEY_STITCH("Lilo & Stitch"), DISNEY_BIGHERO("Big Hero 6"), DISNEY_CARS("Cars"),
     DISNEY_PIRATES("Pirates of the Caribbean"), DISNEY_AVENGERS("The Avengers"), DISNEY_UP("Up"), DISNEY_TOYSTORY("Toy Story"), DISNEY_TANGLED("Tangled");
     enum Dimension { TWO_D("2D"), THREE_D("3D"), SCENIC_3D("Scenic3D"), EXTREME_3D("3D EXTREME"); final String title; Dimension(String title){this.title=title;} static Dimension parse(String value){return switch(value.trim().toLowerCase(Locale.ROOT).replace(" ","").replace("_","").replace("-","")){case "2d"->TWO_D;case "3d"->THREE_D;case "scenic","scenic3d","curved3d"->SCENIC_3D;case "extreme","3dextreme","extreme3d"->EXTREME_3D;default->throw new IllegalArgumentException("Expected 2D, 3D, Scenic3D or 3D EXTREME.");};} }
-    Dimension legacyDimension(){return this==WORLD?Dimension.THREE_D:premium()?Dimension.THREE_D:Dimension.TWO_D;}
+    Dimension legacyDimension(){return this==WORLD||premium()||RideAdventureRoutes.supports(name())?Dimension.THREE_D:Dimension.TWO_D;}
     boolean supportsDimension(Dimension mode){return mode==Dimension.TWO_D||mode==Dimension.THREE_D;}
     boolean collectionOnly(){return ordinal()>=DISNEY_STITCH.ordinal();}
     boolean sparseProps(){return switch(this){case VOLCANO,CANDYLAND,JUNGLE,RETRO,HAUNTED,WINTER->true;default->false;};}
@@ -275,6 +276,7 @@ public enum RideScenery {
     private static int quarter(int s){return Math.max(1,s/4);}
     void draw(Paint target,int w,int h,long t,double pulse){draw(target,w,h,t,pulse,180000L);}
     void draw(Paint target,int w,int h,long t,double pulse,long duration){
+        if(RideAdventureRoutes.supports(name())){RideAdventureRoutes.draw2D(name(),target,w,h,t,duration);return;}
         if(RideFilmRoute.supports(this)){RideFilmRoute.draw2D(this,target,w,h,t,duration,pulse);return;}
         if(w<12||h<12)return;
         Paint p=(x,y,bw,bh,c)->{int left=Math.max(0,x),top=Math.max(0,y),right=Math.min(w,x+bw),bottom=Math.min(h,y+bh);if(right>left&&bottom>top)target.rect(left,top,right-left,bottom-top,c);};

@@ -35,6 +35,7 @@ public abstract class HungerHandMixin {
     private void partyGames$heldModel(float partial,PoseStack pose,SubmitNodeCollector collector,LocalPlayer player,int light,CallbackInfo ci){
         HungerBowVisual.end();
         if(PartyMinigameState.hungerSpectating()){ci.cancel();return;}
+        if(PartyRhythmRideCosmetics.hideNativeHands()){ci.cancel();return;}
         if(PartyRhythmRideCosmetics.overrideHands()){
             partyGames$originalMain=mainHandItem;partyGames$originalOff=offHandItem;partyGames$replaceMain=partyGames$replaceOff=true;
             mainHandItem=PartyRhythmRideCosmetics.mainHand(player);offHandItem=PartyRhythmRideCosmetics.offHand(player);return;

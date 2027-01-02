@@ -41,7 +41,35 @@ public class HitPresentationTest {
    check(actual.press(0,1300)==base.press(0,1300));check(actual.press(1,1790)==base.press(1,1790));
    actual.tick(7000);base.tick(7000);check(actual.score()==base.score()&&actual.hits()==base.hits()&&actual.accuracy()==base.accuracy());
   }
-  System.out.println("All hit styles preserve scoring; independent contact, retraction, drum props, custom-item fallback, geometry budgets pass.");
+  // Distinct new styles, accepted contacts and no hidden held-model leakage.
+  var left=new RideHitPresentation.Strike(new RideAimPunch.Point(.96,-.33,2.65),1,0);
+  var right=new RideHitPresentation.Strike(new RideAimPunch.Point(-1,.36,3.15),.88,0);
+  check(point(RideHitPresentation.punchTip(0,left),left.contact())&&point(RideHitPresentation.punchTip(1,right),right.contact()));
+  check(point(RideHitPresentation.chopTip(0,left),left.contact())&&point(RideHitPresentation.chopTip(1,right),right.contact()));
+  var recovery=new RideHitPresentation.Strike(left.contact(),1,180);
+  check(!point(RideHitPresentation.punchTip(0,recovery),RideHitPresentation.chopTip(0,recovery)));
+  var signatures=new java.util.HashSet<Long>();
+  for(var style:RideHitPresentation.Style.values()){
+   int[] count={0,0},wood={0,0};long[] sig={1};boolean[] contact={false,false};
+   RideHitPresentation.draw3D((x,y,z,w,h,d,c)->{
+    check(Float.isFinite(x)&&Float.isFinite(y)&&Float.isFinite(z)&&w>0&&h>0&&d>0);count[0]++;if(c==WOOD)wood[0]++;
+    sig[0]=sig[0]*31+Float.floatToIntBits(x);sig[0]=sig[0]*31+Float.floatToIntBits(y);sig[0]=sig[0]*31+c;
+    for(int i=0;i<2;i++){var q=i==0?left.contact():right.contact();if(q.x()>=x&&q.x()<=x+w&&q.y()>=y&&q.y()<=y+h&&q.z()>=z&&q.z()<=z+d)contact[i]=true;}
+   },style,left,right,RED,BLUE,false,false);
+   RideHitPresentation.draw2D((x,y,w,h,c)->{check(w>0&&h>0);count[1]++;if(c==WOOD)wood[1]++;},style,500,300,250,105,234,190,left,right,RED,BLUE,false,false);
+   check(count[0]<=300&&count[1]<=600);signatures.add(sig[0]);
+   if(style==RideHitPresentation.Style.CLASSIC)check(count[0]==0&&count[1]==0);
+   else check(count[0]>0&&count[1]>0);
+   if(style==RideHitPresentation.Style.SABER_STRIKE||style==RideHitPresentation.Style.SABER_STRIKE_EXTREME||style==RideHitPresentation.Style.PUNCH_GLOVES||style==RideHitPresentation.Style.BEAT_SABER)check(contact[0]&&contact[1]);
+   if(style==RideHitPresentation.Style.DRUM_PAD)check(wood[0]>0&&wood[1]>0);
+   else check(wood[0]==0&&wood[1]==0);
+  }
+  check(signatures.size()==RideHitPresentation.Style.values().length);
+  int[] idle={0};
+  RideHitPresentation.draw3D((x,y,z,w,h,d,c)->idle[0]++,RideHitPresentation.Style.SABER_STRIKE,null,null,RED,BLUE,false,false);
+  RideHitPresentation.draw2D((x,y,w,h,c)->idle[0]++,RideHitPresentation.Style.SABER_STRIKE,500,300,250,105,234,190,null,null,RED,BLUE,false,false);
+  check(idle[0]==0);
+  System.out.println("All seven hit styles preserve scoring; distinct contact/recovery, impact-only Saber, gloves, chop, original drums and bare Drum Hands geometry budgets pass.");
  }
 }
 JAVA

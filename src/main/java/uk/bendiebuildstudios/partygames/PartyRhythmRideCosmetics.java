@@ -115,14 +115,21 @@ public final class PartyRhythmRideCosmetics {
         // A missing/invalid Deadpool snapshot falls back to the synthetic katana, not a global saber.
         return decodeSlot(deadpool,side);
     }
-    /** Keep configured resource-pack items and shop weapon choices in every hit style. */
-    static boolean hasPresentationModel(int side){return !stack(side).isEmpty()||RideShop.customSaber();}
+    /** Basic Saber Strike deliberately renders no avatar hands or held models. */
+    public static boolean hideNativeHands(){return PartyRhythmRide.alternateHitPresentation()&&PartyRhythmRide.currentHitPresentation()==PartyRhythmRide.HitPresentation.SABER_STRIKE;}
+    private static boolean bareRideHands(){
+        if(!PartyRhythmRide.alternateHitPresentation())return false;
+        return switch(PartyRhythmRide.currentHitPresentation()){case PUNCH_GLOVES,BEAT_SABER,DRUM_HANDS->true;default->false;};
+    }
+    private static boolean hideHeldVisuals(){return hideNativeHands()||bareRideHands();}
+    /** Configured snapshots remain saved; unarmed styles never substitute a real held item. */
+    static boolean hasPresentationModel(int side){return !hideHeldVisuals()&&(!stack(side).isEmpty()||RideShop.customSaber());}
     public static boolean overrideHands(){return PartyRhythmRide.controlsActive()||RideSaberFits.previewActive();}
     /** Called after vanilla skin arm has been submitted; transform only the held item. */
     public static boolean pushHeldFit(PoseStack pose,HumanoidArm arm){return RideSaberFits.push(pose,arm==HumanoidArm.LEFT?0:1);}
     private static boolean mainIsLeft(LocalPlayer p){return p.getMainArm()==HumanoidArm.LEFT;}
-    public static ItemStack mainHand(LocalPlayer p){return stack(mainIsLeft(p)?0:1);}
-    public static ItemStack offHand(LocalPlayer p){return stack(mainIsLeft(p)?1:0);}
+    public static ItemStack mainHand(LocalPlayer p){return hideHeldVisuals()?ItemStack.EMPTY:stack(mainIsLeft(p)?0:1);}
+    public static ItemStack offHand(LocalPlayer p){return hideHeldVisuals()?ItemStack.EMPTY:stack(mainIsLeft(p)?1:0);}
     public static void swing(int side){
         var mc=Minecraft.getInstance();if(side<0||side>1||mc.player==null||!PartyRhythmRide.controlsActive())return;
         refreshWorld(mc);swingAt[side]=System.nanoTime();
@@ -158,6 +165,7 @@ public final class PartyRhythmRideCosmetics {
     }
     static void previewHud(GuiGraphicsExtractor g){if(RideSaberFits.previewActive())renderHud(g,false,true);}
     private static void renderHud(GuiGraphicsExtractor g,boolean tunnel,boolean preview){
+        if(!preview&&hideHeldVisuals())return;
         var mc=Minecraft.getInstance();boolean overlay=tunnel||!mc.options.getCameraType().isFirstPerson();
         int w=g.guiWidth(),h=g.guiHeight(),size=Math.max(32,Math.min(64,h/4));
         for(int side=0;side<2;side++){

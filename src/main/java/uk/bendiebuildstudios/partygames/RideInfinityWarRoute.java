@@ -49,11 +49,17 @@ final class RideInfinityWarRoute {
         for(int j=-1;j<=1;j++)block(p,j*.85f,.4f,-.74f,.46f,.36f,.45f,ORANGE);
     }
     private static void titan(Shape p,int rock,int accent,int v){
-        // Asymmetric shattered arches and tipped strata, unlike an urban skyline.
-        for(int i=0;i<4;i++){float x=(i-1.5f)*.66f;block(p,x,i*.76f,0,.92f,1.05f,1.62f,shade(rock,.70+i*.06));}
-        block(p,1.45f,2.55f,0,1.08f,.65f,1.50f,accent);
-        block(p,-1.48f,0,.1f,.46f,1.55f,.62f,shade(rock,.69));block(p,-1.4f,1.55f,.1f,.8f,.46f,.76f,rock);
-        for(int i=0;i<3;i++)block(p,(i-1)*1.1f,.03f,-1.05f,.74f,.32f,.56f,shade(rock,.59));
+        // Titan is a broken alien arena: monumental arch, tilted fragments and fractured terrace.
+        block(p,0,.02f,0,4.0f,.28f,3.4f,shade(rock,.65));
+        for(int side:SIDES){for(int j=0;j<4;j++){
+            float x=side*(1.43f-j*.12f),y=.30f+j*.68f;
+            block(p,x,y,.10f+j*.05f,.68f,.67f,.90f,shade(rock,.72+.07*j));
+            block(p,x,y+.48f,-.36f+j*.05f,.75f,.12f,.18f,shade(rock,.93));
+        }}
+        for(int j=0;j<6;j++){if(j==3||j==4)continue;float x=(j-2.5f)*.52f,y=2.85f+(2.5f-Math.abs(j-2.5f))*.30f;
+            block(p,x,y,.26f,.64f,.58f,.96f,shade(rock,.9));}
+        for(int i=0;i<5;i++)block(p,(i-2)*.67f,.11f+(i%3)*.18f,-1.4f+(i%2)*.45f,.55f,.30f,.62f,shade(rock,.57+.05*i));
+        block(p,.38f,3.69f,-.18f,.56f,.29f,.42f,accent);
     }
     private static void hillside(Shape p,int rock,int accent,int v){
         for(int i=0;i<4;i++)block(p,0,i*.4f,0,4.1f-i*.73f,.4f,3.0f-i*.49f,shade(rock,.62+i*.10));
@@ -71,14 +77,106 @@ final class RideInfinityWarRoute {
     }
     private static void shield(Shape p,int rock,int accent,int v){
         block(p,0,0,0,4.2f,.23f,2.7f,rock);
-        for(int i=0;i<7;i++){float x=(i-3)*.53f,y=1.12f+(3-Math.abs(i-3))*.31f;block(p,x,.25f,0,.22f,y,1.10f,accent);block(p,x,y+.25f,0,.45f,.12f,1.18f,TEAL);}
+        // Distinct curved Wakandan energy shield: transparent cells and bright hex junctions.
+        for(int row=0;row<3;row++)for(int col=-2;col<=2;col++){
+            if(row==2&&Math.abs(col)==2)continue;
+            float x=col*.68f+(row%2==1?.32f:0),y=.46f+row*.64f,z=.18f+Math.abs(col)*.10f;
+            block(p,x,y,z,.63f,.52f,.07f,0x5557cced);
+            block(p,x,y+.52f,z-.04f,.59f,.050f,.08f,TEAL);
+            block(p,x-.31f,y+.22f,z-.04f,.046f,.32f,.08f,accent);
+        }
+        block(p,0,.22f,0,3.63f,.14f,.65f,0xff50a8b5);
+        for(int side:SIDES){block(p,side*1.86f,.23f,0,.26f,1.9f,.62f,0xff425b65);block(p,side*1.86f,1.97f,0,.45f,.30f,.72f,TEAL);}
     }
     private static void gauntlet(Shape p,int rock,int accent,int v){
         block(p,0,.02f,0,2.9f,.27f,2.5f,shade(rock,.64));
         block(p,0,.29f,0,1.38f,1.05f,.78f,GOLD);
         block(p,0,1.34f,0,1.72f,1.13f,.86f,0xffc9924c);
-        for(int i=0;i<4;i++){float x=(i-1.5f)*.40f;block(p,x,2.47f,0,.33f,1.1f+(i==1?.24f:0),.60f,GOLD);block(p,x,2.60f,-.37f,.24f,.25f,.16f,STONES[i]);}
-        block(p,-1.05f,1.62f,0,.42f,.98f,.62f,GOLD);block(p,-1.05f,1.96f,-.38f,.26f,.25f,.14f,STONES[4]);block(p,0,1.79f,-.47f,.50f,.48f,.22f,STONES[5]);
+        block(p,0,.43f,-.42f,1.32f,.18f,.16f,0xfff2cc83);
+        block(p,0,1.32f,-.42f,1.57f,.12f,.16f,0xfff2cc83);
+        block(p,0,2.17f,-.47f,1.55f,.12f,.17f,0xfff2cc83);
+        for(int i=-1;i<=1;i++)block(p,i*.49f,1.49f,-.48f,.13f,.53f,.07f,0xff8d632d);
+        for(int i=0;i<4;i++){float x=(i-1.5f)*.40f;block(p,x,2.47f,0,.33f,1.1f+(i==1?.24f:0),.60f,GOLD);block(p,x,2.61f,-.40f,.31f,.31f,.18f,0xfff2cc83);block(p,x,2.65f,-.51f,.22f,.22f,.12f,STONES[i]);}
+        block(p,-1.05f,1.62f,0,.42f,.98f,.62f,GOLD);block(p,-1.05f,1.96f,-.40f,.31f,.31f,.16f,0xfff2cc83);block(p,-1.05f,2.00f,-.50f,.25f,.23f,.14f,STONES[4]);block(p,0,1.72f,-.52f,.59f,.58f,.17f,0xfff2cc83);block(p,0,1.79f,-.65f,.45f,.44f,.15f,STONES[5]);
+    }
+    private static final int RED_ARMOR=0xffa71e2a, GOLD_ARMOR=0xffe2b64f, ARC=0xffb8efff;
+    /** Red-and-gold armor, lit eye slits and chest reactor, flying towards
+     * the cart just outside the left/right play lanes. All timing is cosmetic. */
+    private static void ironMan(Shape p,float wing){
+        block(p,0,.02f,.10f,.53f,.58f,.30f,RED_ARMOR);
+        block(p,0,.60f,.02f,.42f,.43f,.37f,RED_ARMOR);
+        block(p,0,.65f,-.19f,.32f,.30f,.08f,GOLD_ARMOR);
+        for(int s:SIDES){
+            block(p,s*.098f,.82f,-.235f,.095f,.046f,.035f,ARC);
+            block(p,s*.37f,.25f,.04f,.22f,.31f,.28f,GOLD_ARMOR);
+            block(p,s*.48f,.12f,-.07f,.24f,.23f,.35f,RED_ARMOR);
+            block(p,s*.49f,.16f,-.26f,.12f,.12f,.07f,ARC);
+            block(p,s*.15f,-.19f,.19f,.21f,.25f,.35f,GOLD_ARMOR);
+            block(p,s*.15f,-.44f,.32f,.22f,.25f,.45f,RED_ARMOR);
+            block(p,s*.15f,-.51f,.64f,.13f,.13f,.17f,ARC);
+            block(p,s*.15f,-.51f,.81f,.09f,.09f,.45f+wing,0xff68cffa);
+        }
+        block(p,0,.31f,-.083f,.18f,.18f,.06f,ARC);
+        block(p,0,.05f,-.068f,.33f,.09f,.06f,GOLD_ARMOR);
+        block(p,0,.61f,-.24f,.16f,.035f,.025f,0xff703b28);
+    }
+    private static void flyby(Shape p,long t,long duration){
+        // Three authored passes, spaced by song-time fractions. No beat/pulse dependence.
+        double[] points={.13,.43,.77};
+        for(int i=0;i<points.length;i++){
+            long at=Math.round(points[i]*Math.max(1,duration));
+            float f=(t-(at-1800L))/3600f;
+            if(f<0||f>1)continue;
+            float side=i%2==0?1:-1;
+            float x=side*(3.20f+.74f*(1-f)),y=1.47f+1.18f*(1-f),z=25.5f-30.5f*f;
+            Shape suit=(a,b,c,w,h,d,col)->p.b(x+a,y+b,z+c,w,h,d,col);
+            ironMan(suit,.14f+.13f*(float)Math.sin(f*Math.PI));
+        }
+    }
+    private static void wakandaTemple(Shape p,int rock,int accent,int v){
+        int slate=0xff3c5157,metal=0xff5b7378,foliage=0xff4b7041;
+        block(p,0,.03f,0,4.5f,.32f,3.6f,shade(rock,.83));
+        block(p,0,.35f,.05f,3.7f,.75f,3.1f,slate);
+        block(p,0,1.10f,.13f,3.25f,.45f,2.6f,metal);
+        block(p,0,1.55f,.25f,2.6f,.8f,2.1f,slate);
+        block(p,0,2.35f,.32f,1.70f,.44f,1.7f,metal);
+        block(p,0,2.79f,.38f,.98f,.48f,1.15f,slate);
+        block(p,0,3.27f,.38f,.24f,.90f,.27f,TEAL);
+        for(int j=-2;j<=2;j++){
+            float x=j*.69f;
+            block(p,x,.36f,-1.58f,.30f,.67f,.18f,0xffb7e3d8);
+            block(p,x,1.15f,-1.26f,.095f,.34f,.08f,TEAL);
+            if(Math.abs(j)<=1)block(p,x,1.65f,-.92f,.11f,.61f,.08f,TEAL);
+        }
+        for(int side:SIDES){
+            block(p,side*1.95f,.28f,.65f,.27f,1.9f,.30f,0xff726043);
+            block(p,side*1.95f,1.94f,.65f,1.0f,.35f,.95f,foliage);
+            block(p,side*1.95f,2.27f,.7f,.67f,.28f,.71f,0xff759c5a);
+            block(p,side*1.30f,.11f,-1.95f,.15f,1.5f,.15f,slate);
+            block(p,side*1.30f,1.54f,-1.95f,.23f,.22f,.23f,TEAL);
+        }
+    }
+    private static void thanos(Shape p,int rock,int accent,int v){
+        int skin=0xff936a9d,dark=0xff513f66,armor=0xff404553,gold=0xffc69c52;
+        block(p,0,.03f,0,3.2f,.28f,2.7f,shade(rock,.63));
+        for(int side:SIDES){
+            block(p,side*.50f,.31f,.10f,.83f,1.58f,.76f,armor);
+            block(p,side*.50f,.31f,-.20f,.91f,.42f,1.06f,gold);
+            block(p,side*1.05f,2.24f,.03f,.57f,.76f,.78f,gold);
+            block(p,side*1.20f,1.58f,.02f,.49f,.75f,.62f,skin);
+            block(p,side*1.27f,1.23f,-.12f,.55f,.40f,.60f,side<0?gold:skin);
+        }
+        block(p,0,1.8f,.10f,1.63f,1.32f,.88f,armor);
+        block(p,0,2.82f,-.04f,1.43f,.27f,.80f,gold);
+        block(p,0,2.13f,-.38f,1.48f,.23f,.15f,gold);
+        block(p,0,3.10f,.01f,.96f,1.04f,.89f,skin);
+        block(p,0,3.08f,-.35f,.75f,.38f,.32f,skin);
+        for(int i=-2;i<=2;i++)block(p,i*.125f,3.10f,-.53f,.045f,.20f,.028f,dark);
+        block(p,-.24f,3.74f,-.48f,.16f,.055f,.045f,0xffe4d7df);
+        block(p,.24f,3.74f,-.48f,.16f,.055f,.045f,0xffe4d7df);
+        block(p,0,3.53f,-.47f,.17f,.12f,.18f,skin);
+        block(p,0,3.42f,-.53f,.31f,.06f,.025f,dark);
+        for(int i=0;i<3;i++)block(p,-1.30f+(i-1)*.15f,1.36f,-.46f,.10f,.12f,.035f,STONES[i]);
     }
     private static void worldObject(Shape p,int chapter,int variant){
         int rock=COLORS[chapter][3],accent=COLORS[chapter][4];
@@ -86,16 +184,16 @@ final class RideInfinityWarRoute {
             case 0->{if(variant%3==0)portal(p,rock,accent,variant);else debris(p,rock,accent,variant);}
             case 1->{if(variant%3==0)forge(p,rock,accent,variant);else if(variant%3==1)ridge(p,rock,accent,variant);else debris(p,rock,accent,variant);}
             case 2->{if(variant%3==0)portal(p,rock,accent,variant);else if(variant%3==1)titan(p,rock,accent,variant);else ridge(p,rock,accent,variant);}
-            case 3->{if(variant%3==0)tech(p,rock,accent,variant);else hillside(p,rock,accent,variant);}
-            case 4->{if(variant%3==0)shield(p,rock,accent,variant);else if(variant%3==1)tech(p,rock,accent,variant);else portal(p,rock,accent,variant);}
-            default->{if(variant%3==0)gauntlet(p,rock,accent,variant);else if(variant%3==1)hillside(p,rock,accent,variant);else portal(p,rock,accent,variant);}
+            case 3->{if(variant%3==0)wakandaTemple(p,rock,accent,variant);else if(variant%3==1)shield(p,rock,accent,variant);else hillside(p,rock,accent,variant);}
+            case 4->{if(variant%3==0)shield(p,rock,accent,variant);else if(variant%3==1)wakandaTemple(p,rock,accent,variant);else thanos(p,rock,accent,variant);}
+            default->{if(variant%3==0)gauntlet(p,rock,accent,variant);else if(variant%3==1)thanos(p,rock,accent,variant);else portal(p,rock,accent,variant);}
         }
     }
     private static void station(Shape p,long n,long duration,float z,boolean extreme){
         int c=chapter(arrival(n),duration);
         for(int side:SIDES){
             int v=(int)Math.floorMod(n+(side>0?1:0),6);
-            float x=side*(extreme?6.6f:5.8f),scale=v%2==0?1f:.86f;
+            float x=side*(extreme?5.6f:5.1f),scale=v%2==0?1.12f:1f;
             Shape near=(a,b,d,w,h,len,color)->p.b(x+a*scale,-1.64f+b*scale,z+d,w*scale,h*scale,len,color);
             worldObject(near,c,v);
             if(extreme||v%3==1){
@@ -115,6 +213,7 @@ final class RideInfinityWarRoute {
         long first=Math.max(0,(long)Math.floor((Math.max(0,time)*SPEED-4)/SPACING));
         Shape sink=(x,y,z,w,h,d,c)->{if(z+d>=-4&&z<47)p.add(x,y,z,w,h,d,c);};
         for(long n=first;n<=first+4;n++){float z=z(n,time);if(z>=-4&&z<=46)station(sink,n,duration,z,extreme);}
+        flyby(sink,time,duration);
         // Distant celestial discs and colored points, never occupying hit lanes.
         for(int i=0;i<9;i++){float x=SIDES[i%2]*(5.2f+(i%4)*1.75f),y=5.3f+(i%3)*1.4f;float s=.07f+(i%3)*.055f;p.add(x,y,43-i*.15f,s,s,.08f,mix(horizon,COLORS[chapter(time,duration)][4],.75));}
         float moonX=chapter(time,duration)%2==0?-8.5f:8.5f;
@@ -137,6 +236,7 @@ final class RideInfinityWarRoute {
         };
         long first=Math.max(0,(long)Math.floor((Math.max(0,time)*SPEED-4)/SPACING));
         for(long n=first+4;n>=first;n--){float z=z(n,time);if(z>=-1&&z<=46)station(projected,n,duration,z,false);}
+        flyby(projected,time,duration);
         int dot=Math.max(1,(int)(h*.004*(1+Math.max(0,Math.min(1,pulse)))));
         for(int i=0;i<12;i++){double f=Math.floorMod(time+i*281L,2300L)/2300.0;int x=cx+SIDES[i%2]*(int)(w*(.32+.16*f)),y=hy+(int)(h*.38*f);p.rect(x,y,dot,dot,mix(floor,COLORS[chapter(time,duration)][4],.84));}
     }

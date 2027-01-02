@@ -12,12 +12,14 @@ public final class RideScenerySmoke {
         return new Frame(hash[0],count[0]);
     }
     public static void main(String[] args){
-        if(RideScenery.values().length!=22||RideScenery.parse("mega_party")!=RideScenery.MEGAPARTY)throw new AssertionError("Theme entry points");
+        if(RideScenery.values().length!=27||RideScenery.parse("mega_party")!=RideScenery.MEGAPARTY)throw new AssertionError("Theme entry points");
         Set<Long> distinct=new HashSet<>();Set<Integer> volumes=new HashSet<>();
+        int adventure=0;for(var s:RideScenery.values())if(RideAdventureRoutes.supports(s.name())){adventure++;if(s.collectionOnly()||s.premium()||!RideScenery.names().contains(s.id())||s.legacyDimension()!=RideScenery.Dimension.THREE_D)throw new AssertionError("Adventure theme must be public and default to 3D: "+s);}
+        if(adventure!=5)throw new AssertionError("Five distinct adventure styles");
         for(RideScenery s:RideScenery.values()){
             if(RideScenery.parse(s.id())!=s)throw new AssertionError("Round-trip "+s);
             Frame a=frame(s,320,180,0),b=frame(s,320,180,523);
-            if(a.equals(b)||a.count()<(s==RideScenery.IMMERSIVE?19:40)||!distinct.add(a.hash()))throw new AssertionError("Static or duplicate theme "+s);
+            if(a.equals(b)||a.count()<(s==RideScenery.IMMERSIVE?19:RideAdventureRoutes.supports(s.name())?24:40)||!distinct.add(a.hash()))throw new AssertionError("Static or duplicate theme "+s);
             if(!a.equals(frame(s,320,180,0)))throw new AssertionError("Non-deterministic");
             int[] volumeHash={1},boxes={0};for(long time:new long[]{-3000L,0L,500L,8999L}){volumeHash[0]=1;boxes[0]=0;RideScenery3D.draw(s,(x,y,z,w,d,h,c)->{if(!Float.isFinite(x+y+z+w+d+h)||w<=0||d<=0||h<=0)throw new AssertionError("Invalid 3D box "+s);boxes[0]++;volumeHash[0]=31*volumeHash[0]+c;},time,.5);if(boxes[0]<(s==RideScenery.IMMERSIVE?8:12)||boxes[0]>650)throw new AssertionError("3D budget "+s+" "+boxes[0]);}if(!volumes.add(volumeHash[0]))throw new AssertionError("Duplicate 3D theme "+s);
             for(int[] dimension:new int[][]{{12,12},{120,84},{1920,1080}})for(long t:new long[]{-3000,0,12345,9000000}){
@@ -104,6 +106,6 @@ public final class RideScenerySmoke {
         for(var film:RideScenery.values())if(film.collectionOnly()||film==RideScenery.DEADPOOL){if(!film.supportsDimension(RideScenery.Dimension.TWO_D)||!film.supportsDimension(RideScenery.Dimension.THREE_D)||film.supportsDimension(RideScenery.Dimension.SCENIC_3D)||film.supportsDimension(RideScenery.Dimension.EXTREME_3D))throw new AssertionError("Film options: one 2D and 3D "+film);}
         RideDisneySmoke.main(new String[0]);
         RideFilmRouteSmoke.main(new String[0]);
-        System.out.println("22 themes: continuous motion, horizon, scenic route, premium fruit bounds and stationary club passed.");
+        System.out.println("27 themes: continuous motion, horizon, scenic route, premium fruit bounds and stationary club passed.");
     }
 }

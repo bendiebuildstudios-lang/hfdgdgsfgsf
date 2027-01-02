@@ -128,6 +128,7 @@ public final class PartyRhythmRideScreen extends Screen {
     }
     private boolean easyChartAvailable(){return !chartVariants(selected(),PartyRhythmRide.Difficulty.EASY).isEmpty();}
     private void toggleAimControl(boolean immediate){
+        if(PartyRhythmRide.drumControls())return;
         var controls=immediate?PartyRhythmRide.currentControlMode():displayedControls();
         if(difficulty==PartyRhythmRide.Difficulty.EASY&&controls==PartyRhythmRide.ControlMode.AIM_PUNCH){
             if(immediate){if(!PartyRhythmRide.selectControlMode(PartyRhythmRide.ControlMode.CLASSIC))showNotice("Could not save control preference.");}else pendingControls=PartyRhythmRide.ControlMode.CLASSIC;
@@ -302,7 +303,7 @@ public final class PartyRhythmRideScreen extends Screen {
         if(canCompare)button(g,compareW>=64?"COMPARE":"CMP",x+usable+3,y,compareW,18,false,enabled,mx,my,()->choose(song));
     }
     private void difficultyPage(GuiGraphicsExtractor g,int x,int w,int mx,int my){
-        var song=selected();text(g,"CHOOSE DIFFICULTY  •  ★ SYNCED LIGHTS",width/2,43,BLUE,w);int y=58,sz=Math.max(22,Math.min(76,height-104));boolean split=w>=260;
+        var song=selected();text(g,"CHOOSE DIFFICULTY  •  ★ MEGA PARTY LIGHTS",width/2,43,BLUE,w);int y=58,sz=Math.max(22,Math.min(76,height-104));boolean split=w>=260;
         if(split){cover(g,song,x+6,y,sz,true);if(song!=null){left(g,song.title(),x+6,y+sz+5,WHITE,w/3);left(g,song.artist(),x+6,y+sz+16,MUTED,w/3);}}
         int bx=split?x+Math.max(w/3,sz+16):x,bw=x+w-bx,row=Math.max(11,Math.min(25,(height-y-28)/5-2));int[] colors=CHART_COLORS;
         for(int k=0;k<5;k++){var d=PartyRhythmRide.Difficulty.values()[k];var variants=chartVariants(song,d);boolean available=!variants.isEmpty(),canCompare=variants.size()>1&&PartyGamesClient.authorizedDeveloper();int yy=y+k*(row+2),cw=canCompare?Math.min(94,bw/2):0;
@@ -338,35 +339,55 @@ public final class PartyRhythmRideScreen extends Screen {
     private String hitStyleLabel(){return "HIT STYLE • "+PartyRhythmRide.currentHitPresentation().title;}
     private void hitStylesPage(GuiGraphicsExtractor g,int x,int w,int mx,int my){
         text(g,"HIT PRESENTATION",width/2,43,BLUE,w);
-        text(g,"Independent of scenery, controls and saber cosmetics.",width/2,55,MUTED,w);
-        var styles=new PartyRhythmRide.HitPresentation[]{PartyRhythmRide.HitPresentation.CLASSIC,PartyRhythmRide.HitPresentation.SABER_STRIKE,PartyRhythmRide.HitPresentation.DRUM_PAD};
-        String[] details={"Original ride hits","Visible saber contact","Virtual drums & hit motion"};
-        int[] colors={BLUE,RED,0xffffca70};
-        boolean wide=w>=285;int gap=4,cardW=wide?(w-2*gap)/3:w;
-        int h=wide?Math.max(22,Math.min(94,height-124)):Math.max(15,Math.min(48,(height-122)/3-2));
+        text(g,"Independent of scenery and saved saber choices.",width/2,55,MUTED,w);
+        var styles=PartyRhythmRide.HitPresentation.values();
+        int cols=w>=400?4:w>=255?3:2,rows=(styles.length+cols-1)/cols,gap=4,cardW=(w-(cols-1)*gap)/cols;
+        int h=Math.max(8,Math.min(86,(height-124-(rows-1)*gap)/rows));
         for(int i=0;i<styles.length;i++){
             var style=styles[i];boolean selected=PartyRhythmRide.currentHitPresentation()==style;
-            int xx=wide?x+i*(cardW+gap):x,yy=wide?72:72+i*(h+2),ww=wide&&i==2?w-2*(cardW+gap):cardW;
-            box(g,xx,yy,ww,h,selected?colors[i]:EDGE);
-            box(g,xx+1,yy+1,ww-2,h-2,selected?0xff244057:0xff142033);
-            if(wide&&h>=66){
-                int cx=xx+ww/2,iy=yy+21;
-                if(i==0){g.fill(cx-15,iy-8,cx-2,iy+6,RED);g.fill(cx+2,iy-8,cx+15,iy+6,BLUE);}
-                else if(i==1){for(int p=0;p<17;p++){g.fill(cx-12+p,iy+7-p/2,cx-9+p,iy+10-p/2,RED);g.fill(cx+9-p,iy+7-p/2,cx+12-p,iy+10-p/2,BLUE);}g.fill(cx-2,iy-4,cx+2,iy+1,WHITE);}
-                else{box(g,cx-16,iy-5,14,13,RED);box(g,cx+2,iy-5,14,13,BLUE);g.fill(cx-13,iy-8,cx-5,iy-5,WHITE);g.fill(cx+5,iy-8,cx+13,iy-5,WHITE);}
+            int col=i%cols,xx=x+col*(cardW+gap),yy=72+(i/cols)*(h+gap),ww=col==cols-1?w-col*(cardW+gap):cardW;
+            int accent=switch(style){case CLASSIC->BLUE;case SABER_STRIKE->RED;case SABER_STRIKE_EXTREME->0xffff8e9b;case PUNCH_GLOVES->0xffffb366;case BEAT_SABER->0xff9fc5fc;case DRUM_PAD->0xffffca70;case DRUM_HANDS->0xffffd98e;};
+            String detail=switch(style){case CLASSIC->"Original ride hits";case SABER_STRIKE->"Impact only • no hands";case SABER_STRIKE_EXTREME->"Your held item & swing";case PUNCH_GLOVES->"Arm & glove punch";case BEAT_SABER->"Open-hand chop";case DRUM_PAD->"Original drum pads";case DRUM_HANDS->"Bare hand drums • fixed lanes";};
+            box(g,xx,yy,ww,h,selected?accent:EDGE);box(g,xx+1,yy+1,ww-2,h-2,selected?0xff244057:0xff142033);
+            if(h>=57){
+                int cx=xx+ww/2,iy=yy+16;
+                switch(style){
+                    case CLASSIC->{g.fill(cx-15,iy-7,cx-2,iy+5,RED);g.fill(cx+2,iy-7,cx+15,iy+5,BLUE);}
+                    case SABER_STRIKE->{for(int p=0;p<16;p++){g.fill(cx-12+p,iy+7-p/2,cx-9+p,iy+10-p/2,RED);g.fill(cx+9-p,iy+7-p/2,cx+12-p,iy+10-p/2,BLUE);}g.fill(cx-2,iy-4,cx+2,iy+1,WHITE);}
+                    case SABER_STRIKE_EXTREME->{g.fill(cx-10,iy-9,cx-5,iy+6,RED);g.fill(cx+5,iy-9,cx+10,iy+6,BLUE);g.fill(cx-12,iy+6,cx-3,iy+11,MUTED);g.fill(cx+3,iy+6,cx+12,iy+11,MUTED);}
+                    case PUNCH_GLOVES->{box(g,cx-16,iy-7,13,14,RED);box(g,cx+3,iy-7,13,14,BLUE);g.fill(cx-14,iy+5,cx-5,iy+9,MUTED);g.fill(cx+5,iy+5,cx+14,iy+9,MUTED);}
+                    case BEAT_SABER->{for(int p=0;p<4;p++){g.fill(cx-15+p*3,iy-8,cx-13+p*3,iy,WHITE);g.fill(cx+4+p*3,iy-8,cx+6+p*3,iy,WHITE);}g.fill(cx-15,iy,cx-4,iy+6,RED);g.fill(cx+4,iy,cx+15,iy+6,BLUE);}
+                    case DRUM_PAD->{box(g,cx-16,iy-5,14,13,RED);box(g,cx+2,iy-5,14,13,BLUE);g.fill(cx-13,iy-8,cx-5,iy-5,WHITE);g.fill(cx+5,iy-8,cx+13,iy-5,WHITE);}
+                    case DRUM_HANDS->{box(g,cx-16,iy-5,14,13,RED);box(g,cx+2,iy-5,14,13,BLUE);g.fill(cx-13,iy-10,cx-5,iy-4,MUTED);g.fill(cx+5,iy-10,cx+13,iy-4,MUTED);}
+                }
             }
-            int labelY=wide&&h>=66?yy+36:yy+Math.max(2,(h-(h>=34?20:8))/2);
-            text(g,style.title+(selected?" ✓":""),xx+ww/2,labelY,selected?WHITE:colors[i],ww-8);
-            if(h>=34)text(g,details[i],xx+ww/2,labelY+12,MUTED,ww-8);
-            if(selected)g.fill(xx+4,yy+h-3,xx+ww-4,yy+h-1,colors[i]);
+            int labelY=h>=57?yy+31:yy+Math.max(1,(h-(h>=30?20:8))/2);
+            text(g,style.title+(selected?" ✓":""),xx+ww/2,labelY,selected?WHITE:accent,ww-7);
+            if(h>=30)text(g,detail,xx+ww/2,labelY+11,MUTED,ww-7);
+            if(selected&&h>=8)g.fill(xx+4,yy+h-3,xx+ww-4,yy+h-1,accent);
             buttons.add(new Button(xx,yy,ww,h,true,()->{if(!PartyRhythmRide.selectHitPresentation(style))showNotice("Cannot change the hit style during a ride.");}));
         }
         button(g,"DONE",x,height-48,w,19,true,true,mx,my,this::closeHitStyles);
     }
     private void themesPage(GuiGraphicsExtractor g,int x,int w,int mx,int my){
         if(lockedFilm(PartyRhythmRide.selectedSongId())){filmThemesPage(g,x,w,mx,my);return;}
-        text(g,"02  /  CHOOSE ENVIRONMENT",width/2,43,BLUE,w);int quarter=(w-4)/2;boolean twoD=renderDimension==RideScenery.Dimension.TWO_D,canAim=!twoD&&easyChartAvailable();var controls=displayedControls();button(g,!canAim?(twoD?"CONTROLS • CLASSIC (2D)":"CONTROLS • CLASSIC (AIM EASY ONLY)"):"CONTROLS • "+(difficulty==PartyRhythmRide.Difficulty.EASY?controls.title:"CLASSIC → AIM (EASY)"),x,55,(w-4)/2,16,canAim&&difficulty==PartyRhythmRide.Difficulty.EASY&&controls==PartyRhythmRide.ControlMode.AIM_PUNCH,canAim,mx,my,()->toggleAimControl(false));button(g,hitStyleLabel(),x+(w-4)/2+4,55,w-(w-4)/2-4,16,false,true,mx,my,this::openHitStyles);button(g,"3D",x,73,quarter,16,renderDimension==RideScenery.Dimension.THREE_D,true,mx,my,()->renderDimension=RideScenery.Dimension.THREE_D);button(g,"2D",x+quarter+4,73,w-quarter-4,16,renderDimension==RideScenery.Dimension.TWO_D,true,mx,my,()->renderDimension=RideScenery.Dimension.TWO_D);int cols=w>=300?3:2;RideScenery[] themes=java.util.Arrays.stream(RideScenery.values()).filter(theme->!theme.collectionOnly()&&theme.supportsDimension(renderDimension)).toArray(RideScenery[]::new);int rows=(themes.length+cols-1)/cols;int h=Math.max(8,Math.min(29,(height-116)/rows-2)),bw=(w-(cols-1)*4)/cols;
+        text(g,"02  /  CHOOSE ENVIRONMENT",width/2,43,BLUE,w);int quarter=(w-4)/2;boolean twoD=renderDimension==RideScenery.Dimension.TWO_D,canAim=!PartyRhythmRide.drumControls()&&!twoD&&easyChartAvailable();var controls=displayedControls();button(g,!canAim?(PartyRhythmRide.drumControls()?"CONTROLS • CLASSIC (DRUM HANDS)":twoD?"CONTROLS • CLASSIC (2D)":"CONTROLS • CLASSIC (AIM EASY ONLY)"):"CONTROLS • "+(difficulty==PartyRhythmRide.Difficulty.EASY?controls.title:"CLASSIC → AIM (EASY)"),x,55,(w-4)/2,16,canAim&&difficulty==PartyRhythmRide.Difficulty.EASY&&controls==PartyRhythmRide.ControlMode.AIM_PUNCH,canAim,mx,my,()->toggleAimControl(false));button(g,hitStyleLabel(),x+(w-4)/2+4,55,w-(w-4)/2-4,16,false,true,mx,my,this::openHitStyles);button(g,"3D",x,73,quarter,16,renderDimension==RideScenery.Dimension.THREE_D,true,mx,my,()->renderDimension=RideScenery.Dimension.THREE_D);button(g,"2D",x+quarter+4,73,w-quarter-4,16,renderDimension==RideScenery.Dimension.TWO_D,true,mx,my,()->renderDimension=RideScenery.Dimension.TWO_D);int cols=w>=300?3:2;RideScenery[] themes=java.util.Arrays.stream(RideScenery.values()).filter(theme->!theme.collectionOnly()&&canShowScenery(theme,renderDimension)).toArray(RideScenery[]::new);int rows=(themes.length+cols-1)/cols;int h=Math.max(8,Math.min(29,(height-116)/rows-2)),bw=(w-(cols-1)*4)/cols;
         for(int i=0;i<themes.length;i++){var theme=themes[i];int xx=x+(i%cols)*(bw+4),yy=93+(i/cols)*(h+2);boolean owned=RideShop.canUseTheme(theme),supported=theme.supportsDimension(renderDimension);button(g,theme.title+(!supported?" • 2D/3D":owned?"":" • LOCKED"),xx,yy,bw,h,theme==PartyRhythmRide.currentTheme(),supported,mx,my,()->{if(!RideShop.canUseTheme(theme)){RideShop.openFrom(this,theme);return;}if(PartyRhythmRide.selectTheme(theme,renderDimension)){if(canAim&&pendingControls!=null&&!PartyRhythmRide.selectControlMode(pendingControls))showNotice("Could not save control preference.");pendingControls=null;switchPage(Page.READY);}else showNotice("Could not save environment.");});}
+    }
+    private boolean canShowScenery(RideScenery view,RideScenery.Dimension mode){
+        return view.supportsDimension(mode)&&(view!=RideScenery.MEGAPARTY||mode==RideScenery.Dimension.TWO_D||PartyRhythmRide.hasAuthoredLights(PartyRhythmRide.selectedSongId(),difficulty));
+    }
+    private void selectFilmDimension(RideScenery.Dimension mode){
+        String id=PartyRhythmRide.selectedSongId();
+        if(!canShowScenery(PartyRhythmRide.filmView(id),mode))PartyRhythmRide.selectFilmView(id,RideScenery.IMMERSIVE);
+        PartyRhythmRide.selectDimension(mode);
+    }
+    private void cycleFilmScenery(){
+        String id=PartyRhythmRide.selectedSongId();RideScenery film=PartyRhythmRide.disneyTheme(id);
+        if(film==null)return;
+        RideScenery[] options={film,RideScenery.IMMERSIVE,RideScenery.MEGAPARTY,RideScenery.WORLD};
+        int i=java.util.Arrays.asList(options).indexOf(PartyRhythmRide.filmView(id));
+        for(int j=1;j<=options.length;j++){RideScenery next=options[(i+j)%options.length];if(canShowScenery(next,PartyRhythmRide.currentDimension())){if(!PartyRhythmRide.selectFilmView(id,next))showNotice("Could not change scenery.");break;}}
     }
     private void filmThemesPage(GuiGraphicsExtractor g,int x,int w,int mx,int my){
         String id=PartyRhythmRide.selectedSongId();RideScenery film=PartyRhythmRide.disneyTheme(id);
@@ -374,14 +395,14 @@ public final class PartyRhythmRideScreen extends Screen {
         int half=(w-4)/2;button(g,"3D",x,56,half,18,renderDimension==RideScenery.Dimension.THREE_D,true,mx,my,()->renderDimension=RideScenery.Dimension.THREE_D);
         button(g,"2D",x+half+4,56,half,18,renderDimension==RideScenery.Dimension.TWO_D,true,mx,my,()->renderDimension=RideScenery.Dimension.TWO_D);
         RideScenery[] options={film,RideScenery.IMMERSIVE,RideScenery.MEGAPARTY,RideScenery.WORLD};
-        String[] labels={"FILM • "+film.title,"BLACK TUNNEL","SYNCED LIGHTS","BLUE SKY WORLD"};
+        String[] labels={"FILM • "+film.title,"BLACK TUNNEL","MEGA PARTY","BLUE SKY WORLD"};
         int y=79,row=Math.max(8,Math.min(34,(height-y-56)/2));
-        for(int i=0;i<options.length;i++){var view=options[i];button(g,labels[i],x+(i%2)*(half+4),y+(i/2)*(row+4),half,row,PartyRhythmRide.filmView(id)==view,true,mx,my,()->{if(PartyRhythmRide.selectFilmView(id,view)&&PartyRhythmRide.selectDimension(renderDimension))switchPage(Page.READY);});}
-        if(height>=210)text(g,"Synced lights are only active in Synced Lights.",width/2,y+2*(row+4)+2,MUTED,w);
+        for(int i=0;i<options.length;i++){var view=options[i];if(!canShowScenery(view,renderDimension))continue;button(g,labels[i],x+(i%2)*(half+4),y+(i/2)*(row+4),half,row,PartyRhythmRide.filmView(id)==view,true,mx,my,()->{if(PartyRhythmRide.selectFilmView(id,view)&&PartyRhythmRide.selectDimension(renderDimension))switchPage(Page.READY);});}
+        if(height>=210)text(g,"3D Mega Party requires authored lighting.",width/2,y+2*(row+4)+2,MUTED,w);
         button(g,"BACK",x,height-48,w,19,false,true,mx,my,()->switchPage(Page.READY));
     }
     private void readyPage(GuiGraphicsExtractor g,int x,int w,int mx,int my){
-        text(g,"03  /  READY TO RIDE",width/2,43,BLUE,w);var s=rawSelected();boolean fixed=s!=null&&lockedFilm(s.id());
+        text(g,"03  /  READY TO RIDE",width/2,43,BLUE,w);var s=rawSelected();boolean fixed=s!=null&&lockedFilm(s.id());if(s!=null&&!canShowScenery(fixed?PartyRhythmRide.filmView(s.id()):PartyRhythmRide.currentTheme(),PartyRhythmRide.currentDimension())){if(fixed)PartyRhythmRide.selectFilmView(s.id(),RideScenery.IMMERSIVE);else PartyRhythmRide.selectTheme(RideScenery.IMMERSIVE);}
         int styleY=height-(fixed?119:97),summaryH=Math.max(0,styleY-56);
         int size=Math.min(78,summaryH-3);boolean showCover=size>=20;
         if(showCover)cover(g,s,x+6,56,size,true);
@@ -390,12 +411,12 @@ public final class PartyRhythmRideScreen extends Screen {
             text(g,s.title(),cx,56,WHITE,tw);
             if(summaryH>=23)text(g,s.artist()+(PartyRhythmRide.hasLyrics(s.id())?" • HAS LYRICS":""),cx,69,MUTED,tw);
             if(summaryH>=36)text(g,difficulty.name()+(PartyRhythmRide.hasAuthoredLights(PartyRhythmRide.selectedSongId(),difficulty)?" ★":"")+"  •  "+(fixed?PartyRhythmRide.filmView(s.id()).title:PartyRhythmRide.currentTheme().title)+"  •  "+PartyRhythmRide.currentDimension().title,cx,82,BLUE,tw);
-            if(fixed&&summaryH>=50)text(g,PartyRhythmRide.filmPartyLights(s.id())?"Synced Lights • chart lighting":"Film or standard scenery",cx,95,0xffffcf70,tw);
+            if(fixed&&summaryH>=50)text(g,PartyRhythmRide.filmPartyLights(s.id())?"Mega Party • chart lighting":"Film or standard scenery",cx,95,0xffffcf70,tw);
         }
         button(g,hitStyleLabel(),x,styleY,w,19,false,true,mx,my,this::openHitStyles);
         int half=(w-4)/2;int y=height-74;
         button(g,sharedChoice?"START PARTY RIDE":"START SOLO RIDE",x,y,w,23,true,true,mx,my,this::launchWithOrigin);
-        button(g,"CHANGE DIFFICULTY",x,height-48,half,19,false,true,mx,my,()->{returnAfterDifficulty=true;switchPage(Page.DIFFICULTY);});if(fixed){boolean twoD=PartyRhythmRide.currentDimension()==RideScenery.Dimension.TWO_D,canAim=!twoD&&easyChartAvailable();button(g,!canAim?(twoD?"CLASSIC (2D)":"CLASSIC (AIM EASY ONLY)"):"CONTROLS • "+(difficulty==PartyRhythmRide.Difficulty.EASY?PartyRhythmRide.currentControlMode().title:"CLASSIC → AIM (EASY)"),x+half+4,height-48,half,19,false,canAim,mx,my,()->toggleAimControl(true));int q=(w-11)/4,yy=height-97;button(g,"3D",x,yy,q,17,PartyRhythmRide.currentDimension()==RideScenery.Dimension.THREE_D,true,mx,my,()->PartyRhythmRide.selectDimension(RideScenery.Dimension.THREE_D));button(g,"2D",x+q+3,yy,q,17,PartyRhythmRide.currentDimension()==RideScenery.Dimension.TWO_D,true,mx,my,()->PartyRhythmRide.selectDimension(RideScenery.Dimension.TWO_D));button(g,"SCENERY ›",x+2*q+7,yy,w-2*q-7,17,false,true,mx,my,()->switchPage(Page.THEMES));}else button(g,"CHANGE ENVIRONMENT",x+half+4,height-48,half,19,false,true,mx,my,()->switchPage(Page.THEMES));
+        button(g,"CHANGE DIFFICULTY",x,height-48,half,19,false,true,mx,my,()->{returnAfterDifficulty=true;switchPage(Page.DIFFICULTY);});if(fixed){boolean twoD=PartyRhythmRide.currentDimension()==RideScenery.Dimension.TWO_D,canAim=!PartyRhythmRide.drumControls()&&!twoD&&easyChartAvailable();button(g,!canAim?(PartyRhythmRide.drumControls()?"CLASSIC (DRUM HANDS)":twoD?"CLASSIC (2D)":"CLASSIC (AIM EASY ONLY)"):"CONTROLS • "+(difficulty==PartyRhythmRide.Difficulty.EASY?PartyRhythmRide.currentControlMode().title:"CLASSIC → AIM (EASY)"),x+half+4,height-48,half,19,false,canAim,mx,my,()->toggleAimControl(true));int q=(w-11)/4,yy=height-97;button(g,"3D",x,yy,q,17,PartyRhythmRide.currentDimension()==RideScenery.Dimension.THREE_D,true,mx,my,()->selectFilmDimension(RideScenery.Dimension.THREE_D));button(g,"2D",x+q+3,yy,q,17,PartyRhythmRide.currentDimension()==RideScenery.Dimension.TWO_D,true,mx,my,()->selectFilmDimension(RideScenery.Dimension.TWO_D));button(g,"SCENERY • "+PartyRhythmRide.filmView(s.id()).title,x+2*q+7,yy,w-2*q-7,17,false,true,mx,my,this::cycleFilmScenery);}else button(g,"CHANGE ENVIRONMENT",x+half+4,height-48,half,19,false,true,mx,my,()->switchPage(Page.THEMES));
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
         buttons.clear();rawCache=PartyRhythmRide.active()?List.of():PartyRhythmRide.songOptions();g.fill(0,0,width,height,BG);g.fill(0,0,width,36,0xff111d31);g.fill(0,35,width,36,0xff35516d);g.fill(0,35,width/3,36,RED);g.fill(width*2/3,35,width,36,BLUE);
