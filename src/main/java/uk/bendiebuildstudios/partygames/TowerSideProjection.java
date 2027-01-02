@@ -2,6 +2,9 @@ package uk.bendiebuildstudios.partygames;
 import java.util.*;
 /** Supplemental side viewpoint only for upper facade, sharing the existing orthographic UV. */
 final class TowerSideProjection {
+    static final int SIDE_RESERVE=864;
+    /** Marker/base pass keeps its full limit; side view has a bounded independent reserve. */
+    static int totalLimit(int baseLimit,int atlasCapacity){return Math.max(baseLimit,Math.min(atlasCapacity,baseLimit+SIDE_RESERVE));}
     static boolean upperRegion(int pixel,int width,int height){if(pixel<0||width<1||height<1)return false;double x=(pixel%width)/(double)width,y=(pixel/width)/(double)height;return x>=30d/144&&x<=80d/144&&y<=42d/108;}
     static boolean material(String id){if(!TowerHybridProjection.eligibleExtraMaterial(id))return false;String n=id.substring(10);return !(n.endsWith("_wall")||n.endsWith("_carpet")||n.endsWith("_pane")||n.endsWith("_door")||n.endsWith("_trapdoor")||n.endsWith("_button")||n.endsWith("_pressure_plate")||n.endsWith("_rail"));}
     record Selection<T>(List<T> selected,int missedFaces,int missedPatches){}

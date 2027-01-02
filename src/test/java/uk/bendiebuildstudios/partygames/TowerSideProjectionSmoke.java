@@ -12,6 +12,10 @@ public final class TowerSideProjectionSmoke {
         var two=TowerSideProjection.choose(groups,4);check(two.selected().equals(List.of(1,4,6,2))&&two.missedPatches()==2,"fair extra patches");
         check(TowerSideProjection.choose(groups,1).missedFaces()==2,"reports omitted faces");
         check(TowerSideProjection.choose(groups,0).missedPatches()==6,"zero capacity never reclaims existing tiles");
+        int limit=TowerSideProjection.totalLimit(36000,36864);check(limit==36864,"separate upper coverage reserve fits detail atlas");
+        var actual=new ArrayList<List<Integer>>();for(int i=0;i<382;i++)actual.add(i<10?List.of(i,i+382):List.of(i));
+        var recovered=TowerSideProjection.choose(actual,limit-36000);
+        check(recovered.missedFaces()==0&&recovered.missedPatches()==0&&recovered.selected().size()==392,"all 382 observed faces/392 patches fit with full original markers");
         System.out.println("Tower upper sideview region and append budget smoke passed");
     }
 }

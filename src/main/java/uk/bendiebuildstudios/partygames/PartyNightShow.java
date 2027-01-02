@@ -503,7 +503,7 @@ public final class PartyNightShow {
         return new MarkerResult(List.copyOf(out),out.size()-baseline.size());
     }
     private static List<Cell> upperSideCells(PartyNightShowSetup.Stage s,PartialShapes shapes,TowerHybridProjection.Plane plane,int w,int h,List<Cell> baseline){
-        int capacity=Math.max(0,MAX_SURFACE_CELLS-baseline.size());var known=new HashSet<TowerPerspectiveProjection.Face>();
+        int sideLimit=TowerSideProjection.totalLimit(MAX_SURFACE_CELLS,TowerDetailAtlas.CAPACITY);int capacity=Math.max(0,sideLimit-baseline.size());var known=new HashSet<TowerPerspectiveProjection.Face>();
         for(Cell cell:baseline)if(cell.face()!=null)known.add(cell.face());
         var point=s.sideViewer();var camera=TowerSideProjection.camera(new TowerPerspectiveProjection.Vec(point.x(),point.y(),point.z()),known,plane,w,h);
         if(camera==null){notice("Supplemental upper sideview could not frame loaded facade; existing tiles retained.");return baseline;}
@@ -526,12 +526,12 @@ public final class PartyNightShow {
         }
         var choice=TowerSideProjection.choose(groups,capacity);var chosen=choice.selected();
         int[] wanted=new int[chosen.size()];for(int i=0;i<chosen.size();i++){var q=chosen.get(i);wanted[i]=Math.min(3,plane.subdivisions(q.face(),w,h));}
-        int[] counts=TowerPerspectiveProjection.budget(wanted,capacity);var result=new ArrayList<Cell>(Math.min(MAX_SURFACE_CELLS,baseline.size()+capacity));result.addAll(baseline);var center=s.center();double depth=s.projection().depth();
+        int[] counts=TowerPerspectiveProjection.budget(wanted,capacity);var result=new ArrayList<Cell>(Math.min(sideLimit,baseline.size()+capacity));result.addAll(baseline);var center=s.center();double depth=s.projection().depth();
         for(int i=0;i<chosen.size();i++){var q=chosen.get(i);var face=q.face();var patch=q.patch();var u=face.uAxis();var v=face.vAxis();var origin=patch.center(face);int n=counts[i];if(n<=0)continue;
-            float hu=(float)(patch.halfU()/n),hv=(float)(patch.halfV()/n);for(int y=0;y<n;y++)for(int x=0;x<n;x++){var at=origin.add(u.mul(-patch.halfU()+(x+.5)*2*hu)).add(v.mul(-patch.halfV()+(y+.5)*2*hv));int pixel=plane.pixel(at,w,h);if(pixel<0||result.size()>=MAX_SURFACE_CELLS)continue;
+            float hu=(float)(patch.halfU()/n),hv=(float)(patch.halfV()/n);for(int y=0;y<n;y++)for(int x=0;x<n;x++){var at=origin.add(u.mul(-patch.halfU()+(x+.5)*2*hu)).add(v.mul(-patch.halfV()+(y+.5)*2*hv));int pixel=plane.pixel(at,w,h);if(pixel<0||result.size()>=sideLimit)continue;
                 result.add(new Cell((float)(at.x()+face.nx()*depth-center.x()),(float)(at.y()+face.ny()*depth-center.y()),(float)(at.z()+face.nz()*depth-center.z()),hu,hv,pixel,face.nx(),face.nz(),face.ny(),face,true));}
         }
-        notice("Upper sideview: "+already+" already mapped faces; "+groups.size()+" new visible upper faces ("+east+" east), "+filtered+" filtered/blocked, "+choice.missedFaces()+" faces/"+choice.missedPatches()+" patches over budget. "+baseline.size()+" existing tiles retained, "+(result.size()-baseline.size())+" side tiles added.");
+        notice("Upper sideview: "+already+" already mapped faces; "+groups.size()+" new visible upper faces ("+east+" east), "+filtered+" filtered/blocked, "+choice.missedFaces()+" faces/"+choice.missedPatches()+" patches over budget. "+baseline.size()+" existing tiles retained, "+(result.size()-baseline.size())+" side tiles added (dedicated upper reserve "+(sideLimit-MAX_SURFACE_CELLS)+").");
         return List.copyOf(result);
     }
     private static List<Cell> hybridLayout(PartyNightShowSetup.Stage s,int w,int h){
