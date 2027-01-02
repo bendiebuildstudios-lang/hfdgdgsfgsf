@@ -3,5 +3,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
-javac -d "$build" src/main/java/uk/bendiebuildstudios/partygames/RideScenery.java tests/RideScenerySmoke.java
+javac -d "$build" src/main/java/uk/bendiebuildstudios/partygames/{RideScenery,RideScenery3D,RideSweepPcm,RideHitGain}.java tests/{RideScenerySmoke,RideSweepPcmSmoke}.java
 java -cp "$build" uk.bendiebuildstudios.partygames.RideScenerySmoke
+java -cp "$build" uk.bendiebuildstudios.partygames.RideSweepPcmSmoke

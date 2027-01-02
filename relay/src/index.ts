@@ -640,13 +640,23 @@ export class BingoLobby {
       }
       if(message.type!=="event"||!message.data||typeof message.data!=="object"||Array.isArray(message.data))return;
       const event=message.event,d=message.data as Record<string,unknown>;
-      const field=event==="checkers_action"?"move":event==="checkers_snapshot"?"board":event==="quick_duel_action"?"action":event==="quick_duel_view"?"view":event==="hg_public_join"?"request":event==="hg_public_ticket"?"ticket":"";
+      const field=event==="checkers_action"?"move":event==="checkers_snapshot"?"board":event==="quick_duel_action"?"action":event==="quick_duel_view"?"view":event==="hg_public_join"?"request":event==="hg_public_ticket"?"ticket":event==="ride_invite"?"payload":"";
       if(!field||typeof d.to!=="string"||!validUuid(d.to)||typeof d[field]!=="string"||String(d[field]).length>2048)return;
       const recipient=[...this.sessions.entries()].find(([other,p])=>other!==socket&&p.authenticated&&p.direct&&p.id===d.to);
       if(!recipient)return;
       const payload=String(d[field]);
       if(event==="hg_public_join"&&(!(recipient[1].hgCount??0)||!validUuid(payload)))return;
       if(event==="hg_public_ticket"&&(!(session.hgCount??0)||!/^([a-f0-9-]{36}):[A-HJ-NP-Z2-9]{6}$/.test(payload)))return;
+      if(event==="ride_invite"){
+        const split=payload.indexOf(":");if(split<1)return;const kind=payload.slice(0,split);
+        if(!["invite","accept","decline","busy","cancel","start","score","stop","leave"].includes(kind))return;
+        let ride:Record<string,unknown>;try{ride=JSON.parse(payload.slice(split+1)) as Record<string,unknown>;}catch{return;}
+        if(!ride||typeof ride!=="object"||Array.isArray(ride)||typeof ride.session!=="string"||!validUuid(ride.session))return;
+        if(["invite","accept","decline","busy","cancel","start"].includes(kind)&&(typeof ride.ticket!=="string"||!validUuid(ride.ticket)))return;
+        if(kind==="invite"&&(typeof ride.song!=="string"||!/^[A-Za-z0-9_-]{1,40}$/.test(ride.song)||typeof ride.title!=="string"||ride.title.length>180||!["EASY","NORMAL","HARD","EXPERT","EXPERTPLUS"].includes(String(ride.difficulty))||typeof ride.signature!=="number"||!Number.isInteger(ride.signature)))return;
+        if(kind==="start"&&(typeof ride.start!=="number"||!Number.isInteger(ride.start)||ride.start<=Date.now()||ride.start>Date.now()+20000||!Array.isArray(ride.members)||ride.members.length<2||ride.members.length>8||ride.members.some(id=>typeof id!=="string"||!validUuid(id))||new Set(ride.members).size!==ride.members.length||!ride.members.includes(session.id)||!ride.members.includes(d.to)))return;
+        if(kind==="score"&&(typeof ride.score!=="number"||!Number.isInteger(ride.score)||ride.score<0||ride.score>5500000||typeof ride.combo!=="number"||!Number.isInteger(ride.combo)||ride.combo<0||ride.combo>5000||typeof ride.accuracy!=="number"||!Number.isFinite(ride.accuracy)||ride.accuracy<0||ride.accuracy>100))return;
+      }
       if(payload.startsWith("invite:")||event==="hg_public_join"){
         const now=Date.now();if(now-(session.lastInvite??0)<2000)return;session.lastInvite=now;this.saveSession(socket);
       }

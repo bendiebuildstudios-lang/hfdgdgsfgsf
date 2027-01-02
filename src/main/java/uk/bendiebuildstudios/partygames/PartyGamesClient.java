@@ -142,6 +142,10 @@ public final class PartyGamesClient implements ClientModInitializer {
 
     private static void organizeCommands(com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> dispatcher) {
         dispatcher.register(ClientCommands.literal("checkers").executes(c->{PartyCheckersScreen.open();return 1;})
+            .then(PartyCheckersInviteScreen.inviteCommand())
+            .then(ClientCommands.literal("accept").executes(c->PartyCheckersState.acceptInvite()?1:0))
+            .then(ClientCommands.literal("decline").executes(c->PartyCheckersState.declineInvite()?1:0))
+            .then(ClientCommands.literal("cancelinvite").executes(c->PartyCheckersState.cancelInvite()?1:0))
             .then(ClientCommands.literal("solo").executes(c->{if(!PartyTabletopPolicy.allow("checkers"))return 0;PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
             .then(ClientCommands.literal("start").executes(c->{if(!PartyTabletopPolicy.allow("checkers"))return 0;if(PartyGamesRelayClient.isConnected())PartyCheckersState.startMultiplayer();else PartyCheckersState.startSolo();PartyCheckersScreen.open();return 1;}))
             .then(ClientCommands.literal("restart").executes(c->{if(!PartyTabletopPolicy.allow("checkers"))return 0;PartyCheckersState.restart();PartyCheckersScreen.open();return 1;}))

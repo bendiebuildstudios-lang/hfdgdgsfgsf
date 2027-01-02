@@ -2,13 +2,17 @@ package uk.bendiebuildstudios.partygames;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** Choose a member of the existing shared party for a private Checkers match. */
+/** Choose a specific online mod player for a private, independent Checkers match. */
 final class PartyCheckersInviteScreen extends Screen {
     private int page;
     private String fingerprint="";
@@ -18,6 +22,19 @@ final class PartyCheckersInviteScreen extends Screen {
     PartyCheckersInviteScreen(){super(Component.literal("Checkers 1v1"));}
     private List<PartyGamesRelayClient.Player> members(){
         return PartyExperienceRelay.peers();
+    }
+    static LiteralArgumentBuilder<FabricClientCommandSource> inviteCommand(){
+        return ClientCommands.literal("invite").then(ClientCommands.argument("player",StringArgumentType.word())
+            .suggests((c,b)->{for(var p:PartyExperienceRelay.peers())if(p.name().toLowerCase(java.util.Locale.ROOT).startsWith(b.getRemainingLowerCase()))b.suggest(p.name());return b.buildFuture();})
+            .executes(c->{
+                String name=StringArgumentType.getString(c,"player");
+                var matches=PartyExperienceRelay.peers().stream().filter(p->p.name().equalsIgnoreCase(name)).toList();
+                if(matches.size()!=1){c.getSource().sendFeedback(Component.literal("Choose one exact online mod player."));return 0;}
+                boolean ok=PartyCheckersState.invite(matches.get(0).id());
+                c.getSource().sendFeedback(Component.literal(PartyCheckersState.inviteStatus()));
+                if(ok)PartyCheckersScreen.openInvitations();
+                return ok?1:0;
+            }));
     }
     private String memberName(String id){
         var roster=PartyExperienceRelay.players();
@@ -32,7 +49,7 @@ final class PartyCheckersInviteScreen extends Screen {
     private String fingerprint(){
         return PartyExperienceRelay.ready()+"|"+
             PartyCheckersState.incomingInviter()+"|"+PartyCheckersState.outgoingTarget()+"|"+
-            PartyCheckersState.inviteStatus()+"|"+members().stream().map(p->p.id()+":"+p.name()).toList();
+            PartyCheckersState.inviteStatus()+"|"+members().stream().map(p->p.id()+":"+p.name()+":"+PartyExperienceRelay.unavailable(p.id())).toList();
     }
     private void button(String label,int x,int y,int w,int h,Runnable action){
         addRenderableWidget(Button.builder(Component.literal(label),b->action.run()).bounds(x,y,w,h).build());
@@ -57,7 +74,9 @@ final class PartyCheckersInviteScreen extends Screen {
                 var member=members.get(page*per+i);
                 int x=cx-wide/2,y=60+i*31;
                 String name=font.plainSubstrByWidth(memberName(member.id()),Math.max(20,wide-90));
-                button("        INVITE "+name,x,y,wide,28,()->{PartyCheckersState.invite(member.id());refresh();});
+                boolean busy=PartyExperienceRelay.unavailable(member.id());
+                var invite=Button.builder(Component.literal("        "+(busy?"BUSY • ":"INVITE ")+name),b->{PartyCheckersState.invite(member.id());refresh();}).bounds(x,y,wide,28).build();
+                invite.active=!busy&&PartyCheckersState.canInvite(member.id());addRenderableWidget(invite);
                 rows.add(new MemberRow(member,x+3,y+2));
             }
             if(pages>1){

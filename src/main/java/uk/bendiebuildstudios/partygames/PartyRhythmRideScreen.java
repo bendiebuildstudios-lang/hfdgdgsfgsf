@@ -139,7 +139,7 @@ public final class PartyRhythmRideScreen extends Screen {
         int cx=x+(w+size)/2;int tw=w-size-10;
         if(s!=null){text(g,s.title(),cx,61,WHITE,tw);text(g,s.artist(),cx,74,MUTED,tw);text(g,difficulty.name()+"  •  "+PartyRhythmRide.currentTheme().title+" "+PartyRhythmRide.currentDimension().title,cx,87,BLUE,tw);}
         int half=(w-4)/2;int y=height-74;
-        button(g,sharedChoice?"START PARTY RIDE":"START SOLO RIDE",x,y,w,23,true,!sharedChoice||PartyGamesRelayClient.hasPartyMembership()&&PartyGamesRelayClient.isHost(),mx,my,()->PartyRhythmRide.launch(difficulty,sharedChoice));
+        button(g,sharedChoice?"START PARTY RIDE":"START SOLO RIDE",x,y,w,23,true,true,mx,my,()->PartyRhythmRide.launch(difficulty,sharedChoice));
         button(g,"CHANGE DIFFICULTY",x,height-48,half,19,false,true,mx,my,()->switchPage(Page.DIFFICULTY));button(g,"CHANGE ENVIRONMENT",x+half+4,height-48,half,19,false,true,mx,my,()->switchPage(Page.THEMES));
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
@@ -156,7 +156,7 @@ public final class PartyRhythmRideScreen extends Screen {
         }
         if(active){stopPreview();text(g,"RIDE IN PROGRESS",width/2,52,BLUE,w);button(g,"RETURN TO RIDE",x,72,w,23,true,true,mx,my,()->Minecraft.getInstance().gui.setScreen(null));button(g,"STOP RIDE",x,100,w,23,false,true,mx,my,()->{PartyRhythmRide.stop(true);switchPage(Page.SONGS);});}
         else switch(page){
-            case MODE->{text(g,"HOW DO YOU WANT TO PLAY?",width/2,49,BLUE,w);int gap=7,half=(w-gap)/2,y=67,cardH=Math.max(48,Math.min(92,height-y-46));box(g,x,y,half,cardH,PANEL);box(g,x+half+gap,y,half,cardH,PANEL);text(g,"SOLO",x+half/2,y+12,BLUE,half-8);text(g,"Play at your own pace",x+half/2,y+26,MUTED,half-10);text(g,"PARTY",x+half+gap+half/2,y+12,RED,half-8);text(g,"Invite others to the ride",x+half+gap+half/2,y+26,MUTED,half-10);button(g,"PLAY SOLO",x+5,y+cardH-25,half-10,20,true,true,mx,my,()->{sharedChoice=false;switchPage(Page.SONGS);});button(g,"PLAY WITH PARTY",x+half+gap+5,y+cardH-25,half-10,20,true,true,mx,my,()->{sharedChoice=true;switchPage(Page.SONGS);});if(PartyRhythmRide.inviteAvailable())button(g,"ACCEPT RIDE INVITATION",x,height-48,w,19,true,true,mx,my,PartyRhythmRide::join);}
+            case MODE->{text(g,"HOW DO YOU WANT TO PLAY?",width/2,49,BLUE,w);int gap=7,half=(w-gap)/2,y=67,cardH=Math.max(48,Math.min(92,height-y-46));box(g,x,y,half,cardH,PANEL);box(g,x+half+gap,y,half,cardH,PANEL);text(g,"SOLO",x+half/2,y+12,BLUE,half-8);text(g,"Play at your own pace",x+half/2,y+26,MUTED,half-10);text(g,"PARTY",x+half+gap+half/2,y+12,RED,half-8);text(g,"Invite others to the ride",x+half+gap+half/2,y+26,MUTED,half-10);button(g,"PLAY SOLO",x+5,y+cardH-25,half-10,20,true,true,mx,my,()->{PartyRideInvites.clearDraft();sharedChoice=false;switchPage(Page.SONGS);});button(g,"PLAY WITH PARTY",x+half+gap+5,y+cardH-25,half-10,20,true,true,mx,my,()->PartyRideInvites.pickRecipients(()->{sharedChoice=true;Minecraft.getInstance().gui.setScreen(this);switchPage(Page.SONGS);}));if(PartyRhythmRide.inviteAvailable())button(g,"ACCEPT RIDE INVITATION",x,height-48,w,19,true,true,mx,my,PartyRhythmRide::join);}
             case SONGS->songBrowser(g,x,w,mx,my);
             case COVERS->coverBrowser(g,x,w,mx,my);
             case DIFFICULTY->difficultyPage(g,x,w,mx,my);

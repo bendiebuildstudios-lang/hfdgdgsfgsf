@@ -33,7 +33,6 @@ public final class PartyCheckersScreen extends Screen {
     public PartyCheckersScreen(){super(Component.literal("Checkers"));boardAtInit=PartyCheckersState.hasMatch();lobbyAtInit=PartyGamesRelayClient.lobbyCode();if(boardAtInit)selected=PartyCheckersPopout.takeSelection();}
     public static void open(){
         if(!PartyTabletopPolicy.allow("checkers"))return;
-        SharedPartyGame.selectForOpen("checkers");
         if(!PartyCheckersState.hasMatch()&&(!PartyCheckersState.incomingInviter().isBlank()||!PartyCheckersState.outgoingTarget().isBlank()))openInvitations();
         else Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
     }

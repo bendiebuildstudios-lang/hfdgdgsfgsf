@@ -578,7 +578,7 @@ public final class PartyRhythmRide {
         command.then(ClientCommands.literal("mega_party").executes(c->selectTheme(RideScenery.MEGAPARTY)?message(c.getSource(),"Ride theme: Mega Party.",true):message(c.getSource(),"Could not save ride theme.",false)));
         return command;
     }
-    static void open(){if(lyricMarkers!=null||lyricPreview&&finishedAt==0){notice("Save or stop the lyric timing/preview first.");return;}if(WorldGameExclusivity.active()&&!PartyRhythmRide.active()){WorldGameExclusivity.notice();return;}SharedPartyGame.selectForOpen("ride");Minecraft.getInstance().execute(()->{if(finishedAt>0)stop(false);reloadSongs();Minecraft.getInstance().gui.setScreen(new PartyRhythmRideScreen());});}
+    static void open(){if(lyricMarkers!=null||lyricPreview&&finishedAt==0){notice("Save or stop the lyric timing/preview first.");return;}if(WorldGameExclusivity.active()&&!PartyRhythmRide.active()){WorldGameExclusivity.notice();return;}Minecraft.getInstance().execute(()->{if(finishedAt>0)stop(false);reloadSongs();if(PartyRideInvites.openIncoming())return;var pendingOffer=PartyRideInvites.offeredSong();if(pendingOffer!=null){PartyRideInvites.open(pendingOffer.difficulty());return;}Minecraft.getInstance().gui.setScreen(new PartyRhythmRideScreen());});}
     private static void decode(JsonObject j,String expected,boolean local){
         String id=safe(str(j,"id",expected)),title=str(j,"title",id),artist=str(j,"artist","");
         if(!id.equals(expected)||title.isBlank()||title.length()>80||artist.length()>100)throw new IllegalArgumentException("Invalid song metadata");
@@ -690,13 +690,28 @@ public final class PartyRhythmRide {
     static void nextSong(int direction){if(SONGS.isEmpty())reloadSongs();var ids=new ArrayList<>(SONGS.keySet());selectedSong=ids.get(Math.floorMod(ids.indexOf(selectedSong)+direction,ids.size()));}
     static Difficulty availableDifficulty(Difficulty wanted){if(hasDifficulty(wanted))return wanted;Song s=SONGS.get(selectedSong);return s==null?Difficulty.NORMAL:s.charts().keySet().stream().min(Comparator.comparingInt(Difficulty::ordinal)).orElse(Difficulty.NORMAL);}
     static boolean hasDifficulty(Difficulty d){Song s=SONGS.get(selectedSong);return s!=null&&s.charts().containsKey(d);}
-    static boolean inviteAvailable(){return invitation!=null&&invitation.wall()>System.currentTimeMillis();}
+    static boolean inviteAvailable(){return PartyRideInvites.incomingAvailable()||invitation!=null&&invitation.wall()>System.currentTimeMillis();}
+    static PartyRideInvites.SongSpec partyOffer(Difficulty d){
+        if(game!=null||lyricMarkers!=null||lyricPreview||importing||librarySyncing){notice("Finish the current ride or editor first.");return null;}
+        reloadSongs();Song s=SONGS.get(selectedSong);if(s==null||!s.charts().containsKey(d)){notice("Choose a supported song and difficulty first.");return null;}
+        return new PartyRideInvites.SongSpec(s.id(),s.title(),d,signature(s.charts().get(d)));
+    }
+    static boolean partyChartAvailable(PartyRideInvites.SongSpec spec){
+        if(game!=null||importing||librarySyncing)return false;reloadSongs();var s=SONGS.get(spec.id());return s!=null&&s.charts().containsKey(spec.difficulty())&&signature(s.charts().get(spec.difficulty()))==spec.signature();
+    }
+    static boolean invitedStart(PartyRideInvites.SongSpec spec,String id,String host,long wall){
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null||lyricMarkers!=null||lyricPreview||SharedPartyGame.busy()||!partyChartAvailable(spec)){notice("Finish the current game and load the same invited song chart first.");return false;}
+        Song s=SONGS.get(spec.id());Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat before starting.");return false;}
+        stop(false);selectedSong=s.id();install(s,spec.difficulty(),a,id,host,wall);return true;
+    }
+    static void invitedScore(String actor,int score,double accuracy,int combo){if(game!=null&&SCORES.size()<65)SCORES.put(actor,new Result(score,accuracy,combo));}
     private static int signature(RhythmEngine.Chart c){return Objects.hash(c.id(),c.durationMs(),c.difficulty().name(),c.notes());}
     private static boolean host(String actor){return PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(actor)&&p.host());}
     private static boolean member(String actor){return PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(actor));}
     private static Arena alignStartedSeat(Arena a){var player=Minecraft.getInstance().player;if(player==null||a==null)return a;var eye=player.getEyePosition(1f);return new Arena(a.name(),a.scope(),eye.x,eye.y,eye.z,a.yaw(),a.warp());}
     private static boolean inSeat(Arena a){var p=Minecraft.getInstance().player;if(p==null||a==null)return false;var e=p.getEyePosition(1f);double dx=e.x-a.x(),dy=e.y-a.y(),dz=e.z-a.z();return dx*dx+dy*dy+dz*dz<=16;}
     static boolean launch(Difficulty d,boolean shared){
+        if(shared)return PartyRideInvites.open(d);
         if(lyricMarkers!=null||lyricPreview&&finishedAt==0){notice("Save or stop the lyric timing/preview first.");return false;}
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return false;if(game==null)reloadSongs();
         Song s=SONGS.get(selectedSong);if(s==null||!s.charts().containsKey(d)){notice("Choose a supported difficulty.");return false;}
@@ -708,7 +723,7 @@ public final class PartyRhythmRide {
         if(shared){JsonObject j=new JsonObject();j.addProperty("kind","start");j.addProperty("session",id);j.addProperty("song",s.id());j.addProperty("difficulty",d.name());j.addProperty("start",start);j.addProperty("signature",signature(s.charts().get(d)));PartyGamesRelayClient.sendRideEvent(j,true);notice("Invite sent. Riders have 15 seconds to /ride join.");}
         return true;
     }
-    static boolean join(){if(lyricMarkers!=null||lyricPreview&&finishedAt==0){notice("Save or stop the lyric timing/preview first.");return false;}if(!inviteAvailable()){notice("No active ride invitation.");return false;}
+    static boolean join(){if(PartyRideInvites.incomingAvailable())return PartyRideInvites.accept();if(lyricMarkers!=null||lyricPreview&&finishedAt==0){notice("Save or stop the lyric timing/preview first.");return false;}if(!inviteAvailable()){notice("No active ride invitation.");return false;}
         Invite i=invitation;if(game==null)reloadSongs();Song s=SONGS.get(i.id());if(s==null||!s.charts().containsKey(i.difficulty())||signature(s.charts().get(i.difficulty()))!=i.signature()){notice("You need the same song pack and chart version as the host.");return false;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){notice("Leave the other minigame first.");return false;}
         Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat first.");return false;}
@@ -732,9 +747,10 @@ public final class PartyRhythmRide {
         var mc=Minecraft.getInstance();loadHitSound();restoreRideFov(mc);GameViewOverrides.acquire("ride",mc);arena=alignStartedSeat(a);game=new RhythmEngine(s.charts().get(d),d==Difficulty.EASY?390:d==Difficulty.NORMAL?320:230,d==Difficulty.EASY?180:d==Difficulty.NORMAL?145:100,d==Difficulty.EASY?265:d==Difficulty.NORMAL?220:165);tuning=tuneFor(s.id());loadLyricOffsets();lyrics=lyricsFor(s.id());calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;lightTimeline=s.lighting();endGlowZ=visibleGlowEnd(arena);world=mc.level;session=id;sessionHost=host;startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000;audioStarted=false;countdownCue=-1;finishedAt=lastPublish=finishElapsed=0;BURSTS.clear();SCORES.clear();preview=false;down=mouseMask();consumed=down;mc.gui.setScreen(null);
     }
     static void stop(boolean announce){
+        if(announce&&session.isBlank())PartyRideInvites.cancelLobby();
         RideLyricCueAudio.stop();RideLocalAudio.stop();RideHitSound.stopPlaying();
         restoreRideFov(Minecraft.getInstance());
-        if(announce&&!session.isBlank()&&sessionHost.equals(PartyGamesRelayClient.playerId())&&PartyGamesRelayClient.isConnected()){JsonObject j=new JsonObject();j.addProperty("kind","stop");j.addProperty("session",session);PartyGamesRelayClient.sendRideEvent(j,true);}
+        if(PartyRideInvites.inMatch(session))PartyRideInvites.rideStopped(session);else if(announce&&!session.isBlank()&&sessionHost.equals(PartyGamesRelayClient.playerId())&&PartyGamesRelayClient.isConnected()){JsonObject j=new JsonObject();j.addProperty("kind","stop");j.addProperty("session",session);PartyGamesRelayClient.sendRideEvent(j,true);}
         if(audio!=null){try{Minecraft.getInstance().getSoundManager().stop(audio);}catch(RuntimeException ignored){}audio=null;}
         game=null;lyrics=List.of();calibrating=false;recording=false;lyricMarkers=null;lyricPreview=false;lyricAudioStartNano=0;RECORDED.clear();recordingDifficulty=null;calibrationKeys=0;tuning=RideTuning.DEFAULT;lightTimeline=RhythmRideEffects.Timeline.EMPTY;arena=null;world=null;session=sessionHost="";finishedAt=finishElapsed=0;BURSTS.clear();SCORES.clear();consumed=down=0;
     }
@@ -756,11 +772,11 @@ public final class PartyRhythmRide {
     }
     private static void loadHitSound(){
         if(hitSoundLoaded)return;hitSoundLoaded=true;
-        try{if(!Files.isRegularFile(HIT_SOUND_FILE,LinkOption.NOFOLLOW_LINKS)||Files.size(HIT_SOUND_FILE)>2048)return;
+        try{if(!Files.isRegularFile(HIT_SOUND_FILE,LinkOption.NOFOLLOW_LINKS)||Files.size(HIT_SOUND_FILE)>2048){RideHitSound.prepare("",hitSoundVolume,PartyRhythmRide::notice);return;}
             JsonObject data=JsonParser.parseString(Files.readString(HIT_SOUND_FILE)).getAsJsonObject();
             if(data.has("volume"))hitSoundVolume=Math.max(0,Math.min(100,data.get("volume").getAsInt()));
-            String custom=data.has("custom")?data.get("custom").getAsString():"";if(RideHitSound.validName(custom)){customHitSound=custom;RideHitSound.prepare(customHitSound,hitSoundVolume,PartyRhythmRide::notice);}
-        }catch(Exception ignored){}
+            String custom=data.has("custom")?data.get("custom").getAsString():"";if(RideHitSound.validName(custom))customHitSound=custom;
+        }catch(Exception ignored){}RideHitSound.prepare(customHitSound,hitSoundVolume,PartyRhythmRide::notice);
     }
     private static int hitSoundStatus(FabricClientCommandSource src){
         loadHitSound();return message(src,"Rhythm Ride hit sound "+hitSoundVolume+"% • "+RideHitSound.status(customHitSound)+" • 0 mutes it; preview tests it.",true);
@@ -768,7 +784,7 @@ public final class PartyRhythmRide {
     private static int setHitSound(FabricClientCommandSource src,int volume){
         loadHitSound();int previous=hitSoundVolume;hitSoundVolume=Math.max(0,Math.min(100,volume));
         if(!saveHitSound()){hitSoundVolume=previous;return message(src,"Could not save hit sound volume; previous setting kept.",false);}
-        if(!customHitSound.isBlank())RideHitSound.prepare(customHitSound,hitSoundVolume,PartyRhythmRide::notice);
+        RideHitSound.prepare(customHitSound,hitSoundVolume,PartyRhythmRide::notice);
         return hitSoundStatus(src);
     }
     private static boolean saveHitSound(){Path temp=null;
@@ -783,12 +799,12 @@ public final class PartyRhythmRide {
         loadHitSound();String previous=customHitSound;String next=name.strip();
         if(!next.isEmpty()&&(!RideHitSound.validName(next)||!RideHitSound.choices().contains(next)))return message(src,"Put a .ogg or .wav file inside "+RideHitSound.DIR+" first (2 MB, up to 2 seconds).",false);
         customHitSound=next;if(!saveHitSound()){customHitSound=previous;return message(src,"Could not save custom hit sound; previous setting kept.",false);}
-        if(next.isEmpty()){RideHitSound.clear();return message(src,"Built-in hit effect restored.",true);}
+        if(next.isEmpty()){RideHitSound.prepare("",hitSoundVolume,PartyRhythmRide::notice);return message(src,"Original crash-sweep hit effect restored.",true);}
         RideHitSound.prepare(next,hitSoundVolume,PartyRhythmRide::notice);return message(src,"Preparing local hit sound "+next+". Built-in effect stays available if loading fails.",true);
     }
     /** Local slash + crisp snap on successful virtual slices only; a tiny extra sparkle for PERFECT. */
     private static void playSlice(int side,boolean perfect){
-        loadHitSound();if(hitSoundVolume==0)return;if(!customHitSound.isBlank()&&RideHitSound.play(customHitSound,hitSoundVolume))return;float volume=hitSoundVolume/100f;
+        loadHitSound();if(hitSoundVolume==0)return;if(RideHitSound.play(customHitSound,hitSoundVolume))return;float volume=hitSoundVolume/100f;
         try{var manager=Minecraft.getInstance().getSoundManager();
             manager.play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft","entity.player.attack.sweep")),side==0?1.13f:1.24f,.95f*volume));
             manager.play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft","ui.button.click")),side==0?1.48f:1.62f,.20f*volume));
@@ -803,7 +819,7 @@ public final class PartyRhythmRide {
     static void tick(Minecraft mc){
         RideLyricCueAudio.tick(mc);
         if(game==null)return;
-        if(mc.level!=world||mc.player==null||(!lyricOnly()&&!inSeat(arena))||!session.isBlank()&&(!PartyGamesRelayClient.isConnected()||!host(sessionHost))){stop(false);notice("Ride ended because you left the seat or party.");return;}
+        if(mc.level!=world||mc.player==null||(!lyricOnly()&&!inSeat(arena))||!session.isBlank()&&(PartyRideInvites.inMatch(session)?!PartyRideInvites.connected(session):(!PartyGamesRelayClient.isConnected()||!host(sessionHost)))){stop(false);notice("Ride ended because you left the seat or party.");return;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){stop(false);return;}
         if(calibrating||recording||lyricMarkers!=null){calibrationInput(mc);if(game==null)return;}
         if(!lyricOnly()&&finishedAt==0)GameViewOverrides.acquire("ride",mc);
@@ -828,8 +844,8 @@ public final class PartyRhythmRide {
         if(finishedAt>0&&System.currentTimeMillis()-finishedAt>30000)stop(false);
     }
     private static void publish(boolean finish){
-        if(session.isBlank()||!PartyGamesRelayClient.isConnected()||game==null)return;
-        JsonObject j=new JsonObject();j.addProperty("kind","score");j.addProperty("session",session);j.addProperty("score",game.score());j.addProperty("accuracy",game.accuracy());j.addProperty("combo",game.bestCombo());j.addProperty("finished",finish);PartyGamesRelayClient.sendRideEvent(j,false);
+        if(session.isBlank()||game==null)return;
+        JsonObject j=new JsonObject();j.addProperty("kind","score");j.addProperty("session",session);j.addProperty("score",game.score());j.addProperty("accuracy",game.accuracy());j.addProperty("combo",game.bestCombo());j.addProperty("finished",finish);if(PartyRideInvites.inMatch(session))PartyRideInvites.publish(j);else if(PartyGamesRelayClient.isConnected())PartyGamesRelayClient.sendRideEvent(j,false);
     }
     public static void receive(String actor,JsonObject j){
         try{if(!PartyGamesRelayClient.isConnected()||!member(actor)||j==null)return;String kind=j.get("kind").getAsString(),id=j.get("session").getAsString();UUID.fromString(id);
@@ -840,6 +856,7 @@ public final class PartyRhythmRide {
     }
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(String rootName){
         var root=ClientCommands.literal(rootName).executes(c->{open();return 1;});
+        root.then(PartyRideInvites.command()).then(ClientCommands.literal("accept").executes(c->PartyRideInvites.accept()?1:0)).then(ClientCommands.literal("decline").executes(c->PartyRideInvites.decline()?1:0)).then(ClientCommands.literal("cancelinvite").executes(c->PartyRideInvites.cancelLobby()?1:0));
         if(rootName.equals("rhythm"))root.then(commands("ride"));
         for(boolean shared:new boolean[]{false,true}){
             var play=ClientCommands.literal(shared?"party":"start").executes(c->launch(availableDifficulty(Difficulty.NORMAL),shared)?1:0);
@@ -880,7 +897,7 @@ public final class PartyRhythmRide {
                 .suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(RideHitSound.choices(),b))
                 .executes(ctx->chooseHitSound(ctx.getSource(),StringArgumentType.getString(ctx,"filename")))))
             .then(ClientCommands.literal("default").executes(c->chooseHitSound(c.getSource(),"")))
-            .then(ClientCommands.literal("reload").executes(c->{loadHitSound();if(customHitSound.isBlank())return hitSoundStatus(c.getSource());RideHitSound.prepare(customHitSound,hitSoundVolume,PartyRhythmRide::notice);return message(c.getSource(),"Reloading local hit effect.",true);}))
+            .then(ClientCommands.literal("reload").executes(c->{loadHitSound();RideHitSound.prepare(customHitSound,hitSoundVolume,PartyRhythmRide::notice);return message(c.getSource(),"Reloading local hit effect.",true);}))
             .then(ClientCommands.literal("mute").executes(c->setHitSound(c.getSource(),0)))
             .then(ClientCommands.literal("reset").executes(c->setHitSound(c.getSource(),DEFAULT_HIT_SOUND)))
             .then(ClientCommands.literal("preview").executes(c->{loadHitSound();if(hitSoundVolume==0)return message(c.getSource(),"Hit sound is muted.",false);playSlice(0,true);return message(c.getSource(),"Perfect-hit sound preview.",true);}))
@@ -1084,7 +1101,7 @@ public final class PartyRhythmRide {
         if(t>=0)lyricHud(g,t);
         if(t>=0)timingGuide(g,t);
         if(t>=0)subtitleHud(g,t);
-        if(!session.isBlank()){int y=38;var rows=new ArrayList<>(SCORES.entrySet());rows.sort((a,b)->Integer.compare(b.getValue().score(),a.getValue().score()));for(var row:rows.stream().limit(5).toList()){String n=PartyGamesRelayClient.players().stream().filter(p->p.id().equals(row.getKey())).map(p->p.name()).findFirst().orElse("Rider");g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(n+" "+row.getValue().score(),w/3)),4,y,WHITE);y+=11;}}
+        if(!session.isBlank()){int y=38;var rows=new ArrayList<>(SCORES.entrySet());rows.sort((a,b)->Integer.compare(b.getValue().score(),a.getValue().score()));for(var row:rows.stream().limit(5).toList()){String n=PartyRideInvites.inMatch(session)?PartyRideInvites.peerName(row.getKey()):PartyGamesRelayClient.players().stream().filter(p->p.id().equals(row.getKey())).map(p->p.name()).findFirst().orElse("Rider");g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(n+" "+row.getValue().score(),w/3)),4,y,WHITE);y+=11;}}
         g.centeredText(mc.font,Component.literal(recording?"CLICK RED OR BLUE ON THE BEAT • ENTER SAVE":calibrating?"←/→ delay • ↑/↓ speed • R reset • ENTER save":"LEFT CLICK • RED    HIT AT THE RINGS    RIGHT CLICK • BLUE"),cx,h-10,WHITE);
     }
     /** Real world mode: geometry is camera-relative via the existing render stack. */

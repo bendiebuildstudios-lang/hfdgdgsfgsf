@@ -21,10 +21,12 @@ final class RideHitSound {
     private static long generation;
     private static List<Clip> clips=List.of();
     private static int next,readyPercent;
-    private static boolean loading;
+    private static boolean loading,usingFallback;
     private static String ready="";
     private RideHitSound(){}
     private record Pcm(AudioFormat format,byte[] data){}
+    private record Prepared(List<Clip> clips,boolean fallback){}
+    private static Pcm builtIn()throws IOException{return new Pcm(pcmFormat(RideSweepPcm.RATE,1),RideSweepPcm.make());}
     static boolean validName(String name){
         if(name==null||name.isBlank()||name.length()>100||name.equals(".")||name.equals("..")||name.chars().anyMatch(c->c<32||c==127)||name.contains("/")||name.contains("\\")||name.contains(":"))return false;
         String lower=name.toLowerCase(Locale.ROOT);return lower.endsWith(".ogg")||lower.endsWith(".wav");
@@ -40,30 +42,30 @@ final class RideHitSound {
         catch(IOException ignored){return List.of();}
     }
     static synchronized String status(String name){
-        if(name==null||name.isBlank())return "built-in effect";
-        return name+(loading?" (loading; built-in fallback until ready)":name.equals(ready)&&!clips.isEmpty()?" (ready)":" (unavailable; built-in fallback)");
+        if(name==null||name.isBlank())return "original crash-sweep"+(loading?" (loading)":!clips.isEmpty()?" (ready)":" (vanilla fallback)");
+        return name+(loading?" (loading; built-in fallback until ready)":name.equals(ready)&&!clips.isEmpty()?(usingFallback?" (original crash-sweep fallback)":" (ready)"):" (unavailable; built-in fallback)");
     }
     static synchronized void stopPlaying(){for(Clip c:clips)try{c.stop();c.setFramePosition(0);}catch(RuntimeException ignored){}}
     static synchronized void clear(){
-        generation++;ready="";loading=false;next=0;for(Clip c:clips)try{c.stop();c.close();}catch(RuntimeException ignored){}clips=List.of();
+        generation++;ready="";loading=false;usingFallback=false;next=0;for(Clip c:clips)try{c.stop();c.close();}catch(RuntimeException ignored){}clips=List.of();
     }
     static void prepare(String name,int percent,Consumer<String> notice){
-        final long token;synchronized(RideHitSound.class){clear();if(name==null||name.isBlank())return;token=++generation;loading=true;}
+        final long token;synchronized(RideHitSound.class){clear();token=++generation;loading=true;}
         Minecraft mc=Minecraft.getInstance();
         CompletableFuture.supplyAsync(()->{
             try{
-                Path p=checked(name);byte[] bytes;try(InputStream in=Files.newInputStream(p,LinkOption.NOFOLLOW_LINKS)){bytes=in.readNBytes(MAX_FILE+1);}
-                if(bytes.length==0||bytes.length>MAX_FILE)throw new IOException("Effect missing or larger than 2 MB");
-                Pcm pcm=name.toLowerCase(Locale.ROOT).endsWith(".ogg")?ogg(bytes):wav(bytes);RideHitGain.apply(pcm.data(),percent);
+                Pcm pcm;boolean fallback=false;
+                if(name==null||name.isBlank())pcm=builtIn();else try{Path p=checked(name);byte[] bytes;try(InputStream in=Files.newInputStream(p,LinkOption.NOFOLLOW_LINKS)){bytes=in.readNBytes(MAX_FILE+1);}if(bytes.length==0||bytes.length>MAX_FILE)throw new IOException("Effect missing or larger than 2 MB");pcm=name.toLowerCase(Locale.ROOT).endsWith(".ogg")?ogg(bytes):wav(bytes);}catch(Exception|LinkageError ex){pcm=builtIn();fallback=true;}
+                RideHitGain.apply(pcm.data(),percent);
                 ArrayList<Clip> opened=new ArrayList<>();
-                try{for(int i=0;i<3;i++){Clip clip=null;try{clip=AudioSystem.getClip();clip.open(pcm.format(),pcm.data(),0,pcm.data().length);opened.add(clip);}catch(Exception ex){if(clip!=null)clip.close();if(opened.isEmpty())throw ex;break;}}return List.copyOf(opened);}
+                try{for(int i=0;i<4;i++){Clip clip=null;try{clip=AudioSystem.getClip();clip.open(pcm.format(),pcm.data(),0,pcm.data().length);opened.add(clip);}catch(Exception ex){if(clip!=null)clip.close();if(opened.isEmpty())throw ex;break;}}return new Prepared(List.copyOf(opened),fallback);}
                 catch(Exception ex){for(Clip clip:opened)clip.close();throw ex;}
             }catch(Exception|LinkageError ex){throw new java.util.concurrent.CompletionException(ex);}
         }).whenComplete((result,error)->mc.execute(()->{
             synchronized(RideHitSound.class){
-                if(token!=generation){if(result!=null)for(Clip clip:result)clip.close();return;}
+                if(token!=generation){if(result!=null)for(Clip clip:result.clips())clip.close();return;}
                 loading=false;if(error!=null){notice.accept("Custom hit sound unavailable; using built-in effect.");return;}
-                clips=result;ready=name;readyPercent=percent;next=0;notice.accept("Custom hit sound ready: "+name);
+                clips=result.clips();usingFallback=result.fallback();ready=name==null?"":name;readyPercent=percent;next=0;if(usingFallback)notice.accept("Custom hit sound unavailable; using original crash-sweep.");else if(name!=null&&!name.isBlank())notice.accept("Custom hit sound ready: "+name);
             }
         }));
     }
