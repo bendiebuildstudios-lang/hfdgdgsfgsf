@@ -74,7 +74,7 @@ assert 'static boolean hasAuthoredLights(String id,Difficulty d)' in r
 ui=(p/'PartyRhythmRideScreen.java').read_text()
 assert 'preferredLights(song,d,variants)' in ui and 'selectFilmView(id,view)' in ui and 'RideScenery.IMMERSIVE,RideScenery.MEGAPARTY,RideScenery.WORLD' in ui
 assert 'draw2D((x,y,bw,bh,c)->rect(g,x,y,bw,bh,c),w,h,t,renderLights)' in r
-assert 'draw3D(scenicSink,t,renderLights)' in r
+assert 'draw3D(rawScenicSink,t,renderLights)' in r
 assert 'MAX_EXCERPT_MS=12000,MAX_PREVIEW_MS=20000' in a
 assert 'end-start>(previewLoop?MAX_PREVIEW_MS:MAX_EXCERPT_MS)' in a
 assert 'start+RideLyricCueAudio.MAX_PREVIEW_MS' in r

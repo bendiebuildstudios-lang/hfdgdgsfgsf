@@ -1,5 +1,6 @@
 package uk.bendiebuildstudios.partygames.mixin;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
@@ -31,6 +32,7 @@ public abstract class HungerHandMixin {
     @Unique private boolean partyGames$replaceOff;
     @Unique private boolean partyGames$gunFit;
     @Unique private boolean partyGames$rideFit;
+    @Unique private boolean partyGames$rideSharedPose;
     @Inject(method="submitHandsWithItems",at=@At("HEAD"),cancellable=true)
     private void partyGames$heldModel(float partial,PoseStack pose,SubmitNodeCollector collector,LocalPlayer player,int light,CallbackInfo ci){
         HungerBowVisual.end();
@@ -59,7 +61,8 @@ public abstract class HungerHandMixin {
     private void partyGames$rideSwing(Args args){
         if(!PartyRhythmRideCosmetics.overrideHands()||!(args.get(0) instanceof LocalPlayer player))return;
         InteractionHand hand=args.get(3);float vanilla=args.get(4);
-        args.set(4,PartyRhythmRideCosmetics.swingProgress(player,hand,vanilla));args.set(6,0f);
+        // Both the arm and model use a single outer pose below; vanilla swing is idle.
+        args.set(4,0f);args.set(6,0f);
     }
     /** Render the real skinned player arm through the vanilla arm renderer, even
      * with an empty hand. Ordinary held items continue through their vanilla pose. */
@@ -78,16 +81,22 @@ public abstract class HungerHandMixin {
             return;
         }
         HumanoidArm main=player.getMainArm(),arm=hand==InteractionHand.MAIN_HAND?main:(main==HumanoidArm.LEFT?HumanoidArm.RIGHT:HumanoidArm.LEFT);
-        pose.pushPose();
-        renderPlayerArm(pose,collector,light,equip,swing,arm);
-        pose.popPose();
+        float progress=player instanceof LocalPlayer local?PartyRhythmRideCosmetics.swingProgress(local,hand,0f):0f;
+        float hit=(float)Math.sin(Math.PI*Math.min(1f,progress));
+        float sign=arm==HumanoidArm.LEFT?-1f:1f;
+        pose.pushPose();partyGames$rideSharedPose=true;
+        pose.translate(-sign*.07f*hit,-.18f*hit,-.22f*hit);
+        pose.mulPose(Axis.XP.rotationDegrees(-32f*hit));
+        pose.mulPose(Axis.ZP.rotationDegrees(sign*12f*hit));
+        pose.pushPose();renderPlayerArm(pose,collector,light,0f,0f,arm);pose.popPose();
         // The normal main-hand empty path would draw that arm a second time.
-        if(item.isEmpty()){ci.cancel();return;}
+        if(item.isEmpty()){pose.popPose();partyGames$rideSharedPose=false;ci.cancel();return;}
         partyGames$rideFit=PartyRhythmRideCosmetics.pushHeldFit(pose,arm);
     }
     @Inject(method="submitArmWithItem",at=@At("RETURN"))
     private void partyGames$restoreGunFit(AbstractClientPlayer player,float partial,float pitch,InteractionHand hand,float swing,ItemStack item,float equip,PoseStack pose,SubmitNodeCollector collector,int light,CallbackInfo ci){
         if(partyGames$rideFit){pose.popPose();partyGames$rideFit=false;}
+        if(partyGames$rideSharedPose){pose.popPose();partyGames$rideSharedPose=false;}
         if(partyGames$gunFit){pose.popPose();partyGames$gunFit=false;}
     }
     /** A bow/map in the real inventory must not suppress the virtual second hand. */

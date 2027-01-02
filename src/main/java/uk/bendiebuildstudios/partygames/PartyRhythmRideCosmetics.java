@@ -133,9 +133,8 @@ public final class PartyRhythmRideCosmetics {
     public static void swing(int side){
         var mc=Minecraft.getInstance();if(side<0||side>1||mc.player==null||!PartyRhythmRide.controlsActive())return;
         refreshWorld(mc);swingAt[side]=System.nanoTime();
-        boolean main=side==0?mainIsLeft(mc.player):!mainIsLeft(mc.player);
-        // Two-argument inherited swing animates locally; no interaction or animation packet is sent.
-        mc.player.swing(main?InteractionHand.MAIN_HAND:InteractionHand.OFF_HAND,false);
+        // Cosmetic-only swing clock: do not animate the actual avatar or touch its wardrobe state.
+        // The hand/model renderer and 2D HUD consume swingAt directly.
     }
     private static float swingProgress(int side){
         if(swingAt[side]==Long.MIN_VALUE)return 0f;double age=(System.nanoTime()-swingAt[side])/1_000_000.0;
