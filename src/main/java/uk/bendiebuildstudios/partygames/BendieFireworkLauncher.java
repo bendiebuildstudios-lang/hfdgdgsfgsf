@@ -59,7 +59,7 @@ public final class BendieFireworkLauncher {
             .then(ClientCommands.literal("self").executes(c->{if(!equipped())return 0;resetPortrait();return 1;}))
             .then(ClientCommands.literal("heads").executes(c->{
                 if(!equipped()){c.getSource().sendFeedback(Component.literal("§eEquip the Bendie Launcher first."));return 0;}
-                Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new BendiePortraitPicker()));return 1;
+                return PartyGamesClient.deferCommandScreen(()->Minecraft.getInstance().gui.setScreen(new BendiePortraitPicker()));
             }))
             .then(ClientCommands.literal("saveall").executes(c->saveAllHeads()))
             .then(ClientCommands.literal("forget").then(ClientCommands.argument("name",StringArgumentType.word())

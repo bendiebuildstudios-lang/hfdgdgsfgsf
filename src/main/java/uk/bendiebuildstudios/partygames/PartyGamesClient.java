@@ -32,7 +32,7 @@ public final class PartyGamesClient implements ClientModInitializer {
     // until the end of a client tick so its close cannot clear the new menu.
     private static final java.util.concurrent.atomic.AtomicReference<Runnable> COMMAND_SCREEN =
         new java.util.concurrent.atomic.AtomicReference<>();
-    private static int deferCommandScreen(Runnable action){COMMAND_SCREEN.set(action);return 1;}
+    static int deferCommandScreen(Runnable action){COMMAND_SCREEN.set(action);return 1;}
     private static int openCommandDestination(MenuCommandRouting.Destination destination){
         return deferCommandScreen(()->{
             switch(destination){

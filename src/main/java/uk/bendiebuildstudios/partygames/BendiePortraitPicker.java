@@ -20,6 +20,15 @@ final class BendiePortraitPicker extends Screen{
     private int pages(){return Math.max(1,(heads().size()+rows-1)/rows);}
     private void pick(String name){
         saved=name;submitted=BendieFireworkLauncher.chooseName(name);
+        // Fetch only the displayed page of public skins, through the existing bounded resolver.
+        var listed=heads();
+        for(int i=page*rows;i<Math.min((page+1)*rows,listed.size());i++){
+            String name=listed.get(i);
+            if(BendieSavedHeads.texture(name)==null){
+                var resolved=PartyLobbySkins.portrait(name);
+                if(resolved.ready())BendieSavedHeads.cache(name,resolved.skin().body().texturePath());
+            }
+        }
         if(submitted&&!BendieFireworkLauncher.selecting())Minecraft.getInstance().gui.setScreen(null);
     }
     private void rebuild(){if(input!=null)saved=input.getValue();clearWidgets();init();}
@@ -28,7 +37,7 @@ final class BendiePortraitPicker extends Screen{
     }
     @Override protected void init(){
         w=Math.min(304,width-20);x=(width-w)/2;y=12;
-        rows=Math.max(1,Math.min(8,(height-132)/20));page=Math.max(0,Math.min(page,pages()-1));
+        rows=Math.max(1,Math.min(8,(height-146)/20));page=Math.max(0,Math.min(page,pages()-1));
         input=new EditBox(font,x+7,y+28,w-14-74,20,Component.literal("Minecraft username"));
         input.setMaxLength(16);input.setValue(saved);addRenderableWidget(input);
         choose=Button.builder(Component.literal("SELECT"),b->pick(input.getValue().trim())).bounds(x+w-77,y+28,70,20).build();addRenderableWidget(choose);

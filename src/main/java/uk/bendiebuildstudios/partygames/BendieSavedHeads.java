@@ -44,6 +44,7 @@ final class BendieSavedHeads {
     }
     static List<String> names(){load();return List.copyOf(names.values());}
     static Identifier texture(String name){load();return valid(name)?textures.get(key(name)):null;}
+    static void cache(String name,Identifier texture){load();if(valid(name)&&texture!=null&&names.containsKey(key(name)))textures.put(key(name),texture);}
     /** Capture a resolved real texture. Keep the name even after reconnect/restart. */
     static boolean remember(String name,Identifier texture){
         load();if(!valid(name)||(!names.containsKey(key(name))&&names.size()>=LIMIT))return false;
