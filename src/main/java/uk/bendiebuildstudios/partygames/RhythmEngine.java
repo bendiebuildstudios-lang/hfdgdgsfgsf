@@ -41,6 +41,7 @@ final class RhythmEngine {
     private Note lastHitNote;
     RhythmEngine(Chart chart){this(chart,chart.difficulty().window,chart.difficulty().perfect,chart.difficulty().good);}
     RhythmEngine(Chart chart,int window,int perfectWindow,int goodWindow){this.chart=chart;this.window=window;this.perfectWindow=perfectWindow;this.goodWindow=goodWindow;state=new byte[chart.notes().size()];}
+    int window(){return window;}
     int perfectWindow(){return perfectWindow;}
     Chart chart(){return chart;}
     void tick(long ms){
@@ -66,6 +67,21 @@ final class RhythmEngine {
         if(pick<0){award(Hit.WRONG,lane,now);return Hit.WRONG;}
         Hit h=distance<=perfectWindow?Hit.PERFECT:distance<=goodWindow?Hit.GOOD:Hit.OK;
         state[pick]=1;lastHitNote=chart.notes().get(pick);award(h,lane,now);return h;
+    }
+    /** Score the exact visible note identified by virtual world-space aim (not another note in its lane). */
+    Hit pressNote(int lane,long noteMs,long ms){
+        lastHitNote=null;
+        if(lane<0||lane>1||ms<0||ms>chart.durationMs()+window||finished())return null;
+        tick(ms);
+        for(int i=cursor;i<state.length;i++){
+            Note n=chart.notes().get(i);long d=n.ms()-now;
+            if(d>window)break;
+            if(state[i]!=0||n.lane()!=lane||n.ms()!=noteMs||Math.abs(d)>window)continue;
+            long distance=Math.abs(d);
+            Hit result=distance<=perfectWindow?Hit.PERFECT:distance<=goodWindow?Hit.GOOD:Hit.OK;
+            state[i]=1;lastHitNote=n;award(result,lane,now);return result;
+        }
+        award(Hit.WRONG,lane,now);return Hit.WRONG;
     }
     private void award(Hit result,int lane,long ms){
         feedback=result;feedbackLane=lane;feedbackAt=ms;laneFeedback[lane]=result;laneFeedbackAt[lane]=ms;

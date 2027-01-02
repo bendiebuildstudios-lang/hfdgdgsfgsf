@@ -14,8 +14,9 @@ import net.minecraft.network.chat.Component;
 final class PartyRideInvites {
     static final int MAX_RIDERS=8;
     private static final long INVITE_MS=90_000, ACCEPT_MS=120_000, SPACING_MS=2200;
-    record SongSpec(String id,String title,PartyRhythmRide.Difficulty difficulty,int signature){
-        SongSpec{if(!validSong(id)||difficulty==null)throw new IllegalArgumentException("Invalid song invitation");title=clean(title);if(title.isBlank())title=id;}
+    record SongSpec(String id,String title,PartyRhythmRide.Difficulty difficulty,int signature,PartyRhythmRide.ControlMode controls){
+        SongSpec(String id,String title,PartyRhythmRide.Difficulty difficulty,int signature){this(id,title,difficulty,signature,PartyRhythmRide.ControlMode.CLASSIC);}
+        SongSpec{if(!validSong(id)||difficulty==null||controls==null)throw new IllegalArgumentException("Invalid song invitation");title=clean(title);if(title.isBlank())title=id;}
     }
     record Guest(String id,String name,String status){}
     private enum State{QUEUED,INVITED,ACCEPTED,DECLINED,BUSY,OFFLINE,EXPIRED}
@@ -102,7 +103,7 @@ final class PartyRideInvites {
         PartyExperienceRelay.event("ride_invite",to,"payload",kind+":"+j.toString());
     }
     private static void sendInvite(Sent guest){
-        var j=base(lobby,guest.ticket());j.addProperty("song",offer.id());j.addProperty("title",offer.title());j.addProperty("difficulty",offer.difficulty().name());j.addProperty("signature",offer.signature());
+        var j=base(lobby,guest.ticket());j.addProperty("song",offer.id());j.addProperty("title",offer.title());j.addProperty("difficulty",offer.difficulty().name());j.addProperty("signature",offer.signature());j.addProperty("controls",offer.controls().name());
         send("invite",guest.id(),j);
     }
     private static void clearLobby(){offer=null;lobby=owner="";SENT.clear();}
@@ -182,9 +183,9 @@ final class PartyRideInvites {
             if(kind.equals("invite")){
                 if(incoming!=null&&incoming.ticket().equals(ticket))return;
                 if(offer!=null||incomingAvailable()||anotherExperience()){send("busy",actor,base(session,ticket));retire(ticket);return;}
-                var song=new SongSpec(j.get("song").getAsString(),clean(j.get("title").getAsString()),PartyRhythmRide.Difficulty.valueOf(j.get("difficulty").getAsString()),j.get("signature").getAsInt());
+                var song=new SongSpec(j.get("song").getAsString(),clean(j.get("title").getAsString()),PartyRhythmRide.Difficulty.valueOf(j.get("difficulty").getAsString()),j.get("signature").getAsInt(),PartyRhythmRide.parseControlMode(j));
                 incoming=new Incoming(actor,peerName(actor),session,ticket,song,System.currentTimeMillis()+INVITE_MS,false);
-                notice(peerName(actor)+" invited you to "+song.title()+" ("+song.difficulty().name()+"). Type /ride to accept or decline.");
+                notice(peerName(actor)+" invited you to "+song.title()+" ("+song.difficulty().name()+" • "+song.controls().title+"). Type /ride to accept or decline.");
                 var screen=Minecraft.getInstance().gui.screen();if(screen==null||screen instanceof PartyRhythmRideScreen)openIncoming();return;
             }
             if((kind.equals("accept")||kind.equals("decline")||kind.equals("busy"))&&offer!=null&&lobby.equals(session)){
