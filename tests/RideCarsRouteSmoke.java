@@ -43,6 +43,12 @@ public final class RideCarsRouteSmoke {
             need(n[0]>=20&&n[0]<=650,"Bounded geometry: "+n[0]);if(!extreme)scenes.add(hash[0]);
         }
         need(scenes.size()==6,"Six different scenes");
+        for(long t=0;t<180000;t+=173)for(boolean extreme:new boolean[]{false,true}){
+            RideCarsRoute.draw3D((x,y,z,w,h,d,c)->{
+                if(y> -1.67f&&y<.25f&&h<2.2f&&w<2f&&d<4f&&(x>=1.85f&&x+w<4.55f||x+w<=-1.85f&&x> -4.55f))
+                    need(z>=-5.001f&&z+d<=47.001f,"Traffic extends through end wall");
+            },t,180000,extreme,.5);
+        }
         System.out.println("Cars route: integrated pacing, traffic orientation and geometry passed.");
     }
 }

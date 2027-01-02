@@ -91,6 +91,7 @@ jobs:
           bash tests/ride-music-mute-smoke.sh
           bash tests/ride-authored-lights-smoke.sh
           bash tests/ride-escape-smoke.sh
+          bash tests/ride-pause-smoke.sh
           bash tests/ride-pitch-smoke.sh
           bash tests/ride-hit-presentation-smoke.sh
           bash tests/ride-saber-fit-smoke.sh

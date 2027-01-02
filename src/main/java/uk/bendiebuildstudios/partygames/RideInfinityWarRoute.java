@@ -206,10 +206,10 @@ final class RideInfinityWarRoute {
     static void draw3D(RideScenery3D.Boxes p,long time,long duration,boolean extreme,double pulse){
         float width=extreme?15f:12.5f,ceiling=extreme?15:12;
         int sky=color(time,duration,0),horizon=color(time,duration,1),floor=color(time,duration,2);
-        p.add(-width,-1.84f,-4,width*2,.14f,51,floor);
+        p.floor(-width,-1.84f,-4,width*2,.14f,51,floor);
         p.add(-width-.08f,-1.72f,-4,.08f,ceiling,51,sky);p.add(width,-1.72f,-4,.08f,ceiling,51,sky);
         p.add(-width,-1.72f,47,width*2,ceiling,.08f,horizon);p.add(-width,-1.72f,-4.1f,width*2,ceiling,.08f,sky);p.add(-width,ceiling-1.72f,-4,width*2,.08f,51,sky);
-        for(int s:SIDES)p.add(s<0?-width:1.85f,-1.69f,-4,width-1.85f,.035f,51,shade(floor,.85));
+        for(int s:SIDES)p.floor(s<0?-width:1.85f,-1.69f,-4,width-1.85f,.035f,51,shade(floor,.85));
         long first=Math.max(0,(long)Math.floor((Math.max(0,time)*SPEED-4)/SPACING));
         Shape sink=(x,y,z,w,h,d,c)->{if(z+d>=-4&&z<47)p.add(x,y,z,w,h,d,c);};
         for(long n=first;n<=first+4;n++){float z=z(n,time);if(z>=-4&&z<=46)station(sink,n,duration,z,extreme);}

@@ -225,7 +225,7 @@ final class RideClassicRoutes {
     };}
     private static void surround(RideScenery theme,RideScenery3D.Boxes p,long time,boolean extreme){
         int[] pal=palette(theme);float width=theme==RideScenery.SUNSET?(extreme?5.15f:4.78f):(extreme?4.55f:4.18f),ceiling=8.4f;
-        p.add(-width,-1.82f,-3.5f,width*2,.14f,47.5f,pal[2]);
+        p.floor(-width,-1.82f,-3.5f,width*2,.14f,47.5f,pal[2]);
         // Safe inner sky wall, beyond close props but inside the old distant black wall.
         // Four soft height bands provide sky depth without reverting to a black enclosure.
         for(int i=0;i<6;i++){
@@ -236,11 +236,11 @@ final class RideClassicRoutes {
         p.add(-width,ceiling-1.68f,-3.6f,width*2,.05f,47.6f,pal[0]);
         p.add(-width,-1.68f,-3.65f,width*2,ceiling,.05f,pal[0]);
         for(int side:new int[]{-1,1}){
-            float a=side<0?-width:1.73f;p.add(a,-1.66f,-3.5f,width-1.73f,.055f,47.45f,pal[3]);
+            float a=side<0?-width:1.73f;p.floor(a,-1.66f,-3.5f,width-1.73f,.055f,47.45f,pal[3]);
             if(theme==RideScenery.RETRO)arcadeWall(p,side,width,time);
-            p.add(side<0?-1.94f:1.73f,-1.58f,-3.5f,.21f,.075f,47.4f,theme==RideScenery.SUNSET?0xffd0a6a0:theme==RideScenery.RETRO?0xff7765c6:STONE);
+            p.floor(side<0?-1.94f:1.73f,-1.58f,-3.5f,.21f,.075f,47.4f,theme==RideScenery.SUNSET?0xffd0a6a0:theme==RideScenery.RETRO?0xff7765c6:STONE);
             for(int i=0;i<16;i++){float z=(float)(i*3.05+(-Math.max(0,time)*SPEED)%3.05-3.5f);
-                p.add(side<0?-1.70f:1.59f,-1.574f,z,.10f,.014f,.95f,theme==RideScenery.SUNSET?0xfff5c688:theme==RideScenery.RETRO?NEON[(i/3+(side>0?1:0))%5]:0xff817c96);}
+                p.floor(side<0?-1.70f:1.59f,-1.574f,z,.10f,.014f,.95f,theme==RideScenery.SUNSET?0xfff5c688:theme==RideScenery.RETRO?NEON[(i/3+(side>0?1:0))%5]:0xff817c96);}
         }
         // Bright, fixed horizon landmarks within the narrow scenic enclosure.
         far(theme,p,width);
@@ -286,7 +286,7 @@ final class RideClassicRoutes {
     private static float z(long station,long time){return (float)(station*SPACE-Math.max(0,time)*SPEED);}
     private static long first(long time){return Math.max(0,(long)Math.floor(Math.max(0,time)*SPEED/SPACE)-1);}
     static void draw3D(RideScenery theme,RideScenery3D.Boxes target,long time,double pulse,long duration,boolean extreme){
-        int[] count={0};RideScenery3D.Boxes p=(x,y,z,w,h,d,c)->{if(count[0]<650){target.add(x,y,z,w,h,d,c);count[0]++;}};
+        int[] count={0};RideScenery3D.Boxes p=RideScenery3D.counted(target,count,650);
         surround(theme,p,time,extreme);long first=first(time);
         for(long i=first;i<=first+6;i++){
             float zz=z(i,time);if(zz< -3.2f||zz>38.5f)continue;

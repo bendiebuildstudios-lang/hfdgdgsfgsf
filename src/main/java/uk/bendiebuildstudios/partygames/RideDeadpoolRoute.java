@@ -204,12 +204,34 @@ final class RideDeadpoolRoute {
         block(p,cx-.34f,y+1.12f,z+.27f,.11f,.37f,.14f,SHADOW);
         block(p,cx+.34f,y+1.12f,z+.27f,.11f,.37f,.14f,SHADOW);
     }
-    private static void scene(Shape p,Station st,long time){
+    private static Shape inward(Shape p,int side,float cx,float depth,float scale){
+        return (x,y,z,w,h,d,c)->{float xx=side<0?-(z+d):z,zz=side<0?x:-(x+w);
+            p.box(cx+xx*scale,GROUND+y,depth+zz,d*scale,h,w,c);};
+    }
+    static boolean compactStandSafe(){
+        for(int side:new int[]{-1,1}){
+            boolean[] safe={true},front={false};
+            stand(inward((x,y,z,w,h,d,c)->{
+                if(side<0?x< -4.40f||x+w> -1.82f:x<1.82f||x+w>4.40f)safe[0]=false;
+                if(c==RED&&Math.abs(w-.07f*.78f)<.002f&&d>2){front[0]=side<0?x> -3.30f:x<3.30f;}
+            },side,side*3.30f,0,.78f));
+            if(!safe[0]||!front[0])return false;
+        }
+        return true;
+    }
+    private static void scene(Shape p,Station st,long time){scene(p,st,time,false);}
+    private static void scene(Shape p,Station st,long time,boolean spatial){
         Set kind=LOCATIONS[st.chapter][st.slot];
         float center=st.side*5.85f;
         // Dense, organized scene set along the same street. Character has its own
         // inner sidewalk lane, separated from the architecture and the notes.
         Shape q=(x,y,z,w,h,d,c)->p.box(center+x,GROUND+y,st.z+z,w,h,d,c);
+        if(spatial&&kind!=Set.TRAIN&&kind!=Set.FOOD_TRUCK){
+            // Source storefront fronts point -Z. A true quarter turn places
+            // the left frontage at +X, the right frontage at -X; no mirror.
+            float cx=st.side*(kind==Set.STAND?3.30f:5.85f),scale=kind==Set.STAND?.78f:1f;
+            q=inward(p,st.side,cx,st.z,scale);
+        }
         set(q,kind,st.chapter,st.index);
         // Small lamp/planter gives every street a coherent repeating streetscape.
         float inner=st.side*3.36f;
@@ -234,20 +256,20 @@ final class RideDeadpoolRoute {
     static void draw3D(RideScenery3D.Boxes sink,long time,long duration,boolean extreme,double pulse){
         int sky=palette(SKY,time,duration),horizon=palette(HORIZON,time,duration),ground=palette(GROUND_COLORS,time,duration);
         float width=extreme?17f:15f,ceiling=15.5f,far=62;
-        sink.add(-width,GROUND-.14f,-6,width*2,.14f,far+6,ground);
+        sink.floor(-width,GROUND-.14f,-6,width*2,.14f,far+6,ground);
         sink.add(-width-.08f,GROUND,-6,.08f,ceiling,far+6,sky);sink.add(width,GROUND,-6,.08f,ceiling,far+6,sky);
         sink.add(-width,GROUND,far,width*2,ceiling,.08f,horizon);
         sink.add(-width,GROUND,-6.08f,width*2,ceiling,.08f,sky);
         sink.add(-width,GROUND+ceiling,-6,width*2,.08f,far+6,sky);
         for(int side:new int[]{-1,1}){
             float x=side<0?-width:ROAD_EDGE;
-            sink.add(x,GROUND-.05f,-6,width-ROAD_EDGE,.05f,far+6,0xff69616a);
-            sink.add((side<0?-ROAD_EDGE-.12f:ROAD_EDGE),GROUND-.02f,-6,.12f,.05f,far+6,STEEL);
+            sink.floor(x,GROUND-.05f,-6,width-ROAD_EDGE,.05f,far+6,0xff69616a);
+            sink.floor((side<0?-ROAD_EDGE-.12f:ROAD_EDGE),GROUND-.02f,-6,.12f,.05f,far+6,STEEL);
         }
         skyline(sink::add,time,duration,extreme);
         for(var st:stations(time,duration)){
             double haze=Math.max(0,Math.min(.93,(st.z-42)/16.0));
-            scene((x,y,z,w,h,d,c)->sink.add(x,y,z,w,h,d,mix(c,horizon,haze)),st,time);
+            scene((x,y,z,w,h,d,c)->sink.add(x,y,z,w,h,d,mix(c,horizon,haze)),st,time,true);
         }
     }
     private static double k(float z){return 7.0/(7.0+Math.max(0,z));}

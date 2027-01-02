@@ -8,11 +8,24 @@ import java.util.EnumMap;
  * Local coordinates match the ride arena: +Z forwards, floor Y=-1.7, rails within |X|<1.5.
  * Each side contains at most six repeating scenic stations. Every motif has physical depth. */
 final class RideScenery3D {
-    @FunctionalInterface interface Boxes {void add(float x,float y,float z,float width,float height,float depth,int color);}
+    @FunctionalInterface interface Boxes {void add(float x,float y,float z,float width,float height,float depth,int color);
+        default void floor(float x,float y,float z,float width,float height,float depth,int color){add(x,y,z,width,height,depth,color);}
+    }
     private static final int[] CANDY={0xfffa78b8,0xffb69aed,0xff80e4dc,0xffffd18e};
     private static final int[] NEON={0xffff5bd7,0xff40e9ea,0xffffc654,0xffab7fff,0xff8af67a};
     private static final int[] SIDES={-1,1};
-    private record Box(float x,float y,float z,float w,float h,float d,int c){void emit(Boxes p,float dz){p.add(x,y,z+dz,w,h,d,c);}}
+    private record Box(float x,float y,float z,float w,float h,float d,int c,boolean ground){
+        Box(float x,float y,float z,float w,float h,float d,int c){this(x,y,z,w,h,d,c,false);}
+        void emit(Boxes p,float dz){if(ground)p.floor(x,y,z+dz,w,h,d,c);else p.add(x,y,z+dz,w,h,d,c);}
+    }
+    private static Boxes caching(List<Box> items){
+        return new Boxes(){public void add(float x,float y,float z,float w,float h,float d,int c){items.add(new Box(x,y,z,w,h,d,c));}
+            public void floor(float x,float y,float z,float w,float h,float d,int c){items.add(new Box(x,y,z,w,h,d,c,true));}};
+    }
+    static Boxes counted(Boxes target,int[] count,int limit){
+        return new Boxes(){public void add(float x,float y,float z,float w,float h,float d,int c){if(count[0]<limit){target.add(x,y,z,w,h,d,c);count[0]++;}}
+            public void floor(float x,float y,float z,float w,float h,float d,int c){if(count[0]<limit){target.floor(x,y,z,w,h,d,c);count[0]++;}}};
+    }
     private record Station(int index,List<Box> boxes){}
     private record Geometry(List<Box> fixed,List<Station> stations){}
     private static final EnumMap<RideScenery,Geometry> CACHE=new EnumMap<>(RideScenery.class),EXTREME_CACHE=new EnumMap<>(RideScenery.class);
@@ -85,7 +98,7 @@ final class RideScenery3D {
         // Extend the original 22-block walls to the modern ~34-block track.
         // Far sky and ceiling hide real-world build leakage while keeping the
         // original cyan horizon. Unobstructed central lane remains exact.
-        b(p,-3.65f,-1.82f,-2.2f,7.30f,.12f,37.2f,0xff579b43);
+        p.floor(-3.65f,-1.82f,-2.2f,7.30f,.12f,37.2f,0xff579b43);
         b(p,-3.65f,-1.64f,35f,7.30f,5.6f,.10f,sky);
         b(p,-3.65f,3.96f,-2.2f,7.30f,.10f,37.3f,sky);
         b(p,-3.65f,-1.64f,-2.3f,7.30f,5.6f,.10f,sky);
@@ -93,7 +106,7 @@ final class RideScenery3D {
             float wallX=side<0?-3.65f:3.50f;
             b(p,wallX,-1.64f,-2.2f,.15f,5.6f,37.2f,sky);
             float grassX=side<0?-3.50f:1.55f;
-            b(p,grassX,-1.70f,-2.2f,1.95f,.10f,37.2f,grass);
+            p.floor(grassX,-1.70f,-2.2f,1.95f,.10f,37.2f,grass);
             // Original cloud positions and silhouettes, low enough to be
             // visible near gameplay, with a full-ring (not per-slot) loop.
             double cloudTravel=Math.floorMod(t,13500L)*36.0/13500.0;
@@ -137,15 +150,15 @@ final class RideScenery3D {
     };}
     private static Geometry buildExtreme(RideScenery theme){
         var fixed=new ArrayList<Box>();var stations=new ArrayList<Station>();
-        Boxes p=(x,y,z,w,h,d,c)->fixed.add(new Box(x,y,z,w,h,d,c));
+        Boxes p=caching(fixed);
         int[] pal=extremePalette(theme);int sky=pal[0],floor=pal[1],wall=pal[2],accent=pal[3];
-        b(p,-15f,-1.84f,-5f,30f,.14f,52f,floor);
+        p.floor(-15f,-1.84f,-5f,30f,.14f,52f,floor);
         b(p,-15.1f,-1.84f,-5f,.1f,17f,52f,wall);b(p,15f,-1.84f,-5f,.1f,17f,52f,wall);
         b(p,-15f,-1.84f,47f,30f,17f,.1f,sky);b(p,-15f,-1.84f,-5.1f,30f,17f,.1f,wall);
         b(p,-15f,15.16f,-5f,30f,.1f,52f,sky);
         // Track stays at the exact standard height; ground slopes begin outside the rails.
         for(int side:SIDES){float x=side<0?-14.8f:1.8f; 
-            b(p,x,-1.70f,-4f,13f,.04f,51f,shade(floor,.93f));
+            p.floor(x,-1.70f,-4f,13f,.04f,51f,shade(floor,.93f));
             for(int i=0;i<4;i++){float xx=side*(9.6f+(i%2)*2.3f),z=31f+i*4f;
                 distant(theme,p,xx,z,i,side,pal);
             }
@@ -202,7 +215,7 @@ final class RideScenery3D {
 
     private static Geometry build(RideScenery theme){
         var fixed=new ArrayList<Box>();var stations=new ArrayList<Station>();
-        Boxes p=(x,y,z,w,h,d,c)->fixed.add(new Box(x,y,z,w,h,d,c));
+        Boxes p=caching(fixed);
         int sky=0xff0a1120,floor=0xff181b28,wall=0xff1f273c;
         switch(theme){
             case WORLD->{sky=0xff85c9f1;floor=0xff559443;wall=0xff99d8f8;}
@@ -222,15 +235,15 @@ final class RideScenery3D {
             case DISNEY_STITCH,DISNEY_BIGHERO,DISNEY_CARS,DISNEY_PIRATES,DISNEY_AVENGERS,DISNEY_UP,DISNEY_TOYSTORY,DISNEY_TANGLED->{int[] c=RideDisneyScenery.palette(theme);sky=c[1];floor=c[2];wall=c[0];}
         }
         // Enclosed virtual scenery prevents real hotel walls/sky from leaking through the backdrop.
-        b(p,-10f,-1.82f,-4f,20f,.12f,47f,floor);
+        p.floor(-10f,-1.82f,-4f,20f,.12f,47f,floor);
         b(p,-10.1f,-1.82f,-4f,.10f,13.5f,47f,wall);
         b(p,10f,-1.82f,-4f,.10f,13.5f,47f,wall);
         b(p,-10f,-1.82f,43f,20f,13.5f,.1f,sky);
         b(p,-10f,-1.82f,-4.1f,20f,13.5f,.1f,wall);
         b(p,-10f,11.68f,-4f,20f,.12f,47f,sky);
         // At the sides, two strips of contrasting terrain pass alongside the virtual cart.
-        b(p,-9.9f,-1.70f,-3f,8.2f,.06f,45f,shade(floor,.82f));
-        b(p,1.7f,-1.70f,-3f,8.2f,.06f,45f,shade(floor,.82f));
+        p.floor(-9.9f,-1.70f,-3f,8.2f,.06f,45f,shade(floor,.82f));
+        p.floor(1.7f,-1.70f,-3f,8.2f,.06f,45f,shade(floor,.82f));
         if(theme!=RideScenery.MEGAPARTY&&theme!=RideScenery.IMMERSIVE)for(int i=0;i<(theme.extendedStations()?12:6);i++)for(int side:SIDES){
             if(!theme.stationVisible(i,side))continue;
             var local=new ArrayList<Box>();p=(x,y,z,w,h,d,c0)->local.add(new Box(x,y,z,w,h,d,c0));
@@ -241,7 +254,7 @@ final class RideScenery3D {
             stationMotif(theme,raised,x,z,side,i,Math.floorMod(theme.sparseProps()?i/3+(side>0?2:0):i+(side>0?2:0),theme.extendedStations()?12:6),c);
             stations.add(new Station(i,List.copyOf(local)));
         }
-        p=(x,y,z,w,h,d,c)->fixed.add(new Box(x,y,z,w,h,d,c));
+        p=caching(fixed);
         if(theme.collectionOnly())RideDisneyScenery.distant3D(theme,p);
         if(theme==RideScenery.SUNSET){
             orb(p,0f,6.8f,40f,2.9f,0xffffb966);
@@ -435,11 +448,11 @@ final class RideScenery3D {
     private static int smoothNeon(long t,int period){int i=(int)Math.floorMod(Math.floorDiv(t,period),NEON.length);double f=Math.floorMod(t,(long)period)/(double)period;f=f*f*(3-2*f);int a=NEON[i],b=NEON[(i+1)%NEON.length];return 0xff000000|((int)(((a>>16)&255)*(1-f)+((b>>16)&255)*f)<<16)|((int)(((a>>8)&255)*(1-f)+((b>>8)&255)*f)<<8)|(int)((a&255)*(1-f)+(b&255)*f);}
     private static int tint(int rgb,int alpha){return (alpha<<24)|(rgb&0xffffff);}
     private static void closePartyRoom(Boxes p){
-        b(p,-3.60f,-1.82f,-4f,7.20f,.12f,47f,0xff14131c);
+        p.floor(-3.60f,-1.82f,-4f,7.20f,.12f,47f,0xff14131c);
         b(p,-3.62f,-1.7f,-4f,.10f,5.0f,47f,0xff171528);b(p,3.52f,-1.7f,-4f,.10f,5.0f,47f,0xff171528);
         b(p,-3.60f,-1.7f,43f,7.20f,5.0f,.10f,0xff171528);b(p,-3.60f,-1.7f,-4.1f,7.2f,5.0f,.10f,0xff171528);
         b(p,-3.60f,3.3f,-4f,7.20f,.10f,47f,0xff100e1c);
-        b(p,-3.50f,-1.7f,-3f,1.75f,.06f,45f,0xff211d32);b(p,1.75f,-1.7f,-3f,1.75f,.06f,45f,0xff211d32);
+        p.floor(-3.50f,-1.7f,-3f,1.75f,.06f,45f,0xff211d32);p.floor(1.75f,-1.7f,-3f,1.75f,.06f,45f,0xff211d32);
     }
     private static void partyLights(Boxes p,long t,double pulse){
         // Stationary fixtures; only light and low-opacity haze animate.

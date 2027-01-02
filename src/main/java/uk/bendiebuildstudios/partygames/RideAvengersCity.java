@@ -147,7 +147,7 @@ final class RideAvengersCity {
     static void draw3D(RideScenery3D.Boxes sink,long time,long duration,boolean extreme,double pulse){
         int sky=sky(time,duration),horizon=mix(sky,0xff9aaebf,.35);
         float width=extreme?17:15,ceiling=extreme?17:15,far=62;
-        sink.add(-width,GROUND-.14f,-6,width*2,.14f,far+6,ASPHALT);
+        sink.floor(-width,GROUND-.14f,-6,width*2,.14f,far+6,ASPHALT);
         sink.add(-width-.07f,GROUND,-6,.07f,ceiling,far+6,sky);
         sink.add(width,GROUND,-6,.07f,ceiling,far+6,sky);
         sink.add(-width,GROUND,far,width*2,ceiling,.07f,horizon);
@@ -156,9 +156,9 @@ final class RideAvengersCity {
         // Flat curbs and sidewalks; body footprints share GROUND throughout.
         for(int side:new int[]{-1,1}){
             float x=side<0?-width:STREET_EDGE;
-            sink.add(x,GROUND-.065f,-6,width-STREET_EDGE,.065f,far+6,SIDEWALK);
+            sink.floor(x,GROUND-.065f,-6,width-STREET_EDGE,.065f,far+6,SIDEWALK);
             float curb=side<0?-STREET_EDGE-.10f:STREET_EDGE;
-            sink.add(curb,GROUND-.028f,-6,.10f,.055f,far+6,STEEL);
+            sink.floor(curb,GROUND-.028f,-6,.10f,.055f,far+6,STEEL);
         }
         for(var b:city(time,extreme)){double haze=Math.max(0,Math.min(.90,(b.z-43)/18.0));tower((x,y,z,w,h,d,c)->sink.add(x,y,z,w,h,d,mix(c,horizon,haze)),b);}
         Flight f=flight(time,duration);if(f!=null)hero(sink::add,f,time);

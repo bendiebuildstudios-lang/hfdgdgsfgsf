@@ -104,6 +104,17 @@ public final class RideScenerySmoke {
         for(var single:new RideScenery[]{RideScenery.WORLD,RideScenery.IMMERSIVE,RideScenery.UFO})if(single.supportsDimension(RideScenery.Dimension.EXTREME_3D)||!single.supportsDimension(RideScenery.Dimension.THREE_D))throw new AssertionError("Single detailed 3D "+single);
         for(var any:RideScenery.values())if(any.supportsDimension(RideScenery.Dimension.SCENIC_3D)||any.supportsDimension(RideScenery.Dimension.EXTREME_3D)||!any.supportsDimension(RideScenery.Dimension.TWO_D)||!any.supportsDimension(RideScenery.Dimension.THREE_D))throw new AssertionError("Only 2D and 3D available");
         for(var film:RideScenery.values())if(film.collectionOnly()||film==RideScenery.DEADPOOL){if(!film.supportsDimension(RideScenery.Dimension.TWO_D)||!film.supportsDimension(RideScenery.Dimension.THREE_D)||film.supportsDimension(RideScenery.Dimension.SCENIC_3D)||film.supportsDimension(RideScenery.Dimension.EXTREME_3D))throw new AssertionError("Film options: one 2D and 3D "+film);}
+        // Every route emits explicit terrain/floor semantics, without changing what
+        // legacy lambda sinks see. Geometry and color counts are identical.
+        for(RideScenery s:RideScenery.values())for(long t:new long[]{0,17000,58000,121000}){
+            List<String> original=new ArrayList<>(),tagged=new ArrayList<>();int[] floors={0};
+            RideScenery3D.draw(s,(x,y,z,w,h,d,c)->original.add(x+":"+y+":"+z+":"+w+":"+h+":"+d+":"+c),t,.42);
+            RideScenery3D.draw(s,new RideScenery3D.Boxes(){
+                public void add(float x,float y,float z,float w,float h,float d,int c){tagged.add(x+":"+y+":"+z+":"+w+":"+h+":"+d+":"+c);}
+                public void floor(float x,float y,float z,float w,float h,float d,int c){floors[0]++;add(x,y,z,w,h,d,c);}
+            },t,.42);
+            if(floors[0]==0||!original.equals(tagged))throw new AssertionError("Floor metadata missing or geometry changed "+s);
+        }
         RideDisneySmoke.main(new String[0]);
         RideFilmRouteSmoke.main(new String[0]);
         System.out.println("27 themes: continuous motion, horizon, scenic route, premium fruit bounds and stationary club passed.");

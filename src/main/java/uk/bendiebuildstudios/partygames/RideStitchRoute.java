@@ -25,7 +25,7 @@ final class RideStitchRoute {
       {Set.PARTY,Set.UKULELE,Set.FRUIT_STALL,Set.STITCH},
       {Set.SURF_SHACK,Set.SAIL,Set.STITCH,Set.FLOWERS}
     };
-    private interface Shape{void box(float x,float y,float z,float w,float h,float d,int c);}
+    private interface Shape{void box(float x,float y,float z,float w,float h,float d,int c);default void floor(float x,float y,float z,float w,float h,float d,int c){box(x,y,z,w,h,d,c);}}
     private record Box(float x,float y,float z,float w,float h,float d,int c){}
     record Station(long index,int side,int chapter,int slot,float depth){}
     private static int mix(int a,int b,double f){f=Math.max(0,Math.min(1,f));return 0xff000000|((int)(((a>>>16)&255)*(1-f)+((b>>>16)&255)*f)<<16)|((int)(((a>>>8)&255)*(1-f)+((b>>>8)&255)*f)<<8)|(int)((a&255)*(1-f)+(b&255)*f);}
@@ -191,14 +191,18 @@ final class RideStitchRoute {
             float z=(float)(n*SPACE-Math.max(0,time)*SPEED)-SPACE*.50f;
             if(z+SPACE<-6||z>62)continue;
             for(int side:new int[]{-1,1}){
-                float x=side<0?-width:ROAD_EDGE;
-                p.box(x,GROUND-.04f,z,width-ROAD_EDGE,.04f,SPACE,TERRAIN[c]);
-                if(sea==side){float edge=8.2f,wx=side<0?-width:edge;
-                    p.box(wx,GROUND+.015f,z,width-edge,.04f,SPACE,WATER);
+                // The continuous inner beach is drawn once by draw3D. Only
+                // the outer coastline varies with scene or chapter.
+                float edge=8.2f,x=side<0?-width:edge;
+                float z0=Math.max(-6,z),z1=Math.min(62,z+SPACE);
+                if(z1<=z0)continue;
+                p.floor(x,GROUND-.039f,z0,width-edge,.039f,z1-z0,TERRAIN[c]);
+                if(sea==side){float wx=side<0?-width:edge;
+                    p.floor(wx,GROUND+.015f,z0,width-edge,.04f,z1-z0,WATER);
                     for(int i=0;i<3;i++){
                         float off=(float)Math.floorMod(time+i*391L+n*233L,1300L)/1300f;
                         float a=side<0?-edge-.22f-off*1.18f:edge+.12f+off*1.18f;
-                        p.box(a,GROUND+.06f,z+i*3.2f,.11f,.03f,2.52f,FOAM);
+                        float wave0=Math.max(-6,z+i*3.2f),wave1=Math.min(62,z+i*3.2f+2.52f);if(wave1>wave0)p.floor(a,GROUND+.06f,wave0,.11f,.03f,wave1-wave0,FOAM);
                     }
                 }
             }
@@ -207,11 +211,14 @@ final class RideStitchRoute {
     static void draw3D(RideScenery3D.Boxes sink,long t,long duration,boolean extreme,double pulse){
         int sky=palette(SKY,t,duration),horizon=palette(HORIZON,t,duration),floor=palette(TERRAIN,t,duration);
         float width=extreme?16.5f:14f,height=14f,far=62;
-        sink.add(-width,GROUND-.14f,-6,width*2,.14f,far+6,floor);
+        sink.floor(-width,GROUND-.14f,-6,width*2,.14f,far+6,floor);
+        // Both roadside verges are continuous warm sand for the full visible
+        // shell, including the town/hill chapters. Keep water beyond x±8.2.
+        for(int side:new int[]{-1,1})sink.floor(side<0?-8.2f:ROAD_EDGE,GROUND+.001f,-6,8.2f-ROAD_EDGE,.009f,far+6,SAND);
         sink.add(-width-.08f,GROUND,-6,.08f,height,far+6,sky);sink.add(width,GROUND,-6,.08f,height,far+6,sky);
         sink.add(-width,GROUND,far,width*2,height,.08f,horizon);sink.add(-width,GROUND,-6.08f,width*2,height,.08f,sky);
         sink.add(-width,GROUND+height,-6,width*2,.08f,far+6,sky);
-        coast(sink::add,t,duration,width);
+        coast(new Shape(){public void box(float x,float y,float z,float w,float h,float d,int c){sink.add(x,y,z,w,h,d,c);}public void floor(float x,float y,float z,float w,float h,float d,int c){sink.floor(x,y,z,w,h,d,c);}},t,duration,width);
         for(var st:stations(t,duration)){double haze=Math.max(0,Math.min(.94,(st.depth-42)/16.0));
             scene((x,y,z,w,h,d,c)->sink.add(x,y,z,w,h,d,mix(c,horizon,haze)),st,t);}
         // Distant flat-topped small islands in the sky-colored horizon, not rising props.

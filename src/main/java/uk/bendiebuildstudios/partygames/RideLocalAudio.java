@@ -19,6 +19,7 @@ final class RideLocalAudio {
     private static final Path DIR=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride");
     private static volatile long generation;
     private static SourceDataLine playing;
+    private static boolean started,paused;
     private RideLocalAudio(){}
     static boolean local(String event){return event!=null&&event.startsWith(PREFIX);}
     static byte[] read(String event)throws IOException{
@@ -46,13 +47,25 @@ final class RideLocalAudio {
         try(Decoder d=new Decoder(bytes)){return Math.round(d.total*1000d/d.rate);}
         catch(RuntimeException|LinkageError ex){throw new IOException("Local Vorbis audio decoder unavailable",ex);}
     }
-    static synchronized void stop(){generation++;SourceDataLine old=playing;playing=null;if(old!=null)try{old.stop();old.flush();old.close();}catch(RuntimeException ignored){}}
+    static synchronized void stop(){generation++;SourceDataLine old=playing;playing=null;started=paused=false;RideLocalAudio.class.notifyAll();if(old!=null)try{old.stop();old.flush();old.close();}catch(RuntimeException ignored){}}
+    /** Preserve the live PCM buffer and decoder. If setup is still pending, cancel the
+     * generation; resume will seek against the shifted chart clock instead. */
+    static synchronized boolean pause(){
+        if(playing==null||!started){stop();return false;}
+        try{paused=true;playing.stop();return true;}
+        catch(RuntimeException ignored){stop();return false;}
+    }
+    static synchronized boolean resume(){
+        if(playing==null||!started||!paused)return false;
+        try{playing.start();paused=false;RideLocalAudio.class.notifyAll();return true;}
+        catch(RuntimeException ignored){stop();return false;}
+    }
     static void start(String event,long gameStartNano,Consumer<String> report){
         final long token; synchronized(RideLocalAudio.class){stop();token=++generation;}
         Minecraft mc=Minecraft.getInstance();
         CompletableFuture.runAsync(()->{
             SourceDataLine out=null;ShortBuffer pcm=null;
-            try(Decoder d=new Decoder(read(event))){
+            try(Decoder d=new Decoder(RideLyricCueAudio.suppliedOgg(event))){
                 AudioFormat format=new AudioFormat(d.rate,16,d.channels,true,false);
                 out=AudioSystem.getSourceDataLine(format);out.open(format,Math.max(4096,d.rate*d.channels*2/20));
                 if(out.isControlSupported(FloatControl.Type.MASTER_GAIN)){var gain=(FloatControl)out.getControl(FloatControl.Type.MASTER_GAIN);gain.setValue(Math.max(gain.getMinimum(),Math.min(-3f,gain.getMaximum())));}
@@ -61,12 +74,21 @@ final class RideLocalAudio {
                 int first=(int)Math.min(d.total,Math.max(0,System.nanoTime()-gameStartNano)*d.rate/1_000_000_000L);
                 if(first>=d.total||!STBVorbis.stb_vorbis_seek(d.handle,first))return;
                 pcm=MemoryUtil.memAllocShort(2048*d.channels);byte[] buffer=new byte[4096*d.channels];
-                synchronized(RideLocalAudio.class){if(token!=generation)return;out.start();}
+                synchronized(RideLocalAudio.class){if(token!=generation)return;out.start();started=true;}
                 while(token==generation){pcm.clear();int frames=STBVorbis.stb_vorbis_get_samples_short_interleaved(d.handle,d.channels,pcm);if(frames<=0)break;
-                    int samples=frames*d.channels;for(int i=0;i<samples;i++){short value=pcm.get(i);buffer[i*2]=(byte)value;buffer[i*2+1]=(byte)(value>>>8);}out.write(buffer,0,samples*2);}
+                    int samples=frames*d.channels;for(int i=0;i<samples;i++){short value=pcm.get(i);buffer[i*2]=(byte)value;buffer[i*2+1]=(byte)(value>>>8);}
+                    // A stopped SourceDataLine may return a partial write. Preserve every
+                    // unwritten sample instead of decoding past it during the pause.
+                    int offset=0,length=samples*2;
+                    while(offset<length&&token==generation){
+                        synchronized(RideLocalAudio.class){while(token==generation&&paused)RideLocalAudio.class.wait();if(token!=generation)break;}
+                        int written=out.write(buffer,offset,length-offset);
+                        if(written>0)offset+=written;else Thread.sleep(5);
+                    }
+                }
                 if(token==generation)out.drain();
             }catch(Exception|LinkageError ex){if(token==generation)mc.execute(()->{if(token==generation)report.accept("Imported audio could not play on this device. Chart still works silently.");});}
-            finally{if(pcm!=null)MemoryUtil.memFree(pcm);synchronized(RideLocalAudio.class){if(playing==out)playing=null;}if(out!=null)try{out.close();}catch(RuntimeException ignored){}}
+            finally{if(pcm!=null)MemoryUtil.memFree(pcm);synchronized(RideLocalAudio.class){if(playing==out){playing=null;started=paused=false;}}if(out!=null)try{out.close();}catch(RuntimeException ignored){}}
         });
     }
 }

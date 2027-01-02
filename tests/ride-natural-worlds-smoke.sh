@@ -10,7 +10,7 @@ enum RideScenery { UFO,UNDERWATER,VOLCANO,WORLD; interface Paint{void rect(int x
 JAVA
 cat > "$P/RideScenery3D.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
-final class RideScenery3D {interface Boxes{void add(float x,float y,float z,float w,float h,float d,int color);}}
+final class RideScenery3D {interface Boxes{void add(float x,float y,float z,float w,float h,float d,int color);default void floor(float x,float y,float z,float w,float h,float d,int color){add(x,y,z,w,h,d,color);}}}
 JAVA
 cat > "$P/NaturalWorldsTest.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;

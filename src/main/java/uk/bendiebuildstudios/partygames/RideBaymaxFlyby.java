@@ -152,7 +152,7 @@ final class RideBaymaxFlyby {
     static int boxCount(){return MODEL.size()+10;}
     static void draw3D(RideScenery3D.Boxes p,long time,long duration,boolean extreme,double pulse){
         Flight f=sample(time,duration,extreme);if(f==null)return;
-        model((x,y,z,w,h,d,c)->p.add(f.x()+x-w/2,f.y()+y-h/2,f.z()+z-d/2,w,h,d,c),MODEL,f,pulse);
+        model((x,y,z,w,h,d,c)->p.add(f.x()+x-w/2,f.y()-.95f+y-h/2,f.z()+z-d/2,w,h,d,c),MODEL,f,pulse);
     }
     static void draw2D(RideScenery.Paint paint,int width,int height,long time,long duration,double pulse){
         Flight f=sample(time,duration,false);if(f==null||width<12||height<12)return;

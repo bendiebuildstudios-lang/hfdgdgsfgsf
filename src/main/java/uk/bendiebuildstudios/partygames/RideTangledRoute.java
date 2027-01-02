@@ -23,7 +23,7 @@ final class RideTangledRoute {
     };
     private record Box(float x,float y,float z,float w,float h,float d,int color){}
     private record Prop(float at,List<Box> boxes){}
-    @FunctionalInterface private interface Sink{void b(float x,float y,float z,float width,float height,float depth,int color);}
+    @FunctionalInterface private interface Sink{void b(float x,float y,float z,float width,float height,float depth,int color);default void floor(float x,float y,float z,float w,float h,float d,int c){b(x,y,z,w,h,d,c);}}
     @FunctionalInterface private interface Model{void make(Sink sink);}
     private static final List<List<List<Prop>>> SETS=new ArrayList<>();
     static int rooms(long duration){return Math.max(6,Math.min(24,(int)(Math.max(120,Math.max(1,duration)*SPEED)/44)));}
@@ -215,7 +215,7 @@ final class RideTangledRoute {
     private static void scenery(long time,long duration,boolean extreme,Sink target){
         int count=rooms(duration);double span=span(duration),travel=Math.min(Math.max(0,time)*SPEED,count*span-.05);
         int first=Math.max(0,(int)Math.floor((travel+NEAR)/span)),last=Math.min(count-1,(int)Math.floor((travel+FAR)/span));
-        Sink p=(x,y,z,w,h,d,c)->clip(target,x,y,z,w,h,d,c);
+        Sink p=new Sink(){public void b(float x,float y,float z,float w,float h,float d,int c){clip(target,x,y,z,w,h,d,c);}public void floor(float x,float y,float z,float w,float h,float d,int c){float lo=Math.max(NEAR,z),hi=Math.min(FAR,z+d);if(hi>lo&&w>0&&h>0)target.floor(x,y,lo,w,h,hi-lo,c);}};
         for(int index=first;index<=last;index++){
             int f=chapter(index,count),v=variant(index,count);float start=(float)(index*span-travel),roomLength=(float)span;
             for(Prop prop:SETS.get(f).get(v)){
@@ -225,13 +225,13 @@ final class RideTangledRoute {
             // Other scenes have open roadside banks, not an opaque interior box.
             if(f==2){
                 float x=v%2==0?-10.9f:8.9f;Palette a=COLORS[f];
-                p.b(x,FLOOR,start,2.0f,.19f,roomLength,a.wall);
+                p.floor(x,FLOOR,start,2.0f,.19f,roomLength,a.wall);
                 p.b(x,FLOOR+3.1f,start,2.0f,.16f,roomLength,WOOD);
                 for(int j=0;j<3;j++)p.b(x+.84f,FLOOR,start+(j+.2f)*roomLength/3,.20f,3.1f,.20f,WOOD);
             }else if(f==5){
                 // River beside the deck, stone banks and floating little warm lanterns.
-                for(int side:new int[]{-1,1}){float left=side<0?-13.5f:3.0f;p.b(left,FLOOR+.014f,start,10.5f,.025f,roomLength,0xff6e97b0);
-                    p.b(side<0?-2.96f:2.56f,FLOOR+.025f,start,.40f,.12f,roomLength,STONE);}
+                for(int side:new int[]{-1,1}){float left=side<0?-13.5f:3.0f;p.floor(left,FLOOR+.014f,start,10.5f,.025f,roomLength,0xff6e97b0);
+                    p.floor(side<0?-2.96f:2.56f,FLOOR+.025f,start,.40f,.12f,roomLength,STONE);}
                 for(int j=0;j<5;j++){float x=(j%2==0?-1:1)*(4.1f+j*.88f),z=start+(j+.3f)*roomLength/5,y=FLOOR+4.15f+(j%3)*.63f+(float)Math.sin(time/2600.0+j)*.13f;
                     lantern((xx,yy,zz,w,h,d,col)->p.b(xx,yy,zz,w,h,d,col),x,y,z,.39f+(j%2)*.14f);}
             }
@@ -246,8 +246,8 @@ final class RideTangledRoute {
     }
     static void draw3D(RideScenery3D.Boxes target,long time,long duration,boolean extreme,double ignoredPulse){
         float width=extreme?15f:12.3f;int sky=color(time,duration,0),haze=color(time,duration,1),ground=color(time,duration,2),wall=color(time,duration,3);
-        target.add(-width,FLOOR-.18f,NEAR,2*width,.17f,57f,ground);
-        for(int s:new int[]{-1,1})target.add(s<0?-width:LANE,FLOOR-.018f,NEAR,width-LANE,.018f,57f,shade(ground,.89));
+        target.floor(-width,FLOOR-.18f,NEAR,2*width,.17f,57f,ground);
+        for(int s:new int[]{-1,1})target.floor(s<0?-width:LANE,FLOOR-.018f,NEAR,width-LANE,.018f,57f,shade(ground,.89));
         // Distant bright horizon and high sky, not a close featureless black box.
         for(int i=0;i<4;i++){float y=FLOOR+i*3.7f;int c=blend(haze,sky,i/3.0);target.add(-width-.09f,y,NEAR,.08f,3.71f,57f,c);target.add(width+.01f,y,NEAR,.08f,3.71f,57f,c);target.add(-width,y,53.1f,2*width,3.71f,.08f,c);}
         target.add(-width,FLOOR+14.9f,NEAR,2*width,.08f,57f,sky);
@@ -257,7 +257,7 @@ final class RideTangledRoute {
             target.add(x-1.8f,FLOOR,z,3.6f,h,1.4f,shade(wall,.82));target.add(x-1.15f,FLOOR+h,z+.28f,2.30f,.47f,1.05f,wall);
         }
         if(f==5){for(int j=0;j<8;j++){float x=(j%2==0?-1:1)*(2.8f+(j%4)*2.0f),z=44.2f+(j%3)*2.4f,y=5.8f+(j%3)*.59f+(float)Math.sin(time/3100.0+j)*.10f;lantern(target::add,x,y,z,.36f);}}
-        scenery(time,duration,extreme,target::add);
+        scenery(time,duration,extreme,new Sink(){public void b(float x,float y,float z,float w,float h,float d,int c){target.add(x,y,z,w,h,d,c);}public void floor(float x,float y,float z,float w,float h,float d,int c){target.floor(x,y,z,w,h,d,c);}});
     }
     static void draw2D(RideScenery.Paint target,int w,int h,long time,long duration,double ignoredPulse){
         if(w<12||h<12)return;RideScenery.Paint p=(x,y,bw,bh,c)->{int l=Math.max(0,x),t=Math.max(0,y),r=Math.min(w,x+bw),b=Math.min(h,y+bh);if(r>l&&b>t)target.rect(l,t,r-l,b-t,c);};

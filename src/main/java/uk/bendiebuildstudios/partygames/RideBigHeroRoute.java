@@ -184,20 +184,31 @@ final class RideBigHeroRoute {
             return List.copyOf(p);
         });
     }
-    private static void emit(RideScenery3D.Boxes p,Box b,float z){p.add(b.x(),b.y(),b.z()+z,b.w(),b.h(),b.d(),b.color());}
+    static boolean inwardFacade(int chapter,int variant,int side){
+        return chapter==0?(variant+side)%3!=0:chapter==1?(variant+side)%2!=0:chapter==2||chapter==4||chapter==5&&(variant+side)%3==0;
+    }
+    private static void emit(RideScenery3D.Boxes p,Box b,float z,int chapter,int variant,int side){
+        if(!inwardFacade(chapter,variant,side)){p.add(b.x(),b.y(),b.z()+z,b.w(),b.h(),b.d(),b.color());return;}
+        float cx=side*(chapter==1?5.2f:chapter==4?5.55f:chapter==0?5.05f:5.0f);
+        float xx=side<0?cx-b.z()-b.d():cx+b.z();
+        float zz=side<0?b.x()-cx:cx-b.x()-b.w();
+        // Front -Z becomes inward-facing +X/-X. Swap width and depth without
+        // mirroring pixels, while keeping flight and bridge trajectories intact.
+        p.add(xx,b.y(),zz+z,b.d(),b.h(),b.w(),b.color());
+    }
     static void draw3D(RideScenery3D.Boxes target,long time,long duration,boolean extreme,double pulse){
         Palette pal=color(time,duration);int chapter=chapter(time,duration);float width=extreme?14:12,ceiling=extreme?14:11.5f;
         int reserve=RideBaymaxFlyby.sample(time,duration,extreme)!=null?RideBaymaxFlyby.boxCount():0;
-        final int[] count={0};RideScenery3D.Boxes p=(x,y,z,w,h,d,c)->{if(count[0]<650-reserve){target.add(x,y,z,w,h,d,c);count[0]++;}};
+        final int[] count={0};RideScenery3D.Boxes p=RideScenery3D.counted(target,count,650-reserve);
         // Bright sky enclosure and street/bay at ground level, not a black room.
-        p.add(-width,-1.82f,-4,width*2,.14f,51,pal.road());
+        p.floor(-width,-1.82f,-4,width*2,.14f,51,pal.road());
         p.add(-width-.08f,-1.68f,-4,.08f,ceiling,51,pal.sky());p.add(width,-1.68f,-4,.08f,ceiling,51,pal.sky());
         p.add(-width,-1.68f,47,width*2,ceiling,.08f,pal.horizon());p.add(-width,-1.68f,-4.10f,width*2,ceiling,.08f,pal.sky());
         p.add(-width,ceiling-1.68f,-4,width*2,.08f,51,pal.sky());
         for(int side:new int[]{-1,1}){
             float x=side<0?-width:1.78f;int surface=chapter==3?pal.water():pal.walk();
-            p.add(x,-1.67f,-4,width-1.78f,.045f,51,surface);
-            float curb=side<0?-2.12f:1.90f;p.add(curb,-1.62f,-4,.20f,.09f,51,pal.walk());
+            p.floor(x,-1.67f,-4,width-1.78f,.045f,51,surface);
+            float curb=side<0?-2.12f:1.90f;p.floor(curb,-1.62f,-4,.20f,.09f,51,pal.walk());
             for(int j=0;j<5;j++){
                 float xx=side*(8.3f+j*.48f),z=39f+j*1.31f,hh=2.0f+(j*7%5)*.53f+(chapter==4?1.2f:.0f);
                 p.add(xx-.63f,-1.60f,z,1.28f,hh,1.92f,shade(pal.facade(),.77f+j*.035f));
@@ -213,7 +224,7 @@ final class RideBigHeroRoute {
             for(int side:new int[]{-1,1}){
                 var station=station(c,v,side);
                 if(count[0]+station.size()>650-reserve)continue;
-                for(Box b:station)if(b.z()+z<47)emit(p,b,z);
+                for(Box b:station)if(b.z()+z<47)emit(p,b,z,c,v,side);
             }
         }
         RideBaymaxFlyby.draw3D(target,time,duration,extreme,pulse);

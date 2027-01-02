@@ -11,7 +11,7 @@ final class RideNaturalWorlds {
     private static final int TEAL=0xff63c9bf,PALE=0xffb2eadb,INK=0xff3a5266,
         CORAL=0xffe48c92,PURPLE=0xffad94d5,KELP=0xff4b9e83,BLUE=0xff5eb1d1,
         ROCK=0xff53404a,BASALT=0xff51414b,HOT=0xffff8f36,LAVA=0xffd94b28;
-    private interface Shape {void box(float x,float y,float z,float w,float h,float d,int c);}
+    private interface Shape {void box(float x,float y,float z,float w,float h,float d,int c);default void floor(float x,float y,float z,float w,float h,float d,int c){box(x,y,z,w,h,d,c);}}
     record Station(long index,int side,int motif,float z){}
     static boolean supports(RideScenery theme){return theme==RideScenery.UFO||theme==RideScenery.UNDERWATER||theme==RideScenery.VOLCANO;}
     static Station station(long index,int side,long time){
@@ -21,6 +21,7 @@ final class RideNaturalWorlds {
         f=Math.max(0,Math.min(1,f));return 0xff000000|((int)(((a>>>16)&255)*(1-f)+((b>>>16)&255)*f)<<16)|((int)(((a>>>8)&255)*(1-f)+((b>>>8)&255)*f)<<8)|(int)((a&255)*(1-f)+(b&255)*f);
     }
     private static void b(Shape p,float x,float y,float z,float w,float h,float d,int color){p.box(x-w/2,y,z-d/2,w,h,d,color);}
+    private static void floor(Shape p,float x,float y,float z,float w,float h,float d,int c){p.floor(x-w/2,y,z-d/2,w,h,d,c);}
     private static void orb(Shape p,float x,float y,float z,float r,int c){
         for(int i=-2;i<=2;i++){float k=(float)Math.sqrt(1-(i/2.65)*(i/2.65));float size=2*r*k;
             b(p,x,y+i*r*.36f,z,size,r*.38f,size,mix(c,0xff000000,Math.max(0,(2-i)*.035)));}
@@ -249,8 +250,8 @@ final class RideNaturalWorlds {
             float x=s*(5.8f+j*2.5f),z=35f+j*3.3f;
             mountain(p,x,z,4.5f+j*.45f,2.7f+j*.88f,0xff68464b,j==1);
             // Warm lava channels well to the sides of the track.
-            b(p,x,GROUND+.035f,z-3.1f,1.35f,.06f,3.0f,LAVA);
-            b(p,x,GROUND+.105f,z-3.1f,.54f,.03f,2.75f,HOT);
+            floor(p,x,GROUND+.035f,z-3.1f,1.35f,.06f,3.0f,LAVA);
+            floor(p,x,GROUND+.105f,z-3.1f,.54f,.03f,2.75f,HOT);
         }
         for(int i=0;i<6;i++){
             float age=Math.floorMod(t+i*775L,4800L)/4800f;
@@ -268,7 +269,7 @@ final class RideNaturalWorlds {
             default->{return;}
         }
         float width=extreme?16f:14f,height=15.5f,far=51;
-        p.box(-width,GROUND-.14f,-6,width*2,.14f,far+6,floor);
+        p.floor(-width,GROUND-.14f,-6,width*2,.14f,far+6,floor);
         for(int j=0;j<10;j++){
             float y=GROUND+height*j/10,h=height/10;int c=mix(horizon,top,j/9.0);
             p.box(-width-.08f,y,-6,.08f,h,far+6,c);p.box(width,y,-6,.08f,h,far+6,c);
@@ -277,7 +278,7 @@ final class RideNaturalWorlds {
         p.box(-width,GROUND+height,-6,width*2,.08f,far+6,top);
         int terrain=theme==RideScenery.UNDERWATER&&extreme?0xffe0c78b:theme==RideScenery.VOLCANO?0xff41262b:mix(floor,horizon,.20);
         for(int side:new int[]{-1,1}){
-            float x=side<0?-width:1.75f;p.box(x,GROUND-.055f,-6,width-1.75f,.055f,far+6,terrain);
+            float x=side<0?-width:1.75f;p.floor(x,GROUND-.055f,-6,width-1.75f,.055f,far+6,terrain);
         }
         switch(theme){case UFO->farUfoWorld(p,t);case UNDERWATER->farUnderwater(p,t,extreme);case VOLCANO->farVolcano(p,t,extreme);default->{}}
     }
@@ -287,10 +288,10 @@ final class RideNaturalWorlds {
         for(int side:new int[]{-1,1}){
             for(int row=0;row<13;row++){float z=-5+row*3.92f;
                 float xx=side<0?-3.92f:1.80f;
-                p.box(xx,GROUND+.003f,z,2.12f,.014f,.045f,0xff24191d);
+                p.floor(xx,GROUND+.003f,z,2.12f,.014f,.045f,0xff24191d);
                 for(int j=0;j<2;j++){float x=xx+.66f+j*.76f+(row%2==0?0:.24f);
-                    p.box(x,GROUND+.004f,z,.043f,.014f,3.92f,0xff24191d);}
-                p.box(xx+.08f,GROUND+.002f,z+.08f,1.96f,.009f,3.78f,row%2==0?0xff572d35:0xff4e2930);
+                    p.floor(x,GROUND+.004f,z,.043f,.014f,3.92f,0xff24191d);}
+                p.floor(xx+.08f,GROUND+.002f,z+.08f,1.96f,.009f,3.78f,row%2==0?0xff572d35:0xff4e2930);
             }
         }
         // Continuous stepped, winding channels on both sides of the rails;
@@ -298,11 +299,11 @@ final class RideNaturalWorlds {
         for(int side:new int[]{-1,1}){
             for(int i=0;i<15;i++){
                 float z=-5+i*3.15f,x=side*(5.0f+.70f*(float)Math.sin(i*.64f+side)),w=1.75f+.24f*(float)Math.cos(i*.71f);
-                b(p,x,GROUND+.001f,z,w+1.05f,.13f,3.30f,0xff3e3033);
-                b(p,x,GROUND+.135f,z,w,.045f,3.31f,LAVA);
-                b(p,x+.12f*(float)Math.sin(i),GROUND+.18f,z,w*.52f,.018f,3.20f,HOT);
+                floor(p,x,GROUND+.001f,z,w+1.05f,.13f,3.30f,0xff3e3033);
+                floor(p,x,GROUND+.135f,z,w,.045f,3.31f,LAVA);
+                floor(p,x+.12f*(float)Math.sin(i),GROUND+.18f,z,w*.52f,.018f,3.20f,HOT);
                 float f=Math.floorMod(t+i*413L,2600L)/2600f;
-                b(p,x,GROUND+.202f,z-1.30f+2.6f*f,w*.33f,.018f,.63f,0xffffc159);
+                floor(p,x,GROUND+.202f,z-1.30f+2.6f*f,w*.33f,.018f,.63f,0xffffc159);
                 if(i%2==0){float rx=side*(7.4f+(i%3)*.28f);b(p,rx,GROUND,z,1.15f,.44f+(i%3)*.42f,1.31f,0xff594044);b(p,rx+.08f,GROUND+.44f+(i%3)*.42f,z,.83f,.22f,.95f,0xff74494b);}
             }
         }
@@ -311,7 +312,7 @@ final class RideNaturalWorlds {
         // Sand ripples and close sea life on both sides of the ride; no note obstruction.
         for(int side:new int[]{-1,1})for(int i=0;i<2;i++){
             float z=(float)(Math.floorMod(t+i*4000L,8000L)/8000.0*45-4),x=side*(4.05f+(i%3)*.82f);
-            b(p,x,GROUND+.005f,z,1.29f,.035f,1.12f,0xffbaa66d);
+            floor(p,x,GROUND+.005f,z,1.29f,.035f,1.12f,0xffbaa66d);
             Shape q=(a,y,d,w,h,dep,c)->p.box(x+a*.75f,GROUND+y,z+d,w*.75f,h,dep,c);
             if(i%2==0)coral(q,i);else kelp(q,t+i*123);
             for(int j=0;j<3;j++){float a=Math.floorMod(t+i*547L+j*1060L,3200L)/3200f;
@@ -321,7 +322,7 @@ final class RideNaturalWorlds {
     }
     static void draw3D(RideScenery theme,RideScenery3D.Boxes sink,long t,long duration,boolean extreme,double pulse){
         if(!supports(theme))return;
-        Shape p=sink::add;background(p,theme,t,extreme);if(theme==RideScenery.VOLCANO)lavaRivers(p,t,extreme);
+        Shape p=new Shape(){public void box(float x,float y,float z,float w,float h,float d,int c){sink.add(x,y,z,w,h,d,c);}public void floor(float x,float y,float z,float w,float h,float d,int c){sink.floor(x,y,z,w,h,d,c);}};background(p,theme,t,extreme);if(theme==RideScenery.VOLCANO)lavaRivers(p,t,extreme);
         if(theme==RideScenery.UNDERWATER&&extreme)underwaterVerge(p,t);
         long first=(long)Math.floor((Math.max(0,t)*SPEED-5)/SPACE);
         for(long n=first;n<=first+7;n++)for(int side:new int[]{-1,1}){

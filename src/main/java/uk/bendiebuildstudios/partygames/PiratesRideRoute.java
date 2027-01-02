@@ -227,8 +227,8 @@ final class PiratesRideRoute {
     static void draw3D(RideScenery3D.Boxes target,long time,long duration,boolean extreme,double ignoredPulse){
         int sea=palette(time,duration,2),deep=palette(time,duration,3),sky=palette(time,duration,0),haze=palette(time,duration,1);
         // Wide open ocean extends beyond the route. No ceiling, nearby opaque side walls or dark room.
-        target.add(-32f,WATER-.16f,-5f,64f,.16f,74f,sea);
-        for(int side:SIDES){float x=side<0?-32f:7f;target.add(x,WATER-.025f,-5f,25f,.015f,74f,deep);}
+        target.floor(-32f,WATER-.16f,-5f,64f,.16f,74f,sea);
+        for(int side:SIDES){float x=side<0?-32f:7f;target.floor(x,WATER-.025f,-5f,25f,.015f,74f,deep);}
         // Distant sky/horizon backdrop only. Large planes are far beyond the gameplay corridor.
         target.add(-52f,WATER-.05f,69f,104f,.9f,.08f,haze);
         target.add(-52f,WATER+.84f,69f,104f,24f,.08f,sky);
@@ -238,7 +238,7 @@ final class PiratesRideRoute {
         // Calm, steadily translating ripple lines lie on water and outside the central note path.
         for(int i=0;i<16;i++){float z=(float)(56-Math.floorMod(time+i*1193L,18000L)/18000.0*60);
             float x=(i%2==0?-1:1)*(3.4f+(i%7)*3.6f),w=1.1f+(i%3)*.61f;
-            target.add(x-w/2,WATER+.008f,z,w,.008f,.10f,mix(sea,haze,.20+(i%4)*.06));
+            target.floor(x-w/2,WATER+.008f,z,w,.008f,.10f,mix(sea,haze,.20+(i%4)*.06));
         }
         scenery(time,duration,extreme,target::add);
     }

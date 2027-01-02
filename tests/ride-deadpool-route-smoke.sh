@@ -10,7 +10,7 @@ final class RideScenery {interface Paint{void rect(int x,int y,int w,int h,int c
 JAVA
 cat > "$P/RideScenery3D.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
-final class RideScenery3D {interface Boxes{void add(float x,float y,float z,float w,float h,float d,int color);}}
+final class RideScenery3D {interface Boxes{void add(float x,float y,float z,float w,float h,float d,int color);default void floor(float x,float y,float z,float w,float h,float d,int color){add(x,y,z,w,h,d,color);}}}
 JAVA
 cat > "$P/DeadpoolRouteTest.java" <<'JAVA'
 package uk.bendiebuildstudios.partygames;
@@ -19,6 +19,7 @@ public class DeadpoolRouteTest {
  static void ok(boolean b){if(!b)throw new AssertionError();}
  static boolean near(double a,double b){return Math.abs(a-b)<.001;}
  public static void main(String[] args){
+  ok(RideDeadpoolRoute.compactStandSafe());
   long duration=180000;Set<Integer> chapterIds=new HashSet<>();Set<Long> frameHashes=new HashSet<>();
   int actors=0,frames=0,max3=0,max2=0;
   for(int n=-5;n<140;n++)for(int side:new int[]{-1,1}){

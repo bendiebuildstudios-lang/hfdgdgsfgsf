@@ -21,7 +21,7 @@ final class RideNatureScenery {
     };
     private record Box(float x,float y,float z,float w,float h,float d,int c){}
     private record Station(List<Box> near,List<Box> far){}
-    @FunctionalInterface private interface Sink{void b(float x,float y,float z,float w,float h,float d,int color);}
+    @FunctionalInterface private interface Sink{void b(float x,float y,float z,float w,float h,float d,int color);default void floor(float x,float y,float z,float w,float h,float d,int c){b(x,y,z,w,h,d,c);}}
     private static final EnumMap<RideScenery,Station[][]> CACHE=new EnumMap<>(RideScenery.class);
     static boolean supports(RideScenery s){return s==RideScenery.CANDYLAND||s==RideScenery.JUNGLE||s==RideScenery.WINTER;}
     static int chapter(long time,long duration){return Math.min(3,(int)(Math.max(0,Math.min(time,Math.max(1,duration)-1))*4/Math.max(1,duration)));}
@@ -203,13 +203,13 @@ final class RideNatureScenery {
     private static void terrain(Sink p,RideScenery theme,long t,long duration,boolean extreme){
         int sky=color(theme,t,duration,0),haze=color(theme,t,duration,1),land=color(theme,t,duration,2),trim=color(theme,t,duration,3),far=color(theme,t,duration,4);
         float width=extreme?14.5f:11f;
-        p.b(-width,FLOOR-.20f,NEAR,width*2,.18f,51f,land);
+        p.floor(-width,FLOOR-.20f,NEAR,width*2,.18f,51f,land);
         int verge=theme==RideScenery.JUNGLE?0xff438c3f:theme==RideScenery.CANDYLAND?0xffffd28a:theme==RideScenery.WINTER?0xffe4eff8:shade(land,.90);
-        p.b(-width,FLOOR-.027f,NEAR,width-LANE,.025f,51f,verge);p.b(LANE,FLOOR-.027f,NEAR,width-LANE,.025f,51f,verge);
+        p.floor(-width,FLOOR-.027f,NEAR,width-LANE,.025f,51f,verge);p.floor(LANE,FLOOR-.027f,NEAR,width-LANE,.025f,51f,verge);
         if(theme==RideScenery.JUNGLE){
             for(int side:SIDES){
                 float x=side<0?-LANE-.48f:LANE;
-                p.b(x,FLOOR-.002f,NEAR,.48f,.018f,51f,0xff6eaa4f);
+                p.floor(x,FLOOR-.002f,NEAR,.48f,.018f,51f,0xff6eaa4f);
                 for(int i=0;i<7;i++){float z=(float)(Math.floorMod(t+i*1130L,8100L)/8100.0*48+NEAR);
                     float xx=side*(2.05f+(i%3)*.28f);
                     p.b(xx-.14f,FLOOR+.018f,z,.28f,.09f,.25f,i%2==0?0xff78b84e:0xff326c3a);}
@@ -246,11 +246,11 @@ final class RideNatureScenery {
         }
         // Small grounded verge details move smoothly, leaving the lane and hit area untouched.
         for(int i=0;i<10;i++){float z=(float)(42-Math.floorMod(t+i*800L,8000L)/8000.0*46),x=(i%2==0?-1:1)*(2.10f+(i%3)*.36f);
-            p.b(x-.10f,FLOOR,z,.20f,.025f,.23f,trim);}
+            p.floor(x-.10f,FLOOR,z,.20f,.025f,.23f,trim);}
     }
     static void draw(RideScenery theme,RideScenery3D.Boxes target,long t,double pulse,long duration,boolean extreme){
         if(!supports(theme))throw new IllegalArgumentException("Not a nature scene");
-        Sink p=target::add;terrain(p,theme,t,duration,extreme);
+        Sink p=new Sink(){public void b(float x,float y,float z,float w,float h,float d,int c){target.add(x,y,z,w,h,d,c);}public void floor(float x,float y,float z,float w,float h,float d,int c){target.floor(x,y,z,w,h,d,c);}};terrain(p,theme,t,duration,extreme);
         // Absolute station identity never wraps. Individual silhouettes progress
         // even through the end of a song; no nearby object teleports or repeats every second.
         long first=Math.max(0,(long)Math.floor((Math.max(0,t)*SPEED+NEAR)/SPACE));long last=first+7;

@@ -135,6 +135,8 @@ final class RideFilmRoute {
         for(int k:new int[]{-1,1})for(int j:new int[]{-1,1}){block(p,k*.72f,0,j*.80f,.25f,.48f,.45f,INK);block(p,k*.84f,.14f,j*.80f,.05f,.19f,.21f,0xffb6bfc4);}
         for(int k:new int[]{-1,1}){block(p,k*.43f,.46f,-1.24f,.24f,.16f,.09f,WHITE);block(p,k*.43f,.46f,1.24f,.24f,.10f,.09f,0xffb62e39);}
         block(p,0,.25f,-1.27f,1.35f,.10f,.10f,0xffb7b7be);
+        for(int k:new int[]{-1,1}){block(p,k*.24f,.85f,-.48f,.39f,.28f,.06f,WHITE);block(p,k*.24f,.90f,-.52f,.18f,.19f,.035f,0xff5788a4);block(p,k*.24f+.025f,.925f,-.54f,.075f,.12f,.025f,INK);}
+        block(p,0,.37f,-1.34f,.64f,.12f,.04f,INK);block(p,0,.43f,-1.37f,.44f,.04f,.025f,WHITE);
     }
     private static void tree(Shape p,int mat,int trim,float size){block(p,0,0,0,.35f*size,size*1.7f,.35f*size,mat);ball(p,0,size*1.7f,0,.76f*size,trim);}
     private static void palm(Shape p,int mat,int trim,int n){for(int j=0;j<4;j++)block(p,j*.08f,.65f*j,0,.28f,.72f,.28f,mat);block(p,.20f,2.6f,0,2.65f,.16f,.45f,trim);block(p,.20f,2.6f,0,.48f,.16f,2.3f,trim);block(p,.20f,2.76f,0,1.10f,.21f,1.10f,trim);}
@@ -278,11 +280,11 @@ final class RideFilmRoute {
         if(theme==RideScenery.DISNEY_TOYSTORY){ToyStoryRideRoute.draw3D(p,time,duration,true,pulse);return;}
         int sky=sceneColor(theme,time,duration,0),floor=sceneColor(theme,time,duration,1),horizon=sceneColor(theme,time,duration,2);
         float width=extreme?14:12,ceiling=extreme?15:12;
-        p.add(-width,-1.84f,-4f,width*2,.14f,51f,floor);
+        p.floor(-width,-1.84f,-4f,width*2,.14f,51f,floor);
         p.add(-width-.08f,-1.72f,-4f,.08f,ceiling,51f,sky);p.add(width,-1.72f,-4f,.08f,ceiling,51f,sky);
         p.add(-width,-1.72f,47f,width*2,ceiling,.08f,horizon);p.add(-width,-1.72f,-4.1f,width*2,ceiling,.08f,sky);
         p.add(-width,ceiling-1.72f,-4f,width*2,.08f,51f,sky);
-        for(int side:new int[]{-1,1}){float x=side<0?-width:1.75f;p.add(x,-1.70f,-4f,width-1.75f,.04f,51f,shade(floor,.88f));}
+        for(int side:new int[]{-1,1}){float x=side<0?-width:1.75f;p.floor(x,-1.70f,-4f,width-1.75f,.04f,51f,shade(floor,.88f));}
         long first=(long)Math.floor((track(time)-4)/SPACE);
         // A maximum of five stations (ten near + optional far landmarks).
         for(long n=Math.max(0,first);n<=first+5;n++){float z=stationZ(n,time);if(z< -4f||z>46f)continue;

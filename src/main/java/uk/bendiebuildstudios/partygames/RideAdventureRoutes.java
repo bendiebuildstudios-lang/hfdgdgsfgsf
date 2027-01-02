@@ -25,7 +25,7 @@ final class RideAdventureRoutes {
             default->{}
         }
     }
-    private static void floor(RideScenery3D.Boxes p,int c){b(p,-2,G-0.15f,-3,4,.15f,48,c);}
+    private static void floor(RideScenery3D.Boxes p,int c){p.floor(-2,G-0.15f,-3,4,.15f,48,c);}
     private static void sky(RideScenery3D.Boxes p,int c){b(p,-19,G,-3,.1f,17,49,c);b(p,19,G,-3,.1f,17,49,c);b(p,-19,G,46,38,17,.1f,c);b(p,-19,15,-3,38,.1f,49,c);}
     private static void portal(RideScenery3D.Boxes p,float z,int c){
         b(p,-5,G,z,.9f,5.7f,.45f,c);
@@ -38,7 +38,7 @@ final class RideAdventureRoutes {
         int i0=index(d-4,length);
         for(int i=i0;i<=i0+5;i++){
             float z=i*length-d;int r=Math.floorMod(i,6),c=ROOM_WALL[r],f=ROOM_FLOOR[r];
-            b(p,-5,G-.15f,z,10,.15f,length,f);b(p,-5,5.0f,z,10,.15f,length,c);
+            p.floor(-5,G-.15f,z,10,.15f,length,f);b(p,-5,5.0f,z,10,.15f,length,c);
             for(int s:SIDES){
                 float x=s<0?-5:4.65f;
                 b(p,x,G,z,.35f,6.7f,length,c);
@@ -88,15 +88,15 @@ final class RideAdventureRoutes {
         }
     }
     private static void hills(RideScenery3D.Boxes p,float d){
-        sky(p,0xff80c6ef);floor(p,0xff9c8c6b);
+        sky(p,0xff80c6ef);p.floor(-19,G-1.25f,-3,38,.15f,49,0xff477c44);floor(p,0xff9c8c6b);
         for(int i=index(d-3,3);i<=index(d+45,3);i++){
             float z=i*3-d;
             for(int s:SIDES){
                 for(int lane=0;lane<5;lane++){
                     float x=s<0?-5-lane*2.8f:2.0f+lane*2.8f;
                     float h=.16f+(float)(.5+.5*Math.sin(i*.48+lane*.7+s))* (lane*.61f+.38f);
-                    b(p,x,G-1,z,3.05f,h+1,3.05f,0xff477c44);
-                    b(p,x,G+h,z,3.05f,.13f,3.05f,0xff77b65b);
+                    p.floor(x,G-1,z,3.05f,h+1,3.05f,0xff477c44);
+                    p.floor(x,G+h,z,3.05f,.13f,3.05f,0xff77b65b);
                 }
                 if(Math.floorMod(i+s,3)==0){
                     float x=s*(4.2f+(Math.floorMod(i,4))*.7f),a=z+.6f;
@@ -110,7 +110,7 @@ final class RideAdventureRoutes {
         }
     }
     private static void corners(RideScenery3D.Boxes p,float d){
-        sky(p,0xff7294a4);floor(p,0xff817777);
+        sky(p,0xff7294a4);p.floor(-19,G-.20f,-3,38,.12f,49,0xff777779);floor(p,0xff817777);
         // Sliding side corridors alternate through 90-degree alcoves and recessed side passages.
         // The central sightline is continuous, so score timing remains unchanged.
         int j0=index(d-5,8);
@@ -125,7 +125,7 @@ final class RideAdventureRoutes {
                     b(p,s<0?-7.5f:3.45f,G,z+2.1f,4.35f,5.4f,.25f,c);
                     b(p,s<0?-7.5f:3.45f,G,z+5.85f,4.35f,5.4f,.25f,c);
                     b(p,near,G,z+6,.30f,5.4f,2,c);
-                    b(p,s<0?-7.5f:3.45f,G-.13f,z+2.1f,4.35f,.13f,3.9f,0xff737976);
+                    p.floor(s<0?-7.5f:3.45f,G-.13f,z+2.1f,4.35f,.13f,3.9f,0xff737976);
                     for(int q=0;q<3;q++)b(p,s<0?-7.4f:4.0f,G+.32f,z+2.55f+q,.42f,.16f,.42f,0xffffd39b);
                 }
                 b(p,near-.1f,3.75f,z+.1f,.5f,.25f,7.8f,0xffeac389);
@@ -135,8 +135,8 @@ final class RideAdventureRoutes {
         }
     }
     private static void mine(RideScenery3D.Boxes p,Blocks blocks,float d,long t){
-        sky(p,0xff262a2f);floor(p,0xff5c4d39);
-        b(p,-8,G-1,-4,16,.83f,50,0xff535355);
+        sky(p,0xff262a2f);p.floor(-19,G-1.2f,-3,38,.10f,49,0xff535355);floor(p,0xff5c4d39);
+        p.floor(-8,G-1,-4,16,.83f,50,0xff535355);
         b(p,-8,4.35f,-4,16,1,50,0xff524e4b);
         b(p,-8,G,-4,.45f,6,50,0xff56524b);b(p,7.55f,G,-4,.45f,6,50,0xff61594f);
         for(int i=index(d-4,7);i<=index(d+42,7);i++){
@@ -169,7 +169,7 @@ final class RideAdventureRoutes {
                 }
                 v(blocks,"lantern[hanging=true]",s<0?-3.4f:2.4f,G+3.8f,z+.75f);
             }
-            for(int x=-3;x<=2;x++)v(blocks,"oak_planks",x,G+5.05f,z);
+            for(int x=-3;x<=2;x++)v(blocks,"oak_planks",x,G+5.35f,z);
         }
     }
     private static void spider(RideScenery3D.Boxes p,float x,float y,float z,float phase){
@@ -187,8 +187,8 @@ final class RideAdventureRoutes {
     }
     private static void nether(RideScenery3D.Boxes p,Blocks blocks,float d,long t){
         sky(p,0xff65242c);
-        b(p,-18,G-2.5f,-4,36,.9f,51,0xffce4a1c);
-        b(p,-18,G-1.6f,-4,36,.10f,51,0xffffa124);
+        p.floor(-18,G-2.5f,-4,36,.9f,51,0xffce4a1c);
+        p.floor(-18,G-1.6f,-4,36,.10f,51,0xffffa124);
         floor(p,0xff493035);
         for(int i=index(d-4,6);i<=index(d+38,6);i++){
             float z=i*6-d;
@@ -224,7 +224,7 @@ final class RideAdventureRoutes {
                     for(int k=0;k<4;k++)v(blocks,"lava[flowing=true]",a,G-1.40f+k,z+2);
                 }
             }
-            if(Math.floorMod(i,3)==0)for(int x=-3;x<=2;x++)v(blocks,"nether_bricks",x,G+5.05f,z);
+            if(Math.floorMod(i,3)==0)for(int x=-3;x<=2;x++)v(blocks,"nether_bricks",x,G+5.35f,z);
         }
     }
     /** Companion 2D art: preserves lane centre; different scene silhouettes in each theme. */

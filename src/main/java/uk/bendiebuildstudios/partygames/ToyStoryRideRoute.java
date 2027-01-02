@@ -25,7 +25,7 @@ final class ToyStoryRideRoute {
     private record Prop(float at,List<Box> boxes){}
     private record Set(List<Prop> props){}
     private static final Set[][] CACHE=new Set[6][4];
-    @FunctionalInterface private interface Sink{void add(float x,float y,float z,float w,float h,float d,int c);}
+    @FunctionalInterface private interface Sink{void add(float x,float y,float z,float w,float h,float d,int c);default void floor(float x,float y,float z,float w,float h,float d,int c){add(x,y,z,w,h,d,c);}}
     static int rooms(long duration){double length=Math.max(108,Math.max(1,duration)*SPEED);return Math.max(6,Math.min(24,(int)(length/42)));}
     static double span(long duration){return Math.max(108,Math.max(1,duration)*SPEED)/rooms(duration);}
     static int room(long t,long duration){return Math.min(rooms(duration)-1,Math.max(0,(int)(Math.max(0,t)*SPEED/span(duration))));}
@@ -232,13 +232,14 @@ final class ToyStoryRideRoute {
         if(x< -LANE)p.add(x,y,lo,-LANE-x,h,hi-lo,color);
         if(x+w>LANE)p.add(LANE,y,lo,x+w-LANE,h,hi-lo,color);
     }
+    private static void clipFloor(Sink p,float x,float y,float z,float w,float h,float d,int c){float lo=Math.max(NEAR,z),hi=Math.min(FAR,z+d);if(hi>lo&&w>0&&h>0)p.floor(x,y,lo,w,h,hi-lo,c);}
     private static void shell(Sink p,int family,int v,float start,float length,float width,boolean extreme){
         Palette a=PALETTES[family];float h=family==0||family==5?9.6f:family==2?7.4f:extreme?14f:11.3f;
-        float end=start+length;clip(p,-width,FLOOR-.19f,start,width*2,.14f,length,a.floor);
+        float end=start+length;clipFloor(p,-width,FLOOR-.19f,start,width*2,.14f,length,a.floor);
         clip(p,-width-.08f,FLOOR,start,.08f,h,length,a.wall);clip(p,width,FLOOR,start,.08f,h,length,a.wall);
         clip(p,-width,h+FLOOR,start,width*2,.10f,length,a.ceiling);
         for(int side:new int[]{-1,1}){
-            float left=side<0?-width:LANE;clip(p,left,FLOOR-.045f,start,width-LANE,.04f,length,shade(a.floor,.86));
+            float left=side<0?-width:LANE;clipFloor(p,left,FLOOR-.045f,start,width-LANE,.04f,length,shade(a.floor,.86));
             float edge=side*width;float wx=side<0?edge:edge-.10f;
             // Architecture changes the room's silhouette, not just sky tint.
             switch(family){
@@ -256,7 +257,7 @@ final class ToyStoryRideRoute {
                 }
                 case 2->{
                     // Neon room with a checkered floor border and long dark ceiling soffits.
-                    for(int j=0;j<9;j++){float z=start+j*length/9;clip(p,side<0?-width:width-1.25f,FLOOR-.04f,z,1.25f,.035f,length/9,(j+v)%2==0?WHITE:INK);}
+                    for(int j=0;j<9;j++){float z=start+j*length/9;clipFloor(p,side<0?-width:width-1.25f,FLOOR-.04f,z,1.25f,.035f,length/9,(j+v)%2==0?WHITE:INK);}
                     clip(p,wx,FLOOR+4.2f,start,.13f,.12f,length,a.accent);clip(p,wx,FLOOR+1.6f,start,.13f,.10f,length,a.trim);
                     clip(p,side<0?-width:width-2f,FLOOR+6.3f,start,2f,.15f,length,0xff17182b);
                 }
@@ -268,7 +269,7 @@ final class ToyStoryRideRoute {
                 case 4->{
                     // Bunting and striped raised pavilion decks outside the lane.
                     for(int j=0;j<7;j++){float z=start+j*length/7;clip(p,wx,FLOOR+3.5f,z,.14f,.84f,length/7*.72f,(j+v)%2==0?a.accent:a.trim);}
-                    clip(p,side<0?-width:width-2f,FLOOR-.04f,start,2f,.04f,length,0xffe4ca98);
+                    clipFloor(p,side<0?-width:width-2f,FLOOR-.04f,start,2f,.04f,length,0xffe4ca98);
                 }
             }
         }
@@ -317,7 +318,7 @@ final class ToyStoryRideRoute {
         if(shells){var firstColor=PALETTES[chapter(Math.min(count-1,first),count)];sink.add(-width,FLOOR,NEAR,width*2,15f,.05f,firstColor.wall);var end=PALETTES[chapter(Math.max(0,last),count)];sink.add(-width,FLOOR,FAR-.01f,width*2,15f,.01f,end.sky);}
     }
     static void draw3D(RideScenery3D.Boxes target,long time,long duration,boolean extreme,double pulse){
-        scenery(time,duration,extreme,true,target::add);
+        scenery(time,duration,extreme,true,new Sink(){public void add(float x,float y,float z,float w,float h,float d,int c){target.add(x,y,z,w,h,d,c);}public void floor(float x,float y,float z,float w,float h,float d,int c){target.floor(x,y,z,w,h,d,c);}});
     }
     private static int screenColor(long t,long duration,int channel){
         double length=span(duration),position=Math.max(0,t)*SPEED/length;int index=room(t,duration),count=rooms(duration);
