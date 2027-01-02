@@ -12,6 +12,8 @@ public enum RideScenery {
     VOLCANO("Volcano"), CANDYLAND("Candyland"), JUNGLE("Jungle Temple"),
     WINTER("Winter Wonderland"), SUNSET("Sunset Speedway"), RETRO("Retro Arcade"),
     HAUNTED("Haunted Mansion");
+    enum Dimension { TWO_D("2D"), THREE_D("3D"); final String title; Dimension(String title){this.title=title;} static Dimension parse(String value){return switch(value.trim().toLowerCase(Locale.ROOT)){case "2d"->TWO_D;case "3d"->THREE_D;default->throw new IllegalArgumentException("Expected 2D or 3D.");};} }
+    Dimension legacyDimension(){return this==WORLD?Dimension.THREE_D:Dimension.TWO_D;}
     final String title;
     RideScenery(String title){this.title=title;}
     String id(){return name().toLowerCase(Locale.ROOT);}
@@ -43,12 +45,14 @@ public enum RideScenery {
         for(int i=0;i<18;i++){int y=i*h/18,y2=(i+1)*h/18;box(p,0,y,w,y2-y,mix(top,bottom,i/17.0));}
     }
     void draw(Paint target,int w,int h,long t,double pulse){
-        if(w<12||h<12||this==WORLD||this==IMMERSIVE)return;
+        if(w<12||h<12)return;
         Paint p=(x,y,bw,bh,c)->{int left=Math.max(0,x),top=Math.max(0,y),right=Math.min(w,x+bw),bottom=Math.min(h,y+bh);if(right>left&&bottom>top)target.rect(left,top,right-left,bottom-top,c);};
         int cx=w/2,hy=h*35/100,nearY=h*78/100,scale=Math.max(1,Math.min(w,h)/30);
         double max=Math.min(w*.45,h*.69);
         int top=0xff060d24,bottom=0xff231844,ground=0xff18203c;
         switch(this){
+            case WORLD->{top=0xff73bae9;bottom=0xffbce9ff;ground=0xff518b42;}
+            case IMMERSIVE->{top=0xff03040a;bottom=0xff121420;ground=0xff0e1019;}
             case UFO->{top=0xff02091c;bottom=0xff18524b;ground=0xff0d252a;}
             case MEGAPARTY->{top=0xff160a3b;bottom=0xff462451;ground=0xff261744;}
             case UNDERWATER->{top=0xff083a59;bottom=0xff082036;ground=0xff224a59;}
@@ -64,6 +68,8 @@ public enum RideScenery {
         sky(p,w,h,top,bottom);box(p,0,hy+h/9,w,h,ground);
         // Stationary distant silhouettes, near features advance with track perspective.
         switch(this){
+            case WORLD->{for(int i=0;i<7;i++){int x=(int)Math.floorMod(i*101L+t/240,w),y=hy/4+(i%3)*hy/6;disc(p,x,y,scale*3,scale,0xffe8f7ff);disc(p,x+scale*2,y+scale/2,scale*2,scale,0xfff7fbff);} }
+            case IMMERSIVE->{for(int i=0;i<16;i++)star(p,(i*71+9)%w,(i*53+13)%Math.max(1,hy),1,0xff263042);}
             case UFO->{
                 for(int i=0;i<48;i++)star(p,(i*97+17)%w,(i*37+5)%Math.max(1,hy),i%6==0?2:1,0xff85b9b5);
                 int ux=cx+(int)(w*.25*Math.sin(t/2100.0)),uy=hy/2,rx=Math.max(8,w/12),ry=Math.max(3,h/28);
@@ -100,6 +106,8 @@ public enum RideScenery {
             for(int side:new int[]{-1,1}){
                 int x=cx+(int)(side*max*(1.08+.12*(i%3))*k);
                 switch(this){
+                    case WORLD->{box(p,x-s/7,y-s,s/4+1,s,0xff805635);disc(p,x,y-2*s,s*2,s,0xff378450);disc(p,x,y-2*s-s/3,s,s,0xff61a956);}
+                    case IMMERSIVE->{box(p,x-s/4,y-s*3,s/2+1,s*3,0xff181b28);box(p,x-s/4,y-s*3,s/2+1,Math.max(1,s/6),0xff354253);}
                     case UFO->{box(p,x-s/2,y-s*3,s,s*3,0xff2a5d64);box(p,x-s/2,y-s*2,s,Math.max(1,s/5),0xff6df9a9);disc(p,x,y-s*3,s,s/2,0xff426f77);}
                     case MEGAPARTY->{int c=PARTY[Math.floorMod(i+side+phase(t,2200)/440,PARTY.length)];box(p,x-s/2,y-2*s,s,2*s,0xff443e71);box(p,x-s/2,y-s*2,s,Math.max(2,s/4),c);star(p,x,y-s*3,s,c);}
                     case UNDERWATER->{box(p,x,y-2*s,Math.max(1,s/4),2*s,0xff2b9d85);for(int j=0;j<3;j++)disc(p,x+side*s/2,y-j*s/2,Math.max(1,s/3),Math.max(1,s/5),j%2==0?0xff4bd6a9:0xffbf8af2);}

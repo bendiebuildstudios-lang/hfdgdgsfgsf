@@ -22,6 +22,7 @@ public final class PartyRhythmRideScreen extends Screen {
     private int slideDirection,scroll;
     private Page page=Page.MODE,returnPage=Page.MODE;
     private boolean sharedChoice;
+    private RideScenery.Dimension renderDimension=PartyRhythmRide.currentDimension();
     private EditBox search;
     private PartyRhythmRide.Difficulty difficulty=PartyRhythmRide.Difficulty.NORMAL;
     public PartyRhythmRideScreen(){super(Component.literal("Rhythm Ride"));}
@@ -130,13 +131,13 @@ public final class PartyRhythmRideScreen extends Screen {
         }
     }
     private void themesPage(GuiGraphicsExtractor g,int x,int w,int mx,int my){
-        text(g,"02  /  CHOOSE ENVIRONMENT",width/2,43,BLUE,w);int cols=w>=300?3:2;RideScenery[] themes=RideScenery.values();int rows=(themes.length+cols-1)/cols;int h=Math.max(8,Math.min(29,(height-104)/rows-3)),bw=(w-(cols-1)*4)/cols;
-        for(int i=0;i<themes.length;i++){var theme=themes[i];int xx=x+(i%cols)*(bw+4),yy=57+(i/cols)*(h+3);button(g,theme.title,xx,yy,bw,h,theme==PartyRhythmRide.currentTheme(),true,mx,my,()->{if(PartyRhythmRide.selectTheme(theme))switchPage(Page.READY);else showNotice("Could not save environment.");});}
+        text(g,"02  /  CHOOSE ENVIRONMENT",width/2,43,BLUE,w);int half=(w-4)/2;button(g,"2D SCENERY",x,55,half,16,renderDimension==RideScenery.Dimension.TWO_D,true,mx,my,()->renderDimension=RideScenery.Dimension.TWO_D);button(g,"3D SCENERY",x+half+4,55,half,16,renderDimension==RideScenery.Dimension.THREE_D,true,mx,my,()->renderDimension=RideScenery.Dimension.THREE_D);int cols=w>=300?3:2;RideScenery[] themes=RideScenery.values();int rows=(themes.length+cols-1)/cols;int h=Math.max(8,Math.min(29,(height-104)/rows-3)),bw=(w-(cols-1)*4)/cols;
+        for(int i=0;i<themes.length;i++){var theme=themes[i];int xx=x+(i%cols)*(bw+4),yy=75+(i/cols)*(h+3);button(g,theme.title,xx,yy,bw,h,theme==PartyRhythmRide.currentTheme(),true,mx,my,()->{if(PartyRhythmRide.selectTheme(theme,renderDimension))switchPage(Page.READY);else showNotice("Could not save environment.");});}
     }
     private void readyPage(GuiGraphicsExtractor g,int x,int w,int mx,int my){
         text(g,"03  /  READY TO RIDE",width/2,43,BLUE,w);var s=selected();int size=Math.max(20,Math.min(78,height-130));cover(g,s,x+6,58,size,true);
         int cx=x+(w+size)/2;int tw=w-size-10;
-        if(s!=null){text(g,s.title(),cx,61,WHITE,tw);text(g,s.artist(),cx,74,MUTED,tw);text(g,difficulty.name()+"  •  "+PartyRhythmRide.currentTheme().title,cx,87,BLUE,tw);}
+        if(s!=null){text(g,s.title(),cx,61,WHITE,tw);text(g,s.artist(),cx,74,MUTED,tw);text(g,difficulty.name()+"  •  "+PartyRhythmRide.currentTheme().title+" "+PartyRhythmRide.currentDimension().title,cx,87,BLUE,tw);}
         int half=(w-4)/2;int y=height-74;
         button(g,sharedChoice?"START PARTY RIDE":"START SOLO RIDE",x,y,w,23,true,!sharedChoice||PartyGamesRelayClient.hasPartyMembership()&&PartyGamesRelayClient.isHost(),mx,my,()->PartyRhythmRide.launch(difficulty,sharedChoice));
         button(g,"CHANGE DIFFICULTY",x,height-48,half,19,false,true,mx,my,()->switchPage(Page.DIFFICULTY));button(g,"CHANGE ENVIRONMENT",x+half+4,height-48,half,19,false,true,mx,my,()->switchPage(Page.THEMES));

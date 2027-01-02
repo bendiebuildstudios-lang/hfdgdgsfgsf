@@ -546,31 +546,34 @@ public final class PartyRhythmRide {
     public static boolean controlsActive(){return game!=null&&finishedAt==0&&Minecraft.getInstance().gui.screen()==null;}
     static boolean visible(){loadTheme();return !lyricOnly()&&(game!=null&&!immersive||preview&&current()!=null);}
     private static final Path THEME_FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride-theme.txt");
-    private static RideScenery theme=RideScenery.WORLD,lastImmersiveTheme=RideScenery.IMMERSIVE;
+    private static RideScenery theme=RideScenery.WORLD;
+    private static RideScenery.Dimension dimension=RideScenery.Dimension.THREE_D;
     private static boolean themeLoaded;
     private static void loadTheme(){
         if(themeLoaded)return;themeLoaded=true;
         try{
             if(Files.isRegularFile(THEME_FILE,LinkOption.NOFOLLOW_LINKS)&&Files.size(THEME_FILE)<128){
-                theme=RideScenery.parse(Files.readString(THEME_FILE));immersive=theme!=RideScenery.WORLD;
-                if(immersive)lastImmersiveTheme=theme;
+                String[] parts=Files.readString(THEME_FILE).trim().split("\\s+"); theme=RideScenery.parse(parts[0]); dimension=theme.legacyDimension(); if(parts.length>1){try{dimension=RideScenery.Dimension.parse(parts[1]);}catch(IllegalArgumentException ignored){}} immersive=dimension==RideScenery.Dimension.TWO_D;
             }
         }catch(Exception ignored){}
     }
     static RideScenery currentTheme(){loadTheme();return theme;}
     static boolean immersive(){loadTheme();return immersive;}
-    static boolean selectTheme(RideScenery value){
+    static RideScenery.Dimension currentDimension(){loadTheme();return dimension;}
+    static boolean selectTheme(RideScenery value){return selectTheme(value,currentDimension());}
+    static boolean selectTheme(RideScenery value,RideScenery.Dimension mode){if(value==null||mode==null)return false;
         loadTheme();Path tmp=null;
         try{
             Files.createDirectories(THEME_FILE.getParent());tmp=Files.createTempFile(THEME_FILE.getParent(),"ride-theme-",".tmp");
-            Files.writeString(tmp,value.id());
+            Files.writeString(tmp,value.id()+" "+mode.title);
             try{Files.move(tmp,THEME_FILE,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException ex){Files.move(tmp,THEME_FILE,StandardCopyOption.REPLACE_EXISTING);}
-            theme=value;immersive=value!=RideScenery.WORLD;if(immersive)lastImmersiveTheme=value;return true;
+            theme=value;dimension=mode;immersive=mode==RideScenery.Dimension.TWO_D;return true;
         }catch(Exception ignored){return false;}finally{if(tmp!=null)try{Files.deleteIfExists(tmp);}catch(IOException ignored){}}
     }
-    static void toggleView(){loadTheme();if(!selectTheme(immersive?RideScenery.WORLD:lastImmersiveTheme))notice("Could not save ride theme; previous theme kept.");}
+    static void toggleView(){loadTheme();if(!selectTheme(theme,dimension==RideScenery.Dimension.TWO_D?RideScenery.Dimension.THREE_D:RideScenery.Dimension.TWO_D))notice("Could not save ride theme; previous theme kept.");}
     private static LiteralArgumentBuilder<FabricClientCommandSource> themeCommands(String name){
         var command=ClientCommands.literal(name).executes(c->message(c.getSource(),"View: "+currentTheme().title+". Available: "+String.join(", ",RideScenery.names()),true));
+        for(RideScenery.Dimension mode:RideScenery.Dimension.values())command.then(ClientCommands.literal(mode.title.toLowerCase(Locale.ROOT)).executes(c->selectTheme(currentTheme(),mode)?message(c.getSource(),"Ride environment: "+currentTheme().title+" • "+mode.title,true):message(c.getSource(),"Could not save ride environment.",false)));
         for(RideScenery value:RideScenery.values())command.then(ClientCommands.literal(value.id()).executes(c->selectTheme(value)?message(c.getSource(),"Ride theme: "+value.title+". Song and timing unchanged.",true):message(c.getSource(),"Could not save ride theme; previous theme kept.",false)));
         command.then(ClientCommands.literal("mega_party").executes(c->selectTheme(RideScenery.MEGAPARTY)?message(c.getSource(),"Ride theme: Mega Party.",true):message(c.getSource(),"Could not save ride theme.",false)));
         return command;
@@ -1057,7 +1060,7 @@ public final class PartyRhythmRide {
         if(game==null)return;loadTheme();pollMouse();var mc=Minecraft.getInstance();long t=elapsed();int w=g.guiWidth(),h=g.guiHeight(),cx=w/2;
         if(lyricMarkers!=null){lyricRecordingHud(g,t);return;}
         if(lyricPreview){lyricPreviewHud(g,t);return;}
-        if(immersive&&mc.gui.screen()==null)tunnel(g,w,h,t);
+        if(immersive&&mc.gui.screen()==null)tunnel(g,w,h,t);else if(mc.gui.screen()==null)RideShop.overlay(g,w,h,t,currentTheme());
         PartyRhythmRideCosmetics.hud(g,immersive);
         g.fill(0,0,w,32,0xe3121320);g.centeredText(mc.font,Component.literal("RHYTHM RIDE • "+game.chart().title()),cx,3,WHITE);
         g.centeredText(mc.font,Component.literal(recording?"RECORDING "+recordingDifficulty+" • "+RECORDED.size()+" hits":calibrating?"CALIBRATION • "+tuning.label():"SCORE "+game.score()+"    COMBO "+game.combo()+"    "+String.format(Locale.ROOT,"%.1f%%",game.accuracy())+"    MISS "+game.misses()),cx,15,WHITE);
@@ -1089,32 +1092,7 @@ public final class PartyRhythmRide {
         if(lyricOnly())return;loadTheme();
         Arena a=game!=null&&!immersive?arena:preview?current():null;if(a==null)return;long t=game==null?0:elapsed();
         List<RenderBox> boxes=new ArrayList<>();
-        // Scenic walls and meadows are made of virtual geometry, never server blocks.
-        // Keep the rail and all incoming targets inside an unobstructed central corridor.
-        for(int side:new int[]{-1,1}){
-            float wallX=side<0?-3.65f:3.50f;
-            boxes.add(new RenderBox(wallX,-1.64f,.1f,.15f,5.6f,32f,0xff66baf4));
-            float grassX=side<0?-3.50f:1.55f;
-            boxes.add(new RenderBox(grassX,-1.70f,.1f,1.95f,.10f,32f,0xff67b44e));
-            // Slower cloud motion creates parallax, while grass details pass at rail speed.
-            float cloudTravel=(float)(Math.max(0,t)%12000L/12000.0*34.0);
-            for(int i=0;i<5;i++){
-                float z=(float)(((i*6.8-cloudTravel+(side<0?0:3.2))+34)%34);
-                if(z<.55f||z>30.0f)continue;
-                float cx=side<0?-3.46f:3.30f;
-                float cy=1.55f+(i%2)*.80f;
-                boxes.add(new RenderBox(cx,cy,z,.16f,.48f,2.30f,0xfff2f9ff));
-                boxes.add(new RenderBox(cx,cy+.36f,z+.42f,.16f,.43f,1.22f,0xfff9fcff));
-                boxes.add(new RenderBox(cx,cy+.14f,z+1.85f,.16f,.46f,.88f,0xffe9f3ff));
-            }
-            float grassTravel=(float)(Math.max(0,t)%400L/400.0*2.70);
-            for(int i=0;i<12;i++){
-                float z=.15f+i*2.70f-grassTravel;if(z<.15f||z>31.5f)continue;
-                float gx=side<0?-2.95f:2.80f;
-                boxes.add(new RenderBox(gx,-1.60f,z,.30f,.26f,.25f,0xff428e42));
-                boxes.add(new RenderBox(gx+(side<0?.28f:-.28f),-1.60f,z+.31f,.17f,.13f,.18f,0xff79c65b));
-            }
-        }
+        RideScenery3D.draw(currentTheme(),(x,y,z,w,h,d,color)->boxes.add(new RenderBox(x,y,z,w,h,d,color)),t,lightTimeline.pulse(t));
         // A virtual, stationary cart surrounds the player's actual viewpoint. Rail scenery
         // travels underneath it, while a tiny chassis vibration suggests movement.
         if(game!=null){
