@@ -30,6 +30,8 @@ public final class RideHitStyleUiSmoke{
         String client=Files.readString(Path.of(path+"PartyGamesClient.java"));
         if(client.split("\"ride_hud\"",-1).length!=2||client.indexOf("\"ride_hud\"")<client.indexOf("\"parade_hud\""))throw new AssertionError("Ride HUD not final single callback");
         if(core.split("endPulse=endMarkerPulse", -1).length!=3||core.contains("if(scenery!=RideScenery.MEGAPARTY){double endPulse"))throw new AssertionError("Music-reactive distant square missing in a scenery");
+        if(!core.contains("AIM_RING(\"Osu Aim (3D)\"")||!core.contains("AIM_GROW(\"Grow Aim (3D)\"")||!core.contains("activeControl.aiming()")||!s.contains("controls.next()")||!s.contains("next.help"))throw new AssertionError("Three distinct Easy Aim controls");
+        if(!core.contains("!saved.equals(HitPresentation.CLASSIC.name())")||!core.contains("hitPresentation=mode;return true;")||!core.contains("if(game!=null){PartyRhythmRideScreen.noteRideExit();resetHitPresentation();}")||!core.contains("if(!sameRideSong(selectedSong,id))resetHitPresentation()"))throw new AssertionError("Hit presentation must reset only per idle song/run");
         if(!core.contains("if(mc.gui.hud.isHidden())return;")||!core.contains("if(hud.isHidden())hud.toggle();")||!core.contains("statusHud(g,t);")||!core.contains("if(t>=0)timingGuide(g,t);")||core.contains("if(t>=0&&!aimPunch())timingGuide(g,t)"))throw new AssertionError("HUD recovery or guide gate");
     }
 }

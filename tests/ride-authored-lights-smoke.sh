@@ -20,22 +20,24 @@ import java.util.*;
 final class RideAuthoredLightsSmoke{
  static void check(boolean v,String msg){if(!v)throw new AssertionError(msg);}
  static int draw2(RhythmRideEffects.Timeline t,long ms,int w,int h){
-  int[] n={0};RideAuthoredLights.draw2D((x,y,bw,bh,c)->{
+  int[] n={0};boolean[] tall={false};RideAuthoredLights.draw2D((x,y,bw,bh,c)->{
    n[0]++;check(x>=0&&y>=0&&x+bw<=w&&y+bh<=h,"screen bounds");
    check(x+bw<w*.34||x>w*.66,"not across central gameplay");
-   check(y>=h*.36&&y+bh<h*.88,"lower-middle eye-level effects");
+   check(y>=h*.34&&y+bh<h*.93,"tall lower-middle eye-level effects");
+   if(bh>=h*.24)tall[0]=true;
    check((c>>>24)>0&&(c>>>24)<=238,"bounded alpha");
   },w,h,ms,t);
-  check(n[0]<=RideAuthoredLights.MAX_2D_RECTS,"2D budget");return n[0];
+  check(n[0]<=RideAuthoredLights.MAX_2D_RECTS,"2D budget");check(n[0]==0||tall[0],"visible beat has tall column");return n[0];
  }
  static int draw3(RhythmRideEffects.Timeline t,long ms){
-  int[] n={0};RideAuthoredLights.draw3D((x,y,z,w,h,d,c)->{
+  int[] n={0};boolean[] tall={false};RideAuthoredLights.draw3D((x,y,z,w,h,d,c)->{
    n[0]++;check(x>=1.5f||x+w<=-1.5f,"clear note lanes");
-   check(y>=-.91f&&y+h<=1.0f,"eye-height bounds");
+   check(y>=-1.01f&&y+h<=2.15f,"tall but lower-mounted eye-height bounds");
+   if(h>=1.6f)tall[0]=true;
    check(z>=3.5f&&z+d<=25f,"depth/FOV bounds");
    check((c>>>24)>0&&(c>>>24)<=245,"bounded alpha");
   },ms,t);
-  check(n[0]<=RideAuthoredLights.MAX_3D_BOXES,"3D budget");return n[0];
+  check(n[0]<=RideAuthoredLights.MAX_3D_BOXES,"3D budget");check(n[0]==0||tall[0],"visible beat has tall world column");return n[0];
  }
  public static void main(String[] a){
   var events=new ArrayList<RhythmRideEffects.LightEvent>();
@@ -57,7 +59,7 @@ final class RideAuthoredLightsSmoke{
   var all=new ArrayList<RhythmRideEffects.LightEvent>();for(int g=0;g<5;g++)all.add(new RhythmRideEffects.LightEvent(0,g,g<3?1:5,1));
   var full=RhythmRideEffects.Timeline.authored(all);
   check(draw2(full,0,640,360)==128&&draw3(full,0)==144,"every group rendered within budget");
-  System.out.println("Authored lighting: 23 supplied intro fade beats, exact steady ON, Mega Party-only with beat fallback, eye-level/FOV and geometry bounds PASS");
+  System.out.println("Authored lighting: 23 supplied intro fade beats, exact steady ON, Mega Party-only with beat fallback, tall eye-level/FOV and geometry bounds PASS");
  }
 }
 JAVA

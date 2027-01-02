@@ -70,14 +70,14 @@ final class RideScenery3D {
             for(int fixture=0;fixture<3;fixture++){
                 float bx=side*3.10f,bz=5+fixture*9f,y=-.28f;
                 int c=smoothNeon(t+fixture*620L+side*820L,1300);
-                b(p,bx-.18f,y-.15f,bz-.06f,.36f,.30f,.12f,tint(c,(int)(beat*185)));
-                b(p,bx-.08f,y-.045f,bz-.12f,.16f,.09f,.11f,tint(c,(int)(beat*242)));
+                b(p,bx-.18f,y-.70f,bz-.06f,.36f,2.0f,.12f,tint(c,(int)(beat*185)));
+                b(p,bx-.08f,y-.58f,bz-.12f,.16f,1.62f,.11f,tint(c,(int)(beat*242)));
                 double phase=t/1700.0+fixture*.62+side*.34;
                 for(int j=0;j<8;j++){
                     float f=j/8f,x=bx-side*(.84f+.19f*(float)Math.sin(phase))*f,z=bz+f*3.2f,
-                          yy=y+f*(.42f+.18f*(float)Math.cos(phase));
-                    b(p,x-.045f,yy-.038f,z-.05f,.09f,.076f,.48f,tint(c,(int)(beat*(180-55*f))));
-                    b(p,x-.13f,yy-.12f,z-.06f,.26f,.24f,.48f,tint(c,(int)(beat*(48-20*f))));
+                          yy=y+f*(.95f+.18f*(float)Math.cos(phase));
+                    b(p,x-.045f,yy-.13f,z-.05f,.09f,.26f,.48f,tint(c,(int)(beat*(180-55*f))));
+                    b(p,x-.13f,yy-.23f,z-.06f,.26f,.46f,.48f,tint(c,(int)(beat*(48-20*f))));
                 }
                 // Soft particulate haze stays on the outer sides, below the note line.
                 for(int j=0;j<4;j++){float f=Math.floorMod(t+j*700L+fixture*230L,2800L)/2800f,r=.13f+.20f*f;

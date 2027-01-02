@@ -107,6 +107,9 @@ jobs:
           bash tests/ride-creative-targets-smoke.sh
           bash tests/ride-deadpool-challenge-smoke.sh
           bash tests/ride-world-offers-smoke.sh
+          bash tests/ride-lyric-phrases-smoke.sh
+          javac -d /tmp/mine-gold src/main/java/uk/bendiebuildstudios/partygames/RideMineGoldCue.java tests/RideMineGoldCueSmoke.java
+          java -cp /tmp/mine-gold uk.bendiebuildstudios.partygames.RideMineGoldCueSmoke
           javac -d /tmp/ride-end src/main/java/uk/bendiebuildstudios/partygames/RideEndSequence.java tests/RideEndSequenceSmoke.java
           java -cp /tmp/ride-end uk.bendiebuildstudios.partygames.RideEndSequenceSmoke
           bash tests/ride-hit-sound-smoke.sh
