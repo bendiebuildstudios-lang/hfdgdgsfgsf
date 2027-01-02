@@ -1256,7 +1256,7 @@ public final class PartyNightShow {
         for(int i=0;i<a.count();i++){
             int j=pair.mapping()[i];if(j<0&&f>=.5)continue;
             double x=a.x()[i],y=a.y()[i];int color=a.color()[i],alpha=255;
-            if(j>=0){x+=(b.x()[j]-x)*f;y+=(b.y()[j]-y)*f;color=NightShowFrames.blend(color,b.color()[j],f);}
+            if(j>=0){x+=(b.x()[j]-x)*f;y+=(b.y()[j]-y)*f;color=TowerDroneColor.cue(color,b.color()[j],f);}
             else alpha=(int)(255*(1-2*f));
             point(out,pose,(float)x*scale*droneSpread+shiftX,(float)y*scale*droneSpread+shiftY,color,alpha,scale,rx,rz,nx,nz,plane,low,droneSize);
         }
@@ -1269,7 +1269,7 @@ public final class PartyNightShow {
         float x=side*rx+nx*(plane+.05f),z=side*rz+nz*(plane+.05f);
         int rgb=TowerDroneColor.solid(color);
         // One solid tinted LED tile. No overlapping translucent halo or white core.
-        float core=size*.52f;
+        float core=TowerDroneColor.coreSize(size);
         quad(out,pose,x+nx*.006f,y,z+nz*.006f,core,core,rx,rz,nx,nz,(alpha<<24)|rgb);
     }
     private static void horizontal(VertexConsumer out,PoseStack.Pose p,float x,float y,float z,float s,float rx,float rz,float nx,float nz,int direction,int color){
