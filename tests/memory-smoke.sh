@@ -9,6 +9,7 @@ import java.util.*;
 class MemorySmoke{
  static void check(boolean b,String text){if(!b)throw new AssertionError(text);}
  public static void main(String[] args){
+   check(MemoryBuildersRules.practiceBotCapacity(4)==3&&MemoryBuildersRules.practiceBotCapacity(1)==0,"one human plus available practice bots");
    int size=MemoryBuildersRules.SIZE;
    int cells=size*size*size;
    check(size==9&&cells==729&&MemoryBuildersRules.CELLS==cells,"9 cubed plot");

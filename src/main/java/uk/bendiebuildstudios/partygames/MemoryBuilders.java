@@ -370,8 +370,9 @@ public final class MemoryBuilders {
         if(!solo&&a.warp().isBlank()){menuStatus="Set the arena warp with /amap memorybuilders warp <name> before multiplayer.";return false;}
         if(a.plots().size()<2){menuStatus="Create at least two player plots to compete.";return false;}
         if(!solo&&PartyGamesRelayClient.players().size()>a.plots().size()){menuStatus="Too few player plots: add more or reduce the party.";return false;}
-        var practiceRoster=solo&&PracticeBots.custom()?PracticeBots.roster():List.<PracticeBots.Bot>of();
-        if(solo&&PracticeBots.custom()&&practiceRoster.size()>=a.plots().size()){menuStatus="Not enough player plots for the invited practice bots.";return false;}
+        // A solo layout has one plot for the human; fit named NPCs into the
+        // remaining slots without deleting any names from the saved practice roster.
+        var practiceRoster=solo&&PracticeBots.custom()?PracticeBots.roster().stream().limit(MemoryBuildersRules.practiceBotCapacity(a.plots().size())).toList():List.<PracticeBots.Bot>of();
         authority=true;arena=a;world=mc.level;preview=false;draft=null;PLAYERS.clear();session=UUID.randomUUID().toString();sequence=0;round=1;winner="";localEntered=false;localOutsideTicks=positionPulse=0;returnEligible=true;
         localId=solo?"local:"+mc.player.getUUID():PartyGamesRelayClient.playerId();hostId=solo?localId:currentHost();
         if(solo){
@@ -379,7 +380,7 @@ public final class MemoryBuilders {
             var skins=new LinkedHashMap<UUID,String>();
             if(mc.getConnection()!=null)for(var info:mc.getConnection().getOnlinePlayers()){var profile=info.getProfile();if(!profile.id().equals(mc.player.getUUID()))skins.putIfAbsent(profile.id(),profile.name());}
             var available=new ArrayList<>(skins.keySet());Collections.shuffle(available);
-            int botCount=a.plots().size()-1;
+            int botCount=MemoryBuildersRules.practiceBotCapacity(a.plots().size());
             for(int p=1;p<=botCount;p++){UUID skin=p<=available.size()?available.get(p-1):UUID.nameUUIDFromBytes(("memory-builders-npc-"+p).getBytes(StandardCharsets.UTF_8));
                 String name=p<=practiceRoster.size()?practiceRoster.get(p-1).name()+" [Bot]":"MemoryBot"+p;
                 PLAYERS.put("bot:"+p,new Builder("bot:"+p,name,p,skin,(p-1)%3));}

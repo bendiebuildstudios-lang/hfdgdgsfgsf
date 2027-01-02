@@ -169,9 +169,9 @@ public final class PartyDrawingGames {
         var m=soloMatch;var ink=m.ink(now);soloInkCount=ink.size();soloHint=m.hint(now);
         var q=new JsonObject();q.addProperty("stage",m.stage());q.addProperty("message",m.message());
         q.addProperty("step",m.index());q.addProperty("maxSteps",SoloDrawingMatch.ROUNDS);
-        q.addProperty("draw",false);q.addProperty("write",m.stage().equals("DRAW"));q.addProperty("drawer","Sketch Bot");
+        q.addProperty("draw",m.canDraw());q.addProperty("write",m.canGuess());q.addProperty("drawer",m.index()%2==0?"You":"Sketch Bot");
         q.addProperty("word",m.answer());q.add("ink",encodeInk(ink));var scores=new JsonArray();var score=new JsonObject();
-        score.addProperty("name","Your score");score.addProperty("score",m.score());scores.add(score);q.add("scores",scores);
+        score.addProperty("name","Your score");score.addProperty("score",m.score());scores.add(score);var bot=new JsonObject();bot.addProperty("name","Sketch Bot");bot.addProperty("score",m.botScore());scores.add(bot);q.add("scores",scores);
         view=q;viewDeadline=now+m.remaining(now);
     }
     private static void createLobby(Game game){
@@ -284,16 +284,18 @@ public final class PartyDrawingGames {
         if(localInkCount>=45)return false;
         localInkCount++;
         if(soloGartic!=null){boolean ok=soloGartic.line(new Stroke(x1,y1,x2,y2,pen,weight));if(ok)updateSolo(now);return ok;}
+        if(soloMatch!=null){boolean ok=soloMatch.line(new Stroke(x1,y1,x2,y2,pen,weight),now);if(ok)updateSolo(now);return ok;}
         var q=baseAction("stroke");q.add("stroke",encode(new Stroke(x1,y1,x2,y2,pen,weight)));
         act(q);return true;
     }
     public static void clear(){
         if(soloGartic!=null){soloGartic.clear();updateSolo(System.currentTimeMillis());return;}
+        if(soloMatch!=null){soloMatch.clear();updateSolo(System.currentTimeMillis());return;}
         if(canDraw()&&hasSession())act(baseAction("clear"));
     }
     public static void submit(String text){
         if(soloGartic!=null){long now=System.currentTimeMillis();soloGartic.submit(clean(text,72),now);updateSolo(now);return;}
-        if(soloMatch!=null){long now=System.currentTimeMillis();soloMatch.guess(clean(text,72),now);updateSolo(now);return;}
+        if(soloMatch!=null){long now=System.currentTimeMillis();if(soloMatch.canDraw())soloMatch.done(now);else soloMatch.guess(clean(text,72),now);updateSolo(now);return;}
         if(!hasSession())return;
         var q=baseAction("submit");q.addProperty("text",clean(text,72));act(q);
     }

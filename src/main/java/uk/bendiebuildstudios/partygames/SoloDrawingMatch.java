@@ -4,24 +4,33 @@ import java.util.*;
 
 /** Local practice opponent: hand-authored progressive sketches, no network or external AI. */
 final class SoloDrawingMatch {
-    static final int ROUNDS=5;
+    static final int ROUNDS=6;
     static final long TURN_MS=45_000, BREAK_MS=3_500, REVEAL_MS=9_000;
     record Sketch(String word,List<String> answers,List<PartyDrawingGames.Stroke> ink){}
     private final List<Sketch> rounds;
-    private int index,score,correct;
-    private long started,deadline;
-    private String stage="DRAW",message="Watch the bot sketch, then type your guess.";
+    private final Random rng;
+    private final List<PartyDrawingGames.Stroke> drawing=new ArrayList<>();
+    private int index,score,botScore,correct,botCorrect,attempt;
+    private long started,deadline,nextGuess;
+    private String stage="DRAW",message="";
     SoloDrawingMatch(long now,Random random){
+        rng=random;
         var pool=new ArrayList<>(sketches());Collections.shuffle(pool,random);
         rounds=List.copyOf(pool.subList(0,ROUNDS));begin(now);
     }
-    private void begin(long now){started=now;deadline=now+TURN_MS;stage="DRAW";message="Watch the bot sketch, then type your guess.";}
-    String stage(){return stage;}int index(){return index;}int score(){return score;}int correct(){return correct;}
+    private void begin(long now){
+        started=now;deadline=now+TURN_MS;stage="DRAW";drawing.clear();attempt=0;nextGuess=now+6_000;
+        message=playerTurn()?"Bot is waiting for your drawing.":"Watch the bot sketch, then type your guess.";
+    }
+    private boolean playerTurn(){return index%2==0;}
+    boolean canDraw(){return stage.equals("DRAW")&&playerTurn();}
+    boolean canGuess(){return stage.equals("DRAW")&&!playerTurn();}
+    String stage(){return stage;}int index(){return index;}int score(){return score;}int botScore(){return botScore;}int correct(){return correct;}
     long remaining(long now){return Math.max(0,deadline-now);}
     String message(){return message;}
-    String answer(){return stage.equals("DRAW")?"":rounds.get(index).word();}
+    String answer(){return canGuess()?"":rounds.get(index).word();}
     String hint(long now){
-        if(!stage.equals("DRAW"))return "";
+        if(!canGuess())return "";
         String word=rounds.get(index).word();var b=new StringBuilder();
         boolean first=now-started>=18_000;
         for(int i=0;i<word.length();i++){
@@ -32,27 +41,64 @@ final class SoloDrawingMatch {
         return b.toString().trim();
     }
     List<PartyDrawingGames.Stroke> ink(long now){
+        if(playerTurn())return List.copyOf(drawing);
         var ink=rounds.get(index).ink();
         if(!stage.equals("DRAW"))return ink;
         int count=Math.min(ink.size(),Math.max(1,(int)Math.ceil(ink.size()*Math.max(0,now-started)/((double)REVEAL_MS))));
         return ink.subList(0,count);
     }
+    boolean line(PartyDrawingGames.Stroke s,long now){
+        if(!canDraw()||now>=deadline||s==null||drawing.size()>=650||!PartyDrawingRules.validStroke(s.x1(),s.y1(),s.x2(),s.y2(),s.pen(),s.weight(),12))return false;
+        drawing.add(s);return true;
+    }
+    void clear(){if(canDraw()){drawing.clear();message="Bot is waiting for your drawing.";}}
+    // Scripted local practice: require a nontrivial sketch before scoring.
+    private boolean hasSketch(){
+        int minX=1001,minY=1001,maxX=-1,maxY=-1,segments=0;double length=0;
+        for(var s:drawing){if(s.pen()==11||s.weight()==0)continue;segments++;
+            minX=Math.min(minX,Math.min(s.x1(),s.x2()));maxX=Math.max(maxX,Math.max(s.x1(),s.x2()));
+            minY=Math.min(minY,Math.min(s.y1(),s.y2()));maxY=Math.max(maxY,Math.max(s.y1(),s.y2()));
+            length+=Math.hypot(s.x2()-s.x1(),s.y2()-s.y1());
+        }
+        return segments>=3&&length>=160&&Math.max(maxX-minX,maxY-minY)>=80;
+    }
+    private void botCorrect(long now){
+        botCorrect++;botScore+=PartyDrawingRules.score(deadline-now);score+=50;
+        endTurn("Bot guessed correctly! +50 drawing points.",now);
+    }
+    boolean done(long now){
+        if(!canDraw()||now>=deadline)return false;
+        if(hasSketch())botCorrect(now);else endTurn("Bot couldn't guess this sketch.",now);
+        return true;
+    }
     boolean guess(String raw,long now){
-        if(!stage.equals("DRAW")||now>=deadline)return false;
+        if(!canGuess()||now>=deadline)return false;
         String guess=PartyDrawingRules.guessKey(raw);
         if(guess.isBlank())return false;
         if(!rounds.get(index).answers().stream().map(PartyDrawingRules::guessKey).anyMatch(guess::equals)){
             message="Not quite — keep guessing!";return false;
         }
-        correct++;int earned=PartyDrawingRules.score(deadline-now);score+=earned;
+        correct++;int earned=PartyDrawingRules.score(deadline-now);score+=earned;botScore+=50;
         endTurn("Correct! +"+earned+" points.",now);return true;
     }
     private void endTurn(String prefix,long now){stage="BREAK";deadline=now+BREAK_MS;message=prefix+" The word was: "+rounds.get(index).word();}
     boolean tick(long now){
         if(stage.equals("RESULT"))return false;
+        if(stage.equals("DRAW")&&playerTurn()&&now<deadline&&now>=nextGuess){
+            nextGuess=now+7_000;
+            if(hasSketch()){
+                if(attempt>=2&&now-started>=25_000){botCorrect(now);return true;}
+                var decoys=rounds.stream().filter(s->!s.word().equals(rounds.get(index).word())).toList();
+                message="Bot guesses: "+decoys.get(rng.nextInt(decoys.size())).word()+"?";attempt++;return true;
+            }
+            if(!message.equals("Bot needs a little more detail.")){message="Bot needs a little more detail.";return true;}
+        }
         if(now<deadline)return false;
-        if(stage.equals("DRAW")){endTurn("Time is up.",now);return true;}
-        if(index+1>=ROUNDS){stage="RESULT";deadline=0;message="Solo practice complete! "+correct+"/"+ROUNDS+" correct.";return true;}
+        if(stage.equals("DRAW")){
+            if(playerTurn()&&hasSketch())botCorrect(now);else endTurn("Time is up.",now);
+            return true;
+        }
+        if(index+1>=ROUNDS){stage="RESULT";deadline=0;message="Practice complete! You guessed "+correct+"/"+(ROUNDS/2)+"; bot guessed "+botCorrect+"/"+(ROUNDS/2)+".";return true;}
         index++;begin(now);return true;
     }
     /** Built-in drawing primitives use the same normalized 1000x1000 canvas and color palette. */

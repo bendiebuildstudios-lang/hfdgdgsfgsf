@@ -15,6 +15,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -57,6 +58,9 @@ public final class PartySmallWorld {
     private static final class Session{
         final SmallWorldPath path;final ClientLevel world;final boolean preview;final Map<Integer,SceneSlot> slots;
         final List<List<Face>> shell;final Map<Integer,List<Box>> props,posedDolls;
+        final Map<Integer,List<Box>> frameDolls=new HashMap<>();
+        final Map<SmallWorldDolls.Pose,Boolean> nativeDolls=new IdentityHashMap<>();
+        SmallWorldPath.Theme lastTitle;
         SmallWorldPath.Mask mask=SmallWorldPath.Mask.empty();
         int cursor,offRoute,unmounted,maskBucket=Integer.MIN_VALUE;
         double distance;
@@ -80,7 +84,7 @@ public final class PartySmallWorld {
     }
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         return ClientCommands.literal("smallworld").executes(c->request(c.getSource(),DEFAULT,false))
-            .then(option("start",false)).then(option("preview",true))
+            .then(option("start",false)).then(option("preview",true)).then(SmallWorldDolls.commands())
             .then(ClientCommands.literal("test").executes(c->PartySmallWorldClassic.request(c.getSource(),DEFAULT,false)))
             .then(ClientCommands.literal("release").executes(c->request(c.getSource(),DEFAULT,false)))
             .then(ClientCommands.literal("stop").executes(c->{stop();return say(c.getSource(),"Small World overlay stopped; original terrain is being restored.",true);}))
@@ -112,6 +116,7 @@ public final class PartySmallWorld {
         s.started=true;if(!s.maskOn&&!s.maskWarned&&!enableMask(s))warnMask(s);
         updateAudio(s);
         notice("Small World overlay started. Ride the real boat normally.");
+        showSceneTitle(s);
     }
     private static void stopAudio(Session s){
         if(s.audio!=null){try{mc().getSoundManager().stop(s.audio);}catch(RuntimeException ignored){}s.audio=null;}
@@ -175,7 +180,7 @@ public final class PartySmallWorld {
     }
     static void stop(){
         PartySmallWorldClassic.stop();generation++;loading=false;Session s=session;session=null;
-        if(s!=null){clearMask(s);stopAudio(s);}
+        if(s!=null){clearMask(s);stopAudio(s);}SmallWorldDolls.clear();
     }
     static void tick(){
         PartySmallWorldClassic.tick();refresh();Session s=session;if(s==null)return;
@@ -198,8 +203,12 @@ public final class PartySmallWorld {
         // jumps across nearby stacked/parallel segments and doesn't rewind when the boat pauses.
         if(m.distance()+.65>=s.distance){s.cursor=Math.max(s.cursor,m.segment());if(m.distance()>=s.distance){s.distance=m.distance();s.ms=Math.max(s.ms,m.ms());}}
         if(!s.maskOn&&s.maskWarned&&PartyNightShowHideArea.corridorMaskSupported())enableMask(s);
-        updateMask(s);updateAudio(s);
+        updateMask(s);updateAudio(s);showSceneTitle(s);
         if(s.distance>=s.path.length()-1.3&&s.ms>=s.path.duration()-4000){stop();notice("Small World route complete. Original terrain restored.");}
+    }
+    private static void showSceneTitle(Session s){
+        var theme=SmallWorldPath.theme(s.ms,s.path.duration());if(theme==s.lastTitle)return;s.lastTitle=theme;
+        notice("§f"+theme.title);
     }
     // The remaining code is drawing only. All positions use recorded world nodes.
     private enum Mat{
@@ -211,7 +220,9 @@ public final class PartySmallWorld {
         PRISMARINE("dark_prismarine"), HAY("hay_block_side"), PURPLE("purple_concrete"), LEAVES("oak_leaves"), BLUE_ICE("blue_ice"), PACKED_ICE("packed_ice"), PEACH("orange_terracotta"), LILAC("magenta_concrete"), BLACK_IRON("blackstone"), AQUA("cyan_concrete");
         final Identifier texture;Mat(String path){texture=Identifier.fromNamespaceAndPath("minecraft","textures/block/"+path+".png");}
     }
-    private record Box(double x,double y,double z,double w,double h,double d,Mat mat,int color,String model){}
+    private record Box(double x,double y,double z,double w,double h,double d,Mat mat,int color,String model,SmallWorldDolls.Pose doll,int part){
+        Box(double x,double y,double z,double w,double h,double d,Mat mat,int color,String model){this(x,y,z,w,h,d,mat,color,model,null,0);}
+    }
     private record Face(Vec3 a,Vec3 b,Vec3 c,Vec3 d,Mat mat,int color){}
     private static void box(List<Box> boxes,Mat mat,double x,double y,double z,double w,double h,double d,int color){if(w>0&&h>0&&d>0)boxes.add(new Box(x,y,z,w,h,d,mat,color,null));}
     private static void block(List<Box> boxes,Mat mat,double x,double y,double z,double w,double h,double d){box(boxes,mat,x,y,z,w,h,d,0xffffffff);}
@@ -267,6 +278,30 @@ public final class PartySmallWorld {
         }
         return new Prepared(path,slots,List.copyOf(shell),Map.copyOf(props),Map.copyOf(poses));
     }
+    /** Extract nearby native costumes first, then use the same immutable poses in scenic rendering. */
+    static void extract(LevelRenderState state){
+        Session s=session;if(s==null||!visible()||mc().level!=s.world)return;
+        s.frameDolls.clear();s.nativeDolls.clear();
+        var camera=state.cameraRenderState;if(camera==null||camera.pos==null){SmallWorldDolls.clear();return;}Vec3 cam=camera.pos;
+        var nodes=s.path.nodes();List<Integer> stations=new ArrayList<>();
+        int lo=Math.max(0,s.cursor-(int)Math.ceil(BEHIND_BLOCKS/SmallWorldPath.STEP)-2),hi=Math.min(nodes.size()-1,s.cursor+(int)Math.ceil(AHEAD_BLOCKS/SmallWorldPath.STEP)+3);
+        for(int index=lo;index<hi;index++){if(!s.slots.containsKey(index))continue;var n=nodes.get(index);if(gallery(n.theme())&&n.distance()>=s.distance-BEHIND_BLOCKS&&n.distance()<=s.distance+AHEAD_BLOCKS&&near(n,cam.x,cam.y,cam.z,STATIC_LOOKAHEAD))stations.add(index);}
+        stations.sort(Comparator.comparingDouble(i->{var n=nodes.get(i);return sq(n.x()-cam.x)+sq(n.y()-cam.y)+sq(n.z()-cam.z);}));
+        long animation=System.nanoTime()/1_000_000;boolean animate=SmallWorldPath.theme(s.ms,s.path.duration())!=SmallWorldPath.Theme.DROP;
+        SmallWorldDolls.begin(s.world);
+        try{
+            for(int index:stations){
+                var n=nodes.get(index);List<Box> dolls=s.posedDolls.getOrDefault(index,List.of());
+                if(animate&&near(n,cam.x,cam.y,cam.z,ANIMATED_RANGE)){List<Box> animated=new ArrayList<>();var slot=s.slots.get(index);for(int side:new int[]{-1,1})perform(animated,n.theme(),vignette(n.theme(),slot,side),side,index,animation);dolls=animated;}
+                s.frameDolls.put(index,dolls);
+                if(!near(n,cam.x,cam.y,cam.z,28))continue;
+                Set<SmallWorldDolls.Pose> seen=Collections.newSetFromMap(new IdentityHashMap<>());int number=0;
+                for(Box b:dolls)if(b.doll!=null&&seen.add(b.doll)){
+                    Boolean head=SmallWorldDolls.extract(state,index+":"+(number++),n,b.doll);if(head!=null)s.nativeDolls.put(b.doll,head);
+                }
+            }
+        }finally{SmallWorldDolls.end();}
+    }
     static void render(LevelRenderContext ctx,PoseStack stack){
         if(PartySmallWorldClassic.visible()){PartySmallWorldClassic.render(ctx,stack);return;}
         Session s=session;if(s==null||!visible())return;var player=mc().player;if(player==null)return;
@@ -293,7 +328,9 @@ public final class PartySmallWorld {
             if(gallery(n.theme())){
                 // During descents or at long range the following gallery's models
                 // remain visible in their static pose; only nearby scenic animations pause.
-                if(currentTheme!=SmallWorldPath.Theme.DROP&&near(n,cam.x,cam.y,cam.z,ANIMATED_RANGE)){
+                List<Box> frame=s.frameDolls.get(index);
+                if(frame!=null)submit(ctx,stack,frame);
+                else if(currentTheme!=SmallWorldPath.Theme.DROP&&near(n,cam.x,cam.y,cam.z,ANIMATED_RANGE)){
                     List<Box> dolls=new ArrayList<>();for(int side:new int[]{-1,1})perform(dolls,n.theme(),vignette(n.theme(),slot,side),side,index,animation);submit(ctx,stack,dolls);
                 }else submit(ctx,stack,s.posedDolls.getOrDefault(index,List.of()));
             }else if(tunnel(n.theme())){List<Box> stars=new ArrayList<>();for(int side:new int[]{-1,1})for(int j=0;j<3;j++){double glow=.08+(.04*Math.sin(animation*.004+index+j));center(stars,Mat.PAINT,side*4.98,1.1+j*1.18,-2+j*.8,glow,glow,.09,0xfffff1a6);}submit(ctx,stack,stars);}
@@ -424,8 +461,8 @@ public final class PartySmallWorld {
         };
         int dark=0xff473c43;boolean small=animal==Creature.DUCK||animal==Creature.FROG||animal==Creature.FISH||animal==Creature.BIRD;
         double h=small?.29:.46;
-        if(animal==Creature.FISH){part(b,x,y,z,scale,0,.48,0,.56,.36,.36,color);part(b,x,y,z,scale,side*.38,.48,0,.16,.39,.36,0xffe5a96a);part(b,x,y,z,scale,-side*.286,.55,.085,.035,.08,.08,dark);return;}
-        if(animal==Creature.CROC){part(b,x,y,z,scale,0,.18,0,1.15,.27,.39,color);part(b,x,y,z,scale,-side*.61,.21,0,.55,.19,.30,color);part(b,x,y,z,scale,-side*.61,.12,0,.53,.065,.28,0xffebefd6);for(int j=0;j<4;j++)part(b,x,y,z,scale,.20*j-.28,.37,0,.10,.13,.18,0xff4b9559);return;}
+        if(animal==Creature.FISH){part(b,x,y,z,scale,0,.48,0,.56,.36,.36,color);part(b,x,y,z,scale,side*.38,.48,0,.16,.39,.36,0xffe5a96a);part(b,x,y,z,scale,-side*.286,.55,.085,.035,.08,.08,dark);creatureTrim(b,animal,side,x,y,z,scale,-side*.29,.48,color);return;}
+        if(animal==Creature.CROC){part(b,x,y,z,scale,0,.18,0,1.15,.27,.39,color);part(b,x,y,z,scale,-side*.61,.21,0,.55,.19,.30,color);part(b,x,y,z,scale,-side*.61,.12,0,.53,.065,.28,0xffebefd6);for(int j=0;j<4;j++)part(b,x,y,z,scale,.20*j-.28,.37,0,.10,.13,.18,0xff4b9559);creatureTrim(b,animal,side,x,y,z,scale,-side*.61,.21,color);return;}
         part(b,x,y,z,scale,0,.37+h*.28,0,.64,h,.46,color);
         if(!small)for(int sign:new int[]{-1,1})for(int dz:new int[]{-1,1})part(b,x,y,z,scale,sign*.22,.17,dz*.15,.14,.31,.14,color);
         else for(int dz:new int[]{-1,1})part(b,x,y,z,scale,-side*.08,.09,dz*.11,.20,.14,.15,animal==Creature.DUCK?0xffdd9142:color);
@@ -454,9 +491,57 @@ public final class PartySmallWorld {
         if(animal==Creature.GIRAFFE)for(int j=0;j<3;j++)part(b,x,y,z,scale,-.21+j*.21,.57,.236,.14,.12,.035,0xffae7146);
         if(animal==Creature.SHEEP)for(int j=0;j<3;j++)part(b,x,y,z,scale,-.20+j*.20,.58,0,.25,.22,.54,0xfffaf3e3);
         if(animal==Creature.DOG){for(int j=0;j<5;j++)part(b,x,y,z,scale,side*(.16+j*.14),.40,0,.10,.34,.34,0xffa8aba3);part(b,x,y,z,scale,side*.90,.48,0,.16,.14,.15,0xffab6b44);}
+        creatureTrim(b,animal,side,x,y,z,scale,hx,hy,color);
+    }
+    private static void creatureTrim(List<Box> b,Creature animal,int side,double x,double y,double z,double scale,double hx,double hy,int color){
+        int dark=0xff453444,cream=0xfff3e5cf,shadow=shade(color,.75),light=0xffead9bd;
+        if(animal==Creature.FISH){
+            for(int k=0;k<3;k++)for(int j:new int[]{-1,1})part(b,x,y,z,scale,-.12+k*.125,.48+(k%2)*.075,j*.192,.085,.09,.025,light);
+            part(b,x,y,z,scale,.09,.74,0,.34,.15,.095,0xffffd086);part(b,x,y,z,scale,0,.25,0,.21,.12,.095,0xffffd086);
+            for(int j:new int[]{-1,1}){part(b,x,y,z,scale,hx-side*.055,hy+.085,j*.12,.045,.085,.065,cream);part(b,x,y,z,scale,hx-side*.081,hy+.082,j*.12,.018,.05,.04,dark);}
+            return;
+        }
+        if(animal==Creature.CROC){
+            for(int j:new int[]{-1,1}){part(b,x,y,z,scale,hx+side*.13,hy+.17,j*.112,.15,.12,.12,color);part(b,x,y,z,scale,hx+side*.055,hy+.19,j*.112,.04,.06,.085,cream);part(b,x,y,z,scale,hx+side*.031,hy+.19,j*.112,.025,.055,.048,dark);
+                for(int k=0;k<4;k++)part(b,x,y,z,scale,hx-side*(.19-k*.11),.10,j*.145,.055,.07,.045,cream);
+                for(int k=0;k<2;k++)part(b,x,y,z,scale,-.24+k*.48,.09,j*.30,.26,.11,.28,shadow);}
+            for(int k=0;k<3;k++)part(b,x,y,z,scale,side*(.55+k*.19),.18+k*.03,0,.26,.20-k*.03,.26-k*.06,color);
+            return;
+        }
+        for(int j:new int[]{-1,1}){
+            double eyeX=hx-side*.161,eyeZ=j*.14;
+            part(b,x,y,z,scale,eyeX,hy+.065,eyeZ,.042,.10,.09,cream);
+            part(b,x,y,z,scale,eyeX-side*.022,hy+.061,eyeZ,.024,.063,.058,dark);
+            part(b,x,y,z,scale,eyeX-side*.038,hy+.083,eyeZ-.015,.013,.023,.025,0xffffffff);
+            if(animal!=Creature.DUCK&&animal!=Creature.BIRD){part(b,x,y,z,scale,hx-side*.31,hy-.05,j*.065,.037,.034,.038,dark);}
+            if(animal==Creature.DUCK||animal==Creature.BIRD){for(int k=0;k<3;k++)part(b,x,y,z,scale,side*(.05+k*.095),.405+k*.027,j*(.22+k*.032),.145,.11,.095,k%2==0?light:color);}
+            else if(animal!=Creature.FROG&&animal!=Creature.KANGAROO){for(int k:new int[]{-1,1})part(b,x,y,z,scale,k*.22,.055,j*.15,.152,.10,.16,shadow);}
+            if(animal==Creature.CAT||animal==Creature.TIGER||animal==Creature.LION){for(int k=0;k<3;k++)part(b,x,y,z,scale,hx-side*.26,hy-.105+k*.046,j*(.19+k*.025),.035,.018,.15,cream);}
+            if(animal==Creature.ELEPHANT){part(b,x,y,z,scale,hx+side*.04,hy,j*.46,.12,.28,.10,0xffe5bfc9);part(b,x,y,z,scale,hx-side*.29,hy-.23,j*.18,.24,.075,.07,cream);part(b,x,y,z,scale,hx-side*.40,hy-.18,j*.18,.075,.17,.07,cream);}
+        }
+        if(animal==Creature.GIRAFFE){for(int k=0;k<4;k++)for(int j:new int[]{-1,1})part(b,x,y,z,scale,-side*.25,.72+k*.17,j*.115,.13,.10,.027,0xffad713f);for(int j:new int[]{-1,1})part(b,x,y,z,scale,hx,hy+.48,j*.15,.12,.10,.12,0xff8c6346);}
+        if(animal==Creature.TIGER||animal==Creature.ZEBRA){for(int k=0;k<4;k++)for(int j:new int[]{-1,1})part(b,x,y,z,scale,-.26+k*.16,.43,j*.238,.065,.18+(k%2)*.09,.020,dark);}
+        if(animal==Creature.SHEEP){for(int k=0;k<4;k++)for(int j:new int[]{-1,1})part(b,x,y,z,scale,-.22+k*.15,.50+(k%2)*.08,j*.235,.19,.19,.10,cream);}
+        if(animal==Creature.PANDA){for(int k:new int[]{-1,1})for(int j:new int[]{-1,1})part(b,x,y,z,scale,k*.22,.24,j*.15,.15,.18,.16,dark);}
+        if(animal==Creature.HIPPO){for(int j:new int[]{-1,1})part(b,x,y,z,scale,hx-side*.34,hy-.18,j*.105,.075,.075,.075,cream);}
+        if(animal==Creature.LION){for(int k=0;k<8;k++){double a=k*Math.PI/4;part(b,x,y,z,scale,hx+side*.10,hy+Math.sin(a)*.26,Math.cos(a)*.26,.16,.16,.16,k%2==0?0xffb87439:0xffd68d48);}}
+        if(animal!=Creature.KANGAROO&&animal!=Creature.DOG&&animal!=Creature.FROG&&animal!=Creature.ELEPHANT){
+            for(int k=0;k<3;k++)part(b,x,y,z,scale,side*(.34+k*.10),.46+k*.06,0,.15,.105,.115,k==2?shadow:color);
+        }
     }
     private static void bridge(List<Box> b,double x,double z,Mat mat){
-        for(int i=0;i<7;i++){double p=i/6d,y=.12+Math.sin(p*Math.PI)*.49;center(b,mat,x,y,z-1.05+i*.35,1.14,.15,.37,0xffffffff);for(int s:new int[]{-1,1})center(b,Mat.GOLD,x+s*.54,y+.22,z-1.05+i*.35,.09,.36,.09,0xffffffff);}
+        for(int i=0;i<13;i++){
+            double p=i/12d,y=.12+Math.sin(p*Math.PI)*.49,zz=z-1.15+i*.1917;
+            center(b,mat,x,y,zz,1.21,.16,.20,0xffffffff);
+            center(b,Mat.PAINT,x,y+.086,zz,1.03,.022,.16,0xfff3d8ac);
+            for(int s:new int[]{-1,1}){
+                center(b,Mat.GOLD,x+s*.58,y+.38,zz,.10,.10,.21,0xffffffff);
+                center(b,Mat.BROWN,x+s*.53,y+.13,zz,.12,.10,.21,0xffffffff);
+                if(i%3==0){center(b,Mat.GOLD,x+s*.54,y+.20,zz,.08,.37,.08,0xffffffff);center(b,Mat.PAINT,x+s*.54,y+.40,zz,.15,.13,.15,0xffffdda5);}
+            }
+            if(i%4==0)center(b,Mat.OAK,x,y-.18,zz,1.29,.16,.13,0xffffffff);
+        }
+        for(int s:new int[]{-1,1}){center(b,Mat.QUARTZ,x,.01,z+s*1.22,1.47,.28,.30,0xffffffff);center(b,Mat.BROWN,x,.16,z+s*1.23,1.30,.09,.24,0xffffffff);}
     }
     private static void clockTower(List<Box> b,double x,double z){
         center(b,Mat.SAND,x,1.27,z,.83,2.54,.84,0xffffffff);for(int y=0;y<3;y++)center(b,Mat.BROWN,x,.42+y*.73,z,.96,.14,.96,0xffffffff);
@@ -633,6 +718,8 @@ public final class PartySmallWorld {
         }
         for(int j=0;j<15;j++){double x=-2.8+j*.40;double y=3.43+1.05*Math.sqrt(Math.max(0,1-sq(x/3.10)));center(b,Mat.PAINT,x,y,0,.47,.38,.58,color);center(b,Mat.PAINT,x,y+.18,-.33,.45,.13,.09,trim);}
         if(kind==2){for(int j=0;j<9;j++){double x=-2.42+.60*j;center(b,Mat.PAINT,x,4.84,0,.35,.38,.51,trim);}}
+        for(int j=0;j<17;j++){double x=-2.72+j*.34,y=3.49+1.05*Math.sqrt(Math.max(0,1-sq(x/3.10)));center(b,Mat.GOLD,x,y+.13,-.35,.17,.18,.12,0xffffffff);center(b,Mat.LAMP,x,y+.13,-.43,.07,.08,.05,0xffffe5ad);}
+        for(int side:new int[]{-1,1}){center(b,Mat.QUARTZ,side*3,.08,0,.99,.23,1.17,0xffffffff);center(b,Mat.GOLD,side*3,3.19,0,1.04,.21,1.19,0xffffffff);for(int j=0;j<4;j++){center(b,Mat.PAINT,side*3.00,.64+j*.56,-.545,.25,.31,.07,trim);center(b,Mat.GOLD,side*3.00,.64+j*.56,-.59,.13,.14,.045,0xffffffff);}}
     }
     private static void sceneryBackdrop(List<Box> b,SmallWorldPath.Theme t,int side,int index){
         double x=side*4.97;
@@ -652,15 +739,55 @@ public final class PartySmallWorld {
             for(int j=0;j<5;j++){double z=-2.70+j*1.35,h=1.35+.65*(j%3);center(b,Mat.PAINT,x,h/2,z,.38,h,1.30,j%2==0?t.trim:accent);center(b,Mat.DARK,x-side*.20,h*.60,z,.04,.48,.40,0xff4f4564);}
         }
     }
+    private static void scenePlaque(List<Box> b,SmallWorldPath.Theme t){
+        String title=t.title.toUpperCase(Locale.ROOT);double z=-2.65;
+        center(b,Mat.GOLD,0,4.10,z,5.55,.50,.16,0xffffffff);
+        center(b,Mat.PAINT,0,4.10,z-.092,5.31,.35,.038,0xff544163);
+        for(int side:new int[]{-1,1}){center(b,Mat.GOLD,side*2.31,4.62,z,.07,.50,.075,0xffffffff);center(b,Mat.GOLD,side*2.68,4.10,z-.11,.17,.22,.07,0xffffffff);}
+        sign(b,title,0,3.99,z-.125,Math.min(.042,5.04/(title.length()*6)),0xffffefc2);
+    }
+    private static void overheadDetail(List<Box> b,SmallWorldPath.Theme t,int index){
+        int cream=0xffffe9c8,accent=t.accent,trim=t.trim;
+        // Layered cross-beams, tasselled swags and glowing borders, with safe clearance.
+        for(int side:new int[]{-1,1}){
+            center(b,Mat.GOLD,side*4.77,4.71,0,.34,.34,.75,0xffffffff);
+            center(b,Mat.PAINT,side*4.50,4.60,0,.50,.20,1.36,trim);
+            center(b,Mat.GOLD,side*4.31,4.44,0,.19,.20,1.15,0xffffffff);
+            for(int j=0;j<3;j++)center(b,Mat.PAINT,side*4.72,3.22+j*.31,-1.20,.22,.18,.19,j%2==0?accent:cream);
+        }
+        for(int j=0;j<13;j++){
+            double x=-4.65+j*.775,y=4.76-.42*(1-sq(x/4.65));
+            center(b,Mat.PAINT,x,y,0,.80,.17,.27,j%2==0?trim:accent);
+            center(b,Mat.GOLD,x,y+.10,.03,.80,.06,.17,0xffffffff);
+            center(b,Mat.LAMP,x,y-.10,-.18,.16,.11,.10,0xffffe5ae);
+        }
+        for(int side:new int[]{-1,1}){
+            double x=side*2.80;
+            if(t==SmallWorldPath.Theme.NORTH||t==SmallWorldPath.Theme.NORTH_AM){
+                for(int j=0;j<6;j++){double a=j*Math.PI/3;for(int k=1;k<=2;k++){double r=.16*k;center(b,Mat.PAINT,x+Math.cos(a)*r,4.40+Math.sin(a)*r,-.13,.12,.12,.08,0xffd9f5ff);}}
+                center(b,Mat.PACKED_ICE,x,4.38,-.13,.15,.15,.12,0xffffffff);
+            }else if(t==SmallWorldPath.Theme.AFRICA||t==SmallWorldPath.Theme.TROPICAL||t==SmallWorldPath.Theme.OCEANIA||t==SmallWorldPath.Theme.PACIFIC){
+                for(int j=0;j<5;j++){double xx=x+side*(j-2)*.18;center(b,Mat.LEAVES,xx,4.49-.09*Math.abs(j-2),-.15,.23,.16,.22,0xff9dc987);center(b,Mat.PAINT,xx,4.36-.10*Math.abs(j-2),-.26,.12,.12,.09,(j+index)%2==0?accent:trim);}
+            }else if(t==SmallWorldPath.Theme.ASIA||t==SmallWorldPath.Theme.INDIA||t==SmallWorldPath.Theme.EGYPT){
+                center(b,Mat.GOLD,x,4.61,-.12,.05,.24,.05,0xffffffff);
+                center(b,Mat.PAINT,x,4.34,-.12,.35,.36,.35,trim);center(b,Mat.GOLD,x,4.52,-.12,.38,.08,.38,0xffffffff);center(b,Mat.GOLD,x,4.14,-.12,.30,.07,.30,0xffffffff);
+                for(int j:new int[]{-1,1})center(b,Mat.LAMP,x+j*.18,4.34,-.12,.045,.22,.23,cream);
+            }else{
+                for(int j=0;j<8;j++){double a=j*Math.PI/4;center(b,Mat.PAINT,x+Math.cos(a)*.23,4.40+Math.sin(a)*.23,-.16,.13,.13,.09,j%2==0?accent:cream);}
+                center(b,Mat.GOLD,x,4.40,-.22,.19,.19,.13,0xffffffff);
+            }
+        }
+    }
     private static List<Box> station(SmallWorldPath.Theme t,int index,SceneSlot slot){
         List<Box> b=new ArrayList<>();
         if(stationTheme(t)){stationCanopy(b,t,index,slot);return b;}
-        if(flowersTheme(t)){flowerStation(b,t,index);return b;}
+        if(flowersTheme(t)){flowerStation(b,t,index);if(slot.ordinal()==0)scenePlaque(b,t);return b;}
         if(tunnel(t)){
             for(int side:new int[]{-1,1})for(int j=0;j<4;j++){center(b,Mat.PAINT,side*4.91,.7+j*.95,-1.75+j*.83,.16,.16,.10,(j+index)%2==0?t.accent:t.trim);
                 if(t==SmallWorldPath.Theme.LIFT)prop(b,"lantern",side*4.61,2.65,-1.1+j*.75,.43);}
-            return b;
+            if(slot.ordinal()==0)scenePlaque(b,t);return b;
         }
+        if(slot.ordinal()==0)scenePlaque(b,t);overheadDetail(b,t,index);
         if(t==SmallWorldPath.Theme.EUROPE&&slot.ordinal()==Math.max(0,slot.count()/3))archCross(b,0xffd54843,0xfff3c66e,1);
         if(t==SmallWorldPath.Theme.PALACE&&slot.ordinal()==0)archCross(b,0xffe56c95,0xffffd4ca,2);
         if(t==SmallWorldPath.Theme.ASIA&&slot.ordinal()==0)archCross(b,0xffbd4147,0xfff5be77,0);
@@ -691,6 +818,7 @@ public final class PartySmallWorld {
         for(int j:new int[]{-1,1}){double stride=move==Move.GUARD||move==Move.SKATE?.07*beat*j:0;
             center(b,Mat.PAINT,j*.12,.14-sit*.46,stride,.18,.28,.18,shirt);center(b,Mat.PAINT,j*.12,.045-sit*.25,stride-.055,.20,.10,.28,0xff5b4d61);}
         center(b,Mat.PAINT,0,.39+nod-sit,0,.43,.31,.36,shirt);
+        int costumeStart=b.size();
         center(b,Mat.PAINT,0,.24-sit,0,move==Move.DANCE?.58:.52,.21,.43,skirt);
         center(b,Mat.GOLD,0,.36-sit,0,.48,.06,.43,0xffffe0a6);
         boolean raised=move==Move.RIBBON||move==Move.FAN||move==Move.KITE||move==Move.PLATE||move==Move.BELL;
@@ -700,13 +828,27 @@ public final class PartySmallWorld {
             center(b,Mat.PAINT,j*.29,sy,sz,.17,.26,.17,shirt);
             center(b,Mat.PAINT,j*.34,sy-.12+lift,sz-.07,.15,.18,.16,skin);
         }
+        int bodyEnd=b.size();
         center(b,Mat.PAINT,0,.76+nod-sit,0,.41,.42,.37,skin);center(b,Mat.PAINT,0,.96+nod-sit,0,.46,.14,.41,hair);
         for(int j:new int[]{-1,1}){center(b,Mat.PAINT,j*.21,.76+nod-sit,.10,.10,.32,.15,hair);center(b,Mat.PAINT,j*.102,.81+nod-sit,-.194,.067,.063,.026,0xff423347);}
         center(b,Mat.PAINT,0,.68+nod-sit,-.202,.115,.042+.025*Math.abs(beat),.016,0xffb86876);
+        // Hand-authored, expressive custom heads (also the distant model fallback).
+        for(int j:new int[]{-1,1}){
+            center(b,Mat.PAINT,j*.101,.83+nod-sit,-.208,.032,.029,.012,0xfff9eee3);
+            center(b,Mat.PAINT,j*.105,.875+nod-sit,-.207,.076,.019,.013,hair);
+            center(b,Mat.PAINT,j*.14,.701+nod-sit,-.205,.053,.037,.012,0xffd58c89);
+            center(b,Mat.PAINT,j*.212,.756+nod-sit,-.015,.065,.10,.095,skin);
+        }
+        center(b,Mat.PAINT,0,.753+nod-sit,-.215,.054,.069,.060,skin);
+        for(int j=0;j<4;j++){double px=-.15+j*.10;center(b,Mat.PAINT,px,.925+nod-sit,-.199,.095,.068+(j%2)*.025,.070,hair);}
         if(move==Move.GUARD){center(b,Mat.PAINT,0,1.07-sit,0,.46,.28,.42,0xff42384b);center(b,Mat.GOLD,0,.96-sit,-.21,.32,.06,.04,0xffffffff);}
         else if(seed%3==0){center(b,Mat.PAINT,0,1.03+nod-sit,0,.55,.09,.56,t.trim);center(b,Mat.PAINT,0,1.12+nod-sit,0,.33,.13,.33,t.accent);}
         else if(seed%3==1){for(int i=0;i<2;i++)center(b,Mat.PAINT,.19,.62-i*.12+nod-sit,.11,.16,.16,.14,hair);center(b,Mat.GOLD,.19,.45+nod-sit,.12,.10,.10,.12,0xffffffff);}
         else {center(b,Mat.PAINT,0,1.05+nod-sit,0,.32,.15,.31,t.accent);center(b,Mat.PAINT,0,1.17+nod-sit,0,.16,.11,.15,t.trim);}
+        int headEnd=b.size();
+        // Costume embroidery, miniature clasp, cuffs, contrasting waist trim.
+        for(int j=0;j<3;j++)center(b,Mat.GOLD,0,.40+j*.07-sit,-.185,.038,.031,.018,0xffffffff);
+        for(int j:new int[]{-1,1})center(b,Mat.PAINT,j*.15,.26-sit,-.227,.10,.038,.025,t.accent);
         switch(move){
             case DRUM->{center(b,Mat.RED,0,.24,-.25,.49,.30,.38,0xffffffff);center(b,Mat.GOLD,0,.42,-.25,.51,.06,.40,0xffffffff);for(int j:new int[]{-1,1})center(b,Mat.BIRCH,j*.16,.50+j*beat*.12,-.27,.07,.18,.26,0xffffffff);}
             case RIBBON->{for(int j=0;j<7;j++)center(b,Mat.PAINT,.38+j*.07,.64+Math.sin(phase+j*.54)*.19,-.18-j*.04,.09,.08,.09,(j%2==0)?t.accent:t.trim);}
@@ -722,10 +864,13 @@ public final class PartySmallWorld {
         // hair and accessories turn together; no world/player camera movement.
         double angle=side>0?-Math.PI/2:Math.PI/2;angle+=turn;
         double c=Math.cos(angle),si=Math.sin(angle);
-        for(Box box:b){double cx=box.x+box.w/2,cy=box.y+box.h/2,cz=box.z+box.d/2;
+        var doll=new SmallWorldDolls.Pose(x,y,z,scale,angle,beat,nod,seed,shirt,skirt,t.name().toLowerCase(Locale.ROOT),raised,move==Move.SEATED,move==Move.GUARD||move==Move.SKATE);
+        for(int i=0;i<b.size();i++){Box box=b.get(i);double cx=box.x+box.w/2,cy=box.y+box.h/2,cz=box.z+box.d/2;
             double X=x+(cx*c-cz*si)*scale,Z=z+(cx*si+cz*c)*scale;
-            double w=(Math.abs(c)*box.w+Math.abs(si)*box.d)*scale,d=(Math.abs(si)*box.w+Math.abs(c)*box.d)*scale;
-            center(out,box.mat,X,y+cy*scale,Z,w,box.h*scale,d,box.color);
+            double w=(Math.abs(c)*box.w+Math.abs(si)*box.d)*scale,d=(Math.abs(si)*box.w+Math.abs(c)*box.d)*scale,h=box.h*scale;
+            int part=i<bodyEnd&&(i<costumeStart||i>=costumeStart+2)?1:i>=bodyEnd&&i<headEnd?2:0;
+            double Y=y+(cy+(part==2?.08:0))*scale;
+            out.add(new Box(X-w/2,Y-h/2,Z-d/2,w,h,d,box.mat,box.color,null,doll,part));
         }
     }
     private static void couple(List<Box> out,SmallWorldPath.Theme t,int side,double x,double y,int seed,long time,Move move){
@@ -788,8 +933,26 @@ public final class PartySmallWorld {
     }
     private static void submit(LevelRenderContext ctx,PoseStack stack,List<Box> boxes){
         if(boxes.isEmpty())return;EnumMap<Mat,List<Box>> batches=new EnumMap<>(Mat.class);
-        for(Box b:boxes)if(b.model==null)batches.computeIfAbsent(b.mat,m->new ArrayList<>()).add(b);else submitProp(ctx,stack,b);
+        Set<SmallWorldDolls.Pose> detachedHeads=Collections.newSetFromMap(new IdentityHashMap<>());
+        for(Box b:boxes){var nativeDoll=session==null||b.doll==null?null:session.nativeDolls.get(b.doll);
+            if(nativeDoll!=null&&(b.part==1||b.part==2&&nativeDoll))continue;
+            if(b.part==2&&b.doll!=null){
+                ItemStack head=SmallWorldDolls.headStack(b.doll.role());
+                if(!head.isEmpty()){
+                    if(detachedHeads.contains(b.doll))continue;
+                    if(submitDistantHead(ctx,stack,b.doll,head)){detachedHeads.add(b.doll);continue;}
+                }
+            }
+            if(b.model==null)batches.computeIfAbsent(b.mat,m->new ArrayList<>()).add(b);else submitProp(ctx,stack,b);
+        }
         batches.forEach((material,batch)->ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entitySolid(material.texture),(pose,out)->{for(Box b:batch)cube(out,pose,b);}));
+    }
+    private static boolean submitDistantHead(LevelRenderContext ctx,PoseStack stack,SmallWorldDolls.Pose doll,ItemStack head){
+        var c=mc();if(c.level==null)return false;
+        try{
+            var state=new ItemStackRenderState();c.getItemModelResolver().updateForTopItem(state,head,ItemDisplayContext.FIXED,c.level,null,0);
+            stack.pushPose();try{stack.translate(doll.x(),doll.y()+(.85+doll.nod()-(doll.seated()?.23:0))*doll.scale(),doll.z());stack.mulPose(Axis.YP.rotationDegrees((float)(180-Math.toDegrees(doll.angle()))));float scale=(float)(.65*doll.scale());stack.scale(scale,scale,scale);state.submit(stack,ctx.submitNodeCollector(),LIGHT,OverlayTexture.NO_OVERLAY,0);}finally{stack.popPose();}return true;
+        }catch(RuntimeException ignored){return false;}
     }
     private static void submitProp(LevelRenderContext ctx,PoseStack stack,Box b){
         var c=mc();if(c.level==null)return;

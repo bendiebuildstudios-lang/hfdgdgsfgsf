@@ -797,7 +797,7 @@ public final class PartyMinigameState {
         worldActionCooldown=0;outOfBoundsTicks.clear();taskTrailCooldown=0;
         potatoHolder = ""; potatoPreviousHolder = ""; potatoTicks = 0; potatoInputCooldown = 0;pendingPotatoSwing="";pendingPotatoSwingTicks=0;
         previousHealth = -1.0F; rpsPlayerA = ""; rpsPlayerB = ""; rpsRound = 1;
-        log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear();mapTaskModels.clear(); mapArea.clear(); mapLightsSwitch=null; lootedHungerChests.clear();randomRareChests.clear();
+        log.clear(); PLAYERS.clear(); mapTasks.clear(); mapTaskRooms.clear();mapTaskModels.clear(); mapArea.clear(); ArenaGuestVisibility.setFloor(mapArea);mapLightsSwitch=null; lootedHungerChests.clear();randomRareChests.clear();
         HungerGroundLoot.clear();
         HungerGamesMapManager.clearMatch();projectiles.clear();explosions.clear();localSelectedSlot=-1;hungerInputCooldown=0;winnerCelebrationTicks=0;
         if(selected==Game.HUNGER_GAMES){HungerGamesMapManager.beginMatch();HungerArsenal.startRound();hungerArenaSnapshot=HungerGamesMapManager.exportArenaJson(HungerGamesMapManager.activeName());}
@@ -830,7 +830,7 @@ public final class PartyMinigameState {
                 mapTasks.clear(); mapTasks.addAll(chosen);
                 mapTaskRooms.clear();mapTaskModels.clear(); mapTaskRooms.addAll(rooms);mapTaskModels.addAll(models);
             }
-            mapArea.addAll(PartyMapEditor.activeArea());
+            mapArea.addAll(PartyMapEditor.activeArea());ArenaGuestVisibility.setFloor(mapArea);
             mapLightsSwitch=PartyMapEditor.activeLightsSwitch();
         }
         botAwaitingPlacement = "";
@@ -1874,7 +1874,23 @@ public final class PartyMinigameState {
         var model=HungerArsenal.roundModel(p.item);
         return model==null?net.minecraft.world.item.ItemStack.EMPTY:model.preview();
     }
+    private static boolean hideArenaGuest(net.minecraft.world.entity.Entity entity){
+        if(!active || (game!=Game.AMONG_US&&game!=Game.MURDER_MYSTERY&&game!=Game.HUNGER_GAMES) || !(entity instanceof net.minecraft.world.entity.player.Player player))return false;
+        var c=Minecraft.getInstance();
+        if(c.player==null||c.level==null||entity==c.player||!PLAYERS.containsKey(localPlayerId())||!c.level.players().contains(player))return false;
+        if(game==Game.MURDER_MYSTERY&&!mysteryRoomActive())return false;
+        if(game==Game.HUNGER_GAMES&&hungerTraining)return false;
+        String target=MurderRoomScope.key(roundWarp), observed=MurderRoomScope.currentDestination();
+        if(!observed.isBlank()&&!MurderRoomScope.destinationMatches(target,observed))return false;
+        boolean inside;
+        if(game==Game.HUNGER_GAMES){var map=HungerGamesMapManager.activeArena();inside=ArenaGuestVisibility.hungerContains(map.min(),map.max(),player.getX(),player.getY(),player.getZ());}
+        else inside=ArenaGuestVisibility.paintedContains(player.getX(),player.getY(),player.getZ());
+        if(!inside)return false;
+        for(var member:PLAYERS.values())if(matchEntity(member)==player)return false;
+        return true;
+    }
     public static synchronized boolean hideHungerPlayer(net.minecraft.world.entity.Entity entity){
+        if(hideArenaGuest(entity))return true;
         if(active&&(game==Game.AMONG_US||game==Game.MURDER_MYSTERY)){
             for(var member:PLAYERS.values())if((game==Game.AMONG_US||!member.alive)&&matchEntity(member)==entity)return true;
             return false;
@@ -2946,6 +2962,7 @@ public final class PartyMinigameState {
             if(in.has("mapArea")&&in.get("mapArea").isJsonArray()) for(var value:in.getAsJsonArray("mapArea")){
                 JsonArray coords=value.getAsJsonArray();if(coords.size()==3)mapArea.add(new PartyMapEditor.Point(coords.get(0).getAsInt(),coords.get(1).getAsInt(),coords.get(2).getAsInt()));
             }
+            ArenaGuestVisibility.setFloor(mapArea);
             if(active&&game==Game.MURDER_MYSTERY)MurderRoomScope.setArea(mapArea);
             mapTasks.clear();mapTaskRooms.clear();mapTaskModels.clear();
             if(in.has("mapTasks")&&in.get("mapTasks").isJsonArray()) for(var value:in.getAsJsonArray("mapTasks")){

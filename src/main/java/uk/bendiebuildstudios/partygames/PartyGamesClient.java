@@ -1444,6 +1444,7 @@ public final class PartyGamesClient implements ClientModInitializer {
             dispatcher.register(PartyRhythmRide.commands("ride"));
             dispatcher.register(PartyRhythmRide.commands("rhythmride"));
             for(String alias:List.of("toystory","toystorymania","midwaymania","mania"))dispatcher.register(PartyToyMania.commands(alias));
+            for(String alias:List.of("toystory2","toystorymania2","midwaymania2"))dispatcher.register(PartyToyMania.buzzCommands(alias));
             for(String alias:List.of("lava","floorislava"))dispatcher.register(PartyFloorLava.commands(alias));
             dispatcher.register(PartyMemoryFour.commands("memoryfour"));
             dispatcher.register(PartyMemoryFour.commands("insideout"));

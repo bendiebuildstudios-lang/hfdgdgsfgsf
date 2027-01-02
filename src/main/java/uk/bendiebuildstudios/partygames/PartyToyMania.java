@@ -60,6 +60,13 @@ public final class PartyToyMania {
     private static final ArrayList<Spark> SPARKS=new ArrayList<>();
     private static final EnumMap<ToyManiaRules.Scene,List<Box>> ROOM_CACHE=new EnumMap<>(ToyManiaRules.Scene.class),BOOTH_CACHE=new EnumMap<>(ToyManiaRules.Scene.class);
     private static boolean loaded,preview;
+    private static BuzzRideRoute buzzRoute;
+    private static Arena buzzPreview;
+    private static boolean buzzLoading,buzzAwaiting;
+    private static long buzzGeneration,buzzProgress,buzzTrackNanos;
+    private static int buzzDrift;
+    private static double buzzEyeOffset;
+    private record PreparedBuzz(RidePathRecording.Route source,BuzzRideRoute route){}
     private static String selected="";
     private static ToyManiaRules game;
     private static Arena arena;
@@ -157,9 +164,9 @@ public final class PartyToyMania {
         String k=key(name);Arena before=MAPS.get(k);if(!replace&&before!=null)return say(s,"Arena exists. Use anchor to replace its location.",false);
         Arena a=capture(name);if(a==null)return say(s,"Enter your 10×10 room first.",false);String prior=selected;
         MAPS.put(k,a);selected=k;try{save();}catch(IOException e){if(before==null)MAPS.remove(k);else MAPS.put(k,before);selected=prior;return say(s,"Could not save arena.",false);}
-        preview=true;return say(s,"Saved "+name+" at your viewpoint. Face the main gallery and use /amap toystory preview to toggle the layout.",true);
+        buzzPreview=null;preview=true;return say(s,"Saved "+name+" at your viewpoint. Face the main gallery and use /amap toystory preview to toggle the layout.",true);
     }
-    private static int select(String name,FabricClientCommandSource s){load();if(active())return say(s,"Stop the current ride first.",false);String k=key(name);if(!MAPS.containsKey(k))return say(s,"No arena by that name in this world.",false);String old=selected;selected=k;try{save();}catch(IOException e){selected=old;return say(s,"Could not save selection.",false);}return say(s,"Selected "+name,true);}
+    private static int select(String name,FabricClientCommandSource s){load();if(active())return say(s,"Stop the current ride first.",false);String k=key(name);if(!MAPS.containsKey(k))return say(s,"No arena by that name in this world.",false);String old=selected;selected=k;try{save();}catch(IOException e){selected=old;return say(s,"Could not save selection.",false);}buzzPreview=null;return say(s,"Selected "+name,true);}
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(String name){
         return ClientCommands.literal(name).executes(c->start(c.getSource()))
             .then(ClientCommands.literal("start").executes(c->start(c.getSource())))
@@ -172,6 +179,61 @@ public final class PartyToyMania {
             .then(ClientCommands.literal("leave").executes(c->{stop();return say(c.getSource(),"Ride stopped.",true);}))
             .then(ClientCommands.literal("guide").executes(c->guide(c.getSource())));
     }
+    private static LiteralArgumentBuilder<FabricClientCommandSource> buzzRouteCommand(String label,boolean showPreview){
+        return ClientCommands.literal(label).executes(c->requestBuzz(c.getSource(),"Buzz",showPreview))
+            .then(ClientCommands.argument("recording",StringArgumentType.string()).suggests((c,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(PartyRideRecorder.localRecordings(),b))
+                .executes(c->requestBuzz(c.getSource(),StringArgumentType.getString(c,"recording"),showPreview)));
+    }
+    public static LiteralArgumentBuilder<FabricClientCommandSource> buzzCommands(String name){
+        return ClientCommands.literal(name).executes(c->requestBuzz(c.getSource(),"Buzz",false))
+            .then(buzzRouteCommand("start",false)).then(buzzRouteCommand("preview",true))
+            .then(ClientCommands.literal("stop").executes(c->{if(buzzRoute==null&&buzzPreview==null&&!buzzLoading)return say(c.getSource(),"No Mania 2 ride is active.",false);stop();return say(c.getSource(),"Toy Story Mania 2 stopped.",true);}))
+            .then(ClientCommands.literal("guide").executes(c->say(c.getSource(),"/riderecord start Buzz • ride normally facing the gallery • /riderecord stop • return to boarding • /toystory2 start Buzz. /toystory2 preview Buzz shows the entrance; /toystory2 stop exits. Mania 1 stays separate.",true)));
+    }
+    private static Arena buzzArena(BuzzRideRoute.Frame f,double eyeOffset){return new Arena("Buzz_Mania_2",scope(),f.x(),f.y()+eyeOffset,f.z(),f.yaw());}
+    private static Arena previewArena(){return buzzPreview!=null?buzzPreview:current();}
+    private static void clearBuzz(){
+        buzzGeneration++;buzzLoading=buzzAwaiting=false;buzzRoute=null;buzzPreview=null;buzzProgress=buzzTrackNanos=0;buzzDrift=0;
+    }
+    private static int requestBuzz(FabricClientCommandSource source,String recording,boolean showPreview){
+        if(active()||buzzLoading)return say(source,"Stop the active ride or wait for the recording to load.",false);
+        if(!WorldGameExclusivity.allowOther()||PartySmallWorld.active()||PartyNightShow.active()||PartyStageShow.active())return say(source,"Stop your current experience first.",false);
+        var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null)return say(source,"Enter the recorded ride's world first.",false);
+        var expectedWorld=mc.level;long token=++buzzGeneration;buzzLoading=true;
+        java.util.concurrent.CompletableFuture.supplyAsync(()->{try{
+            var raw=PartyRideRecorder.readLocalRecording(recording);return new PreparedBuzz(raw,BuzzRideRoute.build(raw));
+        }catch(IOException|RuntimeException ex){throw new java.util.concurrent.CompletionException(ex);}}).whenComplete((prepared,error)->mc.execute(()->{
+            if(token!=buzzGeneration)return;buzzLoading=false;
+            if(error!=null){notice("Could not load Buzz recording: "+(error.getCause()==null?error.getMessage():error.getCause().getMessage()));return;}
+            if(mc.level!=expectedWorld||mc.player==null||!PartyRideRecorder.matchesLocalWorld(prepared.source())){notice("Buzz recording belongs to another server or dimension.");return;}
+            if(active()||WorldGameExclusivity.active()||PartySmallWorld.active()||PartyNightShow.active()||PartyStageShow.active())return;
+            var p=mc.player;var path=prepared.route();if(path.startDistance(p.getX(),p.getY(),p.getZ())>BuzzRideRoute.START_RADIUS){notice("Return to the Buzz recording's boarding point (within 8 blocks).");return;}
+            double eyeOffset=p.getEyePosition(1f).y-p.getY();Arena entrance=buzzArena(path.first(),eyeOffset);
+            if(showPreview){preview=true;buzzPreview=entrance;prepareRideActors();notice("Mania 2 entrance preview ready. /toystory2 stop closes it.");return;}
+            begin(entrance,System.currentTimeMillis(),"","","");buzzRoute=path;buzzEyeOffset=eyeOffset;buzzProgress=0;buzzTrackNanos=System.nanoTime();buzzDrift=0;buzzAwaiting=path.mounted()&&!p.isPassenger();
+            notice(buzzAwaiting?"Toy Story Mania 2 armed. Board your real Buzz vehicle normally.":"Toy Story Mania 2 started. Follow the recorded ride; aim and shoot the virtual targets.");
+        }));
+        return say(source,"Loading local Buzz recording for Toy Story Mania 2…",true);
+    }
+    private static boolean tickBuzz(Minecraft mc){
+        var p=mc.player;if(buzzRoute==null||p==null)return false;
+        long now=System.nanoTime();double x=p.getX(),y=p.getY(),z=p.getZ();
+        if(buzzAwaiting){
+            if(buzzRoute.startDistance(x,y,z)>BuzzRideRoute.START_RADIUS){stopLocal();notice("Left the recorded boarding point; Mania 2 cancelled.");return false;}
+            if(!p.isPassenger())return false;
+            buzzAwaiting=false;buzzEyeOffset=p.getEyePosition(1f).y-p.getY();buzzTrackNanos=now;notice("Boarded — Toy Story Mania 2 begins!");
+        }
+        if(finished>0)return true;
+        long expected=Math.min(buzzRoute.duration(),buzzProgress+Math.max(0,Math.min(250,(now-buzzTrackNanos)/1_000_000L)));buzzTrackNanos=now;
+        var match=buzzRoute.nearest(x,y,z,buzzProgress,expected);
+        if(match==null||match.error()>BuzzRideRoute.MAX_DRIFT||buzzRoute.mounted()&&!p.isPassenger()&&buzzRoute.duration()-buzzProgress>1500){
+            if(++buzzDrift>=40){stopLocal();notice("Left the recorded Buzz route; Mania 2 stopped.");}return false;
+        }
+        buzzDrift=0;buzzProgress=Math.max(buzzProgress,match.frame().ms());
+        if(buzzRoute.duration()-buzzProgress<1200&&match.error()<1.1&&expected>=buzzRoute.duration()-100)buzzProgress=buzzRoute.duration();
+        arena=buzzArena(buzzRoute.at(buzzProgress),buzzEyeOffset);return true;
+    }
+    private static String rideTitle(){return buzzRoute!=null?"TOY STORY MANIA 2":"MIDWAY MANIA";}
     private static int guide(FabricClientCommandSource s){return say(s,"Build an empty 10×10 interior at least 5 blocks high. Stand in its center facing the screen and use /amap toystory create <name>. /amap toystory preview toggles layout; /toystory starts the local ride. Host /toystory party and guests /toystory join. Hold a custom blaster and /amap toystory blaster to register it. Aim and left/right click the virtual targets.",true);}
     private static int registerBlaster(FabricClientCommandSource s){
         load();if(active())return say(s,"Stop the ride before registering a blaster.",false);
@@ -192,7 +254,7 @@ public final class PartyToyMania {
         String before=HATS.put(role,encoded);try{save();}catch(IOException ex){if(before==null)HATS.remove(role);else HATS.put(role,before);return say(s,"Could not save the mannequin hat.",false);}
         return say(s,"Registered "+held.getHoverName().getString()+" for "+role+"'s mannequin.",true);
     }
-    public static ItemStack heldStack(){return active()&&!rideBlaster.isEmpty()?rideBlaster:null;}
+    public static ItemStack heldStack(){return controlsActive()&&!rideBlaster.isEmpty()?rideBlaster:null;}
     public static boolean blasterEquipped(){return heldStack()!=null;}
     public static LiteralArgumentBuilder<FabricClientCommandSource> setupCommands(){
         var root=ClientCommands.literal("toystory").requires(c->PartyGamesClient.authorizedDeveloper()).executes(c->guide(c.getSource()));
@@ -202,7 +264,7 @@ public final class PartyToyMania {
         for(boolean replace:new boolean[]{false,true})root.then(ClientCommands.literal(replace?"anchor":"create").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->setArena(StringArgumentType.getString(c,"name"),replace,c.getSource()))));
         root.then(ClientCommands.literal("use").then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->select(StringArgumentType.getString(c,"name"),c.getSource()))));
         root.then(ClientCommands.literal("list").executes(c->{load();for(Arena a:MAPS.values())if(a.scope.equals(scope()))c.getSource().sendFeedback(Component.literal("§e"+a.name+" §7"+Math.round(a.x)+" "+Math.round(a.y)+" "+Math.round(a.z)));return 1;}));
-        root.then(ClientCommands.literal("preview").executes(c->{if(active())return say(c.getSource(),"Stop the ride before previewing.",false);if(current()==null)return say(c.getSource(),"Create an arena first.",false);preview=!preview;return say(c.getSource(),"Layout preview "+(preview?"on":"off")+".",true);}));
+        root.then(ClientCommands.literal("preview").executes(c->{if(active())return say(c.getSource(),"Stop the ride before previewing.",false);if(current()==null)return say(c.getSource(),"Create an arena first.",false);if(buzzPreview!=null){buzzPreview=null;preview=false;}preview=!preview;return say(c.getSource(),"Layout preview "+(preview?"on":"off")+".",true);}));
         root.then(ClientCommands.literal("test").executes(c->start(c.getSource())));
         root.then(ClientCommands.literal("stop").executes(c->{stop();return say(c.getSource(),"Ride stopped.",true);}));
         return root;
@@ -238,7 +300,7 @@ public final class PartyToyMania {
         return say(s,"Joined! Same galleries, same countdown, your own score.",true);
     }
     private static void begin(Arena a,long when,String share,String host,String lobby){
-        var mc=Minecraft.getInstance();restoreFov();stopAudio();rideAudioStarted=false;
+        var mc=Minecraft.getInstance();clearBuzz();restoreFov();stopAudio();rideAudioStarted=false;
         arena=a;world=mc.level;preview=false;game=new ToyManiaRules();rideBlaster=HeldModel.decode(blasterModel,"minecraft:air");rideHats.clear();HATS.forEach((role,model)->{ItemStack hat=HeldModel.decode(model,"minecraft:air");if(!hat.isEmpty())rideHats.put(role,hat);});SPARKS.clear();lastShot=null;lastScore=0;lastFire=finished=feedbackAt=resultCelebrated=0;podiumActors.clear();nativePodium.clear();rideActors.clear();rideActorLevel=null;prepareRideActors();
         latestScene=rearScene=null;latestTargets=rearTargets=List.of();session=share;partyHost=host;partyLobby=lobby;racers.clear();lastReport=0;invite=null;
         if(shared())racers.put(own(),new Racer(name(own()),0,0,0,false));
@@ -246,15 +308,15 @@ public final class PartyToyMania {
         GameViewOverrides.acquire("toy",mc);mc.gui.setScreen(null);
     }
     public static boolean active(){return game!=null;}
-    public static boolean visible(){return active()||preview&&current()!=null;}
-    public static boolean controlsActive(){return active();}
-    private static long elapsed(){return game==null?0:(System.nanoTime()-started)/1_000_000;}
+    public static boolean visible(){return active()&&!buzzAwaiting||preview&&previewArena()!=null;}
+    public static boolean controlsActive(){return active()&&!buzzAwaiting;}
+    private static long elapsed(){if(game==null)return 0;if(buzzRoute==null)return (System.nanoTime()-started)/1_000_000;if(buzzAwaiting)return -1000;return finished>0?game.duration()+Math.max(0,System.currentTimeMillis()-finished):buzzRoute.galleryTime(buzzProgress,game.duration());}
     private static long resultAge(long t){return game==null?0:Math.max(0,t-game.duration());}
     private static void restoreFov(){GameViewOverrides.release("toy",Minecraft.getInstance());}
     public static void stop(){if(shared()&&PartyGamesRelayClient.isConnected()&&partyLobby.equals(PartyGamesRelayClient.lobbyCode())){boolean host=partyHost.equals(own())&&PartyGamesRelayClient.isHost();send(packet(host?"stop":"leave"),host);}stopLocal();}
     private static void stopAudio(){if(rideAudio!=null){try{Minecraft.getInstance().getSoundManager().stop(rideAudio);}catch(RuntimeException ignored){}rideAudio=null;}}
-    private static void syncAudio(long t){if(t<0||rideAudioStarted)return;rideAudioStarted=true;try{rideAudio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames","events/toy_mania_full_ride")),1f,.9f);Minecraft.getInstance().getSoundManager().play(rideAudio);}catch(RuntimeException ignored){rideAudio=null;}}
-    private static void stopLocal(){stopAudio();rideAudioStarted=false;restoreFov();game=null;arena=null;world=null;preview=false;rideActors.clear();rideActorLevel=null;rideBlaster=ItemStack.EMPTY;rideHats.clear();SPARKS.clear();lastShot=null;finished=resultCelebrated=0;podiumActors.clear();nativePodium.clear();mouseDown=consumed=0;session=partyHost=partyLobby="";racers.clear();latestScene=rearScene=null;latestTargets=rearTargets=List.of();}
+    private static void syncAudio(long t){if(buzzRoute!=null||t<0||rideAudioStarted)return;rideAudioStarted=true;try{rideAudio=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames","events/toy_mania_full_ride")),1f,.9f);Minecraft.getInstance().getSoundManager().play(rideAudio);}catch(RuntimeException ignored){rideAudio=null;}}
+    private static void stopLocal(){clearBuzz();stopAudio();rideAudioStarted=false;restoreFov();game=null;arena=null;world=null;preview=false;rideActors.clear();rideActorLevel=null;rideBlaster=ItemStack.EMPTY;rideHats.clear();SPARKS.clear();lastShot=null;finished=resultCelebrated=0;podiumActors.clear();nativePodium.clear();mouseDown=consumed=0;session=partyHost=partyLobby="";racers.clear();latestScene=rearScene=null;latestTargets=rearTargets=List.of();}
     private static int mouseMask(){long h=GLFW.glfwGetCurrentContext();if(h==0||GLFW.glfwGetWindowAttrib(h,GLFW.GLFW_FOCUSED)==0)return 0;return (GLFW.glfwGetMouseButton(h,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS?1:0)|(GLFW.glfwGetMouseButton(h,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS?2:0);}
     public static boolean intercept(int button){
         if(!controlsActive())return false;int bit=1<<button;
@@ -286,7 +348,8 @@ public final class PartyToyMania {
     public static void tick(Minecraft mc){
         if(game==null)return;
         if(shared()&&(!PartyGamesRelayClient.isConnected()||!partyLobby.equals(PartyGamesRelayClient.lobbyCode())||!hostActor(partyHost))){stopLocal();notice("Party ride disconnected.");return;}
-        if(mc.level!=world||mc.player==null||distance(arena,mc.player.getEyePosition(1f))>6.25){stop();notice("Ride ended because you left the seat.");return;}
+        if(mc.level!=world||mc.player==null||buzzRoute==null&&distance(arena,mc.player.getEyePosition(1f))>6.25){stop();notice("Ride ended because you left the seat.");return;}
+        if(buzzRoute!=null&&!tickBuzz(mc))return;
         int mask=mouseMask(),fresh=mask&~mouseDown;mouseDown=mask;consumed&=mask;
         if(mc.gui.screen()!=null)consumed|=mask;else for(int b=0;b<2;b++)if((fresh&(1<<b))!=0&&(consumed&(1<<b))==0){consumed|=1<<b;fire();}
         long t=elapsed();syncAudio(t);if(t<0)return;var cue=game.cue(t);
@@ -299,23 +362,23 @@ public final class PartyToyMania {
         // Continuous captured audio lasts through the results/exit cue. Every
         // synchronized rider independently exits at the same playhead, without
         // a host stop packet truncating another client's last few milliseconds.
-        if(t>=RIDE_AUDIO_MS){stopLocal();notice("Midway Mania complete!");}
+        if(t>=(buzzRoute==null?RIDE_AUDIO_MS:game.duration()+RESULT_TRAVEL_MS+5000)){String title=rideTitle();stopLocal();notice(title+" complete!");}
     }
     public static void hud(GuiGraphicsExtractor g){
-        if(game==null)return;var mc=Minecraft.getInstance();if(mc.player==null)return;int w=g.guiWidth(),h=g.guiHeight(),cx=w/2;long t=elapsed();var cue=game.cue(t);
+        if(game==null)return;var mc=Minecraft.getInstance();if(mc.player==null)return;int w=g.guiWidth(),h=g.guiHeight(),cx=w/2;if(buzzAwaiting){g.centeredText(mc.font,Component.literal("MANIA 2 • BOARD THE BUZZ RIDE"),cx,h/3,0xffffd650);return;}long t=elapsed();var cue=game.cue(t);
         if(finished>0||cue.done()){
             long age=resultAge(t);
             if(resultCelebrated>0)RhythmCelebration.hud(g,System.currentTimeMillis()-resultCelebrated);
             // Keep the actual 3D result booth clearly visible instead of covering
             // the riders and their scoreboards with a large modal results card.
             g.fill(0,0,w,25,0xdc281740);
-            g.centeredText(mc.font,Component.literal(age<RESULT_TRAVEL_MS?"MIDWAY MANIA • FINAL SCORES":"MIDWAY MANIA • RESULTS"),cx,4,0xffffe1a4);
+            g.centeredText(mc.font,Component.literal(rideTitle()+(age<RESULT_TRAVEL_MS?" • FINAL SCORES":" • RESULTS")),cx,4,0xffffe1a4);
             if(shared())g.centeredText(mc.font,Component.literal(mc.font.plainSubstrByWidth(leaderboard(),Math.max(20,w-12))),cx,14,0xfff7ebff);
             else g.centeredText(mc.font,Component.literal("SCORE "+game.score()+"  •  "+game.accuracy()+"% accuracy"),cx,14,0xfff7ebff);
             if(age>=RESULT_TRAVEL_MS)g.centeredText(mc.font,Component.literal(game.hits()+"/"+game.shots()+" hits • best streak "+game.bestStreak()),cx,h-13,0xfffff2d0);
             return;
         }
-        g.fill(0,0,w,35,0xe3261840);g.centeredText(mc.font,Component.literal("MIDWAY MANIA  •  "+cue.scene().title+"  "+(cue.index()+1)+"/"+ToyManiaRules.SCENES.size()),cx,3,0xffffda54);
+        g.fill(0,0,w,35,0xe3261840);g.centeredText(mc.font,Component.literal(rideTitle()+"  •  "+cue.scene().title+"  "+(cue.index()+1)+"/"+ToyManiaRules.SCENES.size()),cx,3,0xffffda54);
         g.centeredText(mc.font,Component.literal("SCORE "+game.score()+"    STREAK "+game.streak()+"    "+game.accuracy()+"%    "+Math.max(0,(cue.left()+999)/1000)+"s"),cx,16,0xfff7f1ff);
         int progress=(int)(w*Math.max(0,Math.min(1,(double)t/game.duration())));g.fill(0,30,progress,35,cue.scene().accent);
         if(shared()){String board=mc.font.plainSubstrByWidth("PARTY • "+leaderboard(),Math.max(20,w-12));g.fill(0,35,w,48,0xcb261840);g.centeredText(mc.font,Component.literal(board),cx,37,0xffffe6b2);}
@@ -397,7 +460,7 @@ public final class PartyToyMania {
     }
     /** Native miniatures throughout arrival and live galleries, never a temporary block mannequin. */
     public static void extract(LevelRenderState state){
-        nativePodium.clear();Arena a=game!=null?arena:preview?current():null;if(a==null)return;
+        nativePodium.clear();Arena a=game!=null?arena:preview?previewArena():null;if(a==null)return;
         var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null||game!=null&&mc.level!=world||distance(a,mc.player.getEyePosition(1f))>196)return;
         long t=game==null?0:elapsed();if(t<0)return;
         var cue=game==null?new ToyManiaRules.Cue(ToyManiaRules.Scene.PRACTICE,0,0,0,false,0,false):game.cue(t);
@@ -678,7 +741,7 @@ public final class PartyToyMania {
         }
     }
     public static void render(LevelRenderContext ctx,PoseStack stack){
-        Arena a=game!=null?arena:preview?current():null;if(a==null)return;var mc=Minecraft.getInstance();if(mc.player==null||distance(a,mc.player.getEyePosition(1f))>196)return;
+        Arena a=game!=null?arena:preview?previewArena():null;if(a==null)return;var mc=Minecraft.getInstance();if(mc.player==null||distance(a,mc.player.getEyePosition(1f))>196)return;
         long time=game==null?0:elapsed();var cue=game==null?new ToyManiaRules.Cue(ToyManiaRules.Scene.PRACTICE,0,0,0,false,0,false):game.cue(time);
         if(game!=null&&cue.done()){renderResults(ctx,stack,a,time,cue);return;}
         List<Box> common=fixedRoom(cue.scene()),gallery=new ArrayList<>(fixedBooth(cue.scene()));
@@ -748,7 +811,7 @@ public final class PartyToyMania {
             prop(b,"lantern",side*3.77,2.12,3.62,.66);
         }
         material(b,Mat.DARK_OAK,-4.23,2.51,3.80,8.46,.23,.53);material(b,Mat.GOLD,-4.13,2.42,3.74,8.26,.10,.57);
-        add(b,-3.08,2.11,3.70,6.16,.48,.07,0xffb64051);textSign(b,"MIDWAY RESULTS",0,2.18,3.67,.052,0xffffdc82);
+        add(b,-3.08,2.11,3.70,6.16,.48,.07,0xffb64051);textSign(b,buzzRoute!=null?"MANIA 2 RESULTS":"MIDWAY RESULTS",0,2.18,3.67,.052,0xffffdc82);
         for(int i=0;i<riders.size();i++){
             var r=riders.get(i);double x=podiumX(i,riders.size());int c=i==0?0xffd7adff:0xffa3dcff;
             solid(b,Mat.RED_CLAY,x,-1.40,3.21,1.62,.23,.99);

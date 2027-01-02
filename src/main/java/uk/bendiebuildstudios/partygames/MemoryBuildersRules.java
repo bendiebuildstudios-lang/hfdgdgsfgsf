@@ -10,6 +10,7 @@ final class MemoryBuildersRules {
     }
     static boolean validSelection(long dx,long dy,long dz){return dx==SIZE&&dz==SIZE&&(dy==1||dy==SIZE);}
     static int centerCell(){return SIZE/2;}
+    static int practiceBotCapacity(int plots){return Math.max(0,plots-1);}
     // Odd-width models align exactly with cell 4. Even widths have the unavoidable
     // half-block offset; put the spare cell consistently on the positive edge.
     static int centeredStart(int span){return (SIZE-span)/2;}

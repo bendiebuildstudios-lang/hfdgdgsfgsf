@@ -52,7 +52,7 @@ public final class PartyGamesWorldRenderer {
         LevelExtractionEvents.END_EXTRACTION.register(context -> {
             extractWinner(context.levelState());extractCaller(context.levelState());GameLaunchers.extract(context.levelState());
             extractTablePets(context.levelState());
-            extractHungerBots(context.levelState());extractHungerGhosts(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());extractBuildBattleNpc(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());PartyStageShow.extract(context.levelState());PartyToyMania.extract(context.levelState());
+            extractHungerBots(context.levelState());extractHungerGhosts(context.levelState());extractHideSeekBots(context.levelState());extractMystery(context.levelState());extractMemoryBots(context.levelState());extractBuildBattleNpc(context.levelState());MemoryBuilderShow.extract(context.levelState(),MemoryBuilders.guardianView());PartyParade.extract(context.levelState());PartyStageShow.extract(context.levelState());PartyToyMania.extract(context.levelState());PartySmallWorld.extract(context.levelState());
         });
     }
 
@@ -1310,9 +1310,7 @@ public final class PartyGamesWorldRenderer {
         for(var p:PartyMinigameState.players()){
             if(!p.alive)continue;
             Vec3 pos=PartyMystery.feet(p);if(pos==null)continue;
-            if(!p.id.equals(PartyMinigameState.localPlayerId())||!mc.options.getCameraType().isFirstPerson()){
-                stack.pushPose();stack.translate(pos.x,pos.y+1.85,pos.z);block(ctx,stack,"yellow_wool",.23f,.46f,.23f);stack.popPose();
-            }
+
             double progress=(System.currentTimeMillis()-p.shotTime)/300d;
             if(progress>=0&&progress<1){
                 Vec3 from=pos.add(0,1.5,0),end=new Vec3(p.hitX,p.hitY,p.hitZ);
