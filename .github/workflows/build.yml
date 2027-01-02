@@ -119,6 +119,9 @@ jobs:
           bash tests/nightshow-smoke.sh
           bash tests/tower-direct-face-regression.sh
           bash tests/tower-full-coverage-smoke.sh
+          mkdir -p /tmp/tower-journal
+          javac -d /tmp/tower-journal src/main/java/uk/bendiebuildstudios/partygames/TowerMarkerCleanupJournal.java src/test/java/uk/bendiebuildstudios/partygames/TowerMarkerCleanupJournalSmoke.java
+          java -cp /tmp/tower-journal uk.bendiebuildstudios.partygames.TowerMarkerCleanupJournalSmoke
           javac -d /tmp/tower-survey src/main/java/uk/bendiebuildstudios/partygames/TowerSurveyModel.java tests/TowerSurveyModelSmoke.java
           java -cp /tmp/tower-survey uk.bendiebuildstudios.partygames.TowerSurveyModelSmoke
           javac -d /tmp/tower-placement src/main/java/uk/bendiebuildstudios/partygames/TowerPlacementStore.java tests/TowerPlacementStoreSmoke.java

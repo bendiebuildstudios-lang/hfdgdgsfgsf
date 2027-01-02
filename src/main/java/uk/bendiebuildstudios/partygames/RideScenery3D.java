@@ -73,7 +73,7 @@ final class RideScenery3D {
      * for today's longer track; the original dimensions/colors are retained.
      */
     private static void classicBlueSky(Boxes p,long t){
-        final float sky=0xff66baf4,grass=0xff67b44e;
+        final int sky=0xff66baf4,grass=0xff67b44e;
         // Extend the original 22-block walls to the modern ~34-block track.
         // Far sky and ceiling hide real-world build leakage while keeping the
         // original cyan horizon. Unobstructed central lane remains exact.
@@ -345,11 +345,14 @@ final class RideScenery3D {
                         b(p,bx-wd/3,-1.64f+ht,z-.8f,wd*2/3,.65f,1.6f,0xff4c3848);
                         for(int j=0;j<3;j++){float yy=-1.1f+j*(ht-1)/3;b(p,bx-wd/4,yy,z-1.12f,.40f,.24f,.08f,0xffe6a779);b(p,bx+wd/8,yy,z-1.12f,.40f,.24f,.08f,0xffcb896e);}
                     }
-                    case 2,4->{ // passing roadside cars; simple depth, glass and wheels
+                    case 2,4->{ // cars face along the track (-Z toward rider); long dimension is depth
                         int paint=variant==2?0xffad4658:0xff468a94;b(p,x-.65f,-1.39f,z-1.08f,1.3f,.43f,2.16f,paint);b(p,x-.48f,-.96f,z-.36f,.96f,.40f,1.04f,0xff526a80);
                         b(p,x-.44f,-.92f,z-.39f,.88f,.29f,.05f,0xff93bacd);
                         for(float wx:new float[]{-.68f,.48f})for(float wz:new float[]{-.73f,.54f})b(p,x+wx,-1.64f,z+wz,.2f,.31f,.32f,0xff24242e);
                         b(p,x-.54f,-1.25f,z-1.10f,.21f,.12f,.05f,0xfff2dcb7);b(p,x+.33f,-1.25f,z-1.10f,.21f,.12f,.05f,0xfff2dcb7);
+                        b(p,x-.54f,-1.25f,z+1.08f,.21f,.11f,.05f,0xffad3643);b(p,x+.33f,-1.25f,z+1.08f,.21f,.11f,.05f,0xffad3643);
+                        b(p,x-.58f,-1.34f,z-.02f,.07f,.13f,.22f,0xffb2b4b8);b(p,x+.51f,-1.34f,z-.02f,.07f,.13f,.22f,0xffb2b4b8);
+                        b(p,x-.44f,-.92f,z+.68f,.88f,.29f,.05f,0xff7696ae);
                     }
                     default->{b(p,x-.20f,-1.64f,z-.20f,.4f,3.7f,.4f,0xff5b394c);b(p,x-1.4f,1.95f,z-.3f,2.8f,.22f,.6f,0xff4f3046);b(p,x-.3f,2.07f,z-1.4f,.6f,.22f,2.8f,0xff4f3046);}
                 }

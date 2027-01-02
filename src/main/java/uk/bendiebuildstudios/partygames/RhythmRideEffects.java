@@ -15,6 +15,7 @@ final class RhythmRideEffects {
                 throw new IllegalArgumentException("Invalid basic light event");
         }
     }
+    record LightState(double intensity,int rgb){}
     static final class Timeline {
         static final Timeline EMPTY=new Timeline(new long[0]);
         private final long[] times;
@@ -60,6 +61,11 @@ final class RhythmRideEffects {
         private int rgb(LightEvent event){
             if(event==null||event.value()==0)return 0x7db8f0;
             return switch((event.value()-1)/4){case 0->0x529aff;case 1->0xff5b6a;default->0xf3f6ff;};
+        }
+        /** Independent source light group, with exact timestamp and bounded action envelope. */
+        LightState group(int group,long ms){
+            if(!authored()||group<0||group>=groups.length)return new LightState(0,0x7db8f0);
+            var event=last(group,ms);return new LightState(level(event,ms),rgb(event));
         }
         /** Weighted mix of active source light groups; ambient blue when no group is lit. */
         int tint(long ms){

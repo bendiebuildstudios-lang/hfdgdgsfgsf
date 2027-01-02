@@ -16,7 +16,7 @@ import org.lwjgl.system.MemoryUtil;
 /** Seeks only a supplied local resource-pack Ogg. Decodes a short PCM excerpt in memory
  * via Minecraft's existing LWJGL Vorbis library; never alters or writes the song. */
 final class RideLyricCueAudio {
-    static final long MAX_EXCERPT_MS=12000;
+    static final long MAX_EXCERPT_MS=12000,MAX_PREVIEW_MS=20000;
     private static final int MAX_OGG_BYTES=40*1024*1024;
     private static Clip playing;
     private static Object world;
@@ -37,7 +37,7 @@ final class RideLyricCueAudio {
     static synchronized boolean listenPreview(String event,long start,long end,Consumer<String> report){return listen(event,start,end,-20f,true,report);}
     private static synchronized boolean listen(String event,long start,long end,float gainDb,boolean previewLoop,Consumer<String> report){
         if(loading){report.accept("Wait for the current cue to finish loading.");return false;}
-        if(event==null||event.isBlank()||start<0||end<=start||end-start>MAX_EXCERPT_MS){report.accept("Invalid cue excerpt.");return false;}
+        if(event==null||event.isBlank()||start<0||end<=start||end-start>(previewLoop?MAX_PREVIEW_MS:MAX_EXCERPT_MS)){report.accept("Invalid cue excerpt.");return false;}
         stop();var mc=Minecraft.getInstance();world=mc.level;loading=true;long token=++generation;
         CompletableFuture.supplyAsync(()->{
             try{return decode(event,start,end,gainDb,previewLoop);}catch(Exception|LinkageError e){throw new java.util.concurrent.CompletionException(e);}

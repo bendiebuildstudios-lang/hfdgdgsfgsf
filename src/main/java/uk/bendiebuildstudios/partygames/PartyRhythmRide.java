@@ -725,7 +725,7 @@ public final class PartyRhythmRide {
     }
     record SongOption(String id,String title,String artist,boolean audible){}
     static List<SongOption> songOptions(){if(SONGS.isEmpty())reloadSongs();return SONGS.values().stream().map(s->new SongOption(s.id(),s.title(),s.artist(),!s.audio().isBlank())).sorted(Comparator.comparing(SongOption::title,String.CASE_INSENSITIVE_ORDER).thenComparing(SongOption::id)).toList();}
-    static boolean previewSong(String id,Consumer<String> report){if(active()||PartyGameLeave.anyGame())return false;var song=SONGS.get(id);if(song==null||song.audio().isBlank())return false;long start=Math.min(Math.max(0,song.duration()-12000),Math.max(0,song.duration()/4));return RideLyricCueAudio.listenPreview(song.audio(),start,Math.min(song.duration(),start+10000),report);}
+    static boolean previewSong(String id,Consumer<String> report){if(active()||PartyGameLeave.anyGame())return false;var song=SONGS.get(id);if(song==null||song.audio().isBlank())return false;long start=Math.min(Math.max(0,song.duration()-RideLyricCueAudio.MAX_PREVIEW_MS),Math.max(0,song.duration()/4));return RideLyricCueAudio.listenPreview(song.audio(),start,Math.min(song.duration(),start+RideLyricCueAudio.MAX_PREVIEW_MS),report);}
     static String selectedSongId(){return selectedSong;}
     record VariantInfo(String id,String title,String artist,long duration,int notes,boolean audible){}
     static VariantInfo variantInfo(String id,Difficulty d){
@@ -1047,6 +1047,7 @@ public final class PartyRhythmRide {
         g.fill(0,0,w,h,0xff020309);
         RideScenery scenery=currentTheme();double light=lightTimeline.pulse(t);
         scenery.draw((x,y,bw,bh,c)->rect(g,x,y,bw,bh,c),w,h,t,light);
+        RideAuthoredLights.draw2D((x,y,bw,bh,c)->rect(g,x,y,bw,bh,c),w,h,t,lightTimeline);
         RideShop.overlay(g,w,h,t,scenery);
         int cx=w/2,hy=h*35/100,nearY=h*78/100;double max=Math.min(w*.45,h*.69);
         drawRoad(g,cx,hy,nearY,h,max);
@@ -1262,6 +1263,7 @@ public final class PartyRhythmRide {
         RideScenery scenery=currentTheme();double pulse=lightTimeline.pulse(t);
         RideScenery3D.Boxes scenicSink=(x,y,z,w,h,d,color)->((color>>>24)==255?boxes:effects).add(new RenderBox(x,y,z,w,h,d,color));
         if(dimension==RideScenery.Dimension.EXTREME_3D)RideScenery3D.drawExtreme(scenery,scenicSink,t,pulse);else RideScenery3D.draw(scenery,scenicSink,t,pulse);
+        RideAuthoredLights.draw3D(scenicSink,t,lightTimeline);
         // A virtual, stationary cart surrounds the player's actual viewpoint. Rail scenery
         // travels underneath it, while a tiny chassis vibration suggests movement.
         if(game!=null){

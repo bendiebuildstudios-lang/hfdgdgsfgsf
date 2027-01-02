@@ -25,7 +25,28 @@ final class RideDisneyScenery {
         p.b(-.17f,0,-.73f,.34f,.87f,.08f,INK);for(int k=-1;k<=1;k+=2){p.b(k*.57f-.19f,.54f,-.75f,.38f,.42f,.08f,windows);p.b(k*.57f-.21f,.51f,-.77f,.42f,.09f,.1f,roof);}
     }
     private static void palm(Shape p,int trunk,int leaf){for(int k=0;k<4;k++)p.b(-.12f+k*.07f,k*.58f,-.13f,.24f,.6f,.26f,trunk);p.b(-1.2f,2.32f,-.18f,2.5f,.15f,.36f,leaf);p.b(.1f,2.32f,-1.1f,.36f,.15f,2.2f,leaf);p.b(-.62f,2.48f,-.62f,1.24f,.22f,1.24f,leaf);}
-    private static void car(Shape p,int c,int glass){p.b(-1,0.18f,-.62f,2,.52f,1.24f,c);p.b(-.55f,.70f,-.49f,1.1f,.46f,.98f,glass);p.b(-.55f,1.16f,-.51f,1.1f,.12f,1.02f,c);for(int x=-1;x<=1;x+=2){p.b(x*.67f-.23f,0,-.69f,.46f,.45f,.2f,INK);p.b(x*.67f-.12f,.14f,-.71f,.24f,.2f,.07f,0xffacb5c2);}p.b(-.84f,.35f,-.65f,.26f,.18f,.08f,WHITE);}
+    /** Long axis along the virtual roadway (+/- Z), matching the track rather
+     * than facing sideways across it. Headlights toward the rider (-Z). */
+    private static void car(Shape p,int c,int glass){
+        p.b(-.62f,.18f,-1f,1.24f,.52f,2f,c);
+        p.b(-.49f,.70f,-.43f,.98f,.46f,1.10f,glass);
+        p.b(-.51f,1.16f,-.45f,1.02f,.12f,1.14f,c);
+        p.b(-.56f,.70f,-.93f,1.12f,.10f,.48f,c);
+        p.b(-.63f,.23f,-1.035f,1.26f,.10f,.07f,0xffb6bdc3);
+        p.b(-.63f,.23f,.965f,1.26f,.10f,.07f,0xffb6bdc3);
+        for(int s:new int[]{-1,1})for(float z:new float[]{-.72f,.62f}){
+            float x=s<0?-.70f:.50f;
+            p.b(x,0,z-.21f,.20f,.45f,.42f,INK);
+            p.b(s<0?-.73f:.70f,.14f,z-.10f,.05f,.20f,.20f,0xffacb5c2);
+        }
+        for(int s:new int[]{-1,1}){
+            float xx=s<0?-.52f:.28f;
+            p.b(xx,.42f,-1.04f,.24f,.16f,.08f,WHITE);
+            p.b(xx,.42f,.99f,.24f,.12f,.08f,0xffa92e36);
+        }
+        p.b(-.45f,.76f,-.455f,.90f,.32f,.07f,0xff8ac5e2);
+        p.b(-.45f,.76f,.65f,.90f,.32f,.07f,0xff769ab6);
+    }
     private static void tower(Shape p,int c,int window,int n){float h=2.3f+(n%4)*.45f;p.b(-.76f,0,-.68f,1.52f,h,1.36f,c);p.b(-.57f,h,-.57f,1.14f,.32f,1.14f,c);for(int k=0;k<4;k++)for(int j=-1;j<=1;j++)p.b(j*.43f-.12f,.36f+k*(h-.46f)/4,-.70f,.24f,.14f,.06f,window);}
     private static void crates(Shape p,int c,int trim,int n){for(int k=0;k<3;k++){float x=(k-1)*.65f,h=.46f+(k+n)%3*.28f;p.b(x-.3f,0,-.36f,.6f,h,.72f,c);p.b(x-.31f,h,-.37f,.62f,.07f,.74f,trim);p.b(x-.30f,.1f,-.39f,.6f,.08f,.07f,trim);}}
     private static void ship(Shape p,int wood,int cloth,int n){p.b(-1.25f,.15f,-.6f,2.5f,.35f,1.2f,wood);p.b(-1.08f,.50f,-.65f,2.16f,.27f,1.3f,wood);p.b(-.95f,.77f,-.54f,1.9f,.12f,1.08f,0xffc29b62);post(p,0,3.15f,wood);p.b(-.92f,1.50f,-.12f,1.84f,1.35f,.24f,cloth);p.b(-.73f,2.85f,-.12f,1.46f,.17f,.24f,cloth);p.b(.03f,3.02f,-.08f,.55f,.25f,.08f,INK);if(n%2==0){post(p,.78f,2.45f,wood);p.b(.4f,1.25f,-.13f,.76f,.75f,.22f,cloth);}}

@@ -23,6 +23,13 @@ public final class RideDisneySmoke {
             int[] rects={0};s.draw((x,y,w,h,c)->{need(w>0&&h>0);rects[0]++;},640,360,2341,.6);need(rects[0]>0&&rects[0]<2200);
         }
         need(unique==7);
+        // Cars must face down the track, not across it.
+        boolean[] aligned={false};
+        RideDisneyScenery.motif3D(RideScenery.DISNEY_CARS,(x,y,z,w,h,d,c)->{if(c==0xffd84b3c&&h==.52f){need(d>w&&d==2f);aligned[0]=true;}},4,0,0);
+        need(aligned[0]);
+        int[] roadCars={0};
+        RideScenery3D.draw(RideScenery.SUNSET,(x,y,z,w,h,d,c)->{if((c==0xffad4658||c==0xff468a94)&&h==.43f){need(d>w);roadCars[0]++;}},0,.5);
+        need(roadCars[0]>0);
         System.out.println("Disney film identities and bounded scenery passed.");
     }
 }
