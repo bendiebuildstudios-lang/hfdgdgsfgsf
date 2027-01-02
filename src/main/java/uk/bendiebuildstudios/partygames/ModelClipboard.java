@@ -29,7 +29,8 @@ import net.minecraft.world.phys.Vec3;
 /** Local model clipboard, limited to the client-visible item model of nearby
  * display entities, frames and armor stands. It never writes entity or inventory data. */
 public final class ModelClipboard {
-    private static final double REACH=6.0;
+    private static final double REACH=6.0, NEARBY_REACH=12.0;
+    private static final int NEARBY_MAX=5;
     private enum Slot {AUTO,HEAD,MAIN,OFF}
     private record Entry(Object world,ItemStack item,String model,String origin){}
     private record Candidate(Entity entity,ItemStack item,String origin,Vec3 centre,double radius,double depth){}
@@ -57,11 +58,12 @@ public final class ModelClipboard {
     }
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         return ClientCommands.literal("getmodel").executes(c->capture(Slot.AUTO,c.getSource()))
+            .then(ClientCommands.literal("nearby").executes(c->nearby(c.getSource())))
             .then(ClientCommands.literal("head").executes(c->capture(Slot.HEAD,c.getSource())))
             .then(ClientCommands.literal("mainhand").executes(c->capture(Slot.MAIN,c.getSource())))
             .then(ClientCommands.literal("offhand").executes(c->capture(Slot.OFF,c.getSource())))
             .then(ClientCommands.literal("clear").executes(c->{entry=null;return feedback(c.getSource(),"Model clipboard cleared. Cosmetic commands now use your real held item.",true);}))
-            .then(ClientCommands.literal("status").executes(c->{Entry e=current();return feedback(c.getSource(),e==null?"Clipboard is empty. Look directly at a visible model and use /getmodel.":"Clipboard: "+describe(e.item())+" • "+e.origin()+" • cosmetic commands use this until /getmodel clear.",true);}))
+            .then(ClientCommands.literal("status").executes(c->{Entry e=current();return feedback(c.getSource(),e==null?"Clipboard is empty. Use /getmodel on a visible model, or /getmodel nearby to choose.":"Clipboard: "+describe(e.item())+" • "+e.origin()+" • cosmetic commands use this until /getmodel clear.",true);}))
             .then(ClientCommands.literal("preview").executes(c->{Entry e=current();if(e==null)return feedback(c.getSource(),"Capture a visible model first.",false);return PartyGamesClient.deferCommandScreen(()->Minecraft.getInstance().gui.setScreen(new Preview(e)));}));
     }
     private static int feedback(FabricClientCommandSource src,String text,boolean ok){src.sendFeedback(Component.literal((ok?"§a":"§e")+text));return ok?1:0;}
@@ -80,6 +82,12 @@ public final class ModelClipboard {
     }
     private static void candidate(List<Candidate> out,Minecraft mc,Entity entity,ItemStack item,String origin,Vec3 center,double radius,Vec3 eye,Vec3 end,double limit){
         if(!Double.isFinite(center.x+center.y+center.z+radius)||radius<=0)return;
+        if(item.isEmpty()&&end==null)return; // nearby picker only offers actual visible item models
+        double distance=eye.distanceTo(center);
+        if(end==null){
+            if(distance>NEARBY_REACH||blockLimit(mc,eye,center)+(entity instanceof ItemFrame?.12:.025)<distance)return;
+            out.add(new Candidate(entity,item,origin,center,radius,distance));return;
+        }
         AABB bounds=new AABB(center.x-radius,center.y-radius,center.z-radius,center.x+radius,center.y+radius,center.z+radius);
         var point=bounds.clip(eye,end);if(point.isEmpty()&&!bounds.contains(eye))return;
         double depth=bounds.contains(eye)?0:eye.distanceTo(point.get());
@@ -132,14 +140,100 @@ public final class ModelClipboard {
                 Vec3 centre=frame.getBoundingBox().getCenter();candidate(candidates,mc,frame,frame.getItem(),"item frame",centre,.34,eye,end,limit);
             }else if(entity instanceof ArmorStand stand)stand(candidates,mc,stand,slot,eye,end,limit);
         }
-        if(candidates.isEmpty())return feedback(src,"No visible item model directly in aim. Move closer; for armor stands aim at the head or hand and use /getmodel head, mainhand or offhand.",false);
+        if(candidates.isEmpty()){
+            feedback(src,"No matching model directly in aim. Mainhand/offhand/head select armor stand equipment only; item displays use /getmodel. Trying nearby visible models...",true);
+            return nearby(src);
+        }
         candidates.sort(Comparator.comparingDouble(Candidate::depth));Candidate chosen=candidates.getFirst();
-        if(chosen.item().isEmpty())return feedback(src,"That is a block display, not an ItemStack. Its block state has no held item or custom-model components to copy.",false);
+        if(chosen.item().isEmpty()){
+            feedback(src,"That is a block display, not an ItemStack. Trying nearby visible item models instead.",true);return nearby(src);
+        }
         // If two separately equipped slots overlap, don't guess the item.
-        if(slot==Slot.AUTO&&chosen.entity() instanceof ArmorStand&&candidates.stream().skip(1).anyMatch(c->c.entity()==chosen.entity()&&Math.abs(c.depth()-chosen.depth())<.20))return feedback(src,"Multiple armor-stand items overlap. Use /getmodel head, mainhand or offhand aimed at the item.",false);
-        var captured=RideCosmeticSnapshot.capture(chosen.item());if(!captured.ok())return feedback(src,captured.error(),false);
-        entry=new Entry(mc.level,captured.live().copyWithCount(1),captured.model(),chosen.origin());
-        return feedback(src,"Copied "+describe(captured.live())+" from "+chosen.origin()+". Render-only hand preview armed; cosmetic commands use the copy until /getmodel clear. Real inventory unchanged.",true);
+        if(slot==Slot.AUTO&&chosen.entity() instanceof ArmorStand&&candidates.stream().skip(1).anyMatch(c->c.entity()==chosen.entity()&&Math.abs(c.depth()-chosen.depth())<.20))return nearby(src);
+        String error=arm(chosen);
+        return feedback(src,error==null?copiedMessage():error,error==null);
+    }
+    private static String arm(Candidate chosen){
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null||PartyGameLeave.anyGame())return "Join a world and leave the active game before copying.";
+        var captured=RideCosmeticSnapshot.capture(chosen.item());if(!captured.ok())return captured.error();
+        entry=new Entry(mc.level,captured.live().copyWithCount(1),captured.model(),chosen.origin());return null;
+    }
+    private static String copiedMessage(){
+        Entry e=current();return "Copied "+describe(e.item())+" from "+e.origin()+". Render-only hand preview armed; cosmetic commands use the copy until /getmodel clear. Real inventory unchanged.";
+    }
+    private static List<Candidate> nearbyCandidates(Minecraft mc){
+        if(mc.player==null||mc.level==null||PartyGameLeave.anyGame())return List.of();
+        Vec3 eye=mc.player.getEyePosition(1f);
+        var found=new ArrayList<Candidate>();
+        // Display translation is bounded in display() to four blocks per axis.
+        // Search anchor positions within 20, then filter by the actual rendered
+        // centre, vanilla render distance, and block line of sight.
+        for(Entity entity:mc.level.getEntities(mc.player,mc.player.getBoundingBox().inflate(20),ModelClipboard::supported)){
+            if(!entity.isAlive()||!entity.shouldRenderAtSqrDistance(eye.distanceToSqr(entity.position())))continue;
+            if(entity instanceof Display.ItemDisplay display)display(found,mc,display,eye,null,NEARBY_REACH);
+            else if(entity instanceof ItemFrame frame&&!frame.getItem().isEmpty())candidate(found,mc,frame,frame.getItem(),"item frame",frame.getBoundingBox().getCenter(),.34,eye,null,NEARBY_REACH);
+            else if(entity instanceof ArmorStand stand)stand(found,mc,stand,Slot.AUTO,eye,null,NEARBY_REACH);
+        }
+        found.sort(Comparator.comparingDouble(Candidate::depth).thenComparingInt(c->c.entity().getId()).thenComparing(Candidate::origin));
+        return List.copyOf(found.subList(0,Math.min(NEARBY_MAX,found.size())));
+    }
+    private static int nearby(FabricClientCommandSource src){
+        var mc=Minecraft.getInstance();
+        if(mc.player==null||mc.level==null||PartyGameLeave.anyGame())return feedback(src,"Join a world and leave the active minigame before copying.",false);
+        var world=mc.level;
+        return PartyGamesClient.deferCommandScreen(()->{
+            if(mc.level==world)mc.gui.setScreen(new Nearby(world));
+        });
+    }
+    private static final class Nearby extends Screen{
+        private final Object world;
+        private List<Candidate> rows=List.of();
+        private String status="";
+        private int rowHeight,left,contentWidth,top;
+        Nearby(Object world){super(Component.literal("Nearby visible models"));this.world=world;}
+        @Override protected void init(){
+            var mc=Minecraft.getInstance();
+            rows=mc.level==world?nearbyCandidates(mc).stream().map(c->new Candidate(c.entity(),c.item().copyWithCount(1),c.origin(),c.centre(),c.radius(),c.depth())).toList():List.of();
+            contentWidth=Math.min(width-12,362);left=(width-contentWidth)/2;top=38;
+            rowHeight=Math.max(19,Math.min(42,(height-top-38)/NEARBY_MAX));
+            for(int i=0;i<rows.size();i++){
+                Candidate row=rows.get(i);int y=top+i*rowHeight;
+                addRenderableWidget(Button.builder(Component.literal("COPY"),b->pick(row)).bounds(left+contentWidth-58,y+(rowHeight-18)/2,54,18).build());
+            }
+            addRenderableWidget(Button.builder(Component.literal("REFRESH"),b->{status="";clearWidgets();init();}).bounds(width/2-92,height-25,90,19).build());
+            addRenderableWidget(Button.builder(Component.literal("CLOSE"),b->onClose()).bounds(width/2+2,height-25,90,19).build());
+        }
+        private void pick(Candidate row){
+            var mc=Minecraft.getInstance();
+            if(mc.level!=world||mc.player==null||PartyGameLeave.anyGame()){status="World/game changed. Nothing copied.";return;}
+            Candidate live=nearbyCandidates(mc).stream().filter(c->c.entity()==row.entity()&&c.origin().equals(row.origin())&&ItemStack.isSameItemSameComponents(c.item(),row.item())).findFirst().orElse(null);
+            if(live==null){status="That model moved, changed or is no longer visible. Refresh.";return;}
+            String error=arm(live);
+            if(error!=null){status=error;return;}
+            mc.player.sendSystemMessage(Component.literal("§a"+copiedMessage()));onClose();
+        }
+        @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
+            g.fill(0,0,width,height,0xff101a2b);
+            g.centeredText(font,Component.literal("NEARBY MODELS"),width/2,9,0xff71e8eb);
+            g.centeredText(font,Component.literal("Closest 5 visible items • within 12 blocks"),width/2,22,0xffadc6df);
+            if(rows.isEmpty())g.centeredText(font,Component.literal("No visible supported item models nearby."),width/2,top+12,0xffffd46c);
+            for(int i=0;i<rows.size();i++){
+                Candidate c=rows.get(i);int y=top+i*rowHeight;
+                g.fill(left,y,left+contentWidth,y+rowHeight-2,0xff1c2a40);
+                g.fill(left,y,left+2,y+rowHeight-2,0xff61dce0);
+                int size=rowHeight>=34?32:16;var pose=g.pose();pose.pushMatrix();try{pose.translate(left+5f,y+(rowHeight-size)/2f);pose.scale(size/16f,size/16f);g.item(c.item(),0,0);}finally{pose.popMatrix();}
+                int tx=left+size+10,available=Math.max(8,contentWidth-size-74);
+                String name=font.plainSubstrByWidth(c.item().getHoverName().getString(),available);
+                String detail=c.origin()+" • "+String.format(java.util.Locale.ROOT,"%.1f blocks",c.depth());
+                int lineY=y+(rowHeight>=28?3:1);
+                g.text(font,Component.literal(name),tx,lineY,0xfff3f7ff);
+                g.text(font,Component.literal(font.plainSubstrByWidth(detail,available)),tx,lineY+9,0xffa6c5dc);
+                if(rowHeight>=40)g.text(font,Component.literal(font.plainSubstrByWidth(BuiltInRegistries.ITEM.getKey(c.item().getItem())+" • damage "+c.item().getDamageValue()+(c.item().get(DataComponents.CUSTOM_MODEL_DATA)!=null?" • custom model":""),available)),tx,lineY+22,0xff91e0ce);
+            }
+            if(!status.isBlank())g.centeredText(font,Component.literal(font.plainSubstrByWidth(status,width-8)),width/2,height-37,0xffffd46c);
+            super.extractRenderState(g,mx,my,delta);
+        }
+        @Override public boolean isPauseScreen(){return false;}
     }
     static void hud(GuiGraphicsExtractor g){
         Entry e=current();var mc=Minecraft.getInstance();if(e==null||mc.gui.screen()!=null||PartyGameLeave.anyGame())return;
