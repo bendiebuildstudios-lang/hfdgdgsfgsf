@@ -15,7 +15,7 @@ final class TntTagShopScreen extends Screen {
     private final Screen previous;
     private boolean locker,confirm;
     private String selected=CosmeticProfile.equippedTntSkin(),message="";
-    private int page,quote;
+    private int page,quote,wheelPages=1,wheelRight;
     private final List<Click> clicks=new ArrayList<>();
     private record Click(int x,int y,int w,int h,Runnable run){}
     TntTagShopScreen(Screen previous){super(Component.literal("TNT Tag Shop"));this.previous=previous;}
@@ -55,7 +55,7 @@ final class TntTagShopScreen extends Screen {
         else{confirm=false;message="Purchase not saved.";}
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
-        clicks.clear();g.fill(0,0,width,height,BG);
+        clicks.clear();wheelPages=1;g.fill(0,0,width,height,BG);
         if(width<100||height<86){key(g,"BACK",4,4,54,20,false,true,mx,my,this::onClose);return;}
         g.fill(0,0,width,30,INK);g.fill(0,28,width,30,GOLD);
         key(g,"BACK",6,5,49,19,false,true,mx,my,this::onClose);
@@ -70,7 +70,7 @@ final class TntTagShopScreen extends Screen {
         int gx=6,gw=px-gx-5,gh=Math.max(1,bottom-top);
         if(gh<18||gw<18){centre(g,"Increase GUI space for preview",width/2,64,width-10,WHITE);return;}
         int cols=gw>=132?2:1,rows=Math.max(1,gh/63),per=cols*rows;
-        int pages=Math.max(1,(stock.size()+per-1)/per);page=Math.max(0,Math.min(page,pages-1));
+        int pages=Math.max(1,(stock.size()+per-1)/per);page=Math.max(0,Math.min(page,pages-1));wheelPages=pages;wheelRight=gx+gw;
         if(stock.stream().noneMatch(o->o.id().equals(selected))){select(stock.isEmpty()?"":stock.get(Math.min(stock.size()-1,page*per)).id());}
         int cw=Math.max(3,gw/cols-4),ch=Math.max(3,gh/rows-4);
         for(int n=0;n<per&&page*per+n<stock.size();n++){
@@ -109,6 +109,7 @@ final class TntTagShopScreen extends Screen {
             });
         }
     }
+    @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){if(sy!=0&&wheelPages>1&&!confirm&&mx<wheelRight){int next=MenuWheel.page(page,wheelPages,sy);if(next!=page){page=next;select("");clicks.clear();}return true;}return super.mouseScrolled(mx,my,sx,sy);}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
         if(e.button()!=0)return super.mouseClicked(e,dbl);
         for(int i=clicks.size()-1;i>=0;i--){var c=clicks.get(i);if(e.x()>=c.x&&e.x()<c.x+c.w&&e.y()>=c.y&&e.y()<c.y+c.h){clicks.clear();c.run.run();return true;}}

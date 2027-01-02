@@ -16,7 +16,7 @@ public final class PartyCheckersScreen extends Screen {
     private Category shopCategory=Category.PIECES;
     private Category inventoryCategory=Category.PIECES;
     private String shopMessage="";
-    private int shopPage,shopMouseX,shopMouseY,packVariant;
+    private int shopPage,shopMouseX,shopMouseY,packVariant,shopWheelPages=1,shopWheelRight;
     private boolean shopConfirm;
     private record ShopAction(int x,int y,int w,int h,Runnable action){}
     private final java.util.ArrayList<ShopAction> shopActions=new java.util.ArrayList<>();
@@ -94,10 +94,11 @@ public final class PartyCheckersScreen extends Screen {
             Minecraft.getInstance().gui.setScreen(new PartyCheckersScreen());
     }
 
+    @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){if(sy!=0&&(shopOpen||inventoryOpen)&&shopWheelPages>1&&!shopConfirm&&mx<shopWheelRight){int next=MenuWheel.page(shopPage,shopWheelPages,sy);if(next!=shopPage){shopPage=next;selectPreview("");shopActions.clear();}return true;}return super.mouseScrolled(mx,my,sx,sy);}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
         if(shopOpen||inventoryOpen){
             if(e.button()!=0)return false;
-            for(int i=shopActions.size()-1;i>=0;i--){var a=shopActions.get(i);if(e.x()>=a.x()&&e.x()<a.x()+a.w()&&e.y()>=a.y()&&e.y()<a.y()+a.h()){shopActions.clear();a.action().run();return true;}}
+            for(int i=shopActions.size()-1;i>=0;i--){var a=shopActions.get(i);if(e.x()>=a.x()&&e.x()<a.x()+a.w()&&e.y()>=a.y()&&e.y()<a.y()+a.h()){shopActions.clear();shopWheelPages=1;a.action().run();return true;}}
             return true;
         }
         if(PartyCheckersState.active()&&!inventoryOpen){
@@ -314,7 +315,7 @@ public final class PartyCheckersScreen extends Screen {
         int top=67,bottom=height-31,previewW=Math.max(96,(width-24)*44/100),previewX=width-previewW-8;
         int gridX=8,gridW=previewX-gridX-6,gridH=Math.max(38,bottom-top);
         int cols=Math.max(1,Math.min(3,gridW/77)),rows=Math.max(1,Math.min(3,gridH/58)),per=cols*rows;
-        int pages=Math.max(1,(stock.size()+per-1)/per);shopPage=Math.clamp(shopPage,0,pages-1);
+        int pages=Math.max(1,(stock.size()+per-1)/per);shopPage=Math.clamp(shopPage,0,pages-1);shopWheelPages=pages;shopWheelRight=gridX+gridW;
         var chosen=stock.stream().filter(o->o.id().equals(selectedPreviewId)).findFirst().orElse(null);
         if(chosen==null&&!stock.isEmpty()){chosen=stock.get(shopPage*per);selectedPreviewId=chosen.id();packVariant=0;shopConfirm=false;}
         int cardW=Math.max(4,gridW/cols-4),cardH=Math.max(26,gridH/rows-4);

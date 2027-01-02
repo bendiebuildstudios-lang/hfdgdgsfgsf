@@ -40,6 +40,8 @@ final class RhythmRideEffects {
             return new Timeline(groups,count);
         }
         boolean authored(){return groups!=null;}
+        /** Authored light effects and the chart-driven fallback are Mega Party exclusives. */
+        Timeline forParty(boolean megaParty){return megaParty?this:EMPTY;}
         private LightEvent last(int group,long ms){
             if(groups==null||ms<0)return null;var list=groups[group];
             int lo=0,hi=list.size();while(lo<hi){int mid=(lo+hi)>>>1;if(list.get(mid).ms()<=ms)lo=mid+1;else hi=mid;}

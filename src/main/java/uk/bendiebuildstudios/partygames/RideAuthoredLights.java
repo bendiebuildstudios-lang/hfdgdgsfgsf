@@ -14,16 +14,24 @@ final class RideAuthoredLights{
         int r=(int)(((rgb>>16)&255)*(1-white)+255*white),g=(int)(((rgb>>8)&255)*(1-white)+255*white),b=(int)((rgb&255)*(1-white)+255*white);
         return a<<24|r<<16|g<<8|b;
     }
+    /** An authored timeline always wins. Without it, use the existing chart beat pulses, not invented source events. */
+    private static RhythmRideEffects.LightState visibleGroup(RhythmRideEffects.Timeline timeline,int group,long ms){
+        if(timeline.authored())return timeline.group(group,ms);
+        double pulse=timeline.pulse(ms);if(pulse<.025||group==0||group==4)return new RhythmRideEffects.LightState(0,0x7db8f0);
+        int[] colors={0x39cfff,0xff46b0,0xa86aff,0xffcc65,0x51f4bc};
+        int color=colors[Math.floorMod((int)(ms/1500)+group,colors.length)];
+        return new RhythmRideEffects.LightState(pulse*(group==1?1:.72),color);
+    }
     private static boolean sideAllowed(int group,int side){return group!=2&&group!=3||group==2&&side<0||group==3&&side>0;}
     private static void rect(RideScenery.Paint p,int x,int y,int w,int h,int c,int width,int height){
         int ax=Math.max(0,x),ay=Math.max(0,y),bx=Math.min(width,x+w),by=Math.min(height,y+h);
         if(bx>ax&&by>ay&&(c>>>24)>0)p.rect(ax,ay,bx-ax,by-ay,c);
     }
     static void draw2D(RideScenery.Paint paint,int width,int height,long ms,RhythmRideEffects.Timeline timeline){
-        if(timeline==null||!timeline.authored()||ms<0||width<20||height<20)return;
+        if(timeline==null||timeline.size()==0||ms<0||width<20||height<20)return;
         int drawn=0;
         for(int group=0;group<5;group++){
-            var state=timeline.group(group,ms);double intensity=state.intensity();
+            var state=visibleGroup(timeline,group,ms);double intensity=state.intensity();
             if(intensity<.025)continue;int rgb=state.rgb();
             for(int side:new int[]{-1,1}){
                 if(!sideAllowed(group,side))continue;
@@ -50,10 +58,10 @@ final class RideAuthoredLights{
         }
     }
     static void draw3D(RideScenery3D.Boxes p,long ms,RhythmRideEffects.Timeline timeline){
-        if(timeline==null||!timeline.authored()||ms<0)return;
+        if(timeline==null||timeline.size()==0||ms<0)return;
         int drawn=0;
         for(int group=0;group<5;group++){
-            var state=timeline.group(group,ms);double intensity=state.intensity();
+            var state=visibleGroup(timeline,group,ms);double intensity=state.intensity();
             if(intensity<.025)continue;int rgb=state.rgb();
             for(int side:new int[]{-1,1}){
                 if(!sideAllowed(group,side))continue;

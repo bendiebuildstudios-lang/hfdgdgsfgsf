@@ -136,6 +136,7 @@ final class SharedPartyGame {
         Picker(){super(Component.literal("Choose party game"));}
         private int per(){return 2*Math.max(1,Math.min(6,(height-97)/23));}
         private void refresh(){clearWidgets();init();}
+        @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){if(sy!=0){int next=MenuWheel.page(page,Math.max(1,(GAMES.size()+per()-1)/per()),sy);if(next!=page){page=next;refresh();}return true;}return super.mouseScrolled(mx,my,sx,sy);}
         @Override protected void init(){int cols=2,w=Math.max(75,Math.min(210,(width-32)/2)),h=23,per=per(),pages=Math.max(1,(GAMES.size()+per-1)/per);
             page=Math.max(0,Math.min(page,pages-1));
             for(int i=0;i<per&&page*per+i<GAMES.size();i++){String id=GAMES.get(page*per+i);addRenderableWidget(Button.builder(Component.literal((id.equals(game)?"✓ ":"")+title(id)),button->{if(choose(id,""))open();}).bounds(width/2-w+(i%cols)*w+2,45+i/cols*h,w-4,h-3).build());}

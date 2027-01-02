@@ -26,7 +26,7 @@ final class RideScenery3D {
     }
     static void draw(RideScenery theme,Boxes p,long t,double pulse){draw(theme,p,t,pulse,180000L);}
     static void draw(RideScenery theme,Boxes p,long t,double pulse,long duration){
-        if(RideFilmRoute.supports(theme)){RideFilmRoute.draw3D(theme,p,t,duration,false,pulse);return;}
+        if(RideFilmRoute.supports(theme)){RideFilmRoute.draw3D(theme,p,t,duration,true,pulse);return;}
         Geometry geometry=CACHE.computeIfAbsent(theme,RideScenery3D::build);
         for(Box box:geometry.fixed())box.emit(p,0);
         for(Station station:geometry.stations()){
@@ -439,15 +439,16 @@ final class RideScenery3D {
                 int alpha=(int)(65+135*beat);b(p,x,.5f,z,.09f,.09f,2.6f,tint(c,alpha));b(p,x,2.8f,z+2.7f,.09f,1.65f,.09f,tint(c,alpha));
             }
             for(int fixture=0;fixture<2;fixture++){
-                float bx=side*7.9f,bz=10+fixture*17f;double phase=t/1400.0+side*.7+fixture;
-                float tx=side*2.5f+(float)Math.sin(phase)*2.4f,tz=bz-3+(float)Math.cos(phase)*4.5f;
+                float bx=side*6.1f,bz=6+fixture*17f;double phase=t/1400.0+side*.7+fixture;
+                float tx=side*(2.75f+(float)Math.sin(phase)*.75f),tz=bz-2+(float)Math.cos(phase)*3.0f;
                 int c=smoothNeon(t+fixture*600L+side*820L,920);
-                for(int k=0;k<7;k++){float f=k/7f,x=bx+(tx-bx)*f,y=4.4f+f*3.1f,z=bz+(tz-bz)*f;
-                    b(p,x-.17f,y-.12f,z-.28f,.34f,.24f,.56f,tint(c,(int)((75+65*beat)*(1-f*.5f))));
+                for(int k=0;k<10;k++){float f=k/10f,x=bx+(tx-bx)*f,y=.10f+f*(1.2f+(float)Math.sin(phase)*.38f),z=bz+(tz-bz)*f;
+                    b(p,x-.18f,y-.09f,z-.25f,.36f,.18f,.50f,tint(c,(int)((85+85*beat)*(1-f*.35f))));
+                    b(p,x-.06f,y-.027f,z-.19f,.12f,.054f,.38f,tint(c,(int)((130+95*beat)*(1-f*.25f))));
                 }
                 // Haze rises at fixed wall-side emitters, away from the play lanes.
-                for(int k=0;k<3;k++){double f=Math.floorMod(t+k*700L+fixture*500,2100L)/2100.0;float r=(float)(.25+.55*f);
-                    int alpha=(int)(30*Math.sin(Math.PI*f));if(alpha>0)b(p,bx-r,-1.52f+(float)(f*2.4),bz-r,r*2,.28f,r*2,tint(0xb1c8dc,alpha));
+                for(int k=0;k<5;k++){double f=Math.floorMod(t+k*540L+fixture*500,2700L)/2700.0;float r=(float)(.24+1.02*f);
+                    int alpha=(int)(61*Math.sin(Math.PI*f));if(alpha>0)b(p,bx-r-side*(float)(f*.8),-1.52f+(float)(f*1.7),bz-r,r*2,.28f+(.17f*(float)f),r*2,tint(0xb1c8dc,alpha));
                 }
             }
         }

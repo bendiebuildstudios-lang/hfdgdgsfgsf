@@ -16,7 +16,7 @@ final class PartyRideShopScreen extends Screen {
     private RideShop.Category category=RideShop.Category.SABER;
     private boolean disneySection;
     private RideShop.Product selected;
-    private int page;
+    private int page,wheelPages=1,wheelLeft,wheelRight;
     private String notice="";
     PartyRideShopScreen(){this(null,null);}
     PartyRideShopScreen(RideShop.Product preview){this(preview,null);}
@@ -113,7 +113,7 @@ final class PartyRideShopScreen extends Screen {
         });
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
-        buttons.clear();neonBackdrop(g);
+        buttons.clear();wheelPages=1;neonBackdrop(g);
         int w=Math.max(90,Math.min(610,width-14)),x=(width-w)/2,cx=width/2;
         label(g,"RHYTHM RIDE SHOP",cx,5,WHITE,w-12);label(g,"BINGOLD  "+CosmeticProfile.bingold(),cx,20,GOLD,w-10);
         int y=42;var cats=RideShop.Category.values();int tab=(w-3*cats.length)/(cats.length+1);
@@ -124,7 +124,7 @@ final class PartyRideShopScreen extends Screen {
         else{
             var items=disneySection?RideShop.disneyProducts():RideShop.products(category);
             int cols=listW>=210?2:1,gap=5,cw=(listW-gap*(cols-1))/cols,ch=Math.max(43,Math.min(90,(area-gap)/2)),rows=Math.max(1,(area+gap)/(ch+gap)),limit=Math.max(1,cols*rows);
-            int pages=Math.max(1,(items.size()+limit-1)/limit);page=Math.max(0,Math.min(page,pages-1));
+            int pages=Math.max(1,(items.size()+limit-1)/limit);page=Math.max(0,Math.min(page,pages-1));wheelPages=pages;wheelLeft=x;wheelRight=x+listW;
             for(int i=page*limit;i<items.size()&&i<(page+1)*limit;i++){int j=i-page*limit;card(g,items.get(i),x+(j%cols)*(cw+gap),top+(j/cols)*(ch+gap),cw,ch,mx,my);}
             if(items.isEmpty()){fill(g,x,top,listW,area,PANEL);frame(g,x,top,listW,area,EDGE);label(g,disneySection?"No supplied Disney charts yet":"No authorized products yet",x+listW/2,top+area/2,MUTED,listW-10);}
             if(split)detail(g,selected,x+listW+7,top,w-listW-7,area,true,mx,my);
@@ -135,6 +135,7 @@ final class PartyRideShopScreen extends Screen {
         button(g,"BACK TO RHYTHM RIDE",x,height-21,w,17,true,true,mx,my,this::onClose);
     }
     @Override public void onClose(){Minecraft.getInstance().gui.setScreen(previous!=null?previous:new PartyRhythmRideScreen());}
-    @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick){if(event.button()==0)for(int i=buttons.size()-1;i>=0;i--){Button b=buttons.get(i);if(QuickDuelUi.hit(event.x(),event.y(),b.x(),b.y(),b.w(),b.h())){if(b.enabled()){buttons.clear();b.run().run();}return true;}}return super.mouseClicked(event,doubleClick);}
+    @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){if(sy!=0&&wheelPages>1&&mx>=wheelLeft&&mx<wheelRight){page=MenuWheel.page(page,wheelPages,sy);buttons.clear();return true;}return super.mouseScrolled(mx,my,sx,sy);}
+    @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick){if(event.button()==0)for(int i=buttons.size()-1;i>=0;i--){Button b=buttons.get(i);if(QuickDuelUi.hit(event.x(),event.y(),b.x(),b.y(),b.w(),b.h())){if(b.enabled()){buttons.clear();wheelPages=1;b.run().run();}return true;}}return super.mouseClicked(event,doubleClick);}
     @Override public boolean isPauseScreen(){return false;}
 }

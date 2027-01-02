@@ -32,10 +32,10 @@ public final class PartyMinigameMapScreen extends Screen {
     private boolean submitted;
     private String selectedMap="";
     private Map<String,Integer> remoteCounts=Map.of();
-    private int page, overdue;
+    private int page, overdue,wheelPages=1;
     private List<String> visibleMaps(int start, int spacing) {
         int perPage = Math.max(1,(height-start-32)/spacing)*2;
-        int pages = Math.max(1,(maps.size()+perPage-1)/perPage);
+        int pages = Math.max(1,(maps.size()+perPage-1)/perPage);wheelPages=pages;
         page = Math.min(page,pages-1);
         if (pages > 1) {
             if (page>0) addRenderableWidget(Button.builder(Component.literal("← PREV"), b->{page--;rebuildWidgets();})
@@ -140,7 +140,7 @@ public final class PartyMinigameMapScreen extends Screen {
         PartyGamesMenuScreen.startMinigameWithMap(game,selected);
     }
     private void showCards(int left,int panelWidth,int top,int bottom){
-        int per=VoteCardLayout.PAGE_SIZE,pages=Math.max(1,(maps.size()+per-1)/per);page=Math.max(0,Math.min(page,pages-1));
+        int per=VoteCardLayout.PAGE_SIZE,pages=Math.max(1,(maps.size()+per-1)/per);wheelPages=pages;page=Math.max(0,Math.min(page,pages-1));
         cardMaps=maps.subList(page*per,Math.min(maps.size(),(page+1)*per));cards=VoteCardLayout.cards(left,panelWidth,top,bottom,cardMaps.size());
         for(int i=0;i<cards.size();i++){String map=cardMaps.get(i);var c=cards.get(i);var art=mapArt.computeIfAbsent(map,k->new VoteCardUi.MapArt(game,k));
             var b=Button.builder(Component.literal(view==View.VOTE?"VOTE":"PLAY"),ignored->{if(view==View.VOTE)castVote(map);else launchMap(map);}).bounds(c.x()+6,c.buttonY(),c.w()-12,c.buttonH()).build();mapButtons.put(map,b);addRenderableWidget(b);}
@@ -151,7 +151,8 @@ public final class PartyMinigameMapScreen extends Screen {
         if(pages>1){int pw=Math.min(86,Math.max(35,panelWidth/3));addRenderableWidget(Button.builder(Component.literal("‹ PREV"),b->{page--;rebuildWidgets();}).bounds(left,height-26,pw,19).build());
             addRenderableWidget(Button.builder(Component.literal("NEXT ›"),b->{page++;rebuildWidgets();}).bounds(left+panelWidth-pw,height-26,pw,19).build());}
     }
-    @Override protected void init(){
+    @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){if(sy!=0&&wheelPages>1){int n=MenuWheel.page(page,wheelPages,sy);if(n!=page){page=n;rebuildWidgets();}return true;}return super.mouseScrolled(mx,my,sx,sy);}
+    @Override protected void init(){wheelPages=1;
         mapButtons.clear();cards=List.of();cardMaps=List.of();
         int panelWidth=Math.max(30,Math.min(650,width-24)),left=(width-panelWidth)/2;
         addRenderableWidget(Button.builder(Component.literal("‹ BACK"),b->{if(view==View.VOTE){Minecraft.getInstance().gui.setScreen(null);return;}leaveVote();if(view==View.CREATE)show(View.PLAY,mapsFor(game),false);else PartyGamesMenuScreen.openMinigames();}).bounds(left,17,Math.min(78,panelWidth/3),20).build());

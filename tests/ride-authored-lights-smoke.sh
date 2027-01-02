@@ -49,11 +49,15 @@ final class RideAuthoredLightsSmoke{
    long ms=Math.round(i*60000d/122);check(draw2(intro,ms,320,180)>0&&draw3(intro,ms)>0,"each authored intro beat");
   }
   check(draw3(intro,11803)>0&&intro.group(2,11803).intensity()==1,"authored steady ON after intro");
-  check(draw2(RhythmRideEffects.Timeline.from(List.of(492L)),492,640,360)==0,"fallback does not add authored patches");
+  var fallback=RhythmRideEffects.Timeline.from(List.of(492L));
+  check(!fallback.authored()&&draw2(fallback.forParty(true),492,640,360)>0&&draw3(fallback.forParty(true),492)>0,"Mega Party fallback flashes on chart beats");
+  check(draw2(fallback.forParty(true),0,640,360)==0&&draw3(fallback.forParty(true),1000)==0,"fallback quiet away from beat");
+  check(draw2(intro.forParty(false),492,640,360)==0&&draw3(intro.forParty(false),492)==0&&intro.forParty(false).pulse(492)==0,"authored lighting unavailable outside Mega Party");
+  check(draw2(fallback.forParty(false),492,640,360)==0&&draw3(fallback.forParty(false),492)==0,"fallback lighting also unavailable outside Mega Party");
   var all=new ArrayList<RhythmRideEffects.LightEvent>();for(int g=0;g<5;g++)all.add(new RhythmRideEffects.LightEvent(0,g,g<3?1:5,1));
   var full=RhythmRideEffects.Timeline.authored(all);
   check(draw2(full,0,640,360)==128&&draw3(full,0)==144,"every group rendered within budget");
-  System.out.println("Authored lighting: 23 supplied intro fade beats, exact steady ON, source-only, eye-level/FOV and geometry bounds PASS");
+  System.out.println("Authored lighting: 23 supplied intro fade beats, exact steady ON, Mega Party-only with beat fallback, eye-level/FOV and geometry bounds PASS");
  }
 }
 JAVA
@@ -64,6 +68,13 @@ import pathlib,sys
 p=pathlib.Path(sys.argv[1])/'src/main/java/uk/bendiebuildstudios/partygames'
 a=(p/'RideLyricCueAudio.java').read_text()
 r=(p/'PartyRhythmRide.java').read_text()
+assert r.count('lightTimeline.forParty(scenery==RideScenery.MEGAPARTY)')==2
+assert 'if(filmRide&&filmPartyLights(s.id()))lockedDisneyTheme=RideScenery.MEGAPARTY' in r
+assert 'static boolean hasAuthoredLights(String id,Difficulty d)' in r
+ui=(p/'PartyRhythmRideScreen.java').read_text()
+assert 'preferredLights(song,d,variants)' in ui and 'selectFilmPartyLights(s.id(),true)' in ui and 'selectFilmPartyLights(s.id(),false)' in ui
+assert 'draw2D((x,y,bw,bh,c)->rect(g,x,y,bw,bh,c),w,h,t,renderLights)' in r
+assert 'draw3D(scenicSink,t,renderLights)' in r
 assert 'MAX_EXCERPT_MS=12000,MAX_PREVIEW_MS=20000' in a
 assert 'end-start>(previewLoop?MAX_PREVIEW_MS:MAX_EXCERPT_MS)' in a
 assert 'start+RideLyricCueAudio.MAX_PREVIEW_MS' in r

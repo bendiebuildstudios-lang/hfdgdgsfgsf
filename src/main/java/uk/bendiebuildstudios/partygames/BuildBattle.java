@@ -198,6 +198,7 @@ public final class BuildBattle {
     private static final class Menu extends Screen{
         int page;
         Menu(){super(Component.literal("Build Battle"));}
+        @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){if(sy!=0){int slots=Math.max(1,(height-118)/25),n=MenuWheel.page(page,Math.max(1,(names().size()+slots-1)/slots),sy);if(n!=page){page=n;rebuild();}return true;}return super.mouseScrolled(mx,my,sx,sy);}
         private void rebuild(){clearWidgets();init();}
         @Override protected void init(){
             var list=names();int x=width/2-108,y=52,slots=Math.max(1,(height-118)/25),pages=Math.max(1,(list.size()+slots-1)/slots);page=Math.min(page,pages-1);
@@ -472,6 +473,7 @@ public final class BuildBattle {
     private static final class InventoryScreen extends Screen{
         private net.minecraft.client.gui.components.EditBox search;private String text="";private int page,selectedSlot=slot;
         InventoryScreen(){super(Component.literal("Virtual Build Inventory"));}
+        @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){if(sy!=0){int cols=Math.max(1,Math.min(width-18,324)/34),rows=Math.max(1,Math.min(5,(height-115)/30)),per=cols*rows,n=MenuWheel.page(page,Math.max(1,(matches().size()+per-1)/per),sy);if(n!=page){page=n;rebuild();}return true;}return super.mouseScrolled(mx,my,sx,sy);}
         private List<String> matches(){String q=text.toLowerCase(Locale.ROOT).trim().replace(' ','_');return BuildBattleRules.PALETTE.stream().filter(id->id.contains(q)).toList();}
         @Override protected void init(){
             int usable=Math.min(width-18,324),x=(width-usable)/2,y=34,cols=Math.max(1,usable/34),rows=Math.max(1,Math.min(5,(height-115)/30)),per=cols*rows;

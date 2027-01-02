@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 /** One page for public HG discovery, lobby membership, duo selection, and map voting. */
 final class HungerLobbyScreen extends Screen {
     private String revision="";
-    private int playerPage;private boolean expandedMapVote;
+    private int playerPage,wheelPages=1,wheelLeft,wheelRight;private boolean expandedMapVote;
     private final Map<String,VoteCardUi.MapArt> mapArt=new HashMap<>();private final Map<String,Button> mapButtons=new LinkedHashMap<>();
     private List<String> mapChoices=List.of();private List<VoteCardLayout.Card> cards=List.of();
     HungerLobbyScreen(){super(Component.literal("Hunger Games / BR Lobby"));}
@@ -29,8 +29,9 @@ final class HungerLobbyScreen extends Screen {
             var b=Button.builder(Component.literal(map.equals(localChoice())?"VOTED":"VOTE"),ignored->{if(HungerPublicLobby.active())HungerPublicLobby.action("vote",map);else HungerPublicLobby.localVote(map);}).bounds(c.x()+6,c.buttonY(),c.w()-12,c.buttonH()).build();b.active=enabled;mapButtons.put(map,b);addRenderableWidget(b);}
     }
     private void drawMaps(GuiGraphicsExtractor g){for(int i=0;i<cards.size();i++){String map=mapChoices.get(i);var c=cards.get(i);long n=count(map);VoteCardUi.card(g,font,c,map,n+" "+(n==1?"VOTE":"VOTES"),map.equals(localChoice()),VoteCardUi.mapAccent(PartyMinigameState.Game.HUNGER_GAMES));mapArt.get(map).draw(g,font,c.imageX(),c.imageY(),c.imageSize());}}
+    @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){if(sy!=0&&wheelPages>1&&mx>=wheelLeft&&mx<wheelRight){int n=MenuWheel.page(playerPage,wheelPages,sy);if(n!=playerPage){playerPage=n;init();}return true;}return super.mouseScrolled(mx,my,sx,sy);}
     @Override protected void init(){
-        clearWidgets();mapButtons.clear();cards=List.of();revision=state();
+        clearWidgets();wheelPages=1;mapButtons.clear();cards=List.of();revision=state();
         int w=Math.min(620,width-22),l=(width-w)/2,half=(w-15)/2;
         if(expandedMapVote){boolean enabled=HungerPublicLobby.active()||!HungerRelay.connected()&&!HungerPublicLobby.creating()&&!HungerPublicLobby.joining();showMaps(l,w,43,height-46,enabled);add("← BACK TO LOBBY",l,height-28,w,()->{expandedMapVote=false;init();},true);return;}
         add("← BACK",l,12,75,PartyGamesMenuScreen::openMinigames,true);
@@ -68,7 +69,7 @@ final class HungerLobbyScreen extends Screen {
             add("LEAVE DUO",l,95,half,()->HungerPublicLobby.action("unpair",""),true);
         } else if(HungerPublicLobby.duos()){
             var players=roster.stream().filter(p->!p.id().equals(me)).toList();
-            int per=Math.max(1,(height-147)/24);
+            int per=Math.max(1,(height-147)/24);wheelPages=Math.max(1,(players.size()+per-1)/per);wheelLeft=l;wheelRight=l+half;
             playerPage=Math.min(playerPage,Math.max(0,(players.size()-1)/per));
             int py=95;
             for(int i=playerPage*per;i<Math.min(players.size(),(playerPage+1)*per);i++){

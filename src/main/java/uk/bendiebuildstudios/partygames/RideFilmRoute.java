@@ -261,6 +261,13 @@ final class RideFilmRoute {
         return CACHE.computeIfAbsent(new Key(theme,stationChapter(n,duration),Math.floorMod((int)n,4),side,extreme),RideFilmRoute::build);
     }
     static void draw3D(RideScenery theme,RideScenery3D.Boxes p,long time,long duration,boolean extreme,double pulse){
+        if(theme==RideScenery.DISNEY_AVENGERS){RideAvengersCity.draw3D(p,time,duration,true,pulse);return;}
+        if(theme==RideScenery.DISNEY_BIGHERO){RideBigHeroRoute.draw3D(p,time,duration,true,pulse);return;}
+        if(theme==RideScenery.DISNEY_PIRATES){PiratesRideRoute.draw3D(p,time,duration,true,pulse);return;}
+        if(theme==RideScenery.DEADPOOL){RideDeadpoolRoute.draw3D(p,time,duration,true,pulse);return;}
+        if(theme==RideScenery.DISNEY_CARS){RideCarsRoute.draw3D(p,time,duration,true,pulse);return;}
+        if(theme==RideScenery.DISNEY_STITCH){RideStitchRoute.draw3D(p,time,duration,true,pulse);return;}
+        if(theme==RideScenery.DISNEY_TOYSTORY){ToyStoryRideRoute.draw3D(p,time,duration,true,pulse);return;}
         int sky=sceneColor(theme,time,duration,0),floor=sceneColor(theme,time,duration,1),horizon=sceneColor(theme,time,duration,2);
         float width=extreme?14:12,ceiling=extreme?15:12;
         p.add(-width,-1.84f,-4f,width*2,.14f,51f,floor);
@@ -275,6 +282,12 @@ final class RideFilmRoute {
         }
     }
     static void draw2D(RideScenery theme,RideScenery.Paint target,int w,int h,long time,long duration,double pulse){
+        if(theme==RideScenery.DISNEY_AVENGERS){RideAvengersCity.draw2D(target,w,h,time,duration,pulse);return;}
+        if(theme==RideScenery.DISNEY_BIGHERO){RideBigHeroRoute.draw2D(target,w,h,time,duration,pulse);return;}
+        if(theme==RideScenery.DISNEY_PIRATES){PiratesRideRoute.draw2D(target,w,h,time,duration,pulse);return;}
+        if(theme==RideScenery.DEADPOOL){RideDeadpoolRoute.draw2D(target,w,h,time,duration,pulse);return;}
+        if(theme==RideScenery.DISNEY_STITCH){RideStitchRoute.draw2D(target,w,h,time,duration,pulse);return;}
+        if(theme==RideScenery.DISNEY_TOYSTORY){ToyStoryRideRoute.draw2D(target,w,h,time,duration,pulse);return;}
         if(w<12||h<12)return;
         RideScenery.Paint p=(x,y,bw,bh,c)->{int x0=Math.max(0,x),y0=Math.max(0,y),x1=Math.min(w,x+bw),y1=Math.min(h,y+bh);if(x1>x0&&y1>y0)target.rect(x0,y0,x1-x0,y1-y0,c);};
         int cx=w/2,hy=h*35/100;float unit=Math.min(w*.056f,h*.10f);int sky=sceneColor(theme,time,duration,0),floor=sceneColor(theme,time,duration,1),horizon=sceneColor(theme,time,duration,2);

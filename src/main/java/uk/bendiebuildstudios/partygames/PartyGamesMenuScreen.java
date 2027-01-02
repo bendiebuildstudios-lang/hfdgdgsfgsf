@@ -1519,6 +1519,7 @@ public final class PartyGamesMenuScreen extends Screen {
     private record Area(int x,int y,int w,int h,Runnable action){}
     private final java.util.ArrayList<Area> zones=new java.util.ArrayList<>();
     private int layout=1,section,offset,contents=-1,chosen=-1,sub;
+    private int wheelIndex,wheelCount;private java.util.function.IntConsumer wheelChange;
     private boolean confirm,locker,preview,fromShop;
     private long petBurstStart;
     private String burstPet="";
@@ -1596,7 +1597,7 @@ public final class PartyGamesMenuScreen extends Screen {
         }finally{g.pose().popMatrix();}
     }
     private void modernDraw(GuiGraphicsExtractor g,int mx,int my){
-        zones.clear();pointerX=mx;pointerY=my;
+        zones.clear();wheelChange=null;pointerX=mx;pointerY=my;
         if(!crateReveal.isBlank()){drawCrateReveal(g,mx,my);return;}
         g.fill(0,0,width,height,0xff121127);
         for(int i=0;i<32;i++)g.fill(0,35+i*(height-35)/32,width,36+(i+1)*(height-35)/32,((68-i*2)<<24)|(accent()&0xffffff));
@@ -1722,6 +1723,7 @@ public final class PartyGamesMenuScreen extends Screen {
         PartyGamesGameScreen.drawPetPreviewAt(g,font,x-Math.round(54*s),y-Math.round(70*s),x,y-8,s,id,hat,page==Page.PROFILE&&PartyGamesGameState.petMoodTicks>0?CosmeticProfile.equippedParticleEffect():"",false);
     }
     private void arrows(GuiGraphicsExtractor g,int index,int count,java.util.function.IntConsumer change){
+        if(count>1){wheelIndex=index;wheelCount=count;wheelChange=change;}
         int y=height/2;key(g,"▲",width-30,y-23,24,22,false,()->change.accept(Math.max(0,index-1)));
         centered(g,(index+1)+"/"+count,width-18,y+7,WHITE);
         key(g,"▼",width-30,y+22,24,22,false,()->change.accept(Math.min(count-1,index+1)));
@@ -2054,8 +2056,14 @@ public final class PartyGamesMenuScreen extends Screen {
             key(g,"OPEN CRATE",cx+3,height-34,cx-10,23,true,this::beginCrateOpening);
         }
     }
+    @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){
+        if(sy!=0&&page==Page.BATTLE_PASS){int next=MenuWheel.page(battlePassPage,6,sy);if(next!=battlePassPage){battlePassPage=next;selectedPassTier=next*10+1;selectedPassSlot=0;}return true;}
+        if(sy!=0&&modern()&&wheelChange!=null&&!confirm&&crateReveal.isBlank()){int next=MenuWheel.page(wheelIndex,wheelCount,sy);if(next!=wheelIndex){wheelIndex=next;wheelChange.accept(next);zones.clear();}return true;}
+        return super.mouseScrolled(mx,my,sx,sy);
+    }
     private boolean modernClick(MouseButtonEvent e){
         if(e.button()!=0)return false;
+        wheelChange=null;
         if(!crateReveal.isBlank()){
             if(System.currentTimeMillis()-crateRevealStart>=CrateAnimationPlan.DURATION_MS&&hit(e.x(),e.y(),width/2-60,revealClaimY(),width/2+60,revealClaimY()+25)){
                 if(preview && e.x()<width/2-2){crateRevealStart=System.currentTimeMillis();return true;}

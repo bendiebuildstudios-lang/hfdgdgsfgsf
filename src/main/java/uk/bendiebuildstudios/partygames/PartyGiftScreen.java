@@ -51,6 +51,7 @@ public final class PartyGiftScreen extends Screen {
     private void chooseRecipient(Recipient value){
         recipient=value;go(reward.isBlank()?Step.REWARD:Step.CONFIRM);
     }
+    @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){if(sy!=0&&PartyGamesClient.authorizedDeveloper()&&step==Step.PLAYER){int n=MenuWheel.page(playerPage,playerPages,sy);if(n!=playerPage){playerPage=n;updatePlayers();}return true;}if(sy!=0&&PartyGamesClient.authorizedDeveloper()&&step==Step.REWARD&&category<4){int n=MenuWheel.page(rewardPage,rewardPages,sy);if(n!=rewardPage){rewardPage=n;init();}return true;}return super.mouseScrolled(mx,my,sx,sy);}
     @Override protected void init(){
         rememberInput();clearWidgets();input=null;playerButtons.clear();visiblePlayers.clear();cards.clear();
         previous=next=selectUuid=sendButton=null;

@@ -27,6 +27,7 @@ final class BuildBattleWallShop extends Screen {
         return (CosmeticProfile.isEquipped(s.id())?"✓ ":owned?"• ":"")+s.name()+(owned?"":" • "+cost(s));
     }
     private void rebuild(){clearWidgets();init();}
+    @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){if(sy!=0&&mx>=left&&mx<left+listW){int next=MenuWheel.page(page,Math.max(1,(BuildBattleWallCatalog.STYLES.size()+rows-1)/Math.max(1,rows)),sy);if(next!=page){page=next;selected=page*rows;message="";rebuild();}return true;}return super.mouseScrolled(mx,my,sx,sy);}
     @Override protected void init(){
         panelW=Math.min(430,width-12);left=(width-panelW)/2;top=44;bottom=height-30;
         listW=Math.max(80,panelW*47/100);previewX=left+listW+8;

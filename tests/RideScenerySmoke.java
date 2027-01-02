@@ -89,6 +89,7 @@ public final class RideScenerySmoke {
         RideScenery3D.drawExtreme(RideScenery.WORLD,(x,y,z,w,h,d,c)->{if(c==0xfff2f9ff&&y>=1.55f&&y<=2.36f)cloudsB.add(z);if(c==0xff428e42)grassB.add(z);},1400,.5);
         if(cloudsA.isEmpty()||cloudsA.equals(cloudsB)||grassA.isEmpty()||grassA.equals(grassB)||!exactWall[0]||!exactGrass[0])throw new AssertionError("Historical Blue Sky wall/grass/cloud geometry or motion missing");
         if(RideScenery.WORLD.supportsDimension(RideScenery.Dimension.THREE_D)||!RideScenery.WORLD.supportsDimension(RideScenery.Dimension.TWO_D)||!RideScenery.WORLD.supportsDimension(RideScenery.Dimension.SCENIC_3D)||!RideScenery.WORLD.supportsDimension(RideScenery.Dimension.EXTREME_3D)||!RideScenery.UFO.supportsDimension(RideScenery.Dimension.THREE_D))throw new AssertionError("Blue Sky mode availability");
+        for(var film:RideScenery.values())if(film.collectionOnly()||film==RideScenery.DEADPOOL){if(!film.supportsDimension(RideScenery.Dimension.TWO_D)||!film.supportsDimension(RideScenery.Dimension.THREE_D)||film.supportsDimension(RideScenery.Dimension.SCENIC_3D)||film.supportsDimension(RideScenery.Dimension.EXTREME_3D))throw new AssertionError("Film options: one 2D and 3D "+film);}
         RideDisneySmoke.main(new String[0]);
         RideFilmRouteSmoke.main(new String[0]);
         System.out.println("21 themes: continuous motion, horizon, scenic route, premium fruit bounds and stationary club passed.");

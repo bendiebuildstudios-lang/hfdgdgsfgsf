@@ -16,7 +16,7 @@ public enum RideScenery {
     DISNEY_PIRATES("Pirates of the Caribbean"), DISNEY_AVENGERS("The Avengers"), DISNEY_UP("Up"), DISNEY_TOYSTORY("Toy Story");
     enum Dimension { TWO_D("2D"), THREE_D("3D"), SCENIC_3D("Scenic3D"), EXTREME_3D("3D EXTREME"); final String title; Dimension(String title){this.title=title;} static Dimension parse(String value){return switch(value.trim().toLowerCase(Locale.ROOT).replace(" ","").replace("_","").replace("-","")){case "2d"->TWO_D;case "3d"->THREE_D;case "scenic","scenic3d","curved3d"->SCENIC_3D;case "extreme","3dextreme","extreme3d"->EXTREME_3D;default->throw new IllegalArgumentException("Expected 2D, 3D, Scenic3D or 3D EXTREME.");};} }
     Dimension legacyDimension(){return this==WORLD?Dimension.EXTREME_3D:premium()?Dimension.THREE_D:Dimension.TWO_D;}
-    boolean supportsDimension(Dimension mode){return mode!=null&&(this!=WORLD||mode!=Dimension.THREE_D);}
+    boolean supportsDimension(Dimension mode){return mode!=null&&(this!=WORLD||mode!=Dimension.THREE_D)&&((!collectionOnly()&&this!=DEADPOOL)||mode==Dimension.TWO_D||mode==Dimension.THREE_D);}
     boolean collectionOnly(){return ordinal()>=DISNEY_STITCH.ordinal();}
     boolean sparseProps(){return switch(this){case VOLCANO,CANDYLAND,JUNGLE,RETRO,HAUNTED,WINTER->true;default->false;};}
     boolean extendedStations(){return premium()||collectionOnly()||sparseProps();}
@@ -101,17 +101,17 @@ public enum RideScenery {
                 box(p,xx,yy+h/22,Math.max(1,w/320),Math.max(3,h/15),c);
             }
             for(int fixture=0;fixture<2;fixture++){
-                int x=cx+side*(w*38/100-fixture*w/9),y=h*13/100;
+                int x=cx+side*(w*44/100-fixture*w/17),y=h*48/100;
                 double swing=Math.sin(t/1450.0+side*.7+fixture);
-                int tx=cx+side*(int)(w*(.29+.10*swing)),ty=hy+h/12;
+                int tx=cx+side*(int)(w*(.30+.065*swing)),ty=h*36/100+(int)(h*.04*swing);
                 int hue=smoothParty(t+fixture*600L+side*820L,920);
-                line(p,x,y,tx,ty,Math.max(1,h/180),fade(hue,.25+.28*beat));
+                line(p,x,y,tx,ty,Math.max(2,h/98),fade(hue,.24+.28*beat));line(p,x,y,tx,ty,Math.max(1,h/220),fade(hue,.44+.42*beat));
             }
             // Haze drifts from fixed side emitters; softly fades at both ends.
-            for(int k=0;k<3;k++){
-                double f=cycle(t+k*760L+side*210L,2280);int xx=cx+side*(w*39/100)+(int)(Math.sin(f*3+k)*w*.015);
+            for(int k=0;k<5;k++){
+                double f=cycle(t+k*540L+side*210L,2700);int xx=cx+side*(w*39/100)+(int)(Math.sin(f*3+k)*w*.015);
                 int yy=h*88/100-(int)(f*h*.28),r=Math.max(2,(int)(w*(.014+.026*f)));
-                int c=fade(0xff91a4bf,.10*stationFade(f));if((c>>>24)>0)disc(p,xx,yy,r,Math.max(2,r/3),c);
+                int c=fade(0xff91a4bf,.21*stationFade(f));if((c>>>24)>0)disc(p,xx,yy,r,Math.max(2,r/3),c);
             }
         }
     }

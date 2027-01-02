@@ -12,7 +12,7 @@ public final class QuickDuelScreen extends Screen {
     private record Button(int x,int y,int w,int h,Runnable action){}
     private final ArrayList<Button> buttons=new ArrayList<>();
     private QuickDuelUi.Board board;
-    private int page;
+    private int page,wheelPages=1;
     public QuickDuelScreen(){super(Component.literal("Party Quick Duels"));QuickDuelPopout.disableForFull();}
     public static void open(QuickDuelState.Game game){
         if(game!=null){if(!PartyTabletopPolicy.allow(PartyTabletopPolicy.id(game)))return;SharedPartyGame.selectForOpen(PartyTabletopPolicy.id(game));QuickDuelState.openGame(game);}
@@ -37,7 +37,7 @@ public final class QuickDuelScreen extends Screen {
         return "Player";
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
-        buttons.clear();board=null;var game=game();
+        buttons.clear();wheelPages=1;board=null;var game=game();
         g.fill(0,0,width,height,0xff12151f);
         int tile=Math.max(18,Math.min(44,width/12));
         for(int y=0;y<height;y+=tile)for(int x=0;x<width;x+=tile)
@@ -81,7 +81,7 @@ public final class QuickDuelScreen extends Screen {
                 text(g,PartyExperienceRelay.ready()?"No other mod players are online.":"Connecting to online players…",94,QuickDuelUi.WHITE);
             }else{
                 int rowH=29,start=94,end=height-57,per=Math.max(1,(end-start)/rowH),pages=Math.max(1,(peers.size()+per-1)/per);
-                page=Math.max(0,Math.min(page,pages-1));
+                page=Math.max(0,Math.min(page,pages-1));wheelPages=pages;
                 for(int i=0;i<per&&page*per+i<peers.size();i++){
                     var peer=peers.get(page*per+i);int y=start+i*rowH;
                     if(y+25>height-33)break;
@@ -99,9 +99,10 @@ public final class QuickDuelScreen extends Screen {
         if(status!=null&&!status.isBlank())text(g,status,height-57,QuickDuelUi.GOLD);
         button(g,"BACK TO PARTY GAMES",(width-Math.min(190,wide))/2,height-27,Math.min(190,wide),20,false,mx,my,PartyGamesMenuScreen::openTabletopGames);
     }
+    @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){if(sy!=0&&wheelPages>1&&!QuickDuelState.hasMatch()&&QuickDuelState.incomingInviter().isBlank()&&QuickDuelState.outgoingTarget().isBlank()){int n=MenuWheel.page(page,wheelPages,sy);if(n!=page){page=n;buttons.clear();}return true;}return super.mouseScrolled(mx,my,sx,sy);}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
         if(e.button()!=0)return super.mouseClicked(e,dbl);
-        for(int i=buttons.size()-1;i>=0;i--){var b=buttons.get(i);if(QuickDuelUi.hit(e.x(),e.y(),b.x(),b.y(),b.w(),b.h())){buttons.clear();b.action().run();return true;}}
+        for(int i=buttons.size()-1;i>=0;i--){var b=buttons.get(i);if(QuickDuelUi.hit(e.x(),e.y(),b.x(),b.y(),b.w(),b.h())){buttons.clear();wheelPages=1;b.action().run();return true;}}
         if(board!=null&&QuickDuelUi.hit(e.x(),e.y(),board.x(),board.y(),board.width(),board.height())){QuickDuelUi.play(board,e.x(),e.y());return true;}
         return super.mouseClicked(e,dbl);
     }

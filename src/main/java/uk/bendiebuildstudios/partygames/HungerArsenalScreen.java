@@ -19,6 +19,7 @@ public final class HungerArsenalScreen extends Screen {
     public HungerArsenalScreen(){super(Component.literal("Hunger Games / BR Arsenal"));}
     private HungerArsenal.Model selectedModel(){return HungerArsenal.models().stream().filter(m->m.id().equals(selected)).findFirst().orElse(null);}
     private void refresh(){clearWidgets();init();}
+    @Override public boolean mouseScrolled(double mx,double my,double sx,double sy){if(sy!=0&&mx<Math.max(104,width/2-16)){int rows=Math.max(1,(height-78)/25),count=Math.max(1,(HungerArsenal.models().size()+rows-1)/rows);int n=MenuWheel.page(page,count,sy);if(n!=page){keepDraft();page=n;refresh();}return true;}return super.mouseScrolled(mx,my,sx,sy);}
     private void button(String text,int x,int y,int w,int h,Button.OnPress action){addRenderableWidget(Button.builder(Component.literal(text),action).bounds(x,y,Math.max(20,w),h).build());}
     private EditBox input(int x,int y,int w,String caption,String value){
         var result=new EditBox(font,x,y,Math.max(20,w),20,Component.literal(caption));result.setMaxLength(64);result.setValue(value);addRenderableWidget(result);return result;

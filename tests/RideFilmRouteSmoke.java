@@ -25,9 +25,7 @@ public final class RideFilmRouteSmoke {
             need(sky.size()==6&&spatial.size()==6&&flat.size()==6,"Every film must progress through six distinctive scenes "+theme);
         }
         need(films==8,"Expected seven Disney plus premium film route");
-        boolean[] aligned={false};
-        RideFilmRoute.draw3D(RideScenery.DISNEY_CARS,(x,y,z,w,h,d,c)->{if((c==0xff78483b||c==0xfff4cb79)&&d==2.4f&&w<d)aligned[0]=true;},0,180000,false,.5);
-        need(aligned[0],"Cars geometry stays road-aligned in the new route");
+        RideCarsRouteSmoke.main(new String[0]);
         System.out.println("Film progression: 8 cinematic six-chapter routes passed.");
     }
 }
