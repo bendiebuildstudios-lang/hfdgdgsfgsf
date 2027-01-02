@@ -1637,7 +1637,7 @@ public final class PartyGamesMenuScreen extends Screen {
         }else if(page==Page.MINIGAMES){
             centered(g,tabletopGamesView?"TABLETOP GAMES":"PARTY MINIGAMES",cx,54,GOLD);
             var allIds=new java.util.ArrayList<String>(MenuIcons.BINGO);allIds.addAll(MenuIcons.GAMES);
-            var tabletop=java.util.Set.of("checkers","connectfour","memorymatch","tictactoe","memoryfour");
+            var tabletop=java.util.Set.of("checkers","connectfour","memorymatch","tictactoe");
             var ids=new java.util.ArrayList<String>();var labels=new java.util.ArrayList<String>();
             if(!tabletopGamesView){ids.add("tabletop");labels.add("TABLETOP GAMES");}
             for(int n=0;n<allIds.size();n++){
