@@ -159,6 +159,10 @@ jobs:
       - name: Verify shared chart library and hit volume
         run: |
           bash tests/ride-song-library-smoke.sh
+          gson=$(find "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/com.google.code.gson/gson" -name 'gson-*.jar' ! -name '*sources*' ! -name '*javadoc*' -print -quit)
+          test -n "$gson"
+          javac -cp "$gson" -d /tmp/tower-exclusions src/main/java/uk/bendiebuildstudios/partygames/TowerProjectionExclusions.java tests/TowerExclusionsSmoke.java
+          java -cp "/tmp/tower-exclusions:$gson" uk.bendiebuildstudios.partygames.TowerExclusionsSmoke
           javac -d /tmp/ride-hit-gain src/main/java/uk/bendiebuildstudios/partygames/RideHitGain.java tests/RideHitGainSmoke.java
           java -cp /tmp/ride-hit-gain uk.bendiebuildstudios.partygames.RideHitGainSmoke
 
