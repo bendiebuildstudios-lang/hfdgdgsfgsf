@@ -19,7 +19,9 @@ final class RideShop {
         new Product("ride_block_candy",Category.BLOCK,"Candy Blocks","Bright pastel lanes",100,0xffff93a7,0xff9bdcff,null,""),
         new Product("ride_block_glass",Category.BLOCK,"Ice & Ruby","Deep jewel-tone targets",140,0xffe32355,0xff168fde,null,""),
         new Product("ride_block_neon",Category.BLOCK,"Neon Blocks","Vivid illuminated targets",170,0xffff2359,0xff00d7ff,null,""),
+        new Product(RideBubbleTargets.ID,Category.BLOCK,"Bubble Blocks","Round translucent targets in any environment",280,0xffff668c,0xff52c9ff,null,""),
         new Product("ride_environment_classic",Category.ENVIRONMENT,"Free Environments","All twelve original views stay free",0,0xff656883,0xff58c8dd,null,""),
+        new Product("ride_environment_underwater",Category.ENVIRONMENT,"Underwater","Original underwater environment • already available",0,0xff4b9ba8,0xff77ddcf,RideScenery.UNDERWATER,""),
         new Product("ride_environment_nebula",Category.ENVIRONMENT,"Nebula UFO","UFO view with a moving star field",180,0xffab72ed,0xff78efd5,RideScenery.UFO,""),
         new Product("ride_environment_laser",Category.ENVIRONMENT,"Laser Festival","Synced Lights with colored light bars",220,0xffff75ac,0xff53d7e9,RideScenery.MEGAPARTY,""),
         new Product("ride_environment_aurora",Category.ENVIRONMENT,"Aurora Snowland","Winter sky with an aurora curtain",180,0xff91eac6,0xff9d8cff,RideScenery.WINTER,""),
@@ -92,6 +94,7 @@ final class RideShop {
     static String weaponStyle(){var theme=PartyRhythmRide.currentTheme();return theme==RideScenery.DEADPOOL?"katana":theme==RideScenery.FRUITNINJA?"fruitknife":equipped(Category.SABER);}
     static boolean customSaber(){return !weaponStyle().equals("ride_saber_classic");}
     static int saberColor(int side){if(PartyRhythmRide.currentTheme().premium())return side==0?0xffff355b:0xff31b8ff;Product p=product(equipped(Category.SABER));return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
+    static boolean bubbleBlocks(){return RideBubbleTargets.ID.equals(equipped(Category.BLOCK));}
     static int blockColor(int side){if(PartyRhythmRide.currentTheme().premium())return side==0?0xffff355b:0xff31b8ff;Product p=product(equipped(Category.BLOCK));return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
     static boolean activatePack(Product p,int displayedCost){
         if(!isPack(p)||PartyRhythmRide.active()||!p.equals(product(p.id())))return false;
@@ -112,6 +115,8 @@ final class RideShop {
         return true;
     }
     static void open(){open(null);}
+    static void openLocker(){openLockerFrom(null);}
+    static void openLockerFrom(net.minecraft.client.gui.screens.Screen previous){if(PartyRhythmRide.active())return;PartyRhythmRide.refreshSongLibrary();Minecraft.getInstance().gui.setScreen(new PartyRideShopScreen(null,previous,true));}
     static void open(RideScenery theme){openFrom(null,theme);}
     static void openFrom(net.minecraft.client.gui.screens.Screen previous,RideScenery theme){if(PartyRhythmRide.active())return;PartyRhythmRide.refreshSongLibrary();Minecraft.getInstance().gui.setScreen(new PartyRideShopScreen(premiumTheme(theme),previous));}
     static void overlay(GuiGraphicsExtractor g,int w,int h,long t,RideScenery theme){

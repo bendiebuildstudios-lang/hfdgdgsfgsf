@@ -21,6 +21,15 @@ public final class RideAdventureRoutesSmoke {
                 ArrayList<B> boxes=new ArrayList<>();ArrayList<V> blocks=new ArrayList<>();
                 RideAdventureRoutes.draw3D(theme,(x,y,z,w,h,d,c)->boxes.add(new B(x,y,z,w,h,d,c)),(id,x,y,z)->blocks.add(new V(id,x,y,z)),t,180000);
                 require(!boxes.isEmpty()&&boxes.size()<=650,"box budget "+theme+" "+boxes.size());
+                if(theme.equals("HILLS")){
+                    require(boxes.stream().allMatch(b->b.x>=-8.31f&&b.x+b.w<=8.31f),"narrow meadow shell and props");
+                    require(boxes.stream().anyMatch(b->b.x==-2&&b.w==4&&b.z<=-19&&b.z+b.d>=46),"continuous rear rolling track bed");
+                }
+                if(theme.equals("ROOMS")){
+                    require(boxes.stream().noneMatch(b->b.w>4&&b.d>4&&b.y>=-2.1f&&b.y+b.h<=-1.70f),"Room Rush must not have solid stage floor");
+                    require(boxes.stream().anyMatch(b->b.w>10&&b.d>60&&b.y< -4.8f&&b.c==0xff080d23),"deep nighttime sky backdrop");
+                    require(boxes.stream().filter(b->b.y< -2.5f&&b.w<.12f&&b.h<.12f&&b.d<.12f).count()>=70,"stars below rails");
+                }
                 require(blocks.size()<=320,"model budget "+theme+" "+blocks.size());
                 for(B b:boxes){
                     require(Float.isFinite(b.x)&&Float.isFinite(b.y)&&Float.isFinite(b.z)&&b.w>0&&b.h>0&&b.d>0,"invalid geometry");
@@ -36,7 +45,7 @@ public final class RideAdventureRoutesSmoke {
                 Frame current=new Frame(java.util.List.copyOf(boxes),java.util.List.copyOf(blocks));require(!current.equals(previous),"frozen consecutive motion "+theme+" at "+t);previous=current;frameSignatures.add(current);
                 final int[] count={0};
                 RideAdventureRoutes.draw2D(theme,(x,y,w,h,c)->{require(x>=0&&y>=0&&w>0&&h>0&&x+w<=320&&y+h<=180,"2D clipping");count[0]++;},320,180,t,180000);
-                require(count[0]>2&&count[0]<200,"2D budget");
+                require(count[0]>2&&count[0]<(theme.equals("ROOMS")||theme.equals("HILLS")||theme.equals("CORNERS")?600:4000),"2D budget "+theme+" "+count[0]);
             }
             require(frameSignatures.size()>=6,"frozen/repeated motion "+theme);
             if(theme.equals("MINESHAFT"))require(ids.containsAll(Set.of("minecraft:oak_log","minecraft:oak_fence","minecraft:cobweb","minecraft:spawner","minecraft:stone")),"missing mineshaft blocks");

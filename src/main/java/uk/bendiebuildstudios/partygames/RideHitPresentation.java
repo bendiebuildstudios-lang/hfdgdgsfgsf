@@ -53,17 +53,6 @@ final class RideHitPresentation {
         if(a>.8f)cube(s,tip,.15f,WHITE);
     }
     private static int blend(int a,int b,float f){return 0xff000000|((int)(((a>>>16)&255)*(1-f)+((b>>>16)&255)*f)<<16)|((int)(((a>>>8)&255)*(1-f)+((b>>>8)&255)*f)<<8)|(int)((a&255)*(1-f)+(b&255)*f);}
-    static RideAimPunch.Point punchTip(int side,Strike hit){
-        int sign=side==0?1:-1;var idle=pt(sign*.72,-.63,.95);
-        return hit==null||hit.contact()==null?idle:mix(idle,hit.contact(),contactAmount(hit.age()));
-    }
-    private static void punch(Boxes s,int side,Strike hit,int tint){
-        int sign=side==0?1:-1;var shoulder=pt(sign*.64,-.88,.34);
-        var fist=punchTip(side,hit);var wrist=mix(shoulder,fist,.91);
-        line(s,shoulder,wrist,.18f,SLEEVE);cube(s,wrist,.22f,GRIP);cube(s,fist,.30f,tint);
-        s.box((float)fist.x()-.13f,(float)fist.y()+.09f,(float)fist.z()-.14f,.26f,.08f,.27f,blend(tint,WHITE,.32f));
-        s.box((float)fist.x()+sign*.105f-.055f,(float)fist.y()-.09f,(float)fist.z()-.10f,.11f,.17f,.20f,tint);
-    }
     static RideAimPunch.Point chopTip(int side,Strike hit){
         int sign=side==0?1:-1;var idle=pt(sign*1.04,-.39,.99);
         if(hit==null||hit.contact()==null)return idle;
@@ -85,7 +74,7 @@ final class RideHitPresentation {
             switch(style){
                 case SABER_STRIKE->saberTrail(s,side,hit,tint);
                 case SABER_STRIKE_EXTREME->saber(s,side,hit,tint);
-                case PUNCH_GLOVES->punch(s,side,hit,tint);
+                case PUNCH_GLOVES->{} // actual skinned arm submitted by native renderer
                 case BEAT_SABER->chop(s,side,hit,tint);
                 default->{}
             }
@@ -105,13 +94,15 @@ final class RideHitPresentation {
             var hit=side==0?left:right;int tint=side==0?c0:c1,sign=side==0?-1:1;
             float amount=hit==null?0:contactAmount(hit.age());
             int lane=(int)(cx+sign*max*RideNoteVisual.SCREEN_LANE),unit=Math.max(5,Math.min(15,h/22));
-            double sx=cx+sign*w*.19,sy=h-2,gx=lane+sign*unit*.9,gy=h-unit*1.6;
+            // Ready pose is raised near the outer side. Strikes still land at the exact accepted note.
+            double restY=hy+(near-hy)*.30;
+            double sx=cx+sign*w*.19,sy=h-2,gx=lane+sign*unit*1.25,gy=restY;
             double k=hit==null?1:hit.screenScale(),hx=cx+(int)(sign*max*RideNoteVisual.SCREEN_LANE*k),hy0=hy+(int)((near-hy)*k);
-            double ix=lane+sign*unit*.3,iy=near-unit*.5,tx=ix+(hx-ix)*amount,ty=iy+(hy0-iy)*amount;
+            double ix=lane+sign*unit*.3,iy=restY-unit*1.35,tx=ix+(hx-ix)*amount,ty=iy+(hy0-iy)*amount;
             switch(style){
                 case SABER_STRIKE->{if(amount>0){line2(s,lane+sign*unit*.7,near+unit*1.2,tx,ty,Math.max(3,unit/2),tint);line2(s,lane+sign*unit*.7,near+unit*1.2,tx,ty,2,WHITE);}}
                 case SABER_STRIKE_EXTREME->{gx+=(tx-gx)*.23*amount;gy+=(ty-gy)*.23*amount;line2(s,sx,sy,gx,gy,unit,SLEEVE);s.rect((int)gx-unit/2,(int)gy-unit/2,unit,unit,GLOVE);line2(s,gx,gy,tx,ty,Math.max(3,unit/2),tint);line2(s,gx,gy,tx,ty,2,WHITE);}
-                case PUNCH_GLOVES->{gx+=(hx-gx)*amount;gy+=(hy0-gy)*amount;line2(s,sx,sy,gx,gy,unit,SLEEVE);int f=Math.max(6,unit*3/2);s.rect((int)gx-f/2,(int)gy-f/2,f,f,tint);s.rect((int)gx-f/2,(int)gy-f/2,f,Math.max(2,f/4),blend(tint,WHITE,.32f));s.rect((int)gx-f/2,(int)gy+f/2-2,f,3,GRIP);}
+                case PUNCH_GLOVES->{} // actual skin atlas arms drawn by the ride HUD
                 case BEAT_SABER->{double arc=Math.sin(Math.PI*(1-amount))*unit;gx+=(hx-gx)*amount+sign*arc;gy+=(hy0-gy)*amount-arc;line2(s,sx,sy,gx,gy,unit,SLEEVE);int palm=Math.max(5,unit);s.rect((int)gx-palm/2,(int)gy-palm/3,palm,Math.max(3,palm*2/3),HAND);for(int i=0;i<4;i++)s.rect((int)gx-palm/2+i*palm/4,(int)gy-palm/2,Math.max(1,palm/4-1),Math.max(2,palm/3),HAND);if(amount>.8f)line2(s,hx+sign*palm,hy0-palm,hx,hy0,2,tint);}
                 default->{}
             }

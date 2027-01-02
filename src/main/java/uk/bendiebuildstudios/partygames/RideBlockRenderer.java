@@ -55,7 +55,15 @@ final class RideBlockRenderer {
                 ||!Float.isFinite(x)||!Float.isFinite(y)||!Float.isFinite(z)||Math.abs(x)>256||Math.abs(y)>256||Math.abs(z)>256)return;
             try{
                 if(spec.equals("minecraft:lava")||spec.equals("lava")||spec.equals("minecraft:lava[flowing=true]")||spec.equals("lava[flowing=true]")){
-                    if(lava(x,y,z,spec.contains("flowing=true")))submitted++;
+                    if(lava(x,y,z,spec.contains("flowing=true"),1))submitted++;
+                    return;
+                }
+                // Renderer-only repeated lava surface (not a Minecraft block
+                // property). Tile the real animated fluid sprite per block,
+                // submitting the entire short strip as one bounded draw.
+                if(spec.matches("(minecraft:)?lava\\[run=(?:[1-9]|1[0-6])\\]")){
+                    int run=Integer.parseInt(spec.substring(spec.indexOf('=')+1,spec.length()-1));
+                    if(lava(x,y,z,false,run))submitted++;
                     return;
                 }
                 if(unsupported.contains(spec))return;
@@ -112,7 +120,7 @@ final class RideBlockRenderer {
             client.getItemModelResolver().updateForTopItem(item,stack,ItemDisplayContext.NONE,client.level,null,0);
             return new Model(null,item);
         }
-        private boolean lava(float x,float y,float z,boolean flowing){
+        private boolean lava(float x,float y,float z,boolean flowing,int run){
             if(lavaUnavailable)return false;
             if(lavaStill==null){
                 try{
@@ -128,7 +136,7 @@ final class RideBlockRenderer {
             pose.pushPose();
             try{
                 pose.translate(x,y,z);
-                context.submitNodeCollector().submitCustomGeometry(pose,RenderTypes.entitySolid(sprite.atlasLocation()),(p,out)->fluidBox(out,p,sprite,h));
+                context.submitNodeCollector().submitCustomGeometry(pose,RenderTypes.entitySolid(sprite.atlasLocation()),(p,out)->{for(int i=0;i<run;i++)fluidBox(out,p,sprite,h,i,i==0,i==run-1);});
             }finally{pose.popPose();}
             return true;
         }
@@ -142,14 +150,14 @@ final class RideBlockRenderer {
         var match=property.getValue(value);
         return match.isPresent()?state.setValue(property,match.get()):state;
     }
-    private static void fluidBox(VertexConsumer out,PoseStack.Pose pose,TextureAtlasSprite sprite,float height){
-        float u0=sprite.getU0(),u1=sprite.getU1(),v0=sprite.getV0(),v1=sprite.getV1();
-        quad(out,pose,u0,u1,v0,v1,0,1,0,0,height,1,1,height,1,1,height,0,0,height,0);
-        quad(out,pose,u0,u1,v0,v1,0,-1,0,0,0,0,1,0,0,1,0,1,0,0,1);
-        quad(out,pose,u0,u1,v0,v1,0,0,-1,1,0,0,0,0,0,0,height,0,1,height,0);
-        quad(out,pose,u0,u1,v0,v1,0,0,1,0,0,1,1,0,1,1,height,1,0,height,1);
-        quad(out,pose,u0,u1,v0,v1,-1,0,0,0,0,0,0,0,1,0,height,1,0,height,0);
-        quad(out,pose,u0,u1,v0,v1,1,0,0,1,0,1,1,0,0,1,height,0,1,height,1);
+    private static void fluidBox(VertexConsumer out,PoseStack.Pose pose,TextureAtlasSprite sprite,float height,float z,boolean near,boolean far){
+        float u0=sprite.getU0(),u1=sprite.getU1(),v0=sprite.getV0(),v1=sprite.getV1(),Z=z+1;
+        quad(out,pose,u0,u1,v0,v1,0,1,0,0,height,Z,1,height,Z,1,height,z,0,height,z);
+        quad(out,pose,u0,u1,v0,v1,0,-1,0,0,0,z,1,0,z,1,0,Z,0,0,Z);
+        if(near)quad(out,pose,u0,u1,v0,v1,0,0,-1,1,0,z,0,0,z,0,height,z,1,height,z);
+        if(far)quad(out,pose,u0,u1,v0,v1,0,0,1,0,0,Z,1,0,Z,1,height,Z,0,height,Z);
+        quad(out,pose,u0,u1,v0,v1,-1,0,0,0,0,z,0,0,Z,0,height,Z,0,height,z);
+        quad(out,pose,u0,u1,v0,v1,1,0,0,1,0,Z,1,0,z,1,height,z,1,height,Z);
     }
     private static void quad(VertexConsumer out,PoseStack.Pose p,float u0,float u1,float v0,float v1,float nx,float ny,float nz,
                              float ax,float ay,float az,float bx,float by,float bz,float cx,float cy,float cz,float dx,float dy,float dz){

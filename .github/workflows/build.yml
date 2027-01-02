@@ -99,6 +99,12 @@ jobs:
           bash tests/ride-pause-smoke.sh
           bash tests/ride-pitch-smoke.sh
           bash tests/ride-hit-presentation-smoke.sh
+          bash tests/ride-browse-lights-smoke.sh
+          bash tests/ride-bubble-targets-smoke.sh
+          bash tests/ride-surface-flow-smoke.sh
+          bash tests/ride-hud-swing-smoke.sh
+          javac -d /tmp/ride-end src/main/java/uk/bendiebuildstudios/partygames/RideEndSequence.java tests/RideEndSequenceSmoke.java
+          java -cp /tmp/ride-end uk.bendiebuildstudios.partygames.RideEndSequenceSmoke
           bash tests/ride-hit-sound-smoke.sh
           javac -d /tmp/ride-track src/main/java/uk/bendiebuildstudios/partygames/{RideTrackGeometry,RideStageGeometry,NightShowHideBounds}.java tests/RideTrackGeometrySmoke.java
           java -cp /tmp/ride-track uk.bendiebuildstudios.partygames.RideTrackGeometrySmoke

@@ -9,7 +9,7 @@ final class GameFovLease {
     private Integer original;
     int acquire(String owner,int current){
         if(owners.isEmpty())original=current;
-        int target=owner.equals("ride")?67:90;
+        int target=owner.equals("ride")?77:90;
         owners.remove(owner);owners.put(owner,target);
         return target;
     }

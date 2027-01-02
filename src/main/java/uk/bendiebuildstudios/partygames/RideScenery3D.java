@@ -39,7 +39,7 @@ final class RideScenery3D {
     }
     static void draw(RideScenery theme,Boxes p,long t,double pulse){draw(theme,p,t,pulse,180000L);}
     static void draw(RideScenery theme,Boxes p,long t,double pulse,long duration){
-        if(RideAdventureRoutes.supports(theme.name())){RideAdventureRoutes.draw3D(theme.name(),p,(id,x,y,z)->b(p,x,y,z,1,1,1,previewBlockColor(id)),t,duration);return;}
+        if(RideAdventureRoutes.supports(theme.name())){RideAdventureRoutes.draw3D(theme.name(),p,(id,x,y,z)->{if(id.startsWith("minecraft:lava[run=")&&id.endsWith("]")){int run=1;try{run=Math.max(1,Math.min(16,Integer.parseInt(id.substring(id.indexOf('=')+1,id.length()-1))));}catch(RuntimeException ignored){}b(p,x,y,z,1,.9f,run,previewBlockColor(id));}else b(p,x,y,z,1,1,1,previewBlockColor(id));},t,duration);return;}
         if(theme==RideScenery.WORLD){classicBlueSky(p,t);return;}
         if(RideFilmRoute.supports(theme)){RideFilmRoute.draw3D(theme,p,t,duration,true,pulse);return;}
         if(RideNaturalWorlds.supports(theme)){RideNaturalWorlds.draw3D(theme,p,t,duration,true,pulse);return;}

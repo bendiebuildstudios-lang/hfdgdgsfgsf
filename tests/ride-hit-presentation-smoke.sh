@@ -43,10 +43,9 @@ public class HitPresentationTest {
   // Distinct new styles, accepted contacts and no hidden held-model leakage.
   var left=new RideHitPresentation.Strike(new RideAimPunch.Point(.96,-.33,2.65),1,0);
   var right=new RideHitPresentation.Strike(new RideAimPunch.Point(-1,.36,3.15),.88,0);
-  check(point(RideHitPresentation.punchTip(0,left),left.contact())&&point(RideHitPresentation.punchTip(1,right),right.contact()));
   check(point(RideHitPresentation.chopTip(0,left),left.contact())&&point(RideHitPresentation.chopTip(1,right),right.contact()));
   var recovery=new RideHitPresentation.Strike(left.contact(),1,180);
-  check(!point(RideHitPresentation.punchTip(0,recovery),RideHitPresentation.chopTip(0,recovery)));
+  check(!point(recovery.contact(),RideHitPresentation.chopTip(0,recovery)));
   var signatures=new java.util.HashSet<Long>();
   for(var style:RideHitPresentation.Style.values()){
    int[] count={0,0},wood={0,0};long[] sig={1};boolean[] contact={false,false};
@@ -57,17 +56,17 @@ public class HitPresentationTest {
    },style,left,right,RED,BLUE,false,false);
    RideHitPresentation.draw2D((x,y,w,h,c)->{check(w>0&&h>0);count[1]++;if(c==WOOD)wood[1]++;},style,500,300,250,105,234,190,left,right,RED,BLUE,false,false);
    check(count[0]<=300&&count[1]<=600);signatures.add(sig[0]);
-   if(style==RideHitPresentation.Style.CLASSIC)check(count[0]==0&&count[1]==0);
+   if(style==RideHitPresentation.Style.CLASSIC||style==RideHitPresentation.Style.PUNCH_GLOVES)check(count[0]==0&&count[1]==0);
    else check(count[0]>0&&count[1]>0);
-   if(style==RideHitPresentation.Style.SABER_STRIKE||style==RideHitPresentation.Style.SABER_STRIKE_EXTREME||style==RideHitPresentation.Style.PUNCH_GLOVES||style==RideHitPresentation.Style.BEAT_SABER)check(contact[0]&&contact[1]);
+   if(style==RideHitPresentation.Style.SABER_STRIKE||style==RideHitPresentation.Style.SABER_STRIKE_EXTREME||style==RideHitPresentation.Style.BEAT_SABER)check(contact[0]&&contact[1]);
    check(wood[0]==0&&wood[1]==0);
   }
-  check(signatures.size()==5&&RideHitPresentation.Style.values().length==5);
+  check(signatures.size()==4&&RideHitPresentation.Style.values().length==5);
   int[] idle={0};
   RideHitPresentation.draw3D((x,y,z,w,h,d,c)->idle[0]++,RideHitPresentation.Style.SABER_STRIKE,null,null,RED,BLUE,false,false);
   RideHitPresentation.draw2D((x,y,w,h,c)->idle[0]++,RideHitPresentation.Style.SABER_STRIKE,500,300,250,105,234,190,null,null,RED,BLUE,false,false);
   check(idle[0]==0);
-  System.out.println("Five hit styles preserve scoring; distinct contact/recovery, impact-only Saber, gloves and chop geometry budgets pass.");
+  System.out.println("Five hit styles preserve scoring; distinct contact/recovery, impact-only Saber, native Punch arms and chop geometry budgets pass.");
  }
 }
 JAVA

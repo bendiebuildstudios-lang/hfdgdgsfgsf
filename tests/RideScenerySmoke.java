@@ -132,7 +132,7 @@ public final class RideScenerySmoke {
                 public void add(float x,float y,float z,float w,float h,float d,int c){tagged.add(x+":"+y+":"+z+":"+w+":"+h+":"+d+":"+c);}
                 public void floor(float x,float y,float z,float w,float h,float d,int c){floors[0]++;add(x,y,z,w,h,d,c);}
             },t,.42);
-            if(floors[0]==0||!original.equals(tagged))throw new AssertionError("Floor metadata missing or geometry changed "+s);
+            if((s==RideScenery.ROOMS?floors[0]!=0:floors[0]==0)||!original.equals(tagged))throw new AssertionError("Floor metadata missing or geometry changed "+s);
         }
         RideDisneySmoke.main(new String[0]);
         RideFilmRouteSmoke.main(new String[0]);

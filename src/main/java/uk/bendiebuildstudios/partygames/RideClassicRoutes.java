@@ -13,6 +13,8 @@ final class RideClassicRoutes {
     private record Box(float x,float y,float z,float w,float h,float d,int c){}
     private record Key(RideScenery theme,int variant,int side){}
     private static final Map<Key,List<Box>> CACHE=new HashMap<>();
+    private record RetroKey(int variant,int side,boolean extreme){}
+    private static final Map<RetroKey,List<Box>> RETRO_INWARD_CACHE=new HashMap<>();
     static boolean supports(RideScenery theme){return theme==RideScenery.SUNSET||theme==RideScenery.RETRO||theme==RideScenery.HAUNTED;}
     private static int shade(int c,float q){return c&0xff000000|Math.min(255,(int)(((c>>>16)&255)*q))<<16|Math.min(255,(int)(((c>>>8)&255)*q))<<8|Math.min(255,(int)((c&255)*q));}
     private static int blend(int a,int b,float t){return 0xff000000|((int)(((a>>>16)&255)*(1-t)+((b>>>16)&255)*t)<<16)|((int)(((a>>>8)&255)*(1-t)+((b>>>8)&255)*t)<<8)|(int)((a&255)*(1-t)+(b&255)*t);}
@@ -245,12 +247,17 @@ final class RideClassicRoutes {
         // Bright, fixed horizon landmarks within the narrow scenic enclosure.
         far(theme,p,width);
     }
-    // Shallow arcade fronts mounted against the side walls, like a real arcade aisle.
+    // Shallow arcade fronts advance on the same absolute route clock as
+    // the foreground stations, rather than drifting away from the rider.
+    static final float WALL_CABINET_SPACING=7.9f;
+    static float wallCabinetZ(long station,long time){return (float)(station*WALL_CABINET_SPACING-Math.max(0,time)*SPEED);}
     private static void arcadeWall(RideScenery3D.Boxes p,int side,float width,long time){
         float wall=side<0?-width:width-.14f,inside=side<0?wall+.16f:wall-.045f;
-        for(int i=0;i<6;i++){
-            float z=(float)(Math.floorMod(time/2+i*3950L,23700L)*.002-3.55);
-            int neon=NEON[(i+(side>0?2:0))%NEON.length];
+        long first=(long)Math.floor((Math.max(0,time)*SPEED-3.55f)/WALL_CABINET_SPACING);
+        for(long station=first;station<=first+7;station++){
+            float z=wallCabinetZ(station,time);
+            if(z< -3.55f||z+1.53f>43.9f)continue;
+            int i=Math.floorMod(station,NEON.length),neon=NEON[(i+(side>0?2:0))%NEON.length];
             p.add(wall,-1.50f,z,.14f,2.62f,1.53f,DARK);
             p.add(inside,.23f,z+.14f,.045f,.74f,1.25f,neon);
             p.add(side<0?inside+.047f:inside-.035f,.34f,z+.26f,.03f,.50f,1.01f,0xff24344f);
@@ -258,6 +265,36 @@ final class RideClassicRoutes {
             p.add(inside,-.17f,z+.24f,.13f,.13f,1.11f,IRON);
             for(int j=0;j<3;j++)p.add(side<0?inside+.035f:inside-.025f,-.03f,z+.48f+j*.24f,.05f,.075f,.07f,NEON[(i+j)%NEON.length]);
             p.add(inside,-.81f,z+.53f,.04f,.45f,.42f,0xff66578b);
+        }
+    }
+    /** Original cabinet fronts face -Z. Turn models 90° toward the lane,
+     * without mirroring their controls or altering their depth motion. Keep
+     * the pair of cabinets separated along Z, not shoved sideways into walls. */
+    private static List<Box> inwardRetro(int variant,int side,boolean extreme){return RETRO_INWARD_CACHE.computeIfAbsent(new RetroKey(variant,side,extreme),key->buildInwardRetro(variant,side,extreme?4.55f:4.18f));}
+    private static List<Box> buildInwardRetro(int variant,int side,float halfWidth){
+        float cx=side*(2.98f+(variant%2)*.10f);
+        List<Box> source=station(RideScenery.RETRO,variant,side);
+        var turned=new ArrayList<Box>();
+        if(variant%8==0){
+            for(int j=0;j<2;j++){
+                var pair=new ArrayList<Box>();cabinet(pair,cx,0,NEON[(variant+j*2)%NEON.length],variant+j);
+                rotateRetro(pair,turned,cx,side,j==0?-.65f:.65f);
+            }
+        }else rotateRetro(source,turned,cx,side,0);
+        float min=Float.POSITIVE_INFINITY,max=Float.NEGATIVE_INFINITY;
+        for(var b:turned){min=Math.min(min,b.x());max=Math.max(max,b.x()+b.w());}
+        float left=side<0?-halfWidth+.12f:1.89f,right=side<0?-1.89f:halfWidth-.12f;
+        float scale=Math.min(1,(right-left)/(max-min)),center=(min+max)*.5f;
+        float destination=Math.max(left+(max-min)*scale*.5f,Math.min(right-(max-min)*scale*.5f,center));
+        var result=new ArrayList<Box>();
+        for(var b:turned)result.add(new Box(destination+(b.x()-center)*scale,b.y(),b.z(),b.w()*scale,b.h(),b.d(),b.c()));
+        return List.copyOf(result);
+    }
+    private static void rotateRetro(List<Box> source,List<Box> out,float cx,int side,float zOffset){
+        for(var b:source){
+            float x=cx+Math.min(side*b.z(),side*(b.z()+b.d()));
+            float z=Math.min(-side*(b.x()-cx),-side*(b.x()+b.w()-cx))+zOffset;
+            out.add(new Box(x,b.y(),z,b.d(),b.h(),b.w(),b.c()));
         }
     }
     private static void far(RideScenery theme,RideScenery3D.Boxes p,float width){
@@ -292,7 +329,8 @@ final class RideClassicRoutes {
         for(long i=first;i<=first+6;i++){
             float zz=z(i,time);if(zz< -3.2f||zz>38.5f)continue;
             for(int side:new int[]{-1,1}){
-                var items=station(theme,variant(theme,i,side,duration),side);
+                int v=variant(theme,i,side,duration);
+                var items=theme==RideScenery.RETRO?inwardRetro(v,side,extreme):station(theme,v,side);
                 if(count[0]+items.size()>650)continue; // never partially erase a motif
                 float shift=theme==RideScenery.SUNSET?side*.48f:0;
                 if(theme==RideScenery.HAUNTED){
@@ -443,6 +481,24 @@ final class RideClassicRoutes {
                 }
             }
         }
+    }
+    static boolean inwardCabinetSafe(){
+        for(boolean extreme:new boolean[]{false,true})for(int side:new int[]{-1,1})for(int v=0;v<8;v++){
+            var boxes=inwardRetro(v,side,extreme);float wall=extreme?4.55f:4.18f;
+            for(var box:boxes){
+                float min=side<0?-(box.x()+box.w()):box.x(),max=side<0?-box.x():box.x()+box.w();
+                if(min<1.889f||max>wall-.119f)return false;
+                if(box.c()==0xff1e324c){ // CRT screen, strictly inside matching cabinet body
+                    Box nearest=null;float delta=Float.POSITIVE_INFINITY;
+                    for(var body:boxes)if(body.c()==0xff4a356c){
+                        float d=Math.abs(body.z()+body.d()*.5f-box.z()-box.d()*.5f);
+                        if(d<delta){delta=d;nearest=body;}
+                    }
+                    if(nearest==null||Math.abs(box.x()+box.w()*.5f)>=Math.abs(nearest.x()+nearest.w()*.5f))return false;
+                }
+            }
+        }
+        return true;
     }
     static boolean stationBoundsSafe(){
         for(RideScenery theme:new RideScenery[]{RideScenery.SUNSET,RideScenery.RETRO,RideScenery.HAUNTED})

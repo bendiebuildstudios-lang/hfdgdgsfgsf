@@ -14,6 +14,7 @@ final class PartyRideShopScreen extends Screen {
     private final List<Button> buttons=new ArrayList<>();
     private final Screen previous;
     private RideShop.Category category=RideShop.Category.SABER;
+    private boolean lockerOnly;
     private RideShop.Product selected;
     private int page,wheelPages=1,wheelLeft,wheelRight;
     private String notice="",previewSong="";
@@ -25,7 +26,8 @@ final class PartyRideShopScreen extends Screen {
     }
     PartyRideShopScreen(){this(null,null);}
     PartyRideShopScreen(RideShop.Product preview){this(preview,null);}
-    PartyRideShopScreen(RideShop.Product preview,Screen previous){super(Component.literal("Rhythm Ride Shop"));this.previous=previous;if(preview!=null){selected=preview;category=preview.category();}}
+    PartyRideShopScreen(RideShop.Product preview,Screen previous){this(preview,previous,false);}
+    PartyRideShopScreen(RideShop.Product preview,Screen previous,boolean locker){super(Component.literal(locker?"Rhythm Ride Locker":"Rhythm Ride Shop"));this.previous=previous;lockerOnly=locker;if(preview!=null){selected=preview;category=preview.category();}}
     private void label(GuiGraphicsExtractor g,String text,int x,int y,int color,int max){g.centeredText(font,Component.literal(font.plainSubstrByWidth(text,Math.max(1,max))),x,y,color);}
     private void fill(GuiGraphicsExtractor g,int x,int y,int w,int h,int c){RideShop.rect(g,x,y,w,h,c);}
     private void frame(GuiGraphicsExtractor g,int x,int y,int w,int h,int c){if(w<4||h<4)return;fill(g,x,y,w,1,c);fill(g,x,y+h-1,w,1,c);fill(g,x,y,1,h,c);fill(g,x+w-1,y,1,h,c);}
@@ -44,7 +46,7 @@ final class PartyRideShopScreen extends Screen {
         fill(g,0,0,width,37,0xff111b30);fill(g,0,35,width/2,2,RED);fill(g,width/2,35,width-width/2,2,CYAN);
         fill(g,0,0,3,height,0xff8f2449);fill(g,width-3,0,3,height,0xff1e7da7);
     }
-    private String tabName(RideShop.Category c){return switch(c){case SABER->"SABERS";case BLOCK->"BLOCKS";case ENVIRONMENT->"SCENERY";case SOUND->"HIT SOUNDS";case SONG->"SONGS";};}
+    private String tabName(RideShop.Category c){return switch(c){case SABER->"SWING ITEMS";case BLOCK->"BLOCK SKINS";case ENVIRONMENT->"SCENERY";case SOUND->"HIT SOUNDS";case SONG->"SONGS";};}
     private boolean owned(RideShop.Product p){return RideShop.owned(p);}
     private boolean filmSong(RideShop.Product p){return p.category()==RideShop.Category.SONG&&PartyRhythmRide.disneyTheme(p.song())!=null;}
     private String status(RideShop.Product p){if(RideShop.masked(p))return CosmeticProfile.plunderSecondsRemaining()>0?"PLUNDER • FREE":"PLUNDER ONLY";if(RideShop.registeredDeadpool(p))return "REGISTERED";if(owned(p))return filmSong(p)?"AVAILABLE":p.category()!=RideShop.Category.SONG&&p.id().equals(RideShop.equipped(p.category()))?"EQUIPPED":"OWNED";return RideShop.price(p)+" B";}
@@ -166,17 +168,21 @@ final class PartyRideShopScreen extends Screen {
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
         buttons.clear();wheelPages=1;neonBackdrop(g);
         int w=Math.max(90,Math.min(610,width-14)),x=(width-w)/2,cx=width/2;
-        label(g,"RHYTHM RIDE SHOP",cx,5,WHITE,w-12);label(g,"BINGOLD  "+CosmeticProfile.bingold(),cx,20,GOLD,w-10);
+        if(lockerOnly&&selected!=null&&!owned(selected)){selected=null;stopSongPreview();}
+        label(g,lockerOnly?"RHYTHM RIDE LOCKER":"RHYTHM RIDE SHOP",cx,5,WHITE,w-12);
+        int modeW=Math.max(26,Math.min(62,w/4));
+        button(g,lockerOnly?"SHOP":"LOCKER",x,16,modeW,17,lockerOnly,true,mx,my,()->{stopSongPreview();lockerOnly=!lockerOnly;selected=null;page=0;notice="";});
+        label(g,"BINGOLD "+CosmeticProfile.bingold(),x+modeW+(w-modeW)/2,20,GOLD,w-modeW-6);
         int y=42;var cats=RideShop.Category.values();int tab=(w-3*(cats.length-1))/cats.length;
         for(int i=0;i<cats.length;i++){var c=cats[i];button(g,tabName(c),x+i*(tab+3),y,tab,19,category==c,true,mx,my,()->selectCategory(c));}
         int top=66,bottom=Math.max(top+46,height-48),area=bottom-top;boolean split=w>=350;int listW=split?(w-7)*57/100:w;
         if(!split&&selected!=null)detail(g,selected,x,top,w,area,false,mx,my);
         else{
-            var items=RideShop.products(category);
+            var items=RideShop.products(category);if(lockerOnly)items=items.stream().filter(this::owned).toList();
             int cols=listW>=210?2:1,gap=5,cw=(listW-gap*(cols-1))/cols,ch=Math.max(43,Math.min(90,(area-gap)/2)),rows=Math.max(1,(area+gap)/(ch+gap)),limit=Math.max(1,cols*rows);
             int pages=Math.max(1,(items.size()+limit-1)/limit);page=Math.max(0,Math.min(page,pages-1));wheelPages=pages;wheelLeft=x;wheelRight=x+listW;
             for(int i=page*limit;i<items.size()&&i<(page+1)*limit;i++){int j=i-page*limit;card(g,items.get(i),x+(j%cols)*(cw+gap),top+(j/cols)*(ch+gap),cw,ch,mx,my);}
-            if(items.isEmpty()){fill(g,x,top,listW,area,PANEL);frame(g,x,top,listW,area,EDGE);label(g,"No authorized products yet",x+listW/2,top+area/2,MUTED,listW-10);}
+            if(items.isEmpty()){fill(g,x,top,listW,area,PANEL);frame(g,x,top,listW,area,EDGE);label(g,lockerOnly?"Nothing owned in this category":"No authorized products yet",x+listW/2,top+area/2,MUTED,listW-10);}
             if(split)detail(g,selected,x+listW+7,top,w-listW-7,area,true,mx,my);
             int pw=Math.max(22,Math.min(70,listW/3));button(g,"‹ PREV",x,height-42,pw,17,false,page>0,mx,my,()->{stopSongPreview();page--;});label(g,(page+1)+" / "+pages,x+listW/2,height-38,MUTED,listW-2*pw-7);
             button(g,"NEXT ›",x+listW-pw,height-42,pw,17,false,page+1<pages,mx,my,()->{stopSongPreview();page++;});

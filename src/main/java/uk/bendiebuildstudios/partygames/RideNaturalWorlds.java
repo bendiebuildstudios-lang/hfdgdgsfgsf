@@ -8,6 +8,13 @@ package uk.bendiebuildstudios.partygames;
 final class RideNaturalWorlds {
     private RideNaturalWorlds(){}
     static final float GROUND=-1.70f,NEAR_CENTER=3.05f,NEAR_MIN=2.70f,NEAR_MAX=3.40f,SPACE=8.4f,SPEED=.0064f;
+    static final float UNDERWATER_HALF_WIDTH=7.2f,UNDERWATER_REAR=-19f;
+    private static float narrowOceanX(float x){return Math.copySign(Math.abs(x)<=1.75f?Math.abs(x):1.75f+(Math.abs(x)-1.75f)*.48f,x);}
+    /** Compress only the far reef, leaving the gameplay corridor and every y/z
+     * coordinate intact. Close sea life retains readable normal proportions. */
+    private static Shape narrowOcean(Shape p){return (x,y,z,w,h,d,c)->{
+        float a=narrowOceanX(x),b=narrowOceanX(x+w);p.box(a,y,z,b-a,h,d,c);
+    };}
     private static final int TEAL=0xff63c9bf,PALE=0xffb2eadb,INK=0xff3a5266,
         CORAL=0xffe48c92,PURPLE=0xffad94d5,KELP=0xff4b9e83,BLUE=0xff5eb1d1,
         ROCK=0xff53404a,BASALT=0xff51414b,HOT=0xffff8f36,LAVA=0xffd94b28;
@@ -169,9 +176,9 @@ final class RideNaturalWorlds {
     private static void near(Shape p,RideScenery theme,Station s,long t){
         // Scale the entire object laterally into the near-side corridor. Its
         // base elevation and forward depth do not change during approach.
-        float cx=s.side*NEAR_CENTER;
-        // Keep alien proportions recognizable; other close props remain within their verge.
-        float scale=theme==RideScenery.UFO?(s.motif==2?.84f:.68f):.45f;
+        float cx=s.side*(theme==RideScenery.UNDERWATER?2.85f:NEAR_CENTER);
+        // Keep close underwater life larger and readable, clear of the lanes.
+        float scale=theme==RideScenery.UFO?(s.motif==2?.84f:.68f):theme==RideScenery.UNDERWATER?.65f:.45f;
         Shape q=(x,y,z,w,h,d,c)->p.box(cx+x*scale,GROUND+y,s.z+z,w*scale,h,d,c);
         switch(theme){case UFO->ufoNear(q,s.motif,t);case UNDERWATER->underwaterNear(q,s.motif,t+s.index*131);case VOLCANO->volcano3D(q,s.motif,t);default->{}}
     }
@@ -268,24 +275,27 @@ final class RideNaturalWorlds {
             case VOLCANO->{top=0xff874d50;horizon=0xffcb7951;floor=0xff785451;}
             default->{return;}
         }
-        float width=extreme?16f:14f,height=15.5f,far=51;
-        p.floor(-width,GROUND-.14f,-6,width*2,.14f,far+6,floor);
+        float width=theme==RideScenery.UNDERWATER?UNDERWATER_HALF_WIDTH:extreme?16f:14f,height=15.5f,far=51;
+        float rear=theme==RideScenery.UNDERWATER||theme==RideScenery.VOLCANO?-19f:-6f,depth=far-rear;
+        p.floor(-width,GROUND-.14f,rear,width*2,.14f,depth,floor);
         for(int j=0;j<10;j++){
             float y=GROUND+height*j/10,h=height/10;int c=mix(horizon,top,j/9.0);
-            p.box(-width-.08f,y,-6,.08f,h,far+6,c);p.box(width,y,-6,.08f,h,far+6,c);
-            p.box(-width,y,far,width*2,h,.08f,c);p.box(-width,y,-6.08f,width*2,h,.08f,c);
+            p.box(-width-.08f,y,rear,.08f,h,depth,c);p.box(width,y,rear,.08f,h,depth,c);
+            p.box(-width,y,far,width*2,h,.08f,c);p.box(-width,y,rear-.08f,width*2,h,.08f,c);
         }
-        p.box(-width,GROUND+height,-6,width*2,.08f,far+6,top);
+        p.box(-width,GROUND+height,rear,width*2,.08f,depth,top);
         int terrain=theme==RideScenery.UNDERWATER&&extreme?0xffe0c78b:theme==RideScenery.VOLCANO?0xff41262b:mix(floor,horizon,.20);
         for(int side:new int[]{-1,1}){
-            float x=side<0?-width:1.75f;p.floor(x,GROUND-.055f,-6,width-1.75f,.055f,far+6,terrain);
+            float x=side<0?-width:1.75f;p.floor(x,GROUND-.055f,rear,width-1.75f,.055f,depth,terrain);
         }
-        switch(theme){case UFO->farUfoWorld(p,t);case UNDERWATER->farUnderwater(p,t,extreme);case VOLCANO->farVolcano(p,t,extreme);default->{}}
+        switch(theme){case UFO->farUfoWorld(p,t);case UNDERWATER->farUnderwater(narrowOcean(p),t,extreme);case VOLCANO->farVolcano(p,t,extreme);default->{}}
     }
     private static void lavaRivers(Shape p,long t,boolean extreme){
         // Nether-brick style track-adjacent verge: staggered rectangular tile courses,
         // not a uniform stone floor. Keep it entirely outside the rail lane.
         for(int side:new int[]{-1,1}){
+            float rearX=side<0?-3.92f:1.80f;
+            p.floor(rearX+.08f,GROUND+.002f,-19f,1.96f,.009f,14.0f,0xff572d35);
             for(int row=0;row<13;row++){float z=-5+row*3.92f;
                 float xx=side<0?-3.92f:1.80f;
                 p.floor(xx,GROUND+.003f,z,2.12f,.014f,.045f,0xff24191d);
@@ -297,25 +307,33 @@ final class RideNaturalWorlds {
         // Continuous stepped, winding channels on both sides of the rails;
         // overlap each seam so the molten banks read as a real river.
         for(int side:new int[]{-1,1}){
-            for(int i=0;i<15;i++){
+            for(int i=-4;i<15;i++){
                 float z=-5+i*3.15f,x=side*(5.0f+.70f*(float)Math.sin(i*.64f+side)),w=1.75f+.24f*(float)Math.cos(i*.71f);
                 floor(p,x,GROUND+.001f,z,w+1.05f,.13f,3.30f,0xff3e3033);
                 floor(p,x,GROUND+.135f,z,w,.045f,3.31f,LAVA);
+                if(i<0)continue; // rear banks remain continuous without duplicating ornate foreground detail
                 floor(p,x+.12f*(float)Math.sin(i),GROUND+.18f,z,w*.52f,.018f,3.20f,HOT);
                 float f=Math.floorMod(t+i*413L,2600L)/2600f;
-                floor(p,x,GROUND+.202f,z-1.30f+2.6f*f,w*.33f,.018f,.63f,0xffffc159);
-                if(i%2==0){float rx=side*(7.4f+(i%3)*.28f);b(p,rx,GROUND,z,1.15f,.44f+(i%3)*.42f,1.31f,0xff594044);b(p,rx+.08f,GROUND+.44f+(i%3)*.42f,z,.83f,.22f,.95f,0xff74494b);}
+                floor(p,x,GROUND+.202f,z+1.30f-2.6f*f,w*.33f,.018f,.63f,0xffffc159);
+                if(i%2==0){int kind=Math.floorMod(i,3);float rx=side*(7.4f+kind*.28f);b(p,rx,GROUND,z,1.15f,.44f+kind*.42f,1.31f,0xff594044);b(p,rx+.08f,GROUND+.44f+kind*.42f,z,.83f,.22f,.95f,0xff74494b);}
             }
         }
     }
+    static final float VERGE_SPACING=22.5f;
+    static float underwaterVergeZ(long station,long t){return (float)(station*VERGE_SPACING-Math.max(0,t)*SPEED);}
     private static void underwaterVerge(Shape p,long t){
-        // Sand ripples and close sea life on both sides of the ride; no note obstruction.
-        for(int side:new int[]{-1,1})for(int i=0;i<2;i++){
-            float z=(float)(Math.floorMod(t+i*4000L,8000L)/8000.0*45-4),x=side*(4.05f+(i%3)*.82f);
+        // Stable station identity, same -Z movement as the main coral/kelp.
+        // A passing reef never becomes a reef moving away from the rider.
+        long first=(long)Math.floor((Math.max(0,t)*SPEED-4f)/VERGE_SPACING);
+        for(int side:new int[]{-1,1})for(long station=first;station<=first+3;station++){
+            float z=underwaterVergeZ(station,t);
+            if(z< -4||z>41)continue;
+            int i=Math.floorMod(station,2);
+            float x=side*(3.76f+i*.78f);
             floor(p,x,GROUND+.005f,z,1.29f,.035f,1.12f,0xffbaa66d);
             Shape q=(a,y,d,w,h,dep,c)->p.box(x+a*.75f,GROUND+y,z+d,w*.75f,h,dep,c);
-            if(i%2==0)coral(q,i);else kelp(q,t+i*123);
-            for(int j=0;j<3;j++){float a=Math.floorMod(t+i*547L+j*1060L,3200L)/3200f;
+            if(i==0)coral(q,i);else kelp(q,t+station*123);
+            for(int j=0;j<3;j++){float a=Math.floorMod(t+station*547L+j*1060L,3200L)/3200f;
                 float y=GROUND+.65f+a*4.55f,xx=x+.13f*(float)Math.sin(a*6.28+j),r=.08f+.04f*j;
                 b(p,xx,y,z+.26f,r,r,r,0xffc5edf1);}
         }

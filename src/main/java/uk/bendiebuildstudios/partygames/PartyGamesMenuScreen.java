@@ -1598,13 +1598,13 @@ public final class PartyGamesMenuScreen extends Screen {
     }
     private final long splashOpened=System.currentTimeMillis();
     private static final String[] HOME_SPLASHES={"/warp minigames!","Right-click a game NPC!","Bring your friends!","Eyes down!","Bingold awaits!","One more round?","/warp minigames!"};
-    private void homeSplash(GuiGraphicsExtractor g,int side){
+    private void homeSplash(GuiGraphicsExtractor g,int side,int titleRight,int titleTop,int half){
         long age=Math.max(0,System.currentTimeMillis()-splashOpened);
         String tip=HOME_SPLASHES[(int)((age/8500)%HOME_SPLASHES.length)];
-        float scale=Math.min(1.12f,(width-side-28f)/Math.max(1,font.width(tip)))*(1f+.035f*(float)Math.sin(age/450.0));
+        float scale=Math.min(1.12f,Math.max(30,half*1.15f)/Math.max(1,font.width(tip)))*(1f+.035f*(float)Math.sin(age/450.0));
         scale=Math.max(.55f,scale);float textWidth=font.width(tip)*scale;
-        float x=width-16-textWidth/2,y=47;
-        g.pose().pushMatrix();try{g.pose().translate(x,y);g.pose().rotate(-.12f);g.pose().scale(scale,scale);
+        float x=Math.min(width-9-textWidth/2,titleRight-textWidth*.34f),y=Math.max(46,titleTop-5);
+        g.pose().pushMatrix();try{g.pose().translate(x,y);g.pose().rotate(-.30f);g.pose().scale(scale,scale);
             centered(g,tip,1,1,0xff4a340a);centered(g,tip,0,0,0xffffff55);
         }finally{g.pose().popMatrix();}
     }
@@ -1638,7 +1638,7 @@ public final class PartyGamesMenuScreen extends Screen {
             menuKey(g,pageIcon(Page.PARTY),"PARTY",cx-half,buttonY+bh+4,half*2,bh,false,()->go(Page.PARTY));
             menuKey(g,"battlepass","✦ BATTLE PASS ✦",cx-half,buttonY+2*(bh+4),half*2,bh,false,()->go(Page.BATTLE_PASS));
             menuKey(g,pageIcon(Page.INVENTORY),"LOCKER",cx-half,buttonY+3*(bh+4),half*2,bh,false,()->go(Page.INVENTORY));
-            homeSplash(g,side);
+            homeSplash(g,side,cx+half,titleTop,half);
         }else if(page==Page.PROFILE){
             int x=width/2;
             if(mc.player!=null)PartyGamesGameScreen.drawPlayerPreviewSafe(g,5,52,x-12,height-32,Math.min(78,(height-90)/3),x/2,cy,mc.player);

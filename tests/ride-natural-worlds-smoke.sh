@@ -42,7 +42,9 @@ public class NaturalWorldsTest {
     RideNaturalWorlds.draw3D(theme,(x,y,z,w,h,d,c)->{
       ok(Float.isFinite(x)&&Float.isFinite(y)&&Float.isFinite(z)&&Float.isFinite(w)&&w>0&&h>0&&d>0);
       ok(y>=RideNaturalWorlds.GROUND-.141);
-      if(w>=28&&d<.10f&&z>=50&&((c>>16)&255)>25&&((c>>8)&255)>25&&(c&255)>25)colored[0]=true;
+      if(theme==RideScenery.VOLCANO&&w>=28f&&y+h<=RideNaturalWorlds.GROUND+.001f&&d>30f)ok(z<=-19f&&z+d>=51);
+      if(theme==RideScenery.UNDERWATER){ok(x>=-7.281f&&x+w<=7.281f);if(w>=14.3f&&d<.10f&&z>=50)ok(w<=14.41f);if(w<4&&d<4&&z<46&&y+h>-.85f&&y<1.15f)ok(x>=1.75f||x+w<=-1.75f);if(w>14.3f&&y+h<=RideNaturalWorlds.GROUND+.001f)ok(z<=-19f&&z+d>=51); }
+      if(w>=(theme==RideScenery.UNDERWATER?14.3f:28)&&d<.10f&&z>=50&&((c>>16)&255)>25&&((c>>8)&255)>25&&(c&255)>25)colored[0]=true;
       // Small visible objects are not all close verge props: elevated saucers,
       // far reefs/rocks, and lava river banks intentionally sit farther out.
       // Validate real note corridor clearance for ALL small geometry at note

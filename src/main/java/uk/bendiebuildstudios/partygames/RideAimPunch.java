@@ -4,7 +4,7 @@ import java.util.List;
 
 /** Pure local-coordinate geometry for virtual aim-and-punch notes. No entity or block raycast. */
 final class RideAimPunch {
-    static final float SIZE=.60f;
+    static final float SIZE=.60f,RING_HALF_DEPTH=.035f;
     record Point(double x,double y,double z){}
     record Target(RhythmEngine.Visible note,Point center,float depth){}
     private RideAimPunch(){}
@@ -15,8 +15,10 @@ final class RideAimPunch {
         if(lane==1)slot=(slot+4)%9; // separate opposite-color simultaneous notes
         return new Point((slot%3-1)*1.00,(slot/3)*.72-.42,z);
     }
+    /** Leading face first touches the far edge of the fixed ring on the exact chart beat. */
+    static float frontZ(long note,long time,long lead,float travel,float hitPlane){return hitPlane+RING_HALF_DEPTH+(float)((note-time)*travel/Math.max(1,lead));}
     static Target target(RhythmEngine.Visible n,long time,long lead,float travel,float hitPlane,int perfectWindow){
-        float z=hitPlane+(float)((n.ms()-time)*travel/lead);
+        float z=frontZ(n.ms(),time,lead,travel,hitPlane)+SIZE*.5f;
         return new Target(n,position(n.ms(),n.lane(),z),Math.max(.12f,2f*travel*perfectWindow/lead));
     }
     static Point intoLocal(double x,double y,double z,float yaw){

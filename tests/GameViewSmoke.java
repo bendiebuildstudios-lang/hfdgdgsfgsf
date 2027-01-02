@@ -4,12 +4,12 @@ public final class GameViewSmoke {
     public static void main(String[] args){
         var fov=new GameFovLease();
         check(fov.acquire("hunger",74)==90,"use game FOV");
-        check(fov.acquire("ride",90)==67,"new owner does not overwrite baseline");
+        check(fov.acquire("ride",90)==77,"new owner does not overwrite baseline");
         check(fov.release("hunger").isEmpty(),"one game cannot restore over another");
         check(fov.release("ride").orElse(-1)==74,"last release restores exact starting FOV");
         check(fov.release("ride").isEmpty(),"duplicate stops cannot overwrite FOV");
         check(fov.acquire("toy",105)==90&&fov.release("toy").orElse(-1)==105,"new session captures latest FOV");
-        check(fov.acquire("hunger",81)==90&&fov.acquire("ride",90)==67,"ride uses 67 only");
+        check(fov.acquire("hunger",81)==90&&fov.acquire("ride",90)==77,"ride uses 77 only");
         check(fov.release("ride").orElse(-1)==90,"remaining owner restores own FOV");
         check(fov.release("hunger").orElse(-1)==81,"original FOV restored");
         double original=.22;

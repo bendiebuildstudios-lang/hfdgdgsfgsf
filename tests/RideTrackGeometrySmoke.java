@@ -10,6 +10,9 @@ public class RideTrackGeometrySmoke {
             RideTrackGeometry.track((x,y,z,w,h,d,c)->next.add(new Box(x,y,z,w,h,d,c)),shortTrack,RideTrackGeometry.distance(20));
             float rear=RideTrackGeometry.rear(shortTrack),front=RideTrackGeometry.front(shortTrack);
             check(first.stream().filter(b->b.c()==0xffb0a6b6).count()==2,"two continuous rails");
+            check(Math.abs(front-(shortTrack?8f:30.9f))<.001,"rail front equals end light");
+            check(first.stream().filter(b->b.c()==0xffdedce6).count()==2&&first.stream().filter(b->b.c()==0xffdedce6).allMatch(b->Math.abs(b.z()+b.d()-front)<.001),"both bright caps reach exact marker");
+            check(first.stream().anyMatch(b->b.c()==0xff67626e&&Math.abs(b.z()+b.d()-front)<.001),"terminal tie reaches marker");
             for(Box b:first){check(b.z()>=rear-.001&&b.z()+b.d()<=front+.001,"track bounds");check(b.y()+b.h()<=-1.38f,"track below gameplay notes");}
             var tie=first.stream().filter(b->b.c()==0xff45424d&&Math.abs(b.z())<.001).findFirst().orElseThrow();
             check(next.stream().anyMatch(b->b.c()==tie.c()&&Math.abs(b.z()+RideTrackGeometry.distance(20))<.002),"sleeper moves backward");
@@ -19,7 +22,7 @@ public class RideTrackGeometrySmoke {
             check(floor.isEmpty(),"floor off leaves no extra gray geometry");
             RideTrackGeometry.floor((x,y,z,w,h,d,c)->floor.add(new Box(x,y,z,w,h,d,c)),shortTrack,0,true);
             check(floor.stream().filter(b->b.c()==0xff77777b).count()==2,"unbroken gray side floor");
-            check(floor.stream().allMatch(b->b.z()>=rear-.001&&b.z()+b.d()<=(shortTrack?8:35)+.001&&(b.x()+b.w()<=-1.24f+.001||b.x()>=1.24f-.001)),"side floor does not enter lanes");
+            check(floor.stream().allMatch(b->b.z()>=rear-.001&&b.z()+b.d()<=(shortTrack?8:30.9)+.001&&(b.x()+b.w()<=-1.24f+.001||b.x()>=1.24f-.001)),"side floor does not enter lanes");
             List<Box> movingFloor=new ArrayList<>();
             RideTrackGeometry.floor((x,y,z,w,h,d,c)->movingFloor.add(new Box(x,y,z,w,h,d,c)),shortTrack,RideTrackGeometry.distance(20),true);
             check(!movingFloor.equals(floor),"floor panel seams animate");

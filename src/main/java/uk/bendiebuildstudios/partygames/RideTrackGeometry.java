@@ -4,7 +4,7 @@ package uk.bendiebuildstudios.partygames;
  * the rider. Independent from chart time, note placement, camera and world. */
 final class RideTrackGeometry {
     private RideTrackGeometry(){}
-    static final float SHORT_REAR=-8f,LONG_REAR=-16f,SHORT_FRONT=8f,LONG_FRONT=31.4f,LONG_FLOOR_FRONT=35f;
+    static final float SHORT_REAR=-8f,LONG_REAR=-16f,SHORT_FRONT=8f,LONG_FRONT=30.9f,LONG_FLOOR_FRONT=30.9f;
     static final float SLEEPER_SPACING=1.35f;
     @FunctionalInterface interface Sink {void add(float x,float y,float z,float w,float h,float d,int color);}
     static double distance(long ms){return Math.max(0,ms)/160d*SLEEPER_SPACING;}
@@ -16,14 +16,24 @@ final class RideTrackGeometry {
      * joints follow the same negative-Z phase. No geometry exceeds front/rear. */
     static void track(Sink out,boolean shortTrack,double distance){
         float lo=rear(shortTrack),hi=front(shortTrack);
-        for(float x:new float[]{-.62f,.54f})out.add(x,-1.49f,lo,.09f,.10f,hi-lo,0xffb0a6b6);
+        for(float x:new float[]{-.62f,.54f}){
+            // A thin rail can disappear to subpixel width halfway along the
+            // perspective view. Continuous silver cap is visible at distance
+            // while keeping original centerline, height and rail clearance.
+            out.add(x-.015f,-1.49f,lo,.12f,.10f,hi-lo,0xffb0a6b6);
+            out.add(x-.025f,-1.40f,lo,.14f,.012f,hi-lo,0xffdedce6);
+        }
+        // A fixed end tie closes the last sub-spacing gap at the actual glow
+        // marker while the rest move continuously past the cart.
+        out.add(-1.3f,-1.60f,hi-.18f,2.6f,.11f,.18f,0xff67626e);
         double p=phase(distance,SLEEPER_SPACING);
         for(double z=Math.floor((lo+p)/SLEEPER_SPACING)*SLEEPER_SPACING-p;z<hi;z+=SLEEPER_SPACING){
             float a=(float)Math.max(lo,z),b=(float)Math.min(hi,z+.25);
             if(b<=a)continue;
             out.add(-1.3f,-1.60f,a,2.6f,.11f,b-a,0xff45424d);
+            if(b-a>.035f)out.add(-1.3f,-1.499f,a,2.6f,.012f,Math.min(.035f,b-a),0xff7b7682);
             // Small moving fishplate/joint, in the rail footprint, not a note lane.
-            for(float x:new float[]{-.622f,.538f})out.add(x,-1.497f,a,.094f,.105f,Math.min(.075f,b-a),0xff827b89);
+            for(float x:new float[]{-.622f,.538f})out.add(x-.02f,-1.497f,a,.134f,.103f,Math.min(.075f,b-a),0xff827b89);
         }
     }
     /** The gray floor stays unbroken while shallow panel lines stream under the

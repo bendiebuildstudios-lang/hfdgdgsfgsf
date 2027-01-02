@@ -2,6 +2,7 @@ package uk.bendiebuildstudios.partygames;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
 import java.security.MessageDigest;
 import java.util.*;
 
@@ -64,6 +65,18 @@ final class RideBundledAssets {
         catch(IOException ignored){return null;}
     }
     static boolean hasAudio(String id){return id!=null&&AUDIO.containsKey(id);}
+    /** A local recording with the same filename can only inherit bundled cues
+     * when it is byte-identical, or the bundled verified fallback is in use. */
+    static boolean matchesRecording(String id,Path dir){
+        Audio expected=AUDIO.get(id);if(expected==null||dir==null||Files.isSymbolicLink(dir))return false;
+        Path file=dir.resolve(id+".ogg");
+        if(!Files.exists(file,LinkOption.NOFOLLOW_LINKS))return true;
+        try{if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)!=expected.size())return false;
+            MessageDigest digest=MessageDigest.getInstance("SHA-256");int count=0;
+            try(var in=Files.newInputStream(file,LinkOption.NOFOLLOW_LINKS)){byte[] buffer=new byte[32768];for(int n;(n=in.read(buffer))>0;){count+=n;if(count>expected.size())return false;digest.update(buffer,0,n);}}
+            return count==expected.size()&&HexFormat.of().formatHex(digest.digest()).equals(expected.sha256());
+        }catch(Exception ignored){return false;}
+    }
     static byte[] audio(String id)throws IOException{
         Audio asset=AUDIO.get(id);if(asset==null)throw new IOException("No supplied local or bundled audio");
         ByteArrayOutputStream out=new ByteArrayOutputStream(asset.size());

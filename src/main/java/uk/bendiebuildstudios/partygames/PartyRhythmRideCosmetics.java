@@ -164,17 +164,42 @@ public final class PartyRhythmRideCosmetics {
         if(!PartyRhythmRide.controlsActive())return;renderHud(g,tunnel,false);
     }
     static void previewHud(GuiGraphicsExtractor g){if(RideSaberFits.previewActive())renderHud(g,false,true);}
+    private static void renderSkinArms2D(GuiGraphicsExtractor g){
+        var player=Minecraft.getInstance().player;if(player==null)return;
+        var texture=player.getSkin().body().texturePath();
+        int w=g.guiWidth(),h=g.guiHeight(),size=Math.max(22,Math.min(52,h/5)),length=Math.max(28,size),half=Math.max(3,length/6);
+        for(int side=0;side<2;side++){
+            float stroke=RideHudSwing.amount(swingProgress(side));
+            float x=side==0?w*.16f:w*.84f,y=RideHudSwing.pivotY(h,size,stroke);
+            // Physical left arm uses the atlas's left arm region, right uses the right.
+            // Reverse the vertical UV so the fist points away/up from the shoulder.
+            int u=side==0?36:44,v=side==0?52:20,outerU=side==0?52:44,outerV=side==0?52:36;
+            var pose=g.pose();pose.pushMatrix();
+            try{
+                pose.translate(x,y);pose.rotate(RideHudSwing.angle(side,stroke));
+                g.blit(texture,-half,-length,half,0,u/64f,(u+4)/64f,(v+12)/64f,v/64f);
+                g.blit(texture,-half-1,-length-1,half+1,1,outerU/64f,(outerU+4)/64f,(outerV+12)/64f,outerV/64f);
+            }finally{pose.popMatrix();}
+        }
+    }
     private static void renderHud(GuiGraphicsExtractor g,boolean tunnel,boolean preview){
-        if(!preview&&hideHeldVisuals())return;
+        // Native 3D arm rendering already uses the player's actual skin and empty hands.
+        // In the opaque 2D tunnel, draw those same skin atlas sleeve/hand faces instead.
+        if(!preview&&hideHeldVisuals()){
+            if(tunnel&&PartyRhythmRide.currentHitPresentation()==PartyRhythmRide.HitPresentation.PUNCH_GLOVES)renderSkinArms2D(g);
+            return;
+        }
         var mc=Minecraft.getInstance();boolean overlay=tunnel||!mc.options.getCameraType().isFirstPerson();
         int w=g.guiWidth(),h=g.guiHeight(),size=Math.max(32,Math.min(64,h/4));
         for(int side=0;side<2;side++){
             ItemStack stack=stack(side);if(!preview&&PartyRhythmRide.alternateHitPresentation()&&stack.isEmpty()&&!RideShop.customSaber())continue;if(!overlay&&!stack.isEmpty())continue;
-            float swing=swingProgress(side);float whip=(float)Math.sin(swing*Math.PI);
+            float swing=swingProgress(side);float whip=(float)Math.sin(swing*Math.PI),downstroke=RideHudSwing.amount(swing);
+            boolean twoD=tunnel&&!preview;
             RideSaberFitData.Fit fit=RideSaberFits.get(RideSaberFits.currentDeadpool(),side);
             float x=(side==0?w*.16f:w*.84f)+(float)(fit.x()*size*1.5);
-            float y=h-size*.34f-whip*size*.75f-(float)(fit.y()*size*1.5);
-            var pose=g.pose();pose.pushMatrix();pose.translate(x,y);pose.rotate((side==0?-1:1)*(.28f+whip*.88f)-(float)Math.toRadians(fit.roll()));
+            float y=(twoD?RideHudSwing.pivotY(h,size,downstroke):h-size*.34f-whip*size*.75f)-(float)(fit.y()*size*1.5);
+            float rotation=twoD?RideHudSwing.angle(side,downstroke):(side==0?-1:1)*(.28f+whip*.88f);
+            var pose=g.pose();pose.pushMatrix();pose.translate(x,y);pose.rotate(rotation-(float)Math.toRadians(fit.roll()));
             float fitScale=(float)(fit.scale()*fit.hudDepth());pose.scale(fitScale*(float)fit.hudYaw(),fitScale*(float)fit.hudPitch());
             if(!stack.isEmpty()){
                 pose.scale(size/16f,size/16f);g.item(stack,-8,-15);

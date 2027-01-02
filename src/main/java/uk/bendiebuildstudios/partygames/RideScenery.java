@@ -12,7 +12,7 @@ public enum RideScenery {
     VOLCANO("Volcano"), CANDYLAND("Candyland"), JUNGLE("Jungle Temple"),
     WINTER("Winter Wonderland"), SUNSET("Sunset Speedway"), RETRO("Retro Arcade"),
     HAUNTED("Haunted Mansion"), DEADPOOL("Deadpool"), FRUITNINJA("Fruit Ninja"),
-    ROOMS("Changing Rooms"), HILLS("Rolling Hills"), CORNERS("Twists & Turns"), MINESHAFT("Mineshaft"), NETHER("Nether"),
+    ROOMS("Room Rush"), HILLS("Rolling Hills"), CORNERS("Twists & Turns"), MINESHAFT("Mineshaft"), NETHER("Nether"),
     DISNEY_STITCH("Lilo & Stitch"), DISNEY_BIGHERO("Big Hero 6"), DISNEY_CARS("Cars"),
     DISNEY_PIRATES("Pirates of the Caribbean"), DISNEY_AVENGERS("The Avengers"), DISNEY_UP("Up"), DISNEY_TOYSTORY("Toy Story"), DISNEY_TANGLED("Tangled");
     enum Dimension { TWO_D("2D"), THREE_D("3D"), SCENIC_3D("Scenic3D"), EXTREME_3D("3D EXTREME"); final String title; Dimension(String title){this.title=title;} static Dimension parse(String value){return switch(value.trim().toLowerCase(Locale.ROOT).replace(" ","").replace("_","").replace("-","")){case "2d"->TWO_D;case "3d"->THREE_D;case "scenic","scenic3d","curved3d"->SCENIC_3D;case "extreme","3dextreme","extreme3d"->EXTREME_3D;default->throw new IllegalArgumentException("Expected 2D, 3D, Scenic3D or 3D EXTREME.");};} }

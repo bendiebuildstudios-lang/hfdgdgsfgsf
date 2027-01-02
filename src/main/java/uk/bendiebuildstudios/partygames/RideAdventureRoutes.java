@@ -34,11 +34,13 @@ final class RideAdventureRoutes {
         b(p,-4.1f,3.65f,z,8.2f,.18f,.55f,0xffe2d7bd);
     }
     private static void rooms(RideScenery3D.Boxes p,float d){
+        roomRushSpace(p,d);
         final float length=10;
         int i0=index(d-4,length);
         for(int i=i0;i<=i0+5;i++){
             float z=i*length-d;int r=Math.floorMod(i,6),c=ROOM_WALL[r],f=ROOM_FLOOR[r];
-            p.floor(-5,G-.15f,z,10,.15f,length,f);b(p,-5,5.0f,z,10,.15f,length,c);
+            // No solid floor in Room Rush: the room scenery and portal trim hover around the rails.
+            b(p,-5,5.0f,z,10,.15f,length,c);
             for(int s:SIDES){
                 float x=s<0?-5:4.65f;
                 b(p,x,G,z,.35f,6.7f,length,c);
@@ -87,25 +89,62 @@ final class RideAdventureRoutes {
             portal(p,z,0xffe6cfa8);
         }
     }
+    /** Deep-color visual sky beneath the ride, not a walkable floor. The
+     * background is rendered within the existing terrain-mask lower limit;
+     * layered stars sit below the rails and cannot intersect targets. */
+    private static void roomRushSpace(RideScenery3D.Boxes p,float distance){
+        final int navy=0xff080d23,purple=0xff141b38;
+        final float near=-19f,far=46f;
+        b(p,-5.25f,-4.97f,near,10.5f,.025f,far-near,navy);
+        b(p,-5.28f,-4.95f,near,.035f,3.23f,far-near,purple);
+        b(p,5.25f,-4.95f,near,.035f,3.23f,far-near,purple);
+        b(p,-5.25f,-4.95f,near-.035f,10.5f,3.23f,.035f,navy);
+        b(p,-5.25f,-4.95f,far,10.5f,3.23f,.035f,navy);
+        final float step=2.7f;
+        long first=(long)Math.floor((distance+near)/step);
+        for(long n=first;n<=first+26;n++){
+            float z=n*step-distance;if(z<near||z>far-.2f)continue;
+            for(int j=0;j<4;j++){
+                int k=Math.floorMod(n*31+j*47L,101);
+                float x=-4.9f+Math.floorMod(n*67+j*19L,97)*.102f;
+                float y=-4.65f+Math.floorMod(n*13+j*29L,23)*.095f;
+                float size=.035f+(k%4)*.018f;
+                int c=k%4==0?0xffb9c5ff:k%4==1?0xffe5d7b2:0xffd5e6f7;
+                b(p,x,y,z+j*.35f,size,size,size,c);
+            }
+        }
+    }
     private static void hills(RideScenery3D.Boxes p,float d){
-        sky(p,0xff80c6ef);p.floor(-19,G-1.25f,-3,38,.15f,49,0xff477c44);floor(p,0xff9c8c6b);
-        for(int i=index(d-3,3);i<=index(d+45,3);i++){
+        // A narrow meadow, not an enormous stadium. The renderer applies the
+        // exact same shared rolling profile to these verges and the rails.
+        float width=8.2f,rear=-19,front=46,depth=front-rear;
+        int sky=0xff80c6ef;
+        b(p,-width-.1f,G-1.25f,rear,.1f,17,depth,sky);
+        b(p,width,G-1.25f,rear,.1f,17,depth,sky);
+        b(p,-width,G-1.25f,front,width*2,17,.1f,sky);
+        b(p,-width,G-1.25f,rear-.1f,width*2,17,.1f,sky);
+        b(p,-width,15,rear,width*2,.1f,depth,sky);
+        p.floor(-width,G-1.25f,rear,width*2,.15f,depth,0xff477c44);
+        p.floor(-2,G-.15f,rear,4,.15f,depth,0xff9c8c6b);
+        for(int i=index(d+rear,3);i<=index(d+45,3);i++){
             float z=i*3-d;
+            float start=Math.max(rear,z),finish=Math.min(front,z+3.05f);
+            if(finish<=start)continue;
             for(int s:SIDES){
-                for(int lane=0;lane<5;lane++){
+                for(int lane=0;lane<2;lane++){
                     float x=s<0?-5-lane*2.8f:2.0f+lane*2.8f;
-                    float h=.16f+(float)(.5+.5*Math.sin(i*.48+lane*.7+s))* (lane*.61f+.38f);
-                    p.floor(x,G-1,z,3.05f,h+1,3.05f,0xff477c44);
-                    p.floor(x,G+h,z,3.05f,.13f,3.05f,0xff77b65b);
+                    float h=.09f+(.5f+.5f*(float)Math.sin(i*.48+lane*.7+s))*(lane==0?.12f:.34f);
+                    p.floor(x,G-1,start,3.05f,h+1,finish-start,0xff477c44);
+                    p.floor(x,G+h,start,3.05f,.13f,finish-start,0xff77b65b);
                 }
+                if(z<rear+.5f||z+3.1f>front)continue;
                 if(Math.floorMod(i+s,3)==0){
-                    float x=s*(4.2f+(Math.floorMod(i,4))*.7f),a=z+.6f;
-                    float y=G+.45f;
+                    float x=s*(4.1f+Math.floorMod(i,4)*.57f),a=z+.6f,y=G+.32f;
                     b(p,x-.16f,y,a,.32f,1.95f,.32f,0xff87704c);
                     b(p,x-.97f,y+1.65f,a-.73f,1.94f,.62f,1.8f,0xff4d8e43);
                     b(p,x-.68f,y+2.26f,a-.44f,1.36f,.48f,1.25f,0xff6fae4c);
                 }
-                if(Math.floorMod(i+s,5)==0)b(p,s*2.6f-.15f,G+.52f,z+.35f,.35f,.26f,.35f,0xfff5d982);
+                if(Math.floorMod(i+s,5)==0)b(p,s*2.6f-.15f,G+.34f,z+.35f,.35f,.26f,.35f,0xfff5d982);
             }
         }
     }
@@ -186,53 +225,18 @@ final class RideAdventureRoutes {
         }
     }
     private static void nether(RideScenery3D.Boxes p,Blocks blocks,float d,long t){
-        sky(p,0xff65242c);
-        p.floor(-18,G-2.5f,-4,36,.9f,51,0xffce4a1c);
-        p.floor(-18,G-1.6f,-4,36,.10f,51,0xffffa124);
-        floor(p,0xff493035);
-        for(int i=index(d-4,6);i<=index(d+38,6);i++){
-            float z=i*6-d;
-            for(int s:SIDES){
-                float x=s<0?-3.4f:2.4f,xx=s<0?-6:5;
-                for(int k=0;k<3;k++)v(blocks,"nether_bricks",x,G-.97f,z+k*2);
-                for(int k=0;k<2;k++){
-                    v(blocks,"netherrack",xx,G-.9f+(k%2)*.4f,z+k*1.7f);
-                    v(blocks,k==1?"nether_quartz_ore":"netherrack",xx+s,G+.1f,z+k*1.7f);
-                }
-                if(Math.floorMod(i+s,3)==0){
-                    for(int k=0;k<4;k++)v(blocks,"nether_bricks",x,G+k,z);
-                    v(blocks,"nether_brick_fence[north=true,south=true]",x,G,z+1);
-                    v(blocks,"nether_brick_fence[north=true,south=true]",x,G,z+2);
-                    v(blocks,"glowstone",x,G+3.7f,z+1);
-                }else if(Math.floorMod(i+s,3)==1){
-                    for(int k=0;k<3;k++)v(blocks,"basalt",xx,G+k,z+1);
-                    v(blocks,"magma_block",x,G-.9f,z+2);
-                    v(blocks,"magma_block",x,G-.9f,z+3);
-                    v(blocks,"soul_lantern",x,G+.05f,z+4);
-                }else{
-                    v(blocks,"crimson_stem",xx,G,z+1);
-                    v(blocks,"crimson_stem",xx,G+1,z+1);
-                    v(blocks,"nether_wart_block",xx,G+2,z+1);
-                    v(blocks,"nether_wart_block",xx-s,G+2,z+1);
-                    v(blocks,"shroomlight",xx,G+2,z+2);
-                }
-                // Vanilla lava models move along with the terrain; the continuous river
-                // behind them preserves the silhouette between modeled stations.
-                float a=s<0?-8.9f:7.2f;
-                for(int k=0;k<3;k++)v(blocks,"lava",a,G-2.40f,z+.5f+k);
-                if(Math.floorMod(i+s,4)==0){
-                    for(int k=0;k<4;k++)v(blocks,"lava[flowing=true]",a,G-1.40f+k,z+2);
-                }
-            }
-            if(Math.floorMod(i,3)==0)for(int x=-3;x<=2;x++)v(blocks,"nether_bricks",x,G+5.35f,z);
-        }
+        RideNetherScenery.draw(p,blocks,d,t);
     }
     /** Companion 2D art: preserves lane centre; different scene silhouettes in each theme. */
     static void draw2D(String theme,RideScenery.Paint p,int w,int h,long t,long duration){
+        if(theme.equals("ROOMS")){RideRoomRush2D.draw(p,w,h,t);return;}
+        if(theme.equals("HILLS")||theme.equals("CORNERS")){RideAdventure2D.draw(theme,p,w,h,t);return;}
+        if(RideDepthScenes2D.supports(theme)){RideDepthScenes2D.draw(theme,p,w,h,t);return;}
         int horizon=h*35/100;
-        int sky=switch(theme){case "HILLS"->0xff82c8f3;case "MINESHAFT"->0xff292832;case "NETHER"->0xff692e36;case "CORNERS"->0xff728a91;default->0xffc9b5a1;};
-        int ground=switch(theme){case "HILLS"->0xff659957;case "MINESHAFT"->0xff665346;case "NETHER"->0xffe06b24;case "CORNERS"->0xff696d70;default->0xff806454;};
+        int sky=switch(theme){case "HILLS"->0xff82c8f3;case "MINESHAFT"->0xff292832;case "NETHER"->0xff692e36;case "CORNERS"->0xff728a91;default->0xff10182f;};
+        int ground=switch(theme){case "HILLS"->0xff659957;case "MINESHAFT"->0xff665346;case "NETHER"->0xffe06b24;case "CORNERS"->0xff696d70;default->0xff080d23;};
         p.rect(0,0,w,horizon,sky);p.rect(0,horizon,w,h-horizon,ground);
+
         float d=travel(t);int base=index(d-2,6);
         for(int i=base;i<base+8;i++){
             float z=i*6-d;double q=1-Math.max(0,Math.min(1,z/44.0)),s=.12+q*.88;
