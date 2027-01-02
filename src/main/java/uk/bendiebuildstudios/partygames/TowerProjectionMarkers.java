@@ -97,6 +97,12 @@ final class TowerProjectionMarkers {
         }))return null;
         return List.copyOf(out);
     }
+    /** A deliberately placed adjacent marker points at this exposed face, independent of audience eye. */
+    static boolean pointsToward(Set<Seed> glow,int x,int y,int z,int nx,int ny,int nz){
+        if(Math.abs(nx)+Math.abs(ny)+Math.abs(nz)!=1)return false;
+        for(int step=1;step<=2;step++)if(glow.contains(new Seed(x+step*nx,y+step*ny,z+step*nz)))return true;
+        return false;
+    }
     record AppendBudget(int retained,int available,int omitted){}
     static AppendBudget appendBudget(int existing,int limit,int requested){
         if(existing<0||limit<existing||requested<0)throw new IllegalArgumentException("Invalid marker tile budget");int capacity=limit-existing;return new AppendBudget(existing,capacity,Math.max(0,requested-capacity));

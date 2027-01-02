@@ -74,6 +74,14 @@ jobs:
           java -cp /tmp/npat-rules uk.bendiebuildstudios.partygames.NpatRulesSmoke
           bash tests/ride-scenery-smoke.sh
           bash tests/fortnite-adventure-smoke.sh
+          bash tests/fortnite-puzzle-action-smoke.sh
+          bash tests/fortnite-mario-smoke.sh
+          javac -d /tmp/fortnite-room src/main/java/uk/bendiebuildstudios/partygames/FortniteArcadeRoomGame.java tests/FortniteArcadeRoomSmoke.java
+          java -cp /tmp/fortnite-room uk.bendiebuildstudios.partygames.FortniteArcadeRoomSmoke
+          javac -d /tmp/arcade-story src/main/java/uk/bendiebuildstudios/partygames/FortniteArcadeStoryRules.java tests/FortniteArcadeStorySmoke.java
+          java -cp /tmp/arcade-story uk.bendiebuildstudios.partygames.FortniteArcadeStorySmoke
+          javac -d /tmp/arcade-cards src/main/java/uk/bendiebuildstudios/partygames/FortniteArcadeCardsRules.java tests/FortniteArcadeCardsSmoke.java
+          java -cp /tmp/arcade-cards uk.bendiebuildstudios.partygames.FortniteArcadeCardsSmoke
           bash tests/fortnite-arcade-art-smoke.sh
           bash tests/guesswho-smoke.sh
           bash tests/drawing-smoke.sh

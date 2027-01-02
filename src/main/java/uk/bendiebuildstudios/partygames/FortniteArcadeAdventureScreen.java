@@ -25,6 +25,8 @@ public final class FortniteArcadeAdventureScreen extends Screen {
     private FortniteArcadeAdventureScreen(int id){super(Component.literal("Fortnite Arcade"));game=id;reset();}
     public static void open(int id){
         if(id==30||id==36||id==41||id==42)Minecraft.getInstance().gui.setScreen(new FortniteArcadeAdventureScreen(id));
+        else if(id==31||id==33)FortniteArcadeMarioScreen.open(id);
+        else if(id==50||id==51||id==53||id==54)FortniteArcadePuzzleActionScreen.open(id);
         else FortniteArcadeHub.open();
     }
     private void reset(){

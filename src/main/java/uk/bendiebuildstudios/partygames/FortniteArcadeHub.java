@@ -13,6 +13,7 @@ public final class FortniteArcadeHub extends Screen {
     private record Entry(int id,String title,String category,String hint){}
     private record Area(int x,int y,int w,int h,Runnable action){}
     private static final Entry[] ENTRIES={
+        new Entry(0,"Card Club Memory","Cards","Match pairs of cards in the arcade club."),
         new Entry(1,"Snake","Action","Steer, collect food, grow."),
         new Entry(2,"Treasure Tic Tac Toe","Tabletop","Gold coins against ruby gems."),
         new Entry(3,"Word Search Solo","Puzzle","Find nine hidden themed words."),
@@ -76,7 +77,11 @@ public final class FortniteArcadeHub extends Screen {
         new Entry(63,"Beauty Makeover Salon","Simulation","Clean, groom and customize customers."),
         new Entry(64,"Papa's Invisible Pizzeria","Simulation","Remember orders and prepare food."),
         new Entry(65,"Color Tube Sort","Puzzle","Sort colors into matching tubes."),
-        new Entry(66,"Top Trumps","Cards","Compare stats and collect the winning cards.")
+        new Entry(66,"Top Trumps","Cards","Compare stats and collect the winning cards."),
+        new Entry(67,"Musical Chairs","Tabletop","Find a seat before the music stops."),
+        new Entry(68,"Falling Furni","Tabletop","Claim safe furniture as it drops."),
+        new Entry(69,"Dice Elimination","Tabletop","Roll and survive elimination rounds."),
+        new Entry(70,"Fridge Game","Tabletop","Open the fridge and survive the outcomes.")
     };
     private static final String[] GROUPS={"All","Action","Adventure","Puzzle","Tabletop","Cards","Art","Simulation","Horror"};
     private static final int BG=0xff0b1231,CARD=0xff182750,EDGE=0xff304e81,CYAN=0xff3fe4ff,WHITE=0xfff7faff,MUTED=0xffa7b9dd,GOLD=0xffffd96b;
@@ -87,8 +92,9 @@ public final class FortniteArcadeHub extends Screen {
     private EditBox search;
     private FortniteArcadeHub(){super(Component.literal("Fortnite Arcade"));}
     public static void open(){if(!WorldGameExclusivity.allowOther())return;Minecraft.getInstance().gui.setScreen(new FortniteArcadeHub());}
-    private static boolean ready(int id){return switch(id){case 1,2,3,4,5,6,7,8,9,10,12,14,15,16,17,18,20,21,22,23,24,25,26,27,28,29,30,32,34,35,36,37,38,39,40,41,42,44,45,46,47,48,49,55,56,57,58,59,60,61,62,63,64,65->true;default->false;};}
+    private static boolean ready(int id){return switch(id){case 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70->true;default->false;};}
     private static void launch(int id){FortniteArcadeAudio.play("click");switch(id){
+        case 0->QuickDuelScreen.open(QuickDuelState.Game.MEMORY_MATCH);
         case 9->QuickDuelScreen.open(QuickDuelState.Game.CONNECT_FOUR);
         case 10->QuickDuelScreen.open(QuickDuelState.Game.ROCK_PAPER_SCISSORS);
         case 15->PartyHangman.open();
@@ -98,9 +104,12 @@ public final class FortniteArcadeHub extends Screen {
         case 3,4,6,16,24,26,29,35,49->FortniteArcadePuzzleScreen.open(id);
         case 1,5,7,18,27,32,34,37,45,46,48->FortniteArcadeActionScreen.open(id);
         case 17,39,40,59,63->FortniteArcadeSimScreen.open(id);
-        case 30,36,41,42->FortniteArcadeAdventureScreen.open(id);
+        case 30,31,33,36,41,42,50,51,53,54->FortniteArcadeAdventureScreen.open(id);
         case 44,57,61,62,64->FortniteArcadeStoryScreen.open(id);
         case 38,47,55,56,65->FortniteArcadeArtScreen.open(id);
+        case 11,13,66->FortniteArcadeCardsScreen.open(id);
+        case 52->FortniteArcadeAkinatorScreen.open(id);
+        case 67,68,69,70->FortniteArcadeRoomScreen.open(id);
         default->{}
     }}
     @Override protected void init(){int x=Math.max(5,width/2-Math.min(260,width/2-6));search=new EditBox(font,x,43,Math.max(60,width-2*x-116),19,Component.literal("Search arcade"));search.setMaxLength(80);search.setValue(query);search.setResponder(q->{query=q;scroll=0;});addRenderableWidget(search);}

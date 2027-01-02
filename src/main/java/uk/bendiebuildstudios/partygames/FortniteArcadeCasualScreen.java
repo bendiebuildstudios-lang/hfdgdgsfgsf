@@ -17,7 +17,7 @@ final class FortniteArcadeCasualScreen extends Screen {
     private final int id;private final Random random=new Random();private final List<Area> areas=new ArrayList<>();
     private String status="";private boolean ended,won,botTurn;
     private long now,botAt,deadline,phaseStart;
-    private int[] board;private int round,playerScore,botScore,choice,stage,selected;
+    private int[] board;private int round,playerScore,botScore,choice,stage,selected,lastFlash;
     private int target,remaining,total,answer;private int[] options;
     private final ArrayList<Integer> sequence=new ArrayList<>(),revealed=new ArrayList<>();
     private final boolean[] bombs=new boolean[16],enemyBombs=new boolean[16],ownReveal=new boolean[16],enemyReveal=new boolean[16];
@@ -35,7 +35,7 @@ final class FortniteArcadeCasualScreen extends Screen {
     static void open(int id){if(WorldGameExclusivity.allowOther())Minecraft.getInstance().gui.setScreen(new FortniteArcadeCasualScreen(id));}
     private void cue(String s){FortniteArcadeAudio.play(s);}
     private void finish(boolean player,String text){ended=true;won=player;botTurn=false;status=text;cue(player?"win":"bad");}
-    private void reset(){now=System.currentTimeMillis();ended=won=botTurn=false;round=1;playerScore=botScore=choice=stage=selected=total=0;remaining=6;status="";deadline=botAt=0;sequence.clear();revealed.clear();
+    private void reset(){now=System.currentTimeMillis();ended=won=botTurn=false;round=1;playerScore=botScore=choice=stage=selected=total=0;lastFlash=-1;remaining=6;status="";deadline=botAt=0;sequence.clear();revealed.clear();
         switch(id){
             case 2->{board=new int[9];status="Choose a chest. Gold coins vs ruby gems.";botTurn=random.nextBoolean();botAt=now+700;}
             case 8->{for(int i=0;i<3;i++)sequence.add(random.nextInt(4));phaseStart=now+450;stage=0;status="WATCH THE SEQUENCE";}
@@ -69,12 +69,12 @@ final class FortniteArcadeCasualScreen extends Screen {
     private double swipeTarget(){return .26+((round*17)%45)/100d;}
     private void newStars(){sequence.clear();revealed.clear();while(sequence.size()<5&&sequence.size()<25){int v=random.nextInt(25);if(!sequence.contains(v))sequence.add(v);}phaseStart=now;stage=0;status="MEMORIZE THE STARS";}
     private void star(int k){if(ended||stage!=1||revealed.contains(k))return;if(!sequence.contains(k)){finish(false,"Wrong star — try again.");return;}revealed.add(k);cue("good");if(revealed.size()==sequence.size()){playerScore++;if(!endless&&playerScore>=5){finish(true,"Constellation champion!");return;}round++;newStars();}}
-    private void newBop(){choice=random.nextInt(BOPS.length);deadline=now+Math.max(560,2600-playerScore*95);status=BOPS[choice]+" IT!";}
+    private void newBop(){choice=random.nextInt(BOPS.length);deadline=now+Math.max(560,2600-playerScore*95);status=BOPS[choice]+" IT!";cue("bop"+choice);}
     private void bop(int k){if(ended)return;if(k!=choice){finish(false,"Wrong command! Score: "+playerScore);return;}playerScore++;cue("good");newBop();}
     @Override public void tick(){super.tick();now=System.currentTimeMillis();if(ended)return;
         switch(id){
             case 2->{if(botTurn&&now>=botAt)ticMove(ticBot(),2);}
-            case 8->{if(stage==0&&now-phaseStart>=sequence.size()*850L){stage=1;selected=0;status="YOUR TURN";}}
+            case 8->{if(stage==0&&now>=phaseStart){int k=(int)((now-phaseStart)/850);if(k>=sequence.size()){stage=1;selected=0;status="YOUR TURN";}else if(k!=lastFlash){lastFlash=k;cue("simon"+sequence.get(k));}}}
             case 12->{double elapsed=Math.max(0,Math.min(5,(now-cookieLast)/1000d));addCookie(cps*elapsed);cookieLast=now;if(now>=nextGolden){goldenUntil=now+8000;nextGolden=now+25000+random.nextInt(16000);}if(++cookieTick%100==0)saveCookie();}
             case 14->{if(stage==1&&botTurn&&now>=botAt){List<Integer> available=new ArrayList<>();for(int k=0;k<16;k++)if(!ownReveal[k])available.add(k);if(available.isEmpty()){ended=true;status="No chips remain.";return;}chip(available.get(random.nextInt(available.size())),false);}}
             case 20->{if(botTurn&&now>=botAt){int optimal=4-total%4;if(optimal==4)optimal=1+random.nextInt(3);sayNumber(Math.max(1,Math.min(21-total,optimal)),false);}}
@@ -96,7 +96,7 @@ final class FortniteArcadeCasualScreen extends Screen {
         switch(id){
             case 2->{int size=Math.max(20,Math.min(52,(height-62)/3)),sx=width/2-size*3/2,sy=39;for(int k=0;k<9;k++){int xx=sx+k%3*size,yy=sy+k/3*size,cell=k;boardCell(g,xx,yy,size,k,0xff66462e,()->ticMove(cell,1),!ended&&!botTurn&&board[k]==0);if(board[k]!=0){int c=board[k]==1?GOLD:RED;disc(g,xx+size/2,yy+size/2,size/3,c);text(g,board[k]==1?"✦":"◆",xx+size/2,yy+size/2-4,BG,size-6);}else{rect(g,xx+size/6,yy+size/3,size*2/3,size/3,0xff9e7442);rect(g,xx+size/2-2,yy+size/2-2,5,5,GOLD);}}}
             case 8->{int size=Math.max(34,Math.min(100,Math.min(w/2-4,(height-58)/2-5))),sx=width/2-size,sy=40;int[] colors={RED,GREEN,CYAN,GOLD};int flashing=stage==0&&now>=phaseStart?(int)((now-phaseStart)/850):-1;int active=flashing>=0&&flashing<sequence.size()&&(now-phaseStart)%850<550?sequence.get(flashing):-1;
-                for(int k=0;k<4;k++){int col=k,xx=sx+k%2*size,yy=sy+k/2*size;boardCell(g,xx,yy,size,k,k==active?WHITE:colors[k],()->{if(sequence.get(selected)!=col){finish(false,"Incorrect sequence — score "+playerScore);return;}cue("good");if(++selected>=sequence.size()){playerScore++;sequence.add(random.nextInt(4));phaseStart=now+450;stage=0;status="WATCH LEVEL "+(playerScore+1);}},!ended&&stage==1);text(g,String.valueOf(k+1),xx+size/2,yy+size/2-4,BG,size-8);}}
+                for(int k=0;k<4;k++){int col=k,xx=sx+k%2*size,yy=sy+k/2*size;boardCell(g,xx,yy,size,k,k==active?WHITE:colors[k],()->{if(sequence.get(selected)!=col){finish(false,"Incorrect sequence — score "+playerScore);return;}cue("good");if(++selected>=sequence.size()){playerScore++;sequence.add(random.nextInt(4));phaseStart=now+450;lastFlash=-1;stage=0;status="WATCH LEVEL "+(playerScore+1);}},!ended&&stage==1);text(g,String.valueOf(k+1),xx+size/2,yy+size/2-4,BG,size-8);}}
             case 12->{int side=w/2,rad=Math.max(19,Math.min(63,Math.min(side/2-6,(height-85)/2)));int cx=x+side/2;disc(g,cx,cy,rad,0xff8d4d29);disc(g,cx,cy,rad-3,0xffd49a53);for(int i=0;i<11;i++){double a=i*2.399;int rr=(int)(rad*.75*Math.sqrt(i/11d));disc(g,cx+(int)(rr*Math.cos(a)),cy+(int)(rr*Math.sin(a)),Math.max(3,rad/11),0xff58331c);}areas.add(new Area(cx-rad,cy-rad,rad*2,rad*2,true,()->{addCookie(1);cue("click");}));text(g,fmt(cookies)+" cookies",cx,40,GOLD,side);text(g,String.format(Locale.ROOT,"%.1f / sec",cps),cx,52,MUTED,side);
                 if(now<goldenUntil){btn(g,"GOLDEN COOKIE!",x+3,foot-18,side-6,16,GOLD,true,()->{addCookie(Math.max(25,cps*30));goldenUntil=0;cue("win");});}
                 int h=Math.max(11,Math.min(23,(height-67)/6-2));for(int i=0;i<6;i++){int k=i;btn(g,COOKIE_NAMES[i]+" x"+buildings[i]+" • "+fmt(price(i)),x+side+4,42+i*(h+2),w-side-4,h,GOLD,cookies>=price(i),()->{double price=price(k);if(cookies>=price){cookies-=price;buildings[k]++;recalc();cue("good");saveCookie();}});}}

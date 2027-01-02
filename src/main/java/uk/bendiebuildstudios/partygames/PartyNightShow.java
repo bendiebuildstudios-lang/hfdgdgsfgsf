@@ -474,6 +474,7 @@ public final class PartyNightShow {
     private static MarkerResult markedCells(PartyNightShowSetup.Stage s,PartialShapes shapes,TowerHybridProjection.Plane plane,int w,int h,List<Cell> baseline,int tileLimit){
         var mask=s.markers();if(!mask.hasGlow())return new MarkerResult(baseline,0);
         var known=new HashSet<TowerPerspectiveProjection.Face>();if(!mask.only())for(Cell tile:baseline)if(tile.face()!=null)known.add(tile.face());
+        var explicitSeeds=new HashSet<>(mask.glowSeeds());
         var selected=new ArrayList<MarkerPatch>();int air=0,unknown=0,hidden=0,covered=0,outside=0;var eye=s.viewer();var c=s.center();
         int[][] dirs={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
         var candidates=TowerProjectionMarkers.expanded(mask,s.maxX()-s.minX()+1,s.height(),s.maxZ()-s.minZ()+1);
@@ -491,7 +492,8 @@ public final class PartyNightShow {
                 double elevated=dot+s.projection().hybrid().elevatedEye()*n[1];
                 var side=s.sideViewer();double sideDot=side==null?Double.NEGATIVE_INFINITY:(side.x()-x-.5)*n[0]+(side.y()+1.62-y-.5)*n[1]+(side.z()-z-.5)*n[2];
                 boolean sideMarked=sideDot>0&&TowerSideProjection.upperRegion(plane.pixel(f.center(),w,h),w,h);
-                if(Math.max(dot,elevated)<=0&&!sideMarked)continue;
+                boolean explicitlyFacing=TowerProjectionMarkers.pointsToward(explicitSeeds,x-s.minX(),y-s.minY(),z-s.minZ(),n[0],n[1],n[2]);
+                if(Math.max(dot,elevated)<=0&&!sideMarked&&!explicitlyFacing)continue;
                 for(var patch:TowerPartialGeometry.patches(boxes,f)){
                     double coordinate=n[0]!=0?patch.x():n[1]!=0?patch.y():patch.z();int direction=n[0]+n[1]+n[2];boolean atEdge=direction>0?coordinate>=.999999:coordinate<=.000001;
                     if(atEdge){
@@ -962,6 +964,29 @@ public final class PartyNightShow {
         double x=anchor.x()-c.x(),z=anchor.z()-c.z();
         return new DronePlacement((float)(x*nx+z*nz),(float)(x*nz-z*nx),(float)(anchor.y()-c.y()),(float)p.droneSize(),(float)p.droneSpread());
     }
+
+    /** Inspect a real aimed face against the exact cached static projection. No rescan or world mutations. */
+    static int probeProjection(PartyNightShowSetup.Stage s,net.minecraft.world.phys.BlockHitResult hit,FabricClientCommandSource src){
+        var pos=hit.getBlockPos();var d=hit.getDirection();int x=pos.getX(),y=pos.getY(),z=pos.getZ(),nx=d.getStepX(),ny=d.getStepY(),nz=d.getStepZ();
+        var mc=Minecraft.getInstance();if(mc.level==null||!mc.level.hasChunkAt(pos))return feedback(src,"Target block is not loaded.",false);
+        String material=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(pos).getBlock()).toString();
+        String label="Probe "+x+" "+y+" "+z+" "+d.name()+" "+material;
+        int w=s.maxX()-s.minX()+1,h=s.height(),dep=s.maxZ()-s.minZ()+1,xx=x-s.minX(),yy=y-s.minY(),zz=z-s.minZ();
+        if(xx<0||yy<0||zz<0||xx>=w||yy>=h||zz>=dep)return feedback(src,label+" • outside selected stage bounds.",false);
+        boolean sea=TowerProjectionMarkers.excludes(s.markers(),w,h,dep,xx,yy,zz),region=s.excluded(x,y,z,nx,ny,nz);
+        int radius=s.markers().radius();boolean direct=TowerProjectionMarkers.pointsToward(new HashSet<>(s.markers().glowSeeds()),xx,yy,zz,nx,ny,nz);
+        long wanted=s.markers().glowSeeds().stream().filter(q->{long dx=q.x()-xx,dy=q.y()-yy,dz=q.z()-zz;return dx*dx+dy*dy+dz*dz<=radius*radius;}).count();
+        if(previewCellsStage!=s||projectionPreviewMs<0||data==null)return feedback(src,label+" • glow seeds nearby: "+wanted+" • sea excluded: "+sea+" • region excluded: "+region+" • run a static frame first, then probe again.",false);
+        var f=new TowerPerspectiveProjection.Face(x,y,z,nx,ny,nz);int sw=previewGridW,sh=previewGridH;var frame=data.frames().get(data.index(projectionPreviewMs));
+        int count=0,dark=0,other=0,firstPixel=-1;String rgb="";
+        for(Cell tile:previewCells){var face=tile.face();if(face==null||face.x()!=x||face.y()!=y||face.z()!=z)continue;if(!face.equals(f)){other++;continue;}count++;int pixel=sourcePixel(tile.pixel(),sw,sh,s);int color=NightShowFrames.pixel(frame,pixel);if(TowerProjectionLight.color(color,s.projection().opacity())==0)dark++;if(firstPixel<0){firstPixel=pixel;rgb=String.format(java.util.Locale.ROOT,"#%06X",color&0xffffff);}}
+        int center=-1;String centerRGB="outside source";
+        if(s.projection().angle()!=null&&(s.projection().perspective()==null||s.projection().hybrid()!=null)){center=hybridPlane(s).pixel(f.center(),sw,sh);if(center>=0){center=sourcePixel(center,sw,sh,s);centerRGB=String.format(java.util.Locale.ROOT,"#%06X",NightShowFrames.pixel(frame,center)&0xffffff);}}
+        String uv=firstPixel>=0?(firstPixel%sw)+","+(firstPixel/sw)+" "+rgb:"center "+(center>=0?(center%sw)+","+(center/sw)+" "+centerRGB:centerRGB);
+        var side=s.sideViewer();double dot=side==null?Double.NaN:(side.x()-x-.5)*nx+(side.y()+1.62-y-.5)*ny+(side.z()-z-.5)*nz;
+        return feedback(src,label+" • tiles on aimed face "+count+" ("+dark+" source-dark); other faces "+other+" • UV "+uv+" • wanted seeds "+wanted+" • direct face marker "+direct+" • sea excluded "+sea+" • region excluded "+region+" • side viewer "+(side==null?"not set":String.format(java.util.Locale.ROOT,"dot %.2f",dot))+" • budget "+surfaceTileBudget,true);
+    }
+
     private static void renderProjectionPreview(LevelRenderContext ctx,PoseStack stack){
         if(!projectionPreviewVisible())return;
         var s=PartyNightShowSetup.named(projectionPreviewName);

@@ -672,6 +672,7 @@ public final class PartyNightShowSetup {
         root.then(ClientCommands.literal("opacity").then(opacity));
         var sec=ClientCommands.argument("seconds",IntegerArgumentType.integer(0,582)).executes(c->PartyNightShow.projectionPreview("",c.getSource(),IntegerArgumentType.getInteger(c,"seconds")*1000L)).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->PartyNightShow.projectionPreview(StringArgumentType.getString(c,"name"),c.getSource(),IntegerArgumentType.getInteger(c,"seconds")*1000L)));
         root.then(ClientCommands.literal("frame").then(sec));
+        root.then(namedCommand("probe",(name,src)->{try{return PartyNightShow.probeProjection(require(name),exclusionHit(),src);}catch(Exception e){return say(src,e.getMessage()==null?"Aim at the tower first.":e.getMessage(),false);}}));
         root.then(ClientCommands.literal("detail").executes(c->PartyNightShow.detailMode(0,c.getSource())).then(ClientCommands.argument("samples",IntegerArgumentType.integer(1,2)).executes(c->PartyNightShow.detailMode(IntegerArgumentType.getInteger(c,"samples"),c.getSource()))));
         root.then(ClientCommands.literal("budget").executes(c->PartyNightShow.tileBudget(0,c.getSource())).then(ClientCommands.argument("tiles",IntegerArgumentType.integer(36000,48000)).executes(c->PartyNightShow.tileBudget(IntegerArgumentType.getInteger(c,"tiles"),c.getSource()))));
         root.then(ClientCommands.literal("hide").executes(c->{PartyNightShow.hideProjectionPreview();hideAlignmentOutline();return say(c.getSource(),"Projection preview hidden.",true);}));
@@ -929,13 +930,14 @@ public final class PartyNightShowSetup {
         long handle=org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
         if(handle==0||org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(handle,org.lwjgl.glfw.GLFW.GLFW_FOCUSED)==0||org.lwjgl.glfw.GLFW.glfwGetKey(handle,org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT)!=org.lwjgl.glfw.GLFW.GLFW_PRESS)return;
         try{
-            Stage s=p.stage;BlockPos pos=exclusionHit().getBlockPos();int x=pos.getX()-s.minX(),y=pos.getY()-s.minY(),z=pos.getZ()-s.minZ();int w=s.maxX()-s.minX()+1,h=s.height(),d=s.maxZ()-s.minZ()+1;
+            Stage s=p.stage;var hit=exclusionHit();BlockPos pos=hit.getBlockPos();int x=pos.getX()-s.minX(),y=pos.getY()-s.minY(),z=pos.getZ()-s.minZ();int w=s.maxX()-s.minX()+1,h=s.height(),d=s.maxZ()-s.minZ()+1;
             if(x<0||x>=w||y<0||y>=h||z<0||z>=d)return;
-            var seed=new TowerProjectionMarkers.Seed(x,y,z);boolean changed=false;
-            if(p.mode.equals("erase"))changed=p.glow.removeIf(q->nearPaint(q,seed,4))|p.sea.removeIf(q->nearPaint(q,seed,4));
+            var seed=new TowerProjectionMarkers.Seed(x,y,z);if(p.mode.equals("include")){var normal=hit.getDirection();var outward=new TowerProjectionMarkers.Seed(x+normal.getStepX(),y+normal.getStepY(),z+normal.getStepZ());if(TowerProjectionMarkers.near(outward,w,h,d,s.markers().radius()))seed=outward;}
+            final var brushSeed=seed;boolean changed=false;
+            if(p.mode.equals("erase"))changed=p.glow.removeIf(q->nearPaint(q,brushSeed,4))|p.sea.removeIf(q->nearPaint(q,seed,4));
             else{
                 var points=p.mode.equals("exclude")?p.sea:p.glow;
-                if(points.size()<TowerProjectionMarkers.MAX_MARKERS&&points.stream().noneMatch(q->nearPaint(q,seed,2)))changed=points.add(seed);
+                if(points.size()<TowerProjectionMarkers.MAX_MARKERS&&points.stream().noneMatch(q->nearPaint(q,brushSeed,2)))changed=points.add(brushSeed);
             }
             if(changed){p.changed=true;showPaint(s,p.glow,p.sea);}
         }catch(IllegalArgumentException ignored){}

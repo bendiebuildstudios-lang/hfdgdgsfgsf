@@ -21,6 +21,16 @@ final class FortniteArcadeAudio {
             case "honk"->sound("block.note_block.didgeridoo",1.30f,.68f);
             case "horror"->{sound("entity.warden.sonic_boom",1.2f,.68f);sound("entity.ghast.scream",.72f,.52f);}
             case "static"->sound("block.fire.extinguish",1.7f,.25f);
+            case "ambience"->sound("ambient.cave",.80f,.13f);
+            case "simon0"->sound("block.note_block.pling",.7f,.45f);
+            case "simon1"->sound("block.note_block.pling",.92f,.45f);
+            case "simon2"->sound("block.note_block.pling",1.2f,.45f);
+            case "simon3"->sound("block.note_block.pling",1.55f,.45f);
+            case "bop0"->sound("block.note_block.bass",1.1f,.55f);
+            case "bop1"->sound("block.note_block.hat",1.35f,.55f);
+            case "bop2"->sound("block.note_block.snare",1.15f,.55f);
+            case "bop3"->sound("block.note_block.xylophone",.82f,.55f);
+            case "bop4"->sound("block.note_block.bell",1.5f,.55f);
             case "pac_move"->sound("entity.slime.squish_small",1.68f,.20f);
             case "pac_cherry"->sound("entity.experience_orb.pickup",1.72f,.48f);
             case "pac_power"->sound("block.note_block.hat",.86f,.25f);

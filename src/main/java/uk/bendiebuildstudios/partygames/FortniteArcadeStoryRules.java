@@ -17,7 +17,7 @@ final class FortniteArcadeStoryRules {
     static final class Food {
         final Random random;final int id;int restaurant,night=1,customerIndex,served,score,tips,patience=100,age,phase,zone,cuts,chosenPrice;
         int cookTicks=-1,cookedTicks=-1,grillTicks=-1,fryTicks=-1,drinkFill,pattyDone;
-        boolean ticketVisible,asked,upsellAccepted,upsellDecided,boxed,opened,wrapped,friesBoxed,drinkLid,shiftOver,scare,scarePending;
+        boolean ticketVisible,asked,upsellAccepted,upsellDecided,tipRequested,boxed,opened,wrapped,friesBoxed,drinkLid,shiftOver,scare,scarePending;
         int reactionTicks=0;String message="",selectedIngredient="";Order order;
         final ArrayList<String> ingredients=new ArrayList<>(),tray=new ArrayList<>();
         Food(int id,long seed){this.id=id;random=new Random(seed);}
@@ -31,7 +31,7 @@ final class FortniteArcadeStoryRules {
         }
         void nextCustomer(){
             customerIndex++;age=0;patience=100;phase=0;zone=0;cuts=0;chosenPrice=0;cookTicks=cookedTicks=grillTicks=fryTicks=-1;drinkFill=pattyDone=0;
-            ticketVisible=!checkout();asked=!checkout();upsellAccepted=upsellDecided=boxed=opened=wrapped=friesBoxed=drinkLid=false;
+            ticketVisible=!checkout();asked=!checkout();upsellAccepted=upsellDecided=tipRequested=boxed=opened=wrapped=friesBoxed=drinkLid=false;
             selectedIngredient="";ingredients.clear();tray.clear();
             var kitchen=drive()?driveKitchen():restaurant==1?Kitchen.SANDWICH:restaurant==2?Kitchen.BURGER:Kitchen.PIZZA;
             var wanted=new ArrayList<String>();int cook=0,cut=0;
@@ -77,8 +77,9 @@ final class FortniteArcadeStoryRules {
         void boxFries(){if(fryTicks>=60&&fryTicks<=125){friesBoxed=true;fryTicks=-1;message="Fries boxed.";add("FRIES");}else message="Wait until fries are READY.";}
         void fill(){drinkFill=Math.min(100,drinkFill+25);message="Drink "+drinkFill+"% full.";}
         void lid(){if(drinkFill==100&&!drinkLid){drinkLid=true;add("FIZZY FAZ");}else message="Fill the cup first.";}
-        void upsell(boolean yes){if(upsellDecided||order.extra().isBlank())return;upsellAccepted=yes;upsellDecided=true;message=yes?"Customer accepted "+order.extra()+". Pack it.":"Customer declined extras.";}
+        void upsell(boolean yes){if(upsellDecided||order.extra().isBlank())return;upsellAccepted=yes&&random.nextInt(4)!=0;upsellDecided=true;message=upsellAccepted?"Customer accepted "+order.extra()+". Pack it.":yes?"Customer declined extras.":"No upsell offered.";}
         void extra(){if(!upsellAccepted){message="No extra was requested.";return;}if(!tray.contains(order.extra()))tray.add(order.extra());message="Packed extra "+order.extra()+".";}
+        void askTip(){if(tipRequested){message="Already asked about a tip.";return;}tipRequested=true;message=order.customer()+": I'll decide after tasting it.";}
         int due(){return order.price()+(upsellAccepted?2:0);}
         Result serve(){
             if(shiftOver||scare||scarePending)return null;
@@ -93,8 +94,10 @@ final class FortniteArcadeStoryRules {
             if(boxed||wrapped)grade+=10;
             if(upsellAccepted&&!tray.contains(order.extra()))grade-=15;
             grade=Math.max(0,Math.min(100,grade-(100-patience)/4));
-            if(drive()&&grade<65){scarePending=true;reactionTicks=18;message=order.customer()+" is angry…";return new Result(grade,0,message);}
-            int tip=grade>=90?3:grade>=75?1:0;tips+=tip;score+=grade;served++;
+            boolean cookingOk=order.cook()==0||cookedTicks>=0&&Math.abs(cookedTicks-order.cook()*20)<=26;
+            boolean exact=matches==order.ingredients().size()&&actual.size()==matches&&cookingOk&&(order.cuts()==0||cuts==order.cuts())&&(boxed||wrapped)&&(!upsellAccepted||tray.contains(order.extra()));
+            if(drive()&&(!exact||grade<65)){scarePending=true;reactionTicks=18;message=order.customer()+" is angry…";return new Result(grade,0,message);}
+            int tip=grade>=90?3:grade>=75?1:0;if(tipRequested&&grade>=85&&patience>40)tip++;tips+=tip;score+=grade;served++;
             String result=(grade>=80?"GREAT ORDER":"ORDER NEEDS WORK")+" • "+grade+"% • tip $"+tip;
             if(served>=limit()){shiftOver=true;message=result;return new Result(grade,tip,result);}
             nextCustomer();message=result;return new Result(grade,tip,result);

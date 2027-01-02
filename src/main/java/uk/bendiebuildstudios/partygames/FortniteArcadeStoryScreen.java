@@ -34,7 +34,7 @@ public final class FortniteArcadeStoryScreen extends Screen {
         uiTick++;if(menu)return;
         if(scareAge>=0){scareAge++;return;}
         if(office!=null){
-            boolean old=office.won;office.tick();if(office.lost){scareAge=0;FortniteArcadeAudio.play("horror");}else if(!old&&office.won)FortniteArcadeAudio.play("win");
+            boolean old=office.won;office.tick();if(!office.won&&!office.lost&&uiTick%160==0)FortniteArcadeAudio.play("ambience");if(office.lost){scareAge=0;FortniteArcadeAudio.play("horror");}else if(!old&&office.won)FortniteArcadeAudio.play("win");
         }else{
             boolean before=food.shiftOver;food.tick();if(food.scare){scareAge=0;FortniteArcadeAudio.play("horror");}else if(!before&&food.shiftOver)FortniteArcadeAudio.play("win");
         }
@@ -43,7 +43,7 @@ public final class FortniteArcadeStoryScreen extends Screen {
     private int y(int v){return py+(int)((long)v*ph/620);}
     private void box(GuiGraphicsExtractor g,int xx,int yy,int ww,int hh,int c){if(ww>0&&hh>0)g.fill(x(xx),y(yy),Math.max(x(xx)+1,x(xx+ww)),Math.max(y(yy)+1,y(yy+hh)),c);}
     private void text(GuiGraphicsExtractor g,String s,int xx,int yy,int ww,int color){
-        int avail=Math.max(6,x(xx+ww)-x(xx)-3);g.text(font,Component.literal(font.plainSubstrByWidth(s,avail)),x(xx)+2,y(yy),color,false);
+        int avail=Math.max(6,x(xx+ww)-x(xx)-3);g.text(font,Component.literal(font.plainSubstrByWidth(s,avail)),x(xx)+2,y(yy),color);
     }
     private void center(GuiGraphicsExtractor g,String s,int xx,int yy,int ww,int color){
         int avail=Math.max(6,x(xx+ww)-x(xx)-3);g.centeredText(font,Component.literal(font.plainSubstrByWidth(s,avail)),(x(xx)+x(xx+ww))/2,y(yy),color);
@@ -132,7 +132,7 @@ public final class FortniteArcadeStoryScreen extends Screen {
             for(int i=0;i<14;i++)box(g,38,106+i*22,922,2,((uiTick+i)%5==0?0xff8c9295:0xff394047));
             box(g,74,147,590,260,0xff30383c);border(g,74,147,590,260,0xff889397);
             for(int n=0;n<4;n++)if(office.cameraFor(n)==office.camera)animFace(g,182+n*105,263,45,n,false);
-            for(int c=0;c<10;c++){int cam=c;button(g,"CAM "+(c+1),706+(c%2)*126,126+(c/2)*55,115,45,office.camera==c?GREEN:GRAY,()->{office.camera=cam;FortniteArcadeAudio.play("click");});}
+            for(int c=0;c<10;c++){int cam=c;button(g,"CAM "+(c+1),706+(c%2)*126,126+(c/2)*55,115,45,office.camera==c?GREEN:GRAY,()->{office.camera=cam;FortniteArcadeAudio.play("static");});}
         }else{
             officeBackground(g,office.leftLight,office.rightLight,office.night);
             if(office.leftLight&&office.nearSide(true))animFace(g,129,223,58,2,false);
@@ -145,7 +145,7 @@ public final class FortniteArcadeStoryScreen extends Screen {
         text(g,"POWER "+office.powerPercent()+"%   USAGE "+"|".repeat(office.usage()),35,466,470,WHITE);meter(g,35,484,285,17,office.power,10000,office.powerPercent()<20?RED:GREEN);
         button(g,office.leftDoor?"LEFT DOOR CLOSED":"LEFT DOOR",24,515,180,42,office.leftDoor?RED:GRAY,()->{if(office.power>0){office.leftDoor=!office.leftDoor;FortniteArcadeAudio.play("impact");}});
         button(g,office.leftLight?"LEFT LIGHT ON":"LEFT LIGHT",211,515,171,42,office.leftLight?GREEN:GRAY,()->{if(office.power>0)office.leftLight=!office.leftLight;});
-        button(g,office.monitor?"CLOSE CAMERAS":"OPEN CAMERAS",389,515,221,42,BLUE,()->{if(office.power>0){office.monitor=!office.monitor;FortniteArcadeAudio.play("click");}});
+        button(g,office.monitor?"CLOSE CAMERAS":"OPEN CAMERAS",389,515,221,42,BLUE,()->{if(office.power>0){office.monitor=!office.monitor;FortniteArcadeAudio.play("static");}});
         button(g,office.rightLight?"RIGHT LIGHT ON":"RIGHT LIGHT",617,515,171,42,office.rightLight?GREEN:GRAY,()->{if(office.power>0)office.rightLight=!office.rightLight;});
         button(g,office.rightDoor?"RIGHT DOOR CLOSED":"RIGHT DOOR",795,515,180,42,office.rightDoor?RED:GRAY,()->{if(office.power>0){office.rightDoor=!office.rightDoor;FortniteArcadeAudio.play("impact");}});
         center(g,office.power==0?"POWER OUT • WAIT…":"Check hall corners • close doors only when needed • honk the poster!",30,576,940,office.power==0?RED:WHITE);
@@ -176,7 +176,7 @@ public final class FortniteArcadeStoryScreen extends Screen {
         box(g,25,64,950,240,0xff0c1435);disk(g,765,104,29,0xffe9ddb0);
         for(int i=0;i<28;i++)box(g,43+(i*137)%897,73+(i*31)%106,3,3,0xffe4e8f6);
         box(g,25,218,950,86,0xff454852);for(int i=0;i<9;i++)box(g,45+i*110,273,56,4,0xffc5b556);
-        int carX=550+(int)(Math.max(0,25-(uiTick%140))*10);
+        int carX=530+(int)(Math.max(0,25-(uiTick%140))*4);
         box(g,carX,197,318,61,0xffa73742);box(g,carX+42,151,210,55,0xff555e6b);border(g,carX+42,151,210,55,0xff8e9199);
         animFace(g,carX+147,177,22,n,false);disk(g,carX+58,255,24,0xff181923);disk(g,carX+260,255,24,0xff181923);
         // Transparent center: no wall fill at the opening.
@@ -226,7 +226,8 @@ public final class FortniteArcadeStoryScreen extends Screen {
         }if(row<3&&line.length()>0)text(g,line.toString(),601,361+row*18,350,WHITE);
         text(g,(o.cook()>0?"COOK "+o.cook()+"s ":"")+(o.cuts()>0?"CUT "+o.cuts()+" ":"")+(f.checkout()?"TOTAL $"+f.due():""),601,421,350,GOLD);}
         else text(g,f.asked?"ORDER HIDDEN • remember it!":"GREET CUSTOMER FIRST",601,372,350,GOLD);
-        if(!f.tray.isEmpty())text(g,"TRAY: "+String.join(" + ",f.tray),600,437,360,GREEN);
+        if(!f.tray.isEmpty())text(g,"TRAY: "+String.join(" + ",f.tray),600,437,275,GREEN);
+        if(f.checkout()&&f.asked)button(g,f.tipRequested?"TIP ASKED":"ASK TIP",864,424,105,25,GRAY,f::askTip);
         if(f.drive()&&!f.tray.isEmpty())for(int i=0;i<Math.min(5,f.tray.size());i++)box(g,612+i*42,272,34,25,i%2==0?GOLD:GREEN);
         if(f.scarePending){box(g,590,319,385,133,0xff6b2027);center(g,f.message,600,367,360,WHITE);return;}
         // Three lines of contextual controls; each is a real station action.
@@ -251,7 +252,7 @@ public final class FortniteArcadeStoryScreen extends Screen {
         });
         if(station==0){
             switch(o.kitchen()){
-                case PIZZA->{String[] arr={"SAUCE","CHEESE","PEPPERONI","MUSHROOM","OLIVE","ONION","PEPPER","SAUSAGE"};for(int i=0;i<arr.length;i++){String item=arr[i];button(g,item,25+i*119,502,112,37,BLUE,()->{f.selectedIngredient=item;f.beginPrep();f.add(item);FortniteArcadeAudio.play("click");});}
+                case PIZZA->{String[] arr={"SAUCE","CHEESE","PEPPERONI","MUSHROOM","OLIVE","ONION","PEPPER","SAUSAGE"};for(int i=0;i<arr.length;i++){String item=arr[i];button(g,item,25+i*119,502,112,37,BLUE,()->{f.beginPrep();if(item.equals("SAUCE")||item.equals("CHEESE")){f.selectedIngredient="";f.add(item);}else{f.selectedIngredient=item;f.message="Selected "+item+". Choose zone and click pizza to place."; }FortniteArcadeAudio.play("click");});}
                     for(int i=0;i<5;i++){int zone=i;button(g,FortniteArcadeStoryRules.ZONES[i],25+i*189,545,180,32,f.zone==i?GREEN:GRAY,()->{f.zone=zone;f.message="Placement: "+FortniteArcadeStoryRules.ZONES[zone];});}}
                 case SANDWICH->{String[] arr={"WHITE","ITALIAN","WHEAT","HERB","6 INCH","FOOTLONG","OPEN BREAD","HAM","TURKEY","CHEESE","LETTUCE","TOMATO","ONION","MAYO","MUSTARD"};ingredientGrid(g,arr);}
                 case BURGER->{ingredientGrid(g,FortniteArcadeStoryRules.BURGER);button(g,"FRIES / DRINK",766,545,205,32,BLUE,()->station=1);}
@@ -305,7 +306,7 @@ public final class FortniteArcadeStoryScreen extends Screen {
     }
     private void drawSandwich(GuiGraphicsExtractor g,int xx,int yy,int ww,List<String> items,boolean opened){
         box(g,xx,yy+31,ww,37,0xffb7804a);box(g,xx+4,yy+28,ww-8,8,0xffe5bd7b);int offset=24;
-        for(String t:items){int c=switch(t){case "HAM"->0xffd87983;case "TURKEY"->0xffddbf9d;case "CHEESE"->GOLD;case "LETTUCE"->GREEN;case "TOMATO"->RED;case "ONION"->0xffae82be;case "MAYO"->WHITE;case "MUSTARD"->0xffecbb38;default->0;};if(c==0)continue;box(g,xx+9,yy+offset,ww-18,9,c);offset-=6;}
+        for(String t:items){int c=switch(t){case "HAM"->0xffd87983;case "TURKEY"->0xffddbf9d;case "CHEESE"->GOLD;case "LETTUCE"->GREEN;case "TOMATO"->RED;case "ONION"->0xffae82be;case "MAYO"->WHITE;case "MUSTARD"->0xffecbb38;default->0;};if(c==0)continue;box(g,xx+9,yy+Math.max(-26,offset),ww-18,9,c);offset-=6;}
         if(!opened){box(g,xx,yy-8,ww,36,0xffca9655);box(g,xx+13,yy-14,ww-26,8,0xffe2b777);}
     }
     private void drawBurger(GuiGraphicsExtractor g,int xx,int yy,int ww,List<String> items){

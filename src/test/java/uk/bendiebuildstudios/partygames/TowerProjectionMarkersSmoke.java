@@ -49,6 +49,8 @@ public final class TowerProjectionMarkersSmoke {
         try{TowerProjectionExclusions.checked(regions,4,9,9);throw new AssertionError("accepted exclusion beyond stage");}catch(IllegalArgumentException expected){}
         var fair=TowerSideProjection.choose(List.of(List.of(1,2,3),List.of(4,5),List.of(6)),3);
         check(fair.selected().equals(List.of(1,4,6))&&fair.missedFaces()==0,"one patch per wanted face before subdivisions");
+        check(TowerProjectionMarkers.pointsToward(Set.of(new TowerProjectionMarkers.Seed(5,4,4)),4,4,4,1,0,0),"adjacent explicit east marker");
+        check(!TowerProjectionMarkers.pointsToward(Set.of(new TowerProjectionMarkers.Seed(5,4,4)),4,4,4,-1,0,0),"marker does not authorize opposite face");
         check(TowerDetailAtlas.CAPACITY>=48000+TowerSideProjection.SIDE_RESERVE,"higher budget fits atlas");
         check(TowerSideProjection.totalLimit(48000,TowerDetailAtlas.CAPACITY)==48864,"higher budget retains reserve");
         System.out.println("Tower dual marker, regional exclusion and source-dark coverage smoke passed");
