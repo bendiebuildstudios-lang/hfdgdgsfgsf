@@ -76,13 +76,13 @@ final class RideShop3DPreviewScreen extends Screen {
 
     // Low-res reusable model thumbnails, separate from the scene viewer. All
     // product colors are taken from the real selected block, never equipped.
-    private record BlockKey(int w,int h,int red,int blue,long pose,boolean bubbles){}
+    private record BlockKey(int w,int h,int red,int blue,long pose,String style){}
     private static final Map<BlockKey,RideShopProjection.Canvas> BLOCKS=new LinkedHashMap<>(32,.75f,true){
         @Override protected boolean removeEldestEntry(Map.Entry<BlockKey,RideShopProjection.Canvas> e){return size()>32;}
     };
     static void blocks(GuiGraphicsExtractor g,RideShop.Product p,int x,int y,int w,int h,long time){
         int rw=Math.min(88,Math.max(16,w)),rh=Math.min(64,Math.max(12,h));
-        long phase=Math.floorMod(time/75,84);BlockKey key=new BlockKey(rw,rh,p.red(),p.blue(),phase,p.id().equals(RideBubbleTargets.ID));
+        long phase=Math.floorMod(time/75,84);BlockKey key=new BlockKey(rw,rh,p.red(),p.blue(),phase,p.id());
         var canvas=BLOCKS.computeIfAbsent(key,RideShop3DPreviewScreen::blockCanvas);
         canvas.paint((a,b,c,d,col)->RideShop.rect(g,a,b,c,d,col),x,y,w,h);
     }
@@ -94,8 +94,12 @@ final class RideShop3DPreviewScreen extends Screen {
         for(int lane=0;lane<2;lane++){
             double tx=lane==0?-separation:separation,angle=yaw+(lane==0?0:.19),s=1.32,depth=1.45,half=s/2;
             int color=lane==0?key.red():key.blue();
-            if(key.bubbles()){
+            if(key.style().equals(RideBubbleTargets.ID)){
                 RideBubbleTargets.draw3D((x,y,zz,bw,bh,bd,c)->canvas.modelBox(x,y,zz,bw,bh,bd,c,angle,pitch,tx,0,z),(float)-half,(float)-half,(float)(-depth/2),(float)s,(float)s,(float)depth,color);
+                continue;
+            }
+            if(RideCreativeTargets.supports(key.style())){
+                RideCreativeTargets.draw3D((x,y,zz,bw,bh,bd,c)->canvas.modelBox(x,y,zz,bw,bh,bd,c,angle,pitch,tx,0,z),key.style(),(float)-half,(float)-half,(float)(-depth/2),(float)s,(float)s,(float)depth,color);
                 continue;
             }
             // Solid cuboid with the original hit-block front rim, shown from

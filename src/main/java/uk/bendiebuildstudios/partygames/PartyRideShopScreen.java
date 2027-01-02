@@ -49,7 +49,7 @@ final class PartyRideShopScreen extends Screen {
     private String tabName(RideShop.Category c){return switch(c){case SABER->"SWING ITEMS";case BLOCK->"BLOCK SKINS";case ENVIRONMENT->"SCENERY";case SOUND->"HIT SOUNDS";case SONG->"SONGS";};}
     private boolean owned(RideShop.Product p){return RideShop.owned(p);}
     private boolean filmSong(RideShop.Product p){return p.category()==RideShop.Category.SONG&&PartyRhythmRide.disneyTheme(p.song())!=null;}
-    private String status(RideShop.Product p){if(RideShop.masked(p))return CosmeticProfile.plunderSecondsRemaining()>0?"PLUNDER • FREE":"PLUNDER ONLY";if(RideShop.registeredDeadpool(p))return "REGISTERED";if(owned(p))return filmSong(p)?"AVAILABLE":p.category()!=RideShop.Category.SONG&&p.id().equals(RideShop.equipped(p.category()))?"EQUIPPED":"OWNED";return RideShop.price(p)+" B";}
+    private String status(RideShop.Product p){if(RideShop.masked(p))return CosmeticProfile.plunderSecondsRemaining()>0?"PLUNDER • FREE":"PLUNDER ONLY";if(RideShop.registeredDeadpool(p))return RideShop.deadpoolKatanasUnlocked()?"CHALLENGE EARNED":"ZERO-MISS CHALLENGE";if(owned(p))return filmSong(p)?"AVAILABLE":p.category()!=RideShop.Category.SONG&&p.id().equals(RideShop.equipped(p.category()))?"EQUIPPED":"OWNED";return RideShop.price(p)+" B";}
     private void selectCategory(RideShop.Category c){stopSongPreview();category=c;selected=null;page=0;notice="";}
     private void preview(GuiGraphicsExtractor g,RideShop.Product p,int x,int y,int w,int h,long t){
         if(w<8||h<8)return;fill(g,x,y,w,h,0xff0a1328);
@@ -69,6 +69,8 @@ final class PartyRideShopScreen extends Screen {
             fill(g,x+w/4,y+3,w/2,h-6,0xff642439);frame(g,x+w/4,y+3,w/2,h-6,RED);label(g,"MYSTERY RIDE",x+w/2,y+h/2-4,WHITE,w-6);
         }else if(p.baseTheme()!=null){
             p.baseTheme().draw((a,b,d,e,c)->fill(g,x+a,y+b,d,e,c),w,h,t,.35);
+        }else if(RideShop.registeredDeadpool(p)&&!RideShop.deadpoolKatanasUnlocked()){
+            label(g,"LOCKED",x+w/2,y+h/2-5,GOLD,w-8);
         }else if(p.category()==RideShop.Category.SABER){
             int size=Math.max(4,Math.min(h-6,w/2-5));
             for(int side=0;side<2;side++){
@@ -131,7 +133,7 @@ final class PartyRideShopScreen extends Screen {
         }else if(h>=46)label(g,status(p),cx,y+18,isOwned?CYAN:GOLD,w-12);
         boolean can=isOwned?(isFilm||p.category()!=RideShop.Category.SONG):CosmeticProfile.bingold()>=RideShop.price(p)||token;
         String action=isOwned?(isFilm?"OPEN COLLECTION":p.category()==RideShop.Category.SONG?"UNLOCKED":p.id().equals(RideShop.equipped(p.category()))?"EQUIPPED":"EQUIP"):"BUY • "+RideShop.price(p)+" B";
-        if(RideShop.registeredDeadpool(p)){can=RideShop.canUseTheme(RideScenery.DEADPOOL);action=can?"USE IN DEADPOOL":"REGISTERED";}
+        if(RideShop.registeredDeadpool(p)){can=RideShop.deadpoolKatanasUnlocked();action=can?"USE IN DEADPOOL":"ZERO-MISS CHALLENGE";}
         if(masked){can=token;action=token?"BUY • 0 B":"PLUNDER ONLY";}
         final int displayedPackCost=token?0:RideShop.price(p);
         if(pack){can=!isOwned&&(!masked||token)&&(token||CosmeticProfile.bingold()>=displayedPackCost);action=isOwned?"PACK OWNED":masked&&!token?"PLUNDER ONLY":"BUY PACK • "+displayedPackCost+" B";}

@@ -55,7 +55,8 @@ public final class PartyRhythmRide {
     private static int rideHudW=320,rideHudH=180;
     private static Set<Long> simultaneousNotes=Set.of();
     private static boolean paired(long ms){return simultaneousNotes.contains(ms);}
-    private static int noteColor(int lane,long ms){return paired(ms)?RideNoteVisual.BOTH_PURPLE:RideShop.blockColor(lane);}
+    private static int noteColor(int lane,long ms){return skinColor(lane,paired(ms));}
+    private static int skinColor(int lane,boolean pair){return RideCreativeTargets.color(RideShop.blockStyle(),lane,pair,RideShop.blockColor(0),RideShop.blockColor(1));}
     private static final long LEAD_MS=4500,COUNTDOWN_MS=3000;
     private static RideTuning tuning=RideTuning.DEFAULT;
     private static List<RideLyrics.Cue> lyrics=List.of();
@@ -1087,7 +1088,16 @@ public final class PartyRhythmRide {
         }
         if(watching){tickWatch(t);return;}
         if(calibrating||recording){BURSTS.removeIf(b->t-b.at()>400);if(t>=game.chart().durationMs()&&finishedAt==0){finishElapsed=t;finishedAt=System.currentTimeMillis();BURSTS.clear();restoreRideFov(mc);}return;}
-        if(t>=0&&finishedAt==0){game.tick(chartTime(t));BURSTS.removeIf(b->t-b.at()>400);if(game.finished()&&t>=game.chart().durationMs()){finishTheme=currentTheme();finishElapsed=t;finishedAt=System.currentTimeMillis();BURSTS.clear();restoreRideFov(mc);if(RideEndSequence.duration(finishTheme.name())==0)RhythmCelebration.start();publish(true);}else if(t-lastPublish>=1000){lastPublish=t;publish(false);}}
+        if(t>=0&&finishedAt==0){game.tick(chartTime(t));BURSTS.removeIf(b->t-b.at()>400);if(game.finished()&&t>=game.chart().durationMs()){
+            if(RideDeadpoolChallenge.SONG.equals(game.chart().id())&&!CosmeticProfile.deadpoolKatanasEarned()){
+                Song challengeSong=SONGS.get(game.chart().id());
+                if(challengeSong!=null&&RideDeadpoolChallenge.complete(game,challengeSong.audio(),!watching&&!calibrating&&!recording&&!lyricOnly()&&!preview)){
+                    if(CosmeticProfile.earnDeadpoolKatanas())notice("Deadpool Katanas unlocked! Zero misses in Bye Bye Bye.");
+                    else if(!CosmeticProfile.hasPermanentDeadpoolPack())notice("Zero-miss clear! Own the Deadpool Pack permanently to earn the katanas.");
+                    else notice("Zero-miss clear, but reward could not be saved. Please retry.");
+                }
+            }
+            finishTheme=currentTheme();finishElapsed=t;finishedAt=System.currentTimeMillis();BURSTS.clear();restoreRideFov(mc);if(RideEndSequence.duration(finishTheme.name())==0)RhythmCelebration.start();publish(true);}else if(t-lastPublish>=1000){lastPublish=t;publish(false);}}
         if(finishedAt>0&&System.currentTimeMillis()-finishedAt>30000)stop(false);
     }
     private static void tickWatch(long elapsed){
@@ -1193,7 +1203,7 @@ public final class PartyRhythmRide {
     }
 
     private static void rect(GuiGraphicsExtractor g,int x,int y,int w,int h,int color){if(w>0&&h>0)g.fill(x,y,x+w,y+h,color);}
-    private static int color(int lane){return lane==0?RED:BLUE;}
+    private static int color(int lane){return skinColor(lane,false);}
     private static double depth(long ms,long t){return Math.max(0,Math.min(1,(ms-t)/(double)lead()));}
     /** Perspective tunnel HUD, independent of wall occlusion. No camera movement or world packets. */
     private static void tunnel(GuiGraphicsExtractor g,int w,int h,long t){
@@ -1235,7 +1245,7 @@ public final class PartyRhythmRide {
         if(finishedAt==0)RidePassingProps.render2D(g,game.chart().id(),t,game.chart().durationMs(),scenery,w,h);
         long noteTime=chartTime(t);var visible=recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead());long[] nearest=RideNoteVisual.nearest(visible,noteTime,game.window());
         // Thin centered rings match the actual note center/size at the judgement instant.
-        for(int i=visible.size()-1;i>=0;i--){var n=visible.get(i);double k=RideNoteVisual.screenContactScale(n.ms(),noteTime,lead(),w,h),lit=RideNoteVisual.intensity(n.ms(),noteTime,lead(),game.window(),n.lane()<2&&nearest[n.lane()]==n.ms());int y=hy+(int)((nearY-hy)*k),x=cx+(int)((n.lane()==0?-1:1)*max*RideNoteVisual.SCREEN_LANE*k),s=Math.max(3,(int)(RideNoteVisual.screenSize(h)*k));int source=noteColor(n.lane(),n.ms()),c=RideNoteVisual.tint(source,lit);if(RideShop.bubbleBlocks())RideBubbleTargets.draw2D((a,b,ww,hh,cc)->rect(g,a,b,ww,hh,cc),x,y,s,c);else if(scenery==RideScenery.FRUITNINJA){if(paired(n.ms())){rect(g,x-s/2-2,y-s/2-2,s+4,s+4,source);}RidePremiumTargets.draw2D((a,b,ww,hh,cc)->rect(g,a,b,ww,hh,RideNoteVisual.tint(cc,lit)),x,y,s,RidePremiumTargets.fruit(n.ms(),n.lane()),source);}else{rect(g,x-s/2-2,y-s/2-2,s+4,s+4,0xff1c1e2d);rect(g,x-s/2,y-s/2,s,s,c);rect(g,x-s/2+2,y-s/2+2,Math.max(1,s-4),Math.max(1,s/6),RideNoteVisual.tint(WHITE,lit));}}
+        for(int i=visible.size()-1;i>=0;i--){var n=visible.get(i);double k=RideNoteVisual.screenContactScale(n.ms(),noteTime,lead(),w,h),lit=RideNoteVisual.intensity(n.ms(),noteTime,lead(),game.window(),n.lane()<2&&nearest[n.lane()]==n.ms());int y=hy+(int)((nearY-hy)*k),x=cx+(int)((n.lane()==0?-1:1)*max*RideNoteVisual.SCREEN_LANE*k),s=Math.max(3,(int)(RideNoteVisual.screenSize(h)*k));int source=noteColor(n.lane(),n.ms()),c=RideNoteVisual.tint(source,lit);if(RideShop.bubbleBlocks())RideBubbleTargets.draw2D((a,b,ww,hh,cc)->rect(g,a,b,ww,hh,cc),x,y,s,c);else if(RideCreativeTargets.supports(RideShop.blockStyle()))RideCreativeTargets.draw2D((a,b,ww,hh,cc)->rect(g,a,b,ww,hh,cc),RideShop.blockStyle(),x,y,s,c);else if(scenery==RideScenery.FRUITNINJA){if(paired(n.ms())){rect(g,x-s/2-2,y-s/2-2,s+4,s+4,source);}RidePremiumTargets.draw2D((a,b,ww,hh,cc)->rect(g,a,b,ww,hh,RideNoteVisual.tint(cc,lit)),x,y,s,RidePremiumTargets.fruit(n.ms(),n.lane()),source);}else{rect(g,x-s/2-2,y-s/2-2,s+4,s+4,0xff1c1e2d);rect(g,x-s/2,y-s/2,s,s,c);rect(g,x-s/2+2,y-s/2+2,Math.max(1,s-4),Math.max(1,s/6),RideNoteVisual.tint(WHITE,lit));}}
         for(int side=0;side<2;side++){int x=cx+(int)((side==0?-1:1)*max*RideNoteVisual.SCREEN_LANE),s=RideNoteVisual.screenSize(h)+8,cl=RideNoteVisual.beatCue(visible,side,noteTime)?WHITE:color(side);rect(g,x-s/2,nearY-s/2,s,2,cl);rect(g,x-s/2,nearY+s/2-2,s,2,cl);rect(g,x-s/2,nearY-s/2,2,s,cl);rect(g,x+s/2-2,nearY-s/2,2,s,cl);}
         for(Burst b:BURSTS){long age=t-b.at();if(age<0||age>400)continue;int x=cx+(int)((b.side()==0?-1:1)*max*RideNoteVisual.SCREEN_LANE*b.screenScale()),y=hy+(int)((nearY-hy)*b.screenScale()),s=10+(int)(age/12);int c=b.hit()?color(b.side()):0xff626076;rect(g,x-s,y-s,2*s,2,c);rect(g,x-s,y+s,2*s,2,c);rect(g,x-s,y-s,2,2*s,c);rect(g,x+s,y-s,2,2*s,c);
             if(!styledHits())rect(g,x-8,nearY+25-(int)(12*Math.sin(Math.PI*age/400)),16,18,b.hit()?c:0xff655d6b);}
@@ -1350,18 +1360,18 @@ public final class PartyRhythmRide {
         int line=h-19,y=Math.max(34,line-Math.min(48,Math.max(14,h/4)));
         int lw=Math.min(16,Math.max(7,w/9)),gap=3,half=lw+gap+2;
         g.fill(cx-half,y-2,cx+half,line+5,0xe9121826);
-        for(int lane=0;lane<2;lane++){int x=cx+(lane==0?-lw-gap:gap);g.fill(x,y,x+lw,line+4,lane==0?0xc85a2434:0xc81b4466);}
+        for(int lane=0;lane<2;lane++){int x=cx+(lane==0?-lw-gap:gap);g.fill(x,y,x+lw,line+4,0xc8000000|(RideNoteVisual.tint(color(lane),.4)&0xffffff));}
         long[] nearest={Long.MAX_VALUE,Long.MAX_VALUE};long now=chartTime(t);
         for(var n:game.visible(now,700)){
             if(n.lane()<0||n.lane()>1)continue;
             long dt=n.ms()-now;if(dt<0||dt>700)continue;
             int x=cx+(n.lane()==0?-lw-gap:gap),ny=Math.max(y,Math.min(line+2,line-(int)Math.round(dt*(line-y)/700.0)));
             nearest[n.lane()]=Math.min(nearest[n.lane()],n.ms());
-            g.fill(x+1,ny-2,x+lw-1,ny+3,0xff111520);g.fill(x+2,ny-1,x+lw-2,ny+2,paired(n.ms())?RideNoteVisual.BOTH_PURPLE:color(n.lane()));
+            g.fill(x+1,ny-2,x+lw-1,ny+3,0xff111520);g.fill(x+2,ny-1,x+lw-2,ny+2,noteColor(n.lane(),n.ms()));
         }
         g.fill(cx-half,line,cx+half,line+1,0xfff7f1da);
         if(nearest[0]!=Long.MAX_VALUE&&nearest[1]!=Long.MAX_VALUE&&nearest[0]==nearest[1]&&Math.min(nearest[0],nearest[1])-now<=280&&y>43)
-            g.centeredText(Minecraft.getInstance().font,Component.literal(aimPunch()?"2 TARGETS":"BOTH"),cx,y-10,RideNoteVisual.BOTH_PURPLE);
+            g.centeredText(Minecraft.getInstance().font,Component.literal(aimPunch()?"2 TARGETS":"BOTH"),cx,y-10,skinColor(0,true));
     }
     private static void lyricRecordingHud(GuiGraphicsExtractor g,long countdown){
         var mc=Minecraft.getInstance();int w=g.guiWidth(),h=g.guiHeight(),cx=w/2;
@@ -1451,7 +1461,7 @@ public final class PartyRhythmRide {
         if(t>=0)subtitleHud(g,t);
         if(t>=0)timingGuide(g,t);
         if(!session.isBlank()){int y=38;var rows=new ArrayList<>(SCORES.entrySet());rows.sort((a,b)->Integer.compare(b.getValue().score(),a.getValue().score()));for(var row:rows.stream().limit(5).toList()){String n=PartyRideInvites.inMatch(session)?PartyRideInvites.peerName(row.getKey()):PartyGamesRelayClient.players().stream().filter(p->p.id().equals(row.getKey())).map(p->p.name()).findFirst().orElse("Rider");g.text(mc.font,Component.literal(mc.font.plainSubstrByWidth(n+" "+row.getValue().score(),w/3)),4,y,WHITE);y+=11;}}
-        g.centeredText(mc.font,Component.literal(watching?"WATCH ONLY • /ride stop TO RETURN":recording?"CLICK RED OR BLUE ON THE BEAT • ENTER SAVE":calibrating?"←/→ delay • ↑/↓ speed • R reset • ENTER save":aimPunch()?"AIM AT EITHER COLOR • LEFT CLICK ON THE BEAT":"LEFT CLICK • RED    HIT ON WHITE RING    RIGHT CLICK • BLUE"),cx,h-10,WHITE);
+        g.centeredText(mc.font,Component.literal(watching?"WATCH ONLY • /ride stop TO RETURN":recording?"CLICK LEFT OR RIGHT ON THE BEAT • ENTER SAVE":calibrating?"←/→ delay • ↑/↓ speed • R reset • ENTER save":aimPunch()?"AIM AT EITHER COLOR • LEFT CLICK ON THE BEAT":"LEFT CLICK • LEFT    HIT ON WHITE RING    RIGHT CLICK • RIGHT"),cx,h-10,WHITE);
         statusHud(g,t);
     }
     /** Real world mode: geometry is camera-relative via the existing render stack. */
@@ -1513,9 +1523,9 @@ public final class PartyRhythmRide {
                     var target=RideAimPunch.target(n,noteTime,lead(),travel,HIT_PLANE,game.perfectWindow());
                     var p=target.center();float size=RideAimPunch.SIZE,depth=size; // keep target's original ray/scoring geometry
                     float x=(float)p.x()-size*.5f,y=(float)p.y()-size*.5f,z=(float)p.z()-depth*.5f;int col=RideNoteVisual.tint(noteColor(n.lane(),n.ms()),lit);
-                    if(RideShop.bubbleBlocks())RideBubbleTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->effects.add(new RenderBox(a0,b0,c0,w0,h0,d0,col0)),x,y,z,size,size,depth,col);else if(scenery==RideScenery.FRUITNINJA)RidePremiumTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->boxes.add(new RenderBox(a0,b0,c0,w0,h0,d0,RideNoteVisual.tint(col0,lit))),x,y,z,size,size,depth,RidePremiumTargets.fruit(n.ms(),n.lane()));
+                    if(RideShop.bubbleBlocks())RideBubbleTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->effects.add(new RenderBox(a0,b0,c0,w0,h0,d0,col0)),x,y,z,size,size,depth,col);else if(RideCreativeTargets.supports(RideShop.blockStyle()))RideCreativeTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->boxes.add(new RenderBox(a0,b0,c0,w0,h0,d0,col0)),RideShop.blockStyle(),x,y,z,size,size,depth,col);else if(scenery==RideScenery.FRUITNINJA)RidePremiumTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->boxes.add(new RenderBox(a0,b0,c0,w0,h0,d0,RideNoteVisual.tint(col0,lit))),x,y,z,size,size,depth,RidePremiumTargets.fruit(n.ms(),n.lane()));
                     else boxes.add(new RenderBox(x,y,z,size,size,depth,col));
-                    if(!RideShop.bubbleBlocks()){
+                    if(!RideShop.bubbleBlocks()&&!RideCreativeTargets.supports(RideShop.blockStyle())){
                     int edge=paired(n.ms())?col:RideNoteVisual.beatCue(n.ms(),noteTime)?WHITE:scenery==RideScenery.FRUITNINJA?col:RideNoteVisual.tint(0xff25314e,lit);
                     float rim=.035f,front=z-.005f;
                     boxes.add(new RenderBox(x,y,front,size,rim,.012f,edge));boxes.add(new RenderBox(x,y+size-rim,front,size,rim,.012f,edge));
@@ -1533,8 +1543,8 @@ public final class PartyRhythmRide {
                 float x=RideNoteVisual.center(n.lane())-size*.5f,y=RideNoteVisual.CLASSIC_Y-size*.5f;
                 double lit=RideNoteVisual.intensity(n.ms(),noteTime,lead(),game.window(),n.lane()<2&&nearest[n.lane()]==n.ms());
                 int col=RideNoteVisual.tint(noteColor(n.lane(),n.ms()),lit);
-                if(RideShop.bubbleBlocks())RideBubbleTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->effects.add(new RenderBox(a0,b0,c0,w0,h0,d0,col0)),x,y,z,size,size,cubeDepth,col);else if(scenery==RideScenery.FRUITNINJA)RidePremiumTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->boxes.add(new RenderBox(a0,b0,c0,w0,h0,d0,RideNoteVisual.tint(col0,lit))),x,y,z,size,size,cubeDepth,RidePremiumTargets.fruit(n.ms(),n.lane()));else boxes.add(new RenderBox(x,y,z,size,size,cubeDepth,col));
-                if(!RideShop.bubbleBlocks()){
+                if(RideShop.bubbleBlocks())RideBubbleTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->effects.add(new RenderBox(a0,b0,c0,w0,h0,d0,col0)),x,y,z,size,size,cubeDepth,col);else if(RideCreativeTargets.supports(RideShop.blockStyle()))RideCreativeTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->boxes.add(new RenderBox(a0,b0,c0,w0,h0,d0,col0)),RideShop.blockStyle(),x,y,z,size,size,cubeDepth,col);else if(scenery==RideScenery.FRUITNINJA)RidePremiumTargets.draw3D((a0,b0,c0,w0,h0,d0,col0)->boxes.add(new RenderBox(a0,b0,c0,w0,h0,d0,RideNoteVisual.tint(col0,lit))),x,y,z,size,size,cubeDepth,RidePremiumTargets.fruit(n.ms(),n.lane()));else boxes.add(new RenderBox(x,y,z,size,size,cubeDepth,col));
+                if(!RideShop.bubbleBlocks()&&!RideCreativeTargets.supports(RideShop.blockStyle())){
                 float rim=.032f,front=z-.005f;int fruitRim=(paired(n.ms())||scenery==RideScenery.FRUITNINJA)?col:RideNoteVisual.tint(0xff303044,lit);boxes.add(new RenderBox(x,y,front,size,rim,.008f,fruitRim));
                 boxes.add(new RenderBox(x,y+size-rim,front,size,rim,.008f,(paired(n.ms())||scenery==RideScenery.FRUITNINJA)?col:RideNoteVisual.tint(0xffe6edff,lit)));
                 boxes.add(new RenderBox(x,y,front,rim,size,.008f,(paired(n.ms())||scenery==RideScenery.FRUITNINJA)?col:RideNoteVisual.tint(0xffb9c8ec,lit)));boxes.add(new RenderBox(x+size-rim,y,front,rim,size,.008f,(paired(n.ms())||scenery==RideScenery.FRUITNINJA)?col:RideNoteVisual.tint(0xffb9c8ec,lit)));}

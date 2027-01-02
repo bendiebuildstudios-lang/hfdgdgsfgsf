@@ -20,12 +20,16 @@ final class RideShop {
         new Product("ride_block_glass",Category.BLOCK,"Ice & Ruby","Deep jewel-tone targets",140,0xffe32355,0xff168fde,null,""),
         new Product("ride_block_neon",Category.BLOCK,"Neon Blocks","Vivid illuminated targets",170,0xffff2359,0xff00d7ff,null,""),
         new Product(RideBubbleTargets.ID,Category.BLOCK,"Bubble Blocks","Round translucent targets in any environment",280,0xffff668c,0xff52c9ff,null,""),
+        new Product("ride_block_crystal",Category.BLOCK,"Crystal Shards","Faceted luminous crystal targets",340,0xff49e2ba,0xffa77bff,null,""),
+        new Product("ride_block_citrus",Category.BLOCK,"Citrus Slices","Bright rounded citrus targets",260,0xffb7eb48,0xffff9a37,null,""),
+        new Product("ride_block_star",Category.BLOCK,"Starbursts","Five-point sparkling targets",420,0xff7773f7,0xffffcc49,null,""),
+        new Product("ride_block_sweets",Category.BLOCK,"Sweet Treats","Wrapped candy-shaped targets",300,0xffff80b8,0xff67ebc4,null,""),
         new Product("ride_environment_classic",Category.ENVIRONMENT,"Free Environments","All twelve original views stay free",0,0xff656883,0xff58c8dd,null,""),
         new Product("ride_environment_underwater",Category.ENVIRONMENT,"Underwater","Original underwater environment • already available",0,0xff4b9ba8,0xff77ddcf,RideScenery.UNDERWATER,""),
         new Product("ride_environment_nebula",Category.ENVIRONMENT,"Nebula UFO","UFO view with a moving star field",180,0xffab72ed,0xff78efd5,RideScenery.UFO,""),
         new Product("ride_environment_laser",Category.ENVIRONMENT,"Laser Festival","Synced Lights with colored light bars",220,0xffff75ac,0xff53d7e9,RideScenery.MEGAPARTY,""),
         new Product("ride_environment_aurora",Category.ENVIRONMENT,"Aurora Snowland","Winter sky with an aurora curtain",180,0xff91eac6,0xff9d8cff,RideScenery.WINTER,""),
-        new Product("ride_environment_deadpool",Category.ENVIRONMENT,"Deadpool Pack","Includes Bye Bye Bye, Deadpool scenery and virtual katanas",5000,0xffca3449,0xff26232e,RideScenery.DEADPOOL,""),
+        new Product("ride_environment_deadpool",Category.ENVIRONMENT,"Deadpool Pack","Bye Bye Bye and Deadpool scenery • earn katanas with a zero-miss clear",5000,0xffca3449,0xff26232e,RideScenery.DEADPOOL,""),
         new Product("ride_environment_fruitninja",Category.ENVIRONMENT,"Fruit Ninja","Premium fruit-slicing ride • knives and varied fruit",2200,0xffea6c42,0xff68b64e,RideScenery.FRUITNINJA,"")
     );
     static final int DEFAULT_SONG_PRICE=100;
@@ -37,10 +41,9 @@ final class RideShop {
     private static final String DEADPOOL_SNAPSHOT="ride_saber_deadpool_snapshot";
     static boolean registeredDeadpool(Product p){return p!=null&&p.id().equals(DEADPOOL_SNAPSHOT);}
     private static Product deadpoolSnapshot(){
-        if(!PartyRhythmRideCosmetics.hasDeadpoolSnapshot())return null;
         String red=PartyRhythmRideCosmetics.deadpoolName(0),blue=PartyRhythmRideCosmetics.deadpoolName(1);
-        String description=red.equals(blue)&&!red.isBlank()?red+" • both hands":(red.isBlank()?"Default":red)+" / "+(blue.isBlank()?"Default":blue);
-        return new Product(DEADPOOL_SNAPSHOT,Category.SABER,"Deadpool • Custom Katanas",description+" • registered held-item model, Deadpool only",0,0xffff355b,0xff31b8ff,null,"");
+        String description=deadpoolKatanasUnlocked()?(red.equals(blue)&&!red.isBlank()?red+" • both hands":(red.isBlank()?"Default":red)+" / "+(blue.isBlank()?"Default":blue))+" • Deadpool only":"Own the Deadpool Pack, then finish Bye Bye Bye with zero misses";
+        return new Product(DEADPOOL_SNAPSHOT,Category.SABER,"Deadpool • Katanas",description,0,0xffff355b,0xff31b8ff,null,"");
     }
     static List<Product> products(Category c){
         if(c==Category.SOUND)return RideHitSoundShop.products();
@@ -84,18 +87,20 @@ final class RideShop {
     static boolean isPack(Product p){return p!=null&&packMembers.containsKey(p.id());}
     static List<Product> members(Product p){return p==null?List.of():packMembers.getOrDefault(p.id(),List.of());}
     private static Map<String,Integer> packPrices(Product p){var prices=new LinkedHashMap<String,Integer>();for(var m:members(p))prices.put(m.id(),m.price());return Map.copyOf(prices);}
-    static boolean masked(Product p){return isPack(p)?members(p).stream().anyMatch(m->!owned(m)&&CosmeticProfile.rideTestMasked(m.id())):CosmeticProfile.rideTestMasked(p.id());}
-    static boolean owned(Product p){return isPack(p)?members(p).stream().allMatch(RideShop::owned):p.price()==0||CosmeticProfile.isOwned(p.id());}
+    static boolean masked(Product p){if(registeredDeadpool(p))return false;return isPack(p)?members(p).stream().anyMatch(m->!owned(m)&&CosmeticProfile.rideTestMasked(m.id())):CosmeticProfile.rideTestMasked(p.id());}
+    static boolean owned(Product p){if(registeredDeadpool(p))return deadpoolKatanasUnlocked();return isPack(p)?members(p).stream().allMatch(RideShop::owned):p.price()==0||CosmeticProfile.isOwned(p.id());}
     static boolean songUnlocked(String id){if(id!=null&&PartyRhythmRide.disneyTheme(id)==RideScenery.DEADPOOL)return canUseTheme(RideScenery.DEADPOOL);return "practice".equals(id)||id!=null&&(PartyRhythmRide.disneyTheme(id)!=null||CosmeticProfile.isOwned(entitlementByChart.getOrDefault(id,"ride_song_"+id)));}
     static int price(Product p){if(isPack(p)){int price=CosmeticProfile.rideSongPackPrice(packPrices(p));return price<0?Integer.MAX_VALUE:price;}return p.price()==0?0:CosmeticProfile.shopPrice(p.id(),p.price());}
     static String equipped(Category c){return CosmeticProfile.rideEquipment(key(c),"ride_"+key(c)+"_classic");}
     static Product premiumTheme(RideScenery theme){return theme==RideScenery.DEADPOOL?product("ride_environment_deadpool"):theme==RideScenery.FRUITNINJA?product("ride_environment_fruitninja"):null;}
     static boolean canUseTheme(RideScenery theme){if(theme!=null&&theme.collectionOnly())return false;var p=premiumTheme(theme);return p==null||owned(p);}
-    static String weaponStyle(){var theme=PartyRhythmRide.currentTheme();return theme==RideScenery.DEADPOOL?"katana":theme==RideScenery.FRUITNINJA?"fruitknife":equipped(Category.SABER);}
+    static boolean deadpoolKatanasUnlocked(){return CosmeticProfile.deadpoolKatanasEarned()&&canUseTheme(RideScenery.DEADPOOL);}
+    static String weaponStyle(){var theme=PartyRhythmRide.currentTheme();return theme==RideScenery.DEADPOOL&&deadpoolKatanasUnlocked()?"katana":theme==RideScenery.FRUITNINJA?"fruitknife":equipped(Category.SABER);}
     static boolean customSaber(){return !weaponStyle().equals("ride_saber_classic");}
-    static int saberColor(int side){if(PartyRhythmRide.currentTheme().premium())return side==0?0xffff355b:0xff31b8ff;Product p=product(equipped(Category.SABER));return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
-    static boolean bubbleBlocks(){return RideBubbleTargets.ID.equals(equipped(Category.BLOCK));}
-    static int blockColor(int side){if(PartyRhythmRide.currentTheme().premium())return side==0?0xffff355b:0xff31b8ff;Product p=product(equipped(Category.BLOCK));return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
+    static int saberColor(int side){if(weaponStyle().equals("katana")||weaponStyle().equals("fruitknife"))return side==0?0xffff355b:0xff31b8ff;Product p=product(equipped(Category.SABER));return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
+    static String blockStyle(){return equipped(Category.BLOCK);}
+    static boolean bubbleBlocks(){return RideBubbleTargets.ID.equals(blockStyle());}
+    static int blockColor(int side){Product p=product(blockStyle());return p==null?(side==0?0xffff355b:0xff31b8ff):(side==0?p.red():p.blue());}
     static boolean activatePack(Product p,int displayedCost){
         if(!isPack(p)||PartyRhythmRide.active()||!p.equals(product(p.id())))return false;
         if(!CosmeticProfile.buyRideSongPack(packPrices(p),displayedCost))return false;
@@ -104,9 +109,8 @@ final class RideShop {
     static boolean activate(Product p){
         if(p==null||PartyRhythmRide.active())return false;
         if(isPack(p))return activatePack(p,CosmeticProfile.plunderSecondsRemaining()>0?0:price(p));
-        // Registered held snapshots are free and already active whenever Deadpool is the actual scenery.
-        // Never write the general saber equipment or charge Bingold for this local item.
-        if(registeredDeadpool(p))return PartyRhythmRideCosmetics.hasDeadpoolSnapshot()&&canUseTheme(RideScenery.DEADPOOL)&&PartyRhythmRide.selectTheme(RideScenery.DEADPOOL,RideScenery.Dimension.THREE_D);
+        // Earned katanas are a challenge reward, never a free purchase or token grant.
+        if(registeredDeadpool(p))return deadpoolKatanasUnlocked()&&PartyRhythmRide.selectTheme(RideScenery.DEADPOOL,RideScenery.Dimension.THREE_D);
         if(p.category()==Category.SONG&&owned(p))return true;
         // Buy or equip atomically in the same shared wallet, without changing pet equipment.
         if(!CosmeticProfile.buyRideItem(p.id(),key(p.category()),price(p)))return false;

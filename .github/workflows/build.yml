@@ -104,6 +104,8 @@ jobs:
           bash tests/ride-surface-flow-smoke.sh
           bash tests/ride-hud-swing-smoke.sh
           bash tests/ride-late-cutoff-smoke.sh
+          bash tests/ride-creative-targets-smoke.sh
+          bash tests/ride-deadpool-challenge-smoke.sh
           javac -d /tmp/ride-end src/main/java/uk/bendiebuildstudios/partygames/RideEndSequence.java tests/RideEndSequenceSmoke.java
           java -cp /tmp/ride-end uk.bendiebuildstudios.partygames.RideEndSequenceSmoke
           bash tests/ride-hit-sound-smoke.sh

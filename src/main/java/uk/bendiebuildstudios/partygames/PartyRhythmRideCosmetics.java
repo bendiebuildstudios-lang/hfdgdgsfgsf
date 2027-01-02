@@ -49,7 +49,7 @@ public final class PartyRhythmRideCosmetics {
         config=next;refreshWorld(mc);int group=deadpool?1:0;
         for(int i=0;i<2;i++)if(side==-1||side==i){decoded[group][i]=snapshot.live().copyWithCount(1);retryAt[group][i]=0;}
         String hands=side==-1?"both hands":SIDES[side]+" hand";
-        return feedback(src,deadpool?"Saved Deadpool "+hands+": "+name+" • applies only in Deadpool and appears in the Saber shop.":"Saved "+SIDES[side]+" ride cosmetic: "+name+" • complete model retained.",true);
+        return feedback(src,deadpool?"Saved Deadpool "+hands+": "+name+" • model saved; usable in Deadpool after its zero-miss challenge.":"Saved "+SIDES[side]+" ride cosmetic: "+name+" • complete model retained.",true);
     }
     private static int clearDeadpool(FabricClientCommandSource src){
         if(!PartyGamesClient.authorizedDeveloper())return feedback(src,"Developer access required.",false);
@@ -57,7 +57,7 @@ public final class PartyRhythmRideCosmetics {
         RideSaberConfig.State next=config.set(true,-1,RideSaberConfig.EMPTY_SLOT);
         try{RideSaberConfig.save(FILE,next);}catch(Exception ex){return feedback(src,"Could not clear Deadpool cosmetic; previous items kept.",false);}
         config=next;for(int i=0;i<2;i++){decoded[1][i]=ItemStack.EMPTY;retryAt[1][i]=0;}
-        return feedback(src,"Deadpool custom katanas cleared. Default virtual blades restored; other saber cosmetics unchanged.",true);
+        return feedback(src,"Deadpool custom katana models cleared. Default katana models remain available after earning the challenge; other saber cosmetics unchanged.",true);
     }
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(){return commands("setcosmetic");}
     public static LiteralArgumentBuilder<FabricClientCommandSource> commands(String literal){

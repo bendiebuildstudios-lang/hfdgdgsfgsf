@@ -56,7 +56,7 @@ final class PartyCosmeticTransferScreen extends Screen {
                 String lane=i==0?"Red":"Blue";
                 add(out,group,"ride:"+i,PartyRhythmRideCosmetics.savedName(i),lane+" saber",PartyRhythmRideCosmetics.savedModel(i),null,null);
             }
-            if(PartyRhythmRideCosmetics.hasDeadpoolSnapshot())for(int i=0;i<2;i++)add(out,group,"deadpool:"+i,PartyRhythmRideCosmetics.deadpoolName(i),"Deadpool "+(i==0?"red":"blue")+" saber",PartyRhythmRideCosmetics.deadpoolModel(i),null,null);
+            if(RideShop.deadpoolKatanasUnlocked()&&PartyRhythmRideCosmetics.hasDeadpoolSnapshot())for(int i=0;i<2;i++)add(out,group,"deadpool:"+i,PartyRhythmRideCosmetics.deadpoolName(i),"Deadpool "+(i==0?"red":"blue")+" saber",PartyRhythmRideCosmetics.deadpoolModel(i),null,null);
             for(var prop:RidePassingProps.catalog())add(out,group,"rideprop:"+prop.id(),prop.name(),"Passing prop • "+prop.songTitle(),prop.model(),null,null);
         }else if(group==Game.BINGO){
             for(var h:CosmeticProfile.customHats())add(out,group,"hat:"+h.id(),h.name(),"Pet hat • "+h.availability(),h.model(),null,h.id());

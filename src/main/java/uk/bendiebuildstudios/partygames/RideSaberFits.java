@@ -19,7 +19,7 @@ final class RideSaberFits {
     private static void load(){if(loaded)return;loaded=true;try{state=RideSaberFitData.load(FILE);}catch(Exception ex){failed=true;}}
     static RideSaberFitData.Fit get(boolean deadpool,int side){load();return state.get(deadpool,side);}
     static boolean previewActive(){return Minecraft.getInstance().gui.screen() instanceof PartyRideSaberFitScreen&&!PartyRhythmRide.active();}
-    static boolean currentDeadpool(){return previewActive()&&Minecraft.getInstance().gui.screen() instanceof PartyRideSaberFitScreen screen?screen.deadpool():PartyRhythmRide.currentTheme()==RideScenery.DEADPOOL;}
+    static boolean currentDeadpool(){return RideShop.deadpoolKatanasUnlocked()&&(previewActive()&&Minecraft.getInstance().gui.screen() instanceof PartyRideSaberFitScreen screen?screen.deadpool():PartyRhythmRide.currentTheme()==RideScenery.DEADPOOL);}
     static boolean set(boolean deadpool,int side,RideSaberFitData.Fit next){
         load();if(failed)return false;RideSaberFitData.State updated=state.with(deadpool,side,next);
         try{RideSaberFitData.save(FILE,updated);}catch(Exception ex){return false;}state=updated;return true;
@@ -36,6 +36,7 @@ final class RideSaberFits {
         float size=(float)f.scale();pose.scale(size,size,size);pose.translate(-anchorX,-anchorY,-anchorZ);return true;
     }
     private static int open(FabricClientCommandSource source,boolean deadpool,int side){
+        if(deadpool&&!RideShop.deadpoolKatanasUnlocked()){source.sendFeedback(Component.literal("§cOwn the Deadpool Pack and complete Bye Bye Bye with zero misses to unlock katanas."));return 0;}
         if(PartyRhythmRide.active()||PartyGameLeave.anyGame()){source.sendFeedback(Component.literal("§cStop the current game before adjusting sabers."));return 0;}
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null){source.sendFeedback(Component.literal("§cJoin a world to preview sabers."));return 0;}
         return PartyGamesClient.deferCommandScreen(()->Minecraft.getInstance().gui.setScreen(new PartyRideSaberFitScreen(deadpool,side)));
