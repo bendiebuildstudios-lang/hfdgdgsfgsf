@@ -630,12 +630,12 @@ public final class PartyRhythmRide {
             }
         }catch(Exception ignored){}
     }
-    static RideScenery currentTheme(){loadTheme();if(game!=null&&lockedDisneyTheme!=null)return lockedDisneyTheme==RideScenery.MEGAPARTY&&dimension!=RideScenery.Dimension.TWO_D&&!lightTimeline.authored()?RideScenery.IMMERSIVE:lockedDisneyTheme;if(theme.premium()){long now=System.currentTimeMillis();if(now>=nextPremiumThemeCheck){nextPremiumThemeCheck=now+1000;if(!RideShop.canUseTheme(theme))theme=RideScenery.WORLD;}}return game!=null&&theme==RideScenery.MEGAPARTY&&dimension!=RideScenery.Dimension.TWO_D&&!lightTimeline.authored()?RideScenery.IMMERSIVE:theme;}
+    static RideScenery currentTheme(){loadTheme();if(game!=null&&lockedDisneyTheme!=null)return lockedDisneyTheme==RideScenery.MEGAPARTY&&dimension!=RideScenery.Dimension.TWO_D&&!lightTimeline.authored()?RideScenery.IMMERSIVE:lockedDisneyTheme;if(RideShop.requiresPurchase(theme)){long now=System.currentTimeMillis();if(now>=nextPremiumThemeCheck){nextPremiumThemeCheck=now+1000;if(!RideShop.canUseTheme(theme))theme=RideScenery.WORLD;}}return game!=null&&theme==RideScenery.MEGAPARTY&&dimension!=RideScenery.Dimension.TWO_D&&!lightTimeline.authored()?RideScenery.IMMERSIVE:theme;}
     static boolean immersive(){loadTheme();return effectiveImmersive();}
     static RideScenery.Dimension currentDimension(){loadTheme();var song=SONGS.get(selectedSong);var visual=game!=null?disneyTheme(game.chart().id()):song==null?null:RideDisneyCollection.theme(song.id(),song.title(),song.artist());return visual!=null&&dimension!=RideScenery.Dimension.TWO_D?RideScenery.Dimension.THREE_D:dimension;}
     static boolean selectTheme(RideScenery value){return selectTheme(value,currentDimension());}
     static boolean selectTheme(RideScenery value,RideScenery.Dimension mode){if(value==null||mode==null||value.collectionOnly()||!RideShop.canUseTheme(value)||!value.supportsDimension(mode))return false;return saveTheme(value,mode);}
-    static boolean selectDimension(RideScenery.Dimension mode){loadTheme();if(mode==null)return false;var selected=SONGS.get(selectedSong);RideScenery visual=game!=null?disneyTheme(game.chart().id()):selected==null?theme:RideDisneyCollection.theme(selected.id(),selected.title(),selected.artist());if(game!=null&&visual==null)visual=currentTheme();if(visual==null)visual=theme;if(!visual.supportsDimension(mode))return false;return saveTheme(theme,mode);}
+    static boolean selectDimension(RideScenery.Dimension mode){loadTheme();if(mode==null)return false;if(!RideShop.canUseTheme(theme))theme=RideScenery.WORLD;var selected=SONGS.get(selectedSong);RideScenery visual=game!=null?disneyTheme(game.chart().id()):selected==null?theme:RideDisneyCollection.theme(selected.id(),selected.title(),selected.artist());if(game!=null&&visual==null)visual=currentTheme();if(visual==null)visual=theme;if(!visual.supportsDimension(mode))return false;return saveTheme(theme,mode);}
     private static boolean saveTheme(RideScenery value,RideScenery.Dimension mode){
         loadTheme();Path tmp=null;
         try{
@@ -652,7 +652,7 @@ public final class PartyRhythmRide {
 
     static void toggleView(){loadTheme();if(!selectDimension(dimension==RideScenery.Dimension.TWO_D?RideScenery.Dimension.THREE_D:RideScenery.Dimension.TWO_D))notice("Could not save ride theme; previous theme kept.");}
     private static LiteralArgumentBuilder<FabricClientCommandSource> themeCommands(String name){
-        var command=ClientCommands.literal(name).executes(c->message(c.getSource(),"View: "+currentTheme().title+". Available: "+String.join(", ",RideScenery.names()),true));
+        var command=ClientCommands.literal(name).executes(c->message(c.getSource(),"View: "+currentTheme().title+". Available: "+String.join(", ",RideShop.availableThemeNames()),true));
         for(RideScenery.Dimension mode:RideScenery.Dimension.values())if(mode==RideScenery.Dimension.TWO_D||mode==RideScenery.Dimension.THREE_D)command.then(ClientCommands.literal(mode.title.toLowerCase(Locale.ROOT).replace(" ","")).executes(c->selectDimension(mode)?message(c.getSource(),"Ride environment: "+currentTheme().title+" • "+mode.title,true):message(c.getSource(),"Could not save ride environment.",false)));
         for(RideScenery value:RideScenery.values())if(!value.collectionOnly())command.then(ClientCommands.literal(value.id()).executes(c->{if(!RideShop.canUseTheme(value)){RideShop.open(value);return message(c.getSource(),"Unlock this premium environment in the Rhythm Ride shop.",false);}return selectTheme(value)?message(c.getSource(),"Ride theme: "+value.title+". Song and timing unchanged.",true):message(c.getSource(),"Could not save ride theme; previous theme kept.",false);}));
         command.then(ClientCommands.literal("fruit_ninja").executes(c->{if(!RideShop.canUseTheme(RideScenery.FRUITNINJA)){RideShop.open(RideScenery.FRUITNINJA);return message(c.getSource(),"Unlock this premium environment in the Rhythm Ride shop.",false);}return selectTheme(RideScenery.FRUITNINJA)?message(c.getSource(),"Ride theme: Fruit Ninja.",true):message(c.getSource(),"Could not save environment.",false);}));
@@ -927,6 +927,7 @@ public final class PartyRhythmRide {
         GameViewOverrides.release("ride",mc);
     }
     private static void install(Song s,Difficulty d,Arena a,String id,String host,long wall){
+        loadTheme();if(!RideShop.canUseTheme(theme))theme=RideScenery.WORLD;
         lockedDisneyTheme=RideDisneyCollection.theme(s.id(),s.title(),s.artist());
         boolean filmRide=lockedDisneyTheme!=null;if(filmRide&&filmPartyLights(s.id()))lockedDisneyTheme=RideScenery.MEGAPARTY;else if(filmRide)lockedDisneyTheme=filmView(s.id());
         watching=false;watchIndex=0;if(filmRide&&dimension!=RideScenery.Dimension.TWO_D){dimension=RideScenery.Dimension.THREE_D;immersive=false;}if(lockedDisneyTheme==null&&!theme.supportsDimension(dimension)){dimension=theme.supportsDimension(RideScenery.Dimension.THREE_D)?RideScenery.Dimension.THREE_D:theme.legacyDimension();immersive=dimension==RideScenery.Dimension.TWO_D;}activeControl=forDifficulty(d,currentControlMode());

@@ -22,7 +22,7 @@ python3 - <<'PY'
 from pathlib import Path
 p=Path('src/main/java/uk/bendiebuildstudios/partygames')
 profile=(p/'CosmeticProfile.java').read_text();shop=(p/'RideShop.java').read_text();screen=(p/'PartyRideShopScreen.java').read_text();core=(p/'PartyRhythmRide.java').read_text();fits=(p/'RideSaberFits.java').read_text();transfer=(p/'PartyCosmeticTransferScreen.java').read_text()
-assert 'if(!permanentOwned(RideDeadpoolChallenge.PACK)||deadpoolKatanasEarned())return false;' in profile
+assert 'if(!permanentOwned("ride_environment_deadpool")||deadpoolKatanasEarned())return false;' in profile
 assert 'ride.challenge.deadpoolKatanas' in profile and 'if(save()){rideOwnershipEpoch++;return true;}' in profile
 assert 'if(registeredDeadpool(p))return deadpoolKatanasUnlocked()' in shop
 assert 'theme==RideScenery.DEADPOOL&&deadpoolKatanasUnlocked()?"katana"' in shop

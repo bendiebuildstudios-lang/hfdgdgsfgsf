@@ -25,7 +25,7 @@ final class RideShop3DPreviewScreen extends Screen {
     private boolean cachedDetailed;
     RideShop3DPreviewScreen(Screen parent,RideShop.Product product){
         super(Component.literal("3D scenery preview"));this.parent=parent;
-        choices=product.baseTheme()!=null?List.of(product.baseTheme()):Arrays.stream(RideScenery.values()).filter(t->!t.premium()&&!t.collectionOnly()).toList();
+        choices=product.baseTheme()!=null?List.of(product.baseTheme()):Arrays.stream(RideScenery.values()).filter(t->!RideShop.requiresPurchase(t)&&!t.collectionOnly()).toList();
         if(!choices.isEmpty())detailed=!theme().supportsDimension(RideScenery.Dimension.THREE_D);
     }
     static boolean available(RideShop.Product p){return p!=null&&(p.category()==RideShop.Category.ENVIRONMENT||p.category()==RideShop.Category.SONG&&p.baseTheme()!=null);}

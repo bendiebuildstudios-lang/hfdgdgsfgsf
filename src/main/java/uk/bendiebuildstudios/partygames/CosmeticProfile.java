@@ -311,10 +311,10 @@ public final class CosmeticProfile {
     }
     /** Permanent accomplishment, never granted by temporary Plunder or developer unlocks. */
     static synchronized boolean deadpoolKatanasEarned(){load();return Boolean.parseBoolean(DATA.getProperty("ride.challenge.deadpoolKatanas","false"));}
-    static synchronized boolean hasPermanentDeadpoolPack(){load();return permanentOwned(RideDeadpoolChallenge.PACK);}
+    static synchronized boolean hasPermanentDeadpoolPack(){load();return permanentOwned("ride_environment_deadpool");}
     static synchronized boolean earnDeadpoolKatanas(){
         load();expirePlunderTokenIfNeeded();
-        if(!permanentOwned(RideDeadpoolChallenge.PACK)||deadpoolKatanasEarned())return false;
+        if(!permanentOwned("ride_environment_deadpool")||deadpoolKatanasEarned())return false;
         String key="ride.challenge.deadpoolKatanas",previous=DATA.getProperty(key);DATA.setProperty(key,"true");
         if(save()){rideOwnershipEpoch++;return true;}
         if(previous==null)DATA.remove(key);else DATA.setProperty(key,previous);return false;

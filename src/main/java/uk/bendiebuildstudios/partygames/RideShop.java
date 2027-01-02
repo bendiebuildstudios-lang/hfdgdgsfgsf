@@ -24,11 +24,14 @@ final class RideShop {
         new Product("ride_block_citrus",Category.BLOCK,"Citrus Slices","Bright rounded citrus targets",260,0xffb7eb48,0xffff9a37,null,""),
         new Product("ride_block_star",Category.BLOCK,"Starbursts","Five-point sparkling targets",420,0xff7773f7,0xffffcc49,null,""),
         new Product("ride_block_sweets",Category.BLOCK,"Sweet Treats","Wrapped candy-shaped targets",300,0xffff80b8,0xff67ebc4,null,""),
-        new Product("ride_environment_classic",Category.ENVIRONMENT,"Free Environments","All twelve original views stay free",0,0xff656883,0xff58c8dd,null,""),
+        new Product("ride_environment_classic",Category.ENVIRONMENT,"Free Environments","Browse the included free worlds",0,0xff656883,0xff58c8dd,null,""),
         new Product("ride_environment_underwater",Category.ENVIRONMENT,"Underwater","Original underwater environment • already available",0,0xff4b9ba8,0xff77ddcf,RideScenery.UNDERWATER,""),
-        new Product("ride_environment_nebula",Category.ENVIRONMENT,"Nebula UFO","UFO view with a moving star field",180,0xffab72ed,0xff78efd5,RideScenery.UFO,""),
+        new Product("ride_environment_nebula",Category.ENVIRONMENT,"Nebula UFO","Unlock UFO Abduction with a moving star field",180,0xffab72ed,0xff78efd5,RideScenery.UFO,""),
         new Product("ride_environment_laser",Category.ENVIRONMENT,"Laser Festival","Synced Lights with colored light bars",220,0xffff75ac,0xff53d7e9,RideScenery.MEGAPARTY,""),
-        new Product("ride_environment_aurora",Category.ENVIRONMENT,"Aurora Snowland","Winter sky with an aurora curtain",180,0xff91eac6,0xff9d8cff,RideScenery.WINTER,""),
+        new Product("ride_environment_aurora",Category.ENVIRONMENT,"Aurora Snowland","Unlock Winter Wonderland with an aurora curtain",180,0xff91eac6,0xff9d8cff,RideScenery.WINTER,""),
+        new Product("ride_environment_candyland",Category.ENVIRONMENT,"Candyland","Colorful candy-studded landscape",420,0xffed8ec7,0xff80dfd1,RideScenery.CANDYLAND,""),
+        new Product("ride_environment_haunted",Category.ENVIRONMENT,"Haunted Mansion","Misty haunted grounds and gothic landmarks",560,0xff8e70c3,0xff76c8bb,RideScenery.HAUNTED,""),
+        new Product("ride_environment_nether",Category.ENVIRONMENT,"Nether","Fiery underground journey",700,0xffdb7248,0xffd8a061,RideScenery.NETHER,""),
         new Product("ride_environment_deadpool",Category.ENVIRONMENT,"Deadpool Pack","Bye Bye Bye and Deadpool scenery • earn katanas with a zero-miss clear",5000,0xffca3449,0xff26232e,RideScenery.DEADPOOL,""),
         new Product("ride_environment_fruitninja",Category.ENVIRONMENT,"Fruit Ninja","Premium fruit-slicing ride • knives and varied fruit",2200,0xffea6c42,0xff68b64e,RideScenery.FRUITNINJA,"")
     );
@@ -92,8 +95,10 @@ final class RideShop {
     static boolean songUnlocked(String id){if(id!=null&&PartyRhythmRide.disneyTheme(id)==RideScenery.DEADPOOL)return canUseTheme(RideScenery.DEADPOOL);return "practice".equals(id)||id!=null&&(PartyRhythmRide.disneyTheme(id)!=null||CosmeticProfile.isOwned(entitlementByChart.getOrDefault(id,"ride_song_"+id)));}
     static int price(Product p){if(isPack(p)){int price=CosmeticProfile.rideSongPackPrice(packPrices(p));return price<0?Integer.MAX_VALUE:price;}return p.price()==0?0:CosmeticProfile.shopPrice(p.id(),p.price());}
     static String equipped(Category c){return CosmeticProfile.rideEquipment(key(c),"ride_"+key(c)+"_classic");}
-    static Product premiumTheme(RideScenery theme){return theme==RideScenery.DEADPOOL?product("ride_environment_deadpool"):theme==RideScenery.FRUITNINJA?product("ride_environment_fruitninja"):null;}
-    static boolean canUseTheme(RideScenery theme){if(theme!=null&&theme.collectionOnly())return false;var p=premiumTheme(theme);return p==null||owned(p);}
+    static Product premiumTheme(RideScenery theme){String id=theme==null?null:RideWorldOffers.productId(theme.name());return id==null?null:product(id);}
+    static boolean requiresPurchase(RideScenery theme){return theme!=null&&RideWorldOffers.paid(theme.name());}
+    static boolean canUseTheme(RideScenery theme){return theme!=null&&RideWorldOffers.allowed(theme.name(),theme.collectionOnly(),CosmeticProfile::isOwned);}
+    static List<String> availableThemeNames(){return Arrays.stream(RideScenery.values()).filter(RideShop::canUseTheme).map(RideScenery::id).toList();}
     static boolean deadpoolKatanasUnlocked(){return CosmeticProfile.deadpoolKatanasEarned()&&canUseTheme(RideScenery.DEADPOOL);}
     static String weaponStyle(){var theme=PartyRhythmRide.currentTheme();return theme==RideScenery.DEADPOOL&&deadpoolKatanasUnlocked()?"katana":theme==RideScenery.FRUITNINJA?"fruitknife":equipped(Category.SABER);}
     static boolean customSaber(){return !weaponStyle().equals("ride_saber_classic");}
@@ -120,6 +125,7 @@ final class RideShop {
     }
     static void open(){open(null);}
     static void openLocker(){openLockerFrom(null);}
+    static void openEnvironmentsFrom(net.minecraft.client.gui.screens.Screen previous){if(PartyRhythmRide.active())return;PartyRhythmRide.refreshSongLibrary();Minecraft.getInstance().gui.setScreen(new PartyRideShopScreen(product("ride_environment_classic"),previous));}
     static void openLockerFrom(net.minecraft.client.gui.screens.Screen previous){if(PartyRhythmRide.active())return;PartyRhythmRide.refreshSongLibrary();Minecraft.getInstance().gui.setScreen(new PartyRideShopScreen(null,previous,true));}
     static void open(RideScenery theme){openFrom(null,theme);}
     static void openFrom(net.minecraft.client.gui.screens.Screen previous,RideScenery theme){if(PartyRhythmRide.active())return;PartyRhythmRide.refreshSongLibrary();Minecraft.getInstance().gui.setScreen(new PartyRideShopScreen(premiumTheme(theme),previous));}
