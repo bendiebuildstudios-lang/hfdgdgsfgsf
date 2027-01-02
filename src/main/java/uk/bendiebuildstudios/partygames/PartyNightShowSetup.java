@@ -673,6 +673,7 @@ public final class PartyNightShowSetup {
         var sec=ClientCommands.argument("seconds",IntegerArgumentType.integer(0,582)).executes(c->PartyNightShow.projectionPreview("",c.getSource(),IntegerArgumentType.getInteger(c,"seconds")*1000L)).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->PartyNightShow.projectionPreview(StringArgumentType.getString(c,"name"),c.getSource(),IntegerArgumentType.getInteger(c,"seconds")*1000L)));
         root.then(ClientCommands.literal("frame").then(sec));
         root.then(ClientCommands.literal("detail").executes(c->PartyNightShow.detailMode(0,c.getSource())).then(ClientCommands.argument("samples",IntegerArgumentType.integer(1,2)).executes(c->PartyNightShow.detailMode(IntegerArgumentType.getInteger(c,"samples"),c.getSource()))));
+        root.then(ClientCommands.literal("budget").executes(c->PartyNightShow.tileBudget(0,c.getSource())).then(ClientCommands.argument("tiles",IntegerArgumentType.integer(36000,48000)).executes(c->PartyNightShow.tileBudget(IntegerArgumentType.getInteger(c,"tiles"),c.getSource()))));
         root.then(ClientCommands.literal("hide").executes(c->{PartyNightShow.hideProjectionPreview();hideAlignmentOutline();return say(c.getSource(),"Projection preview hidden.",true);}));
         var size=ClientCommands.argument("factor",DoubleArgumentType.doubleArg(.2,2.5)).executes(c->projectionUpdate("",c.getSource(),p->p.size(DoubleArgumentType.getDouble(c,"factor")))).then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(names(),b)).executes(c->projectionUpdate(StringArgumentType.getString(c,"name"),c.getSource(),p->p.size(DoubleArgumentType.getDouble(c,"factor")))));
         root.then(ClientCommands.literal("scale").then(size));
@@ -937,7 +938,7 @@ public final class PartyNightShowSetup {
         try{
             var mask=s.markers().merge(a.glow,a.sea,a.sx,a.sy,a.sz);var expanded=TowerProjectionMarkers.expanded(mask,a.sx,a.sy,a.sz);
             int newGlow=mask.glowCount()-s.markers().glowCount(),newSea=mask.sea().size()-s.markers().sea().size();
-            notice("Merged mask preview: "+mask.glowCount()+" glowstone seeds ("+newGlow+" new), "+mask.sea().size()+" sea lanterns ("+newSea+" new); "+TowerProjectionMarkers.excludedCount(mask,a.sx,a.sy,a.sz)+" excluded in-bounds positions; "+(expanded==null?"over 45,000":expanded.size())+" eligible glowstone candidates after sea exclusions.");
+            notice("Merged mask preview: "+mask.glowCount()+" glowstone seeds ("+newGlow+" new), "+mask.sea().size()+" sea lanterns ("+newSea+" new); "+TowerProjectionMarkers.excludedCount(mask,a.sx,a.sy,a.sz)+" excluded in-bounds positions; "+(expanded==null?"over 90,000":expanded.size())+" eligible glowstone candidates after sea exclusions.");
             if(!a.capture)return;
             if(a.unknown>0||expanded==null){notice("Capture not saved: "+(a.unknown>0?"load the entire stage before capture":"45,000 inclusion-candidate limit exceeded; reduce radius")+". Existing masks unchanged.");return;}
             if(newGlow==0&&newSea==0){notice("No new verified markers; saved masks unchanged.");return;}

@@ -151,7 +151,7 @@ final class ShowCommands {
         addAliases(root,tower,false,"projection","drones","preshow","survey","hidearea","scan","scanvolume","scanarea","scancancel","surveyattach","surveybounds","resize","move","expand","center","watchradius","importstage","copyfrom","transferready","recover","export","listall");
         root.then(ClientCommands.literal("surveybounds").requires(source->PartyGamesClient.authorizedDeveloper())
             .then(ClientCommands.literal("crop").then(ClientCommands.argument("width",IntegerArgumentType.integer(1,256)).then(ClientCommands.argument("height",IntegerArgumentType.integer(1,256)).then(ClientCommands.argument("depth",IntegerArgumentType.integer(1,256)).then(nameArg(ShowCommands::saved,TOWER).executes(c->{Ref ref=resolve(c.getSource(),saved(),TOWER,name(c));return ref==null?0:local(dispatcher,c.getSource(),ShowCommandRouting.namedPath(ref,"surveybounds")+" crop "+IntegerArgumentType.getInteger(c,"width")+" "+IntegerArgumentType.getInteger(c,"height")+" "+IntegerArgumentType.getInteger(c,"depth"));})))))));
-        addAliases(root,tower.getChild("projection"),true,"markers","detail");
+        addAliases(root,tower.getChild("projection"),true,"markers","detail","budget");
         addAliases(root,theatre,false,"stage","backdrop","upper","mirror","decor","reference");
         addAliases(root,parade,false,"record","exitrecord","exitadd","exitclear","boundary","clubhouse","skin","warppoint","add","join","leave");
         var editor=dispatcher.getRoot().getChild("toweredit");if(editor!=null)root.then(alias("toweredit",editor,false));

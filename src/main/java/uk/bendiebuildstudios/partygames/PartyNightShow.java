@@ -27,6 +27,11 @@ import net.minecraft.util.RandomSource;
 public final class PartyNightShow {
     private static final long COUNTDOWN=4000,END=NightShowFrames.END_MS;
     private static final int FULL_BRIGHT=15728880,MAX_CELLS=4096,MAX_HD_CELLS=16384,MAX_SURFACE_CELLS=36000;
+    private static int surfaceTileBudget=MAX_SURFACE_CELLS;
+    static int tileBudget(int requested,FabricClientCommandSource src){
+        if(requested!=0){if(stage!=null||pending!=null)return feedback(src,"Stop the show before changing the tile budget.",false);surfaceTileBudget=Math.max(MAX_SURFACE_CELLS,Math.min(48000,requested));previewCellsStage=null;previewCoverageStage=null;detailStage=null;detailBucket=-1;}
+        return feedback(src,"Tower tile budget: "+surfaceTileBudget+" (plus up to "+TowerSideProjection.SIDE_RESERVE+" supplemental side tiles). Reset with /ashow budget 36000. Session-only; re-preview to compare.",true);
+    }
     private static final String TRACK="events/nightshow_avengers";
     private static final Identifier CANVAS=Identifier.fromNamespaceAndPath("partygames","textures/misc/nightshow_white.png");
     private static final Set<String> RETIRED=new LinkedHashSet<>();
@@ -466,13 +471,13 @@ public final class PartyNightShow {
     /** Explicit marker blocks prioritize real exposed face geometry. They never modify terrain or source colors. */
     private record MarkerPatch(TowerPerspectiveProjection.Face face,TowerPartialGeometry.Patch patch){}
     private record MarkerResult(List<Cell> cells,int added){}
-    private static MarkerResult markedCells(PartyNightShowSetup.Stage s,PartialShapes shapes,TowerHybridProjection.Plane plane,int w,int h,List<Cell> baseline,int budget){
+    private static MarkerResult markedCells(PartyNightShowSetup.Stage s,PartialShapes shapes,TowerHybridProjection.Plane plane,int w,int h,List<Cell> baseline,int tileLimit){
         var mask=s.markers();if(!mask.hasGlow())return new MarkerResult(baseline,0);
         var known=new HashSet<TowerPerspectiveProjection.Face>();if(!mask.only())for(Cell tile:baseline)if(tile.face()!=null)known.add(tile.face());
         var selected=new ArrayList<MarkerPatch>();int air=0,unknown=0,hidden=0,covered=0,outside=0;var eye=s.viewer();var c=s.center();
         int[][] dirs={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
         var candidates=TowerProjectionMarkers.expanded(mask,s.maxX()-s.minX()+1,s.height(),s.maxZ()-s.minZ()+1);
-        if(candidates==null){notice("Marker radius exceeds 45,000 candidates; reduce it. Existing projection retained.");return new MarkerResult(baseline,0);}
+        if(candidates==null){notice("Marker radius exceeds 90,000 candidates; reduce it. Existing projection retained.");return new MarkerResult(baseline,0);}
         for(int code:candidates){
             int x=s.minX()+TowerProjectionMarkers.x(code),y=s.minY()+TowerProjectionMarkers.y(code),z=s.minZ()+TowerProjectionMarkers.z(code);
             var boxes=shapes.sample(x,y,z);if(boxes==null){unknown++;continue;}if(boxes.isEmpty()){air++;continue;}
@@ -502,7 +507,7 @@ public final class PartyNightShow {
             }
             if(!exposed)hidden++;else if(hasCoverage)covered++;
         }
-        int slots=TowerProjectionMarkers.appendBudget(baseline.size(),MAX_SURFACE_CELLS,selected.size()).available();
+        int slots=TowerProjectionMarkers.appendBudget(baseline.size(),tileLimit,selected.size()).available();
         // Never remove pre-existing hybrid coverage. A seed pass may not take
         // previously lit faces away elsewhere; report the true remaining budget.
         var grouped=new LinkedHashMap<TowerPerspectiveProjection.Face,List<MarkerPatch>>();
@@ -512,13 +517,13 @@ public final class PartyNightShow {
         int skipped=choice.missedPatches();var chosen=choice.selected();int[] wanted=new int[chosen.size()];
         for(int i=0;i<chosen.size();i++)wanted[i]=Math.min(4,plane.subdivisions(chosen.get(i).face(),w,h));
         int[] counts=TowerPerspectiveProjection.budget(wanted,slots);
-        var out=new ArrayList<Cell>(Math.min(MAX_SURFACE_CELLS,baseline.size()+slots));out.addAll(baseline);double depth=s.projection().depth();
+        var out=new ArrayList<Cell>(Math.min(tileLimit,baseline.size()+slots));out.addAll(baseline);double depth=s.projection().depth();
         for(int i=0;i<chosen.size();i++){
             var mp=chosen.get(i);var f=mp.face();var patch=mp.patch();var u=f.uAxis();var v=f.vAxis();var origin=patch.center(f);int n=counts[i];if(n<=0)continue;
             float hu=(float)(patch.halfU()/n),hv=(float)(patch.halfV()/n);
             for(int j=0;j<n;j++)for(int k=0;k<n;k++){
                 var at=origin.add(u.mul(-patch.halfU()+(k+.5)*2*hu)).add(v.mul(-patch.halfV()+(j+.5)*2*hv));int pixel=plane.pixel(at,w,h);if(pixel<0)continue;
-                if(out.size()>=MAX_SURFACE_CELLS)break;
+                if(out.size()>=tileLimit)break;
                 out.add(new Cell((float)(at.x()+f.nx()*depth-c.x()),(float)(at.y()+f.ny()*depth-c.y()),(float)(at.z()+f.nz()*depth-c.z()),hu,hv,pixel,f.nx(),f.nz(),f.ny(),f,true));
             }
         }
@@ -526,7 +531,7 @@ public final class PartyNightShow {
         return new MarkerResult(List.copyOf(out),out.size()-baseline.size());
     }
     private static List<Cell> upperSideCells(PartyNightShowSetup.Stage s,PartialShapes shapes,TowerHybridProjection.Plane plane,int w,int h,List<Cell> baseline){
-        int sideLimit=TowerSideProjection.totalLimit(MAX_SURFACE_CELLS,TowerDetailAtlas.CAPACITY);int capacity=Math.max(0,sideLimit-baseline.size());var known=new HashSet<TowerPerspectiveProjection.Face>();
+        int sideLimit=TowerSideProjection.totalLimit(surfaceTileBudget,TowerDetailAtlas.CAPACITY);int capacity=Math.max(0,sideLimit-baseline.size());var known=new HashSet<TowerPerspectiveProjection.Face>();
         for(Cell cell:baseline)if(cell.face()!=null)known.add(cell.face());
         var point=s.sideViewer();var camera=TowerSideProjection.camera(new TowerPerspectiveProjection.Vec(point.x(),point.y(),point.z()),known,plane,w,h);
         if(camera==null){notice("Supplemental upper sideview could not frame loaded facade; existing tiles retained.");return baseline;}
@@ -554,7 +559,7 @@ public final class PartyNightShow {
             float hu=(float)(patch.halfU()/n),hv=(float)(patch.halfV()/n);for(int y=0;y<n;y++)for(int x=0;x<n;x++){var at=origin.add(u.mul(-patch.halfU()+(x+.5)*2*hu)).add(v.mul(-patch.halfV()+(y+.5)*2*hv));int pixel=plane.pixel(at,w,h);if(pixel<0||result.size()>=sideLimit)continue;
                 result.add(new Cell((float)(at.x()+face.nx()*depth-center.x()),(float)(at.y()+face.ny()*depth-center.y()),(float)(at.z()+face.nz()*depth-center.z()),hu,hv,pixel,face.nx(),face.nz(),face.ny(),face,true));}
         }
-        notice("Upper sideview: "+already+" already mapped faces; "+groups.size()+" new visible upper faces ("+east+" east), "+filtered+" filtered/blocked, "+choice.missedFaces()+" faces/"+choice.missedPatches()+" patches over budget. "+baseline.size()+" existing tiles retained, "+(result.size()-baseline.size())+" side tiles added (dedicated upper reserve "+(sideLimit-MAX_SURFACE_CELLS)+").");
+        notice("Upper sideview: "+already+" already mapped faces; "+groups.size()+" new visible upper faces ("+east+" east), "+filtered+" filtered/blocked, "+choice.missedFaces()+" faces/"+choice.missedPatches()+" patches over budget. "+baseline.size()+" existing tiles retained, "+(result.size()-baseline.size())+" side tiles added (dedicated upper reserve "+(sideLimit-surfaceTileBudget)+").");
         return List.copyOf(result);
     }
     private static List<Cell> hybridLayout(PartyNightShowSetup.Stage s,int w,int h){
@@ -562,10 +567,33 @@ public final class PartyNightShow {
         if(!hasMarkers&&s.sideViewer()==null)return hybridBaseLayout(s,w,h);
         if(level==null)return List.of();
         if(TowerSurveyEditor.surveyView()!=null){notice("Hide virtual survey to render explicit markers and sideview against actual loaded blocks.");return s.markers().only()?List.of():hybridBaseLayout(s,w,h);}
-        var baseline=s.markers().only()?List.<Cell>of():hybridBaseLayout(s,w,h);var shapes=new PartialShapes(level);var plane=hybridPlane(s);
-        if(hasMarkers)baseline=markedCells(s,shapes,plane,w,h,baseline,MAX_SURFACE_CELLS-baseline.size()).cells();
+        var fullBase=s.markers().only()?List.<Cell>of():hybridBaseLayout(s,w,h);var shapes=new PartialShapes(level);var plane=hybridPlane(s);
+        var baseline=fullBase;
+        if(hasMarkers){
+            // Preserve every original conforming tile. Explicitly wanted faces
+            // take precedence over speculative hybrid extras and the supplemental
+            // reserve; don't let generic coverage crowd out a captured glowstone face.
+            baseline=fullBase.stream().filter(tile->!tile.extra()).toList();
+            int limit=s.sideViewer()!=null&&!s.markers().only()?TowerSideProjection.totalLimit(surfaceTileBudget,TowerDetailAtlas.CAPACITY):surfaceTileBudget;
+            baseline=markedCells(s,shapes,plane,w,h,baseline,limit).cells();
+            if(!s.markers().only())baseline=appendGenericExtras(fullBase,baseline);
+        }
         if(s.sideViewer()!=null&&!s.markers().only())baseline=upperSideCells(s,shapes,plane,w,h,baseline);
         return baseline;
+    }
+    private static List<Cell> appendGenericExtras(List<Cell> source,List<Cell> preferred){
+        var known=new HashSet<TowerPerspectiveProjection.Face>();
+        for(var cell:preferred)if(cell.face()!=null)known.add(cell.face());
+        var groups=new LinkedHashMap<TowerPerspectiveProjection.Face,List<Cell>>();
+        for(var cell:source)if(cell.extra()&&cell.face()!=null&&!known.contains(cell.face()))
+            groups.computeIfAbsent(cell.face(),f->new ArrayList<>()).add(cell);
+        var out=new ArrayList<Cell>(preferred);int skipped=0,added=0;
+        for(var group:groups.values()){
+            if(out.size()+group.size()>surfaceTileBudget){skipped+=group.size();continue;}
+            out.addAll(group);added+=group.size();
+        }
+        if(skipped>0)notice("Glowstone priority: "+preferred.size()+" original/wanted tiles retained; "+added+" generic tiles added, "+skipped+" generic tiles omitted to keep explicit wanted surfaces first.");
+        return List.copyOf(out);
     }
     private static List<Cell> hybridBaseLayout(PartyNightShowSetup.Stage s,int w,int h){
         var baseline=conformingLayout(s,w,h);var settings=s.projection().hybrid();

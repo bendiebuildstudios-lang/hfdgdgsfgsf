@@ -1,7 +1,7 @@
 package uk.bendiebuildstudios.partygames;
 /** Padded four-sample tile addresses. One physical quad uses the interior two-by-two pixels. */
 final class TowerDetailAtlas {
-    static final int WIDTH=1024,HEIGHT=576,CELL=4,COLUMNS=WIDTH/CELL,CAPACITY=COLUMNS*(HEIGHT/CELL);
+    static final int WIDTH=1024,HEIGHT=768,CELL=4,COLUMNS=WIDTH/CELL,CAPACITY=COLUMNS*(HEIGHT/CELL);
     private TowerDetailAtlas(){}
     static int tileX(int i){return (i%COLUMNS)*CELL;}
     static int tileY(int i){return (i/COLUMNS)*CELL;}

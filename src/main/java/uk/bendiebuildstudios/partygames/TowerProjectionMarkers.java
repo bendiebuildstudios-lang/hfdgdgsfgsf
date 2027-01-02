@@ -2,7 +2,7 @@ package uk.bendiebuildstudios.partygames;
 import java.util.*;
 /** Stage-relative explicit surface markers. No world ID or absolute coordinates in the mask. */
 final class TowerProjectionMarkers {
-    static final int MAX_MARKERS=12000,MAX_CANDIDATES=45000;
+    static final int MAX_MARKERS=12000,MAX_CANDIDATES=90000;
     static final int SEA_RADIUS=4, MAX_MARGIN=8;
     record Seed(int x,int y,int z){
         Seed {if(x< -MAX_MARGIN||y< -MAX_MARGIN||z< -MAX_MARGIN||x>255+MAX_MARGIN||y>255+MAX_MARGIN||z>255+MAX_MARGIN)throw new IllegalArgumentException("Marker outside supported stage margin");}
