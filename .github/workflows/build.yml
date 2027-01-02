@@ -153,6 +153,12 @@ jobs:
           done
           exit 1
 
+      - name: Verify shared chart library and hit volume
+        run: |
+          bash tests/ride-song-library-smoke.sh
+          javac -d /tmp/ride-hit-gain src/main/java/uk/bendiebuildstudios/partygames/RideHitGain.java tests/RideHitGainSmoke.java
+          java -cp /tmp/ride-hit-gain uk.bendiebuildstudios.partygames.RideHitGainSmoke
+
       - name: Verify playable mod JAR
         id: verify
         shell: bash

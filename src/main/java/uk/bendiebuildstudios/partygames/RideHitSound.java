@@ -20,7 +20,7 @@ final class RideHitSound {
     private static final int MAX_FILE=2*1024*1024,MAX_PCM=768000,MAX_MS=2000;
     private static long generation;
     private static List<Clip> clips=List.of();
-    private static int next;
+    private static int next,readyPercent;
     private static boolean loading;
     private static String ready="";
     private RideHitSound(){}
@@ -47,14 +47,14 @@ final class RideHitSound {
     static synchronized void clear(){
         generation++;ready="";loading=false;next=0;for(Clip c:clips)try{c.stop();c.close();}catch(RuntimeException ignored){}clips=List.of();
     }
-    static void prepare(String name,Consumer<String> notice){
+    static void prepare(String name,int percent,Consumer<String> notice){
         final long token;synchronized(RideHitSound.class){clear();if(name==null||name.isBlank())return;token=++generation;loading=true;}
         Minecraft mc=Minecraft.getInstance();
         CompletableFuture.supplyAsync(()->{
             try{
                 Path p=checked(name);byte[] bytes;try(InputStream in=Files.newInputStream(p,LinkOption.NOFOLLOW_LINKS)){bytes=in.readNBytes(MAX_FILE+1);}
                 if(bytes.length==0||bytes.length>MAX_FILE)throw new IOException("Effect missing or larger than 2 MB");
-                Pcm pcm=name.toLowerCase(Locale.ROOT).endsWith(".ogg")?ogg(bytes):wav(bytes);
+                Pcm pcm=name.toLowerCase(Locale.ROOT).endsWith(".ogg")?ogg(bytes):wav(bytes);RideHitGain.apply(pcm.data(),percent);
                 ArrayList<Clip> opened=new ArrayList<>();
                 try{for(int i=0;i<3;i++){Clip clip=null;try{clip=AudioSystem.getClip();clip.open(pcm.format(),pcm.data(),0,pcm.data().length);opened.add(clip);}catch(Exception ex){if(clip!=null)clip.close();if(opened.isEmpty())throw ex;break;}}return List.copyOf(opened);}
                 catch(Exception ex){for(Clip clip:opened)clip.close();throw ex;}
@@ -63,18 +63,16 @@ final class RideHitSound {
             synchronized(RideHitSound.class){
                 if(token!=generation){if(result!=null)for(Clip clip:result)clip.close();return;}
                 loading=false;if(error!=null){notice.accept("Custom hit sound unavailable; using built-in effect.");return;}
-                clips=result;ready=name;next=0;notice.accept("Custom hit sound ready: "+name);
+                clips=result;ready=name;readyPercent=percent;next=0;notice.accept("Custom hit sound ready: "+name);
             }
         }));
     }
     /** Does not perform file I/O, allocate PCM, or decode on the hit path. */
     static synchronized boolean play(String name,int percent){
-        if(!name.equals(ready)||clips.isEmpty()||percent<=0)return false;
+        if(!name.equals(ready)||clips.isEmpty()||percent<=0||percent!=readyPercent)return false;
         Clip picked=null;for(int i=0;i<clips.size();i++){Clip candidate=clips.get((next+i)%clips.size());if(!candidate.isRunning()){picked=candidate;next=(next+i+1)%clips.size();break;}}
         if(picked==null){picked=clips.get(next);next=(next+1)%clips.size();}
         try{
-            if(picked.isControlSupported(FloatControl.Type.MASTER_GAIN)){FloatControl gain=(FloatControl)picked.getControl(FloatControl.Type.MASTER_GAIN);float db=(float)(20*Math.log10(percent/100d));gain.setValue(Math.max(gain.getMinimum(),Math.min(db,gain.getMaximum())));}
-            else if(percent<100)return false; // don't bypass the requested volume
             picked.stop();picked.setFramePosition(0);picked.start();return true;
         }catch(RuntimeException ex){return false;}
     }

@@ -35,7 +35,7 @@ public final class PartyRhythmRide {
     private static final Path TUNING_FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride-tuning.json");
     private static final Path HIT_SOUND_FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride-hit-sound.json");
     private static boolean hitSoundLoaded;
-    private static final int DEFAULT_HIT_SOUND=65;
+    private static final int DEFAULT_HIT_SOUND=100;
     private static int hitSoundVolume=DEFAULT_HIT_SOUND;
     private static String customHitSound="";
     private static final Path LYRIC_CHANNEL_OFFSET_FILE=FabricLoader.getInstance().getConfigDir().resolve("partygames-ride-lyric-channel-offsets.json");
@@ -130,6 +130,8 @@ public final class PartyRhythmRide {
             preview=true;return message(src,"Saved "+a.name()+". Face down the empty room while seated. Virtual track preview enabled.",true);
         }catch(Exception e){return message(src,"Could not save ride: "+e.getMessage(),false);}
     }
+    static List<String> arenaNames(){loadMaps();return ARENAS.values().stream().filter(a->a.scope().equals(scope())).map(Arena::name).sorted(String.CASE_INSENSITIVE_ORDER).toList();}
+    static boolean selectArena(String name){if(active())return false;loadMaps();String k=key(name);Arena a=ARENAS.get(k);if(a==null||!a.scope().equals(scope()))return false;String before=selectedArena;selectedArena=k;try{saveMaps();return true;}catch(Exception e){selectedArena=before;notice("Could not save selected arena.");return false;}}
     static String arenaName(){Arena a=current();return a==null?"Temporary practice seat":a.name();}
     static boolean warp(){Arena a=current();var p=Minecraft.getInstance().player;if(a==null||a.warp().isBlank()||p==null){notice("No warp set for this ride.");return false;}p.connection.sendCommand("warp "+a.warp());return true;}
     static void nextArena(){loadMaps();List<Arena> list=ARENAS.values().stream().filter(v->v.scope().equals(scope())).toList();if(list.isEmpty())return;int i=list.indexOf(current());selectedArena=key(list.get((i+1)%list.size()).name());}
@@ -256,6 +258,7 @@ public final class PartyRhythmRide {
     }
     static String tuningLabel(){if(SONGS.isEmpty())reloadSongs();return "Offset "+tuneFor(selectedSong).label()+" • CALIBRATE to adjust";}
     static boolean recordChart(Difficulty d){
+        if(!PartyGamesClient.authorizedDeveloper()){notice("Admin only.");return false;}
         if(SONGS.isEmpty())reloadSongs();Song s=SONGS.get(selectedSong);
         if(s==null||s.charts().containsKey(d)){notice("Choose a difficulty which has no chart yet.");return false;}
         if(s.audio().isBlank()){notice("This song has no supplied playback audio to record against.");return false;}
@@ -512,6 +515,7 @@ public final class PartyRhythmRide {
         RECORDED.add(new RhythmEngine.Note(time,side));BURSTS.add(new Burst(side,time,true));if(BURSTS.size()>24)BURSTS.remove(0);
     }
     static boolean calibrate(Difficulty d){
+        if(!PartyGamesClient.authorizedDeveloper()){notice("Admin only.");return false;}
         if(!launch(d,false))return false;calibrating=true;calibrationKeys=0;return true;
     }
     private static void saveCalibration(){
@@ -606,10 +610,16 @@ public final class PartyRhythmRide {
         }catch(Exception ignored){}
     }
     private static final Path IMPORT_DIR=CHART_DIR.resolve("imports");
-    private static boolean importing;
+    private static boolean importing,librarySyncing;
+    static boolean librarySyncing(){return librarySyncing;}
+    static boolean syncLibrary(){
+        if(active()||importing||librarySyncing){notice("Stop the ride or import before syncing songs.");return false;}
+        librarySyncing=true;Minecraft mc=Minecraft.getInstance();notice("Checking the shared authorized chart library...");
+        java.util.concurrent.CompletableFuture.supplyAsync(()->{try{return RideSongLibrary.sync(CHART_DIR);}catch(Exception e){throw new java.util.concurrent.CompletionException(e);}}).whenComplete((result,error)->mc.execute(()->{librarySyncing=false;if(error!=null){notice("Library sync failed; existing songs kept.");return;}if(game==null)reloadSongs();notice("Library synced: "+result.count()+" authorized charts. Local songs unchanged.");}));return true;
+    }
     private static int importBeatSaber(String filename,boolean withAudio,FabricClientCommandSource src){
         if(game!=null)return message(src,"Stop the current ride before importing.",false);
-        if(importing)return message(src,"An import is already running.",false);
+        if(importing||librarySyncing)return message(src,"An import or library sync is already running.",false);
         try{
             Files.createDirectories(CHART_DIR);Files.createDirectories(IMPORT_DIR);
             if(Files.isSymbolicLink(CHART_DIR)||Files.isSymbolicLink(IMPORT_DIR))return message(src,"Import folders must not be symbolic links.",false);
@@ -646,8 +656,9 @@ public final class PartyRhythmRide {
             if(r.isPresent())try(var reader=new InputStreamReader(r.get().open(),StandardCharsets.UTF_8)){JsonElement root=JsonParser.parseReader(reader);JsonArray ids=root.isJsonArray()?root.getAsJsonArray():root.getAsJsonObject().getAsJsonArray("songs");
                 for(JsonElement e:ids){if(e.isJsonPrimitive())loadResource(e.getAsString());else loadResource(e.getAsJsonObject().get("id").getAsString());}}
         }catch(Exception ignored){}
-        try{if(Files.isDirectory(CHART_DIR))try(var files=Files.list(CHART_DIR)){for(Path file:files.filter(p->p.getFileName().toString().endsWith(".json")&&!p.getFileName().toString().contains(".lyric-timings")).sorted().limit(100).toList()){
-                if(!Files.isRegularFile(file)||Files.size(file)>2_000_000)continue;String id=file.getFileName().toString().replaceFirst("\\.json$","");try{decode(JsonParser.parseString(Files.readString(file)).getAsJsonObject(),id,true);}catch(Exception ignored){}
+        for(JsonObject cached:RideSongLibrary.load(CHART_DIR))try{String id=safe(cached.get("id").getAsString());if(!SONGS.containsKey(id))decode(cached,id,true);}catch(Exception ignored){}
+        try{if(Files.isDirectory(CHART_DIR,LinkOption.NOFOLLOW_LINKS))try(var files=Files.list(CHART_DIR)){for(Path file:files.filter(p->p.getFileName().toString().endsWith(".json")&&!p.getFileName().toString().contains(".lyric-timings")).sorted().limit(100).toList()){
+                if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)>2_000_000)continue;String id=file.getFileName().toString().replaceFirst("\\.json$","");try{decode(JsonParser.parseString(Files.readString(file)).getAsJsonObject(),id,true);}catch(Exception ignored){}
             }}
         }catch(Exception ignored){}
         if(SONGS.isEmpty()){
@@ -658,6 +669,10 @@ public final class PartyRhythmRide {
         }
         if(!SONGS.containsKey(selectedSong))selectedSong=SONGS.keySet().iterator().next();
     }
+    record SongOption(String id,String title,String artist,boolean audible){}
+    static List<SongOption> songOptions(){if(SONGS.isEmpty())reloadSongs();return SONGS.values().stream().map(s->new SongOption(s.id(),s.title(),s.artist(),!s.audio().isBlank())).sorted(Comparator.comparing(SongOption::title,String.CASE_INSENSITIVE_ORDER).thenComparing(SongOption::id)).toList();}
+    static String selectedSongId(){return selectedSong;}
+    static boolean chooseSong(String id){if(active()||!SONGS.containsKey(id))return false;selectedSong=id;return true;}
     static String selectedTitle(){if(SONGS.isEmpty())reloadSongs();Song s=SONGS.get(selectedSong);if(s==null)return "No song";return s.title()+(s.audio().isBlank()?" [silent]":"")+(SONGS.values().stream().filter(v->v.title().equals(s.title())).count()>1?" • "+s.id():"");}
     static String selectedArtist(){Song s=SONGS.get(selectedSong);return s==null?"":s.artist();}
     private static List<RideLyrics.Cue> lyricsFor(String id){
@@ -736,7 +751,7 @@ public final class PartyRhythmRide {
         try{if(!Files.isRegularFile(HIT_SOUND_FILE,LinkOption.NOFOLLOW_LINKS)||Files.size(HIT_SOUND_FILE)>2048)return;
             JsonObject data=JsonParser.parseString(Files.readString(HIT_SOUND_FILE)).getAsJsonObject();
             if(data.has("volume"))hitSoundVolume=Math.max(0,Math.min(100,data.get("volume").getAsInt()));
-            String custom=data.has("custom")?data.get("custom").getAsString():"";if(RideHitSound.validName(custom)){customHitSound=custom;RideHitSound.prepare(customHitSound,PartyRhythmRide::notice);}
+            String custom=data.has("custom")?data.get("custom").getAsString():"";if(RideHitSound.validName(custom)){customHitSound=custom;RideHitSound.prepare(customHitSound,hitSoundVolume,PartyRhythmRide::notice);}
         }catch(Exception ignored){}
     }
     private static int hitSoundStatus(FabricClientCommandSource src){
@@ -745,6 +760,7 @@ public final class PartyRhythmRide {
     private static int setHitSound(FabricClientCommandSource src,int volume){
         loadHitSound();int previous=hitSoundVolume;hitSoundVolume=Math.max(0,Math.min(100,volume));
         if(!saveHitSound()){hitSoundVolume=previous;return message(src,"Could not save hit sound volume; previous setting kept.",false);}
+        if(!customHitSound.isBlank())RideHitSound.prepare(customHitSound,hitSoundVolume,PartyRhythmRide::notice);
         return hitSoundStatus(src);
     }
     private static boolean saveHitSound(){Path temp=null;
@@ -760,14 +776,14 @@ public final class PartyRhythmRide {
         if(!next.isEmpty()&&(!RideHitSound.validName(next)||!RideHitSound.choices().contains(next)))return message(src,"Put a .ogg or .wav file inside "+RideHitSound.DIR+" first (2 MB, up to 2 seconds).",false);
         customHitSound=next;if(!saveHitSound()){customHitSound=previous;return message(src,"Could not save custom hit sound; previous setting kept.",false);}
         if(next.isEmpty()){RideHitSound.clear();return message(src,"Built-in hit effect restored.",true);}
-        RideHitSound.prepare(next,PartyRhythmRide::notice);return message(src,"Preparing local hit sound "+next+". Built-in effect stays available if loading fails.",true);
+        RideHitSound.prepare(next,hitSoundVolume,PartyRhythmRide::notice);return message(src,"Preparing local hit sound "+next+". Built-in effect stays available if loading fails.",true);
     }
     /** Local slash + crisp snap on successful virtual slices only; a tiny extra sparkle for PERFECT. */
     private static void playSlice(int side,boolean perfect){
         loadHitSound();if(hitSoundVolume==0)return;if(!customHitSound.isBlank()&&RideHitSound.play(customHitSound,hitSoundVolume))return;float volume=hitSoundVolume/100f;
         try{var manager=Minecraft.getInstance().getSoundManager();
-            manager.play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft","entity.player.attack.sweep")),side==0?1.13f:1.24f,.58f*volume));
-            manager.play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft","ui.button.click")),side==0?1.48f:1.62f,.43f*volume));
+            manager.play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft","entity.player.attack.sweep")),side==0?1.13f:1.24f,.95f*volume));
+            manager.play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft","ui.button.click")),side==0?1.48f:1.62f,.20f*volume));
             if(perfect)manager.play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft","block.note_block.hat")),1.7f,.18f*volume));
         }catch(RuntimeException ignored){}
     }
@@ -839,11 +855,13 @@ public final class PartyRhythmRide {
         root.then(ClientCommands.literal("importaudio").then(ClientCommands.argument("filename",StringArgumentType.greedyString())
                 .suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(RideBeatSaberImport.candidates(IMPORT_DIR),b))
                 .executes(ctx->importBeatSaber(StringArgumentType.getString(ctx,"filename"),true,ctx.getSource()))));
+        root.then(ClientCommands.literal("rescan").executes(c->{if(active()||importing||librarySyncing)return message(c.getSource(),"Stop the current ride or import first.",false);reloadSongs();return message(c.getSource(),"Rescanned "+SONGS.size()+" bundled, local and cached songs.",true);}));
+        root.then(ClientCommands.literal("library").then(ClientCommands.literal("sync").executes(c->syncLibrary()?1:0)).then(ClientCommands.literal("folder").executes(c->message(c.getSource(),"Local charts: "+CHART_DIR,true))));
         root.then(ClientCommands.literal("songs").executes(c->{reloadSongs();for(Song s:SONGS.values())c.getSource().sendFeedback(Component.literal("§e"+s.id()+" §7— "+s.title()+(s.audio().isBlank()?" (silent)":"")));return 1;}));
         root.then(ClientCommands.literal("maps").executes(c->{loadMaps();Arena selected=current();int count=0;for(Arena a:ARENAS.values())if(a.scope().equals(scope())){count++;c.getSource().sendFeedback(Component.literal((selected!=null&&selected.name().equalsIgnoreCase(a.name())?"§a✓ ":"§e")+a.name()));}return count==0?message(c.getSource(),"No saved ride arenas in this world.",false):1;}));
         root.then(ClientCommands.literal("map").then(ClientCommands.argument("name",StringArgumentType.word())
             .suggests((c,b)->{loadMaps();return net.minecraft.commands.SharedSuggestionProvider.suggest(ARENAS.values().stream().filter(v->v.scope().equals(scope())).map(Arena::name).toList(),b);})
-            .executes(c->{if(active())return message(c.getSource(),"Stop the current ride first.",false);loadMaps();String k=key(StringArgumentType.getString(c,"name"));Arena a=ARENAS.get(k);if(a==null||!a.scope().equals(scope()))return message(c.getSource(),"Unknown ride arena in this world.",false);selectedArena=k;return message(c.getSource(),"Selected "+a.name(),true);})));
+            .executes(c->{if(active())return message(c.getSource(),"Stop the current ride first.",false);loadMaps();String k=key(StringArgumentType.getString(c,"name"));Arena a=ARENAS.get(k);if(a==null||!a.scope().equals(scope()))return message(c.getSource(),"Unknown ride arena in this world.",false);return selectArena(a.name())?message(c.getSource(),"Selected "+a.name(),true):message(c.getSource(),"Could not select arena.",false);})));
 
         root.then(ClientCommands.literal("song").then(ClientCommands.argument("id",StringArgumentType.word()).suggests((c,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(SONGS.keySet(),b)).executes(c->{if(active())return message(c.getSource(),"Stop the current ride first.",false);reloadSongs();try{String id=safe(StringArgumentType.getString(c,"id"));if(!SONGS.containsKey(id))return message(c.getSource(),"Unknown song.",false);selectedSong=id;return message(c.getSource(),"Selected "+selectedTitle(),true);}catch(Exception ex){return message(c.getSource(),"Invalid song.",false);}})));
         root.then(ClientCommands.literal("hitsound").executes(c->hitSoundStatus(c.getSource()))
@@ -853,7 +871,7 @@ public final class PartyRhythmRide {
                 .suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(RideHitSound.choices(),b))
                 .executes(ctx->chooseHitSound(ctx.getSource(),StringArgumentType.getString(ctx,"filename")))))
             .then(ClientCommands.literal("default").executes(c->chooseHitSound(c.getSource(),"")))
-            .then(ClientCommands.literal("reload").executes(c->{loadHitSound();if(customHitSound.isBlank())return hitSoundStatus(c.getSource());RideHitSound.prepare(customHitSound,PartyRhythmRide::notice);return message(c.getSource(),"Reloading local hit effect.",true);}))
+            .then(ClientCommands.literal("reload").executes(c->{loadHitSound();if(customHitSound.isBlank())return hitSoundStatus(c.getSource());RideHitSound.prepare(customHitSound,hitSoundVolume,PartyRhythmRide::notice);return message(c.getSource(),"Reloading local hit effect.",true);}))
             .then(ClientCommands.literal("mute").executes(c->setHitSound(c.getSource(),0)))
             .then(ClientCommands.literal("reset").executes(c->setHitSound(c.getSource(),DEFAULT_HIT_SOUND)))
             .then(ClientCommands.literal("preview").executes(c->{loadHitSound();if(hitSoundVolume==0)return message(c.getSource(),"Hit sound is muted.",false);playSlice(0,true);return message(c.getSource(),"Perfect-hit sound preview.",true);}))

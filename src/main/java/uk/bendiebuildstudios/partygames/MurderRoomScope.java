@@ -58,7 +58,7 @@ final class MurderRoomScope {
     static void tickDiscovery(){
         sync();var c=Minecraft.getInstance();
         if(c.level!=null&&!floor.isEmpty()&&System.currentTimeMillis()>=settleUntil&&destinationMatches(expected,current))
-            discovered.tick(c.level);
+            if(c.player!=null)discovered.tick(c.level,c.player.getX(),c.player.getZ());
     }
     static List<PartyMapEditor.Point> spawnFloors(){return discovered.floors();}
     /** Invalid old spawn coordinates are fit to the selected painted floor instead of another room. */

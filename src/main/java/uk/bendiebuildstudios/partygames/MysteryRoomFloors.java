@@ -3,6 +3,7 @@ package uk.bendiebuildstudios.partygames;
 import java.util.*;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
 
 /** Discovers walkable connected storeys inside the recorded room footprint.
  * Never scans adjacent XZ columns or an unconnected room underneath the map.
@@ -18,6 +19,7 @@ final class MysteryRoomFloors {
     private List<PartyMapEditor.Point> seeds=List.of(), spawnCache=List.of();
     private ClientLevel level;
     private int seedIndex,minY,maxY,ticks,revision;
+    private final Map<PartyMapEditor.Point,Double> standings=new HashMap<>();
     private boolean dirty;
     void reset(Set<PartyMapEditor.Point> area){
         seeds=List.copyOf(area);columns.clear();int lo=Integer.MAX_VALUE,hi=Integer.MIN_VALUE;
@@ -29,7 +31,7 @@ final class MysteryRoomFloors {
         clearProgress();
     }
     private void clearProgress(){
-        examined.clear();found.clear();pending.clear();deferred.clear();
+        examined.clear();found.clear();pending.clear();deferred.clear();standings.clear();
         seedIndex=ticks=0;spawnCache=List.of();dirty=true;revision++;
     }
     private static long column(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
@@ -39,8 +41,13 @@ final class MysteryRoomFloors {
     private void enqueue(PartyMapEditor.Point p){
         if(inRegion(p)&&examined.add(p))pending.addLast(p);
     }
-    void tick(ClientLevel current){
+    void tick(ClientLevel current,double viewerX,double viewerZ){
         if(current!=level){level=current;clearProgress();}
+        if(seedIndex==0&&!seeds.isEmpty()){
+            var ordered=new ArrayList<>(seeds);
+            ordered.sort(Comparator.comparingDouble(p->Math.abs(p.x()+.5-viewerX)+Math.abs(p.z()+.5-viewerZ)));
+            seeds=List.copyOf(ordered);
+        }
         if(level==null||seeds.isEmpty()||found.size()>=MAX_FLOORS)return;
         // Interleave the original floor seeds with the expanding search.
         for(int i=0;i<64&&seedIndex<seeds.size();i++)enqueue(seeds.get(seedIndex++));
@@ -51,7 +58,9 @@ final class MysteryRoomFloors {
         for(int i=0;i<WORK_PER_TICK&&!pending.isEmpty()&&found.size()<MAX_FLOORS;i++){
             var p=pending.removeFirst();BlockPos b=new BlockPos(p.x(),p.y(),p.z());
             if(!level.hasChunkAt(b)){deferred.add(p);continue;}
-            if(!walkable(level,b)||!found.add(p))continue;
+            double elevation=standingY(level,b);
+            if(!Double.isFinite(elevation)||!found.add(p))continue;
+            standings.put(p,elevation);
             dirty=true;revision++;
             // Walkable surfaces connect only via a normal one-block step.
             // No vertical shafts, arbitrary lower-storey seeding, or diagonals through walls.
@@ -59,17 +68,59 @@ final class MysteryRoomFloors {
                 enqueue(new PartyMapEditor.Point(p.x()+dir[0],p.y()+dy,p.z()+dir[1]));
         }
     }
-    static boolean walkable(ClientLevel level,BlockPos p){
-        if(!level.hasChunkAt(p))return false;
-        if(level.getBlockState(p).getCollisionShape(level,p).isEmpty())return false;
-        for(int h=1;h<=2;h++){
-            var above=p.above(h);var s=level.getBlockState(above);
-            if(!s.getCollisionShape(level,above).isEmpty()||!s.getFluidState().isEmpty())return false;
+    // A top slab in a ceiling is not a whole obstructed block; a staircase
+    // also has different support heights. Use actual collision boxes and a
+    // standing player's body height, instead of requiring two entirely air blocks.
+    private static final double PLAYER_HEIGHT=1.8, HALF_WIDTH=.29, EPSILON=1e-5;
+    private static double standingY(ClientLevel level,BlockPos p){
+        if(!level.hasChunkAt(p))return Double.NaN;
+        var shape=level.getBlockState(p).getCollisionShape(level,p);
+        if(shape.isEmpty())return Double.NaN;
+        // Test the middle and four side positions so the high tread of a stair
+        // or a half-height slab can be used even with a narrow landing.
+        double[][] sample={{.5,.5},{.30,.5},{.70,.5},{.5,.30},{.5,.70}};
+        var supportBoxes=shape.toAabbs();
+        for(var q:sample){
+            double x=q[0],z=q[1],top=-1;
+            for(AABB box:supportBoxes){
+                if(x>=box.minX&&x<=box.maxX&&z>=box.minZ&&z<=box.maxZ)
+                    top=Math.max(top,box.maxY);
+            }
+            if(top<=0)continue;
+            double feet=p.getY()+top;
+            double wx=p.getX()+x,wz=p.getZ()+z;
+            if(clearance(level,wx,feet,wz))return feet;
         }
+        return Double.NaN;
+    }
+    private static boolean clearance(ClientLevel level,double x,double y,double z){
+        double x0=x-HALF_WIDTH,x1=x+HALF_WIDTH,y0=y+EPSILON,y1=y+PLAYER_HEIGHT,z0=z-HALF_WIDTH,z1=z+HALF_WIDTH;
+        for(int bx=(int)Math.floor(x0);bx<=(int)Math.floor(x1-EPSILON);bx++)
+            for(int bz=(int)Math.floor(z0);bz<=(int)Math.floor(z1-EPSILON);bz++)
+                for(int by=(int)Math.floor(y0);by<=(int)Math.floor(y1-EPSILON);by++){
+                    BlockPos pos=new BlockPos(bx,by,bz);
+                    if(!level.hasChunkAt(pos))return false;
+                    var state=level.getBlockState(pos);
+                    if(!state.getFluidState().isEmpty())return false;
+                    for(AABB box:state.getCollisionShape(level,pos).toAabbs()){
+                        if(x0<bx+box.maxX-EPSILON&&x1>bx+box.minX+EPSILON&&
+                            y0<by+box.maxY-EPSILON&&y1>by+box.minY+EPSILON&&
+                            z0<bz+box.maxZ-EPSILON&&z1>bz+box.minZ+EPSILON)return false;
+                    }
+                }
         return true;
     }
+    static boolean walkable(ClientLevel level,BlockPos p){return Double.isFinite(standingY(level,p));}
     boolean contains(double x,double y,double z,int padding){
-        return MurderRoomScope.atArea(found,x,y,z,padding);
+        int bx=(int)Math.floor(x),by=(int)Math.floor(y),bz=(int)Math.floor(z);
+        // Compare actual stand height and allow normal jump/crouch clearance
+        // without granting the full vertical column or unrelated downstairs rooms.
+        for(int dx=-padding;dx<=padding;dx++)for(int dz=-padding;dz<=padding;dz++)
+            for(int dy=-3;dy<=1;dy++){
+                Double feet=standings.get(new PartyMapEditor.Point(bx+dx,by+dy,bz+dz));
+                if(feet!=null&&y>=feet-.75&&y<=feet+2.25)return true;
+            }
+        return false;
     }
     int revision(){return revision;}
     List<PartyMapEditor.Point> floors(){
