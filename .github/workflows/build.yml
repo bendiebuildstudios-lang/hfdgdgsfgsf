@@ -148,6 +148,8 @@ jobs:
           bash tests/parade-extras-smoke.sh
           bash tests/parade-finale-smoke.sh
           bash tests/parade-audio-smoke.sh
+          javac -d /tmp/parade-boundary src/main/java/uk/bendiebuildstudios/partygames/{ParadeTimeline,ParadeBoundaryGeometry,ParadeBoundaryResponse}.java tests/ParadeBoundaryResponseSmoke.java
+          java -cp /tmp/parade-boundary uk.bendiebuildstudios.partygames.ParadeBoundaryResponseSmoke
           bash tests/parade-greeting-smoke.sh
           bash tests/parade-cast-smoke.sh
           javac -d /tmp/tower-detail-atlas src/main/java/uk/bendiebuildstudios/partygames/TowerDetailAtlas.java tests/TowerDetailAtlasSmoke.java

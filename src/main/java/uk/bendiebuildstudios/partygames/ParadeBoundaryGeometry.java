@@ -33,8 +33,9 @@ final class ParadeBoundaryGeometry {
      * road); negative within 3 blocks is green. Unknown/unrelated streets omitted. */
     static int zoneColor(List<ParadeTimeline.Point> left,List<ParadeTimeline.Point> right,List<ParadeTimeline.Point> road,ParadeTimeline.Point p){
         double a=signed(left,road,p),b=signed(right,road,p);
-        if(Double.isFinite(a)&&a>=EPS||Double.isFinite(b)&&b>=EPS)return 0xff354878; // R G B A: red translucent
-        if(Double.isFinite(a)&&a<=-EPS&&a>=-SAFE_WIDTH||Double.isFinite(b)&&b<=-EPS&&b>=-SAFE_WIDTH)return 0x4adb7566; // green translucent
+        double nearest=Double.isFinite(a)&&(!Double.isFinite(b)||Math.abs(a)<=Math.abs(b))?a:b;
+        if(Double.isFinite(nearest)&&nearest>=EPS)return 0xff354878; // R G B A: red translucent
+        if(Double.isFinite(nearest)&&nearest<=-EPS&&nearest>=-SAFE_WIDTH)return 0x4adb7566; // green translucent
         return 0;
     }
 }

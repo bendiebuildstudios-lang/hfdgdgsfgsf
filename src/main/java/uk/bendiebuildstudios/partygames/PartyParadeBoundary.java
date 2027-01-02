@@ -35,14 +35,13 @@ final class PartyParadeBoundary {
     private static final Map<String,Lines> SAVED=new LinkedHashMap<>();
     private static boolean loaded;
     private static String recording="",recordDimension="",preview="",runtimeSession="",remoteSession="",remoteKey="";
-    private static Side recordSide,violated;
+    private static Side recordSide;
     private static Object recordWorld,previewWorld,runtimeWorld;
-    private static long recordStarted,previewUntil,violationAt;
+    private static long recordStarted,previewUntil;
     private static int recordTicks;
     private static final List<ParadeTimeline.Point> captured=new ArrayList<>();
     private static Lines remoteLines=EMPTY;
-    private static final Map<Side,Boolean> armed=new EnumMap<>(Side.class);
-    private static ParadeTimeline.Point previous;
+    private static final ParadeBoundaryResponse RESPONSE=new ParadeBoundaryResponse();
     private static final int ZONE_LIMIT=4096,ZONE_CANDIDATES=12_000;
     private static final double ZONE_RADIUS=40;
     private record ZoneKey(int x,int y,int z){}
@@ -51,7 +50,7 @@ final class PartyParadeBoundary {
     private static ParadeTimeline.Point zoneCenter;
     private static boolean zonePreview,zoneBuilding;
     private static long zoneGeneration;
-    private static final String[] CAST={"marcher_a","marcher_b","marcher_c","marcher_a","marcher_b"};
+    private static final String[] CAST={"marcher_a","marcher_b","marcher_c"};
     private PartyParadeBoundary(){}
     private static String key(String route,String dim){return route+"|"+dim;}
     private static void load(){
@@ -90,7 +89,7 @@ final class PartyParadeBoundary {
         try{remoteLines=decode(json);remoteSession=session;remoteKey=key(name,dim);}catch(RuntimeException e){remoteLines=EMPTY;remoteSession=session;remoteKey=key(name,dim);}
     }
     static void clearRuntime(){runtimeSession="";remoteSession="";remoteKey="";remoteLines=EMPTY;resetCrossing();}
-    private static void resetCrossing(){armed.clear();violated=null;previous=null;violationAt=0;}
+    private static void resetCrossing(){RESPONSE.reset();}
     private static Lines live(){
         String name=PartyParade.routeName(),dim=PartyParade.worldKey();
         if(PartyParade.boundaryRemote())return PartyParade.boundarySession().equals(remoteSession)&&key(name,dim).equals(remoteKey)?remoteLines:EMPTY;
@@ -127,7 +126,7 @@ final class PartyParadeBoundary {
     static String ashowRecordingName(){return recordWorld==Minecraft.getInstance().level?recording:"";}
     static String ashowPreviewName(){return previewWorld==Minecraft.getInstance().level?preview:"";}
     static boolean ashowHidePreview(String name){if(!name.equals(ashowPreviewName()))return false;preview="";resetZones();return true;}
-    static boolean visible(){return recording()||!preview.isBlank()||violated!=null;}
+    static boolean visible(){return recording()||!preview.isBlank()||RESPONSE.visible(System.currentTimeMillis());}
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
         var root=ClientCommands.literal("boundary").requires(s->PartyGamesClient.authorizedDeveloper());
         var rec=ClientCommands.literal("record");
@@ -201,21 +200,9 @@ final class PartyParadeBoundary {
         if(zonePreview)refreshZones();
         String session=PartyParade.boundarySession();
         if(c.level!=runtimeWorld||!session.equals(runtimeSession)){runtimeWorld=c.level;runtimeSession=session;resetCrossing();}
-        if(session.isBlank()||c.player==null||c.level==null){resetCrossing();return;}
+        if(session.isBlank()||c.player==null||c.level==null||!PartyParade.active()){resetCrossing();return;}
         Lines lines=live();var road=PartyParade.boundaryPath(PartyParade.routeName());if(road.size()<2){resetCrossing();return;}
-        var p=here();
-        if(previous!=null&&p.distance(previous)>4){resetCrossing();previous=p;return;}
-        for(Side side:Side.values()){
-            double d=signed(lines.get(side),road,p);
-            if(!Double.isFinite(d)){armed.remove(side);if(violated==side){violated=null;violationAt=0;}continue;}
-            if(d<=-EPS){armed.put(side,true);if(violated==side){violated=null;violationAt=0;}}
-            else if(d>=EPS&&violated==null&&Boolean.TRUE.equals(armed.get(side))&&previous!=null){
-                double prior=signed(lines.get(side),road,previous);
-                if(Double.isFinite(prior)&&prior<EPS){violated=side;violationAt=now;}
-                armed.put(side,false);
-            }
-        }
-        previous=p;
+        RESPONSE.update(lines.left(),lines.right(),road,here(),now);
     }
     static void render(LevelRenderContext ctx,PoseStack stack){
         Lines lines=PartyParade.active()?live():!preview.isBlank()?get(preview,PartyParade.worldKey()):EMPTY;
@@ -251,16 +238,11 @@ final class PartyParadeBoundary {
         o.addVertex(p,(float)x,(float)y,(float)z).setColor(255,35,55,238).setUv(u,v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(15728880).setNormal(p,0,1,0);
     }
     static void extract(LevelRenderState state){
-        var c=Minecraft.getInstance();if(violated==null||c.player==null||!PartyParade.active())return;
-        double age=Math.max(0,(System.currentTimeMillis()-violationAt)/1000d);
-        double approach=Math.max(0,1-age/.85),radius=1.45+5*approach;
-        // Five local cast models run in from the street and orbit, never become actual entities.
-        for(int i=0;i<5;i++){
-            double angle=i*Math.PI*2/5+age*1.2;
-            double x=c.player.getX()+Math.cos(angle)*radius,z=c.player.getZ()+Math.sin(angle)*radius;
-            float yaw=(float)Math.toDegrees(Math.atan2(x-c.player.getX(),c.player.getZ()-z));
-            var p=new ParadeTimeline.Pose(x,c.player.getY(),z,yaw);
-            PartyParade.renderActor(state,"boundary_cast_"+i,CAST[i],p,yaw,0,(float)(.45+.4*Math.sin(age*14+i)), "");
+        if(!PartyParade.active())return;
+        var actors=RESPONSE.sample(System.currentTimeMillis());
+        for(int i=0;i<actors.size();i++){
+            var a=actors.get(i);
+            PartyParade.renderActor(state,"boundary_cast_"+i,CAST[i],new ParadeTimeline.Pose(a.x(),a.y(),a.z(),a.yaw()),a.yaw(),a.pitch(),a.gesture(),"");
         }
     }
     static void hud(GuiGraphicsExtractor g){
@@ -268,9 +250,9 @@ final class PartyParadeBoundary {
             var font=Minecraft.getInstance().font;int x=g.guiWidth()/2,y=Math.max(12,g.guiHeight()-62);String text="GREEN: SAFE SIDE   |   RED: PARADE ROAD";int half=font.width(text)/2+8;
             g.fill(x-half,y-3,x+half,y+12,0xc0202020);g.centeredText(font,Component.literal(text),x,y,0xffffffff);
         }
-        if(violated==null||!PartyParade.active())return;
+        if(!RESPONSE.warning()||!PartyParade.active())return;
         var c=Minecraft.getInstance();int center=g.guiWidth()/2,y=Math.max(6,g.guiHeight()-71);
-        String text="PLEASE STEP BACK BEHIND THE RED LINE";int half=c.font.width(text)/2+8;
+        String text="CAST MEMBER: Please return to the sidewalk behind the red line."int half=c.font.width(text)/2+8;
         g.fill(center-half,y-3,center+half,y+12,0xd72a1820);
         g.centeredText(c.font,Component.literal(text),center,y,0xffff9898);
     }

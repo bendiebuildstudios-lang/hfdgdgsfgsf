@@ -43,7 +43,7 @@ public final class PartyParade {
     private static final Set<String> SKIN_PENDING=java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final Map<String,Long> SKIN_RETRY=new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.net.http.HttpClient SKIN_HTTP=java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(8)).build();
-    private static final Set<String> SKIN_SLOTS=Set.of("hook","mickey","walt","buzz","woody","marcher_a","marcher_b","marcher_c","princess_blue","princess_gold","princess_rose","princess_green","mirabel","isabela","ralph","vanellope","judy","nick","jessie","bo_peep","mr_incredible","elastigirl","peter_pan","pinocchio","jack_skellington","joy","sadness","thor","black_panther","loki","doctor_strange","scarlet_witch","miguel","merida","linguini","ellie","barley","hulk","ironman","starlord","rocket","stitch","deadpool","alien","surprise","walle","cars","tech1","tech2","tech3");
+    private static final Set<String> SKIN_SLOTS=Set.of("hook","jack_sparrow","mickey","walt","buzz","woody","marcher_a","marcher_b","marcher_c","princess_blue","princess_gold","princess_rose","princess_green","mirabel","isabela","ralph","vanellope","judy","nick","jessie","bo_peep","mr_incredible","elastigirl","peter_pan","pinocchio","jack_skellington","joy","sadness","thor","black_panther","loki","doctor_strange","scarlet_witch","miguel","merida","linguini","ellie","barley","hulk","ironman","starlord","rocket","stitch","deadpool","alien","surprise","walle","cars","tech1","tech2","tech3");
     static List<String> wardrobeRoles(){return SKIN_SLOTS.stream().sorted().toList();}
     private static final Set<String> RETIRED=new LinkedHashSet<>();
     private static final Map<String,PartySkinPlayer> MODELS=new LinkedHashMap<>();
@@ -70,6 +70,7 @@ public final class PartyParade {
     private static final Set<String> PLAYED_CUES=new HashSet<>();
     private static final String BUZZ_MUSIC="events/parade_buzz_music",WOODY_MUSIC="events/parade_woody_music";
     private static boolean buzzMusicAvailable,woodyMusicAvailable;
+    private static volatile ParadeAudioMix.Mix floatMix=ParadeAudioMix.mix(new double[0],1,false);
     // Each moving group has a separately replaceable sound slot. When a
     // custom slot is absent it uses one of the bundled original theme loops.
     private static final String[] CUE_FALLBACK={"events/parade_fun","events/parade_ship","events/parade_heroes","events/parade_fun","events/parade_space","events/parade_heroes","events/parade_space","events/parade_fun","events/parade_space","events/parade_fun","events/parade_finale","events/parade_finale","events/parade_fun","events/parade_finale","events/parade_heroes"};
@@ -260,8 +261,11 @@ public final class PartyParade {
         else return say(s,"Supply a direct HTTPS skin image URL you have permission to use, or default.",false);
         save();MODELS.clear();return say(s,"Saved local costume for "+role+".",true);
     }
+    private static String configuredSkin(String role){String override=CharacterWardrobe.skin("parade_"+role);String url=override.isBlank()?LOCAL_SKINS.getOrDefault(role,""):override;
+        if(url.isBlank()&&role.equals("jack_sparrow")){String legacy=CharacterWardrobe.skin("parade_hook");url=legacy.isBlank()?LOCAL_SKINS.getOrDefault("hook",""):legacy;}
+        return url;}
     private static PlayerSkin localSkin(String role,PlayerSkin fallback){
-        String override=CharacterWardrobe.skin("parade_"+role);String url=override.isBlank()?LOCAL_SKINS.getOrDefault(role,""):override;if(url.isBlank())return fallback;
+        String url=configuredSkin(role);if(url.isBlank())return fallback;
         var cached=SKIN_CACHE.get(url);if(cached!=null)return cached;
         if(System.currentTimeMillis()>=SKIN_RETRY.getOrDefault(url,0L)&&SKIN_PENDING.add(url)){
             try{var request=java.net.http.HttpRequest.newBuilder(java.net.URI.create(url)).timeout(java.time.Duration.ofSeconds(10)).GET().build();
@@ -323,7 +327,7 @@ public final class PartyParade {
     private static void stopAudio(){
         var manager=Minecraft.getInstance().getSoundManager();
         for(var cue:CUES.values())try{manager.stop(cue);}catch(RuntimeException ignored){}
-        CUES.clear();
+        CUES.clear();floatMix=ParadeAudioMix.mix(new double[0],1,false);
         for(var cue:ONE_SHOTS.values())try{manager.stop(cue);}catch(RuntimeException ignored){}
         ONE_SHOTS.clear();
     }
@@ -335,25 +339,22 @@ public final class PartyParade {
         private final int blend;
         MovingCue(String id,boolean global,double offset,int blend){
             super(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("partygames",id)),
-                global?net.minecraft.sounds.SoundSource.MUSIC:net.minecraft.sounds.SoundSource.RECORDS,net.minecraft.util.RandomSource.create());
+                net.minecraft.sounds.SoundSource.MUSIC,net.minecraft.util.RandomSource.create());
             sid=session;this.global=global;this.offset=offset;this.blend=blend;looping=!id.equals("events/parade_nemo");delay=0;relative=global;
-            attenuation=global?SoundInstance.Attenuation.NONE:SoundInstance.Attenuation.LINEAR;
-            volume=global?.42f:.66f;pitch=1f;
+            attenuation=SoundInstance.Attenuation.NONE;
+            volume=global?.32f:.92f;pitch=1f;
             updatePosition();
         }
         private void updatePosition(){
-            if(global){x=0;y=0;z=0;boolean titleClip=ONE_SHOTS.entrySet().stream().anyMatch(e->e.getKey().startsWith("events/parade_clubhouse_")&&Minecraft.getInstance().getSoundManager().isActive(e.getValue()));volume=titleClip?.055f:.42f;return;}
+            if(global){x=0;y=0;z=0;volume=floatMix.background();return;}
             var p=poseAt(elapsed(),offset);
             if(p==null)return;
             x=p.x();y=p.y()+2;z=p.z();
             var player=Minecraft.getInstance().player;
             if(player!=null){
-                double d=Math.sqrt(player.distanceToSqr(x,y,z));
                 double buzz=buzzMusicAvailable?ParadeAudioTiming.buzzMix(finaleProgress(elapsed()),mainLength/showSpeed):0;
                 double gain=blend==1?1-buzz:blend==2?buzz:1;
-                var voice=ONE_SHOTS.get("events/parade_buzz_voice");
-                if(blend!=0&&voice!=null&&Minecraft.getInstance().getSoundManager().isActive(voice))gain*=.38;
-                volume=(float)(.72*Math.max(.03,Math.min(1,(48-d)/30))*gain);
+                volume=(float)(floatMix.gain(cueIndex(offset))*gain);
             }
         }
         @Override public void tick(){
@@ -424,11 +425,18 @@ public final class PartyParade {
             catch(RuntimeException ignored){}
         }
     }
+    private static int cueIndex(double offset){for(int i=0;i<CUE_OFFSETS.length;i++)if(CUE_OFFSETS[i]==offset)return i;return -1;}
+    private static void updateFloatMix(long ms){
+        var mc=Minecraft.getInstance();double[] distances=new double[CUE_OFFSETS.length];java.util.Arrays.fill(distances,Double.POSITIVE_INFINITY);
+        if(mc.player!=null)for(int i=0;i<CUE_OFFSETS.length;i++){var p=poseAt(ms,CUE_OFFSETS[i]);if(p!=null)distances[i]=Math.sqrt(mc.player.distanceToSqr(p.x(),p.y()+2,p.z()));}
+        boolean voice=ONE_SHOTS.entrySet().stream().anyMatch(e->(e.getKey().startsWith("events/parade_clubhouse_")||e.getKey().equals("events/parade_buzz_voice"))&&mc.getSoundManager().isActive(e.getValue()));
+        floatMix=ParadeAudioMix.mix(distances,1,voice);
+    }
     private static void tickAudio(long ms){
         if(!show.audio()||ms<0)return;
         // No downloading or copying music: only installed, authorized pack resources.
         if(!soundStarted){soundStarted=true;cue("events/parade",true,0);}
-        tickOneShots(ms);
+        tickOneShots(ms);updateFloatMix(ms);
         if(++audioTicks%20!=0)return;
         var manager=Minecraft.getInstance().getSoundManager();
         for(var it=CUES.entrySet().iterator();it.hasNext();){var e=it.next();if(!manager.isActive(e.getValue()))it.remove();}
@@ -664,10 +672,10 @@ public final class PartyParade {
         var ship=poseAt(ms,SHIP_OFFSET);
         if(ship!=null){
             ship=ship.local(0,.08*Math.sin(beat*.6),0);
-            var p=ship.local(0,2.45,1.8);
-            cast.add(new Actor("hook","hook",p,ship.yaw()+(float)Math.sin(beat)*26,4,(float)(.55+.4*Math.sin(beat)),"accessory_hat"));
+            var p=ship.local(0,2.45,3.10);
+            cast.add(new Actor("jack_sparrow","jack_sparrow",p,ship.yaw()+(float)Math.sin(beat)*32,4,(float)(.55+.4*Math.sin(beat)),""));
             for(int side=-1;side<=1;side+=2){
-                var deck=ship.local(side*1.4,1.85,-2.7);
+                var deck=ship.local(side*1.4,1.88,-1.56);
                 cast.add(new Actor("ship_"+side,side<0?"marcher_b":"marcher_c",deck,ship.yaw()+side*45,4,(float)(.5+.4*Math.cos(beat+side)),"accessory_bow"));
             }
         }
@@ -847,43 +855,7 @@ public final class PartyParade {
         RED=0xffd44450,BLACK=0xff343741,CYAN=0xff75e7f6,LIME=0xff83e348,WHITE=0xfff9f4ee,
         LAVENDER=0xffa68be8,NAVY=0xff29345b;
     private static final int[] RAINBOW={0xfffb4d8e,0xffffa53a,0xfffcde58,0xff61e29e,0xff5dc9ff,0xff9975ff};
-    private static List<Box> ship(long ms){
-        var b=new ArrayList<Box>();
-        // Wooden hull: broad rounded midship, raised stern, narrow pointed bow.
-        add(b,-2.05,.18,-3.9,2.05,.58,3.0,DARKWOOD);add(b,-2.35,.58,-4.2,2.35,1.20,3.3,WOOD);
-        add(b,-1.75,.60,3.3,1.75,1.22,4.1,WOOD);add(b,-1.0,.70,4.1,1.0,1.28,4.75,WOOD);
-        add(b,-.38,.75,4.75,.38,1.24,5.35,GOLD);add(b,-2.25,1.20,-4.1,2.25,1.72,3.3,CREAM);
-        add(b,-1.68,1.2,3.3,1.68,1.7,4.1,CREAM);add(b,-.98,1.2,4.1,.98,1.66,4.75,CREAM);
-        // Deck planks, gilded rail and small ornate windows in stern cabin.
-        for(int i=-3;i<=2;i++)add(b,-2.13,1.72,i,2.13,1.77,i+.07,DARKWOOD);
-        add(b,-2.32,1.68,-4.1,-2.10,2.00,3.05,GOLD);add(b,2.10,1.68,-4.1,2.32,2,3.05,GOLD);
-        add(b,-2.1,1.75,-4.1,2.1,2.15,-3.85,DARKWOOD);
-        add(b,-1.8,1.76,-3.9,1.8,2.38,-2.25,WOOD);add(b,-1.95,2.37,-4.0,1.95,2.55,-2.15,RED);
-        for(int i=0;i<3;i++){double x=-1.4+i*1.1;add(b,x,1.96,-4.11,x+.65,2.24,-4.01,GOLD);add(b,x+.08,2.0,-4.13,x+.57,2.20,-4.10,NAVY);}
-        // Bowsprit, mast and billowing, unmistakably original striped sails.
-        add(b,-.11,1.9,3.5,.11,2.12,6.0,DARKWOOD);add(b,-.13,1.75,-.4,.13,7.3,-.13,DARKWOOD);
-        add(b,-2.05,6.15,-.36,2.05,6.28,-.17,DARKWOOD);add(b,-1.7,3.65,-.35,1.7,3.78,-.17,DARKWOOD);
-        double flutter=.08*Math.sin(ms*.006);
-        for(int i=0;i<9;i++){double x=-1.8+i*.4,z=-.32+.42*Math.sin(Math.PI*(i+.5)/9)+flutter;
-            add(b,x,3.8,z,x+.40,6.12,z+.13,i==3||i==4||i==5?RED:CREAM);}
-        add(b,.08,6.7,-.29,1.32,7.23,-.18,RED);add(b,1.2,6.72,-.29,1.5,7.02,-.18,GOLD);
-        // Small front podium and decorative, non-functional cannon-shaped confetti ports.
-        add(b,-.7,1.77,1.22,.7,2.42,2.38,DARKWOOD);add(b,-.8,2.38,1.1,.8,2.45,2.49,GOLD);
-        for(int side=-1;side<=1;side+=2)for(int k=0;k<2;k++){
-            double z=-1.7+k*2.4;
-            add(b,side>0?1.48:-2.15,1.73,z-.26,side>0?2.15:-1.48,2.12,z+.26,BLACK);
-            add(b,side>0?2.04:-2.65,1.88,z-.15,side>0?2.65:-2.04,2.17,z+.15,BLACK);
-            add(b,side>0?2.55:-2.69,1.86,z-.21,side>0?2.69:-2.55,2.19,z+.21,GOLD);
-            double phase=((ms+k*420+(side>0?480:0))%2800)/2800d;
-            if(phase<.44)for(int s=0;s<9;s++){
-                double t=phase*2.25,ang=s*2.399;
-                double x=side*(2.68+t*(1.7+.35*Math.cos(ang))),y=2.01+t*(1.9+.5*Math.sin(ang))-1.1*t*t;
-                double zz=z+t*Math.sin(ang)*1.65,r=.065+.035*Math.sin(ang+t*7);
-                add(b,x-r,y-r,zz-r,x+r,y+r,zz+r,RAINBOW[(s+k)%RAINBOW.length]);
-            }
-        }
-        return b;
-    }
+    private static List<Box> ship(long ms){var b=new ArrayList<Box>();ParadePirateFloat.draw((x,y,z,X,Y,Z,c)->add(b,x,y,z,X,Y,Z,c),ms);return b;}
     private static List<Box> landing(long ms){
         var b=new ArrayList<Box>();
         add(b,-2.5,.10,-4.5,2.5,.42,4.5,NAVY);add(b,-2.8,.42,-4.65,2.8,.75,4.65,LAVENDER);
