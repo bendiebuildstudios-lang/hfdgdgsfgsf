@@ -17,12 +17,16 @@ final class MysteryRoomFloors {
     private final ArrayDeque<PartyMapEditor.Point> pending=new ArrayDeque<>();
     private final Set<PartyMapEditor.Point> deferred=new HashSet<>();
     private List<PartyMapEditor.Point> seeds=List.of(), spawnCache=List.of();
+    private Set<PartyMapEditor.Point> recorded=Set.of();
+    private boolean traceValid;
+    private double lastX,lastY,lastZ;
+    private int traceTick;
     private ClientLevel level;
     private int seedIndex,minY,maxY,ticks,revision;
     private final Map<PartyMapEditor.Point,Double> standings=new HashMap<>();
     private boolean dirty;
     void reset(Set<PartyMapEditor.Point> area){
-        seeds=List.copyOf(area);columns.clear();int lo=Integer.MAX_VALUE,hi=Integer.MIN_VALUE;
+        recorded=area;seeds=List.copyOf(area);columns.clear();int lo=Integer.MAX_VALUE,hi=Integer.MIN_VALUE;
         for(var p:seeds){
             columns.add(column(p.x(),p.z()));lo=Math.min(lo,p.y());hi=Math.max(hi,p.y());
         }
@@ -32,7 +36,7 @@ final class MysteryRoomFloors {
     }
     private void clearProgress(){
         examined.clear();found.clear();pending.clear();deferred.clear();standings.clear();
-        seedIndex=ticks=0;spawnCache=List.of();dirty=true;revision++;
+        seedIndex=ticks=0;traceValid=false;traceTick=0;spawnCache=List.of();dirty=true;revision++;
     }
     private static long column(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
     private boolean inRegion(PartyMapEditor.Point p){
@@ -41,7 +45,7 @@ final class MysteryRoomFloors {
     private void enqueue(PartyMapEditor.Point p){
         if(inRegion(p)&&examined.add(p))pending.addLast(p);
     }
-    void tick(ClientLevel current,double viewerX,double viewerZ){
+    void tick(ClientLevel current,double viewerX,double viewerY,double viewerZ,boolean grounded){
         if(current!=level){level=current;clearProgress();}
         if(seedIndex==0&&!seeds.isEmpty()){
             var ordered=new ArrayList<>(seeds);
@@ -51,7 +55,9 @@ final class MysteryRoomFloors {
         if(level==null||seeds.isEmpty()||found.size()>=MAX_FLOORS)return;
         // Interleave the original floor seeds with the expanding search.
         for(int i=0;i<64&&seedIndex<seeds.size();i++)enqueue(seeds.get(seedIndex++));
-        if(++ticks%100==0&&!deferred.isEmpty()){
+        ++ticks;
+        traceGrounded(viewerX,viewerY,viewerZ,grounded);
+        if(ticks%100==0&&!deferred.isEmpty()){
             int limit=128;var it=deferred.iterator();
             while(limit-->0&&it.hasNext()){pending.addLast(it.next());it.remove();}
         }
@@ -66,6 +72,32 @@ final class MysteryRoomFloors {
             // No vertical shafts, arbitrary lower-storey seeding, or diagonals through walls.
             for(var dir:DIRECTIONS)for(int dy=-1;dy<=1;dy++)
                 enqueue(new PartyMapEditor.Point(p.x()+dir[0],p.y()+dy,p.z()+dir[1]));
+        }
+    }
+    /** Actual continuous movement can corroborate awkward partial-block stairs
+     * that a centre-of-cell probe misses. No remote player or arbitrary floor
+     * is ever a seed; a trace starts only from the already accepted room. */
+    private void traceGrounded(double x,double y,double z,boolean grounded){
+        if(!columns.contains(column((int)Math.floor(x),(int)Math.floor(z)))){
+            traceValid=false;return;
+        }
+        if(!grounded){if(ticks-traceTick>20)traceValid=false;return;}
+        int bx=(int)Math.floor(x),by=(int)Math.floor(y-1e-4),bz=(int)Math.floor(z);
+        var point=new PartyMapEditor.Point(bx,by,bz);
+        if(!inRegion(point)) {traceValid=false;return;}
+        boolean known=MurderRoomScope.atArea(recorded,x,y,z,0)||contains(x,y,z,0);
+        double dx=x-lastX,dy=y-lastY,dz=z-lastZ;
+        boolean continuous=traceValid&&ticks-traceTick<=20&&dx*dx+dz*dz<=2.25&&Math.abs(dy)<=1.15;
+        if(!known&&!continuous){traceValid=false;return;}
+        BlockPos support=new BlockPos(bx,by,bz);
+        if(!level.hasChunkAt(support)||level.getBlockState(support).getCollisionShape(level,support).isEmpty()){
+            traceValid=false;return;
+        }
+        lastX=x;lastY=y;lastZ=z;traceTick=ticks;traceValid=true;
+        if(found.add(point)){
+            standings.put(point,y);dirty=true;revision++;
+            for(var d:DIRECTIONS)for(int step=-1;step<=1;step++)
+                enqueue(new PartyMapEditor.Point(bx+d[0],by+step,bz+d[1]));
         }
     }
     // A top slab in a ceiling is not a whole obstructed block; a staircase

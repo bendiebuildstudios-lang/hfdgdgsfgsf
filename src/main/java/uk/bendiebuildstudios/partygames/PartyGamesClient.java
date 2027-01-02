@@ -210,8 +210,10 @@ public final class PartyGamesClient implements ClientModInitializer {
             .suggests((c,b)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","murdermystery"),b))
             .executes(c->PartyMapEditor.removeBot(StringArgumentType.getString(c,"game"),c.getSource()))).build());
         var among = ClientCommands.literal("amongus");
-        for (String name : List.of("settask","removetask","cleartasks","setroom","setlights","setbot","placebot","beacon"))
+        for (String name : List.of("settask","removetask","cleartasks","setroom","setlights","beacon"))
             among.then(commandAlias(name, amap.getChild(name)));
+        among.then(ArenaPracticeBots.legacyPlaceCommand("setbot",PartyMinigameState.Game.AMONG_US,false));
+        among.then(ArenaPracticeBots.legacyPlaceCommand("placebot",PartyMinigameState.Game.AMONG_US,true));
         among.then(commandAlias("meeting", amap.getChild("setmeetingbutton")));
         among.then(ClientCommands.literal("guide").executes(c->PartyMapEditor.guide("amongus",c.getSource())));
         amap.addChild(among.build());
@@ -428,7 +430,7 @@ public final class PartyGamesClient implements ClientModInitializer {
         if(PartyHangman.isScreen(screen))return "hangman";
         if(screen instanceof PartyFamilyCardScreen)return "partycards";
         if(screen!=null&&screen.getClass().getEnclosingClass()==BuildGuess.class)return "buildguess";
-        if(screen!=null&&screen.getClass().getEnclosingClass()==BuildBattle.class)return "buildbattle";
+        if(screen instanceof BuildBattleWallShop||screen!=null&&screen.getClass().getEnclosingClass()==BuildBattle.class)return "buildbattle";
         if(screen instanceof PartyCheckersScreen)return "checkers";
         if(screen instanceof PartyMinigameScreen||screen instanceof PartyMeetingScreen)return "minigame";
         if(screen instanceof PartyGamesGameScreen)return "bingo";
@@ -960,9 +962,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                         .executes(context->PartyMapEditor.guide(StringArgumentType.getString(context,"gamemode"),context.getSource()))))
                 .then(ClientCommands.literal("next").executes(context->PartyMapEditor.nextGuide(context.getSource())))
                 .then(ClientCommands.literal("guideback").executes(context->PartyMapEditor.previousGuide(context.getSource())))
-                .then(ClientCommands.literal("setbot").then(ClientCommands.argument("id",StringArgumentType.word())
-                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("1","2","3"),builder))
-                    .executes(context->PartyMapEditor.setBotSpawn(StringArgumentType.getString(context,"id"),context.getSource()))))
+                .then(ArenaPracticeBots.legacyPlaceCommand("setbot",null,false))
                 .then(ClientCommands.literal("preview").executes(context -> PartyMapEditor.preview("",context.getSource()))
                     .then(ClientCommands.argument("name",StringArgumentType.word()).suggests((context,builder)->SharedSuggestionProvider.suggest(PartyMapEditor.savedMapNames(),builder))
                         .executes(context->PartyMapEditor.preview(StringArgumentType.getString(context,"name"),context.getSource()))))
@@ -1084,9 +1084,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("button").executes(context -> PartyMapEditor.setButton("", context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.setButton(StringArgumentType.getString(context, "name"), context.getSource()))))
-                .then(ClientCommands.literal("placebot").then(ClientCommands.argument("bot", StringArgumentType.word())
-                    .suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("1","2","3"),builder))
-                    .executes(context -> PartyMinigameState.active()?PartyMinigameState.beginBotPlacement(StringArgumentType.getString(context, "bot"), context.getSource()):PartyMapEditor.setBotSpawn(StringArgumentType.getString(context,"bot"),context.getSource()))))
+                .then(ArenaPracticeBots.legacyPlaceCommand("placebot",null,true))
                 .then(ClientCommands.literal("beacon").executes(context -> PartyMapEditor.toggleBeacons("", context.getSource()))
                     .then(ClientCommands.argument("name", StringArgumentType.word())
                         .executes(context -> PartyMapEditor.toggleBeacons(StringArgumentType.getString(context, "name"), context.getSource()))))
@@ -1273,6 +1271,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                         })))));
             dispatcher.register(ClientCommands.literal("potato")
                 .executes(context->{Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;})
+                .then(ClientCommands.literal("shop").executes(context->PartyGamesClient.deferCommandScreen(TntTagShopScreen::open)))
                 .then(ClientCommands.literal("start").executes(context->{PartyGamesMenuScreen.startPartyMode(PartyMinigameState.Game.HOT_POTATO);return 1;})
                     .then(ClientCommands.argument("map",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyMinigameMapScreen.mapsFor(PartyMinigameState.Game.HOT_POTATO),b))
                         .executes(c->{PartyGamesMenuScreen.startMinigameWithMap(PartyMinigameState.Game.HOT_POTATO,StringArgumentType.getString(c,"map"));return PartyMinigameState.active()?1:0;})))
@@ -1286,6 +1285,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                 .then(ClientCommands.literal("clear").executes(context -> PartyMinigameState.clearPotatoPlayers(context.getSource()))));
             java.util.function.Consumer<String> registerHotPotatoCommand = root -> dispatcher.register(ClientCommands.literal(root)
                 .executes(context -> {Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen());return 1;})
+                .then(ClientCommands.literal("shop").executes(context->PartyGamesClient.deferCommandScreen(TntTagShopScreen::open)))
                 .then(ClientCommands.literal("start").executes(context->{PartyGamesMenuScreen.startPartyMode(PartyMinigameState.Game.HOT_POTATO);return 1;})
                     .then(ClientCommands.argument("map",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(PartyMinigameMapScreen.mapsFor(PartyMinigameState.Game.HOT_POTATO),b))
                         .executes(c->{PartyGamesMenuScreen.startMinigameWithMap(PartyMinigameState.Game.HOT_POTATO,StringArgumentType.getString(c,"map"));return PartyMinigameState.active()?1:0;})))
@@ -1304,6 +1304,7 @@ public final class PartyGamesClient implements ClientModInitializer {
                     return ended ? 1 : 0;
                 })));
             registerHotPotatoCommand.accept("hotpotato");
+            registerHotPotatoCommand.accept("tnttag");
             
             dispatcher.register(ClientCommands.literal("testgame").then(ClientCommands.argument("game",StringArgumentType.word()).suggests((context,builder)->SharedSuggestionProvider.suggest(List.of("amongus","hidenseek","hotpotato","hungergames"),builder)).executes(context -> {
                 if(!developerMode){context.getSource().sendFeedback(Component.literal("§cDeveloper mode is disabled. Enable it with /amap devmode on."));return 0;}

@@ -16,7 +16,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import org.lwjgl.glfw.GLFW;
 
-/** Nine-lane rhythm practice and optional party challenge. Raw key reads never consume or send server input. */
+/** Four input lanes and nine pitches; local practice consumes gameplay inputs only during a round. */
 public final class PartyRhythm {
     private static final String MOD="partygames";
     static final String[] HIT_KEYS={"D","F","J","K"};
@@ -29,7 +29,7 @@ public final class PartyRhythm {
     private static long startNano,completeAt,partyStartWall,lastPublish;
     private static int keyMask,offsetMs;
     private static boolean hidden,localNotes,backingEnabled,audioStarted,partyResultSent;
-    private static final RhythmKeyInput INPUT=new RhythmKeyInput();
+    private static final RhythmKeyInput INPUT=new RhythmKeyInput(), MOUSE_INPUT=new RhythmKeyInput();
     private static String selectedSong="jingle_bells";
     private static final java.nio.file.Path CHART_DIR=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("partygames-rhythm");
     private static final List<String> BUILTIN=List.of("twinkle","jingle_bells");
@@ -207,14 +207,15 @@ public final class PartyRhythm {
         var mc=Minecraft.getInstance();if(PartyRhythmKeyboard.ready(mc))localNotes=false;
         if(!localNotes){PartyRhythmKeyboard.begin(mc);notice("LIVE SERVER INSTRUMENT • look into clear air; successful notes play the equipped instrument.");}
         engine=new RhythmEngine(sel.chart());soundtrack=backingEnabled&&localNotes&&id.isBlank()?sel.audio():"";world=mc.level;session=id;sessionHost=host;sessionPeer=peer;partyStartWall=wall;
-        startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000L;keyMask=readKeys();INPUT.reset(keyMask);completeAt=lastPublish=0;hidden=audioStarted=partyResultSent=false;SCORES.clear();mc.gui.setScreen(null);
+        startNano=System.nanoTime()+Math.max(0,wall-System.currentTimeMillis())*1_000_000L;keyMask=readKeys();INPUT.reset(keyMask);MOUSE_INPUT.reset(readMouse());completeAt=lastPublish=0;hidden=audioStarted=partyResultSent=false;SCORES.clear();mc.gui.setScreen(null);RhythmControlLease.begin(mc);
+        notice("Temporary controls • Swap hands: "+mc.options.keySwapOffhand.getTranslatedKeyMessage().getString()+" • Move right: "+mc.options.keyRight.getTranslatedKeyMessage().getString());
     }
     static long elapsed(){return engine==null?0:(System.nanoTime()-startNano)/1_000_000L;}
     private static void clearBacking(){if(backing!=null){try{Minecraft.getInstance().getSoundManager().stop(backing);}catch(RuntimeException ignored){}backing=null;}}
     public static void stop(boolean announce){
         if(announce){if(!session.isBlank()&&member(sessionPeer))send(packet("stop",session,sessionPeer));cancelPending();}
         else{outgoing=null;invitation=null;accepted=null;}
-        PartyRhythmKeyboard.end(Minecraft.getInstance());clearBacking();engine=null;world=null;session=sessionHost=sessionPeer=soundtrack="";completeAt=0;hidden=false;keyMask=0;INPUT.reset(0);SCORES.clear();
+        RhythmControlLease.end();PartyRhythmKeyboard.end(Minecraft.getInstance());clearBacking();engine=null;world=null;session=sessionHost=sessionPeer=soundtrack="";completeAt=0;hidden=false;keyMask=0;INPUT.reset(0);MOUSE_INPUT.reset(0);SCORES.clear();
     }
     private static boolean member(String actor){return actor!=null&&!actor.isBlank()&&PartyGamesRelayClient.isConnected()&&PartyGamesRelayClient.players().stream().anyMatch(p->p.id().equals(actor));}
     /** Targeted, consent-based casual challenge. No rewards or ranked stat grants. */
@@ -259,20 +260,45 @@ public final class PartyRhythm {
             long w=GLFW.glfwGetCurrentContext();if(w==0||GLFW.glfwGetWindowAttrib(w,GLFW.GLFW_FOCUSED)==GLFW.GLFW_FALSE)return 0;
             int mask=0;for(int i=0;i<4;i++)if(GLFW.glfwGetKey(w,GLFW_KEYS[i])==GLFW.GLFW_PRESS)mask|=1<<i;
             if(GLFW.glfwGetKey(w,GLFW.GLFW_KEY_L)==GLFW.GLFW_PRESS)mask|=1<<3;
+            if(localNotes)for(int k=GLFW.GLFW_KEY_1;k<=GLFW.GLFW_KEY_9;k++)if(GLFW.glfwGetKey(w,k)==GLFW.GLFW_PRESS)mask|=1<<RhythmKeyInput.lane(k);
             return mask;
         }catch(RuntimeException e){return 0;}
     }
-    // GLFW press callbacks preserve fast taps that start and end between frames.
-    // Repeated key events are ignored; once callbacks are observed, polling is visual only.
+    private static int readMouse(){
+        if(!localNotes)return 0;
+        try{
+            long w=GLFW.glfwGetCurrentContext();if(w==0||GLFW.glfwGetWindowAttrib(w,GLFW.GLFW_FOCUSED)==GLFW.GLFW_FALSE)return 0;
+            return (GLFW.glfwGetMouseButton(w,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS?1:0)|
+                (GLFW.glfwGetMouseButton(w,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS?8:0);
+        }catch(RuntimeException ignored){return 0;}
+    }
+    private static boolean controlsActive(){
+        var mc=Minecraft.getInstance();return playing()&&mc.level!=null&&mc.level==world&&mc.gui.screen()==null;
+    }
+    public static boolean localControlsActive(){return controlsActive()&&localNotes;}
+    // D/F/J/K are notes in either game mode, independent of temporary vanilla
+    // key leases. Only local practice takes digits/mouse away from Minecraft.
+    public static boolean interceptKey(int key,int action){
+        if(!controlsActive())return false;
+        if(RhythmKeyInput.letterLane(key)<0&&(!localNotes||key<'1'||key>'9'))return false;
+        onKeyEvent(key,action);
+        return true;
+    }
     public static void onKeyEvent(int key,int action){
-        if(!playing())return;
-        if(RhythmKeyInput.lane(key)<0)return;
+        if(!controlsActive())return;
         var mc=Minecraft.getInstance();
         if(!mc.isSameThread()){mc.execute(()->onKeyEvent(key,action));return;}
-        int hitLane=INPUT.event(key,action);
-        if(hitLane<0||mc.gui.screen()!=null)return;
-        keyMask|=1<<hitLane;
-        judge(hitLane,elapsed());
+        int lane=INPUT.event(key,action);
+        if(lane<0)return;
+        keyMask|=1<<lane;judge(lane,elapsed());
+    }
+    public static boolean interceptMouse(int button,int action){
+        if(!localControlsActive()||(button!=GLFW.GLFW_MOUSE_BUTTON_LEFT&&button!=GLFW.GLFW_MOUSE_BUTTON_RIGHT))return false;
+        var mc=Minecraft.getInstance();
+        if(!mc.isSameThread()){mc.execute(()->interceptMouse(button,action));return true;}
+        int lane=MOUSE_INPUT.event(button==GLFW.GLFW_MOUSE_BUTTON_LEFT?RhythmKeyInput.LEFT_CLICK:RhythmKeyInput.RIGHT_CLICK,action);
+        if(lane>=0){keyMask|=1<<lane;judge(lane,elapsed());}
+        return true;
     }
     private static void judge(int lane,long ms){
         if(!playing()||ms<0||ms>engine.chart().durationMs()+engine.chart().difficulty().window)return;
@@ -283,7 +309,7 @@ public final class PartyRhythm {
     }
     private static void noteSound(RhythmEngine.Note note){
         if(!localNotes)return;
-        try{var event=SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft","block.note_block.harp"));
+        try{var event=SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("minecraft","block.note_block.bit"));
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event,(float)(.5*Math.pow(2,(SEMITONES[note.slot()]+(note.high()?12:0))/12.0)),.65f));
         }catch(RuntimeException ignored){}
     }
@@ -294,12 +320,14 @@ public final class PartyRhythm {
         if(ms>=0&&!audioStarted){audioStarted=true;if(!soundtrack.isBlank()&&ms<300){
             try{var event=SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(MOD,soundtrack));backing=SimpleSoundInstance.forUI(event,1f,.85f);mc.getSoundManager().play(backing);}catch(RuntimeException ignored){}
         }}
-        int keys=readKeys(),pressed=INPUT.poll(keys);keyMask=keys;
+        int keys=readKeys(),mouse=readMouse();
+        if(mc.gui.screen()!=null){INPUT.reset(keys);MOUSE_INPUT.reset(mouse);}
+        int pressed=INPUT.poll(keys)|MOUSE_INPUT.poll(mouse);keyMask=keys|mouse;
         if(ms>=0&&completeAt==0){
             engine.tick(ms+offsetMs);
             if(mc.gui.screen()==null)for(int lane=0;lane<4;lane++)if((pressed&(1<<lane))!=0)judge(lane,ms);
             if(engine.finished()){
-                PartyRhythmKeyboard.flush(mc);PartyRhythmKeyboard.end(mc);clearBacking();completeAt=System.currentTimeMillis();RhythmCelebration.start();notice("Finished: "+engine.score()+" points • "+String.format(Locale.ROOT,"%.1f%%",engine.accuracy())+" accuracy. /keyboardwarrior to replay.");
+                PartyRhythmKeyboard.flush(mc);PartyRhythmKeyboard.end(mc);RhythmControlLease.end();clearBacking();completeAt=System.currentTimeMillis();RhythmCelebration.start();notice("Finished: "+engine.score()+" points • "+String.format(Locale.ROOT,"%.1f%%",engine.accuracy())+" accuracy. /keyboardwarrior to replay.");
                 if(!partyResultSent){partyResultSent=true;publishScore(true);}
             }else if(System.currentTimeMillis()-lastPublish>1000){lastPublish=System.currentTimeMillis();publishScore(false);}
         }
@@ -310,7 +338,18 @@ public final class PartyRhythm {
         expire();
         update(mc);PartyRhythmKeyboard.flush(mc);
     }
-    public static void suppressBindings(Minecraft mc){if(!playing()||mc.gui.screen()!=null)return;mc.options.keyRight.setDown(false);while(mc.options.keyRight.consumeClick()){}mc.options.keySwapOffhand.setDown(false);while(mc.options.keySwapOffhand.consumeClick()){} }
+    public static void suppressBindings(Minecraft mc){
+        if(!controlsActive()){RhythmControlLease.end();return;}
+        RhythmControlLease.begin(mc);
+        // Local practice must not mine/place or switch real hotbar slots, even
+        // if a mouse callback cannot attach on a particular Minecraft mapping.
+        if(localNotes)for(var mapping:mc.options.keyMappings){
+            var bound=com.mojang.blaze3d.platform.InputConstants.getKey(mapping.saveString());
+            if(bound.getType()==com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM&&bound.getValue()>='1'&&bound.getValue()<='9'||
+                bound.getType()==com.mojang.blaze3d.platform.InputConstants.Type.MOUSE&&(bound.getValue()==0||bound.getValue()==1))
+                RhythmControlLease.clear(mapping);
+        }
+    }
     private static void center(GuiGraphicsExtractor g,String text,int cx,int y,int color){g.centeredText(Minecraft.getInstance().font,Component.literal(text),cx,y,color);}
     public static void render(GuiGraphicsExtractor g){
         var mc=Minecraft.getInstance();if(engine==null||mc.gui.screen()!=null)return;

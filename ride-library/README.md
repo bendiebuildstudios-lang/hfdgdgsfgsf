@@ -24,3 +24,5 @@ Sample original test chart (synthetic gameplay exercise, not music):
 Metadata and chart timestamps must be validated. No embedded music or lyrics.
 
 Run `/ride library sync` explicitly to fetch the latest public chart catalog. It downloads only fixed-path chart JSON, verifies hashes and declared permission, and commits its isolated cache after all chart validations pass. The previous catalog remains available on failure. Locally edited charts are never overwritten. Catalog limit 40 charts, 2 MB each, 12 MB combined. Run `/ride rescan` to reload the downloaded cache and locally supplied audio without any network operation.
+
+Optional `shopPrice`: a positive Bingold price for new authorized shared charts. Missing or zero means free. Bundled and locally supplied charts are never locked behind the shop.

@@ -60,7 +60,7 @@ public final class PartyRhythmRideScreen extends Screen {
             button(g,"RETURN TO RIDE",x,y,w,20,true,true,mx,my,()->Minecraft.getInstance().gui.setScreen(null));y+=24;
             button(g,"STOP RIDE",x,y,w,20,false,true,mx,my,()->{PartyRhythmRide.stop(true);switchPage(Page.SONGS);});
         }else if(page==Page.SONGS){
-            label(g,"SONG LIBRARY • "+PartyRhythmRide.selectedTitle(),y+3,0xffb6e8cc,w-6);
+            label(g,"SONG LIBRARY",y+3,0xffb6e8cc,w-110);button(g,"SHOP",x+w-63,y-1,63,16,false,true,mx,my,RideShop::open);
             button(g,PartyRhythmRide.librarySyncing()?"SYNCING":"SYNC",x+w-71,56,67,19,false,!PartyRhythmRide.librarySyncing(),mx,my,PartyRhythmRide::syncLibrary);
             var list=songs();int rows=songRows();scroll=Math.min(scroll,cap());
             int sy=80;
@@ -90,7 +90,7 @@ public final class PartyRhythmRideScreen extends Screen {
             button(g,"BACK TO SONG",x,y,w,row,false,true,mx,my,()->switchPage(Page.PLAY));
         }else{
             int reserve=admin?59:26;int row=Math.max(9,Math.min(19,(height-y-reserve-14)/5-2));difficulty=PartyRhythmRide.availableDifficulty(difficulty);
-            label(g,PartyRhythmRide.selectedTitle(),y+1,0xffb6e8cc,w-85);button(g,"SONGS",x+w-78,y-2,78,row,false,true,mx,my,()->switchPage(Page.SONGS));y+=row+1;
+            button(g,"SHOP",x,y-2,58,row,false,true,mx,my,RideShop::open);label(g,PartyRhythmRide.selectedTitle(),y+1,0xffb6e8cc,w-150);button(g,"SONGS",x+w-78,y-2,78,row,false,true,mx,my,()->switchPage(Page.SONGS));y+=row+1;
             label(g,PartyRhythmRide.selectedArtist(),y,0xffa3a6bf,w);y+=11;
             int bw=(w-8)/3;
             for(int i=0;i<3;i++){var d=PartyRhythmRide.Difficulty.values()[i];button(g,d.name(),x+i*(bw+4),y,bw,row,d==difficulty,PartyRhythmRide.hasDifficulty(d),mx,my,()->difficulty=d);}

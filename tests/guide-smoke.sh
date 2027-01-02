@@ -24,3 +24,7 @@ public class GuideSmoke {
 JAVA
 javac -d "$T" src/main/java/uk/bendiebuildstudios/partygames/PartySetupGuides.java "$T/GuideSmoke.java"
 java -cp "$T" uk.bendiebuildstudios.partygames.GuideSmoke
+
+# Same name pool and slot rules for each arena; no Minecraft runtime required.
+javac -d "$T" src/main/java/uk/bendiebuildstudios/partygames/PracticeBotRoster.java tests/PracticeBotRosterSmoke.java
+java -cp "$T" uk.bendiebuildstudios.partygames.PracticeBotRosterSmoke

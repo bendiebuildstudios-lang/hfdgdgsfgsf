@@ -12,7 +12,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 import net.minecraft.commands.SharedSuggestionProvider;
 
-/** Local-only roster. Numeric spawn slots remain owned by the selected arena, not this registry. */
+/** Legacy duel invitations and compatibility aliases. Arena bot creation uses ArenaPracticeBots only. */
 final class PracticeBots {
     record Bot(int slot,String name){}
     private static final int MAX=16;
@@ -38,7 +38,8 @@ final class PracticeBots {
     static synchronized String legacyName(int slot){load();Bot bot=known.get(slot);return bot==null?null:bot.name();}
     static synchronized boolean custom(){load();return custom;}
     static synchronized List<Bot> roster(){load();return invited.stream().map(known::get).filter(Objects::nonNull).toList();}
-    static synchronized List<String> choices(){load();return known.values().stream().map(Bot::name).toList();}
+    static synchronized List<String> legacyChoices(){load();return known.values().stream().map(Bot::name).toList();}
+    static synchronized List<String> choices(){return legacyChoices();}
     private static boolean save(){
         Path temp=null;
         try{
@@ -77,51 +78,33 @@ final class PracticeBots {
     }
     private static synchronized int list(FabricClientCommandSource s){
         load();if(failed)return reply(s,"Practice roster file could not be loaded.",false);
-        s.sendFeedback(Component.literal("§bLocal practice lobby — "+(custom?"custom invitations":"arena defaults")));
-        if(known.isEmpty())s.sendFeedback(Component.literal("§7No registered nicknames. /partybots invite <name>"));
-        for(Bot b:known.values())s.sendFeedback(Component.literal("§7"+b.name()+" · slot "+b.slot()+" · "+(invited.contains(b.slot())?"invited":"not invited")+(PartyMapEditor.botSpawn(b.slot())!=null?" · spawn saved here":"")));
-        s.sendFeedback(Component.literal("§7Use /hgmap, /aumap, or /mmmap placebot <name> to save a bot directly on its selected arena."));
+        s.sendFeedback(Component.literal("§bLocal duel practice lobby — "+(custom?"custom invitations":"defaults")));
+        if(known.isEmpty())s.sendFeedback(Component.literal("§7No registered duel nicknames. /partybots duel invite <name>"));
+        for(Bot b:known.values())s.sendFeedback(Component.literal("§7"+b.name()+" · slot "+b.slot()+" · "+(invited.contains(b.slot())?"invited":"not invited")));
+        s.sendFeedback(Component.literal("§7For arena bots, aim at the floor: /hg addbot, /amongus addbot or /murdermystery addbot [name]."));
         return 1;
     }
-    private static synchronized int spawn(FabricClientCommandSource s,String name){
-        load();if(failed||blocked())return reply(s,"Leave the game first or repair the roster file.",false);
-        if(!PartyGamesClient.authorizedDeveloper())return reply(s,"Developer map editing required.",false);
-        Bot b=find(name);if(b==null)return reply(s,"Invite the named bot first.",false);
-        return PartyMapEditor.setBotSpawn(Integer.toString(b.slot()),s);
-    }
-    private static boolean floorReady(){
-        var c=net.minecraft.client.Minecraft.getInstance();
-        return c.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit&&hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK&&hit.getDirection()==net.minecraft.core.Direction.UP;
-    }
-    private static String autoName(String requested){
-        if(requested!=null&&!requested.isBlank())return requested;
-        for(int i=1;i<=MAX;i++)if(find("Bot"+i)==null)return "Bot"+i;
-        return "";
-    }
-    static synchronized int inviteHunger(FabricClientCommandSource s,String name){return placeHunger(s,name);}
-    static synchronized int placeHunger(FabricClientCommandSource s,String name){return ArenaPracticeBots.place(PartyMinigameState.Game.HUNGER_GAMES,s,name);}
-    static synchronized int placeNamed(FabricClientCommandSource s,String name){var game=ArenaPracticeBots.selectedGame();return game==null?reply(s,"Select a saved arena for this game first.",false):ArenaPracticeBots.place(game,s,name);}
-    private static int place(FabricClientCommandSource s,String requested,boolean hunger){
-        load();if(failed)return reply(s,"Practice roster could not be loaded.",false);
-        if(hunger&&HungerRelay.connected())return reply(s,"Leave the Hunger Games room before placing local practice bots.",false);
-        if(blocked()&&!(hunger&&PartyMinigameState.soloTest()&&PartyMinigameState.waitingForHungerPlayers()))return reply(s,"Use /leavegame before placing a practice bot.",false);
-        if(!hunger&&!PartyGamesClient.authorizedDeveloper())return reply(s,"Developer map editing required.",false);
-        if(!floorReady())return reply(s,"Aim at the top of the floor block where the bot should stand.",false);
-        String name=autoName(requested);if(!valid(name))return reply(s,"Choose a valid nickname or reuse one of your registered bots.",false);
-        var oldKnown=new LinkedHashMap<>(known);var oldInvited=new LinkedHashSet<>(invited);boolean oldCustom=custom;
-        int result=invite(s,name,hunger);if(result==0)return 0;
-        Bot bot=find(name);
-        int placed=hunger?HungerGamesMapManager.placeBot(bot.slot(),s):PartyMapEditor.setBotSpawn(Integer.toString(bot.slot()),s);
-        if(placed==0){known.clear();known.putAll(oldKnown);invited.clear();invited.addAll(oldInvited);custom=oldCustom;save();return 0;}
-        if(hunger)PartyMinigameState.refreshHungerPracticeBots();
-        return placed;
-    }
+    static int inviteHunger(FabricClientCommandSource s,String name){return placeHunger(s,name);}
+    static int placeHunger(FabricClientCommandSource s,String name){return ArenaPracticeBots.place(PartyMinigameState.Game.HUNGER_GAMES,s,name);}
+    static int placeNamed(FabricClientCommandSource s,String name){var game=ArenaPracticeBots.selectedGame();return game==null?reply(s,"Select a saved arena for this game first.",false):ArenaPracticeBots.place(game,s,name);}
+    private static int arenaList(FabricClientCommandSource s){var game=ArenaPracticeBots.selectedGame();return game==null?list(s):ArenaPracticeBots.list(game,s);}
+    private static int arenaInvite(FabricClientCommandSource s,String name){var game=ArenaPracticeBots.selectedGame();return game==null?invite(s,name):ArenaPracticeBots.place(game,s,name);}
+    private static int arenaRemove(FabricClientCommandSource s,String name){var game=ArenaPracticeBots.selectedGame();return game==null?remove(s,name):ArenaPracticeBots.disable(game,s,name);}
+    private static int arenaMode(FabricClientCommandSource s,boolean custom){var game=ArenaPracticeBots.selectedGame();return game==null?mode(s,custom):custom?ArenaPracticeBots.mode(game,s,false,null):ArenaPracticeBots.defaults(game,s);}
+    private static List<String> arenaChoices(boolean placing){var game=ArenaPracticeBots.selectedGame();return game==null?legacyChoices():placing?ArenaPracticeBots.placeChoices(game):ArenaPracticeBots.choices(game);}
     static LiteralArgumentBuilder<FabricClientCommandSource> commands(){
-        return ClientCommands.literal("partybots").executes(c->list(c.getSource()))
-            .then(ClientCommands.literal("list").executes(c->list(c.getSource())))
-            .then(ClientCommands.literal("invite").then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(choices(),b)).executes(c->invite(c.getSource(),StringArgumentType.getString(c,"name")))))
-            .then(ClientCommands.literal("remove").then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(choices(),b)).executes(c->remove(c.getSource(),StringArgumentType.getString(c,"name")))))
-            .then(ClientCommands.literal("clear").executes(c->mode(c.getSource(),true)))
-            .then(ClientCommands.literal("defaults").executes(c->mode(c.getSource(),false)));
+        // Compatibility names route to the same named arena bot as /<game> addbot.
+        return ClientCommands.literal("partybots").executes(c->arenaList(c.getSource()))
+            .then(ClientCommands.literal("list").executes(c->arenaList(c.getSource())))
+            .then(ClientCommands.literal("invite").then(ClientCommands.argument("name",StringArgumentType.greedyString()).suggests((c,b)->SharedSuggestionProvider.suggest(arenaChoices(true),b)).executes(c->arenaInvite(c.getSource(),StringArgumentType.getString(c,"name")))))
+            .then(ClientCommands.literal("remove").then(ClientCommands.argument("name",StringArgumentType.greedyString()).suggests((c,b)->SharedSuggestionProvider.suggest(arenaChoices(false),b)).executes(c->arenaRemove(c.getSource(),StringArgumentType.getString(c,"name")))))
+            .then(ClientCommands.literal("clear").executes(c->arenaMode(c.getSource(),true)))
+            .then(ClientCommands.literal("defaults").executes(c->arenaMode(c.getSource(),false)))
+            .then(ClientCommands.literal("duel").executes(c->list(c.getSource()))
+                .then(ClientCommands.literal("list").executes(c->list(c.getSource())))
+                .then(ClientCommands.literal("invite").then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(legacyChoices(),b)).executes(c->invite(c.getSource(),StringArgumentType.getString(c,"name")))))
+                .then(ClientCommands.literal("remove").then(ClientCommands.argument("name",StringArgumentType.word()).suggests((c,b)->SharedSuggestionProvider.suggest(legacyChoices(),b)).executes(c->remove(c.getSource(),StringArgumentType.getString(c,"name")))))
+                .then(ClientCommands.literal("clear").executes(c->mode(c.getSource(),true)))
+                .then(ClientCommands.literal("defaults").executes(c->mode(c.getSource(),false))));
     }
 }

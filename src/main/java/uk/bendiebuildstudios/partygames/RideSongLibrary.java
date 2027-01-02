@@ -17,7 +17,7 @@ final class RideSongLibrary {
     private static final Gson GSON=new GsonBuilder().setPrettyPrinting().create();
     private static final Set<String> DIFFICULTIES=Set.of("easy","normal","hard","expert","expertplus");
     private RideSongLibrary(){}
-    record Entry(String id,String chartSha256,String audioSha256){}
+    record Entry(String id,String chartSha256,String audioSha256,int shopPrice){Entry(String id,String chartSha256,String audioSha256){this(id,chartSha256,audioSha256,0);}}
     record Result(int count){}
     static boolean validId(String id){return id!=null&&id.matches("[a-z0-9_-]{1,40}");}
     static boolean validHash(String hash){return hash!=null&&hash.matches("[a-f0-9]{64}");}
@@ -38,7 +38,8 @@ final class RideSongLibrary {
                 if(!e.has("authorized")||!e.get("authorized").isJsonPrimitive()||!e.get("authorized").getAsJsonPrimitive().isBoolean()||!e.get("authorized").getAsBoolean())throw new IOException("Chart permission missing");
                 String audio=e.has("localAudioSha256")?e.get("localAudioSha256").getAsString():"";
                 if(!validId(id)||!unique.add(id)||!validHash(hash)||(!audio.isEmpty()&&!validHash(audio)))throw new IOException("Invalid or duplicate library entry");
-                out.add(new Entry(id,hash,audio));
+                int price=e.has("shopPrice")?e.get("shopPrice").getAsInt():0;if(price<0||price>100000)throw new IOException("Invalid shop price");
+                out.add(new Entry(id,hash,audio,price));
             }return List.copyOf(out);
         }catch(RuntimeException ex){throw new IOException("Malformed library catalog");}
     }
@@ -115,7 +116,7 @@ final class RideSongLibrary {
                 JsonObject chart=validateChart(bytes,e);
                 // Audio is never fetched. An exact user-supplied local Ogg must match the optional manifest hash.
                 if(!e.audioSha256().isBlank())try{if(sha(read(root.resolve(e.id()+".ogg"),40*1024*1024)).equals(e.audioSha256()))chart.addProperty("audio","local_ride/"+e.id());}catch(IOException ignored){}
-                charts.add(chart);
+                if(e.shopPrice()>0)chart.addProperty("libraryShopPrice",e.shopPrice());charts.add(chart);
             }catch(IOException ignored){}
             return List.copyOf(charts);
         }catch(IOException ignored){return List.of();}

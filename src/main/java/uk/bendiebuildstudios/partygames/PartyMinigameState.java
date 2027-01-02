@@ -645,7 +645,7 @@ public final class PartyMinigameState {
     }
     public static synchronized net.minecraft.world.item.ItemStack hotPotatoHeldStack(){
         return active&&game==Game.HOT_POTATO&&localPlayerId().equals(potatoHolder)
-            ?new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TNT):null;
+            ?TntTagCosmetics.equipped():null;
     }
     public static synchronized String potatoHolder() { return potatoHolder; }
     public static synchronized int potatoSeconds() { return Math.max(0, (potatoTicks + 19) / 20); }
@@ -757,7 +757,7 @@ public final class PartyMinigameState {
             String botName="Practice Bot";
             if(selected==Game.ROCK_PAPER_SCISSORS&&PracticeBots.custom()){
                 var roster=PracticeBots.roster();
-                if(roster.isEmpty()){client.player.sendSystemMessage(Component.literal("§cInvite a practice bot with /partybots invite <name> first."));return;}
+                if(roster.isEmpty()){client.player.sendSystemMessage(Component.literal("§cInvite a practice bot with /partybots duel invite <name> first."));return;}
                 botName=roster.get(0).name()+" [Bot]";
             }
             practice=List.of(new PartyGamesRelayClient.Player(soloPlayerId,client.player.getName().getString(),true,uuid),

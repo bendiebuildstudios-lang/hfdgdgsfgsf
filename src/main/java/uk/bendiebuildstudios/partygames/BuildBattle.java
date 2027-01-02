@@ -32,7 +32,7 @@ public final class BuildBattle {
     }
     private static final class Member{
         final String id,name;final int plot;final boolean bot;
-        boolean left,entered,reportedInside;int outside,reportAge=999;String floor="smooth_quartz";final Map<Integer,String> blocks=new LinkedHashMap<>();
+        boolean left,entered,reportedInside;int outside,reportAge=999;String floor="smooth_quartz",wall=BuildBattleWallCatalog.CLASSIC;final Map<Integer,String> blocks=new LinkedHashMap<>();
         final Map<Integer,String> plan=new LinkedHashMap<>();
         BuildBattleRules.Score score=new BuildBattleRules.Score(0,0);
         Member(String id,String name,int plot,boolean bot){this.id=id;this.name=name;this.plot=plot;this.bot=bot;}
@@ -49,7 +49,7 @@ public final class BuildBattle {
     private static boolean loaded,loadError,preview,authority,solo,dirty,travelRequested;
     private static String selected="",session="",lastSession="",host="",local="",theme="",current="",status="",themeOpenedSession="";
     private static long sequence,lastSequence;
-    private static int ticks,reviewNumber,themeIndex,inputCooldown,publishCooldown,slot;
+    private static int ticks,reviewNumber,themeIndex,inputCooldown,publishCooldown,slot,wallSyncDelay;
     private static final List<String> hotbar=new ArrayList<>(BuildBattleRules.PALETTE.subList(0,9));
     private static Arena arena;
     private static Object world;
@@ -182,12 +182,18 @@ public final class BuildBattle {
             .then(ClientCommands.literal("test").executes(c->{boolean ok=start(true);return feedback(c.getSource(),ok?"Build Battle practice started.":status,ok);}))
             .then(ClientCommands.literal("theme").then(ClientCommands.argument("option",IntegerArgumentType.integer(1,5)).executes(c->{int i=IntegerArgumentType.getInteger(c,"option")-1;boolean ok=i<THEMES.size()&&themeVote(THEMES.get(i));return feedback(c.getSource(),ok?"Theme vote submitted.":"Choose a currently offered theme once.",ok);})))
             .then(ClientCommands.literal("floor").executes(c->{openFloor();return 1;}))
+            .then(ClientCommands.literal("shop").executes(c->openWallShop(c.getSource())))
+            .then(ClientCommands.literal("walls").executes(c->openWallShop(c.getSource())))
             .then(ClientCommands.literal("vote").then(ClientCommands.argument("stars",IntegerArgumentType.integer(1,6)).executes(c->{boolean ok=vote(IntegerArgumentType.getInteger(c,"stars"));return feedback(c.getSource(),ok?"Vote submitted.":"Vote once per other entry during review.",ok);})))
             .then(ClientCommands.literal("travel").executes(c->{boolean ok=travelNow();return feedback(c.getSource(),ok?"Travelling to review.":"No saved travel, or already travelled.",ok);}))
             .then(ClientCommands.literal("stop").executes(c->{if(!canEnd())return PartyGameLeave.hostOnly(c.getSource());stop();return 1;}))
             .then(ClientCommands.literal("leave").executes(c->{stop();return 1;}));
     }
     static void open(){if(active()){Minecraft.getInstance().gui.setScreen(new VoteScreen());return;}if(!WorldGameExclusivity.allowOther())return;SharedPartyGame.selectForOpen("buildbattle");Minecraft.getInstance().gui.setScreen(new Menu());}
+    private static int openWallShop(FabricClientCommandSource source){
+        if(otherGame())return feedback(source,"Finish your current game before opening the wall shop.",false);
+        Minecraft.getInstance().execute(()->Minecraft.getInstance().gui.setScreen(new BuildBattleWallShop(null)));return 1;
+    }
     static boolean startNamed(String name){return selectNamed(name)&&start(false);}
     private static final class Menu extends Screen{
         int page;
@@ -199,7 +205,8 @@ public final class BuildBattle {
             if(pages>1){addRenderableWidget(Button.builder(Component.literal("<"),b->{page=Math.max(0,page-1);rebuild();}).bounds(x,height-75,34,19).build());addRenderableWidget(Button.builder(Component.literal(">"),b->{page=Math.min(pages-1,page+1);rebuild();}).bounds(x+182,height-75,34,19).build());}
             addRenderableWidget(Button.builder(Component.literal("PRACTICE"),b->{if(start(true))onClose();}).bounds(x,height-53,104,22).build());
             addRenderableWidget(Button.builder(Component.literal("START PARTY"),b->{if(start(false))onClose();}).bounds(x+112,height-53,104,22).build());
-            addRenderableWidget(Button.builder(Component.literal("BACK"),b->Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen())).bounds(x,height-27,216,20).build());
+            addRenderableWidget(Button.builder(Component.literal("BACK"),b->Minecraft.getInstance().gui.setScreen(new PartyGamesMenuScreen())).bounds(x,height-27,104,20).build());
+            addRenderableWidget(Button.builder(Component.literal("WALL SHOP"),b->Minecraft.getInstance().gui.setScreen(new BuildBattleWallShop(this))).bounds(x+112,height-27,104,20).build());
         }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
             g.fill(0,0,width,height,0xff181326);g.centeredText(font,Component.literal("BUILD BATTLE"),width/2,12,0xffffcf58);
@@ -250,6 +257,7 @@ public final class BuildBattle {
             for(var p:PartyGamesRelayClient.players()){if(plot++>=BuildBattleRules.MAX_PLAYERS)break;PLAYERS.put(p.id(),new Member(p.id(),SharedPartyGame.memberName(p),0,false));}
         }
         if(!PLAYERS.containsKey(local)){clear();status="Your account is missing from the party.";return false;}
+        PLAYERS.get(local).wall=CosmeticProfile.equippedBuildBattleWall();wallSyncDelay=0;
         var options=new ArrayList<Integer>();for(int i=1;i<=MemoryBuildersRules.patternCount();i++)options.add(i);
         Collections.shuffle(options,new Random(session.hashCode()));THEMES.addAll(options.subList(0,Math.min(5,options.size())));
         phase=Phase.THEME;ticks=BuildBattleRules.THEME_TICKS;dirty=true;publish();
@@ -294,7 +302,7 @@ public final class BuildBattle {
         return (w.size()>1?"TIE • ":"WINNER • ")+String.join(", ",w.stream().map(BuildBattle::name).toList());
     }
     private static void finish(){phase=Phase.FINISHED;ticks=BuildBattleRules.FINISH_TICKS;var w=BuildBattleRules.winners(scores());current=w.stream().findFirst().orElse("");publish();notice(winner());RhythmCelebration.start();}
-    private static void clear(){phase=Phase.IDLE;arena=null;world=null;PLAYERS.clear();BALLOTS.clear();THEME_VOTES.clear();VOTED.clear();THEMES.clear();REVIEW_ORDER.clear();ACTION_TIME.clear();authority=false;solo=false;preview=false;travelRequested=false;dirty=false;reportCounter=0;inputCooldown=publishCooldown=0;}
+    private static void clear(){phase=Phase.IDLE;arena=null;world=null;PLAYERS.clear();BALLOTS.clear();THEME_VOTES.clear();VOTED.clear();THEMES.clear();REVIEW_ORDER.clear();ACTION_TIME.clear();authority=false;solo=false;preview=false;travelRequested=false;dirty=false;reportCounter=0;inputCooldown=publishCooldown=wallSyncDelay=0;}
     public static synchronized void stop(){
         if(!active())return;
         if(authority){phase=Phase.IDLE;publish();}
@@ -324,6 +332,13 @@ public final class BuildBattle {
         if(clipped.x()==movement.x&&clipped.y()==movement.y&&clipped.z()==movement.z)return movement;
         return new net.minecraft.world.phys.Vec3(clipped.x(),clipped.y(),clipped.z());
     }
+    static synchronized void refreshWallStyle(){wallSyncDelay=0;syncLocalWall();}
+    private static void syncLocalWall(){
+        if(wallSyncDelay>0||!(phase==Phase.THEME||phase==Phase.BUILD))return;
+        var me=PLAYERS.get(local);if(me==null||me.left)return;
+        String id=CosmeticProfile.equippedBuildBattleWall();if(id.equals(me.wall))return;
+        wallSyncDelay=20;var j=action("wall");j.addProperty("wall",id);sendAction(j);
+    }
     private static void reportPosition(){
         var p=PLAYERS.get(local);var mc=Minecraft.getInstance();if(p==null||p.left||mc.player==null||++reportCounter%5!=0)return;
         BlockPos origin=arena.plots().get(p.plot);var j=action("position");j.addProperty("x",Math.max(-100,Math.min(100,mc.player.getX()-origin.getX())));j.addProperty("y",Math.max(-100,Math.min(100,mc.player.getY()-origin.getY())));j.addProperty("z",Math.max(-100,Math.min(100,mc.player.getZ()-origin.getZ())));
@@ -346,7 +361,7 @@ public final class BuildBattle {
         }
     }
     public static synchronized void tick(){
-        if(inputCooldown>0)inputCooldown--;if(publishCooldown>0)publishCooldown--;if(!active())return;
+        if(inputCooldown>0)inputCooldown--;if(publishCooldown>0)publishCooldown--;if(wallSyncDelay>0)wallSyncDelay--;if(!active())return;
         var mc=Minecraft.getInstance();
         if(!solo&&(!PartyGamesRelayClient.hasPartyMembership()||!host.equals(currentHost()))){lastSession=session;lastSequence=Long.MAX_VALUE;clear();return;}
         if(mc.level==null)return;
@@ -355,6 +370,7 @@ public final class BuildBattle {
             if(phase==Phase.TRAVEL||phase==Phase.REVIEW||phase==Phase.RESULT||phase==Phase.FINISHED)world=mc.level;
             else{stop();return;}
         }
+        syncLocalWall();
         if(ticks>0)ticks--;
         if(!authority){if(phase==Phase.BUILD)reportPosition();return;}
         for(var p:PLAYERS.values())if(!p.bot&&!p.left&&!member(p.id)){p.left=true;dirty=true;}
@@ -480,7 +496,8 @@ public final class BuildBattle {
         FloorScreen(){super(Component.literal("Plot Floor"));}
         @Override protected void init(){int x=width/2-113,y=height/2-39;
             for(int i=0;i<FLOORS.size();i++){String material=FLOORS.get(i);addRenderableWidget(Button.builder(Component.literal(material.replace('_',' ')),b->{if(phase==Phase.BUILD){var j=action("floor");j.addProperty("floor",material);sendAction(j);}onClose();}).bounds(x+(i%3)*76,y+(i/3)*25,74,22).build());}
-            addRenderableWidget(Button.builder(Component.literal("DONE"),b->onClose()).bounds(x,height/2+39,226,20).build());
+            addRenderableWidget(Button.builder(Component.literal("DONE"),b->onClose()).bounds(x,height/2+39,110,20).build());
+            addRenderableWidget(Button.builder(Component.literal("WALL SHOP"),b->Minecraft.getInstance().gui.setScreen(new BuildBattleWallShop(this))).bounds(x+116,height/2+39,110,20).build());
         }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){g.fill(0,0,width,height,0xb0191628);g.centeredText(font,Component.literal("CHOOSE YOUR PLOT FLOOR"),width/2,height/2-58,0xffffcf58);super.extractRenderState(g,mx,my,delta);}
         @Override public boolean isPauseScreen(){return false;}
@@ -506,6 +523,9 @@ public final class BuildBattle {
             if("vote".equals(kind)&&phase==Phase.REVIEW&&current.equals(j.get("subject").getAsString())){
                 int stars=j.get("stars").getAsInt();if(!BuildBattleRules.validVote(actor,current,stars,live(),BALLOTS))return;BALLOTS.put(actor,stars);VOTED.add(actor);dirty=true;publish();return;
             }
+            if("wall".equals(kind)&&(phase==Phase.THEME||phase==Phase.BUILD)){
+                String id=j.get("wall").getAsString();if(BuildBattleWallCatalog.find(id)!=null&&!id.equals(p.wall)){p.wall=id;dirty=true;}return;
+            }
             if(phase!=Phase.BUILD)return;
             if("position".equals(kind)){
                 if(actor.equals(local))return;double x=j.get("x").getAsDouble(),y=j.get("y").getAsDouble(),z=j.get("z").getAsDouble();
@@ -530,7 +550,7 @@ public final class BuildBattle {
             var j=new JsonObject();j.addProperty("to",recipient.id());j.addProperty("session",session);j.addProperty("sequence",seq);j.addProperty("phase",phase.name());j.addProperty("theme",theme);j.addProperty("ticks",ticks);j.addProperty("current",current);j.addProperty("reviewNumber",reviewNumber);j.addProperty("reviewTotal",REVIEW_ORDER.size());
             if(arena!=null)j.add("arena",json(arena));var offered=new JsonArray();THEMES.forEach(offered::add);j.add("themes",offered);j.addProperty("voted",VOTED.contains(recipient.id()));
             var list=new JsonArray();for(var p:PLAYERS.values()){
-                var item=new JsonObject();item.addProperty("id",p.id);item.addProperty("name",p.name);item.addProperty("plot",p.plot);item.addProperty("bot",p.bot);item.addProperty("left",p.left);item.addProperty("entered",p.entered);item.addProperty("outside",p.outside);item.addProperty("floor",p.floor);
+                var item=new JsonObject();item.addProperty("id",p.id);item.addProperty("name",p.name);item.addProperty("plot",p.plot);item.addProperty("bot",p.bot);item.addProperty("left",p.left);item.addProperty("entered",p.entered);item.addProperty("outside",p.outside);item.addProperty("floor",p.floor);item.addProperty("wall",p.wall);
                 item.addProperty("sum",p.score.sum());item.addProperty("count",p.score.count());
                 boolean show=(phase==Phase.BUILD&&p.id.equals(recipient.id()))||((phase==Phase.REVIEW||phase==Phase.RESULT||phase==Phase.FINISHED)&&p.id.equals(current));
                 item.addProperty("blocks",show?BuildBattleRules.pack(p.blocks):"");list.add(item);
@@ -553,13 +573,14 @@ public final class BuildBattle {
                 if(id.isBlank()||id.length()>80||n.length()>64||plot<0||plot>=a.plots().size()||roster.containsKey(id)||roster.size()>=BuildBattleRules.MAX_PLAYERS)return;
                 Member m=new Member(id,n,plot,p.get("bot").getAsBoolean());m.left=p.get("left").getAsBoolean();m.entered=p.get("entered").getAsBoolean();m.outside=Math.max(0,Math.min(60,p.get("outside").getAsInt()));
                 m.floor=p.get("floor").getAsString();if(!FLOORS.contains(m.floor))return;
+                if(p.has("wall"))m.wall=BuildBattleWallCatalog.resolved(p.get("wall").getAsString()).id();
                 m.score=new BuildBattleRules.Score(p.get("sum").getAsInt(),p.get("count").getAsInt());m.blocks.putAll(BuildBattleRules.unpack(p.get("blocks").getAsString()));roster.put(id,m);
             }
             if(!roster.containsKey(me))return;
             var offered=new ArrayList<Integer>();for(var v:j.getAsJsonArray("themes")){int i=v.getAsInt();if(i<1||i>MemoryBuildersRules.patternCount()||offered.contains(i)||offered.size()>=5)return;offered.add(i);}
             String subject=j.get("current").getAsString(),nextTheme=j.get("theme").getAsString();if(nextTheme.length()>64||!subject.isEmpty()&&!roster.containsKey(subject))return;
             boolean newMatch=!active(),finale=next==Phase.FINISHED&&(newMatch||phase!=Phase.FINISHED),travel=next==Phase.TRAVEL&&(newMatch||phase!=Phase.TRAVEL),eliminated=roster.get(me).left&&(!active()||PLAYERS.get(me)==null||!PLAYERS.get(me).left);
-            if(newMatch){world=mc.level;travelRequested=false;}if(mc.level!=null&&next.ordinal()>=Phase.TRAVEL.ordinal())world=mc.level;
+            if(newMatch){world=mc.level;travelRequested=false;wallSyncDelay=0;}if(mc.level!=null&&next.ordinal()>=Phase.TRAVEL.ordinal())world=mc.level;
             arena=a;session=sid;lastSession=sid;lastSequence=seq;local=me;host=currentHost();authority=false;solo=false;if(next==Phase.REVIEW&&(phase!=Phase.REVIEW||!subject.equals(current)))slot=0;phase=next;theme=nextTheme;current=subject;
             ticks=Math.max(0,Math.min(BuildBattleRules.BUILD_TICKS,j.get("ticks").getAsInt()));reviewNumber=Math.max(0,Math.min(12,j.get("reviewNumber").getAsInt()));reviewTotal=Math.max(0,Math.min(12,j.get("reviewTotal").getAsInt()));
             PLAYERS.clear();PLAYERS.putAll(roster);THEMES.clear();THEMES.addAll(offered);VOTED.clear();if(j.get("voted").getAsBoolean())VOTED.add(me);preview=false;
@@ -598,12 +619,13 @@ public final class BuildBattle {
         for(BlockPos p:floorPlots()){
             var owner=PLAYERS.get(phase==Phase.BUILD||phase==Phase.THEME?local:current);
             box(list,p,0,-1,0,27,1,27,owner==null?"smooth_quartz":owner.floor);
-            // Opaque room outside the playable 27×27 interior; merged cuboids, no thousands of blocks.
+            // Material-only style: every wall retains the same opaque geometry and 27×27×50 collision.
+            var style=BuildBattleWallCatalog.resolved(!active()||phase==Phase.BUILD||phase==Phase.THEME?CosmeticProfile.equippedBuildBattleWall():owner==null?BuildBattleWallCatalog.CLASSIC:owner.wall);
             for(int wall:new int[]{-1,27}){
-                box(list,p,wall,0,-1,1,8,29,"sandstone");box(list,p,-1,0,wall,29,8,1,"sandstone");
-                box(list,p,wall,8,-1,1,42,29,"green_terracotta");box(list,p,-1,8,wall,29,42,1,"green_terracotta");
-                for(int n=0;n<27;n+=6){box(list,p,wall,0,n,1,50,1,"stripped_oak_log");box(list,p,n,0,wall,1,50,1,"stripped_oak_log");}
-                box(list,p,wall,7,-1,1,1,29,"oak_planks");box(list,p,-1,7,wall,29,1,1,"oak_planks");
+                box(list,p,wall,0,-1,1,8,29,style.base());box(list,p,-1,0,wall,29,8,1,style.base());
+                box(list,p,wall,8,-1,1,42,29,style.upper());box(list,p,-1,8,wall,29,42,1,style.upper());
+                for(int n=0;n<27;n+=6){box(list,p,wall,0,n,1,50,1,style.post());box(list,p,n,0,wall,1,50,1,style.post());}
+                box(list,p,wall,7,-1,1,1,29,style.trim());box(list,p,-1,7,wall,29,1,1,style.trim());
             }
         }return list;
     }
@@ -620,7 +642,7 @@ public final class BuildBattle {
         g.centeredText(mc.font,Component.literal(mc.font.plainSubstrByWidth(title,w-8)),cx,9,0xffffcf58);
         String timer=(ticks+19)/20+"s"+(phase==Phase.REVIEW||phase==Phase.RESULT?" • "+(reviewNumber+1)+"/"+totalReviews():"");
         g.centeredText(mc.font,Component.literal(timer),cx,22,0xffffffff);
-        String hint=me!=null&&me.left?"ELIMINATED • left your plot":phase==Phase.THEME?"F8 • choose from 5 themes":phase==Phase.BUILD?me!=null&&me.outside>0?"RETURN TO PLOT • "+Math.max(1,(60-me.outside+19)/20)+"s":"E: blocks • Right place • Left remove • Villager: floor":phase==Phase.TRAVEL?"Review at "+coords(arena.display())+(arena.command().isBlank()?"":" • /buildbattle travel"):phase==Phase.REVIEW?current.equals(local)?"Your build • no self vote":VOTED.contains(local)?"Vote submitted":"Select rating • Right-click to vote • F8":"Scores shown at left";
+        String hint=me!=null&&me.left?"ELIMINATED • left your plot":phase==Phase.THEME?"F8 • choose from 5 themes":phase==Phase.BUILD?me!=null&&me.outside>0?"RETURN TO PLOT • "+Math.max(1,(60-me.outside+19)/20)+"s":"E: blocks • Right place • Left remove • Villager: floor/walls":phase==Phase.TRAVEL?"Review at "+coords(arena.display())+(arena.command().isBlank()?"":" • /buildbattle travel"):phase==Phase.REVIEW?current.equals(local)?"Your build • no self vote":VOTED.contains(local)?"Vote submitted":"Select rating • Right-click to vote • F8":"Scores shown at left";
         g.centeredText(mc.font,Component.literal(mc.font.plainSubstrByWidth(hint,w-8)),cx,36,me!=null&&me.outside>0?0xffff7777:0xffdddddd);
         if(phase==Phase.BUILD&&me!=null&&!me.left){
             g.centeredText(mc.font,Component.literal("YOUR PRIVATE PLOT • "+coords(p)+" • "+me.blocks.size()+"/"+BuildBattleRules.MAX_BLOCKS),cx,Math.max(58,y-14),0xffdddddd);

@@ -362,7 +362,7 @@ public final class PartyMinigameHud implements HudElement {
                 graphics.fill(0,0,w,3,red);graphics.fill(0,h-3,w,h,red);
                 graphics.fill(0,3,3,h-3,red);graphics.fill(w-3,3,w,h-3,red);
                 graphics.pose().pushMatrix();graphics.pose().scale(2f,2f);
-                graphics.item(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TNT),centre/2-8,35);
+                graphics.item(TntTagCosmetics.equipped(),centre/2-8,35);
                 graphics.pose().popMatrix();
                 graphics.centeredText(client.font, Component.literal("YOU HAVE THE TNT — PASS IT!"),
                     centre, 58, 0xFFFFD65A);

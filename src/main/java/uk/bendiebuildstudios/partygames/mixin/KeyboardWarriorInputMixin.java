@@ -11,13 +11,13 @@ import uk.bendiebuildstudios.partygames.PartyRhythm;
 /** Listen to actual key transitions, not just the last sampled state of a game frame. */
 @Mixin(KeyboardHandler.class)
 abstract class KeyboardWarriorInputMixin {
-    @Inject(method="keyPress(JILnet/minecraft/client/input/KeyEvent;)V",at=@At("HEAD"),require=0)
+    @Inject(method="keyPress(JILnet/minecraft/client/input/KeyEvent;)V",at=@At("HEAD"),cancellable=true,require=0)
     private void partyGames$rhythmInput(long window,int action,KeyEvent event,CallbackInfo ci){
-        PartyRhythm.onKeyEvent(event.key(),action);
+        if(PartyRhythm.interceptKey(event.key(),action))ci.cancel();
     }
     // Keep the previous keyboard-handler signature available; polling remains a fallback.
-    @Inject(method="keyPress(JIIII)V",at=@At("HEAD"),require=0)
+    @Inject(method="keyPress(JIIII)V",at=@At("HEAD"),cancellable=true,require=0)
     private void partyGames$rhythmInputLegacy(long window,int key,int scanCode,int action,int modifiers,CallbackInfo ci){
-        PartyRhythm.onKeyEvent(key,action);
+        if(PartyRhythm.interceptKey(key,action))ci.cancel();
     }
 }

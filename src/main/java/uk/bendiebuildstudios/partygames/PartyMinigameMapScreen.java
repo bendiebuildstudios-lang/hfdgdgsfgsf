@@ -122,6 +122,11 @@ public final class PartyMinigameMapScreen extends Screen {
                     .bounds(left + 14, 56, panelWidth - 28, 28).build());
                 y = 104;
             }
+            if(game==PartyMinigameState.Game.HOT_POTATO){
+                addRenderableWidget(Button.builder(Component.literal("TNT SHOP • PREVIEW AND EQUIP"), b->Minecraft.getInstance().gui.setScreen(new TntTagShopScreen(this)))
+                    .bounds(left+14,y,panelWidth-28,27).build());
+                y+=32;
+            }
             if (!PartyGamesRelayClient.isConnected()||PartyGamesRelayClient.isHost()) {
                 if(game==PartyMinigameState.Game.HOT_POTATO){
                     addRenderableWidget(Button.builder(Component.literal("PLAY HERE • NO MAP"),b->PartyGamesMenuScreen.startPartyMode(game))

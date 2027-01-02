@@ -7,7 +7,6 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -61,13 +60,13 @@ final class ScopedMapCommands {
         for(var child:original.getChildren())root.then(child);
         return root;
     }
-    private static void botAliases(CommandNode<FabricClientCommandSource> target,Scope scope){
+    private static void botAliases(CommandNode<FabricClientCommandSource> target,PartyMinigameState.Game game,boolean map){
         if(target==null)return;
-        target.addChild(ArenaPracticeBots.placeCommand("addbot",scope.game()).build());
-        target.addChild(ArenaPracticeBots.placeCommand("placebot",scope.game()).build());
-        target.addChild(ClientCommands.literal("removebot").then(ClientCommands.argument("name",StringArgumentType.greedyString()).suggests((c,b)->SharedSuggestionProvider.suggest(ArenaPracticeBots.choices(scope.game()),b)).executes(c->ArenaPracticeBots.disable(scope.game(),c.getSource(),arg(c,"name")))).build());
-        target.addChild(ClientCommands.literal("listbots").executes(c->ArenaPracticeBots.list(scope.game(),c.getSource())).build());
-        target.addChild(ArenaPracticeBots.commands(scope.game()).build());
+        target.addChild(ArenaPracticeBots.placeCommand("addbot",game).build());
+        target.addChild((map&&game!=PartyMinigameState.Game.HUNGER_GAMES?ArenaPracticeBots.legacyPlaceCommand("placebot",game,true):ArenaPracticeBots.placeCommand("placebot",game)).build());
+        target.addChild(ArenaPracticeBots.disableCommand(game).build());
+        target.addChild(ArenaPracticeBots.listCommand(game).build());
+        target.addChild(ArenaPracticeBots.commands(game).build());
     }
     private static int test(Scope scope,CommandContext<FabricClientCommandSource> c,String name){
         var s=c.getSource();
@@ -80,7 +79,7 @@ final class ScopedMapCommands {
         else PartyMinigameState.startSolo(scope.game());
         return PartyMinigameState.active()?1:0;
     }
-    private static LiteralArgumentBuilder<FabricClientCommandSource> map(Scope scope,CommandNode<FabricClientCommandSource> bots){
+    private static LiteralArgumentBuilder<FabricClientCommandSource> map(Scope scope){
         var root=ClientCommands.literal(scope.command()).executes(c->PartyMapEditor.guide(scope.mode(),c.getSource()));
         root.then(ClientCommands.literal("guide").executes(c->PartyMapEditor.guide(scope.mode(),c.getSource())));
         root.then(ClientCommands.literal("list").executes(c->say(c.getSource(),"Saved "+scope.mode()+" maps: "+String.join(", ",PartyMapEditor.savedMapNames(scope.mode())),true)));
@@ -118,9 +117,9 @@ final class ScopedMapCommands {
         for(String label:List.of("warp","setwarp"))root.then(ClientCommands.literal(label).then(ClientCommands.argument("command",StringArgumentType.greedyString()).executes(c->active(scope,c.getSource())?PartyMapEditor.setWarp("",arg(c,"command"),c.getSource()):0)));
         root.then(ClientCommands.literal("setwarpmap").then(mapArg(scope).then(ClientCommands.argument("command",StringArgumentType.greedyString()).executes(c->named(scope,arg(c,"name"),c.getSource())?PartyMapEditor.setWarp(arg(c,"name"),arg(c,"command"),c.getSource()):0))));
         if(scope.game()!=PartyMinigameState.Game.HOT_POTATO){
-            root.then(ArenaPracticeBots.placeCommand("placebot",scope.game()));root.then(ArenaPracticeBots.placeCommand("addbot",scope.game()));root.then(ArenaPracticeBots.commands(scope.game()));
-            root.then(ClientCommands.literal("setbot").then(ClientCommands.argument("id",StringArgumentType.word()).executes(c->active(scope,c.getSource())?PartyMapEditor.setBotSpawn(arg(c,"id"),c.getSource()):0)));
-            root.then(guarded(scope,"removebot",s->PartyMapEditor.removeBot(scope.mode(),s)));
+            root.then(ArenaPracticeBots.legacyPlaceCommand("placebot",scope.game(),true));root.then(ArenaPracticeBots.placeCommand("addbot",scope.game()));root.then(ArenaPracticeBots.commands(scope.game()));
+            root.then(ArenaPracticeBots.legacyPlaceCommand("setbot",scope.game(),false));
+            root.then(guarded(scope,"removebot",s->PartyMapEditor.removeBot(scope.mode(),s)));root.then(ArenaPracticeBots.disableCommand(scope.game()));root.then(ArenaPracticeBots.listCommand(scope.game()));
         }
         if(scope.game()==PartyMinigameState.Game.AMONG_US){
             root.then(ClientCommands.literal("settask").executes(c->active(scope,c.getSource())?PartyMapEditor.setTask("","",c.getSource()):0).then(mapArg(scope)
@@ -143,10 +142,10 @@ final class ScopedMapCommands {
         return root;
     }
     static void register(CommandDispatcher<FabricClientCommandSource> dispatcher){
-        var root=dispatcher.getRoot();var bots=PracticeBots.commands().build();
-        for(var scope:SCOPES){dispatcher.register(map(scope,bots));if(scope.game()!=PartyMinigameState.Game.HOT_POTATO)botAliases(root.getChild(scope.mode()),scope);}
+        var root=dispatcher.getRoot();var amap=root.getChild("amap");
+        for(var scope:SCOPES){dispatcher.register(map(scope));if(scope.game()!=PartyMinigameState.Game.HOT_POTATO){botAliases(root.getChild(scope.mode()),scope.game(),false);if(amap!=null)botAliases(amap.getChild(scope.mode()),scope.game(),true);}}
+        for(String name:List.of("hg","br","hungergames","hunger_games","battleroyale","battle_royale","hgmap","brmap","HGmap","BRmap","hmap"))botAliases(root.getChild(name),PartyMinigameState.Game.HUNGER_GAMES,name.toLowerCase(java.util.Locale.ROOT).endsWith("map"));
         // Independent setup managers already scope their own maps and permissions.
-        var amap=root.getChild("amap");
         if(amap!=null)for(String mode:List.of("ride","toystory","lava","memoryfour","memorybuilders","buildguess","hangmandisplay")){
             var original=amap.getChild(mode);if(original!=null)dispatcher.register(alias(mode+"map",original));
         }

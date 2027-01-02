@@ -6,8 +6,15 @@ package uk.bendiebuildstudios.partygames;
  */
 final class RhythmKeyInput {
     static final int PRESS=1;
-    static int lane(int key){
+    static int letterLane(int key){
         return switch(key){case 'D'->0;case 'F'->1;case 'J'->2;case 'K','L'->3;default->-1;};
+    }
+    static final int LEFT_CLICK=-100,RIGHT_CLICK=-101;
+    static int lane(int key){
+        if(key>='1'&&key<='9')return (key-'1')*4/9;
+        if(key==LEFT_CLICK)return 0;
+        if(key==RIGHT_CLICK)return 3;
+        return letterLane(key);
     }
     private boolean callbacks;
     private int polledMask;

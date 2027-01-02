@@ -650,17 +650,20 @@ public final class PartyRhythmRide {
             return message(src,withAudio?"Reading local chart and its supplied Ogg/Vorbis recording. Nothing is downloaded.":"Reading local Beat Saber charts only. No music is copied or downloaded.",true);
         }catch(Exception ex){importing=false;return message(src,"Could not prepare local import folder.",false);}
     }
+    static void refreshSongLibrary(){if(game==null&&!importing&&!librarySyncing)reloadSongs();}
     private static void reloadSongs(){
+        List<RideShop.Product> rideShopSongs=new ArrayList<>();Set<String> localRideIds=new HashSet<>();
         SONGS.clear();EMBEDDED_LYRICS.clear();
         try{var r=Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath(MOD,"ride/catalog.json"));
             if(r.isPresent())try(var reader=new InputStreamReader(r.get().open(),StandardCharsets.UTF_8)){JsonElement root=JsonParser.parseReader(reader);JsonArray ids=root.isJsonArray()?root.getAsJsonArray():root.getAsJsonObject().getAsJsonArray("songs");
                 for(JsonElement e:ids){if(e.isJsonPrimitive())loadResource(e.getAsString());else loadResource(e.getAsJsonObject().get("id").getAsString());}}
         }catch(Exception ignored){}
-        for(JsonObject cached:RideSongLibrary.load(CHART_DIR))try{String id=safe(cached.get("id").getAsString());if(!SONGS.containsKey(id))decode(cached,id,true);}catch(Exception ignored){}
+        for(JsonObject cached:RideSongLibrary.load(CHART_DIR))try{String id=safe(cached.get("id").getAsString());if(SONGS.containsKey(id))continue;int price=cached.has("libraryShopPrice")?cached.get("libraryShopPrice").getAsInt():0;if(price>0){var product=RideShop.song(id,cached.get("title").getAsString(),price);if(product!=null)rideShopSongs.add(product);if(!RideShop.songUnlocked(id))continue;}decode(cached,id,true);}catch(Exception ignored){}
         try{if(Files.isDirectory(CHART_DIR,LinkOption.NOFOLLOW_LINKS))try(var files=Files.list(CHART_DIR)){for(Path file:files.filter(p->p.getFileName().toString().endsWith(".json")&&!p.getFileName().toString().contains(".lyric-timings")).sorted().limit(100).toList()){
-                if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)>2_000_000)continue;String id=file.getFileName().toString().replaceFirst("\\.json$","");try{decode(JsonParser.parseString(Files.readString(file)).getAsJsonObject(),id,true);}catch(Exception ignored){}
+                if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)>2_000_000)continue;String id=file.getFileName().toString().replaceFirst("\\.json$","");try{decode(JsonParser.parseString(Files.readString(file)).getAsJsonObject(),id,true);localRideIds.add(id);}catch(Exception ignored){}
             }}
         }catch(Exception ignored){}
+        rideShopSongs.removeIf(p->localRideIds.contains(p.song()));RideShop.updateSongs(rideShopSongs);
         if(SONGS.isEmpty()){
             ArrayList<RhythmEngine.Note> drill=new ArrayList<>();for(int i=0;i<40;i++)drill.add(new RhythmEngine.Note(1500L+i*500,i%2));
             EnumMap<Difficulty,RhythmEngine.Chart> variants=new EnumMap<>(Difficulty.class);
@@ -690,7 +693,7 @@ public final class PartyRhythmRide {
     private static boolean inSeat(Arena a){var p=Minecraft.getInstance().player;if(p==null||a==null)return false;var e=p.getEyePosition(1f);double dx=e.x-a.x(),dy=e.y-a.y(),dz=e.z-a.z();return dx*dx+dy*dy+dz*dz<=16;}
     static boolean launch(Difficulty d,boolean shared){
         if(lyricMarkers!=null||lyricPreview&&finishedAt==0){notice("Save or stop the lyric timing/preview first.");return false;}
-        var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return false;if(SONGS.isEmpty())reloadSongs();
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return false;if(game==null)reloadSongs();
         Song s=SONGS.get(selectedSong);if(s==null||!s.charts().containsKey(d)){notice("Choose a supported difficulty.");return false;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){notice("Leave the other minigame first.");return false;}
         if(shared&&(!PartyGamesRelayClient.isConnected()||!host(PartyGamesRelayClient.playerId()))){notice("Only the connected party host may start.");return false;}
@@ -701,7 +704,7 @@ public final class PartyRhythmRide {
         return true;
     }
     static boolean join(){if(lyricMarkers!=null||lyricPreview&&finishedAt==0){notice("Save or stop the lyric timing/preview first.");return false;}if(!inviteAvailable()){notice("No active ride invitation.");return false;}
-        Invite i=invitation;if(SONGS.isEmpty())reloadSongs();Song s=SONGS.get(i.id());if(s==null||!s.charts().containsKey(i.difficulty())||signature(s.charts().get(i.difficulty()))!=i.signature()){notice("You need the same song pack and chart version as the host.");return false;}
+        Invite i=invitation;if(game==null)reloadSongs();Song s=SONGS.get(i.id());if(s==null||!s.charts().containsKey(i.difficulty())||signature(s.charts().get(i.difficulty()))!=i.signature()){notice("You need the same song pack and chart version as the host.");return false;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){notice("Leave the other minigame first.");return false;}
         Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat first.");return false;}
         stop(true);install(s,i.difficulty(),a,i.session(),i.host(),i.wall());invitation=null;return true;
@@ -855,6 +858,7 @@ public final class PartyRhythmRide {
         root.then(ClientCommands.literal("importaudio").then(ClientCommands.argument("filename",StringArgumentType.greedyString())
                 .suggests((ctx,b)->net.minecraft.commands.SharedSuggestionProvider.suggest(RideBeatSaberImport.candidates(IMPORT_DIR),b))
                 .executes(ctx->importBeatSaber(StringArgumentType.getString(ctx,"filename"),true,ctx.getSource()))));
+        root.then(ClientCommands.literal("shop").executes(c->PartyGamesClient.deferCommandScreen(RideShop::open)));
         root.then(ClientCommands.literal("rescan").executes(c->{if(active()||importing||librarySyncing)return message(c.getSource(),"Stop the current ride or import first.",false);reloadSongs();return message(c.getSource(),"Rescanned "+SONGS.size()+" bundled, local and cached songs.",true);}));
         root.then(ClientCommands.literal("library").then(ClientCommands.literal("sync").executes(c->syncLibrary()?1:0)).then(ClientCommands.literal("folder").executes(c->message(c.getSource(),"Local charts: "+CHART_DIR,true))));
         root.then(ClientCommands.literal("songs").executes(c->{reloadSongs();for(Song s:SONGS.values())c.getSource().sendFeedback(Component.literal("§e"+s.id()+" §7— "+s.title()+(s.audio().isBlank()?" (silent)":"")));return 1;}));
@@ -899,6 +903,7 @@ public final class PartyRhythmRide {
     private static void tunnel(GuiGraphicsExtractor g,int w,int h,long t){
         g.fill(0,0,w,h,0xff020309);
         currentTheme().draw((x,y,bw,bh,c)->rect(g,x,y,bw,bh,c),w,h,t,lightTimeline.pulse(t));
+        RideShop.overlay(g,w,h,t,currentTheme());
         int cx=w/2,hy=h*35/100,nearY=h*78/100;double max=Math.min(w*.45,h*.69);
         // Tiny streaks live outside the two gameplay rails; depth brings them toward the rider.
         if(finishedAt==0)for(var s:RhythmRideEffects.sparks(t,31f)){
@@ -916,7 +921,7 @@ public final class PartyRhythmRide {
         for(int i=17;i>=0;i--){double z=(i-(Math.max(0,t)%190)/190.0)/18.0;double p=1-z;int y=hy+(int)((nearY-hy)*p*p),width=(int)(max*(.04+.96*p*p));int thick=Math.max(1,(int)(5*p));rect(g,cx-width,y,width*2,thick,0xff252a36);for(int side=-1;side<=1;side+=2)rect(g,cx+side*width/2-2,y,4,thick+4,0xff777a8e);}
         // rails and neon lane lines via perspective strips
         for(int y=hy;y<nearY+20;y++){double p=(y-hy)/(double)Math.max(1,nearY-hy);int spread=(int)(max*(.04+.96*p));int rail=Math.max(1,(int)(2*p));rect(g,cx-spread/2-rail,y,rail*2,1,0xff9c9eb1);rect(g,cx+spread/2-rail,y,rail*2,1,0xff9c9eb1);rect(g,cx-spread-1,y,2,1,0xff692136);rect(g,cx+spread-1,y,2,1,0xff135b82);}
-        long noteTime=chartTime(t);var visible=recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead());for(int i=visible.size()-1;i>=0;i--){var n=visible.get(i);double p=1-depth(n.ms(),noteTime);double k=.035+.965*p*p;int y=hy+(int)((nearY-hy)*k),x=cx+(int)((n.lane()==0?-1:1)*max*.55*k),s=Math.max(3,(int)(Math.min(62,h*.20)*k));int c=color(n.lane());rect(g,x-s/2-2,y-s/2-2,s+4,s+4,0xff1c1e2d);rect(g,x-s/2,y-s/2,s,s,c);rect(g,x-s/2+2,y-s/2+2,Math.max(1,s-4),Math.max(1,s/6),WHITE);}
+        long noteTime=chartTime(t);var visible=recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead());for(int i=visible.size()-1;i>=0;i--){var n=visible.get(i);double p=1-depth(n.ms(),noteTime);double k=.035+.965*p*p;int y=hy+(int)((nearY-hy)*k),x=cx+(int)((n.lane()==0?-1:1)*max*.55*k),s=Math.max(3,(int)(Math.min(62,h*.20)*k));int c=RideShop.blockColor(n.lane());rect(g,x-s/2-2,y-s/2-2,s+4,s+4,0xff1c1e2d);rect(g,x-s/2,y-s/2,s,s,c);rect(g,x-s/2+2,y-s/2+2,Math.max(1,s-4),Math.max(1,s/6),WHITE);}
         for(int side=0;side<2;side++){int x=cx+(int)((side==0?-1:1)*max*.55),s=Math.max(14,(int)Math.min(68,h*.23));rect(g,x-s/2,nearY+s/2,s,3,color(side));}
         for(Burst b:BURSTS){long age=t-b.at();if(age<0||age>400)continue;int x=cx+(int)((b.side()==0?-1:1)*max*.55),s=10+(int)(age/12);int c=b.hit()?color(b.side()):0xff626076;rect(g,x-s,nearY-s,2*s,2,c);rect(g,x-s,nearY+s,2*s,2,c);rect(g,x-s,nearY-s,2,2*s,c);rect(g,x+s,nearY-s,2,2*s,c);
             // Animated virtual punch arc along the matching side.
@@ -1134,7 +1139,7 @@ public final class PartyRhythmRide {
             boxes.add(new RenderBox(l,b,z,th,h,.07f,col));boxes.add(new RenderBox(l+w-th,b,z,th,h,.07f,col));}
         if(game!=null){long noteTime=chartTime(t);float travel=Math.max(1f,Math.min(28f,endGlowZ-HIT_PLANE-.35f));
             float cubeDepth=Math.max(.12f,2f*travel*game.perfectWindow()/lead());
-            for(var n:recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead())){float z=HIT_PLANE-cubeDepth*.5f+(float)((n.ms()-noteTime)*travel/lead());float x=n.lane()==0?.95f:-1.45f;int col=color(n.lane());boxes.add(new RenderBox(x,-.58f,z,.50f,.50f,cubeDepth,col));
+            for(var n:recording?List.<RhythmEngine.Visible>of():game.visible(noteTime,lead())){float z=HIT_PLANE-cubeDepth*.5f+(float)((n.ms()-noteTime)*travel/lead());float x=n.lane()==0?.95f:-1.45f;int col=RideShop.blockColor(n.lane());boxes.add(new RenderBox(x,-.58f,z,.50f,.50f,cubeDepth,col));
                 // Contrasting front rim reads as a separate cube even when a second follows close behind.
                 float rim=.045f,front=z-.005f;boxes.add(new RenderBox(x,-.58f,front,.50f,rim,.008f,0xff303044));
                 boxes.add(new RenderBox(x,-.58f+.50f-rim,front,.50f,rim,.008f,0xffe6edff));

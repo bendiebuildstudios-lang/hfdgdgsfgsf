@@ -16,6 +16,8 @@
     "TowerSurveyAttackMixin",
     "RecentPartyChatCaptureMixin",
     "KeyboardWarriorInputMixin",
+    "KeyboardWarriorMouseMixin",
+    "KeyboardWarriorLocalActionsMixin",
     "BuildBattleKeyboardMixin",
     "BuildBattleMouseMixin",
     "ParadeVehicleRendererMixin",

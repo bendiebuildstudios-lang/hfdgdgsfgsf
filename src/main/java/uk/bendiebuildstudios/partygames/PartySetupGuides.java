@@ -11,7 +11,7 @@ final class PartySetupGuides {
         "Look at each room entrance: /amap amongus setroom <map> <room>. Look at each task block: /amap amongus settask <map> <room>. Hold the custom model, or use an empty hand for a marker. Repeat for every task.",
         "Aim at the meeting button block: /amap amongus meeting <map>. Test that it opens the voting panel during a round.",
         "Aim at the lights repair panel: /amap amongus setlights <map>. Use /amongus testlights to preview the effect.",
-        "For solo practice, aim at each bot's floor: /amap amongus setbot 1, then 2 and 3. Optional: /amap amongus placebot <1|2|3> during a test.",
+        "For solo practice, aim at the floor and run /amongus addbot [name]. Repeat for more bots. /amongus bots lists them; /amongus bots off/on [name] toggles them without deleting.",
         "Save /amap boundary done and /amap save. Use /amap preview <map> to check the layout. For edits, /amap amongus removetask <map> deletes the looked-at task; /amap amongus cleartasks <map> clears tasks.",
         "Save the server warp using /amap route warpmap <map> warp <warp-name>. At the destination, use /amap route waypoint and /amap route track to preview guidance.",
         "Run /amap use <map>, then /amap test <map> amongus. For party play use /amongus start. Try /amongus role crewmate or impostor and /amongus colour <colour>. Complete tasks, sabotage/repair lights and call a meeting to test vote, skip and ejection."
@@ -20,7 +20,7 @@ final class PartySetupGuides {
         "Create /amap create <map> hidenseek, or reopen /amap edit <map>.",
         "Walk the closed floor perimeter with /amap boundary paint, or use /amap boundary pos1 and /amap boundary pos2. Finish with /amap boundary fillinside.",
         "Use /amap route warpmap <map> warp <warp-name>. Stand at the arena destination and run /amap route waypoint, then /amap route track to test the arrow.",
-        "Optional solo bot positions: aim at the top of a floor block and use /amap setbot 1, then 2 or 3 for additional hiding spots.",
+        "Aim at the floor and use /hidenseek addbot [name]. /hidenseek bots lists them; /hidenseek bots off/on [name] toggles them.",
         "Finish with /amap boundary done and /amap save. Check /amap preview <map>, then /amap use <map>.",
         "Run /hidenseek test <map> for solo practice. Use /hidenseek start for a party. Check boundary, seeker tagging and eliminated-player display."
     );
@@ -44,7 +44,7 @@ final class PartySetupGuides {
         "Hold a grenade: /amap hungergames arsenal creategrenade <name>. Hold a frisbee: /amap hungergames arsenal createfrisbee <name>. For a throwable shield: /amap hungergames arsenal createthrowableshield <name>. /hg createthrowable <name> registers one-way items; only frisbees return.",
         "Hold food: /amap hungergames arsenal createfood <name>. Hold a shield or shield drink: /amap hungergames arsenal createshield <name> or createdrink <name>. Register every shield/health item you intend to use.",
         "Open /amap hungergames arsenal models. Configure rarities, damage, health or shield value, range, cooldown, knockback, consumption time and stack size as applicable. Check that your custom models preview correctly. Hold custom items and use /hg createmushroom, /hg createminimushroom or /hg createjetpack to register powerups. Big mushroom and jetpack durations are editable in Rules; mini lasts 20 seconds. Select a model and press GRANT, or use /hg grant <model name>, during training or a developer-hosted match.",
-        "Optional training: /amap hungergames mannequin to place a target. /amap hungergames mannequin equip <model> to test it; use mannequin vitals or targetvitals <health> <shield>, and mannequin remove to finish. Use /hg forcestart in a developer-hosted lobby to bypass the podium check for testing. Open chat to drag virtual hotbar items, Q drops one, /hg clearinventory clears virtual items.",
+        "Aim at the floor and use /hg addbot [name]. /hg bots lists them; /hg bots off/on [name] toggles them. Optional training: /amap hungergames mannequin to place a target. /amap hungergames mannequin equip <model> to test it; use mannequin vitals or targetvitals <health> <shield>, and mannequin remove to finish. Use /hg forcestart in a developer-hosted lobby to bypass the podium check for testing. Open chat to drag virtual hotbar items, Q drops one, /hg clearinventory clears virtual items.",
         "Run /amap hungergames check to review setup. Use /hg, select the arena, add players with /hg add <player> if needed and stand on the pads. Test loot, shields, eliminations, winner podium and return warp. /hg end ends the match; /hg clear clears the selection."
     );
     static final List<String> BINGO = List.of(
@@ -130,7 +130,7 @@ final class PartySetupGuides {
     static final List<String> MURDER_MYSTERY=List.of(
         "Create /amap create <name> murdermystery. Paint the floor or mark /amap boundary pos1 and pos2, then /amap boundary fillinside.",
         "Set the map warp with /amap route warpmap <map> warp <warp-name>. Use /amap route waypoint at the arrival location.",
-        "For practice bots, aim at each floor position and use /amap setbot 1, 2 and 3. Remove the nearest with /amap removebot murdermystery.",
+        "Aim at the floor and use /murdermystery addbot [name]. /murdermystery bots lists them; /murdermystery bots off/on [name] toggles them.",
         "Save /amap boundary done and /amap save. Use /amap preview <map> and /murdermystery test <name>.",
         "For party play use /murdermystery start. In a round, use the virtual sword or collect ten gold for a bow. End with /murdermystery end."
     );

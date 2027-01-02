@@ -18,7 +18,7 @@ public final class CosmeticProfile {
     private static final Path DEV_FILE = FILE.resolveSibling("party-games-cosmetics-dev.properties");
     private static boolean loaded;
     private static Path profileFile(){return developerUnlocks?DEV_FILE:FILE;}
-    private static final List<String> EQUIPMENT_KEYS=List.of("equipped","equippedAccessory","equippedSoundPack","checkerPiece","checkerBoard","particleEffect","stampColour","cardColour","crateAnimation");
+    private static final List<String> EQUIPMENT_KEYS=List.of("equipped","equippedAccessory","equippedSoundPack","checkerPiece","checkerBoard","particleEffect","stampColour","cardColour","crateAnimation","buildBattleWall","tntSkin");
     private static boolean developerUnlocks;
     private static long plunderExpiresAt;
     private static final Set<String> PLUNDER_OWNED = new HashSet<>();
@@ -38,7 +38,7 @@ public final class CosmeticProfile {
         int keys = PLUNDER_KEYS;
         long expiry = plunderExpiresAt;
         if (plunderExpiresAt <= System.currentTimeMillis()) {
-            for(String key:DATA.stringPropertyNames())if(EQUIPMENT_KEYS.contains(key)||key.startsWith("equippedAccessory."))
+            for(String key:DATA.stringPropertyNames())if(EQUIPMENT_KEYS.contains(key)||key.startsWith("equippedAccessory.")||key.startsWith("rideEquip."))
                 DATA.setProperty("plunderBefore."+key,DATA.getProperty(key));
             PLUNDER_OWNED.clear();
             PLUNDER_CRATES.clear();
@@ -120,10 +120,13 @@ public final class CosmeticProfile {
         if (PLUNDER_OWNED.contains(sound)) DATA.setProperty("equippedSoundPack", DATA.getProperty("plunderBefore.equippedSoundPack", "sound_default"));
         if (PLUNDER_OWNED.contains(piece)) DATA.setProperty("checkerPiece", DATA.getProperty("plunderBefore.checkerPiece", "checker_piece_classic"));
         if (PLUNDER_OWNED.contains(board)) DATA.setProperty("checkerBoard", DATA.getProperty("plunderBefore.checkerBoard", "checker_board_classic"));
+        if(PLUNDER_OWNED.contains(DATA.getProperty("buildBattleWall","")))DATA.setProperty("buildBattleWall",DATA.getProperty("plunderBefore.buildBattleWall","buildbattle_wall_classic"));
         if (PLUNDER_OWNED.contains(particles)) DATA.setProperty("particleEffect", DATA.getProperty("plunderBefore.particleEffect", "particle_hearts"));
         if (PLUNDER_OWNED.contains(stamp)) DATA.setProperty("stampColour", DATA.getProperty("plunderBefore.stampColour", "stamp_green"));
         if (PLUNDER_OWNED.contains(card)) DATA.setProperty("cardColour", DATA.getProperty("plunderBefore.cardColour", "card_midnight"));
         if(PLUNDER_OWNED.contains(DATA.getProperty("crateAnimation","")))DATA.setProperty("crateAnimation",DATA.getProperty("plunderBefore.crateAnimation","animation_chest"));
+        if(PLUNDER_OWNED.contains(DATA.getProperty("tntSkin","")))DATA.setProperty("tntSkin",DATA.getProperty("plunderBefore.tntSkin",TntTagCatalog.CLASSIC));
+        for(String key:new java.util.ArrayList<>(DATA.stringPropertyNames()))if(key.startsWith("rideEquip.")&&PLUNDER_OWNED.contains(DATA.getProperty(key,""))){if(DATA.containsKey("plunderBefore."+key))DATA.setProperty(key,DATA.getProperty("plunderBefore."+key));else DATA.remove(key);}
         for(String key:new java.util.ArrayList<>(DATA.stringPropertyNames())){
             if(!key.startsWith("plunderBefore."))continue;
             String original=key.substring("plunderBefore.".length());
@@ -288,7 +291,7 @@ public final class CosmeticProfile {
     public static synchronized boolean developerMode(){return developerUnlocks;}
     private static boolean permanentOwned(String id){
         return Boolean.parseBoolean(DATA.getProperty("owned."+id,"false")) ||
-            List.of("sound_default","checker_piece_classic","checker_board_classic","particle_hearts","stamp_green","card_midnight","animation_chest","wolf").contains(id);
+            List.of("sound_default","checker_piece_classic","checker_board_classic","particle_hearts","stamp_green","card_midnight","animation_chest","wolf","buildbattle_wall_classic","ride_saber_classic","ride_block_classic","ride_environment_classic","tnt_skin_classic").contains(id);
     }
     private static void migrateLegacyPass(){
         if(DATA.containsKey("manualPassVersion"))return;
@@ -543,6 +546,24 @@ public final class CosmeticProfile {
     public static synchronized String equippedCheckerPiece() {
         load(); return DATA.getProperty("checkerPiece", "checker_piece_classic");
     }
+    public static synchronized String equippedTntSkin(){
+        load();expirePlunderTokenIfNeeded();String id=DATA.getProperty("tntSkin",TntTagCatalog.CLASSIC);
+        return TntTagCatalog.offer(id)!=null&&isOwned(id)?id:TntTagCatalog.CLASSIC;
+    }
+    public static synchronized boolean buyOrEquipTntSkin(String id,int expectedCost){
+        load();expirePlunderTokenIfNeeded();var item=TntTagCatalog.offer(id);if(item==null)return false;
+        boolean temporary=plunderActive(),owned=isOwned(id);
+        int cost=owned||temporary?0:shopPrice(id,item.price());
+        if(cost<0||(expectedCost>=0&&cost!=expectedCost)||cost>bingold())return false;
+        Properties before=new Properties();before.putAll(DATA);var oldTemporary=new HashSet<>(PLUNDER_OWNED);
+        if(!owned){
+            if(temporary){PLUNDER_OWNED.add(id);DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));}
+            else{DATA.setProperty("bingold",Integer.toString(bingold()-cost));DATA.setProperty("owned."+id,"true");}
+        }
+        DATA.setProperty("tntSkin",id);if(save())return true;
+        DATA.clear();DATA.putAll(before);PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(oldTemporary);return false;
+    }
+    public static synchronized String equippedBuildBattleWall(){load();expirePlunderTokenIfNeeded();String id=DATA.getProperty("buildBattleWall",BuildBattleWallCatalog.CLASSIC);return BuildBattleWallCatalog.find(id)!=null&&isOwned(id)?id:BuildBattleWallCatalog.CLASSIC;}
     public static synchronized String equippedCheckerBoard() {
         load(); return DATA.getProperty("checkerBoard", "checker_board_classic");
     }
@@ -565,6 +586,8 @@ public final class CosmeticProfile {
         if (id.startsWith("checker_piece_")) return id.equals(equippedCheckerPiece());
         if (id.startsWith("checker_board_")) return id.equals(equippedCheckerBoard());
         if (id.startsWith("particle_")) return id.equals(equippedParticleEffect());
+        if(id.startsWith("tnt_skin_"))return id.equals(equippedTntSkin());
+        if(id.startsWith("buildbattle_wall_"))return id.equals(equippedBuildBattleWall());
         if(id.startsWith("animation_"))return id.equals(crateAnimation());
         return id.equals(equipped());
     }
@@ -591,9 +614,32 @@ public final class CosmeticProfile {
         };
     }
 
+    /** Ride categories use the same wallet, but never overwrite a pet or another game. */
+    public static synchronized String rideEquipment(String category,String fallback){
+        load();if(!List.of("saber","block","environment").contains(category))return fallback;
+        String id=DATA.getProperty("rideEquip."+category,fallback);
+        return id.equals(fallback)||id.startsWith("ride_"+category+"_")&&isOwned(id)?id:fallback;
+    }
+    public static synchronized boolean buyRideItem(String id,String category,int price){
+        load();
+        if(!List.of("saber","block","environment","song").contains(category)||id==null||!id.matches("[a-z0-9_-]{1,64}")||!id.startsWith("ride_"+category+"_")||price<0||price>1000000)return false;
+        boolean owned=isOwned(id),temporary=plunderActive();int balance=bingold();
+        if(!owned&&!temporary&&balance<price)return false;
+        Properties before=new Properties();before.putAll(DATA);Set<String> priorOwned=new HashSet<>(PLUNDER_OWNED);
+        if(!owned){
+            if(temporary&&price>0){PLUNDER_OWNED.add(id);DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));}
+            else{if(!temporary&&!developerUnlocks)DATA.setProperty("bingold",Integer.toString(balance-price));DATA.setProperty("owned."+id,"true");}
+        }
+        if(!category.equals("song"))DATA.setProperty("rideEquip."+category,id);
+        if(save())return true;
+        DATA.clear();DATA.putAll(before);PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(priorOwned);return false;
+    }
+
     public static synchronized boolean buyOrEquip(String id, int price) {
         load();
         if(id==null||id.isBlank()||price<0)return false;
+        if(id.startsWith("tnt_skin_"))return buyOrEquipTntSkin(id,-1);
+        if(id.startsWith("buildbattle_wall_"))return buyOrEquipWall(id);
         if(isCustomHat(id)){
             var hat=customHat(id);if(hat==null)return false;
             if(!isOwned(id)){if(!"shop".equals(hat.availability()))return false;price=hat.price();}
@@ -673,6 +719,19 @@ public final class CosmeticProfile {
         return true;
     }
 
+    private static boolean buyOrEquipWall(String id){
+        var style=BuildBattleWallCatalog.find(id);if(style==null)return false;
+        boolean owned=isOwned(id),borrowed=plunderActive();int price=shopPrice(id,style.price());
+        if(!owned&&!borrowed&&bingold()<price)return false;
+        Properties before=new Properties();before.putAll(DATA);var temporary=new HashSet<>(PLUNDER_OWNED);
+        if(!owned){
+            if(borrowed){PLUNDER_OWNED.add(id);DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));}
+            else{DATA.setProperty("bingold",Integer.toString(bingold()-price));DATA.setProperty("owned."+id,"true");}
+        }
+        DATA.setProperty("buildBattleWall",id);
+        if(save())return true;
+        DATA.clear();DATA.putAll(before);PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(temporary);return false;
+    }
     private static int spent(String id){try{return Math.max(0,Integer.parseInt(DATA.getProperty("borrowed."+id,"0")));}catch(Exception e){return 0;}}
     public static synchronized String petName(String pet){load();return DATA.getProperty("petName."+pet,pet.replace('_',' '));}
     public static synchronized int tags(){load();try{return Integer.parseInt(DATA.getProperty("nameTags","0"));}catch(Exception e){return 0;}}

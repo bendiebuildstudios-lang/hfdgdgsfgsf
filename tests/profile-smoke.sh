@@ -5,7 +5,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 p="$tmp/src/uk/bendiebuildstudios/partygames"
 mkdir -p "$p" "$tmp/src/net/fabricmc/loader/api" "$tmp/src/net/minecraft/world/item" "$tmp/config"
-cp src/main/java/uk/bendiebuildstudios/partygames/{CosmeticProfile,CrateAnimationPlan,CheckerCatalog}.java "$p/"
+cp src/main/java/uk/bendiebuildstudios/partygames/{CosmeticProfile,CrateAnimationPlan,CheckerCatalog,TntTagCatalog,BuildBattleWallCatalog}.java "$p/"
 cat > "$tmp/src/net/fabricmc/loader/api/FabricLoader.java" <<'STUB'
 package net.fabricmc.loader.api;
 public final class FabricLoader {
@@ -48,10 +48,17 @@ public final class ProfileSmoke {
     check(CosmeticProfile.openCrate("crate_companion"),"open crate");
     check(CosmeticProfile.crateKeyCount()==1,"key unchanged");
     int balance=CosmeticProfile.bingold();
+    check(CosmeticProfile.equippedBuildBattleWall().equals(BuildBattleWallCatalog.CLASSIC),"legacy wall default");
+    check(!CosmeticProfile.buyOrEquip("buildbattle_wall_fake",0),"unknown wall rejected");
+    check(CosmeticProfile.buyOrEquip("buildbattle_wall_marble",0),"wall purchased at canonical price");
+    balance-=300;
+    check(CosmeticProfile.bingold()==balance&&CosmeticProfile.isOwned("buildbattle_wall_marble")&&CosmeticProfile.equippedBuildBattleWall().equals("buildbattle_wall_marble")&&CosmeticProfile.equipped().equals("wolf"),"wall slot independent and price checked");
+    check(CosmeticProfile.buyOrEquip("buildbattle_wall_marble",0)&&CosmeticProfile.bingold()==balance,"owned wall equips free");
     CosmeticProfile.setBattlePassColour("light_blue");check(CosmeticProfile.battlePassColour().equals("light_blue"),"palette persists");
     CosmeticProfile.buyOrEquip("animation_roll",0);
     check(CosmeticProfile.buyCrate("crate_rare",0),"stock before Plunder");
     CosmeticProfile.activatePlunderToken();
+    check(CosmeticProfile.buyOrEquip("buildbattle_wall_gold",0)&&CosmeticProfile.bingold()==balance,"temporary wall free");
     check(CosmeticProfile.openCrate("crate_rare")&&CosmeticProfile.crateCount("crate_rare")==0,"borrowed opening");
     check(CosmeticProfile.buyOrEquip("animation_comet",100),"free token purchase");
     check(CosmeticProfile.bingold()==balance,"plunder free");
@@ -60,6 +67,7 @@ public final class ProfileSmoke {
     String permanentDrop=CosmeticProfile.lastCrateReward();
     var field=CosmeticProfile.class.getDeclaredField("plunderExpiresAt");field.setAccessible(true);field.setLong(null,System.currentTimeMillis()-1);
     CosmeticProfile.tick();
+    check(!CosmeticProfile.isOwned("buildbattle_wall_gold")&&CosmeticProfile.equippedBuildBattleWall().equals("buildbattle_wall_marble"),"wall token expires to prior permanent wall");
     check(CosmeticProfile.crateCount("crate_rare")==1,"original crate restored");
     check(!CosmeticProfile.isOwned("animation_comet"),"temporary cosmetic expired");
     check(CosmeticProfile.crateAnimation().equals("animation_roll"),"previous animation restored");
@@ -179,6 +187,21 @@ public final class ProfileSmoke {
     check(expandedPack!=null&&CosmeticProfile.buyOrEquip(expandedPack.offer().id(),0),"new checker pack purchase");
     check(expandedPack.contents().stream().allMatch(CosmeticProfile::isOwned),"pack grants all boards and pieces");
     check(CosmeticProfile.equippedCheckerBoard().equals("checker_board_nebula")&&CosmeticProfile.equippedCheckerPiece().equals("checker_piece_moon"),"pack equips matching styles");
+    check(CosmeticProfile.isOwned(TntTagCatalog.CLASSIC)&&CosmeticProfile.equippedTntSkin().equals(TntTagCatalog.CLASSIC),"classic TNT available by default");
+    int tntWallet=CosmeticProfile.bingold();var goldTnt=TntTagCatalog.offer("tnt_skin_gold");
+    check(!CosmeticProfile.buyOrEquipTntSkin(goldTnt.id(),0)&&CosmeticProfile.bingold()==tntWallet,"TNT quote cannot bypass price");
+    check(CosmeticProfile.buyOrEquipTntSkin(goldTnt.id(),goldTnt.price())&&CosmeticProfile.bingold()==tntWallet-goldTnt.price(),"TNT purchase charges canonical price");
+    check(CosmeticProfile.isEquipped(goldTnt.id())&&CosmeticProfile.isOwned(goldTnt.id()),"TNT independently owned and equipped");
+    check(CosmeticProfile.buyOrEquipTntSkin(goldTnt.id(),0)&&CosmeticProfile.bingold()==tntWallet-goldTnt.price(),"TNT re-equip free");
+    check(CosmeticProfile.activatePlunderToken()&&CosmeticProfile.buyOrEquipTntSkin("tnt_skin_arctic",0),"temporary TNT unlocked under Plunder");
+    field.setLong(null,System.currentTimeMillis()-1);CosmeticProfile.tick();
+    check(CosmeticProfile.equippedTntSkin().equals(goldTnt.id())&&!CosmeticProfile.isOwned("tnt_skin_arctic"),"expired token restores original TNT skin");
+    int rideWallet=CosmeticProfile.bingold();
+    check(CosmeticProfile.buyRideItem("ride_saber_crystal","saber",120)&&CosmeticProfile.bingold()==rideWallet-120,"ride saber wallet");
+    check(CosmeticProfile.rideEquipment("saber","ride_saber_classic").equals("ride_saber_crystal")&&CosmeticProfile.equippedTntSkin().equals(goldTnt.id()),"ride equipment independent");
+    check(CosmeticProfile.activatePlunderToken()&&CosmeticProfile.buyRideItem("ride_saber_royal","saber",160),"borrow premium saber");
+    field.setLong(null,System.currentTimeMillis()-1);CosmeticProfile.tick();
+    check(CosmeticProfile.rideEquipment("saber","ride_saber_classic").equals("ride_saber_crystal")&&!CosmeticProfile.isOwned("ride_saber_royal"),"ride plunder restored");
     System.out.println("PASS: shared catalogue, revised claims, legacy saves, wallet, Plunder, reusable keys, multi-hat catalogue, per-pet fits, crate rollback, reveal plans, gift receipts, inbox and menu icons");
   }
 }

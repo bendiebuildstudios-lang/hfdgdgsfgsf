@@ -13,6 +13,10 @@ public final class RideSongLibrarySmoke {
         String hash=RideSongLibrary.sha(bytes(sample)),audio=RideSongLibrary.sha(bytes("local supplied test bytes"));
         String catalog="{\"version\":1,\"charts\":[{\"id\":\"practice_test\",\"authorized\":true,\"chartSha256\":\""+hash+"\",\"localAudioSha256\":\""+audio+"\"}]}";
         var entry=RideSongLibrary.parseIndex(bytes(catalog)).get(0);
+        if(entry.shopPrice()!=0)throw new AssertionError("Existing chart must remain free");
+        String priced=catalog.replace("\"authorized\":true","\"authorized\":true,\"shopPrice\":250");
+        if(RideSongLibrary.parseIndex(bytes(priced)).get(0).shopPrice()!=250)throw new AssertionError("Explicit premium price not loaded");
+        rejects(()->RideSongLibrary.parseIndex(bytes(priced.replace("250","-1"))));
         if(!RideSongLibrary.validateChart(bytes(sample),entry).get("audio").getAsString().isEmpty())throw new AssertionError("Remote chart was not silent");
         rejects(()->RideSongLibrary.parseIndex(bytes(catalog.replace("practice_test","../escape"))));
         rejects(()->RideSongLibrary.parseIndex(bytes(catalog.replace("true","false"))));

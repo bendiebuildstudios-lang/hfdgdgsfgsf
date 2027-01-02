@@ -65,7 +65,7 @@ public final class PartyRhythmRideCosmetics {
         if(decodedWorld!=mc.level){decodedWorld=mc.level;for(int i=0;i<2;i++){decoded[i]=ItemStack.EMPTY;retryAt[i]=0;swingAt[i]=Long.MIN_VALUE;}}
     }
     private static ItemStack stack(int side){
-        load();var mc=Minecraft.getInstance();refreshWorld(mc);if(mc.level==null||models[side].isBlank())return ItemStack.EMPTY;
+        load();var mc=Minecraft.getInstance();refreshWorld(mc);if(RideShop.customSaber()||mc.level==null||models[side].isBlank())return ItemStack.EMPTY;
         long now=System.currentTimeMillis();if(decoded[side].isEmpty()&&now>=retryAt[side]){retryAt[side]=now+2500;decoded[side]=RideCosmeticSnapshot.decode(models[side]);}
         return decoded[side];
     }
@@ -114,7 +114,20 @@ public final class PartyRhythmRideCosmetics {
             if(!stack.isEmpty()){
                 pose.scale(size/16f,size/16f);g.item(stack,-8,-15);
             }else{
-                int blade=Math.max(26,size),half=Math.max(2,size/10);g.fill(-half-2,-blade-2,half+2,-6,COLOR[side]);g.fill(-half,-blade,half,-6,0xfff4fbff);g.fill(-half-1,-6,half+1,8,0xff666474);g.fill(-half-2,-6,half+2,-2,0xffc1bdcd);
+                int blade=Math.max(26,size),half=Math.max(2,size/10),color=RideShop.saberColor(side);
+                String style=RideShop.equipped(RideShop.Category.SABER);
+                if(style.endsWith("crystal")){
+                    g.fill(-half,-blade-3,half,-blade+5,color);g.fill(-half-2,-blade+5,half+2,-6,color);
+                    g.fill(-half,-blade+7,half,-6,0xffdefaff);g.fill(-1,-blade,2,-7,0xffffffff);
+                }else if(style.endsWith("plasma")){
+                    g.fill(-half-4,-blade,half+4,-6,color);g.fill(-half-2,-blade+2,half+2,-8,0xff1f2756);
+                    g.fill(-half,-blade+1,half,-7,color);g.fill(-1,-blade+1,2,-7,0xfff4fbff);
+                }else{
+                    g.fill(-half-2,-blade-2,half+2,-6,color);g.fill(-half,-blade,half,-6,0xfff4fbff);
+                }
+                g.fill(-half-1,-6,half+1,8,0xff666474);g.fill(-half-2,-6,half+2,-2,style.endsWith("royal")?0xffffca57:0xffc1bdcd);
+                if(style.endsWith("royal")){g.fill(-half-1,4,half+1,8,0xffd5a745);g.fill(-half-4,-7,half+4,-4,0xfff7dc8b);}
+                if(style.endsWith("plasma"))g.fill(-half,0,half,3,color);
             }
             pose.popMatrix();
         }
