@@ -21,7 +21,7 @@ class FinaleSmoke {
    check(4*ParadeFinaleTiming.BURST_SPACING+ParadeFinaleTiming.BURST_LIFE==8000,"fireworks finish before clubhouse");
    close(ParadeFinaleTiming.drop(ParadeFinaleTiming.DESCENT),12);
    close(ParadeFinaleTiming.drop(ParadeFinaleTiming.LANDED),0);
-   check(ParadeFinaleTiming.REVERSE-ParadeFinaleTiming.LANDED==180000,"exact three-minute landed hold");
+   check(ParadeFinaleTiming.REVERSE-ParadeFinaleTiming.LANDED==45000,"shortened landed hold still covers intro and roll call");
    close(ParadeFinaleTiming.drop(ParadeFinaleTiming.REVERSE-1),0);
    close(ParadeFinaleTiming.drop(ParadeFinaleTiming.REVERSE),0);
    close(ParadeFinaleTiming.drop((ParadeFinaleTiming.REVERSE+ParadeFinaleTiming.REVERSE_END)/2),6);
@@ -34,7 +34,7 @@ class FinaleSmoke {
    var parked=ParadeFinaleTiming.balloonPose(ParadeFinaleTiming.BALLOON_LANDED);
    var gone=ParadeFinaleTiming.balloonPose(ParadeFinaleTiming.BALLOON_GONE);
    check(airborne.y()>0&&parked.y()==0&&gone.y()>15,"balloon lands and leaves upwards");
-   close(parked.x(),7.1);close(parked.z(),5.7);
+   close(parked.x(),7.1*ParadeFinaleTiming.CLUB_SCALE);close(parked.z(),5.7*ParadeFinaleTiming.CLUB_SCALE);check(ParadeFinaleTiming.CLUB_SCALE>=2,"clubhouse doubled");
    close(ParadeFinaleTiming.basketDoor(ParadeFinaleTiming.BALLOON_LANDED),0);
    close(ParadeFinaleTiming.basketDoor(ParadeFinaleTiming.CLIMB_START),1);
    close(ParadeFinaleTiming.basketDoor(ParadeFinaleTiming.CLIMB_END),1);
@@ -48,7 +48,7 @@ class FinaleSmoke {
    for(int j=0;j<6;j++){close(ParadeFinaleTiming.pieceProgress(ParadeFinaleTiming.LANDED,j),1);close(ParadeFinaleTiming.pieceProgress(ParadeFinaleTiming.REVERSE_END,j),0);}
    int[] roll={2,3,4,5,1,0};
    for(int j=0;j<roll.length;j++)check(ParadeFinaleTiming.rollCaller(ParadeFinaleTiming.ROLL_CALL+j*ParadeFinaleTiming.ROLL_STEP)==roll[j],"roll-call order");
-   check(!ParadeFinaleTiming.castVisible(ParadeFinaleTiming.SPELL+1000,0)&&ParadeFinaleTiming.castVisible(ParadeFinaleTiming.gangIn(0),0),"Mickey vanishes, then reappears");
+   for(long at=ParadeFinaleTiming.SPELL;at<=ParadeFinaleTiming.LANDED;at+=100)check(ParadeFinaleTiming.castVisible(at,0)&&ParadeFinaleTiming.castPose(at,0).z()>=5.4*ParadeFinaleTiming.CLUB_SCALE,"Mickey outside throughout build");
    check(ParadeFinaleTiming.CAST_COUNT==6,"six core gang members");
    java.util.Set<String> seats=new java.util.HashSet<>();
    for(int i=0;i<ParadeFinaleTiming.CAST_COUNT;i++){
@@ -68,10 +68,13 @@ class FinaleSmoke {
      check(ParadeFinaleTiming.castWaving(departing,i)&&!ParadeFinaleTiming.castVisible(ParadeFinaleTiming.BALLOON_GONE,i),"all wave and leave together");
    }
    check(ParadeFinaleTiming.SWITCH_ENTER<ParadeFinaleTiming.SWITCH_PULL&&ParadeFinaleTiming.SWITCH_FLASH<ParadeFinaleTiming.REVERSE,"switch before reverse");
-   check(ParadeFinaleTiming.REVERSE_END<ParadeFinaleTiming.RETURN_IN&&ParadeFinaleTiming.RETURN_LANDED<ParadeFinaleTiming.CLIMB_START,"balloon returns only after clubhouse vanishes");
-   check(!ParadeFinaleTiming.balloon(ParadeFinaleTiming.REVERSE-1)&&ParadeFinaleTiming.balloon(ParadeFinaleTiming.RETURN_IN),"balloon absent during visit and returns");
-   check(!ParadeFinaleTiming.castVisible(ParadeFinaleTiming.REVERSE-1,2)&&ParadeFinaleTiming.castVisible(ParadeFinaleTiming.RETURN_IN,2),"Donald returns aboard");
-   check(!ParadeFinaleTiming.castVisible(ParadeFinaleTiming.REVERSE-1,4)&&ParadeFinaleTiming.castVisible(ParadeFinaleTiming.RETURN_IN,4),"Goofy returns aboard");
+   check(ParadeFinaleTiming.REVERSE_END<ParadeFinaleTiming.CLIMB_START&&ParadeFinaleTiming.CLIMB_START-ParadeFinaleTiming.REVERSE_END<1000,"no long delay before boarding");
+   check(ParadeFinaleTiming.SWITCH_ENTER>ParadeFinaleTiming.ROLL_CALL+5*ParadeFinaleTiming.ROLL_STEP,"inside starts after full roll call");
+   for(long at=ParadeFinaleTiming.BALLOON_LANDED;at<ParadeFinaleTiming.BALLOON_DEPART;at+=100){
+      check(ParadeFinaleTiming.balloon(at),"balloon waits until all leave");
+      var parkedAt=ParadeFinaleTiming.balloonPose(at);close(parkedAt.x(),parked.x());close(parkedAt.y(),0);close(parkedAt.z(),parked.z());
+      if(at>=ParadeFinaleTiming.ROLL_CALL)for(int i=0;i<6;i++)check(ParadeFinaleTiming.castVisible(at,i),"all stay together");
+   }
    var mark=new ParadeArrival(100,64,200,90,8,"castle");
    close(mark.centerX(),92);close(mark.centerZ(),200);
    check(ParadeArrival.parse(mark.encode()).equals(mark),"arrival roundtrip");

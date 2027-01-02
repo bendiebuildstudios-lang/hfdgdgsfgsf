@@ -333,6 +333,7 @@ public final class PartyParade {
     }
     /** Local looping sound; coordinates follow the moving float every audio tick. */
     private static final class MovingCue extends AbstractTickableSoundInstance {
+        private final long startedNano=System.nanoTime();
         private final String sid;
         private final boolean global;
         private final double offset;
@@ -376,9 +377,10 @@ public final class PartyParade {
         OneShotCue(String id,ParadeTimeline.Pose pose){this("partygames",id,pose);}
         OneShotCue(String namespace,String id,ParadeTimeline.Pose pose){
             super(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(namespace,id)),
-                net.minecraft.sounds.SoundSource.RECORDS,net.minecraft.util.RandomSource.create());
-            looping=false;delay=0;relative=false;attenuation=SoundInstance.Attenuation.LINEAR;
-            x=pose.x();y=pose.y()+1;z=pose.z();volume=1;pitch=1;
+                clubhouseCue(id)?net.minecraft.sounds.SoundSource.MUSIC:net.minecraft.sounds.SoundSource.RECORDS,net.minecraft.util.RandomSource.create());
+            boolean club=clubhouseCue(id);
+            looping=false;delay=0;relative=club;attenuation=club?SoundInstance.Attenuation.NONE:SoundInstance.Attenuation.LINEAR;
+            x=club?0:pose.x();y=club?0:pose.y()+1;z=club?0:pose.z();volume=club?.96f:1;pitch=1;
         }
         @Override public void tick(){if(!viewerOptedIn||show==null||!session.equals(sid)||!show.audio())stop();}
     }
@@ -386,13 +388,24 @@ public final class PartyParade {
         var player=Minecraft.getInstance().player;
         return p!=null&&player!=null&&player.distanceToSqr(p.x(),p.y(),p.z())<=48*48;
     }
+    private static boolean clubhouseCue(String id){return id.startsWith("events/parade_clubhouse_");}
+    private static boolean audibleClubhouse(ParadeTimeline.Pose p){var player=Minecraft.getInstance().player;return p!=null&&player!=null&&player.distanceToSqr(p.x(),p.y(),p.z())<=96*96;}
     private static void oneShot(long ms,long at,String key,String id,ParadeTimeline.Pose p){
-        if(!ParadeAudioTiming.consume(ms,at,PLAYED_CUES,key)||!audible(p))return;
+        if(clubhouseCue(id)){
+            // Finale viewers may arrive a few seconds after the warp. Do not
+            // spend the cue while the viewer is still outside its audible area.
+            if(ms<at||PLAYED_CUES.contains(key))return;
+            long grace=id.endsWith("_spell")?2800:5000;
+            if(ms-at>grace){PLAYED_CUES.add(key);return;}
+            if(!audibleClubhouse(p)||!cuePresent(id))return;
+            PLAYED_CUES.add(key);
+        }else if(!ParadeAudioTiming.consume(ms,at,PLAYED_CUES,key)||!audible(p))return;
         // Use vanilla effects for the two cues that do not need owner-supplied recordings.
         String vanilla=switch(id){case "events/parade_magic"->"block.enchantment_table.use";case "events/parade_fireworks"->"entity.firework_rocket.blast";default->"";};
         if(vanilla.isBlank()&&!cuePresent(id))return;
         try{
             var manager=Minecraft.getInstance().getSoundManager();
+            if(id.equals("events/parade_clubhouse_intro")){var spell=ONE_SHOTS.get("events/parade_clubhouse_spell");if(spell!=null&&manager.isActive(spell))manager.stop(spell);}
             var old=ONE_SHOTS.get(id);
             if(old!=null&&manager.isActive(old))return; // never overlap the same clip
             var sound=vanilla.isBlank()?new OneShotCue(id,p):new OneShotCue("minecraft",vanilla,p);
@@ -417,7 +430,7 @@ public final class PartyParade {
         oneShot(ms,start+ParadeFinaleTiming.SWITCH_ENTER,"club_switch","events/parade_clubhouse_switch",club);
         oneShot(ms,start+ParadeFinaleTiming.DESCENT,"magic","events/parade_magic",club);
         oneShot(ms,start+ParadeFinaleTiming.BALLOON_IN,"balloon","events/parade_balloon",club);
-        oneShot(ms,start+ParadeFinaleTiming.RETURN_IN,"balloon_return","events/parade_balloon",club);
+        oneShot(ms,start+ParadeFinaleTiming.BALLOON_DEPART,"balloon_depart","events/parade_balloon",club);
         oneShot(ms,start+ParadeFinaleTiming.SWITCH_FLASH,"switch_magic","events/parade_magic",club);
         long barkAt=start+ParadeFinaleTiming.ROLL_CALL+3*ParadeFinaleTiming.ROLL_STEP;
         if(ParadeAudioTiming.consume(ms,barkAt,PLAYED_CUES,"pluto_bark")&&audible(club)){
@@ -621,6 +634,7 @@ public final class PartyParade {
     static boolean boundaryRemote(){return remote;}
     static boolean boundaryEditing(){return editing();}
     static long elapsed(){return System.currentTimeMillis()-startAt;}
+    static long deadpoolDanceTime(long ms){var cue=CUES.get("events/parade_float_06");if(cue!=null)return Math.max(0,(System.nanoTime()-cue.startedNano)/1_000_000L);return Math.max(0,ms-(long)(ParadeTimeline.entranceDistance(72,spacingExtra)/Math.max(.01,showSpeed)*1000));}
     static String sessionId(){return session;}
     static String routeName(){return show==null?selected:show.name();}
     static double mainLength(){return mainLength;}

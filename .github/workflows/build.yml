@@ -167,6 +167,10 @@ jobs:
           javac -d /tmp/parade-zones src/main/java/uk/bendiebuildstudios/partygames/{ParadeTimeline,ParadeBoundaryGeometry,ParadeVehicleRule}.java tests/ParadeVehicleZonesSmoke.java
           java -cp /tmp/parade-zones uk.bendiebuildstudios.partygames.ParadeVehicleZonesSmoke
           bash tests/parade-extras-smoke.sh
+          javac -d /tmp/parade-dance src/main/java/uk/bendiebuildstudios/partygames/ParadeDeadpoolDance.java tests/ParadeDeadpoolDanceSmoke.java
+          java -cp /tmp/parade-dance uk.bendiebuildstudios.partygames.ParadeDeadpoolDanceSmoke
+          javac -d /tmp/parade-tech src/main/java/uk/bendiebuildstudios/partygames/{ParadeTechMotion,PartyParadeSkyText}.java tests/ParadeTechMotionSmoke.java
+          java -cp /tmp/parade-tech uk.bendiebuildstudios.partygames.ParadeTechMotionSmoke
           bash tests/parade-finale-smoke.sh
           bash tests/parade-audio-smoke.sh
           javac -d /tmp/parade-boundary src/main/java/uk/bendiebuildstudios/partygames/{ParadeTimeline,ParadeBoundaryGeometry,ParadeBoundaryResponse}.java tests/ParadeBoundaryResponseSmoke.java

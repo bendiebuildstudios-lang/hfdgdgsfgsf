@@ -149,7 +149,7 @@ public final class PartyParadeFinale {
         Vec3 c=center();String session=PartyParade.sessionId();
         if(actorStart==null||!session.equals(actorSession)){var a=arrival();actorStart=a==null?fallback:new Vec3(a.x(),a.y(),a.z());actorSession=session;}
         long age=clubAge();
-        if(!ParadeFinaleTiming.castVisible(age,0))return null; // magical vanish or departed basket
+        if(!ParadeFinaleTiming.castVisible(age,0))return null; // departed basket
         return mickeyPosition(c,actorStart,age);
     }
     public static synchronized boolean mickeyWaving(){long age=clubAge();return clubhouseActive()&&(ParadeFinaleTiming.castWaving(age,0)||age>=ParadeFinaleTiming.SWITCH_PULL-400&&age<ParadeFinaleTiming.SWITCH_PULL+700);}
@@ -161,7 +161,7 @@ public final class PartyParadeFinale {
         if(age>=ParadeFinaleTiming.SWITCH_ENTER&&age<ParadeFinaleTiming.REVERSE){Vec3 next=castWorld(c,actorStart,age+75,0);if(Math.hypot(next.x-pos.x,next.z-pos.z)>.001)return (float)-Math.toDegrees(Math.atan2(next.x-pos.x,next.z-pos.z));return -angle-90;}
         if(age>=ParadeFinaleTiming.boardEnd(0)||age>=ParadeFinaleTiming.gangIn(0)+ParadeFinaleTiming.GANG_WALK&&age<ParadeFinaleTiming.boardStart(0))return -angle;
         Vec3 target=age>=ParadeFinaleTiming.boardStart(0)
-            ?localWorld(c,angle,7.1,.35,5.7):c;
+            ?localWorld(c,angle,7.1*ParadeFinaleTiming.CLUB_SCALE,.35,5.7*ParadeFinaleTiming.CLUB_SCALE):c;
         return (float)(-Math.toDegrees(Math.atan2(target.x-pos.x,target.z-pos.z)));
     }
     private static float clubAngle(Vec3 c,Vec3 from){return (float)Math.toDegrees(Math.atan2(from.x-c.x,from.z-c.z));}
@@ -202,7 +202,7 @@ public final class PartyParadeFinale {
     private static Vec3 approach(Vec3 c,Vec3 from){
         double dx=from.x-c.x,dz=from.z-c.z,d=Math.hypot(dx,dz);
         if(d<.01){dx=0;dz=1;d=1;}
-        return new Vec3(c.x+dx/d*5.4,c.y,c.z+dz/d*5.4);
+        return new Vec3(c.x+dx/d*5.4*ParadeFinaleTiming.CLUB_SCALE,c.y,c.z+dz/d*5.4*ParadeFinaleTiming.CLUB_SCALE);
     }
     private static Vec3 lerp(Vec3 a,Vec3 b,double t){return new Vec3(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t);}
     public static boolean visible(){return PartyParade.active()||arrivalPreview();}
@@ -211,7 +211,7 @@ public final class PartyParadeFinale {
             if(arrivalPreview()){
                 var a=arrival();if(a!=null){var c=parseCenter(a.center());
                     stack.pushPose();stack.translate(a.x(),a.y()+.08,a.z());boxes(ctx,stack,"lime",b(-.5,0,-.5,.5,.08,.5),b(-.08,0,-.08,.08,2,.08));stack.popPose();
-                    stack.pushPose();stack.translate(c.x,c.y+.06,c.z);stack.mulPose(Axis.YP.rotationDegrees(180-a.yaw()));for(int side:new int[]{-1,1}){boxes(ctx,stack,"yellow",b(-4.5,0,side*3.8-.08,4.5,.10,side*3.8+.08),b(side*4.5-.08,0,-3.8,side*4.5+.08,.10,3.8));}boxes(ctx,stack,"red",b(-.1,0,-.1,.1,2,.1));stack.popPose();
+                    stack.pushPose();stack.translate(c.x,c.y+.06,c.z);stack.mulPose(Axis.YP.rotationDegrees(180-a.yaw()));stack.scale((float)ParadeFinaleTiming.CLUB_SCALE,1f,(float)ParadeFinaleTiming.CLUB_SCALE);for(int side:new int[]{-1,1}){boxes(ctx,stack,"yellow",b(-4.5,0,side*3.8-.08,4.5,.10,side*3.8+.08),b(side*4.5-.08,0,-3.8,side*4.5+.08,.10,3.8));}boxes(ctx,stack,"red",b(-.1,0,-.1,.1,2,.1));stack.popPose();
                     for(int n=1;n<a.distance();n++){double q=n/a.distance();stack.pushPose();stack.translate(a.x()+(c.x-a.x())*q,a.y()+.15,a.z()+(c.z-a.z())*q);boxes(ctx,stack,"light_blue",b(-.10,0,-.10,.10,.10,.10));stack.popPose();}
                 }
             }return;
@@ -351,11 +351,24 @@ public final class PartyParadeFinale {
             boxes(ctx,stack,"yellow",b(-.11,.70,-.05,.11,.77,.05),b(-.04,.62,-.05,.04,.88,.05));
             stack.popPose();
         }
+        // Sorcerer Mickey's blue pointed wizard hat follows his native NPC
+        // throughout the spell and the house-building beat.
+        if(age>=ParadeFinaleTiming.WALK&&age<ParadeFinaleTiming.LANDED+250&&ParadeFinaleTiming.castVisible(age,0)){
+            Vec3 m=mickeyPosition(c,from,age);
+            stack.pushPose();stack.translate(m.x,m.y+1.77,m.z);stack.mulPose(Axis.YP.rotationDegrees(-mickeyHeading(0)));
+            boxes(ctx,stack,"blue",b(-.39,0,-.36,.39,.10,.36),b(-.30,.10,-.29,.30,.34,.29),b(-.23,.34,-.23,.23,.52,.23),
+                b(-.15,.52,-.16,.19,.70,.16),b(-.075,.70,-.10,.14,.90,.10),b(.005,.90,-.055,.11,1.02,.055));
+            boxes(ctx,stack,"yellow",b(-.06,.29,.295,.06,.41,.316),b(-.13,.33,.295,.13,.37,.316),
+                b(-.04,.20,-.295,.04,.40,-.276),b(-.12,.27,-.315,.12,.33,-.276));
+            boxes(ctx,stack,"white",b(-.13,.55,.161,.01,.62,.18),b(-.14,.45,.161,-.08,.55,.18),b(-.10,.43,.161,.01,.48,.18),
+                b(.202,.39,-.04,.225,.48,.04),b(.202,.42,-.10,.225,.45,.10));
+            stack.popPose();
+        }
         stack.pushPose();stack.translate(c.x,c.y,c.z);stack.mulPose(Axis.YP.rotationDegrees(angle));
         if(age>=ParadeFinaleTiming.DOORS&&age<ParadeFinaleTiming.DOORS_GONE){
             double q=ParadeFinaleTiming.doors(age),open=ParadeFinaleTiming.smooth((age-ParadeFinaleTiming.SPELL)/1400.0),fly=ParadeFinaleTiming.doorsFly(age);
             for(int side:new int[]{-1,1}){
-                stack.pushPose();stack.translate(side*(8.5-7.15*q+18*fly),.15+1.1*(1-q)+10*fly,3.4+2.6*(1-q)+3*fly);
+                stack.pushPose();stack.translate(side*(8.5-7.15*q+18*fly)*ParadeFinaleTiming.CLUB_SCALE,.15+1.1*(1-q)+10*fly,(3.4+2.6*(1-q)+3*fly)*ParadeFinaleTiming.CLUB_SCALE);
                 stack.mulPose(Axis.YP.rotationDegrees((float)(side*(78*open+235*fly))));
                 stack.mulPose(Axis.ZP.rotationDegrees((float)(side*115*fly)));
                 boxes(ctx,stack,side<0?"yellow":"light_blue",b(-.65,0,-.12,.65,2.6,.12));
@@ -367,17 +380,18 @@ public final class PartyParadeFinale {
         if(ParadeFinaleTiming.spell(age)||ParadeFinaleTiming.building(age)&&age<ParadeFinaleTiming.LANDED){
             for(int i=0;i<18;i++){
                 double angle2=i*Math.PI/9+age/340.0,ring=3.2+1.9*Math.sin(age/4000.0),yy=.8+(i%3)*1.2+Math.sin(age/250.0+i)*.6;
-                stack.pushPose();stack.translate(Math.cos(angle2)*ring,yy,Math.sin(angle2)*ring);
+                stack.pushPose();stack.translate(Math.cos(angle2)*ring*ParadeFinaleTiming.CLUB_SCALE,yy,Math.sin(angle2)*ring*ParadeFinaleTiming.CLUB_SCALE);
                 boxes(ctx,stack,i%2==0?"yellow":"white",b(-.08,-.08,-.08,.08,.08,.08));stack.popPose();
             }
         }
         if(ParadeFinaleTiming.building(age)){
-            stack.pushPose();stack.translate(0,-ParadeFinaleTiming.FLOOR_HEIGHT,0);
+            stack.pushPose();stack.translate(0,-ParadeFinaleTiming.FLOOR_HEIGHT*ParadeFinaleTiming.CLUB_SCALE,0);
+            stack.scale((float)ParadeFinaleTiming.CLUB_SCALE,(float)ParadeFinaleTiming.CLUB_SCALE,(float)ParadeFinaleTiming.CLUB_SCALE);
             drawClubhouse(ctx,stack,age);stack.popPose();
         }
         if(age>=ParadeFinaleTiming.SWITCH_PULL-400&&age<ParadeFinaleTiming.REVERSE){
             boolean pulled=age>=ParadeFinaleTiming.SWITCH_PULL;
-            stack.pushPose();stack.translate(2.7,1.35,1.9);
+            stack.pushPose();stack.translate(2.7*ParadeFinaleTiming.CLUB_SCALE,1.35,1.9*ParadeFinaleTiming.CLUB_SCALE);
             boxes(ctx,stack,"light_gray",b(-.13,-.25,-.18,.10,.25,.18));stack.mulPose(Axis.ZP.rotationDegrees(pulled?-48:48));boxes(ctx,stack,"black",b(-.05,0,-.05,.05,.32,.05));boxes(ctx,stack,"red",b(-.095,.27,-.095,.095,.39,.095));stack.popPose();
             if(age>=ParadeFinaleTiming.SWITCH_FLASH){
                 double q=ParadeFinaleTiming.unit((age-ParadeFinaleTiming.SWITCH_FLASH)/(double)(ParadeFinaleTiming.REVERSE-ParadeFinaleTiming.SWITCH_FLASH));
@@ -406,7 +420,7 @@ public final class PartyParadeFinale {
         if(age>=ParadeFinaleTiming.SPELL+950&&age<ParadeFinaleTiming.SPELL+1950){
             double q=ParadeFinaleTiming.unit((age-ParadeFinaleTiming.SPELL-950)/1000.0);
             for(int i=0;i<20;i++){double a=i*2.399;
-                stack.pushPose();stack.translate(Math.cos(a)*q*.9,.25+(i%5)*.33+q*.7,5.4+Math.sin(a)*q*.9);
+                stack.pushPose();stack.translate(Math.cos(a)*q*.9,.25+(i%5)*.33+q*.7,5.4*ParadeFinaleTiming.CLUB_SCALE+Math.sin(a)*q*.9);
                 boxes(ctx,stack,i%2==0?"yellow":"white",b(-.07,-.07,-.07,.07,.07,.07));stack.popPose();}
         }
         if(ParadeFinaleTiming.balloon(age)){
@@ -421,15 +435,15 @@ public final class PartyParadeFinale {
     private static void drawParadeDog(LevelRenderContext ctx,PoseStack stack,long age){
         double bob=ParadeFinaleTiming.rollCaller(age)==5?.08*Math.sin(age*.024):0;
         stack.pushPose();stack.translate(0,bob,0);
-        boxes(ctx,stack,"orange",b(-.19,.37,-.38,.19,.65,.40),b(-.21,.51,.31,.21,.91,.68),b(-.16,.52,.66,.16,.73,.86));
+        boxes(ctx,stack,"yellow",b(-.19,.37,-.38,.19,.65,.40),b(-.21,.51,.31,.21,.91,.68),b(-.16,.52,.66,.16,.73,.86));
         boxes(ctx,stack,"black",b(-.25,.28,.39,-.18,.83,.56),b(.18,.28,.39,.25,.83,.56),b(-.11,.64,.83,.11,.77,.90),b(-.12,.78,.67,-.06,.84,.70),b(.06,.78,.67,.12,.84,.70));
         boxes(ctx,stack,"lime",b(-.20,.48,.27,.20,.57,.39));
         for(int side:new int[]{-1,1})for(int fore:new int[]{-1,1}){
             double step=.08*Math.sin(age*.014+side*fore*3.14);
-            boxes(ctx,stack,"orange",b(side*.13-.07,Math.max(0,step),fore*.25-.07,side*.13+.07,.42,fore*.25+.07));
+            boxes(ctx,stack,"yellow",b(side*.13-.07,Math.max(0,step),fore*.25-.07,side*.13+.07,.42,fore*.25+.07));
         }
         stack.pushPose();stack.translate(0,.53,-.38);stack.mulPose(Axis.YP.rotationDegrees((float)(28*Math.sin(age*.016))));
-        boxes(ctx,stack,"orange",b(-.055,0,-.45,.055,.10,0));stack.popPose();stack.popPose();
+        boxes(ctx,stack,"yellow",b(-.055,0,-.45,.055,.10,0));stack.popPose();stack.popPose();
     }
 
     /** A white cartoon glove balloon with a woven, hollow boarding basket and a hinged front gate. */

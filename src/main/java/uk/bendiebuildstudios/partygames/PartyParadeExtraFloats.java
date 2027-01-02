@@ -601,17 +601,19 @@ final class PartyParadeExtraFloats {
             for(int j=0;j<7;j++)cub(a,side*(1.56+j*.11),1.303,-2.0+j*.62,.07,.035,.26,blend(CYAN,WHITE,beat(ms,1700,j)*.42));
         }
         cub(a,0,1.30,0,.94,.62,.91,BLACK);cub(a,0,1.91,0,1.14,.16,1.08,STEEL);
-        double pressed=(progress>=.18&&progress<.26)?.085:.24;
+        double phase=ParadeTechMotion.phase(progress,PartyParade.mainLength(),PartyParade.speed());
+        double press=ParadeTechMotion.press(phase),approach=ParadeTechMotion.approach(phase);
+        double pressed=.24-.155*press;
         cub(a,0,2.06,0,.80,pressed,.80,blend(0xffb21e3c,power,beat(ms,1300,0)*.55));
         cub(a,0,2.06+pressed,.0,.64,.055,.64,power);
-        double jostle=(progress<.18?1:0);
+        double jostle=ParadeTechMotion.jostle(phase);
         phineas(a,-1.28+.16*Math.sin(ms*.007)*jostle,1.30,-.20,ms,jostle);
         ferb(a,1.28+.15*Math.sin(ms*.007+2)*jostle,1.30,-.20,ms,jostle);
-        hiro(a,.0,1.30,1.35-(progress>=.14&&progress<.31?.23:0),ms,progress);
+        hiro(a,.0,1.30,1.35-.23*approach,ms,approach,press);
         // Rack of little luminous graphic launch points; actual artwork rises individually.
         for(int j=0;j<9;j++)cub(a,-1.60+j*.40,1.31,-2.39,.23,.17,.30,blend(0xff3c8393,CYAN,beat(ms,1900,j)));
         PartyParade.draw(ctx,stack,p,a);
-        skyText(ctx,stack,p,ms,progress);
+        skyText(ctx,stack,p,ms,phase);
     }
     private static void phineas(List<PartyParade.Box> a,double x,double y,double z,long ms,double jostle){
         int skin=0xfff2b180,shirt=0xffff8a37,pants=0xff4e83b9;
@@ -654,8 +656,8 @@ final class PartyParadeExtraFloats {
         }
         for(int i=0;i<4;i++)cub(a,x-.21+i*.14,y+2.28+(i%2)*.07,z,.15,.22,.45,0xff439d51);
     }
-    private static void hiro(List<PartyParade.Box> a,double x,double y,double z,long ms,double p){
-        int skin=0xffe2b18d,hood=0xff394b86,navy=0xff23314d;boolean press=p>=.14&&p<.31;
+    private static void hiro(List<PartyParade.Box> a,double x,double y,double z,long ms,double reach,double press){
+        int skin=0xffe2b18d,hood=0xff394b86,navy=0xff23314d;
         for(int s:new int[]{-1,1}){
             cub(a,x+s*.17,y,z,.29,.21,.44,BLACK);
             cub(a,x+s*.17,y+.18,z,.28,.51,.32,navy);
@@ -667,10 +669,10 @@ final class PartyParadeExtraFloats {
             cub(a,x+s*.49,y+.90+.11*beat(ms,1300,s),z+.10,.22,.41,.26,hood);
             cub(a,x+s*.49,y+.82+.11*beat(ms,1300,s),z+.15,.21,.16,.22,skin);
         }
-        if(press){
-            // Staged, exaggerated toy arm reaches backward toward the big button.
-            cub(a,x-.31,y+1.16,z-.34,.23,.27,.58,hood);
-            cub(a,x-.29,y+1.03,z-.67,.21,.19,.32,skin);
+        if(reach>.001){
+            // The reaching arm retracts as smoothly as the button rises.
+            cub(a,x-.31,y+1.16-.07*press,z-.34*reach,.23,.27,.58*reach,hood);
+            cub(a,x-.29,y+1.13-.10*press,z-.67*reach,.21,.19,.32*reach,skin);
         }
         cub(a,x,y+1.39,z,.64,.63,.57,skin);
         cub(a,x,y+1.90,z-.01,.68,.20,.62,0xff252631);
@@ -681,7 +683,6 @@ final class PartyParadeExtraFloats {
         }
     }
     private static void skyText(LevelRenderContext ctx,PoseStack stack,ParadeTimeline.Pose p,long ms,double progress){
-        if(progress<.18)return;
         var a=new ArrayList<PartyParade.Box>();
         var pixels=PartyParadeSkyText.pixels();double spacing=.42,center=(PartyParadeSkyText.width()-1)/2d;
         // Billboard orientation keeps the completed formation readable from both sidewalks.
@@ -692,24 +693,27 @@ final class PartyParadeExtraFloats {
         var skyPose=new ParadeTimeline.Pose(p.x(),p.y(),p.z(),yaw);
         var worldAxes=new ParadeTimeline.Pose(p.x(),p.y(),p.z(),0);
         for(int i=0;i<pixels.size();i++){
-            var arrival=PartyParadeSkyText.arrival(i,progress);if(arrival==null)continue;
+            var arrival=ParadeTechMotion.light(i,pixels.size(),progress);if(arrival==null)continue;
             var pixel=pixels.get(i);double q=arrival.progress();
             var target=skyPose.local((pixel.column()-center)*spacing,8.2+pixel.row()*spacing,.12);
             var launch=p.local(-1.62+(i%9)*.40,1.58,-2.38);
             double x=target.x()-p.x(),y=target.y()-p.y(),z=target.z()-p.z();
             double launchX=launch.x()-p.x(),launchY=launch.y()-p.y(),launchZ=launch.z()-p.z();
             double bx=launchX+(x-launchX)*q,by=launchY+(y-launchY)*q,bz=launchZ+(z-launchZ)*q;
-            if(!arrival.arrived()){
+            if(q<.999){
                 by+=Math.sin(Math.PI*q)*.62;
                 // A few purely decorative light trail beads, no simulated physical device.
                 for(int k=1;k<=2;k++){
-                    double tq=Math.max(0,q-k*.035),tx=launchX+(x-launchX)*tq,ty=launchY+(y-launchY)*tq+Math.sin(Math.PI*tq)*.62,tz=launchZ+(z-launchZ)*tq;
-                    cub(a,tx,ty,tz,.072/k,.072/k,.072/k,0xff70cce4);
+                    double tq=Math.max(0,Math.min(1,q+(arrival.returning()?1:-1)*k*.035)),tx=launchX+(x-launchX)*tq,ty=launchY+(y-launchY)*tq+Math.sin(Math.PI*tq)*.62,tz=launchZ+(z-launchZ)*tq;
+                    double bead=.072*arrival.opacity()/k;
+                    if(bead>.001)cub(a,tx,ty,tz,bead,bead,bead,0xff70cce4);
                 }
             }
             int glow=blend(0xff48d6f1,WHITE,.48+beat(ms,3200,pixel.letter()*.30)*.30);
-            cub(a,bx,by,bz,.22,.22,.22,glow);
-            cub(a,bx,by+.048,bz,.25,.12,.25,WHITE);
+            double size=arrival.opacity();
+            if(size>.001){cub(a,bx,by,bz,.22*size,.22*size,.22*size,glow);
+                cub(a,bx,by+.048*size,bz,.25*size,.12*size,.25*size,WHITE);}
+
         }
         PartyParade.draw(ctx,stack,worldAxes,a);
     }
@@ -1707,13 +1711,7 @@ final class PartyParadeExtraFloats {
         nemo(ctx,stack,PartyParade.poseAt(ms,NEMO),ms,PartyParade.progressAt(ms,NEMO));up(ctx,stack,PartyParade.poseAt(ms,UP),ms);
         heroesSix(ctx,stack,PartyParade.poseAt(ms,HEROES_SIX),ms,PartyParade.progressAt(ms,HEROES_SIX));
         wreckItRalph(ctx,stack,PartyParade.fillerPoseBetween(ms,176,192,.5),ms,PartyParade.fillerProgressBetween(ms,176,192,.5));
-        var pickup=clawPose==null?null:clawPose.local(0,1.42,-1.55);
-        var delivery=deadpoolPose==null?null:deadpoolPose.local(0,1.56,.15);
-        var transfer=PartyParadeClawMotion.at(point(pickup),point(delivery),PartyParade.progressAt(ms,DEADPOOL));
-        if(transfer!=null){
-            deadpoolFigure(ctx,stack,pose(transfer.figure()),transfer.gripping(),ms);
-            crane(ctx,stack,clawPose,transfer,ms);
-        }
+        PartyParadeDeadpool.render(ctx,stack,deadpoolPose,PartyParade.deadpoolDanceTime(ms));
     }
     // These four float groups use original block-built sculptures, not real entities.
     static void extract(LevelRenderState state){}
