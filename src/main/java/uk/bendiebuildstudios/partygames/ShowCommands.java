@@ -109,7 +109,9 @@ final class ShowCommands {
         return say(s,stopped?"Preview stopped: "+ref.name():"No active preview by that name.",stopped);
     }
     private static int timer(CommandDispatcher<FabricClientCommandSource> dispatcher,FabricClientCommandSource s,String name,String operation){
-        var candidates=scheduled();Ref ref=chooseCurrent(s,candidates,name);return ref==null?0:local(dispatcher,s,ref.type().path+" "+operation);
+        var candidates=scheduled();Ref ref=chooseCurrent(s,candidates,name);if(ref==null)return 0;
+        if(ref.type()==Type.TOWER){if(!PartyGamesClient.authorizedDeveloper())return say(s,"Developer access is restricted.",false);return operation.equals("skiptimer")?ShowSchedule.skip("tower",s):ShowSchedule.cancel("tower",s);}
+        return local(dispatcher,s,ref.type().path+" "+operation);
     }
     private static LiteralArgumentBuilder<FabricClientCommandSource> alias(String name,CommandNode<FabricClientCommandSource> node,boolean dev){
         var builder=ClientCommands.literal(name).requires(source->node.getRequirement().test(source)&&(!dev||PartyGamesClient.authorizedDeveloper()));
@@ -130,11 +132,14 @@ final class ShowCommands {
         root.then(ClientCommands.literal("stop").executes(c->stop(dispatcher,c.getSource(),null)).then(nameArg(ShowCommands::current,ALL).executes(c->stop(dispatcher,c.getSource(),name(c)))));
         for(String operation:List.of("use","preview","test","start"))root.then(named(dispatcher,operation,operation,ALL));
         for(String operation:List.of("schedule","announce")){
-            var schedule=named(dispatcher,operation,operation,ALL);
+            var schedule=ClientCommands.literal(operation).then(nameArg(ShowCommands::saved,ALL).executes(c->{
+                Ref ref=resolve(c.getSource(),saved(),ALL,name(c));if(ref==null)return 0;
+                return ref.type()==Type.TOWER?PartyNightShow.scheduleFromShortcut(c.getSource(),ref.name(),ShowSchedule.DEFAULT_MINUTES):local(dispatcher,c.getSource(),ShowCommandRouting.namedPath(ref,operation));
+            }));
             for(boolean explicit:new boolean[]{false,true}){
                 var duration=ClientCommands.argument("minutes",IntegerArgumentType.integer(1,ShowSchedule.MAX_MINUTES))
-                    .executes(c->local(dispatcher,c.getSource(),Type.TOWER.path+" "+operation+" minutes "+IntegerArgumentType.getInteger(c,"minutes")))
-                    .then(nameArg(ShowCommands::saved,TOWER).executes(c->{Ref ref=resolve(c.getSource(),saved(),TOWER,name(c));return ref==null?0:local(dispatcher,c.getSource(),Type.TOWER.path+" "+operation+" minutes "+IntegerArgumentType.getInteger(c,"minutes")+" "+ref.name());}));
+                    .executes(c->PartyNightShow.scheduleFromShortcut(c.getSource(),null,IntegerArgumentType.getInteger(c,"minutes")))
+                    .then(nameArg(ShowCommands::saved,TOWER).executes(c->{Ref ref=resolve(c.getSource(),saved(),TOWER,name(c));return ref==null?0:PartyNightShow.scheduleFromShortcut(c.getSource(),ref.name(),IntegerArgumentType.getInteger(c,"minutes"));}));
                 if(explicit)schedule.then(ClientCommands.literal("minutes").then(duration));else schedule.then(duration);
             }
             root.then(schedule);

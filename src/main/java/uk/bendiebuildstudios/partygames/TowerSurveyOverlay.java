@@ -26,7 +26,8 @@ final class TowerSurveyOverlay{
     private static final Path DIR=FabricLoader.getInstance().getConfigDir().resolve("party-night-show-exports");
     private static final Identifier WHITE=Identifier.fromNamespaceAndPath("minecraft","textures/block/white_concrete.png");
     private static final int MAX_FACES=30_000;
-    private static int viewRadius=384,lastFaces,lastCells,lastNative,lastNativeSkipped;private static boolean budgetLimited;
+    private static int viewRadius=384,lastFaces,lastCells,lastNative,lastNativeSkipped,lastNativeQuads,lastNativePending;
+    private static final TowerSurveyMeshCache MESH_CACHE=new TowerSurveyMeshCache();private static boolean meshWarning;private static boolean budgetLimited;
     private static boolean appearanceBlocks=true,nativeBudgetLimited;
     private static Path baselinePath,capturedPath;private static long removalGeneration;private static boolean removalLoading;private static String removalScope="";
     private static TowerSurveyDelta.Delta delta;private static int[] colours;private static String scope="",description="";
@@ -41,7 +42,7 @@ final class TowerSurveyOverlay{
     private static int say(FabricClientCommandSource s,String text,boolean ok){s.sendFeedback(Component.literal((ok?"§a":"§c")+text));return ok?1:0;}
     private static void notice(String text){if(mc().player!=null)mc().player.sendSystemMessage(Component.literal("§b[Tower overlay] §r"+text));}
     static boolean visible(){return delta!=null&&remote()&&world==mc().level&&scope.equals(PartyNightShowSetup.scope());}
-    static void stop(){TowerSurveyRemovals.disable();generation++;removalGeneration++;removalLoading=false;removalScope="";baselinePath=capturedPath=null;lastFaces=lastCells=lastNative=lastNativeSkipped=0;nativeBudgetLimited=false;budgetLimited=false;loading=false;delta=null;colours=null;world=null;scope="";description="";projectionSource=null;cachedProjectionStage=null;cachedProjectionInput=cachedProjectionResult=null;PartyNightShow.overlayGeometryChanged();}
+    static void stop(){TowerSurveyRemovals.disable();generation++;removalGeneration++;removalLoading=false;removalScope="";baselinePath=capturedPath=null;lastFaces=lastCells=lastNative=lastNativeSkipped=lastNativeQuads=lastNativePending=0;MESH_CACHE.clear();meshWarning=false;nativeBudgetLimited=false;budgetLimited=false;loading=false;delta=null;colours=null;world=null;scope="";description="";projectionSource=null;cachedProjectionStage=null;cachedProjectionInput=cachedProjectionResult=null;PartyNightShow.overlayGeometryChanged();}
     static void tick(){if(world!=null&&(!remote()||world!=mc().level||!scope.equals(PartyNightShowSetup.scope()))){if(scheduling())endScheduled(scheduledId);stop();}if(scheduling()&&suspended!=null&&scheduledMask!=null&&scheduledMask.count()>0&&!TowerSurveyRemovals.enabled()&&removalScope.isBlank()&&mc().level!=null&&TowerSurveyRemovals.supported(mc().level)){if(TowerSurveyRemovals.enable(mc().level,scheduledMask)){removalScope="scheduled verified removals";notice("Scheduled removal mask ON.");}}TowerSurveyRemovals.tick();}
     private static Path input(String name)throws IOException{
         if(name==null||name.length()>160||!name.matches("[A-Za-z0-9][A-Za-z0-9._-]*\\.csv\\.gz")||name.contains(".."))throw new IOException("Use a plain .csv.gz survey file name.");
@@ -177,10 +178,10 @@ final class TowerSurveyOverlay{
             .then(ClientCommands.literal("near").then(ClientCommands.argument("radius",IntegerArgumentType.integer(8,32)).executes(c->removalNear(c.getSource(),IntegerArgumentType.getInteger(c,"radius")))))
             .then(ClientCommands.literal("off").executes(c->{if(scheduling())return say(c.getSource(),"Scheduled show controls removals until it finishes or is canceled.",false);removalGeneration++;removalLoading=false;removalScope="";TowerSurveyRemovals.disable();return say(c.getSource(),"Visual removals OFF; original terrain meshes refreshing. Changed-solid hologram retained.",true);})));
         root.then(ClientCommands.literal("appearance").executes(c->say(c.getSource(),"Appearance: "+(appearanceBlocks?"native Minecraft blocks":"colored holograms")+". Use appearance blocks or holograms.",true))
-            .then(ClientCommands.literal("blocks").executes(c->{appearanceBlocks=true;return say(c.getSource(),"Native Minecraft block appearance. Nearest "+TowerSurveyNativeModels.MAX_MODELS+" models per frame; no real blocks changed.",true);}))
+            .then(ClientCommands.literal("blocks").executes(c->{appearanceBlocks=true;return say(c.getSource(),"Native Minecraft block appearance: cached section meshes, up to "+TowerSurveyMeshPlan.MAX_FRAME_QUADS+" baked quads per frame; no real blocks changed.",true);}))
             .then(ClientCommands.literal("holograms").executes(c->{appearanceBlocks=false;return say(c.getSource(),"Fast colored hologram appearance, nearest 30,000 visible faces. No real blocks changed.",true);})));
         root.then(ClientCommands.literal("radius").executes(c->say(c.getSource(),"Overlay radius "+viewRadius+" blocks; nearest detail first, maximum "+MAX_FACES+" visible faces.",true)).then(ClientCommands.argument("radius",IntegerArgumentType.integer(16,384)).executes(c->{viewRadius=IntegerArgumentType.getInteger(c,"radius");return say(c.getSource(),"Overlay radius set to "+viewRadius+" blocks; no change to Minecraft render distance.",true);})));
-        root.then(ClientCommands.literal("status").executes(c->say(c.getSource(),loading?"Comparing survey files…":visible()?description+" • "+delta.added()+" added / "+delta.changed()+" changed / "+delta.removed()+" removed candidates • removals "+(TowerSurveyRemovals.enabled()?"ON":"OFF")+" • nearest-first radius "+viewRadius+" • last rendered "+lastCells+" cells / "+lastFaces+" faces • "+(appearanceBlocks?"native "+lastNative+" models"+(nativeBudgetLimited?" (model budget reached; distant detail omitted)":"")+(lastNativeSkipped>0?" • "+lastNativeSkipped+" unavailable models":""):"colored holograms")+(budgetLimited?" (face budget reached; distant detail omitted)":"")+" • original coordinates • projection geometry "+(projectionSource(PartyNightShowSetup.current())!=null?"verified edited survey":"live terrain (no matching verified survey)"):"No changed-block overlay.",true)));
+        root.then(ClientCommands.literal("status").executes(c->say(c.getSource(),loading?"Comparing survey files…":visible()?description+" • "+delta.added()+" added / "+delta.changed()+" changed / "+delta.removed()+" removed candidates • removals "+(TowerSurveyRemovals.enabled()?"ON":"OFF")+" • nearest-first radius "+viewRadius+" • last rendered "+lastCells+" cells / "+lastFaces+" faces • "+(appearanceBlocks?(meshWarning?"fallback • ":"native ")+lastNative+" blocks / "+lastNativeQuads+" baked quads"+(lastNativePending>0?" • "+lastNativePending+" sections building":"")+(nativeBudgetLimited?" (section quad budget reached; distant whole sections omitted)":"")+(lastNativeSkipped>0?" • "+lastNativeSkipped+" unavailable models":""):"colored holograms")+(budgetLimited?" (face budget reached; distant detail omitted)":"")+" • original coordinates • projection geometry "+(projectionSource(PartyNightShowSetup.current())!=null?"verified edited survey":"live terrain (no matching verified survey)"):"No changed-block overlay.",true)));
         root.then(ClientCommands.argument("captured",StringArgumentType.string()).suggests((c,b)->SharedSuggestionProvider.suggest(files(),b))
             .then(ClientCommands.argument("baseline",StringArgumentType.string()).suggests((c,b)->SharedSuggestionProvider.suggest(files(),b))
                 .executes(c->start(StringArgumentType.getString(c,"captured"),StringArgumentType.getString(c,"baseline"),false,c.getSource()))
@@ -200,60 +201,33 @@ final class TowerSurveyOverlay{
         String[] names={"red","orange","yellow","lime","green","blue","purple","magenta","pink","brown","gray","light_blue"};int[] rgb={0xc33e3e,0xe29a42,0xe4cf58,0xa5d348,0x4d8b4e,0x4d6cc7,0x9263c4,0xce62aa,0xe6a2b9,0x81613e,0x9c9a9b,0x6fbde0};
         for(int i=0;i<names.length;i++)if(k.startsWith(names[i]+"_"))return rgb[i];int h=id.hashCode();return ((95+(h&63))<<16)|((95+(h>>>8&63))<<8)|(95+(h>>>16&63));
     }
-    private static void renderNative(LevelRenderContext ctx,PoseStack stack,TowerSurveyDelta.Delta data,double cx,double cy,double cz,double range){
-        var chunks=TowerSurveyOverlayOrder.chunks(data.chunks(),cx,cy,cz,range);
-        lastNative=lastNativeSkipped=0;nativeBudgetLimited=false;if(chunks.isEmpty())return;
-        var models=new TowerSurveyNativeModels(ctx,stack);double previous=-1;
-        nativeBands:for(double limit:new double[]{64,256,1024,range}){
-            limit=Math.min(limit,range);if(limit<=previous)continue;
-            for(boolean partialFirst:new boolean[]{true,false})for(var chunk:chunks){
-                if(TowerSurveyOverlayOrder.chunkDistance(chunk,cx,cy,cz)>limit)break;
-                if(TowerSurveyOverlayOrder.chunkFarthest(chunk,cx,cy,cz)<=previous)continue;
-                var cells=chunk.cells();
-                if(cells.size()>TowerSurveyNativeModels.MAX_MODELS-models.count())cells=TowerSurveyOverlayOrder.nearestCells(cells,cx,cy,cz);
-                for(var c:cells){
-                    if(TowerSurveyStateKey.partial(data.palette().get(c.material()))!=partialFirst)continue;
-                    double distance=TowerSurveyOverlayOrder.cellDistance(c,cx,cy,cz);
-                    if(distance<=previous||distance>limit)continue;
-                    if(models.full()){nativeBudgetLimited=true;break nativeBands;}
-                    if(!models.submit(data.palette().get(c.material()),c.x(),c.y(),c.z()))lastNativeSkipped++;
-                }
-            }
-            previous=limit;
-        }
-        lastNative=models.count();
+    private static boolean renderNative(LevelRenderContext ctx,PoseStack stack,TowerSurveyDelta.Delta data,double cx,double cy,double cz,double range){
+        var result=MESH_CACHE.render(ctx,stack,data,colours,cx,cy,cz,range);
+        lastNative=result.cells();lastNativeQuads=result.quads();lastNativeSkipped=result.skipped();lastNativePending=result.pending();nativeBudgetLimited=result.limited();
+        if(!result.failed())return true;
+        if(!meshWarning){meshWarning=true;notice("Native section mesh unavailable in this renderer; using bounded colored hologram fallback. No real blocks changed.");}
+        return result.cells()>0;
     }
     static void render(LevelRenderContext ctx,PoseStack stack){
         if(!visible())return;var data=delta;var palette=colours;var camera=ctx.levelState().cameraRenderState;if(camera==null||camera.pos==null)return;
         double cx=camera.pos.x-data.minX(),cy=camera.pos.y-data.minY(),cz=camera.pos.z-data.minZ();
         final int radius=viewRadius;final double range=(double)radius*radius;
-        var chunks=TowerSurveyOverlayOrder.chunks(data.chunks(),cx,cy,cz,range);
         stack.pushPose();stack.translate(data.minX(),data.minY(),data.minZ());
-        if(appearanceBlocks){lastFaces=lastCells=0;budgetLimited=false;renderNative(ctx,stack,data,cx,cy,cz,range);stack.popPose();return;}
-        lastNative=lastNativeSkipped=0;nativeBudgetLimited=false;
+        if(appearanceBlocks){lastFaces=lastCells=0;budgetLimited=false;if(renderNative(ctx,stack,data,cx,cy,cz,range)){stack.popPose();return;}}
+        else{lastNative=lastNativeSkipped=lastNativeQuads=lastNativePending=0;nativeBudgetLimited=false;}
+        var stableChunks=TowerSurveyOverlayOrder.chunks(data.chunks(),TowerSurveyMeshPlan.anchor(cx),TowerSurveyMeshPlan.anchor(cy),TowerSurveyMeshPlan.anchor(cz),range);
         ctx.submitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(WHITE),(pose,out)->{
             int budget=MAX_FACES,drawn=0;boolean limited=false;
-            double previous=-1;
-            // Complete each local distance band before emitting anything farther
-            // away, including near cells on opposite sides of section boundaries.
-            renderBands:for(double limit:new double[]{64,256,1024,range}){
-                limit=Math.min(limit,range);if(limit<=previous)continue;
-                for(var chunk:chunks){
-                    if(TowerSurveyOverlayOrder.chunkDistance(chunk,cx,cy,cz)>limit)break;
-                    if(TowerSurveyOverlayOrder.chunkFarthest(chunk,cx,cy,cz)<=previous)continue;
-                    List<TowerSurveyDelta.Cell> cells=chunk.cells();
-                    if(cells.size()*3>budget)cells=TowerSurveyOverlayOrder.nearestCells(cells,cx,cy,cz);
-                    for(var c:cells){
-                        double distance=TowerSurveyOverlayOrder.cellDistance(c,cx,cy,cz);
-                        if(distance<=previous||distance>limit)continue;
-                        int mask=TowerSurveyOverlayOrder.visibleMask(c,cx,cy,cz),faces=Integer.bitCount(mask);
-                        if(faces==0)continue;
-                        if(faces>budget){limited=true;break renderBands;}
-                        for(int f=0;f<6;f++)if((mask&(1<<f))!=0)face(out,pose,c.x(),c.y(),c.z(),f,palette[c.material()]);
-                        budget-=faces;drawn++;
-                    }
+            for(var chunk:stableChunks){
+                int cost=0;for(var c:chunk.cells())cost+=Integer.bitCount(c.mask());
+                // Entire sections, no camera-dependent per-cell truncation.
+                if(cost>budget){limited=true;break;}budget-=cost;
+                for(var c:chunk.cells()){
+                    int mask=TowerSurveyOverlayOrder.visibleMask(c,cx,cy,cz);
+                    if(mask==0)continue;
+                    for(int f=0;f<6;f++)if((mask&(1<<f))!=0)face(out,pose,c.x(),c.y(),c.z(),f,palette[c.material()]);
+                    drawn++;
                 }
-                previous=limit;
             }
             lastFaces=MAX_FACES-budget;lastCells=drawn;budgetLimited=limited;
         });stack.popPose();

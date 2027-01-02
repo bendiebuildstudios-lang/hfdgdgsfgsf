@@ -2,6 +2,7 @@ package uk.bendiebuildstudios.partygames;
 
 import java.util.*;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -17,14 +18,19 @@ public final class TowerSurveyRemovals {
     private static volatile Active active;
     private static volatile ClientLevel sodiumReadyWorld;
     private static ClientLevel refreshWorld;
-    private static List<TowerSurveyRemovalMask.Range> refreshRanges=List.of();
-    private static int refreshIndex,refreshPass,refreshDelay,failures;
+    private static final TowerSurveyRefreshQueue refresh=new TowerSurveyRefreshQueue();
+    private static long tick;private static int failures;
+    static{ClientChunkEvents.CHUNK_LOAD.register((level,chunk)->{
+        var current=active;if(current==null||current.level()!=level)return;
+        int x=chunk.getPos().getMinBlockX()>>4,z=chunk.getPos().getMinBlockZ()>>4;
+        Minecraft.getInstance().execute(()->{var a=active;if(a==null||a.level()!=level||Minecraft.getInstance().level!=level)return;var ranges=TowerSurveyRefreshQueue.column(a.mask().ranges(),x,z);if(!ranges.isEmpty())queue(level,ranges,5);});
+    });}
     private TowerSurveyRemovals(){}
     public static void sodiumHookReady(ClientLevel level){if(SODIUM&&level!=null&&Minecraft.getInstance().level==level)sodiumReadyWorld=level;}
     static boolean supported(ClientLevel level){return level!=null&&PartyNightShowHideArea.corridorMaskSupported()&&(!SODIUM||sodiumReadyWorld==level);}
     static TowerSurveyRemovalMask currentMask(){var a=active;return a!=null&&a.level()==Minecraft.getInstance().level?a.mask():null;}
     static boolean enabled(){var a=active;return a!=null&&a.level()==Minecraft.getInstance().level;}
-    static boolean refreshing(){return !refreshRanges.isEmpty();}
+    static boolean refreshing(){return !refresh.empty();}
     static boolean enable(ClientLevel level,TowerSurveyRemovalMask mask){
         if(level==null||mask==null||mask.count()==0||Minecraft.getInstance().level!=level||!supported(level))return false;
         var old=active;active=new Active(level,mask);
@@ -37,42 +43,36 @@ public final class TowerSurveyRemovals {
         var old=active;active=null;
         if(old!=null&&Minecraft.getInstance().level==old.level())queue(old.level(),old.mask().ranges());
     }
-    private static void queue(ClientLevel level,Collection<TowerSurveyRemovalMask.Range> ranges){
+    private static void queue(ClientLevel level,Collection<TowerSurveyRemovalMask.Range> ranges){queue(level,ranges,0);}
+    private static void queue(ClientLevel level,Collection<TowerSurveyRemovalMask.Range> ranges,int delay){
         if(level!=Minecraft.getInstance().level)return;
-        var merged=new LinkedHashSet<TowerSurveyRemovalMask.Range>();
-        if(refreshWorld==level)merged.addAll(refreshRanges);
-        merged.addAll(ranges);
-        refreshWorld=level;refreshRanges=List.copyOf(merged);refreshIndex=refreshPass=refreshDelay=failures=0;
+        if(refreshWorld!=level){refresh.clear();refreshWorld=level;failures=0;}
+        refresh.add(ranges,tick,delay);
     }
-    private static void resetQueue(){refreshRanges=List.of();refreshWorld=null;refreshIndex=refreshPass=refreshDelay=failures=0;}
+    private static void resetQueue(){refresh.clear();refreshWorld=null;failures=0;}
     private static void notice(String text){var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.literal("§e[Tower overlay] "+text));}
     static void tick(){
-        var level=Minecraft.getInstance().level;
+        tick++;var mc=Minecraft.getInstance();var level=mc.level;
         if(sodiumReadyWorld!=null&&sodiumReadyWorld!=level)sodiumReadyWorld=null;
         if(active!=null&&active.level()!=level)active=null;
         if(refreshWorld!=level){resetQueue();return;}
-        if(refreshRanges.isEmpty())return;
-        if(refreshDelay>0){refreshDelay--;return;}
-        int budget=RANGES_PER_TICK;
-        while(refreshIndex<refreshRanges.size()&&budget-->0){
-            int[] r=refreshRanges.get(refreshIndex).array();
-            // Mesh invalidation is purely client/rendering. No server state changes.
+        if(refresh.empty())return;
+        var p=mc.player;
+        int cx=p==null?0:p.blockPosition().getX()>>4,cy=p==null?0:p.blockPosition().getY()>>4,cz=p==null?0:p.blockPosition().getZ()>>4;
+        for(var range:refresh.ready(tick,cx,cy,cz,RANGES_PER_TICK)){
+            int[] r=range.array();
             try{
                 level.setSectionRangeDirty(r[0],r[1],r[2],r[3],r[4],r[5]);
                 if(SODIUM&&!SodiumNightShowCompat.rebuild(r))throw new IllegalStateException("Sodium renderer not ready");
-                refreshIndex++;failures=0;
+                refresh.done(range,tick);failures=0;
             }catch(RuntimeException|LinkageError ex){
-                if(active!=null){active=null;refreshIndex=refreshPass=0;notice("Renderer refresh interrupted; removal mask switched OFF and restoration retried.");}
+                var old=active;if(old!=null){active=null;queue(level,old.mask().ranges(),10);notice("Renderer refresh interrupted; removal mask switched OFF and restoration retried.");}
                 if(++failures>=20){resetQueue();notice("Could not refresh all old render meshes. Removal mask is OFF. Reload chunks (F3+A) or reconnect if any stale holes remain.");}
-                else refreshDelay=10;
+                else refresh.retry(range,tick);
                 return;
             }
         }
-        if(refreshIndex>=refreshRanges.size()){
-            // Rebuild once more after async jobs from the former mask state have drained.
-            if(refreshPass++==0){refreshIndex=0;refreshDelay=20;}
-            else resetQueue();
-        }
+        if(refresh.empty())resetQueue();
     }
 
     public static boolean candidate(ClientLevel level,BlockPos p){

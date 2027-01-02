@@ -158,6 +158,10 @@ public final class PartyNightShow {
     public static LiteralArgumentBuilder<FabricClientCommandSource> skipTimerCommand(){return ClientCommands.literal("skiptimer")
         .requires(s->PartyGamesClient.authorizedDeveloper())
         .executes(c->ShowSchedule.skip("tower",c.getSource()));}
+    static int scheduleFromShortcut(FabricClientCommandSource src,String name,int minutes){
+        if(!PartyGamesClient.authorizedDeveloper())return feedback(src,"Developer access is restricted.",false);
+        return schedule(src,name,minutes);
+    }
     private static int schedule(FabricClientCommandSource src,String name,int minutes){
         var selected=name==null?PartyNightShowSetup.current():PartyNightShowSetup.named(name);
         if(!inWorld(selected))return feedback(src,"Select or create a show stage in this world first.",false);

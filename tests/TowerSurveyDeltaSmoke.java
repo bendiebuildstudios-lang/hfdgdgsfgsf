@@ -98,6 +98,39 @@ public final class TowerSurveyDeltaSmoke{
     int hit=Integer.MIN_VALUE;for(int x=-4;x<=3;x++){int q=edit.surface(x,10,20);if(q==TowerSurveyProjectionSource.UNKNOWN)break;if(q==TowerSurveyProjectionSource.SOLID){hit=x;break;}}
     ck(hit==-3,"conforming ray walks past removed former first hit to new edit");
  }
+ public static void meshPlanSmoke(){
+    var palette=List.of("minecraft:air","minecraft:red_wool");var chunks=new ArrayList<TowerSurveyDelta.Chunk>();
+    for(int x=0;x<10;x++)for(int z=0;z<10;z++){
+        var cells=new ArrayList<TowerSurveyDelta.Cell>();
+        for(int n=0;n<400;n++)cells.add(new TowerSurveyDelta.Cell(x*16+n%16,n/256,z*16+(n/16)%16,1,1|4|16));
+        chunks.add(new TowerSurveyDelta.Chunk(x,0,z,List.copyOf(cells)));
+    }
+    Collections.reverse(chunks);
+    var a=TowerSurveyMeshPlan.select(chunks,2,2,2,384*384,c->TowerSurveyMeshPlan.estimate(c,palette));
+    var b=TowerSurveyMeshPlan.select(chunks,14,14,14,384*384,c->TowerSurveyMeshPlan.estimate(c,palette));
+    ck(a.chunks().equals(b.chunks()),"camera movement within section keeps entire selection stable");
+    ck(a.limited()&&a.quads()<=TowerSurveyMeshPlan.MAX_FRAME_QUADS&&a.chunks().stream().mapToInt(c->c.cells().size()).sum()>2048,"whole-section mesh covers far more than old 2048 model cap");
+    ck(a.chunks().get(0).cx()==0&&a.chunks().get(0).cz()==0,"nearest section first even if input reversed");
+    ck(a.chunks().stream().allMatch(c->c.cells().size()==400),"no partial section truncation");
+ }
+ public static void refreshQueueSmoke(){
+    var q=new TowerSurveyRefreshQueue();
+    var near=new TowerSurveyRemovalMask.Range(0,0,0,2,0,0);
+    var far=new TowerSurveyRemovalMask.Range(40,0,40,42,0,40);
+    q.add(List.of(far,near),0,0);
+    ck(q.ready(0,0,0,0,1).equals(List.of(near)),"prioritize visible nearby meshes");
+    q.done(near,0);
+    var column=TowerSurveyRefreshQueue.column(List.of(far,near),1,0);
+    ck(column.equals(List.of(new TowerSurveyRemovalMask.Range(1,0,0,1,0,0))),"newly loaded chunk refresh stays inside known affected range");
+    q.add(column,1,5);
+    ck(q.ready(1,0,0,0,1).equals(List.of(far)),"new chunk never resets full refresh queue");
+    q.done(far,1);
+    ck(q.ready(6,0,0,0,1).equals(column),"delayed affected column refresh");
+    q.done(column.get(0),6);
+    ck(q.ready(20,0,0,0,1).equals(List.of(near)),"prior completed range retains second pass");
+    q.done(near,20);q.done(far,21);q.done(column.get(0),26);
+    ck(q.empty(),"all two-pass refresh work completes");
+ }
  public static void main(String[]args)throws Exception{
     Path dir=Files.createTempDirectory("tower-delta-smoke");
     try{
@@ -130,7 +163,7 @@ public final class TowerSurveyDeltaSmoke{
      ck(stateFile.palette.contains("minecraft:oak_stairs[facing=north;half=bottom;shape=straight;waterlogged=false]"),"v2 state row canonicalized");
      Path stateRoundtrip=dir.resolve("state-roundtrip.csv.gz");TowerSurveyModel.write(stateFile.snapshot(),stateRoundtrip);
      ck(TowerSurveyModel.read(stateRoundtrip).palette.equals(stateFile.palette),"v2 state export/read round trip");
-     removalMaskSmoke();orderSmoke();scopedSmoke();stateSmoke();grassSmoke();projectionSourceSmoke();
+     removalMaskSmoke();orderSmoke();scopedSmoke();stateSmoke();grassSmoke();projectionSourceSmoke();meshPlanSmoke();refreshQueueSmoke();
      System.out.println("Tower changed-solid and verified sparse removal source/bounds/legacy/unknown/matching/range policy smoke passed");
     }finally{try(var paths=Files.walk(dir)){paths.sorted(Comparator.reverseOrder()).forEach(p->{try{Files.deleteIfExists(p);}catch(IOException e){throw new RuntimeException(e);}});}}
  }
