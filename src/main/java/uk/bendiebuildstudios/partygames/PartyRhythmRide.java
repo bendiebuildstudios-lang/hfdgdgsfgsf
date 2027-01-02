@@ -78,6 +78,8 @@ public final class PartyRhythmRide {
     private record RenderBox(float x,float y,float z,float w,float h,float d,int color){}
     private static final Map<String,Arena> ARENAS=new LinkedHashMap<>();
     private static final Map<String,Song> SONGS=new LinkedHashMap<>();
+    private static final Map<String,Song> ALL_RIDE_SONGS=new LinkedHashMap<>();
+    private static long playableOwnershipEpoch=Long.MIN_VALUE;
     private static final Map<String,Result> SCORES=new LinkedHashMap<>();
     private static final List<Burst> BURSTS=new ArrayList<>();
     private static String selectedArena="",selectedSong="",session="",sessionHost="";
@@ -603,7 +605,7 @@ public final class PartyRhythmRide {
     static boolean filmPartyLights(String id){return filmView(id)==RideScenery.MEGAPARTY;}
     static boolean selectFilmView(String id,RideScenery view){RideScenery film=disneyTheme(id);if(game!=null||film==null||view==null||view!=film&&view!=RideScenery.IMMERSIVE&&view!=RideScenery.MEGAPARTY&&view!=RideScenery.WORLD)return false;if(view==film)FILM_VIEWS.remove(id);else FILM_VIEWS.put(id,view);return true;}
     static boolean selectFilmPartyLights(String id,boolean party){return selectFilmView(id,party?RideScenery.MEGAPARTY:disneyTheme(id));}
-    static RideScenery disneyTheme(String songId){if(songId==null)return null;Song s=SONGS.get(songId);return RideDisneyCollection.theme(songId,s==null?"":s.title(),s==null?"":s.artist());}
+    static RideScenery disneyTheme(String songId){if(songId==null)return null;Song s=ALL_RIDE_SONGS.get(songId);if(s==null)s=SONGS.get(songId);return RideDisneyCollection.theme(songId,s==null?"":s.title(),s==null?"":s.artist());}
     static String disneyFilm(String songId){return RideDisneyCollection.film(disneyTheme(songId));}
     private static RideScenery.Dimension dimension=RideScenery.Dimension.THREE_D;
     private static boolean themeLoaded;private static long nextPremiumThemeCheck;
@@ -695,7 +697,7 @@ public final class PartyRhythmRide {
         try{
             Files.createDirectories(CHART_DIR);Files.createDirectories(IMPORT_DIR);
             if(Files.isSymbolicLink(CHART_DIR)||Files.isSymbolicLink(IMPORT_DIR))return message(src,"Import folders must not be symbolic links.",false);
-            reloadSongs();Set<String> reserved=new HashSet<>(SONGS.keySet());long localCount;
+            reloadSongs();Set<String> reserved=new HashSet<>(ALL_RIDE_SONGS.keySet());long localCount;
             try(var files=Files.list(CHART_DIR)){var names=files.map(p->p.getFileName().toString()).filter(n->n.endsWith(".json")&&!n.contains(".lyric-timings")).toList();localCount=names.size();for(String n:names)reserved.add(n.substring(0,n.length()-5));}
             try(var files=Files.list(CHART_DIR)){for(Path p:files.toList()){String n=p.getFileName().toString();if(n.endsWith(".ogg"))reserved.add(n.substring(0,n.length()-4));}}
             if(localCount>=100)return message(src,"Local song limit reached (100). Move unused local charts out of the chart folder first.",false);
@@ -725,18 +727,39 @@ public final class PartyRhythmRide {
     }
     static void refreshSongLibrary(){if(game==null&&!importing&&!librarySyncing)reloadSongs();}
     private static void reloadSongs(){
-        List<RideShop.Product> rideShopSongs=new ArrayList<>();Set<String> localRideIds=new HashSet<>();
-        SONGS.clear();EMBEDDED_LYRICS.clear();AUTHORED_LIGHTING.clear();
+        if(game!=null&&finishedAt==0)return;
+        Map<String,Integer> explicitPrices=new HashMap<>();
+        SONGS.clear();ALL_RIDE_SONGS.clear();EMBEDDED_LYRICS.clear();AUTHORED_LIGHTING.clear();
         try{var r=Minecraft.getInstance().getResourceManager().getResource(Identifier.fromNamespaceAndPath(MOD,"ride/catalog.json"));
             if(r.isPresent())try(var reader=new InputStreamReader(r.get().open(),StandardCharsets.UTF_8)){JsonElement root=JsonParser.parseReader(reader);JsonArray ids=root.isJsonArray()?root.getAsJsonArray():root.getAsJsonObject().getAsJsonArray("songs");
                 for(JsonElement e:ids){if(e.isJsonPrimitive())loadResource(e.getAsString());else loadResource(e.getAsJsonObject().get("id").getAsString());}}
         }catch(Exception ignored){}
-        for(JsonObject cached:RideSongLibrary.load(CHART_DIR))try{String id=safe(cached.get("id").getAsString());if(SONGS.containsKey(id))continue;int price=cached.has("libraryShopPrice")?cached.get("libraryShopPrice").getAsInt():0;if(price>0){var product=RideShop.song(id,cached.get("title").getAsString(),price);if(product!=null)rideShopSongs.add(product);if(!RideShop.songUnlocked(id))continue;}decode(cached,id,true);}catch(Exception ignored){}
+        for(JsonObject cached:RideSongLibrary.load(CHART_DIR))try{
+            String id=safe(cached.get("id").getAsString());if(SONGS.containsKey(id))continue;
+            int price=cached.has("libraryShopPrice")?cached.get("libraryShopPrice").getAsInt():0;
+            decode(cached,id,true);if(price>0&&price<=100000)explicitPrices.put(id,price);
+        }catch(Exception ignored){}
         try{if(Files.isDirectory(CHART_DIR,LinkOption.NOFOLLOW_LINKS))try(var files=Files.list(CHART_DIR)){for(Path file:files.filter(p->p.getFileName().toString().endsWith(".json")&&!p.getFileName().toString().contains(".lyric-timings")).sorted().limit(100).toList()){
-                if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)>2_000_000)continue;String id=file.getFileName().toString().replaceFirst("\\.json$","");try{decode(JsonParser.parseString(Files.readString(file)).getAsJsonObject(),id,true);localRideIds.add(id);}catch(Exception ignored){}
+                if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)>2_000_000)continue;String id=file.getFileName().toString().replaceFirst("\\.json$","");try{decode(JsonParser.parseString(Files.readString(file)).getAsJsonObject(),id,true);}catch(Exception ignored){}
             }}
         }catch(Exception ignored){}
-        rideShopSongs.removeIf(p->localRideIds.contains(p.song()));RideShop.updateSongs(rideShopSongs);
+        ALL_RIDE_SONGS.putAll(SONGS);
+        var supplied=new ArrayList<RideSongEntitlements.Chart>();
+        for(var song:ALL_RIDE_SONGS.values()){
+            if(song.id().equals("practice")||RideDisneyCollection.theme(song.id(),song.title(),song.artist())!=null)continue;
+            supplied.add(new RideSongEntitlements.Chart(song.id(),song.title(),song.artist(),explicitPrices.getOrDefault(song.id(),0)));
+        }
+        var catalogue=RideSongEntitlements.build(supplied,RideShop.DEFAULT_SONG_PRICE);
+        if(!ALL_RIDE_SONGS.isEmpty()&&!CosmeticProfile.migrateRideSongOwnership(catalogue.grandfatherIds()))notice("Could not save existing Ride song entitlements; check your profile before buying.");
+        if(!CosmeticProfile.migrateRideSongGroups(catalogue.legacyIds()))notice("Could not save existing chart-group entitlements.");
+        RideShop.updateSongCatalog(catalogue);
+        rebuildPlayableSongs();
+    }
+    /** Preserve all supplied charts on disk/in the catalogue; only playable
+     * entries depend on the current local wallet or temporary Plunder lease. */
+    private static void rebuildPlayableSongs(){
+        SONGS.clear();
+        for(var song:ALL_RIDE_SONGS.values())if(RideShop.songUnlocked(song.id()))SONGS.put(song.id(),song);
         if(SONGS.isEmpty()){
             ArrayList<RhythmEngine.Note> drill=new ArrayList<>();for(int i=0;i<40;i++)drill.add(new RhythmEngine.Note(1500L+i*500,i%2));
             EnumMap<Difficulty,RhythmEngine.Chart> variants=new EnumMap<>(Difficulty.class);
@@ -744,29 +767,42 @@ public final class PartyRhythmRide {
             SONGS.put("practice",new Song("practice","Silent Ride Practice","","",22000,Map.copyOf(variants),RhythmRideEffects.Timeline.from(drill.stream().map(RhythmEngine.Note::ms).toList())));
         }
         if(!SONGS.containsKey(selectedSong))selectedSong=SONGS.keySet().iterator().next();
+        playableOwnershipEpoch=CosmeticProfile.rideOwnershipEpoch();
+    }
+    private static void ensureRideOwnershipView(){
+        if(game!=null)return;
+        if(SONGS.isEmpty()){reloadSongs();return;}
+        if(playableOwnershipEpoch!=CosmeticProfile.rideOwnershipEpoch())rebuildPlayableSongs();
     }
     record SongOption(String id,String title,String artist,boolean audible){}
-    static List<SongOption> songOptions(){if(SONGS.isEmpty())reloadSongs();return SONGS.values().stream().map(s->new SongOption(s.id(),s.title(),s.artist(),!s.audio().isBlank())).sorted(Comparator.comparing(SongOption::title,String.CASE_INSENSITIVE_ORDER).thenComparing(SongOption::id)).toList();}
-    static boolean previewSong(String id,Consumer<String> report){if(active()||PartyGameLeave.anyGame())return false;var song=SONGS.get(id);if(song==null||song.audio().isBlank())return false;long start=Math.min(Math.max(0,song.duration()-RideLyricCueAudio.MAX_PREVIEW_MS),Math.max(0,song.duration()/4));return RideLyricCueAudio.listenPreview(song.audio(),start,Math.min(song.duration(),start+RideLyricCueAudio.MAX_PREVIEW_MS),report);}
-    static String selectedSongId(){return selectedSong;}
+    static List<SongOption> songOptions(){ensureRideOwnershipView();return SONGS.values().stream().map(s->new SongOption(s.id(),s.title(),s.artist(),!s.audio().isBlank())).sorted(Comparator.comparing(SongOption::title,String.CASE_INSENSITIVE_ORDER).thenComparing(SongOption::id)).toList();}
+    static boolean previewSong(String id,Consumer<String> report){if(active()||PartyGameLeave.anyGame())return false;ensureRideOwnershipView();var song=SONGS.get(id);if(song==null||song.audio().isBlank())return false;long start=Math.min(Math.max(0,song.duration()-RideLyricCueAudio.MAX_PREVIEW_MS),Math.max(0,song.duration()/4));return RideLyricCueAudio.listenPreview(song.audio(),start,Math.min(song.duration(),start+RideLyricCueAudio.MAX_PREVIEW_MS),report);}
+    /** Explicit quiet shop preview can use a locked chart's own supplied local recording. */
+    static boolean previewShopSong(String id,Consumer<String> report){
+        if(active()||PartyGameLeave.anyGame())return false;
+        if(ALL_RIDE_SONGS.isEmpty())reloadSongs();var song=ALL_RIDE_SONGS.get(id);if(song==null||song.audio().isBlank())return false;
+        long start=Math.min(Math.max(0,song.duration()-RideLyricCueAudio.MAX_PREVIEW_MS),Math.max(0,song.duration()/4));
+        return RideLyricCueAudio.listenPreview(song.audio(),start,Math.min(song.duration(),start+RideLyricCueAudio.MAX_PREVIEW_MS),report);
+    }
+    static String selectedSongId(){ensureRideOwnershipView();return selectedSong;}
     record VariantInfo(String id,String title,String artist,long duration,int notes,boolean audible){}
     static VariantInfo variantInfo(String id,Difficulty d){
-        if(SONGS.isEmpty())reloadSongs();Song s=SONGS.get(id);if(s==null||d==null)return null;
+        ensureRideOwnershipView();Song s=SONGS.get(id);if(s==null||d==null)return null;
         RhythmEngine.Chart chart=s.charts().get(d);
         return chart==null?null:new VariantInfo(s.id(),s.title(),s.artist(),s.duration(),chart.notes().size(),!s.audio().isBlank());
     }
-    static boolean chooseSong(String id){if(active()||!SONGS.containsKey(id))return false;selectedSong=id;return true;}
-    static String selectedTitle(){if(SONGS.isEmpty())reloadSongs();Song s=SONGS.get(selectedSong);if(s==null)return "No song";return s.title()+(s.audio().isBlank()?" [silent]":"")+(SONGS.values().stream().filter(v->v.title().equals(s.title())).count()>1?" • "+s.id():"");}
-    static String selectedArtist(){Song s=SONGS.get(selectedSong);return s==null?"":s.artist();}
+    static boolean chooseSong(String id){ensureRideOwnershipView();if(active()||!SONGS.containsKey(id))return false;selectedSong=id;return true;}
+    static String selectedTitle(){ensureRideOwnershipView();Song s=SONGS.get(selectedSong);if(s==null)return "No song";return s.title()+(s.audio().isBlank()?" [silent]":"")+(SONGS.values().stream().filter(v->v.title().equals(s.title())).count()>1?" • "+s.id():"");}
+    static String selectedArtist(){ensureRideOwnershipView();Song s=SONGS.get(selectedSong);return s==null?"":s.artist();}
     private static List<RideLyrics.Cue> lyricsFor(String id){
         try{Path file=CHART_DIR.resolve(id+".lrc");if(Files.isRegularFile(file)&&Files.size(file)<=65536)return RideLyrics.parse(Files.readString(file));}catch(Exception ignored){}
         String bundled=RideBundledAssets.lyrics(id);if(bundled!=null)return RideLyrics.parse(bundled);
         return EMBEDDED_LYRICS.getOrDefault(id,List.of());
     }
-    static void nextSong(int direction){if(SONGS.isEmpty())reloadSongs();var ids=new ArrayList<>(SONGS.keySet());selectedSong=ids.get(Math.floorMod(ids.indexOf(selectedSong)+direction,ids.size()));}
+    static void nextSong(int direction){ensureRideOwnershipView();var ids=new ArrayList<>(SONGS.keySet());selectedSong=ids.get(Math.floorMod(ids.indexOf(selectedSong)+direction,ids.size()));}
     static Difficulty availableDifficulty(Difficulty wanted){if(hasDifficulty(wanted))return wanted;Song s=SONGS.get(selectedSong);return s==null?Difficulty.NORMAL:s.charts().keySet().stream().min(Comparator.comparingInt(Difficulty::ordinal)).orElse(Difficulty.NORMAL);}
     static boolean hasAuthoredLights(String id,Difficulty d){if(id==null||d==null)return false;var t=AUTHORED_LIGHTING.getOrDefault(id,Map.of()).get(d);return t!=null&&t.authored()&&t.size()>0;}
-    static boolean hasDifficulty(Difficulty d){Song s=SONGS.get(selectedSong);return s!=null&&s.charts().containsKey(d);}
+    static boolean hasDifficulty(Difficulty d){ensureRideOwnershipView();Song s=SONGS.get(selectedSong);return s!=null&&s.charts().containsKey(d);}
     static boolean inviteAvailable(){return PartyRideInvites.incomingAvailable()||invitation!=null&&invitation.wall()>System.currentTimeMillis();}
     static PartyRideInvites.SongSpec partyOffer(Difficulty d){
         if(game!=null||lyricMarkers!=null||lyricPreview||importing||librarySyncing){notice("Finish the current ride or editor first.");return null;}
@@ -815,7 +851,7 @@ public final class PartyRhythmRide {
         if(shared)return PartyRideInvites.open(d);
         if(lyricMarkers!=null||lyricPreview&&finishedAt==0){notice("Save or stop the lyric timing/preview first.");return false;}
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return false;if(game==null)reloadSongs();
-        Song s=SONGS.get(selectedSong);if(s==null||!s.charts().containsKey(d)){notice("Choose a supported difficulty.");return false;}
+        Song s=SONGS.get(selectedSong);if(s==null||!RideShop.songUnlocked(s.id())||!s.charts().containsKey(d)){notice("Choose an unlocked song and supported difficulty.");return false;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){notice("Leave the other minigame first.");return false;}
         if(shared&&(!PartyGamesRelayClient.isConnected()||!host(PartyGamesRelayClient.playerId()))){notice("Only the connected party host may start.");return false;}
         Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat first.");return false;}
@@ -825,7 +861,7 @@ public final class PartyRhythmRide {
         return true;
     }
     static boolean join(){if(PartyRideInvites.incomingAvailable())return PartyRideInvites.accept();if(lyricMarkers!=null||lyricPreview&&finishedAt==0){notice("Save or stop the lyric timing/preview first.");return false;}if(!inviteAvailable()){notice("No active ride invitation.");return false;}
-        Invite i=invitation;if(game==null)reloadSongs();Song s=SONGS.get(i.id());if(s==null||!s.charts().containsKey(i.difficulty())||signature(s.charts().get(i.difficulty()))!=i.signature()){notice("You need the same song pack and chart version as the host.");return false;}
+        Invite i=invitation;if(game==null)reloadSongs();Song s=SONGS.get(i.id());if(s==null||!RideShop.songUnlocked(s.id())||!s.charts().containsKey(i.difficulty())||signature(s.charts().get(i.difficulty()))!=i.signature()){notice("You need the same song pack and chart version as the host.");return false;}
         if(PartyRhythm.playing()||PartyMinigameState.active()||MemoryBuilders.active()||BuildGuess.active()){notice("Leave the other minigame first.");return false;}
         Arena a=current();if(a==null)a=capture("practice","");else if(!inSeat(a)){notice("Return to the ride seat first.");return false;}
         stop(true);install(s,i.difficulty(),a,i.session(),i.host(),i.wall());activeControl=forDifficulty(i.difficulty(),i.controls());invitation=null;return true;
@@ -1067,7 +1103,7 @@ public final class PartyRhythmRide {
             .then(ClientCommands.literal("reset").executes(c->setHitSound(c.getSource(),DEFAULT_HIT_SOUND)))
             .then(ClientCommands.literal("preview").executes(c->{loadHitSound();if(hitSoundVolume==0)return message(c.getSource(),"Hit sound is muted.",false);playSlice(0,true);return message(c.getSource(),"Perfect-hit sound preview.",true);}))
         );
-        root.then(themeCommands("view"));root.then(themeCommands("theme"));
+        root.then(themeCommands("view"));root.then(themeCommands("theme"));root.then(PartyRhythmRideCosmetics.commands("cosmetic"));root.then(RideOwnershipTest.commands());
         return root;
     }
     public static LiteralArgumentBuilder<FabricClientCommandSource> setupCommands(){

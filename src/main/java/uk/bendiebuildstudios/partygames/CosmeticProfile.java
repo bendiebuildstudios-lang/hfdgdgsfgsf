@@ -25,6 +25,7 @@ public final class CosmeticProfile {
     private static final Map<String, Integer> PLUNDER_CRATES = new HashMap<>();
     private static int PLUNDER_KEYS;
     private static String lastCrateReward = "";
+    private static long rideOwnershipEpoch;
     private CosmeticProfile() {}
 
     /** Starts a two-minute shop token. Purchases made during it are temporary; crate rewards are not. */
@@ -58,7 +59,7 @@ public final class CosmeticProfile {
         else DATA.setProperty("plunderKeys", Integer.toString(PLUNDER_KEYS));
         for (var entry : PLUNDER_CRATES.entrySet())
             DATA.setProperty("plunderCrateCount." + entry.getKey(), Integer.toString(entry.getValue()));
-        if (save()) return true;
+        if (save()){rideOwnershipEpoch++;return true;}
         DATA.clear(); DATA.putAll(before);
         PLUNDER_OWNED.clear(); PLUNDER_OWNED.addAll(owned);
         PLUNDER_CRATES.clear(); PLUNDER_CRATES.putAll(crates);
@@ -141,7 +142,7 @@ public final class CosmeticProfile {
         DATA.remove("plunderKeys");
         for (String key : new java.util.ArrayList<>(DATA.stringPropertyNames()))
             if (key.startsWith("plunderCrateCount.")||key.startsWith("borrowed.")) DATA.remove(key);
-        save();
+        save();rideOwnershipEpoch++;
     }
 
     private static synchronized void load() {
@@ -165,6 +166,8 @@ public final class CosmeticProfile {
                 }
             } else {
                 DATA.setProperty("bingold", "300");
+                // Brand-new profiles start with the new paid catalogue, not a legacy grant.
+                RideOwnershipMask.grandfather(DATA,List.of());
                 save();
             }
             // Every player starts with one free companion so the pet feature
@@ -283,7 +286,7 @@ public final class CosmeticProfile {
         if(enabled&&!Files.exists(DEV_FILE)){
             try{Files.copy(FILE,DEV_FILE);}catch(IOException ignored){}
         }
-        developerUnlocks=enabled;
+        developerUnlocks=enabled;rideOwnershipEpoch++;
         loaded=false;DATA.clear();PLUNDER_OWNED.clear();PLUNDER_CRATES.clear();PLUNDER_KEYS=0;plunderExpiresAt=0;
         load();
         expirePlunderTokenIfNeeded();
@@ -309,6 +312,7 @@ public final class CosmeticProfile {
     public static synchronized boolean isOwned(String id) {
         load();expirePlunderTokenIfNeeded();migrateLegacyPass();
         if(id==null||id.isBlank()||(isCustomHat(id)&&customHat(id)==null))return false;
+        if(RideOwnershipMask.masked(DATA,id))return PLUNDER_OWNED.contains(id);
         return developerUnlocks || PLUNDER_OWNED.contains(id)||permanentOwned(id);
     }
 
@@ -615,6 +619,49 @@ public final class CosmeticProfile {
         };
     }
 
+    /** One non-destructive testing layer per local profile. Known crate/pass/gift
+     * rewards are not eligible, and real ownership/currency are never removed. */
+    public static synchronized long rideOwnershipEpoch(){load();expirePlunderTokenIfNeeded();return rideOwnershipEpoch;}
+    public static synchronized boolean rideTestMasked(String id){load();return RideOwnershipMask.masked(DATA,id);}
+    static synchronized boolean rideTestActive(){load();return RideOwnershipMask.active(DATA);}
+    static synchronized Set<String> rideTestIds(){load();return RideOwnershipMask.masks(DATA);}
+    private static Set<String> protectedRideRewards(){
+        var ids=new HashSet<String>(RideOwnershipMask.receiptRewards(DATA));
+        for(String crate:List.of("crate_companion","crate_rare","crate_mythic"))for(String[] reward:pool(crate,true))
+            if(reward.length>0&&RideOwnershipMask.rideId(reward[0]))ids.add(reward[0]);
+        for(int tier=1;tier<=60;tier++)for(int slot=0;slot<2;slot++){String id=battlePassReward(tier,slot);if(RideOwnershipMask.rideId(id))ids.add(id);}
+        return ids;
+    }
+    static synchronized RideOwnershipMask.Plan rideOwnershipPlan(java.util.Collection<String> paid){
+        load();expirePlunderTokenIfNeeded();return RideOwnershipMask.plan(DATA,paid,protectedRideRewards(),developerUnlocks);
+    }
+    static synchronized boolean applyRideOwnershipMask(java.util.Collection<String> paid,RideOwnershipMask.Plan expected){
+        load();if(anyPlunderActive()||RideOwnershipMask.active(DATA)||expected==null)return false;
+        var actual=rideOwnershipPlan(paid);if(!actual.equals(expected))return false;
+        Properties before=new Properties();before.putAll(DATA);
+        if(!RideOwnershipMask.apply(DATA,actual))return false;
+        if(save()){rideOwnershipEpoch++;return true;}
+        DATA.clear();DATA.putAll(before);return false;
+    }
+    static synchronized boolean undoRideOwnershipMask(){
+        load();if(anyPlunderActive()||!RideOwnershipMask.active(DATA))return false;
+        Properties before=new Properties();before.putAll(DATA);
+        if(!RideOwnershipMask.undo(DATA))return false;
+        if(save()){rideOwnershipEpoch++;return true;}
+        DATA.clear();DATA.putAll(before);return false;
+    }
+    static synchronized boolean migrateRideSongOwnership(java.util.Collection<String> legacyIds){
+        load();Properties before=new Properties();before.putAll(DATA);
+        if(!RideOwnershipMask.grandfather(DATA,legacyIds))return true;
+        if(save()){rideOwnershipEpoch++;return true;}
+        DATA.clear();DATA.putAll(before);return false;
+    }
+    static synchronized boolean migrateRideSongGroups(java.util.Map<String,Set<String>> legacyIds){
+        load();Properties before=new Properties();before.putAll(DATA);
+        if(!RideOwnershipMask.migrateGroups(DATA,legacyIds,protectedRideRewards()))return true;
+        if(save()){rideOwnershipEpoch++;return true;}
+        DATA.clear();DATA.putAll(before);return false;
+    }
     /** Ride categories use the same wallet, but never overwrite a pet or another game. */
     public static synchronized String rideEquipment(String category,String fallback){
         load();if(!List.of("saber","block","environment").contains(category))return fallback;
@@ -624,20 +671,21 @@ public final class CosmeticProfile {
     public static synchronized boolean buyRideItem(String id,String category,int price){
         load();
         if(!List.of("saber","block","environment","song").contains(category)||id==null||!id.matches("[a-z0-9_-]{1,64}")||!id.startsWith("ride_"+category+"_")||price<0||price>1000000)return false;
-        boolean owned=isOwned(id),temporary=plunderActive();int balance=bingold();
+        boolean owned=isOwned(id),temporary=plunderActive(),masked=RideOwnershipMask.masked(DATA,id);int balance=bingold();
+        if(masked&&!owned&&!temporary)return false; // never charge for temporarily hidden permanent ownership
         if(!owned&&!temporary&&balance<price)return false;
         Properties before=new Properties();before.putAll(DATA);Set<String> priorOwned=new HashSet<>(PLUNDER_OWNED);
         if(!owned){
-            if(temporary&&price>0){PLUNDER_OWNED.add(id);DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));}
+            if(temporary&&(price>0||masked)){PLUNDER_OWNED.add(id);DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));}
             else{if(!temporary&&!developerUnlocks)DATA.setProperty("bingold",Integer.toString(balance-price));DATA.setProperty("owned."+id,"true");}
         }
         if(!category.equals("song"))DATA.setProperty("rideEquip."+category,id);
-        if(save())return true;
+        if(save()){rideOwnershipEpoch++;return true;}
         DATA.clear();DATA.putAll(before);PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(priorOwned);return false;
     }
 
     public static synchronized boolean buyOrEquip(String id, int price) {
-        load();
+        load();if(RideOwnershipMask.masked(DATA,id))return false;
         if(id==null||id.isBlank()||price<0)return false;
         if(id.startsWith("tnt_skin_"))return buyOrEquipTntSkin(id,-1);
         if(id.startsWith("buildbattle_wall_"))return buyOrEquipWall(id);
@@ -865,13 +913,13 @@ public final class CosmeticProfile {
             if (temporaryCrates == 0) DATA.remove("plunderCrateCount." + crateId);
         } else if(plunderActive())DATA.setProperty("borrowed."+crateId,Integer.toString(spent(crateId)+1));
         else DATA.setProperty("crateCount." + crateId, Integer.toString(crateCount(crateId) - 1));
-        DATA.setProperty("owned." + rewardId, "true");
+        DATA.setProperty("owned." + rewardId, "true");RideOwnershipMask.markReward(DATA,rewardId);
         PLUNDER_OWNED.remove(rewardId);
         DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));
         if(!save()){
             DATA.clear();DATA.putAll(previous);PLUNDER_CRATES.clear();PLUNDER_CRATES.putAll(oldTemp);PLUNDER_OWNED.clear();PLUNDER_OWNED.addAll(oldOwned);return false;
         }
-        lastCrateReward = rewardId;
+        lastCrateReward = rewardId;if(RideOwnershipMask.rideId(rewardId))rideOwnershipEpoch++;
         return true;
     }
 
@@ -1038,7 +1086,7 @@ public final class CosmeticProfile {
         }else if(id.equals("crate_key")){
             if(!incrementRewardCount("crateKeys"))return false;
         }else if(id.matches("[a-z0-9_]{1,64}")){
-            DATA.setProperty("owned."+id,"true");
+            DATA.setProperty("owned."+id,"true");if(RideOwnershipMask.rideId(id)){RideOwnershipMask.markReward(DATA,id);rideOwnershipEpoch++;}
             if(id.equals("wolf"))DATA.setProperty("owned.sound_wolf","true");
             PLUNDER_OWNED.remove(id);DATA.setProperty("plunderOwned",String.join(",",PLUNDER_OWNED));
         }else return false;

@@ -94,6 +94,12 @@ jobs:
           bash tests/ride-pitch-smoke.sh
           bash tests/ride-hit-presentation-smoke.sh
           bash tests/ride-saber-fit-smoke.sh
+          bash tests/ride-custom-saber-smoke.sh
+          bash tests/ride-ownership-smoke.sh
+          bash tests/ride-song-entitlements-smoke.sh
+          mkdir -p /tmp/ride-shop-projection
+          javac -d /tmp/ride-shop-projection src/main/java/uk/bendiebuildstudios/partygames/RideShopProjection.java tests/RideShopProjectionSmoke.java
+          java -cp /tmp/ride-shop-projection uk.bendiebuildstudios.partygames.RideShopProjectionSmoke
           mkdir -p /tmp/ride-hit-style-ui
           javac -d /tmp/ride-hit-style-ui tests/RideHitStyleUiSmoke.java
           java -cp /tmp/ride-hit-style-ui uk.bendiebuildstudios.partygames.RideHitStyleUiSmoke

@@ -6,7 +6,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/** Rhythm Ride cosmetics only. The base song pack, maps and free views are never sold. */
+/** Rhythm Ride shop. Supplied chart unlocks are local; maps, source files and free views are never sold or deleted. */
 final class RideShop {
     enum Category { SABER, BLOCK, ENVIRONMENT, SONG }
     record Product(String id,Category category,String name,String description,int price,int red,int blue,RideScenery baseTheme,String song){}
@@ -26,7 +26,9 @@ final class RideShop {
         new Product("ride_environment_deadpool",Category.ENVIRONMENT,"Deadpool • Premium","Premium themed ride • includes virtual katanas",5000,0xffca3449,0xff26232e,RideScenery.DEADPOOL,""),
         new Product("ride_environment_fruitninja",Category.ENVIRONMENT,"Fruit Ninja","Premium fruit-slicing ride • knives and varied fruit",2200,0xffea6c42,0xff68b64e,RideScenery.FRUITNINJA,"")
     );
+    static final int DEFAULT_SONG_PRICE=100;
     private static List<Product> songs=List.of();
+    private static Map<String,String> entitlementByChart=Map.of();
     private RideShop(){}
     static String key(Category c){return c.name().toLowerCase(Locale.ROOT);}
     private static final String DEADPOOL_SNAPSHOT="ride_saber_deadpool_snapshot";
@@ -40,28 +42,32 @@ final class RideShop {
     static List<Product> products(Category c){
         if(c==Category.SONG)return songs;
         List<Product> result=new ArrayList<>(ITEMS.stream().filter(p->p.category()==c).toList());
-        if(c==Category.SABER){Product custom=deadpoolSnapshot();if(custom!=null)result.add(custom);}
+        if(c==Category.SABER){result.removeIf(p->!p.id().equals("ride_saber_classic")&&!CosmeticProfile.isOwned(p.id())&&!p.id().equals(equipped(Category.SABER)));result.addAll(RideCustomSabers.products());Product custom=deadpoolSnapshot();if(custom!=null)result.add(custom);}
         return List.copyOf(result);
     }
-    /** Disney catalogue mirrors supplied/owned charts at zero cost, plus any pre-existing explicitly priced chart product. */
-    static List<Product> disneyProducts(){
-        var result=new LinkedHashMap<String,Product>();var installed=PartyRhythmRide.songOptions();var seen=new HashSet<String>();
-        for(var option:installed){RideScenery film=PartyRhythmRide.disneyTheme(option.id());if(film==null)continue;String group=RideSongGroups.key(option.id(),option.title(),option.artist());if(!seen.add(group))continue;
-            Product existing=songs.stream().filter(p->p.song().equals(option.id())).findFirst().orElse(null);int price=existing==null?0:existing.price();String id=existing==null?"ride_song_"+option.id():existing.id();
-            result.put(id,new Product(id,Category.SONG,option.title(),PartyRhythmRide.disneyFilm(option.id())+" • matching view included",price,0xff5596c8,0xff6ecda2,film,option.id()));
+    /** The Disney collection is free and belongs in the play browser, never the shop. */
+    static List<Product> disneyProducts(){return List.of();}
+    static Product product(String id){if(DEADPOOL_SNAPSHOT.equals(id))return deadpoolSnapshot();Product personal=RideCustomSabers.product(id);if(personal!=null)return personal;return ITEMS.stream().filter(p->p.id().equals(id)).findFirst().orElseGet(()->songs.stream().filter(p->p.id().equals(id)).findFirst().orElse(null));}
+    static void updateSongs(List<Product> entries){songs=entries.stream().filter(Objects::nonNull).filter(p->p.category()!=Category.SONG||PartyRhythmRide.disneyTheme(p.song())==null).sorted(Comparator.comparing(Product::name,String.CASE_INSENSITIVE_ORDER).thenComparing(Product::id)).toList();}
+    static void updateSongCatalog(RideSongEntitlements.Catalog catalogue){
+        var rows=new ArrayList<Product>();
+        for(var o:catalogue.offers()){
+            if(PartyRhythmRide.disneyTheme(o.representative())!=null)continue;
+            var p=song(o.representative(),o.title(),o.artist(),o.price(),null);if(p==null)continue;
+            String extra=o.separatelyPriced()?" • separately priced library chart":o.variants().size()>1?" • "+o.variants().size()+" chart variants included":"";
+            rows.add(new Product(o.entitlement(),Category.SONG,p.name(),p.description()+extra,p.price(),p.red(),p.blue(),null,p.song()));
         }
-        for(var product:songs){RideScenery film=PartyRhythmRide.disneyTheme(product.song());if(film==null||installed.stream().anyMatch(a->a.id().equals(product.song())))continue;
-            result.putIfAbsent(product.id(),new Product(product.id(),Category.SONG,product.name(),PartyRhythmRide.disneyFilm(product.song())+" • "+product.description(),product.price(),product.red(),product.blue(),film,product.song()));}
-        return result.values().stream().sorted(Comparator.comparing(Product::name,String.CASE_INSENSITIVE_ORDER).thenComparing(Product::id)).toList();
+        entitlementByChart=catalogue.entitlementByChart();
+        updateSongs(rows);
     }
-    static Product product(String id){if(DEADPOOL_SNAPSHOT.equals(id))return deadpoolSnapshot();return ITEMS.stream().filter(p->p.id().equals(id)).findFirst().orElseGet(()->songs.stream().filter(p->p.id().equals(id)).findFirst().orElse(null));}
-    static void updateSongs(List<Product> entries){songs=List.copyOf(entries);}
-    static Product song(String id,String title,int price){
-        if(!id.matches("[a-z0-9_-]{1,40}")||price<=0||price>100000)return null;
-        return new Product("ride_song_"+id,Category.SONG,title,"Authorized chart unlock • audio supplied separately",price,0xff5596c8,0xff6ecda2,null,id);
+    static Product song(String id,String title,int price){return song(id,title,"",price,null);}
+    static Product song(String id,String title,String artist,int price,RideScenery film){
+        if(id==null||!id.matches("[a-z0-9_-]{1,40}")||id.equals("practice")||film!=null||price<=0||price>100000)return null;
+        String description=(artist==null||artist.isBlank()?"Authorized supplied chart":artist)+" • chart unlock • local supplied audio if installed";
+        return new Product("ride_song_"+id,Category.SONG,title,description,price,0xff5596c8,0xff6ecda2,film,id);
     }
     static boolean owned(Product p){return p.price()==0||CosmeticProfile.isOwned(p.id());}
-    static boolean songUnlocked(String id){return CosmeticProfile.isOwned("ride_song_"+id);}
+    static boolean songUnlocked(String id){return "practice".equals(id)||id!=null&&(PartyRhythmRide.disneyTheme(id)!=null||CosmeticProfile.isOwned(entitlementByChart.getOrDefault(id,"ride_song_"+id)));}
     static int price(Product p){return p.price()==0?0:CosmeticProfile.shopPrice(p.id(),p.price());}
     static String equipped(Category c){return CosmeticProfile.rideEquipment(key(c),"ride_"+key(c)+"_classic");}
     static Product premiumTheme(RideScenery theme){return theme==RideScenery.DEADPOOL?product("ride_environment_deadpool"):theme==RideScenery.FRUITNINJA?product("ride_environment_fruitninja"):null;}

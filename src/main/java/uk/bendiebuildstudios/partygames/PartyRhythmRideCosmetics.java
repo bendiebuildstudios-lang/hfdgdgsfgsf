@@ -66,7 +66,7 @@ public final class PartyRhythmRideCosmetics {
         var deadpool=ClientCommands.literal("deadpool").executes(c->captureSlot(true,-1,c.getSource()));
         for(int i=0;i<2;i++){final int side=i;deadpool.then(ClientCommands.literal(SIDES[i]).executes(c->captureSlot(true,side,c.getSource())));}
         deadpool.then(ClientCommands.literal("clear").executes(c->clearDeadpool(c.getSource())));root.then(deadpool);
-        root.then(RideSaberFits.commands());return root;
+        root.then(RideCustomSabers.commands());root.then(RideSaberFits.commands());return root;
     }
     private static void refreshWorld(Minecraft mc){
         if(decodedWorld!=mc.level){decodedWorld=mc.level;for(int i=0;i<2;i++){for(int group=0;group<2;group++){decoded[group][i]=ItemStack.EMPTY;retryAt[group][i]=0;}swingAt[i]=Long.MIN_VALUE;}}
@@ -94,6 +94,7 @@ public final class PartyRhythmRideCosmetics {
     static String deadpoolModel(int side){load();return side<0||side>1?"":config.slot(true,side).model();}
     /** Preview only: returns an independent copy, never a live inventory stack. */
     static ItemStack deadpoolPreview(int side){ItemStack item=decodeSlot(true,side);return item.isEmpty()?ItemStack.EMPTY:item.copyWithCount(1);}
+    static ItemStack generalPreview(int side){ItemStack item=decodeSlot(false,side);return item.isEmpty()?ItemStack.EMPTY:item.copyWithCount(1);}
     private static String presentationStyle(){
         if(RideSaberFits.previewActive()){
             if(RideSaberFits.currentDeadpool())return "katana";
@@ -103,7 +104,14 @@ public final class PartyRhythmRideCosmetics {
     }
     private static ItemStack stack(int side){
         boolean deadpool=RideSaberFits.currentDeadpool();
-        if(!deadpool&&!presentationStyle().equals("ride_saber_classic"))return ItemStack.EMPTY;
+        if(!deadpool){
+            String style=presentationStyle();
+            if(RideCustomSabers.registered(style)){
+                ItemStack item=RideCustomSabers.stack(style,side);
+                return item.isEmpty()?decodeSlot(false,side):item;
+            }
+            if(!style.equals("ride_saber_classic"))return ItemStack.EMPTY;
+        }
         // A missing/invalid Deadpool snapshot falls back to the synthetic katana, not a global saber.
         return decodeSlot(deadpool,side);
     }
